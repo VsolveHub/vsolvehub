@@ -3,7 +3,7 @@
 import { useAuthStore, useMobileLogout } from "@vsolve/mobile-core";
 import { Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
-import { usePathname, useRouter, Slot } from "expo-router";
+import { useGlobalSearchParams, usePathname, useRouter, useSegments, Slot } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { DeviceEventEmitter, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,7 +17,7 @@ import { useUnreadNotificationCount } from "@/features/notifications/queries";
 import { NotificationSheet } from "@/features/notifications/view/notification-sheet";
 import { appChromeLayout } from "@/features/session/app-chrome-layout";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
-import { isCustomerTabActive, requiresCustomerSignIn } from "@/features/session/navigation";
+import { currentHref, isCustomerTabActive, requiresCustomerSignIn } from "@/features/session/navigation";
 import { useIsDesktop } from "@/lib/responsive";
 
 type TabIconType = "home" | "services" | "aichat" | "bookings" | "login" | "profile";
@@ -33,6 +33,9 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const rawPathname = usePathname();
   const pathname = rawPathname.replace(/\/\([^)]+\)/g, "");
+  const segments = useSegments();
+  const searchParams = useGlobalSearchParams();
+  const href = currentHref(pathname, segments, searchParams);
   const router = useRouter();
   const status = useAuthStore((state) => state.status);
   const signOut = useMobileLogout();
@@ -74,11 +77,28 @@ export default function TabsLayout() {
 
   useEffect(() => subscribeOpenNotifications(() => setAlertsOpen(true)), []);
 
+  // A signed-out customer who opens a signed-in screen — a crew or quote service from a tile, a
+  // request, a booking — is put back on the screen they tapped from with the login sheet open,
+  // and taken on to that screen once they sign in. The screen itself never renders signed out,
+  // so it sends no calls that would fail. Signing out while on such a screen still goes home.
+  const lastPublicHref = useRef("/");
+  const lastStatus = useRef(status);
   useEffect(() => {
-    if (status === "signedOut" && requiresCustomerSignIn(pathname)) {
-      router.replace("/");
+    const justSignedOut = lastStatus.current === "signedIn" && status === "signedOut";
+    lastStatus.current = status;
+    if (!requiresCustomerSignIn(pathname)) {
+      lastPublicHref.current = href;
+      return;
     }
-  }, [pathname, router, status]);
+    if (status !== "signedOut") return;
+    if (justSignedOut) {
+      router.replace("/");
+      return;
+    }
+    setPendingRedirect(href);
+    setLoginOpen(true);
+    router.replace(lastPublicHref.current as never);
+  }, [href, pathname, router, status]);
 
   const tabs: TabItem[] = [
     { name: "Home", href: "/", icon: "home" },
@@ -122,6 +142,25 @@ export default function TabsLayout() {
     }
   };
 
+  // A signed-in screen is never rendered signed out: its calls would fail, and a failed call
+  // clears the whole query cache.
+  const showScreen = status === "signedIn" || !requiresCustomerSignIn(pathname);
+
+  // Rendered by every branch below, so the sign-in detour can land on a full-screen flow too.
+  const loginSheet = (
+    <CustomerLoginSheet
+      open={loginOpen}
+      onOpenChange={setLoginOpen}
+      onSuccess={() => {
+        if (pendingRedirect) {
+          const target = pendingRedirect;
+          setPendingRedirect(null);
+          router.push(target as never);
+        }
+      }}
+    />
+  );
+
   if (
     pathname.startsWith("/bookings/") ||
     pathname.startsWith("/requests") ||
@@ -130,7 +169,12 @@ export default function TabsLayout() {
     if (!isDesktop || chrome.hideMobileChrome) {
       return (
         <View className="flex-1 bg-canvas">
-          <Slot />
+          {showScreen ? (
+            <>
+              <Slot />
+              {loginSheet}
+            </>
+          ) : null}
         </View>
       );
     }
@@ -140,6 +184,7 @@ export default function TabsLayout() {
     return (
       <View className="flex-1 bg-canvas">
         <Slot />
+        {loginSheet}
       </View>
     );
   }
@@ -393,7 +438,7 @@ export default function TabsLayout() {
       ) : null}
 
       <View className="flex-1">
-        {status === "signedIn" || !requiresCustomerSignIn(pathname) ? <Slot /> : null}
+        {showScreen ? <Slot /> : null}
       </View>
 
       {/* Bottom Tab Bar (Mobile Only) */}
@@ -440,17 +485,7 @@ export default function TabsLayout() {
           setLoginOpen(true);
         }}
       />
-      <CustomerLoginSheet
-        open={loginOpen}
-        onOpenChange={setLoginOpen}
-        onSuccess={() => {
-          if (pendingRedirect) {
-            const target = pendingRedirect;
-            setPendingRedirect(null);
-            router.push(target as never);
-          }
-        }}
-      />
+      {loginSheet}
     </View>
   );
 }
