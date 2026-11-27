@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from django.utils import timezone
 
 _NOON = 12
+_EN_DASH = "\u2013"
 _LAKH_GROUP = 3
 
 
@@ -55,3 +56,13 @@ def format_window(starts_at: datetime, ends_at: datetime, tz_name: str) -> str:
     """`Fri 7 Nov, 6:00 pm to 7:00 pm`: an arrival window, not a promise of a minute."""
 
     return f"{format_when(starts_at, tz_name)} to {_clock(local(ends_at, tz_name))}"
+
+
+def format_clock_range(starts_at: datetime, ends_at: datetime, tz_name: str) -> str:
+    """`6:00 - 7:00 pm` (an en dash), or `11:30 am - 12:30 pm` across noon: a window on a day
+    already chosen."""
+
+    starts, ends = _clock(local(starts_at, tz_name)), _clock(local(ends_at, tz_name))
+    if starts[-2:] == ends[-2:]:
+        return f"{starts[:-3]} {_EN_DASH} {ends}"
+    return f"{starts} {_EN_DASH} {ends}"

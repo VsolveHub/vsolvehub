@@ -14,10 +14,13 @@ import { useCategories } from "@/features/catalog/client-queries";
 export function WelcomeHero({
   onPick,
   disabled,
+  ai,
 }: {
   /** Called with a service category's name when the customer taps its chip. */
   onPick: (categoryName: string) => void;
   disabled: boolean;
+  /** The AI is answering (`mode: "ai"`). Otherwise the guided chat is, and nothing says "AI". */
+  ai: boolean;
 }) {
   const categoryNames = useStarterCategories();
   const [entrance] = useState(() => new Animated.Value(0));
@@ -77,7 +80,8 @@ export function WelcomeHero({
         </Animated.View>
       </View>
       <Text className="mt-3 text-lg font-extrabold tracking-tight text-navy-900">
-        V Solve <Text className="text-lg font-extrabold text-[#EA580C]">Hub</Text> AI
+        V Solve <Text className="text-lg font-extrabold text-[#EA580C]">Hub</Text>{" "}
+        {ai ? "AI" : "Assistant"}
       </Text>
       <Text className="mt-1 text-sm text-[#6B6560]">How can I help you today?</Text>
       {categoryNames.length ? (

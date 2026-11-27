@@ -2,6 +2,10 @@
 
 Usable signed out — searching the catalogue needs no account — but every booking step asks the
 Customer to log in, and a conversation then belongs to that Customer only.
+
+The chat is always on. `AI_ASSISTANT_ENABLED` picks who answers each message: the AI agent
+(`agent.run_turn`) or the guided chat (`guided.run_guided_turn`), which calls no model. Both speak
+the same API, so the website and the app need no switch of their own; they read `mode`.
 """
 
 import logging
@@ -23,8 +27,10 @@ from common.throttling import ThrottledWriteMixin
 
 from .agent import run_turn
 from .exceptions import AssistantUnavailableApiError
+from .guided import run_guided_turn
 from .llm import AssistantNotConfiguredError, ChatModel, chat_model_from_settings
 from .models import AssistantSession
+from .modes import AssistantMode
 from .serializers import (
     AssistantConversationCreatedSerializer,
     AssistantConversationSerializer,
@@ -57,14 +63,25 @@ def _user(request: Request) -> User | None:
     return user if isinstance(user, User) and user.is_authenticated else None
 
 
-def _chat_model() -> ChatModel:
-    if not settings.ASSISTANT_ENABLED:
-        raise AssistantUnavailableApiError
+def _chat_model(*, log_misconfiguration: bool = True) -> ChatModel | None:
+    """The AI model when the switch is on and configured; `None` means the guided chat answers.
+
+    Switched on without a key and model, the guided chat answers and an error is logged: the chat
+    never goes dark, and no customer text goes to a provider nobody configured (ADR 0004).
+    """
+
+    if not settings.AI_ASSISTANT_ENABLED:
+        return None
     try:
         return chat_model_from_settings()
     except AssistantNotConfiguredError as exc:
-        logger.error("assistant.not_configured", extra={"detail": str(exc)})
-        raise AssistantUnavailableApiError from exc
+        if log_misconfiguration:
+            logger.error("assistant.ai_not_configured", extra={"detail": str(exc)})
+        return None
+
+
+def _mode(chat_model: ChatModel | None) -> str:
+    return AssistantMode.GUIDED if chat_model is None else AssistantMode.AI
 
 
 def _cart_session_key(request: Request) -> str:
@@ -75,13 +92,14 @@ def _cart_session_key(request: Request) -> str:
     return key
 
 
-def _conversation(session: AssistantSession, *, user: User | None) -> dict[str, object]:
+def _conversation(session: AssistantSession, *, user: User | None, mode: str) -> dict[str, object]:
     session.refresh_from_db(fields=("busy_until",))
     return {
         "messages": recent_visible_messages(session),
         "is_answering": bool(session.busy_until and session.busy_until > timezone.now()),
         "signed_in": user is not None,
         "has_open_booking": has_open_booking(session),
+        "mode": mode,
     }
 
 
@@ -95,15 +113,15 @@ class AssistantConversationCreateView(ThrottledWriteMixin, APIView):
         tags=["Assistant"],
         operation_id="assistant_conversation_create",
         request=None,
-        responses={201: AssistantConversationCreatedSerializer, 503: ApiErrorSerializer},
+        responses={201: AssistantConversationCreatedSerializer},
     )
     def post(self, request: Request) -> Response:
-        _chat_model()
+        mode = _mode(_chat_model())
         user = _user(request)
         session, token = create_session(user=user)
         body: dict[str, object] = {
             "conversation_token": token,
-            "conversation": _conversation(session, user=user),
+            "conversation": _conversation(session, user=user, mode=mode),
         }
         return Response(
             AssistantConversationCreatedSerializer(body).data, status=status.HTTP_201_CREATED
@@ -119,24 +137,20 @@ class AssistantConversationView(APIView):
         tags=["Assistant"],
         operation_id="assistant_conversation_retrieve",
         parameters=[ASSISTANT_TOKEN_HEADER],
-        responses={
-            200: AssistantConversationSerializer,
-            404: ApiErrorSerializer,
-            503: ApiErrorSerializer,
-        },
+        responses={200: AssistantConversationSerializer, 404: ApiErrorSerializer},
     )
     def get(self, request: Request) -> Response:
-        # Switched off means off for every route, reads included: a widget left open on a
-        # deployment that turned the assistant off should say so, not keep polling a dead chat.
-        if not settings.ASSISTANT_ENABLED:
-            raise AssistantUnavailableApiError
+        # Polled every few seconds, so a misconfigured switch is logged where a message is
+        # answered, not on every read.
+        mode = _mode(_chat_model(log_misconfiguration=False))
         user = _user(request)
         session = session_for(token=request.headers.get(TOKEN_HEADER, ""), user=user)
         if has_open_booking(session):
             with turn_lease(session, required=False) as acquired:
                 if acquired:
                     sync_progress(session)
-        return Response(AssistantConversationSerializer(_conversation(session, user=user)).data)
+        body = _conversation(session, user=user, mode=mode)
+        return Response(AssistantConversationSerializer(body).data)
 
 
 class AssistantMessageCreateView(ThrottledWriteMixin, APIView):
@@ -165,13 +179,24 @@ class AssistantMessageCreateView(ThrottledWriteMixin, APIView):
         user = _user(request)
         session = session_for(token=request.headers.get(TOKEN_HEADER, ""), user=user)
         cart_session_key = _cart_session_key(request)
+        text = cast(str, serializer.validated_data["text"]).strip()
+        client_message_id = cast(str, serializer.validated_data["client_message_id"])
         with turn_lease(session):
-            messages = run_turn(
-                session=session,
-                user=user,
-                cart_session_key=cart_session_key,
-                text=cast(str, serializer.validated_data["text"]).strip(),
-                client_message_id=cast(str, serializer.validated_data["client_message_id"]),
-                chat_model=chat_model,
-            )
+            if chat_model is None:
+                messages = run_guided_turn(
+                    session=session,
+                    user=user,
+                    cart_session_key=cart_session_key,
+                    text=text,
+                    client_message_id=client_message_id,
+                )
+            else:
+                messages = run_turn(
+                    session=session,
+                    user=user,
+                    cart_session_key=cart_session_key,
+                    text=text,
+                    client_message_id=client_message_id,
+                    chat_model=chat_model,
+                )
         return Response(AssistantTurnSerializer({"messages": messages}).data)

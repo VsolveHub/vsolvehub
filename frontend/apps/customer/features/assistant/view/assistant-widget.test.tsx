@@ -2,14 +2,16 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The website booking assistant: the welcome with category chips, the server's greeting
- * hidden, and edit / delete on the customer's latest message (same as the phone app).
+ * The website booking assistant: always shown, the welcome with category chips, the server's
+ * greeting hidden, "AI" said only when the AI answers, and edit / delete on the customer's
+ * latest message (same as the phone app).
  */
 
 const hooks = vi.hoisted(() => ({
   hideMessages: vi.fn(),
   send: vi.fn(),
   hidden: [] as number[],
+  mode: "guided" as "ai" | "guided",
 }));
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
@@ -28,6 +30,7 @@ vi.mock("../queries", () => ({
   useConversation: () => ({
     data: {
       is_answering: false,
+      mode: hooks.mode,
       messages: [
         { sequence: 1, sender: "assistant", text: "Hello from the server", actions: [] },
         { sequence: 2, sender: "customer", text: "My AC is not cooling", actions: [] },
@@ -42,7 +45,6 @@ vi.mock("../queries", () => ({
 
 // jsdom has no element scrolling; the chat scrolls to the newest message.
 Element.prototype.scrollTo = vi.fn();
-vi.stubEnv("NEXT_PUBLIC_ASSISTANT_ENABLED", "true");
 const { AssistantWidget } = await import("./assistant-widget");
 
 function openChat() {
@@ -54,6 +56,32 @@ describe("AssistantWidget", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hooks.hidden = [];
+    hooks.mode = "guided";
+  });
+
+  it("is shown with no build-time switch: the server decides who answers", () => {
+    render(<AssistantWidget />);
+    expect(screen.getByRole("button", { name: "Open the booking assistant" })).toBeInTheDocument();
+  });
+
+  it("does not say AI while the guided chat answers", () => {
+    openChat();
+    expect(screen.getByText(/Assistant$/)).toBeInTheDocument();
+    expect(screen.queryByText(/AI$/)).toBeNull();
+    expect(screen.getByLabelText("Your message")).toHaveAttribute(
+      "placeholder",
+      "Type a service, e.g. AC repair",
+    );
+  });
+
+  it("says AI when the AI answers", () => {
+    hooks.mode = "ai";
+    openChat();
+    expect(screen.getByText(/AI$/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Your message")).toHaveAttribute(
+      "placeholder",
+      "e.g. AC not cooling, tomorrow evening",
+    );
   });
 
   it("shows the welcome with the server's categories as chips, and sends one when picked", () => {

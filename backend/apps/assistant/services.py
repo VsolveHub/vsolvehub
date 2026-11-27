@@ -88,9 +88,14 @@ def turn_lease(session: AssistantSession, *, required: bool = True) -> Iterator[
             AssistantSession.objects.filter(id=session.id).update(busy_until=None)
 
 
-def check_limits(session: AssistantSession) -> None:
+def check_limits(session: AssistantSession, *, daily_cap: bool = True) -> None:
+    """The per-conversation ceiling always; the rolling 24-hour cap across every conversation
+    only where `daily_cap` says so. That cap bounds model spend, and the guided chat has none."""
+
     if session.user_message_count >= settings.ASSISTANT_MAX_USER_MESSAGES_PER_SESSION:
         raise AssistantLimitReachedApiError
+    if not daily_cap:
+        return
     since = timezone.now() - timedelta(days=1)
     sent_today = AssistantMessage.objects.filter(role=Role.USER, created_at__gte=since).count()
     if sent_today >= settings.ASSISTANT_DAILY_USER_MESSAGE_CAP:

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.117.0
+  version: 1.118.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -212,12 +212,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
-        '503':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-          description: ''
   /api/v1/assistant/conversation/messages/:
     post:
       operationId: assistant_message_create
@@ -292,12 +286,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AssistantConversationCreated'
-          description: ''
-        '503':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
           description: ''
   /api/v1/auth/csrf/:
     get:
@@ -24746,10 +24734,19 @@ components:
           type: boolean
         has_open_booking:
           type: boolean
+        mode:
+          allOf:
+          - $ref: '#/components/schemas/AssistantModeEnum'
+          description: |-
+            Who answers: `ai`, the AI agent, or `guided`, fixed steps and buttons with no AI. The server's `AI_ASSISTANT_ENABLED` switch decides; it can change between reads.
+
+            * `ai` - AI agent
+            * `guided` - Guided chat
       required:
       - has_open_booking
       - is_answering
       - messages
+      - mode
       - signed_in
     AssistantConversationCreated:
       type: object
@@ -24807,6 +24804,14 @@ components:
       required:
       - client_message_id
       - text
+    AssistantModeEnum:
+      enum:
+      - ai
+      - guided
+      type: string
+      description: |-
+        * `ai` - AI agent
+        * `guided` - Guided chat
     AssistantTurn:
       type: object
       properties:

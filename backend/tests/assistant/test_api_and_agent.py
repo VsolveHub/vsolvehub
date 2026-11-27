@@ -1,5 +1,6 @@
 """The HTTP surface and the tool loop, with a scripted model standing in for the vendor."""
 
+import logging
 from collections.abc import Sequence
 from datetime import timedelta
 from http import HTTPStatus
@@ -63,7 +64,7 @@ def _reply(text: str = "", *calls: ToolCall) -> ModelReply:
 
 @pytest.fixture
 def enabled(settings: SettingsWrapper) -> None:
-    settings.ASSISTANT_ENABLED = True
+    settings.AI_ASSISTANT_ENABLED = True
 
 
 def _use(monkeypatch: pytest.MonkeyPatch, model: ScriptedModel) -> ScriptedModel:
@@ -86,22 +87,73 @@ def _send(client: APIClient, token: str, text: str, message_id: str) -> Any:
     )
 
 
-def test_a_disabled_assistant_refuses_to_start(settings: SettingsWrapper) -> None:
-    settings.ASSISTANT_ENABLED = False
+def _no_model_may_be_built(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse() -> ScriptedModel:
+        raise AssertionError("the guided chat must not build a model")
 
-    response = APIClient().post("/api/v1/assistant/conversations/")
-
-    assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
-    assert response.json()["error"]["code"] == "assistant_unavailable"
+    monkeypatch.setattr(views, "chat_model_from_settings", refuse)
 
 
-def test_a_disabled_assistant_refuses_reads_too(settings: SettingsWrapper) -> None:
-    settings.ASSISTANT_ENABLED = False
+def test_switched_off_the_chat_still_starts_and_says_it_is_guided(
+    settings: SettingsWrapper, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.AI_ASSISTANT_ENABLED = False
+    _no_model_may_be_built(monkeypatch)
+    client = APIClient()
 
-    response = APIClient().get("/api/v1/assistant/conversation/", **{TOKEN: "any-token"})
+    token = _start(client)
+    read = client.get("/api/v1/assistant/conversation/", **{TOKEN: token})
 
-    assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
-    assert response.json()["error"]["code"] == "assistant_unavailable"
+    assert read.status_code == HTTPStatus.OK
+    assert read.json()["mode"] == "guided"
+
+
+def test_switched_off_a_message_is_answered_without_a_model(
+    settings: SettingsWrapper, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.AI_ASSISTANT_ENABLED = False
+    _no_model_may_be_built(monkeypatch)
+    client = APIClient()
+    token = _start(client)
+
+    response = _send(client, token, "hello", "msg-00000010")
+
+    assert response.status_code == HTTPStatus.OK, response.json()
+    answer = response.json()["messages"][-1]
+    assert answer["sender"] == "assistant"
+    assert answer["text"]
+    stored = AssistantMessage.objects.get(role=AssistantMessage.Role.ASSISTANT)
+    assert (stored.provider, stored.input_tokens, stored.output_tokens) == ("guided", 0, 0)
+    assert AssistantSession.objects.get().input_tokens == 0
+
+
+def test_switched_on_without_a_key_the_guided_chat_answers_and_it_is_logged(
+    settings: SettingsWrapper, caplog: pytest.LogCaptureFixture
+) -> None:
+    settings.AI_ASSISTANT_ENABLED = True
+    settings.ASSISTANT_PRIMARY_PROVIDER = "gemini"
+    settings.ASSISTANT_FALLBACK_PROVIDER = ""
+    settings.GEMINI_API_KEY = ""
+    client = APIClient()
+
+    with caplog.at_level(logging.ERROR, logger="apps.assistant.views"):
+        token = _start(client)
+        response = _send(client, token, "hello", "msg-00000011")
+
+    assert response.status_code == HTTPStatus.OK
+    assert AssistantMessage.objects.get(role=AssistantMessage.Role.ASSISTANT).provider == "guided"
+    assert any(r.getMessage() == "assistant.ai_not_configured" for r in caplog.records)
+
+
+@pytest.mark.usefixtures("enabled")
+def test_switched_on_the_conversation_says_it_is_the_ai(monkeypatch: pytest.MonkeyPatch) -> None:
+    _use(monkeypatch, ScriptedModel([]))
+    client = APIClient()
+    token = _start(client)
+
+    body = client.get("/api/v1/assistant/conversation/", **{TOKEN: token}).json()
+
+    assert body["mode"] == "ai"
 
 
 @pytest.mark.usefixtures("enabled")

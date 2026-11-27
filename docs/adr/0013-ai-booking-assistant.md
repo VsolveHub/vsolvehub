@@ -44,7 +44,8 @@ second copy for the chat would be two booking engines that agree until the day t
    turn: the Customer must have seen the price and answered it. One open booking per conversation
    is a database constraint.
 8. **Providers are fail-closed (ADR 0004).** `ASSISTANT_PRIMARY_PROVIDER` (Gemini) needs its key and
-   model or the API answers `503`. The OpenAI fallback is opt-in through
+   model, or no customer text is sent to it (amended 2026-11-28: the guided chat answers instead of
+   a `503`; see below). The OpenAI fallback is opt-in through
    `ASSISTANT_FALLBACK_PROVIDER` and every use of it is logged. Both are thin `requests` adapters
    with bounded timeouts, like the Razorpay adapter; no vendor SDK is added.
 9. **Spend is bounded.** Per-user/IP throttles, a per-conversation message cap, a rolling 24-hour
@@ -60,3 +61,33 @@ second copy for the chat would be two booking engines that agree until the day t
   decision (proposed: 90 days).
 - The customer `customer_booking_confirmed` notice added alongside this work applies to every
   booking, not only chat bookings.
+
+## Amendment, 28 November 2026: the guided chat (no AI)
+
+The owner wants the chat to keep booking without paying per token, with Gemini kept, not deleted.
+
+- **One switch.** `AI_ASSISTANT_ENABLED` (renamed from `ASSISTANT_ENABLED`) picks who answers each
+  message: the agent in `agent.py` (`true`) or the guided chat in `apps.assistant.guided` (`false`,
+  the default). The chat itself is always on; the website's `NEXT_PUBLIC_ASSISTANT_ENABLED` is gone.
+  Clients read `mode` on the conversation for wording only (contract 1.118.0).
+- **Same tools, same guards.** The guided chat runs the ten tools through `execute_tool`, plus two
+  read-only ones the model is never offered (`browse_catalog`, `slot_calendar`). Decisions 2-7
+  hold unchanged: it books only A1 visits, a price is shown in one message and accepted in a later
+  one, one open booking per conversation, payment on the booking page.
+- **No model, no guesses.** Buttons carry the choices; typed text is read for a button's words, a
+  number, yes or no, a day or a clock time, a few intents (start over, status, cancel, help), and
+  otherwise searched as catalogue keywords, with English, Hindi and Telugu words in Latin letters.
+  Anything else is answered "Sorry, I didn't quite get that" with the same buttons again. Replies
+  are fixed English sentences (`guided/wording.py`) around tool data.
+- **Fail-closed, never dark.** Switched on without a key and model, the guided chat answers and
+  `assistant.ai_not_configured` is logged. No customer text leaves the server in guided mode.
+- **Spend.** The rolling 24-hour cap bounds model spend and applies to the AI only; throttles and
+  the per-conversation message cap apply to both.
+
+### Consequences
+
+- Guided turns cost nothing and answer in milliseconds; stored answers say `provider=guided`.
+- The guided chat understands less than the model: long sentences, mixed requests and replies in
+  Hindi or Telugu are the AI's. Turning it back on is one line in the server's `.env`.
+- A conversation can switch between the two mid-way: the guided chat keeps its own step in the
+  session state, and the model reads the guided replies as plain text.

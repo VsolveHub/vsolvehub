@@ -103,7 +103,7 @@ export default function TabsLayout() {
   const tabs: TabItem[] = [
     { name: "Home", href: "/", icon: "home" },
     { name: "Search", href: "/catalog", icon: "services" },
-    { name: "AI Chat", href: "/ai-chat", icon: "aichat" },
+    { name: "Chat", href: "/ai-chat", icon: "aichat" },
     { name: "Bookings", href: "/activity", icon: "bookings" },
     status === "signedIn"
       ? { name: "Profile", href: "/account", icon: "profile" }
@@ -111,7 +111,7 @@ export default function TabsLayout() {
   ];
 
   const handleTabPress = (tab: TabItem) => {
-    if (tab.name === "AI Chat") {
+    if (tab.name === "Chat") {
       if (status === "signedIn") {
         router.push("/ai-chat" as never);
       } else {

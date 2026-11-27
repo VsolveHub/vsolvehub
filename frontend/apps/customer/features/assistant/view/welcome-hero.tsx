@@ -12,10 +12,13 @@ import { useCategories } from "@/features/catalog/client-queries";
 export function WelcomeHero({
   onPick,
   disabled,
+  ai,
 }: {
   /** Called with a service category's name when the customer picks its chip. */
   onPick: (categoryName: string) => void;
   disabled: boolean;
+  /** The AI is answering (`mode: "ai"`). Otherwise the guided chat is, and nothing says "AI". */
+  ai: boolean;
 }) {
   const categoryNames = useStarterCategories();
 
@@ -25,7 +28,7 @@ export function WelcomeHero({
         <HelperBot />
       </div>
       <p className="mt-3 text-lg font-extrabold tracking-tight text-navy-900">
-        V Solve <span className="text-[#EA580C]">Hub</span> AI
+        V Solve <span className="text-[#EA580C]">Hub</span> {ai ? "AI" : "Assistant"}
       </p>
       <p className="mt-1 text-sm text-[#6B6560]">How can I help you today?</p>
       {categoryNames.length ? (

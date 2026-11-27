@@ -24,17 +24,24 @@ import { WelcomeHero } from "./welcome-hero";
  * second payment surface. Hidden on screens that already own the bottom of the
  * viewport (cart, checkout, the booking flow, sign-in) so it never covers a
  * docked action.
+ *
+ * Always on: the server's one switch (`AI_ASSISTANT_ENABLED`) decides whether
+ * the AI or the guided chat answers, and reports it as `mode`. Only the wording
+ * follows it — "AI" is said only when the AI is answering.
  */
 
-const ENABLED = process.env.NEXT_PUBLIC_ASSISTANT_ENABLED === "true";
 const HIDDEN_PREFIXES = ["/cart", "/checkout", "/login", "/signup", "/book/", "/bookings/"];
 const MAX_MESSAGE_LENGTH = 1000;
 /** `create_session` in backend/apps/assistant/services.py writes the greeting first. */
 const OPENING_GREETING_SEQUENCE = 1;
+const PLACEHOLDER = {
+  ai: "e.g. AC not cooling, tomorrow evening",
+  guided: "Type a service, e.g. AC repair",
+} as const;
 
 export function AssistantWidget() {
   const pathname = usePathname() ?? "/";
-  if (!ENABLED || HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return null;
+  if (HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return null;
   return <AssistantLauncher pathname={pathname} />;
 }
 
@@ -86,6 +93,8 @@ function AssistantPanel({ pathname, onClose }: { pathname: string; onClose: () =
       !(message.sequence === OPENING_GREETING_SEQUENCE && message.sender === "assistant"),
   );
   const answering = send.isPending || Boolean(conversation.data?.is_answering);
+  // Until the server says otherwise, nothing claims to be AI.
+  const aiAnswers = conversation.data?.mode === "ai";
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
@@ -152,6 +161,7 @@ function AssistantPanel({ pathname, onClose }: { pathname: string; onClose: () =
         {/* Always at the top of the chat, so the starter chips stay one tap away. */}
         <WelcomeHero
           key={token ?? "new"}
+          ai={aiAnswers}
           disabled={!token || send.isPending}
           onPick={(categoryName) => sendText(`I need ${categoryName}`)}
         />
@@ -199,7 +209,7 @@ function AssistantPanel({ pathname, onClose }: { pathname: string; onClose: () =
           }}
           rows={1}
           maxLength={MAX_MESSAGE_LENGTH}
-          placeholder="e.g. AC not cooling, tomorrow evening"
+          placeholder={aiAnswers ? PLACEHOLDER.ai : PLACEHOLDER.guided}
           aria-label="Your message"
           className="max-h-28 flex-1 resize-none rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-[#00112e]"
         />
