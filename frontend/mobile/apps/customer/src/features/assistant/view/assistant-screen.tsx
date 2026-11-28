@@ -2,7 +2,7 @@
 import { describeError } from "@vsolve/query/native";
 import { Logo, Text } from "@vsolve/mobile-ui";
 import { type Href, useFocusEffect, usePathname, useRouter } from "expo-router";
-import { Check, Pencil, Send, SquarePen, Trash2, Volume2, VolumeX, X } from "lucide-react-native";
+import { Check, Pencil, Plus, Send, Trash2, Volume2, VolumeX, X } from "lucide-react-native";
 import {
   type ComponentRef,
   type ReactNode,
@@ -183,9 +183,11 @@ export function AssistantScreen({
     [send, token],
   );
 
-  // A chat nobody has written in is already a new chat: do not replace it with another.
+  // New chat (+), the same rule as the website. A chat nobody has written in is already a new
+  // chat, and a reply still being written is not thrown away, so both disable it.
+  const canStartNewChat = Boolean(token) && hasCustomerMessage && !answering;
   const startNewChat = () => {
-    if (token && hasCustomerMessage) reset();
+    if (canStartNewChat) reset();
   };
 
   // A failed start leaves no token, so Send stays off until it runs again; a failed read just re-reads.
@@ -246,11 +248,15 @@ export function AssistantScreen({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="New chat"
+              accessibilityState={{ disabled: !canStartNewChat }}
+              disabled={!canStartNewChat}
               hitSlop={8}
               onPress={startNewChat}
-              className="min-h-10 min-w-10 items-center justify-center rounded-lg active:bg-white/10"
+              className={`min-h-10 min-w-10 items-center justify-center rounded-lg active:bg-white/10 ${
+                canStartNewChat ? "" : "opacity-40"
+              }`}
             >
-              <SquarePen size={18} color="#FFFFFF" />
+              <Plus size={20} color="#FFFFFF" />
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -282,11 +288,15 @@ export function AssistantScreen({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="New chat"
+              accessibilityState={{ disabled: !canStartNewChat }}
+              disabled={!canStartNewChat}
               hitSlop={8}
               onPress={startNewChat}
-              className="min-h-11 min-w-11 items-center justify-center rounded-full active:bg-slate-100"
+              className={`min-h-11 min-w-11 items-center justify-center rounded-full active:bg-slate-100 ${
+                canStartNewChat ? "" : "opacity-40"
+              }`}
             >
-              <SquarePen size={21} color="#1E293B" />
+              <Plus size={22} color="#1E293B" />
             </Pressable>
           </View>
         </View>

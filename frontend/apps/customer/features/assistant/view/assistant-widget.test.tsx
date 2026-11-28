@@ -116,6 +116,31 @@ describe("AssistantWidget", () => {
     expect(hooks.save).toHaveBeenCalledWith(null);
   });
 
+  it("starts a fresh chat from the + button", () => {
+    openChat();
+
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+
+    expect(hooks.save).toHaveBeenCalledWith(null);
+  });
+
+  it("keeps + off while a reply is being written", () => {
+    hooks.isAnswering = true;
+    openChat();
+
+    expect(screen.getByRole("button", { name: "New chat" })).toBeDisabled();
+  });
+
+  it("keeps + off for a chat nobody has written in: it is already new", () => {
+    hooks.messages = [DEFAULT_MESSAGES[0]];
+    openChat();
+
+    const newChat = screen.getByRole("button", { name: "New chat" });
+    expect(newChat).toBeDisabled();
+    fireEvent.click(newChat);
+    expect(hooks.save).not.toHaveBeenCalled();
+  });
+
   it("does not say AI while the guided chat answers", () => {
     openChat();
     expect(screen.getByText(/Assistant$/)).toBeInTheDocument();

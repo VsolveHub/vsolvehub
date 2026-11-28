@@ -1,7 +1,7 @@
 "use client";
 
 import { describeError } from "@vsolve/query";
-import { Check, Pencil, Send, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { Check, Pencil, Plus, Send, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -373,7 +373,7 @@ function AssistantPanel({
   onToggleMute: () => void;
   mode: AssistantMode;
 }) {
-  const { token, loaded, hideMessages } = tokenState;
+  const { token, loaded, hideMessages, save: saveToken } = tokenState;
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -417,6 +417,22 @@ function AssistantPanel({
   const error = start.error ?? send.error ?? conversation.error;
 
   /*
+   * New chat (+), the same rule as the phone app. A chat nobody has written in is already new, and
+   * a reply still being written is not thrown away, so both disable it. The old chat stays on the
+   * server and any booking it made stays in My bookings; only this browser lets go of it, and the
+   * panel starts a fresh conversation at once.
+   */
+  const hasCustomerMessage = pending !== null || messages.some((m) => m.sender === "customer");
+  const canStartNewChat = Boolean(token) && hasCustomerMessage && !answering;
+  const startNewChat = () => {
+    if (!canStartNewChat) return;
+    if (start.isError) start.reset();
+    setDraft("");
+    saveToken(null);
+    inputRef.current?.focus();
+  };
+
+  /*
    * Edit and delete, on the customer's latest message only, and only while no answer is being
    * written, so neither can contradict a step the assistant has already taken. The server keeps
    * every message, so both work by hiding in this browser: that message and the replies after it.
@@ -445,6 +461,16 @@ function AssistantPanel({
           <p className="text-xs text-white/70">Tell me what you need done at home</p>
         </div>
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={startNewChat}
+            disabled={!canStartNewChat}
+            aria-label="New chat"
+            title="New chat"
+            className="rounded-lg p-1.5 text-white/80 hover:bg-white/10 hover:text-white cursor-pointer disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
+          >
+            <Plus className="size-5" aria-hidden />
+          </button>
           <button
             type="button"
             onClick={onToggleMute}
