@@ -29,6 +29,15 @@ Customer:
 - **Changed** `POST /rides/`: a quote with `pickup_at` creates a `BOOKED` ride; `409
   too_many_booked` over 3.
 - **Changed** `POST /rides/{id}/cancel/` and the Operations cancel: allowed in `BOOKED`.
+- **Added** to every ride: `pickup_at`, `rental_hours`, `round_trip`, `return_at`, `fare_lines` (the
+  bill: `code` FARE, PACKAGE, WAITING, EXTRA_KM or EXTRA_TIME, `text`, `amount_paise`) and `rental`
+  (time and km used so far, only while a rental is in trip, else null).
+- **Added** to the rider's ride: `search_starts_at` (booked trips only). Also on each history row.
+- **Changed** the ride `drop`: a rental has no destination, so `latitude` and `longitude` are null
+  and `address` is empty.
+- **Added** `GET /rides/booked/`: the rider's booked trips, soonest pickup first.
+- **Changed** captain offers: adds `pickup_at`, `rental_hours`, `round_trip` and `return_at`.
+- **Changed** captain earnings: rental and outstation trips count like rides.
 - **Renamed** generated enum `VehicleTypesEnum` to `VehicleTypeEnum`.
 
 ## 1.119.0 - Pick up & Drop V1

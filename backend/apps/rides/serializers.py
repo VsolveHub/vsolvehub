@@ -1,5 +1,5 @@
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -20,7 +20,12 @@ from apps.rides.engine import (
     ride_otp,
     searching_again,
 )
-from apps.rides.fares import outstation_billed_km, outstation_days, rental_included_km
+from apps.rides.fares import (
+    outstation_billed_km,
+    outstation_days,
+    rental_included_km,
+    track_metres,
+)
 from apps.rides.models import (
     OPEN_RIDE_STATES,
     PARCEL_LIMIT_FIELDS,
@@ -39,6 +44,7 @@ from apps.rides.models import (
     RideRateCard,
     RideSosEvent,
     RideState,
+    RideTrackPoint,
     VehicleType,
 )
 from apps.rides.selectors import (
@@ -91,6 +97,7 @@ __all__ = [
     "RatingSerializer",
     "RideCaptainSerializer",
     "RideCreateSerializer",
+    "RideDropSerializer",
     "RideHistorySerializer",
     "RideOfferSerializer",
     "RidePlaceSerializer",
@@ -518,6 +525,14 @@ class RidePlaceSerializer(serializers.Serializer[Any]):
     address = serializers.CharField()
 
 
+class RideDropSerializer(serializers.Serializer[Any]):
+    """Where the ride ends. A rental has no destination (D10): its place stays empty."""
+
+    latitude = serializers.DecimalField(max_digits=9, decimal_places=6, allow_null=True)
+    longitude = serializers.DecimalField(max_digits=9, decimal_places=6, allow_null=True)
+    address = serializers.CharField(allow_blank=True)
+
+
 #: While the ride is in these states each side sees the other's phone number (brief §5.4).
 PHONE_VISIBLE_STATES = (
     RideState.CAPTAIN_ASSIGNED,
@@ -540,6 +555,81 @@ def _drop(ride: Ride) -> dict[str, Any]:
         "longitude": ride.drop_longitude,
         "address": ride.drop_label,
     }
+
+
+class FareLineSerializer(serializers.Serializer[Any]):
+    code = serializers.CharField(help_text="FARE, PACKAGE, WAITING, EXTRA_KM or EXTRA_TIME.")
+    # Not `label`: DRF reserves that name on every serializer.
+    text = serializers.CharField()
+    amount_paise = serializers.IntegerField()
+
+
+class RentalUsageSerializer(serializers.Serializer[Any]):
+    hours = serializers.IntegerField()
+    included_km = serializers.IntegerField()
+    used_minutes = serializers.IntegerField(help_text="Minutes since the start code, so far.")
+    used_km = serializers.IntegerField(help_text="Whole km so far, from the GPS track.")
+
+
+def fare_lines(ride: Ride) -> list[dict[str, Any]]:
+    """The bill line by line, from the ride's own fields. Lines add up to the fare plus extras.
+
+    A rental's extras use the rate card the rider was quoted (D11). A parcel's return leg is not a
+    line here: it has its own amount on the parcel.
+    """
+    if ride.kind == RideKind.RENTAL:
+        card = ride.quote.rate_card
+        package = f"{ride.rental_hours} h package"
+        lines = [{"code": "PACKAGE", "text": package, "amount_paise": ride.fare_paise}]
+        if ride.extra_km:
+            lines.append(
+                {
+                    "code": "EXTRA_KM",
+                    "text": f"{ride.extra_km} extra km",
+                    "amount_paise": ride.extra_km * card.per_km_paise,
+                }
+            )
+        if ride.extra_minutes:
+            lines.append(
+                {
+                    "code": "EXTRA_TIME",
+                    "text": f"{ride.extra_minutes} extra min",
+                    "amount_paise": ride.extra_minutes * card.per_minute_paise,
+                }
+            )
+    else:
+        lines = [{"code": "FARE", "text": "Fare", "amount_paise": ride.fare_paise}]
+    if ride.waiting_paise:
+        lines.append({"code": "WAITING", "text": "Waiting", "amount_paise": ride.waiting_paise})
+    return lines
+
+
+def rental_usage(ride: Ride) -> dict[str, Any] | None:
+    """A rental in trip: the time and km used so far, against its package. Else None."""
+    if (
+        ride.kind != RideKind.RENTAL
+        or ride.state != RideState.IN_TRIP
+        or ride.started_at is None
+        or ride.rental_hours is None
+    ):
+        return None
+    now = timezone.now()
+    points = RideTrackPoint.objects.filter(
+        ride=ride, captured_at__gte=ride.started_at, captured_at__lte=now
+    ).order_by("captured_at", "id")
+    return {
+        "hours": ride.rental_hours,
+        "included_km": rental_included_km(ride.rental_hours),
+        "used_minutes": int((now - ride.started_at).total_seconds() // 60),
+        "used_km": track_metres(points) // 1000,
+    }
+
+
+def _search_starts_at(ride: Ride) -> datetime | None:
+    """A booked trip starts searching this long before pickup (D7). Else None."""
+    if ride.state != RideState.BOOKED or ride.pickup_at is None:
+        return None
+    return ride.pickup_at - timedelta(minutes=int(settings.RIDES_BOOKED_LEAD_MINUTES))
 
 
 class CaptainPositionSerializer(serializers.Serializer[Any]):
@@ -610,6 +700,12 @@ class _RideBaseSerializer(serializers.ModelSerializer[Ride]):
     emergency_number = serializers.SerializerMethodField(
         help_text="The number the SOS Call button dials. From the server; never hard-coded."
     )
+    fare_lines = serializers.SerializerMethodField(
+        help_text="The bill, line by line. The lines add up to the final fare, or the quote."
+    )
+    rental = serializers.SerializerMethodField(
+        help_text="A rental in trip: time and km used against its package. Else null."
+    )
 
     class Meta:
         model = Ride
@@ -634,8 +730,22 @@ class _RideBaseSerializer(serializers.ModelSerializer[Ride]):
             "cancelled_by",
             "cancel_reason",
             "emergency_number",
+            "pickup_at",
+            "rental_hours",
+            "round_trip",
+            "return_at",
+            "fare_lines",
+            "rental",
         )
         read_only_fields = fields
+
+    @extend_schema_field(FareLineSerializer(many=True))
+    def get_fare_lines(self, obj: Ride) -> list[dict[str, Any]]:
+        return fare_lines(obj)
+
+    @extend_schema_field(RentalUsageSerializer(allow_null=True))
+    def get_rental(self, obj: Ride) -> dict[str, Any] | None:
+        return rental_usage(obj)
 
     def get_emergency_number(self, obj: Ride) -> str:
         del obj
@@ -645,7 +755,7 @@ class _RideBaseSerializer(serializers.ModelSerializer[Ride]):
     def get_pickup(self, obj: Ride) -> dict[str, Any]:
         return _pickup(obj)
 
-    @extend_schema_field(RidePlaceSerializer)
+    @extend_schema_field(RideDropSerializer)
     def get_drop(self, obj: Ride) -> dict[str, Any]:
         return _drop(obj)
 
@@ -745,6 +855,9 @@ class RideSerializer(_RideBaseSerializer):
     my_rating = serializers.SerializerMethodField(
         help_text="The stars the rider gave, or null: ask for a rating while it is null."
     )
+    search_starts_at = serializers.SerializerMethodField(
+        help_text="A booked trip only: when the search for a captain starts."
+    )
 
     class Meta(_RideBaseSerializer.Meta):
         fields = (
@@ -754,6 +867,7 @@ class RideSerializer(_RideBaseSerializer):
             "otp",
             "searching_again",
             "my_rating",
+            "search_starts_at",
         )
         read_only_fields = fields
 
@@ -772,6 +886,9 @@ class RideSerializer(_RideBaseSerializer):
 
     def get_my_rating(self, obj: Ride) -> int | None:
         return _my_rating(obj, ActorKind.RIDER)
+
+    def get_search_starts_at(self, obj: Ride) -> datetime | None:
+        return _search_starts_at(obj)
 
     def get_searching_again(self, obj: Ride) -> bool:
         return searching_again(obj)
@@ -892,6 +1009,12 @@ class RideHistorySerializer(serializers.ModelSerializer[Ride]):
 
     pickup_address = serializers.CharField(source="pickup_label")
     drop_address = serializers.CharField(source="drop_label")
+    search_starts_at = serializers.SerializerMethodField(
+        help_text="A booked trip only: when the search for a captain starts."
+    )
+
+    def get_search_starts_at(self, obj: Ride) -> datetime | None:
+        return _search_starts_at(obj)
 
     class Meta:
         model = Ride
@@ -908,6 +1031,11 @@ class RideHistorySerializer(serializers.ModelSerializer[Ride]):
             "created_at",
             "completed_at",
             "cancelled_by",
+            "pickup_at",
+            "rental_hours",
+            "round_trip",
+            "return_at",
+            "search_starts_at",
         )
         read_only_fields = fields
 
@@ -1157,6 +1285,12 @@ class RideOfferSerializer(serializers.ModelSerializer[RideOffer]):
     fare_paise = serializers.IntegerField(source="ride.fare_paise", read_only=True)
     trip_distance_m = serializers.IntegerField(source="ride.quote.distance_m", read_only=True)
     trip_duration_s = serializers.IntegerField(source="ride.quote.duration_s", read_only=True)
+    pickup_at = serializers.DateTimeField(source="ride.pickup_at", read_only=True, allow_null=True)
+    rental_hours = serializers.IntegerField(
+        source="ride.rental_hours", read_only=True, allow_null=True
+    )
+    round_trip = serializers.BooleanField(source="ride.round_trip", read_only=True)
+    return_at = serializers.DateTimeField(source="ride.return_at", read_only=True, allow_null=True)
 
     class Meta:
         model = RideOffer
@@ -1172,6 +1306,10 @@ class RideOfferSerializer(serializers.ModelSerializer[RideOffer]):
             "fare_paise",
             "trip_distance_m",
             "trip_duration_s",
+            "pickup_at",
+            "rental_hours",
+            "round_trip",
+            "return_at",
             "offered_at",
             "expires_at",
         )
@@ -1181,7 +1319,7 @@ class RideOfferSerializer(serializers.ModelSerializer[RideOffer]):
     def get_pickup(self, obj: RideOffer) -> dict[str, Any]:
         return _pickup(obj.ride)
 
-    @extend_schema_field(RidePlaceSerializer)
+    @extend_schema_field(RideDropSerializer)
     def get_drop(self, obj: RideOffer) -> dict[str, Any]:
         return _drop(obj.ride)
 

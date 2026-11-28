@@ -24179,6 +24179,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/Availability'
           description: ''
+  /api/v1/rides/booked/:
+    get:
+      operationId: rides_booked_list
+      description: The rider's trips booked for later, soonest pickup first (D6, D7).
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      tags:
+      - rides
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRiderBookedRides'
+          description: ''
   /api/v1/rides/quotes/:
     post:
       operationId: rides_quotes_create
@@ -27471,7 +27492,7 @@ components:
           readOnly: true
         drop:
           allOf:
-          - $ref: '#/components/schemas/RidePlace'
+          - $ref: '#/components/schemas/RideDrop'
           readOnly: true
         route_polyline:
           type: string
@@ -27530,6 +27551,37 @@ components:
           readOnly: true
           description: The number the SOS Call button dials. From the server; never
             hard-coded.
+        pickup_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rental_hours:
+          type: integer
+          readOnly: true
+          nullable: true
+        round_trip:
+          type: boolean
+          readOnly: true
+        return_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        fare_lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/FareLine'
+          readOnly: true
+          description: The bill, line by line. The lines add up to the final fare,
+            or the quote.
+        rental:
+          allOf:
+          - $ref: '#/components/schemas/RentalUsage'
+          nullable: true
+          readOnly: true
+          description: 'A rental in trip: time and km used against its package. Else
+            null.'
         rider:
           allOf:
           - $ref: '#/components/schemas/RideRider'
@@ -27554,6 +27606,7 @@ components:
       - created_at
       - drop
       - emergency_number
+      - fare_lines
       - fare_paise
       - final_fare_paise
       - id
@@ -27563,7 +27616,12 @@ components:
       - payment_method
       - payment_status
       - pickup
+      - pickup_at
+      - rental
+      - rental_hours
+      - return_at
       - rider
+      - round_trip
       - route_polyline
       - started_at
       - state
@@ -33278,6 +33336,20 @@ components:
           minimum: 1
       required:
       - expected_version
+    FareLine:
+      type: object
+      properties:
+        code:
+          type: string
+          description: FARE, PACKAGE, WAITING, EXTRA_KM or EXTRA_TIME.
+        text:
+          type: string
+        amount_paise:
+          type: integer
+      required:
+      - amount_paise
+      - code
+      - text
     FareQuote:
       type: object
       properties:
@@ -40023,7 +40095,7 @@ components:
           readOnly: true
         drop:
           allOf:
-          - $ref: '#/components/schemas/RidePlace'
+          - $ref: '#/components/schemas/RideDrop'
           readOnly: true
         route_polyline:
           type: string
@@ -40082,6 +40154,37 @@ components:
           readOnly: true
           description: The number the SOS Call button dials. From the server; never
             hard-coded.
+        pickup_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rental_hours:
+          type: integer
+          readOnly: true
+          nullable: true
+        round_trip:
+          type: boolean
+          readOnly: true
+        return_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        fare_lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/FareLine'
+          readOnly: true
+          description: The bill, line by line. The lines add up to the final fare,
+            or the quote.
+        rental:
+          allOf:
+          - $ref: '#/components/schemas/RentalUsage'
+          nullable: true
+          readOnly: true
+          description: 'A rental in trip: time and km used against its package. Else
+            null.'
         service_area_id:
           type: string
           format: uuid
@@ -40143,6 +40246,7 @@ components:
       - dispatch_round
       - drop
       - emergency_number
+      - fare_lines
       - fare_paise
       - final_fare_paise
       - id
@@ -40154,8 +40258,13 @@ components:
       - payment_method
       - payment_status
       - pickup
+      - pickup_at
       - ratings
+      - rental
+      - rental_hours
+      - return_at
       - rider
+      - round_trip
       - route_polyline
       - service_area_id
       - started_at
@@ -40801,6 +40910,25 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OpsRideRow'
+      required:
+      - next
+      - previous
+      - results
+    PaginatedRiderBookedRides:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RideHistory'
       required:
       - next
       - previous
@@ -51804,6 +51932,24 @@ components:
       description: |-
         * `ONE_WAY` - Drop only
         * `ROUND_TRIP` - Drop and collect
+    RentalUsage:
+      type: object
+      properties:
+        hours:
+          type: integer
+        included_km:
+          type: integer
+        used_minutes:
+          type: integer
+          description: Minutes since the start code, so far.
+        used_km:
+          type: integer
+          description: Whole km so far, from the GPS track.
+      required:
+      - hours
+      - included_km
+      - used_km
+      - used_minutes
     ReportRequest:
       type: object
       properties:
@@ -52734,7 +52880,7 @@ components:
           readOnly: true
         drop:
           allOf:
-          - $ref: '#/components/schemas/RidePlace'
+          - $ref: '#/components/schemas/RideDrop'
           readOnly: true
         route_polyline:
           type: string
@@ -52793,6 +52939,37 @@ components:
           readOnly: true
           description: The number the SOS Call button dials. From the server; never
             hard-coded.
+        pickup_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rental_hours:
+          type: integer
+          readOnly: true
+          nullable: true
+        round_trip:
+          type: boolean
+          readOnly: true
+        return_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        fare_lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/FareLine'
+          readOnly: true
+          description: The bill, line by line. The lines add up to the final fare,
+            or the quote.
+        rental:
+          allOf:
+          - $ref: '#/components/schemas/RentalUsage'
+          nullable: true
+          readOnly: true
+          description: 'A rental in trip: time and km used against its package. Else
+            null.'
         parcel:
           allOf:
           - $ref: '#/components/schemas/Parcel'
@@ -52821,6 +52998,12 @@ components:
           readOnly: true
           description: 'The stars the rider gave, or null: ask for a rating while
             it is null.'
+        search_starts_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+          description: 'A booked trip only: when the search for a captain starts.'
       required:
       - cancel_reason
       - cancelled_by
@@ -52831,6 +53014,7 @@ components:
       - created_at
       - drop
       - emergency_number
+      - fare_lines
       - fare_paise
       - final_fare_paise
       - id
@@ -52841,7 +53025,13 @@ components:
       - payment_method
       - payment_status
       - pickup
+      - pickup_at
+      - rental
+      - rental_hours
+      - return_at
+      - round_trip
       - route_polyline
+      - search_starts_at
       - searching_again
       - started_at
       - state
@@ -52905,6 +53095,27 @@ components:
           description: Required when the quote is a Pick up & Drop quote.
       required:
       - quote_id
+    RideDrop:
+      type: object
+      description: 'Where the ride ends. A rental has no destination (D10): its place
+        stays empty.'
+      properties:
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        address:
+          type: string
+      required:
+      - address
+      - latitude
+      - longitude
     RideHistory:
       type: object
       description: One past or current ride in a list, for the rider or the captain.
@@ -52953,6 +53164,29 @@ components:
           allOf:
           - $ref: '#/components/schemas/CancelledByEnum'
           readOnly: true
+        pickup_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rental_hours:
+          type: integer
+          readOnly: true
+          nullable: true
+        round_trip:
+          type: boolean
+          readOnly: true
+        return_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        search_starts_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+          description: 'A booked trip only: when the search for a captain starts.'
       required:
       - cancelled_by
       - completed_at
@@ -52964,6 +53198,11 @@ components:
       - kind
       - payment_status
       - pickup_address
+      - pickup_at
+      - rental_hours
+      - return_at
+      - round_trip
+      - search_starts_at
       - state
       - vehicle_type
     RideOffer:
@@ -52990,7 +53229,7 @@ components:
           readOnly: true
         drop:
           allOf:
-          - $ref: '#/components/schemas/RidePlace'
+          - $ref: '#/components/schemas/RideDrop'
           readOnly: true
         parcel:
           allOf:
@@ -53011,6 +53250,23 @@ components:
         trip_duration_s:
           type: integer
           readOnly: true
+        pickup_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rental_hours:
+          type: integer
+          readOnly: true
+          nullable: true
+        round_trip:
+          type: boolean
+          readOnly: true
+        return_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         offered_at:
           type: string
           format: date-time
@@ -53028,8 +53284,12 @@ components:
       - offered_at
       - parcel
       - pickup
+      - pickup_at
       - pickup_distance_m
+      - rental_hours
+      - return_at
       - ride_id
+      - round_trip
       - trip_distance_m
       - trip_duration_s
       - vehicle_type

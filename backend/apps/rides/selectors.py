@@ -233,6 +233,9 @@ class Earnings:
     cash_collected_paise: int
 
 
+FARE_KINDS = (RideKind.RIDE, RideKind.RENTAL, RideKind.OUTSTATION)
+
+
 def captain_earnings(partner: PartnerProfile, *, period: str) -> Earnings:
     """Completed rides since local midnight (`today`) or since Monday (`week`), in India time.
 
@@ -264,15 +267,15 @@ def captain_earnings(partner: PartnerProfile, *, period: str) -> Earnings:
         count=Count("id"),
         earned=Sum(
             Case(
-                When(kind=RideKind.RIDE, then=F("final_fare_paise")),
+                When(kind__in=FARE_KINDS, then=F("final_fare_paise")),
                 default=parcel_collected,
                 output_field=BigIntegerField(),
             )
         ),
         collected=Sum(
             Case(
-                When(kind=RideKind.RIDE, payment_status=collected, then=F("final_fare_paise")),
-                When(kind=RideKind.RIDE, then=Value(0)),
+                When(kind__in=FARE_KINDS, payment_status=collected, then=F("final_fare_paise")),
+                When(kind__in=FARE_KINDS, then=Value(0)),
                 default=parcel_collected,
                 output_field=BigIntegerField(),
             )

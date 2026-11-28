@@ -259,7 +259,12 @@ export function TripScreen() {
   const step = paidRide ? "done" : tripStep(ride);
   const phone = ride.rider.phone_number;
   const name = firstName(ride.rider.name);
-  const place = step === "to_pickup" ? ride.pickup : step === "in_trip" ? ride.drop : null;
+  // A rental has no destination (Taxi brief D10): its drop has no coordinates, so nothing to map.
+  const drop =
+    ride.drop.latitude !== null && ride.drop.longitude !== null
+      ? { latitude: ride.drop.latitude, longitude: ride.drop.longitude, address: ride.drop.address }
+      : null;
+  const place = step === "to_pickup" ? ride.pickup : step === "in_trip" ? drop : null;
   const showMap = place !== null && isInAppMapAvailable();
 
   // Navigate (when there is somewhere to go), Call and SOS: round icon buttons with a label, the

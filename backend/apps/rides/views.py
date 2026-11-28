@@ -75,6 +75,7 @@ from common.observability.context import get_request_id
 from common.pagination import (
     CURSOR_PARAMETER,
     STATUS_PARAMETER,
+    NewestFirstPagination,
     OperationsNewestFirstPagination,
     filter_statuses,
     page_serializer,
@@ -477,6 +478,29 @@ class RidesView(APIView):
         if result.replayed:
             response["Idempotent-Replay"] = "true"
         return response
+
+
+class SoonestFirstPagination(NewestFirstPagination):
+    """Booked trips: the soonest pickup first, with `id` as the tiebreak."""
+
+    ordering = ("pickup_at", "id")
+
+
+class BookedRidesView(APIView):
+    """The rider's trips booked for later, soonest pickup first (D6, D7)."""
+
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        operation_id="rides_booked_list",
+        parameters=[CURSOR_PARAMETER],
+        responses=page_serializer(RideHistorySerializer, "PaginatedRiderBookedRides"),
+    )
+    def get(self, request: Any) -> Response:
+        rides = Ride.objects.filter(rider=request.user, state=RideState.BOOKED)
+        return paginated(
+            request, self, rides, RideHistorySerializer, pagination=SoonestFirstPagination
+        )
 
 
 class RideDetailView(APIView):

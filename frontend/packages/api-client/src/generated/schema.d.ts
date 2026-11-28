@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.120.0)
- * Checksum: c2edbe702e2f2987
+ * Checksum: 223d7d97a060abc7
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -10040,6 +10040,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rides/booked/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The rider's trips booked for later, soonest pickup first (D6, D7). */
+        get: operations["rides_booked_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rides/quotes/": {
         parameters: {
             query?: never;
@@ -11434,7 +11451,7 @@ export interface components {
             readonly state: components["schemas"]["StateEnum"];
             readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
             readonly pickup: components["schemas"]["RidePlace"];
-            readonly drop: components["schemas"]["RidePlace"];
+            readonly drop: components["schemas"]["RideDrop"];
             readonly route_polyline: string;
             readonly fare_paise: number;
             readonly waiting_paise: number;
@@ -11455,6 +11472,16 @@ export interface components {
             readonly cancel_reason: string;
             /** @description The number the SOS Call button dials. From the server; never hard-coded. */
             readonly emergency_number: string;
+            /** Format: date-time */
+            readonly pickup_at: string | null;
+            readonly rental_hours: number | null;
+            readonly round_trip: boolean;
+            /** Format: date-time */
+            readonly return_at: string | null;
+            /** @description The bill, line by line. The lines add up to the final fare, or the quote. */
+            readonly fare_lines: components["schemas"]["FareLine"][];
+            /** @description A rental in trip: time and km used against its package. Else null. */
+            readonly rental: components["schemas"]["RentalUsage"] | null;
             readonly rider: components["schemas"]["RideRider"];
             /** @description Pick up & Drop only; null for a ride. */
             readonly parcel: components["schemas"]["CaptainParcel"] | null;
@@ -13752,6 +13779,12 @@ export interface components {
         };
         ExpectedVersionRequest: {
             expected_version: number;
+        };
+        FareLine: {
+            /** @description FARE, PACKAGE, WAITING, EXTRA_KM or EXTRA_TIME. */
+            code: string;
+            text: string;
+            amount_paise: number;
         };
         FareQuote: {
             /** Format: uuid */
@@ -16351,7 +16384,7 @@ export interface components {
             readonly state: components["schemas"]["StateEnum"];
             readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
             readonly pickup: components["schemas"]["RidePlace"];
-            readonly drop: components["schemas"]["RidePlace"];
+            readonly drop: components["schemas"]["RideDrop"];
             readonly route_polyline: string;
             readonly fare_paise: number;
             readonly waiting_paise: number;
@@ -16372,6 +16405,16 @@ export interface components {
             readonly cancel_reason: string;
             /** @description The number the SOS Call button dials. From the server; never hard-coded. */
             readonly emergency_number: string;
+            /** Format: date-time */
+            readonly pickup_at: string | null;
+            readonly rental_hours: number | null;
+            readonly round_trip: boolean;
+            /** Format: date-time */
+            readonly return_at: string | null;
+            /** @description The bill, line by line. The lines add up to the final fare, or the quote. */
+            readonly fare_lines: components["schemas"]["FareLine"][];
+            /** @description A rental in trip: time and km used against its package. Else null. */
+            readonly rental: components["schemas"]["RentalUsage"] | null;
             /** Format: uuid */
             readonly service_area_id: string;
             readonly rider: components["schemas"]["OpsPerson"];
@@ -16619,6 +16662,13 @@ export interface components {
             /** Format: uri */
             previous: string | null;
             results: components["schemas"]["OpsRideRow"][];
+        };
+        PaginatedRiderBookedRides: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["RideHistory"][];
         };
         PaginatedRiderRideHistory: {
             /** Format: uri */
@@ -20982,6 +21032,14 @@ export interface components {
          * @enum {string}
          */
         RentalTransportTripEnum: "ONE_WAY" | "ROUND_TRIP";
+        RentalUsage: {
+            hours: number;
+            included_km: number;
+            /** @description Minutes since the start code, so far. */
+            used_minutes: number;
+            /** @description Whole km so far, from the GPS track. */
+            used_km: number;
+        };
         ReportRequest: {
             reason: string;
             detail?: string;
@@ -21384,7 +21442,7 @@ export interface components {
             readonly state: components["schemas"]["StateEnum"];
             readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
             readonly pickup: components["schemas"]["RidePlace"];
-            readonly drop: components["schemas"]["RidePlace"];
+            readonly drop: components["schemas"]["RideDrop"];
             readonly route_polyline: string;
             readonly fare_paise: number;
             readonly waiting_paise: number;
@@ -21405,6 +21463,16 @@ export interface components {
             readonly cancel_reason: string;
             /** @description The number the SOS Call button dials. From the server; never hard-coded. */
             readonly emergency_number: string;
+            /** Format: date-time */
+            readonly pickup_at: string | null;
+            readonly rental_hours: number | null;
+            readonly round_trip: boolean;
+            /** Format: date-time */
+            readonly return_at: string | null;
+            /** @description The bill, line by line. The lines add up to the final fare, or the quote. */
+            readonly fare_lines: components["schemas"]["FareLine"][];
+            /** @description A rental in trip: time and km used against its package. Else null. */
+            readonly rental: components["schemas"]["RentalUsage"] | null;
             /** @description Pick up & Drop only; null for a ride. */
             readonly parcel: components["schemas"]["Parcel"] | null;
             readonly captain: components["schemas"]["RideCaptain"] | null;
@@ -21414,6 +21482,11 @@ export interface components {
             readonly searching_again: boolean;
             /** @description The stars the rider gave, or null: ask for a rating while it is null. */
             readonly my_rating: number | null;
+            /**
+             * Format: date-time
+             * @description A booked trip only: when the search for a captain starts.
+             */
+            readonly search_starts_at: string | null;
         };
         /** @description Who is coming: what the rider sees once a captain accepts. */
         RideCaptain: {
@@ -21441,6 +21514,14 @@ export interface components {
             /** @description Required when the quote is a Pick up & Drop quote. */
             parcel?: components["schemas"]["ParcelRequestRequest"];
         };
+        /** @description Where the ride ends. A rental has no destination (D10): its place stays empty. */
+        RideDrop: {
+            /** Format: decimal */
+            latitude: string | null;
+            /** Format: decimal */
+            longitude: string | null;
+            address: string;
+        };
         /** @description One past or current ride in a list, for the rider or the captain. */
         RideHistory: {
             /** Format: uuid */
@@ -21458,6 +21539,17 @@ export interface components {
             /** Format: date-time */
             readonly completed_at: string | null;
             readonly cancelled_by: components["schemas"]["CancelledByEnum"];
+            /** Format: date-time */
+            readonly pickup_at: string | null;
+            readonly rental_hours: number | null;
+            readonly round_trip: boolean;
+            /** Format: date-time */
+            readonly return_at: string | null;
+            /**
+             * Format: date-time
+             * @description A booked trip only: when the search for a captain starts.
+             */
+            readonly search_starts_at: string | null;
         };
         /** @description A ride request on the captain's screen, with the server's deadline. */
         RideOffer: {
@@ -21468,13 +21560,19 @@ export interface components {
             readonly kind: string;
             readonly vehicle_type: string;
             readonly pickup: components["schemas"]["RidePlace"];
-            readonly drop: components["schemas"]["RidePlace"];
+            readonly drop: components["schemas"]["RideDrop"];
             /** @description Pick up & Drop only: how to meet at each end and where the money is collected. */
             readonly parcel: components["schemas"]["ParcelOffer"] | null;
             readonly pickup_distance_m: number;
             readonly fare_paise: number;
             readonly trip_distance_m: number;
             readonly trip_duration_s: number;
+            /** Format: date-time */
+            readonly pickup_at: string | null;
+            readonly rental_hours: number | null;
+            readonly round_trip: boolean;
+            /** Format: date-time */
+            readonly return_at: string | null;
             /** Format: date-time */
             readonly offered_at: string;
             /** Format: date-time */
@@ -46181,6 +46279,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Availability"];
+                };
+            };
+        };
+    };
+    rides_booked_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedRiderBookedRides"];
                 };
             };
         };

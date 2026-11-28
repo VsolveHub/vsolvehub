@@ -268,11 +268,16 @@ export function ParcelTripScreen() {
   const sender = firstName(parcel.pickup?.name ?? "Sender");
   const receiver = firstName(parcel.drop?.name ?? "Receiver");
   const amount = amountToCollect(ride);
+  // A rental has no destination (Taxi brief D10): its drop has no coordinates, so nothing to map.
+  const drop =
+    ride.drop.latitude !== null && ride.drop.longitude !== null
+      ? { latitude: ride.drop.latitude, longitude: ride.drop.longitude, address: ride.drop.address }
+      : null;
   const place =
     step === "to_pickup" || step === "returning"
       ? ride.pickup
       : step === "to_drop" || step === "hand_over"
-        ? ride.drop
+        ? drop
         : null;
   const showMap = place !== null && isInAppMapAvailable();
   const { labels, at } = parcelProgress(ride, step);
