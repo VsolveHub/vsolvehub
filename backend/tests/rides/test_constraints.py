@@ -14,12 +14,14 @@ from apps.identity.models import User
 from apps.locations.models import ServiceArea
 from apps.partners.models import PartnerProfile
 from apps.rides.models import (
+    KIND_VEHICLE_TYPES,
     ActorKind,
     CaptainDutySession,
     CaptainPass,
     CaptainPassPlan,
     FareQuote,
     Ride,
+    RideKind,
     RideOffer,
     RideRateCard,
     RideRating,
@@ -78,10 +80,13 @@ def test_new_version_allowed_once_the_old_card_is_inactive() -> None:
 
 def test_each_vehicle_type_has_its_own_active_card() -> None:
     area = make_area()
-    for vehicle_type in VehicleType.values:
+    ride_vehicles = KIND_VEHICLE_TYPES[RideKind.RIDE]
+    for vehicle_type in ride_vehicles:
         make_card(area, vehicle_type=vehicle_type)
 
-    assert RideRateCard.objects.filter(service_area=area, is_active=True).count() == 3
+    assert RideRateCard.objects.filter(service_area=area, is_active=True).count() == len(
+        ride_vehicles
+    )
 
 
 def test_version_cannot_repeat_for_the_same_area_and_vehicle_type() -> None:

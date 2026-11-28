@@ -5,7 +5,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("locations", "0005_phase2_supply_and_unserved_demand"),
         ("partners", "0034_ride_captain_document_kinds"),
@@ -150,16 +149,12 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="farequote",
             name="drop_latitude",
-            field=models.DecimalField(
-                blank=True, decimal_places=6, max_digits=9, null=True
-            ),
+            field=models.DecimalField(blank=True, decimal_places=6, max_digits=9, null=True),
         ),
         migrations.AlterField(
             model_name="farequote",
             name="drop_longitude",
-            field=models.DecimalField(
-                blank=True, decimal_places=6, max_digits=9, null=True
-            ),
+            field=models.DecimalField(blank=True, decimal_places=6, max_digits=9, null=True),
         ),
         migrations.AlterField(
             model_name="farequote",
@@ -200,16 +195,12 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="ride",
             name="drop_latitude",
-            field=models.DecimalField(
-                blank=True, decimal_places=6, max_digits=9, null=True
-            ),
+            field=models.DecimalField(blank=True, decimal_places=6, max_digits=9, null=True),
         ),
         migrations.AlterField(
             model_name="ride",
             name="drop_longitude",
-            field=models.DecimalField(
-                blank=True, decimal_places=6, max_digits=9, null=True
-            ),
+            field=models.DecimalField(blank=True, decimal_places=6, max_digits=9, null=True),
         ),
         migrations.AlterField(
             model_name="ride",
@@ -342,16 +333,12 @@ class Migration(migrations.Migration):
                     ("pickup_longitude__lte", 180),
                     models.Q(
                         ("drop_latitude__isnull", True),
-                        models.Q(
-                            ("drop_latitude__gte", -90), ("drop_latitude__lte", 90)
-                        ),
+                        models.Q(("drop_latitude__gte", -90), ("drop_latitude__lte", 90)),
                         _connector="OR",
                     ),
                     models.Q(
                         ("drop_longitude__isnull", True),
-                        models.Q(
-                            ("drop_longitude__gte", -180), ("drop_longitude__lte", 180)
-                        ),
+                        models.Q(("drop_longitude__gte", -180), ("drop_longitude__lte", 180)),
                         _connector="OR",
                     ),
                 ),
@@ -382,7 +369,11 @@ class Migration(migrations.Migration):
             model_name="farequote",
             constraint=models.CheckConstraint(
                 condition=models.Q(
-                    models.Q(("kind", "RENTAL"), ("rental_hours__in", (2, 4, 8))),
+                    models.Q(
+                        ("kind", "RENTAL"),
+                        ("rental_hours__in", (2, 4, 8)),
+                        ("rental_hours__isnull", False),
+                    ),
                     models.Q(
                         models.Q(("kind", "RENTAL"), _negated=True),
                         ("rental_hours__isnull", True),
@@ -431,7 +422,11 @@ class Migration(migrations.Migration):
             model_name="ride",
             constraint=models.CheckConstraint(
                 condition=models.Q(
-                    models.Q(("kind", "RENTAL"), ("rental_hours__in", (2, 4, 8))),
+                    models.Q(
+                        ("kind", "RENTAL"),
+                        ("rental_hours__in", (2, 4, 8)),
+                        ("rental_hours__isnull", False),
+                    ),
                     models.Q(
                         models.Q(("kind", "RENTAL"), _negated=True),
                         ("rental_hours__isnull", True),
@@ -501,9 +496,7 @@ class Migration(migrations.Migration):
                             ),
                         ),
                     ),
-                    models.Q(
-                        ("kind", "PARCEL"), ("vehicle_type__in", ("BIKE", "AUTO"))
-                    ),
+                    models.Q(("kind", "PARCEL"), ("vehicle_type__in", ("BIKE", "AUTO"))),
                     models.Q(
                         ("kind", "RENTAL"),
                         (

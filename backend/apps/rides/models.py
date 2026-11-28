@@ -178,9 +178,9 @@ _DROP_MATCHES_KIND = Q(
     kind=RideKind.RENTAL, drop_latitude__isnull=True, drop_longitude__isnull=True, drop_label=""
 ) | (~Q(kind=RideKind.RENTAL) & Q(drop_latitude__isnull=False, drop_longitude__isnull=False))
 #: Rental hours on a rental only, and one of the packages (D10).
-_RENTAL_HOURS_MATCH_KIND = Q(kind=RideKind.RENTAL, rental_hours__in=RENTAL_HOURS) | (
-    ~Q(kind=RideKind.RENTAL) & Q(rental_hours__isnull=True)
-)
+_RENTAL_HOURS_MATCH_KIND = Q(
+    kind=RideKind.RENTAL, rental_hours__isnull=False, rental_hours__in=RENTAL_HOURS
+) | (~Q(kind=RideKind.RENTAL) & Q(rental_hours__isnull=True))
 #: A round trip is an outstation trip with a return time (D12, D14); nothing else has one.
 _ROUND_TRIP_HAS_RETURN = Q(round_trip=True, kind=RideKind.OUTSTATION, return_at__isnull=False) | Q(
     round_trip=False, return_at__isnull=True
