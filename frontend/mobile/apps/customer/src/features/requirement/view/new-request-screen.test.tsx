@@ -185,7 +185,12 @@ test("a service with no questions opens on Where and when, step 1 of 2", async (
   mockServiceState = service([VISIT_FIRST_VARIANT]);
   const view = await render(<NewRequestScreen serviceSlug="custom-furniture-work" />);
 
-  expect(view.getByText("Step 1 of 2 — Where and when?")).toBeTruthy();
+  // The website's phone header: the service as the title, "1 of 2", and the screen's own heading.
+  expect(view.getByText("Custom furniture & woodwork")).toBeTruthy();
+  expect(view.getByText("1 of 2")).toBeTruthy();
+  expect(view.getByText("Where and when")).toBeTruthy();
+  expect(view.getByText("The site")).toBeTruthy();
+  expect(view.getByText("Gopanpalle — 500032")).toBeTruthy();
   expect(view.getByText("When should the pro come?")).toBeTruthy();
   expect(view.getByText("A pro visits, measures and quotes in writing. Nothing to fill.")).toBeTruthy();
   expect(view.queryByText("Job description *")).toBeNull();
@@ -196,7 +201,8 @@ test("a service with questions walks all three steps, starting with the question
   mockServiceState = service([QUESTION_VARIANT]);
   const view = await render(<NewRequestScreen serviceSlug="custom-furniture-work" />);
 
-  expect(view.getByText("Step 1 of 3 — What needs doing?")).toBeTruthy();
+  expect(view.getByText("1 of 3")).toBeTruthy();
+  expect(view.getByText("What needs doing?")).toBeTruthy();
   expect(view.getByText("What are we building?")).toBeTruthy();
   expect(view.getByText("Wardrobe")).toBeTruthy();
 });
@@ -226,13 +232,16 @@ test("Where and when saves the address and date, then offers the server's prices
 
   const view = await render(<NewRequestScreen serviceSlug="custom-furniture-work" />);
 
-  // Continue waits for a date; the address is the Customer's default.
+  // Continue waits for a date; the address is the Customer's default. The date is picked in the
+  // website's sheet: open the row, tap a day, "Use this date".
+  await fireEvent.press(view.getByText("When should the pro come?"));
   await fireEvent.press(
     view
       .getAllByRole("radio")
       .find((element) => String(element.props.accessibilityLabel ?? "").startsWith("Today"))!,
   );
-  await fireEvent.press(view.getByText("Continue"));
+  await fireEvent.press(view.getByText("Use this date"));
+  await fireEvent.press(view.getByText("Continue →"));
 
   await waitFor(() => {
     expect(mockCreate).toHaveBeenCalledWith({
@@ -247,7 +256,7 @@ test("Where and when saves the address and date, then offers the server's prices
     );
   });
   await waitFor(() => {
-    expect(view.getByText("Step 2 of 2 — Choose visits and send")).toBeTruthy();
+    expect(view.getByText("Choose visits & send")).toBeTruthy();
   });
 
   // The plan's prices are the server's; nothing on the screen calls the visits free.
@@ -258,6 +267,7 @@ test("Where and when saves the address and date, then offers the server's prices
 
   // One time per professional, from the server's grid, before anything can be sent.
   expect(view.getByText("Choose each visit time")).toBeTruthy();
-  expect(view.getByText("Choose visit times")).toBeTruthy();
+  expect(view.getByText("2 of 2")).toBeTruthy();
+  await fireEvent.press(view.getByText("Send a request"));
   expect(mockSubmit).not.toHaveBeenCalled();
 });

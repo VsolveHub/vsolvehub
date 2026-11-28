@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 
-import { readCustomerVisitSlotGrid } from "../model/customer-visit-slots";
+import { readCustomerVisitSlotGrid } from "../../model/customer-visit-slots";
 import { CustomerVisitSlotChooser } from "./customer-visit-slot-chooser";
 import { VisitPlanChooser } from "./visit-plan-chooser";
 

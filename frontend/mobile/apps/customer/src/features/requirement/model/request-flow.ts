@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/requirement/view/requirement-flow.tsx (its pure helpers),
 // frontend/apps/customer/features/project-request/view/parts/visit-plan-chooser.tsx (`defaultPlanSize`),
 // frontend/apps/customer/features/project-request/view/visits-send-screen.tsx (`answerLabel`) and
-// frontend/apps/customer/features/booking/view/parts/date-sheet.tsx (`offeredDays`).
+// frontend/apps/customer/features/project-request/view/parts/option-tiles.tsx (`toggleValue`).
 import type { Schemas } from "@vsolve/api-client";
 
 import type { PlanTierView } from "@/features/access/adapters";
@@ -186,19 +186,6 @@ export function sendReassurance(planPriceLabel: string | null): string {
     : `Free to send. ${planPriceLabel} only when a pro confirms a time.`;
 }
 
-/** The send button's words: what is still missing, or the send itself. */
-export function sendButtonLabel({
-  needsVisitPlan,
-  needsVisitTimes,
-}: {
-  needsVisitPlan: boolean;
-  needsVisitTimes: boolean;
-}): string {
-  if (needsVisitPlan) return "Select number of estimates";
-  if (needsVisitTimes) return "Choose visit times";
-  return "Send a request";
-}
-
 /** True when every required question on the list has an answer. */
 export function requiredAnswered(
   questions: readonly RequirementQuestionView[],
@@ -254,59 +241,9 @@ export function toggleValue(values: readonly string[], value: string): string[] 
   return values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value];
 }
 
-/** The flexibility bands, in days, as the wire wants them. */
-export const FLEXIBILITY_OPTIONS = [
-  { value: 0, label: "Exact" },
-  { value: 7, label: "± a week" },
-  { value: 30, label: "± a month" },
-] as const;
-
-/** The one line the visit-first screen says instead of asking more. */
-export const VISIT_FIRST_REASSURANCE =
-  "A pro visits, measures and quotes in writing. Nothing to fill.";
-
-export interface OfferedDay {
-  /** `YYYY-MM-DD`, built from local parts. */
-  iso: string;
-  /** Days from today. */
-  offset: number;
-  date: Date;
-}
-
 /** `YYYY-MM-DD` from local date parts — `toISOString()` would shift the day east of UTC. */
 export function toIsoDate(date: Date): string {
   const month = `${date.getMonth() + 1}`.padStart(2, "0");
   const day = `${date.getDate()}`.padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
-}
-
-/**
- * The days a start date can be picked from, as the web's date sheet offers them.
- *
- * Ten days from today for a job or a visit; an event is booked further ahead and never for
- * today, so it starts tomorrow and runs 180 days. Each day keeps its true distance from
- * today, so "Tomorrow" stays "Tomorrow" wherever the list begins.
- */
-export function offeredDays(
-  { eventMode }: { eventMode: boolean },
-  now: Date = new Date(),
-): OfferedDay[] {
-  const horizonDays = eventMode ? 180 : 10;
-  const earliestOffsetDays = eventMode ? 1 : 0;
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  return Array.from({ length: horizonDays }, (_, index) => {
-    const offset = index + earliestOffsetDays;
-    const date = new Date(today);
-    date.setDate(today.getDate() + offset);
-    return { iso: toIsoDate(date), date, offset };
-  });
-}
-
-/** Parse `YYYY-MM-DD` from local parts; `new Date(iso)` shifts the day west of UTC. */
-export function localDate(isoDate: string): Date | null {
-  const [year, month, day] = isoDate.split("-").map(Number);
-  if (year === undefined || month === undefined || day === undefined) return null;
-  if (Number.isNaN(year) || Number.isNaN(month) || Number.isNaN(day)) return null;
-  return new Date(year, month - 1, day);
 }

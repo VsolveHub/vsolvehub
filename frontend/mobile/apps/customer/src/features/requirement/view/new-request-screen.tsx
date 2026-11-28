@@ -1,19 +1,11 @@
 // Ported from frontend/apps/customer/features/requirement/view/requirement-flow.tsx (its phone-width
-// branch) and frontend/apps/customer/app/(flow)/requests/new/[service]/page.tsx, in this app's own design.
+// branch) and frontend/apps/customer/app/(flow)/requests/new/[service]/page.tsx.
 import { ApiRequestError } from "@vsolve/api-client";
-import { EmptyState, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
+import { EmptyState, ErrorState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
 import { describeError, isLifecycleUnsupported } from "@vsolve/query/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  View,
-} from "react-native";
+import { Pressable, RefreshControl, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { toPlanTierViews } from "@/features/access/adapters";
@@ -30,8 +22,12 @@ import {
   readCustomerVisitSlotGrid,
   tokensForCustomerVisitSelection,
 } from "@/features/project-request/model/customer-visit-slots";
-import { CustomerVisitSlotChooser } from "@/features/project-request/view/customer-visit-slot-chooser";
-import { VisitPlanChooser } from "@/features/project-request/view/visit-plan-chooser";
+import { CustomerVisitSlotChooser } from "@/features/project-request/view/parts/customer-visit-slot-chooser";
+import { VisitPlanChooser } from "@/features/project-request/view/parts/visit-plan-chooser";
+import { VisitsSendScreen } from "@/features/project-request/view/visits-send-screen";
+import { WhatScreen } from "@/features/project-request/view/what-screen";
+import { WhereWhenScreen } from "@/features/project-request/view/where-when-screen";
+import { WizardShell } from "@/features/project-request/view/wizard-shell";
 
 import {
   selectionOnlyQuestionSet,
@@ -45,21 +41,20 @@ import { eventBriefShape } from "../model/event-brief";
 import {
   defaultAnswers,
   defaultPlanSize,
-  offeredDays,
   persistCustomerVisitSlotsForSubmit,
   persistVisitPlanSelectionForSubmit,
   prepareRequirementForSubmit,
   requestVariant,
   requiredAnswered,
-  sendButtonLabel,
   sendReassurance,
   serviceQuestionOf,
   startOfLocalDay,
+  toIsoDate,
   toPlaceAndDateSaveInput,
   type PreparedDraft,
 } from "../model/request-flow";
 import { nextScreen, previousScreen, type Screen } from "../model/screens";
-import { isAnswered } from "../model/state";
+import { isAnswered, isServiceDateUsable } from "../model/state";
 import {
   existingDraftId,
   isDraftUnusable,
@@ -73,42 +68,23 @@ import {
   useSubmitRequirement,
   type RequirementDraft,
 } from "../queries";
-import {
-  FlowNotices,
-  QuestionField,
-  RequestSummary,
-  StepButton,
-  WhatStep,
-  WhereWhenStep,
-} from "./request-steps";
+import { RequirementSent } from "./requirement-sent";
 
 /**
- * "Tell us what you need" — the request flow for workforce (A3) and project (A5) services.
- *
- * ## One screen, the website's rules
+ * "Tell us what you need" — the request flow for workforce (A3) and project (A5) services, as the
+ * website draws it at phone width: the wizard shell with its step meter, "What needs doing?",
+ * "Where and when" and "Choose visits & send", then "Your request is with us".
  *
  * The steps are read off the catalogue with the web's own `activeScreens`: a variant that
- * publishes questions walks What → Where and when → Choose visits and send; a variant that
- * publishes none (every visit-first project service) opens on "Where and when" and counts
- * "1 of 2". There is no second screen for the question-free case — that branch used to show a
- * free-text box with no address or date, which the server refuses to send.
- *
- * ## The server's order of writes
- *
- * As on the web: leaving "What" creates (or reuses) the draft with the answers; leaving "Where
- * and when" saves the address and date; "Send" saves the visit plan, then one visit time per
- * professional, then submits. Prices and visit times are the server's — the plan's tiers and
- * the visit-slot grid — and nothing is charged until a professional confirms a time.
+ * publishes no questions opens on "Where and when" and counts "1 of 2". As on the web, leaving
+ * "What" creates (or reuses) the draft with the answers; leaving "Where and when" saves the
+ * address and dates; "Send" saves the visit plan, then one visit time per professional, then
+ * submits. Prices and visit times are the server's.
  */
 
 type ServiceDetail = NonNullable<ReturnType<typeof useServiceDetail>["data"]>;
 type RequirementVariant = ServiceDetail["requirement_variants"][number];
-
-const STEP_TITLE: Record<Screen, string> = {
-  what: "What needs doing?",
-  where_when: "Where and when?",
-  visits_send: "Choose visits and send",
-};
+type Address = NonNullable<ReturnType<typeof useAddresses>["data"]>[number];
 
 export function NewRequestScreen({ serviceSlug }: { serviceSlug: string }) {
   const service = useServiceDetail(serviceSlug);
@@ -120,23 +96,25 @@ export function NewRequestScreen({ serviceSlug }: { serviceSlug: string }) {
 
   if (service.isPending) {
     return (
-      <CenteredState>
-        <Spinner size="md" />
-        <Text className="mt-3 text-sm font-semibold text-slate-600">Loading service details…</Text>
-      </CenteredState>
+      <PageState>
+        <View accessibilityLabel="Loading this service" className="w-full gap-3">
+          <Skeleton className="h-8 w-2/3" />
+          <Skeleton className="h-40 w-full" />
+        </View>
+      </PageState>
     );
   }
 
   if (service.isError || service.data === undefined) {
     return (
-      <CenteredState>
+      <PageState>
         <ErrorState
           title="We could not load this service"
           message={describeError(service.error).message}
           actionLabel="Try again"
           onAction={() => void service.refetch()}
         />
-      </CenteredState>
+      </PageState>
     );
   }
 
@@ -159,12 +137,13 @@ export function NewRequestScreen({ serviceSlug }: { serviceSlug: string }) {
   );
 }
 
-function CenteredState({ children }: { children: ReactNode }) {
+/** The web route's `main mx-auto max-w-2xl px-4 pb-16 pt-10`, below the status bar. */
+function PageState({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <View
-      style={{ paddingTop: Math.max(insets.top + 16, 32) }}
-      className="flex-1 items-center justify-center bg-white p-6"
+      style={{ paddingTop: insets.top + 40, paddingBottom: Math.max(insets.bottom, 16) + 48 }}
+      className="flex-1 bg-canvas px-4"
     >
       {children}
     </View>
@@ -175,38 +154,45 @@ function CenteredState({ children }: { children: ReactNode }) {
 function NotTakingRequests({ service }: { service: ServiceDetail }) {
   const router = useRouter();
   return (
-    <CenteredState>
+    <PageState>
       <EmptyState
         title="We do not take requests for this yet"
         description={`${service.name} is not open for workforce or project requests at the moment. Nothing has been sent and nothing is charged. You may be able to book it as a single visit instead.`}
         action={
-          <View className="items-center gap-2">
+          <View className="flex-row flex-wrap items-center justify-center gap-3">
             <Pressable
               accessibilityRole="button"
               onPress={() => router.replace(`/book/${service.slug}` as never)}
-              className="min-h-11 items-center justify-center rounded-xl bg-[#EA580C] px-5 py-3 active:bg-[#C2410C]"
+              className={buttonStyles({ variant: "primary" })}
             >
-              <Text className="text-sm font-bold text-white">Book a visit instead</Text>
+              <Text className="text-sm font-semibold text-action-text">Book a visit instead</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               onPress={() => router.replace("/requests/new" as never)}
-              className="min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 active:bg-slate-50"
+              className={buttonStyles({ variant: "outline" })}
             >
-              <Text className="text-sm font-bold text-[#0B1B3D]">Choose something else</Text>
+              <Text className="text-sm font-semibold text-text">Choose something else</Text>
             </Pressable>
           </View>
         }
       />
-    </CenteredState>
+    </PageState>
   );
 }
 
+/** Locality and pincode. A full address truncates to the part that identifies nothing. */
+function addressSummaryLine(addresses: readonly Address[], addressId: string | null): string | null {
+  if (addressId === null) return null;
+  const address = addresses.find((candidate) => candidate.id === addressId);
+  if (address === undefined) return null;
+  const locality = address.locality || address.city;
+  return locality === "" ? address.postal_code : `${locality} — ${address.postal_code}`;
+}
+
 /**
- * The sentence under a refused submit.
- *
- * Three refusals are named because each needs a different next action and the generic copy
- * gets all three wrong.
+ * The sentence under a refused submit. Three refusals are named because each needs a different
+ * next action and the generic copy gets all three wrong.
  */
 function submitFailureCopy(error: unknown): string | null {
   if (error === null || error === undefined) return null;
@@ -222,6 +208,54 @@ function submitFailureCopy(error: unknown): string | null {
   return describeError(error, "mutation").message;
 }
 
+function FlowNotices({
+  writeError,
+  choosePlanError,
+  chooseVisitSlotsError,
+  submitError,
+}: {
+  writeError: unknown;
+  choosePlanError?: unknown;
+  chooseVisitSlotsError?: unknown;
+  submitError?: string | null;
+}) {
+  return (
+    <View className="gap-3">
+      {writeError !== null && writeError !== undefined ? (
+        <ErrorState
+          title="We could not save that"
+          message={
+            isLifecycleUnsupported(writeError)
+              ? "We do not take requests for this service yet. Nothing you entered has been sent."
+              : describeError(writeError, "mutation").message
+          }
+          severity="error"
+          inline
+        />
+      ) : null}
+      {choosePlanError !== null && choosePlanError !== undefined ? (
+        <ErrorState
+          title="We could not save that choice"
+          message={describeError(choosePlanError, "mutation").message}
+          severity="error"
+          inline
+        />
+      ) : null}
+      {chooseVisitSlotsError !== null && chooseVisitSlotsError !== undefined ? (
+        <ErrorState
+          title="We could not save those visit times"
+          message={describeError(chooseVisitSlotsError, "mutation").message}
+          severity="error"
+          inline
+        />
+      ) : null}
+      {submitError !== null && submitError !== undefined ? (
+        <ErrorState title="We could not send that" message={submitError} severity="error" inline />
+      ) : null}
+    </View>
+  );
+}
+
 function RequestFlow({
   service,
   variant,
@@ -234,7 +268,6 @@ function RequestFlow({
   onRefreshService: () => Promise<void>;
 }) {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
 
   // The brief, read off the catalogue — never off the service's name or slug.
   const questions = useMemo(
@@ -252,10 +285,9 @@ function RequestFlow({
     return offered ? { code: question.code, value: initialSelection } : null;
   }, [initialSelection, questions]);
   // Visit-first is the A5 shape: a pro visits, measures and quotes, so the date is the visit
-  // date and there is no flexibility band to ask. Events keep their own date wording.
+  // date and there is no flexibility band or deadline to ask. Events keep their own wording.
   const visitFirst = variant.fulfilment_archetype === "A5_CUSTOM_PROJECT" && !brief.isEvent;
   const singleDate = brief.isEvent || visitFirst;
-  const days = useMemo(() => offeredDays({ eventMode: brief.isEvent }), [brief.isEvent]);
 
   const [screen, setScreen] = useState<Screen>(() => firstScreen(screens));
   const [answers, setAnswers] = useState<Record<string, unknown>>(() => ({
@@ -265,6 +297,7 @@ function RequestFlow({
   const [chosenAddressId, setChosenAddressId] = useState<string | null>(null);
   const [requestedStart, setRequestedStart] = useState<string | null>(null);
   const [flexibilityDays, setFlexibilityDays] = useState(0);
+  const [serviceBy, setServiceBy] = useState<string | null>(null);
   const [requirementId, setRequirementId] = useState<string | null>(null);
   const [archetype, setArchetype] = useState<RequirementArchetype | null>(null);
   const [pendingPlanSize, setPendingPlanSize] = useState<number | null>(null);
@@ -284,7 +317,6 @@ function RequestFlow({
   const addresses = useMemo(() => addressesQuery.data ?? [], [addressesQuery.data]);
   // The web's rule: the chosen address while it exists, else the default, else the first.
   const addressId = preferredAddressId(addresses, chosenAddressId);
-  const address = addresses.find((candidate) => candidate.id === addressId) ?? null;
 
   const createRequirement = useCreateRequirement();
   const saveRequirement = useSaveRequirement();
@@ -363,7 +395,7 @@ function RequestFlow({
   }, [requestToReopen, router]);
 
   // Resume this Customer's open draft for the service, as the web does: a draft already sent
-  // opens its request; an editable one fills the screen unless the Customer has started typing.
+  // opens its request; an editable one fills the screen unless the Customer has started.
   const resumable = requirementId === null ? (record.data ?? null) : null;
 
   useEffect(() => {
@@ -371,8 +403,8 @@ function RequestFlow({
     router.replace(`/requests/${resumable.id}` as never);
   }, [resumable, router]);
 
-  // Adopted during render — React's pattern for state derived from a newly arrived value —
-  // so the screen never paints the empty brief first. Runs once: afterwards the draft is ours.
+  // Adopted during render — React's pattern for state derived from a newly arrived value — so
+  // the screen never paints the empty brief first. Runs once: afterwards the draft is ours.
   if (resumable !== null && resumable.status === "DRAFT") {
     setRequirementId(resumable.id);
     setArchetype(toArchetype(resumable));
@@ -380,16 +412,23 @@ function RequestFlow({
       const intent = toDraftIntent(resumable);
       setAnswers((current) => ({ ...current, ...intent.answers }));
       if (intent.addressId !== null) setChosenAddressId(intent.addressId);
-      // A remembered date that is no longer offered (it has passed) is left for the Customer
-      // to pick again rather than sent.
-      if (intent.requestedStart !== null && days.some((day) => day.iso === intent.requestedStart)) {
+      // A remembered date that has passed is left for the Customer to pick again.
+      if (
+        intent.requestedStart !== null &&
+        isServiceDateUsable(intent.requestedStart, toIsoDate(new Date()))
+      ) {
         setRequestedStart(intent.requestedStart);
       }
-      if (!singleDate) setFlexibilityDays(intent.flexibilityDays);
+      if (!singleDate) {
+        setFlexibilityDays(intent.flexibilityDays);
+        setServiceBy(intent.serviceBy);
+      }
     }
   }
 
-  async function saveAnswers(nextAnswers: Record<string, unknown> = answers): Promise<PreparedDraft | null> {
+  async function saveAnswers(
+    nextAnswers: Record<string, unknown> = answers,
+  ): Promise<PreparedDraft | null> {
     try {
       let targetId = requirementId ?? existingDraftId(requestsQuery.data ?? [], service.slug);
       if (targetId === null && requestsQuery.isPending) {
@@ -410,9 +449,9 @@ function RequestFlow({
             answers: nextAnswers,
           });
         } catch (saveError) {
-          // Only a remembered draft that is gone (404) or already sent (409) is replaced. A
-          // bad answer or a network failure must reach the Customer instead of quietly
-          // opening a second request.
+          // Only a remembered draft that is gone (404) or already sent (409) is replaced. A bad
+          // answer or a network failure must reach the Customer instead of quietly opening a
+          // second request.
           if (!isDraftUnusable(saveError)) throw saveError;
           draft = await createRequirement.mutateAsync({
             variantId: variant.id,
@@ -436,8 +475,8 @@ function RequestFlow({
       requirementId: targetId,
       addressId,
       requestedStart,
-      flexibilityDays: singleDate ? 0 : flexibilityDays,
-      serviceBy: null,
+      flexibilityDays,
+      serviceBy,
     });
     if (input === null) return false;
     try {
@@ -460,6 +499,19 @@ function RequestFlow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialAnswer]);
 
+  const submitted = submitRequirement.data;
+  if (submitted !== undefined) {
+    return (
+      <RequirementSent
+        requirementId={submitted.id}
+        isFree={submitted.is_free}
+        quoteDeadlineAt={submitted.quote_delivery_deadline_at}
+        onFollowRequest={() => router.replace(`/requests/${submitted.id}` as never)}
+        onBrowse={() => router.replace("/catalog" as never)}
+      />
+    );
+  }
+
   const whatComplete = requiredAnswered(brief.whatQuestions, answers);
   const setupAccessQuestion = brief.setupAccessQuestion;
   const whereComplete =
@@ -479,6 +531,9 @@ function RequestFlow({
     submitRequirement.isPending ||
     choosePlan.isPending ||
     chooseVisitSlots.isPending;
+  const isFinal = screen === "visits_send";
+  // Only the action visible on the current screen may busy its button.
+  const isSaving = isFinal ? isWriting || isSending : isWriting;
 
   function markTouched() {
     if (!touched) setTouched(true);
@@ -536,10 +591,7 @@ function RequestFlow({
       const selectedStarts = selectedVisitStarts.filter(
         (startsAt): startsAt is string => startsAt !== null,
       );
-      if (
-        prepared.isA5 &&
-        (chosenPlanSize === null || selectedStarts.length !== chosenPlanSize)
-      ) {
+      if (prepared.isA5 && (chosenPlanSize === null || selectedStarts.length !== chosenPlanSize)) {
         return;
       }
 
@@ -566,14 +618,13 @@ function RequestFlow({
         });
       }
 
-      const submitted = await submitRequirement.mutateAsync({
+      await submitRequirement.mutateAsync({
         requirementId: prepared.requirementId,
         allowDuplicate: false,
       });
-      router.replace(`/requests/${submitted.id}` as never);
     } catch (error) {
-      // A refused write is shown from its own mutation. Anything else — a visit time that
-      // went while the Customer looked at it — is said here rather than swallowed.
+      // A refused write is shown from its own mutation. Anything else — a visit time that went
+      // while the Customer looked at it — is said here rather than swallowed.
       if (!(error instanceof ApiRequestError)) {
         setProblem(
           error instanceof Error ? error.message : "Something went wrong. Please try again.",
@@ -590,210 +641,153 @@ function RequestFlow({
       onRefreshService(),
       addressesQuery.refetch(),
       ...(isA5 && requirementId !== null ? [planQuery.refetch()] : []),
-      ...(isA5 && screen === "visits_send" ? [visitSlotGridQuery.refetch()] : []),
+      ...(isA5 && isFinal ? [visitSlotGridQuery.refetch()] : []),
     ]);
     setRefreshing(false);
   }
 
-  const notices = (
-    <FlowNotices
-      writeError={createRequirement.error ?? saveRequirement.error ?? null}
-      choosePlanError={choosePlan.error}
-      chooseVisitSlotsError={chooseVisitSlots.error}
-      submitError={submitFailureCopy(submitRequirement.error)}
-      problem={problem}
-    />
-  );
+  const addressLine = addressSummaryLine(addresses, addressId);
+  const setupAccessControl =
+    setupAccessQuestion === null
+      ? null
+      : {
+          question: setupAccessQuestion,
+          value:
+            typeof answers[setupAccessQuestion.code] === "string"
+              ? (answers[setupAccessQuestion.code] as string)
+              : null,
+          onChange: (value: string) => answer(setupAccessQuestion.code, value),
+        };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 88 : 0}
-      className="flex-1 bg-white"
-    >
-      <ScrollView
-        className="flex-1 bg-white"
-        contentContainerStyle={{
-          paddingTop: Math.max(insets.top + 16, 32),
-          paddingBottom: Math.max(insets.bottom + 24, 40),
-          paddingHorizontal: 16,
-        }}
-        contentContainerClassName="gap-4"
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void handleRefresh()}
-            colors={["#EA580C"]}
-            tintColor="#EA580C"
-          />
+    <WizardShell
+      title={service.name}
+      step={stepNumber(screens, screen)}
+      total={screens.length}
+      onBack={goBack}
+      onContinue={() => {
+        if (isFinal) {
+          void handleSubmit();
+        } else {
+          void handleAdvance();
         }
-      >
-        <View className="flex-row items-center gap-3">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            hitSlop={10}
-            onPress={goBack}
-            className="size-11 items-center justify-center rounded-full border border-slate-200 bg-white shadow-2xs active:bg-slate-100"
-          >
-            <ChevronLeft size={22} color="#0B1B3D" strokeWidth={2.4} />
-          </Pressable>
-          <View className="min-w-0 flex-1">
-            <Text className="text-2xl font-black tracking-tight text-[#0B1B3D]">
-              {service.name}
-            </Text>
-          </View>
-        </View>
+      }}
+      canContinue={isFinal ? canSend : screen === "what" ? whatComplete : whereComplete}
+      isSaving={isSaving}
+      continueLabel={isFinal ? "Send a request" : "Continue →"}
+      reassurance={isFinal ? sendReassurance(chosenPlanPrice) : undefined}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => void handleRefresh()}
+          colors={["#f87000"]}
+          tintColor="#f87000"
+        />
+      }
+    >
+      <FlowNotices
+        writeError={createRequirement.error ?? saveRequirement.error ?? null}
+        choosePlanError={choosePlan.error}
+        chooseVisitSlotsError={chooseVisitSlots.error}
+        submitError={problem ?? submitFailureCopy(submitRequirement.error)}
+      />
 
-        <Text className="text-xs font-semibold text-slate-500">
-          {`Step ${stepNumber(screens, screen)} of ${screens.length} — ${STEP_TITLE[screen]}`}
-        </Text>
-
-        {screen === "what" ? (
-          <>
-            <WhatStep questions={brief.whatQuestions} answers={answers} onAnswer={answer} />
-            {notices}
-            <StepButton
-              label="Continue"
-              busyLabel="Saving…"
-              disabled={!whatComplete}
-              busy={isWriting}
-              onPress={() => void handleAdvance()}
-            />
-          </>
-        ) : null}
-
-        {screen === "where_when" ? (
-          <>
-            <WhereWhenStep
-              addresses={addresses}
-              addressesLoading={addressesQuery.isPending}
-              addressId={addressId}
-              onAddress={(id) => {
+      {screen === "what" ? (
+        <WhatScreen questions={brief.whatQuestions} answers={answers} onAnswer={answer} />
+      ) : screen === "where_when" ? (
+        <WhereWhenScreen
+          addressLine={addressLine}
+          onOpenAddress={() => setAddressSignal((signal) => signal + 1)}
+          addressPicker={
+            <CrewAddressPicker
+              variantId={variant.id}
+              presentation="none"
+              selectedAddressId={addressId}
+              openSignal={addressSignal}
+              onSelect={(id) => {
                 markTouched();
                 setChosenAddressId(id);
               }}
-              onAddAddress={() => setAddressSignal((signal) => signal + 1)}
-              days={days}
-              requestedStart={requestedStart}
-              onRequestedStart={(isoDate) => {
-                markTouched();
-                setRequestedStart(isoDate);
-              }}
-              flexibilityDays={flexibilityDays}
-              onFlexibilityDays={(next) => {
-                markTouched();
-                setFlexibilityDays(next);
-              }}
-              eventMode={brief.isEvent}
-              visitFirst={visitFirst}
-              setupAccess={
-                brief.isEvent && setupAccessQuestion !== null ? (
-                  <QuestionField
-                    question={setupAccessQuestion}
-                    value={answers[setupAccessQuestion.code]}
-                    onAnswer={(value) => answer(setupAccessQuestion.code, value)}
-                  />
-                ) : null
-              }
             />
-            {notices}
-            <StepButton
-              label="Continue"
-              busyLabel="Saving…"
-              disabled={!whereComplete}
-              busy={isWriting}
-              onPress={() => void handleAdvance()}
-            />
-          </>
-        ) : null}
-
-        {screen === "visits_send" ? (
-          <>
-            <RequestSummary
-              serviceName={service.name}
-              questions={questions}
-              answers={answers}
-              address={address}
-              requestedStart={requestedStart}
-              flexibilityDays={flexibilityDays}
-              eventMode={brief.isEvent}
-              visitFirst={visitFirst}
-            />
-
-            {isA5 && requirementId !== null ? (
-              <>
-                {planQuery.isError ? (
-                  <ErrorState
-                    inline
-                    title="We could not load the visit plans"
-                    message={describeError(planQuery.error).message}
-                    actionLabel="Try again"
-                    onAction={() => void planQuery.refetch()}
-                  />
-                ) : (
-                  <VisitPlanChooser
-                    tiers={planTiers}
-                    value={chosenPlanSize}
-                    onChange={(planSize) => {
-                      choosePlan.reset();
-                      setPendingPlanSize(planSize);
-                    }}
-                    isLoading={planQuery.isPending}
-                    disabled={isSending}
-                  />
-                )}
-                <CustomerVisitSlotChooser
-                  planSize={chosenPlanSize}
-                  grid={visitSlotGrid}
-                  selectedStarts={selectedVisitStarts}
-                  onChange={(visitIndex, startsAt) => {
-                    chooseVisitSlots.reset();
-                    setProblem(null);
-                    setVisitSlotOverrides((current) => ({
-                      requirementId,
-                      startsByIndex: {
-                        ...(current.requirementId === requirementId ? current.startsByIndex : {}),
-                        [visitIndex]: startsAt,
-                      },
-                    }));
-                  }}
-                  isLoading={visitSlotGridQuery.isPending}
-                  error={visitSlotGridQuery.error}
-                  onRetry={() => void visitSlotGridQuery.refetch()}
+          }
+          requestedStart={requestedStart}
+          onRequestedStart={(isoDate) => {
+            markTouched();
+            setRequestedStart(isoDate);
+          }}
+          flexibilityDays={flexibilityDays}
+          onFlexibilityDays={(days) => {
+            markTouched();
+            setFlexibilityDays(days);
+          }}
+          serviceBy={serviceBy}
+          onServiceBy={(isoDate) => {
+            markTouched();
+            setServiceBy(isoDate);
+          }}
+          eventMode={brief.isEvent}
+          visitFirst={visitFirst}
+          setupAccess={setupAccessControl}
+        />
+      ) : (
+        <VisitsSendScreen
+          serviceName={service.name}
+          questions={questions}
+          answers={answers}
+          addressLine={addressLine}
+          requestedStart={requestedStart}
+          flexibilityDays={flexibilityDays}
+          serviceBy={serviceBy}
+          eventMode={brief.isEvent}
+          visitFirst={visitFirst}
+          visitPlanChooser={
+            isA5 && requirementId !== null ? (
+              planQuery.isError ? (
+                <ErrorState
+                  inline
+                  title="We could not load the visit plans"
+                  message={describeError(planQuery.error).message}
+                  actionLabel="Try again"
+                  onAction={() => void planQuery.refetch()}
                 />
-              </>
-            ) : null}
-
-            {notices}
-
-            <Text className="text-center text-xs text-slate-500">
-              {sendReassurance(isA5 ? chosenPlanPrice : null)}
-            </Text>
-
-            <StepButton
-              label={sendButtonLabel({ needsVisitPlan, needsVisitTimes })}
-              busyLabel="Sending request…"
-              disabled={!canSend}
-              busy={isSending}
-              onPress={() => void handleSubmit()}
-            />
-          </>
-        ) : null}
-      </ScrollView>
-
-      <CrewAddressPicker
-        variantId={variant.id}
-        presentation="none"
-        selectedAddressId={addressId}
-        openSignal={addressSignal}
-        onSelect={(id) => {
-          markTouched();
-          setChosenAddressId(id);
-        }}
-      />
-    </KeyboardAvoidingView>
+              ) : (
+                <VisitPlanChooser
+                  tiers={planTiers}
+                  value={chosenPlanSize}
+                  onChange={(planSize) => {
+                    choosePlan.reset();
+                    setPendingPlanSize(planSize);
+                  }}
+                  isLoading={planQuery.isPending}
+                />
+              )
+            ) : undefined
+          }
+          visitSlotChooser={
+            isA5 && requirementId !== null ? (
+              <CustomerVisitSlotChooser
+                planSize={chosenPlanSize}
+                grid={visitSlotGrid}
+                selectedStarts={selectedVisitStarts}
+                onChange={(visitIndex, startsAt) => {
+                  chooseVisitSlots.reset();
+                  setProblem(null);
+                  setVisitSlotOverrides((current) => ({
+                    requirementId,
+                    startsByIndex: {
+                      ...(current.requirementId === requirementId ? current.startsByIndex : {}),
+                      [visitIndex]: startsAt,
+                    },
+                  }));
+                }}
+                isLoading={visitSlotGridQuery.isPending}
+                error={visitSlotGridQuery.error}
+                onRetry={() => void visitSlotGridQuery.refetch()}
+              />
+            ) : undefined
+          }
+        />
+      )}
+    </WizardShell>
   );
 }

@@ -310,7 +310,7 @@ function RequestDetailLayout({
       }}
       contentContainerClassName="gap-6"
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#f87000"]} tintColor="#f87000" />
       }
     >
       <View className="mb-4 flex-row items-center gap-3">

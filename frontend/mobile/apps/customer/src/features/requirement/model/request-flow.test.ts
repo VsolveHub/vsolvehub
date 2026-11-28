@@ -5,12 +5,10 @@ import {
   answerLabel,
   defaultAnswers,
   defaultPlanSize,
-  offeredDays,
   persistCustomerVisitSlotsForSubmit,
   persistVisitPlanSelectionForSubmit,
   requestVariant,
   requiredAnswered,
-  sendButtonLabel,
   sendReassurance,
   serviceQuestionOf,
   toPlaceAndDateSaveInput,
@@ -189,17 +187,6 @@ describe("the send step's words", () => {
     expect(sendReassurance(null)).toBe("Free to send. Nothing is booked yet.");
   });
 
-  it("says what is still missing on the button", () => {
-    expect(sendButtonLabel({ needsVisitPlan: true, needsVisitTimes: false })).toBe(
-      "Select number of estimates",
-    );
-    expect(sendButtonLabel({ needsVisitPlan: false, needsVisitTimes: true })).toBe(
-      "Choose visit times",
-    );
-    expect(sendButtonLabel({ needsVisitPlan: false, needsVisitTimes: false })).toBe(
-      "Send a request",
-    );
-  });
 });
 
 describe("answers", () => {
@@ -235,18 +222,3 @@ describe("answers", () => {
   });
 });
 
-describe("offeredDays", () => {
-  const now = new Date(2026, 10, 28, 15, 0, 0);
-
-  it("offers ten days from today for a job or a visit", () => {
-    const days = offeredDays({ eventMode: false }, now);
-    expect(days).toHaveLength(10);
-    expect(days[0]).toMatchObject({ iso: "2026-11-28", offset: 0 });
-  });
-
-  it("starts an event tomorrow and runs further ahead", () => {
-    const days = offeredDays({ eventMode: true }, now);
-    expect(days).toHaveLength(180);
-    expect(days[0]).toMatchObject({ iso: "2026-11-29", offset: 1 });
-  });
-});
