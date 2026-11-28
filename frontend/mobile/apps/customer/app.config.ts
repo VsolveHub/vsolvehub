@@ -1,4 +1,5 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
+import { type ConfigPlugin, withAndroidManifest } from "expo/config-plugins";
 
 const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
 const googleServiceInfoPlist = process.env.GOOGLE_SERVICE_INFO_PLIST;
@@ -36,7 +37,26 @@ if (process.env.EAS_BUILD === "true" && process.env.EAS_BUILD_PROFILE !== "devel
   }
 }
 
-export default ({ config }: ConfigContext): ExpoConfig => ({
+// Voice search asks for the microphone (RECORD_AUDIO). Google Play reads that permission as "this
+// app needs a microphone" and stops offering the app, and its updates, to devices without one: 6
+// phones and tablets dropped out at the first build that asked (versionCode 7). Declaring the
+// feature optional keeps them. On a device with no microphone the recogniser reports itself
+// unavailable and voice search falls back to the keyboard's own dictation (use-voice-search.ts).
+const withOptionalMicrophone: ConfigPlugin = (expoConfig) =>
+  withAndroidManifest(expoConfig, (modConfig) => {
+    const manifest = modConfig.modResults.manifest;
+    const others = (manifest["uses-feature"] ?? []).filter(
+      (feature) => feature.$["android:name"] !== "android.hardware.microphone",
+    );
+    manifest["uses-feature"] = [
+      ...others,
+      { $: { "android:name": "android.hardware.microphone", "android:required": "false" } },
+    ];
+    return modConfig;
+  });
+
+export default ({ config }: ConfigContext): ExpoConfig =>
+  withOptionalMicrophone({
   ...config,
   name: "V Solve Hub",
   slug: "vsolve-customer",
