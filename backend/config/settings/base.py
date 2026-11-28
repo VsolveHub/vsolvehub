@@ -1157,6 +1157,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.rides.tasks.redrive_dispatch",
         "schedule": 30.0,
     },
+    "rides-start-booked-rides": {
+        "task": "apps.rides.tasks.start_booked_rides",
+        "schedule": 60.0,
+    },
     # Weekly approved-partner counts per area, for the 12-week coverage trend. Re-running within a
     # week only refreshes that week's row.
     "snapshot-partner-coverage": {

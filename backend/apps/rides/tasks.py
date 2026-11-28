@@ -4,6 +4,7 @@ from celery import shared_task
 
 from apps.rides.engine import redrive_dispatch as redrive_searching_rides
 from apps.rides.engine import run_dispatch_round
+from apps.rides.engine import start_booked_rides as start_due_booked_rides
 from apps.rides.services import expire_passes, sweep_stale_captains
 
 
@@ -29,3 +30,9 @@ def dispatch_round(ride_id: str, round_no: int) -> None:
 def redrive_dispatch() -> int:
     """Every 30 s: move on searching rides whose round ended without a next one running."""
     return redrive_searching_rides()
+
+
+@shared_task
+def start_booked_rides() -> int:
+    """Every 60 s: booked trips start looking for a captain an hour before pickup (D7)."""
+    return start_due_booked_rides()

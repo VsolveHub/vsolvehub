@@ -100,6 +100,7 @@ __all__ = [
     "rider_cancel",
     "run_dispatch_round",
     "searching_again",
+    "start_booked_rides",
     "start_trip",
 ]
 
@@ -107,6 +108,9 @@ logger = logging.getLogger(__name__)
 
 #: Outbox event written when a ride is booked; its handler starts round 1.
 RIDE_REQUESTED = "rides.ride_requested"
+#: History reasons for a trip booked for later (D7, §3.1).
+BOOKED_RETRY = "booked_retry"
+RIDER_BUSY = "rider_busy"
 
 
 def _transition(
@@ -419,6 +423,8 @@ def run_dispatch_round(*, ride_id: UUID, round_no: int) -> None:
                 )
                 return
 
+        if _retry_booked_search(ride, now=now):
+            return
         ride.no_captain_found_at = now
         _transition(
             ride, RideState.NO_CAPTAIN_FOUND, actor=None, actor_kind=ActorKind.SYSTEM, now=now
@@ -441,9 +447,16 @@ def redrive_dispatch() -> int:
     waiting = RideOffer.objects.filter(
         ride=models.OuterRef("pk"), status=RideOffer.Status.PENDING, expires_at__gt=now
     )
+    # A booked trip between searches waits for its retry (D7), not for the next sweep.
+    retrying = RideTransition.objects.filter(
+        ride=models.OuterRef("pk"),
+        reason=BOOKED_RETRY,
+        at__gt=now - timedelta(seconds=int(settings.RIDES_BOOKED_RETRY_SECONDS)),
+    )
     stuck = list(
         Ride.objects.filter(state=RideState.SEARCHING)
         .exclude(models.Exists(waiting))
+        .exclude(models.Exists(retrying))
         .order_by("created_at")
         .values_list("id", "dispatch_round")[:_REDRIVE_BATCH]
     )
@@ -452,6 +465,101 @@ def redrive_dispatch() -> int:
     if stuck:
         logger.info("ride_dispatch_redriven", extra={"rides": len(stuck)})
     return len(stuck)
+
+
+# --- Booked for later (D7, §3.1, §4.3) ---------------------------------------------------------
+
+
+def _search_until(ride: Ride) -> datetime:
+    """A booked trip stops looking for a captain this long before its pickup time."""
+    if ride.pickup_at is None:
+        raise ValueError(f"Ride {ride.id} has no pickup time")
+    return ride.pickup_at - timedelta(minutes=int(settings.RIDES_BOOKED_SEARCH_UNTIL_MINUTES))
+
+
+def _retry_booked_search(ride: Ride, *, now: datetime) -> bool:
+    """Every round found nobody. A booked trip with time left starts again in a few minutes.
+
+    The history row starts a new search, so a captain offered it before may get it again.
+    The caller holds the ride's lock. Returns False when the ride should end as usual.
+    """
+    if ride.pickup_at is None or now >= _search_until(ride):
+        return False
+    ride.dispatch_round = 0
+    _transition(
+        ride,
+        RideState.SEARCHING,
+        actor=None,
+        actor_kind=ActorKind.SYSTEM,
+        now=now,
+        reason=BOOKED_RETRY,
+    )
+    ride.save(update_fields=("state", "dispatch_round", "updated_at"))
+    _schedule_round(ride.id, 1, countdown=int(settings.RIDES_BOOKED_RETRY_SECONDS))
+    logger.info("ride_booked_search_retry", extra={"ride_id": str(ride.id)})
+    return True
+
+
+@transaction.atomic
+def _start_booked_ride(ride_id: UUID) -> bool:
+    """Move one due booked trip to searching. Returns whether its search started.
+
+    While the rider is on another ride it waits for the next run; from `_search_until` it ends
+    `NO_CAPTAIN_FOUND` with `rider_busy`, and the rider is told.
+    """
+    ride = Ride.objects.select_for_update().filter(id=ride_id, state=RideState.BOOKED).first()
+    if ride is None:
+        return False
+    now = timezone.now()
+    busy = Ride.objects.filter(rider_id=ride.rider_id, state__in=OPEN_RIDE_STATES).exists()
+    if not busy:
+        try:
+            with transaction.atomic():
+                _transition(
+                    ride, RideState.SEARCHING, actor=None, actor_kind=ActorKind.SYSTEM, now=now
+                )
+                ride.save(update_fields=("state", "updated_at"))
+        except IntegrityError:
+            # The rider booked a ride for now at this moment: the one-open-ride rule chose it.
+            ride.state = RideState.BOOKED
+            busy = True
+    if busy:
+        if now < _search_until(ride):
+            return False
+        ride.no_captain_found_at = now
+        _transition(
+            ride,
+            RideState.NO_CAPTAIN_FOUND,
+            actor=None,
+            actor_kind=ActorKind.SYSTEM,
+            now=now,
+            reason=RIDER_BUSY,
+        )
+        ride.save(update_fields=("state", "no_captain_found_at", "updated_at"))
+        notify.no_captain_found(ride)
+        logger.info("ride_booked_rider_busy", extra={"ride_id": str(ride.id)})
+        return False
+    _schedule_round(ride.id, 1, countdown=0)
+    logger.info("ride_booked_search_started", extra={"ride_id": str(ride.id)})
+    return True
+
+
+#: At most this many booked trips are started per run; the next run takes the rest.
+_START_BATCH = 100
+
+
+def start_booked_rides() -> int:
+    """Every 60 s: start the search for booked trips whose pickup is within the lead time."""
+    due_by = timezone.now() + timedelta(minutes=int(settings.RIDES_BOOKED_LEAD_MINUTES))
+    due = list(
+        Ride.objects.filter(state=RideState.BOOKED, pickup_at__lte=due_by)
+        .order_by("pickup_at")
+        .values_list("id", flat=True)[:_START_BATCH]
+    )
+    started = sum(1 for ride_id in due if _start_booked_ride(ride_id))
+    if started:
+        logger.info("rides_booked_started", extra={"rides": started})
+    return started
 
 
 # --- Offers -----------------------------------------------------------------------------------

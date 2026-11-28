@@ -9,11 +9,17 @@ from pytest_django.fixtures import SettingsWrapper
 
 from apps.foundation.models import OutboxEvent
 from apps.locations.models import ServiceArea
-from apps.rides.engine import RIDE_REQUESTED
-from apps.rides.models import ActorKind, FareQuote, Ride, RideKind, RideState
+from apps.rides.engine import (
+    BOOKED_RETRY,
+    RIDE_REQUESTED,
+    RIDER_BUSY,
+    redrive_dispatch,
+    start_booked_rides,
+)
+from apps.rides.models import ActorKind, FareQuote, Ride, RideKind, RideState, RideTransition
 from tests.rides.helpers import customer_client, make_user, operations_client
 from tests.rides.parcel_world import QUOTE_BODY, QUOTES, RIDES, make_card, pickup_in, served_area
-from tests.rides.ride_world import book, error_code
+from tests.rides.ride_world import book, captain, dispatch, error_code, offered
 from tests.rides.taxi_world import outstation_body, outstation_card
 
 pytestmark = pytest.mark.django_db
@@ -200,3 +206,145 @@ def test_a_return_before_the_booked_pickup_is_refused(town: ServiceArea) -> None
 
     assert response.status_code == 422
     assert error_code(response) == "invalid_return_time"
+
+
+# --- Searching: start, retries and the rider-busy rule (D7, §3.1) --------------------------------
+
+
+def later(**ahead: int) -> Any:
+    """The clock moved on from NOW."""
+    return freeze_time(NOW + timedelta(**ahead))
+
+
+def booked_ride(client: Any | None = None) -> Ride:
+    """A cab trip booked for two hours from NOW."""
+    booking(client or customer_client(make_user()), "later", hours=2)
+    return Ride.objects.get(state=RideState.BOOKED)
+
+
+def last_move(ride: Ride) -> RideTransition:
+    return ride.transitions.order_by("-at", "-id").first() or pytest.fail("no history")
+
+
+def retries(ride: Ride) -> int:
+    return ride.transitions.filter(reason=BOOKED_RETRY).count()
+
+
+def test_a_booked_trip_starts_searching_an_hour_before_pickup() -> None:
+    ride = booked_ride()
+
+    with later(minutes=59):
+        assert start_booked_rides() == 0
+    ride.refresh_from_db()
+    assert ride.state == RideState.BOOKED
+
+    with later(minutes=60):
+        assert start_booked_rides() == 1
+    ride.refresh_from_db()
+    assert ride.state == RideState.SEARCHING
+    move = last_move(ride)
+    assert (move.from_state, move.to_state) == (RideState.BOOKED, RideState.SEARCHING)
+    assert (move.actor_kind, move.actor) == (ActorKind.SYSTEM, None)
+
+
+def test_starting_twice_starts_the_search_once() -> None:
+    ride = booked_ride()
+
+    with later(minutes=60):
+        start_booked_rides()
+        assert start_booked_rides() == 0
+
+    assert ride.transitions.filter(to_state=RideState.SEARCHING).count() == 1
+
+
+def test_a_rider_on_another_ride_waits_and_then_is_told_no_captain() -> None:
+    client = customer_client(make_user())
+    ride = booked_ride(client)
+    booking(client, "now")
+
+    with later(minutes=60):
+        assert start_booked_rides() == 0
+    with later(minutes=104):
+        assert start_booked_rides() == 0
+    ride.refresh_from_db()
+    assert ride.state == RideState.BOOKED
+
+    with later(minutes=105):  # pickup - 15 minutes
+        start_booked_rides()
+    ride.refresh_from_db()
+    assert ride.state == RideState.NO_CAPTAIN_FOUND
+    assert ride.no_captain_found_at is not None
+    assert last_move(ride).reason == RIDER_BUSY
+
+
+def test_a_cancelled_booking_never_starts() -> None:
+    client = customer_client(make_user())
+    ride = booked_ride(client)
+    client.post(f"{RIDES}{ride.id}/cancel/", {"reason": "CHANGED_MIND"}, format="json")
+
+    with later(minutes=60):
+        assert start_booked_rides() == 0
+
+    ride.refresh_from_db()
+    assert ride.state == RideState.CANCELLED
+
+
+@pytest.mark.usefixtures("ride_redis")
+def test_no_captain_means_another_search_in_three_minutes_not_at_the_next_sweep() -> None:
+    ride = booked_ride()
+    with later(minutes=60):
+        start_booked_rides()
+        ride = dispatch(ride)
+
+    assert (ride.state, ride.dispatch_round) == (RideState.SEARCHING, 0)
+    assert retries(ride) == 1
+
+    with later(minutes=62, seconds=59):
+        assert redrive_dispatch() == 0
+    assert retries(ride) == 1
+
+    with later(minutes=63, seconds=1):
+        assert redrive_dispatch() == 1
+    assert retries(ride) == 2
+
+
+@pytest.mark.usefixtures("ride_redis")
+def test_from_fifteen_minutes_before_pickup_no_captain_ends_the_trip() -> None:
+    ride = booked_ride()
+    with later(minutes=60):
+        start_booked_rides()
+
+    with later(minutes=105):
+        ride = dispatch(ride)
+
+    assert ride.state == RideState.NO_CAPTAIN_FOUND
+    assert retries(ride) == 0
+
+
+@pytest.mark.usefixtures("ride_redis")
+def test_a_captain_nearby_gets_the_booked_trip_and_again_after_a_retry(town: ServiceArea) -> None:
+    ride = booked_ride()
+    with later(minutes=60):
+        start_booked_rides()
+        ravi = captain(town, km=0.5, vehicle="CAB")
+        ride = dispatch(ride)
+        assert offered(ride) == [ravi.id]
+
+    # Ravi lets it expire; the other rounds have nobody else, so the search retries.
+    with later(minutes=60, seconds=16):
+        ride = dispatch(ride, round_no=2)
+    assert (ride.dispatch_round, retries(ride)) == (0, 1)
+
+    with later(minutes=63, seconds=16):
+        ride = dispatch(ride)
+    assert offered(ride) == [ravi.id]
+
+
+@pytest.mark.usefixtures("ride_redis")
+def test_a_ride_for_now_still_ends_after_its_last_round() -> None:
+    booking(customer_client(make_user()), "now")
+
+    ride = dispatch(Ride.objects.get())
+
+    assert ride.state == RideState.NO_CAPTAIN_FOUND
+    assert retries(ride) == 0
