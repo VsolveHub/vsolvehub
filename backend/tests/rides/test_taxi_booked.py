@@ -9,6 +9,7 @@ from pytest_django.fixtures import SettingsWrapper
 
 from apps.foundation.models import OutboxEvent
 from apps.locations.models import ServiceArea
+from apps.rides import engine
 from apps.rides.engine import (
     BOOKED_RETRY,
     RIDE_REQUESTED,
@@ -20,7 +21,7 @@ from apps.rides.models import ActorKind, FareQuote, Ride, RideKind, RideState, R
 from tests.rides.helpers import customer_client, make_user, operations_client
 from tests.rides.parcel_world import QUOTE_BODY, QUOTES, RIDES, make_card, pickup_in, served_area
 from tests.rides.ride_world import book, captain, dispatch, error_code, offered
-from tests.rides.taxi_world import outstation_body, outstation_card
+from tests.rides.taxi_world import arrived_captain, outstation_body, outstation_card
 
 pytestmark = pytest.mark.django_db
 
@@ -348,3 +349,27 @@ def test_a_ride_for_now_still_ends_after_its_last_round() -> None:
 
     assert ride.state == RideState.NO_CAPTAIN_FOUND
     assert retries(ride) == 0
+
+
+# --- Waiting at the pickup counts from the booked time (D8) ---------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("start_after_pickup_min", "waiting_paise"),
+    [(-5, 0), (2, 0), (5, 200)],
+)
+def test_free_waiting_starts_at_the_booked_pickup_time(
+    start_after_pickup_min: int, waiting_paise: int
+) -> None:
+    """The cab card gives 3 free minutes, then 1 rupee a started minute."""
+    ride = booked_ride()
+    # The captain is there 10 minutes early.
+    ravi = arrived_captain(ride, at=NOW + timedelta(minutes=110))
+
+    with later(minutes=120 + start_after_pickup_min):
+        ride, refused = engine.start_trip(
+            partner=ravi, ride_id=ride.id, otp=engine.ride_otp(ride.id)
+        )
+
+    assert refused is None
+    assert ride.waiting_paise == waiting_paise

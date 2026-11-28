@@ -1,17 +1,28 @@
 """Taxi rentals: packages, quotes with no drop, and extras from the GPS track (D10, D11)."""
 
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from django.utils import timezone
+from freezegun import freeze_time
 from pytest_django.fixtures import SettingsWrapper
 
+from apps.rides import engine
 from apps.rides.fares import rental_extras, rental_fare_paise, rental_included_km, track_metres
 from apps.rides.models import FareQuote, Ride, RideKind, RideRateCard, RideTrackPoint
 from tests.rides.helpers import customer_client, make_user
-from tests.rides.parcel_world import QUOTES, make_card, pickup_in, served_area
+from tests.rides.parcel_world import QUOTE_BODY, QUOTES, make_card, pickup_in, served_area
 from tests.rides.ride_world import book, error_code
-from tests.rides.taxi_world import RENTAL_FIELDS, rental_body, rental_card
+from tests.rides.taxi_world import (
+    RENTAL_FIELDS,
+    arrived_captain,
+    outstation_body,
+    outstation_card,
+    rental_body,
+    rental_card,
+)
 
 #: One km north, in degrees of latitude (1 / 111.195 km).
 KM_NORTH = Decimal("0.008993")
@@ -227,3 +238,123 @@ def test_booking_a_rental_quote_keeps_its_package(monkeypatch: pytest.MonkeyPatc
     ride = Ride.objects.get()
     assert (ride.kind, ride.rental_hours, ride.fare_paise) == ("RENTAL", 8, 159900)
     assert ride.drop_latitude is None
+
+
+# --- End trip: the package plus what was used past it (D11) ---------------------------------------
+
+#: 10:00 in Hyderabad on 1 December 2026.
+START = datetime(2026, 12, 1, 4, 30, tzinfo=UTC)
+
+
+def on_trip(body: dict[str, Any]) -> tuple[Ride, Any]:
+    """Book `body`, give it a captain at the pickup and start the trip at START."""
+    client = customer_client(make_user())
+    with freeze_time(START):
+        quote_id = client.post(QUOTES, body, format="json").json()["quotes"][0]["id"]
+        book(client, FareQuote.objects.get(id=quote_id))
+        ride = Ride.objects.get()
+        ravi = arrived_captain(ride, at=START)
+        ride, _ = engine.start_trip(partner=ravi, ride_id=ride.id, otp=engine.ride_otp(ride.id))
+    return ride, ravi
+
+
+def drive(ride: Ride, km: list[float], *, accuracy_m: int = 10, after_s: int = 0) -> None:
+    """GPS points `km` north of the start, one a minute from `after_s` seconds into the trip."""
+    for minute, distance in enumerate(km):
+        RideTrackPoint.objects.create(
+            ride=ride,
+            latitude=Decimal("17.000000") + KM_NORTH * Decimal(str(distance)),
+            longitude=Decimal("78.000000"),
+            accuracy_m=accuracy_m,
+            captured_at=START + timedelta(seconds=after_s + 60 * minute),
+        )
+
+
+def end(ride: Ride, ravi: Any, **trip_length: int) -> Ride:
+    with freeze_time(START + timedelta(**trip_length)):
+        return engine.complete_trip(partner=ravi, ride_id=ride.id)
+
+
+@pytest.fixture
+def rentals(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A served area with the Cab rental card: 4 h is 849 rupees for 40 km."""
+    pickup_in(monkeypatch)
+    rental_card(served_area())
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("rentals")
+def test_a_rental_inside_its_package_pays_the_package() -> None:
+    ride, ravi = on_trip(rental_body(4))
+    drive(ride, [float(km) for km in range(31)])
+
+    ride = end(ride, ravi, hours=3)
+
+    assert (ride.extra_km, ride.extra_minutes, ride.extras_paise) == (0, 0, 0)
+    assert ride.final_fare_paise == 84900
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("rentals")
+def test_a_rental_past_its_package_pays_extra_km_and_every_started_minute() -> None:
+    ride, ravi = on_trip(rental_body(4))
+    drive(ride, [float(km) for km in range(46)] + [45.5])
+
+    ride = end(ride, ravi, hours=4, minutes=10, seconds=30)
+
+    # 45.5 km is 45 whole km: 5 past the 40 included, at 12 rupees. 10 min 30 s is 11 minutes.
+    assert (ride.extra_km, ride.extra_minutes) == (5, 11)
+    assert ride.extras_paise == 5 * 1200 + 11 * 200
+    assert ride.final_fare_paise == 84900 + 8200
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("rentals")
+def test_a_bad_gps_fix_on_a_rental_is_never_billed() -> None:
+    ride, ravi = on_trip(rental_body(4))
+    drive(ride, [float(km) for km in range(21)])
+    drive(ride, [80.0], accuracy_m=200, after_s=21 * 60)
+    drive(ride, [20.0, 30.0, 40.5], after_s=22 * 60)
+
+    ride = end(ride, ravi, hours=3)
+
+    assert ride.extra_km == 0
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("rentals")
+def test_only_points_between_start_and_end_trip_count() -> None:
+    ride, ravi = on_trip(rental_body(4))
+    drive(ride, [100.0], after_s=-600)  # before the start code
+    drive(ride, [0.0, 10.0])
+    drive(ride, [100.0], after_s=4 * 3600)  # after End trip
+
+    ride = end(ride, ravi, hours=3)
+
+    assert ride.extra_km == 0
+
+
+@pytest.mark.django_db
+def test_an_outstation_trip_ends_at_its_fixed_price(monkeypatch: pytest.MonkeyPatch) -> None:
+    pickup_in(monkeypatch)
+    outstation_card(served_area())
+    ride, ravi = on_trip(outstation_body())
+    drive(ride, [float(km) for km in range(0, 400, 10)])
+
+    ride = end(ride, ravi, hours=8)
+
+    assert ride.final_fare_paise == ride.fare_paise
+    assert (ride.extra_km, ride.extra_minutes, ride.extras_paise) == (None, None, None)
+
+
+@pytest.mark.django_db
+def test_a_ride_ends_at_its_quote_as_before(monkeypatch: pytest.MonkeyPatch) -> None:
+    pickup_in(monkeypatch)
+    make_card(served_area(), "CAB")
+    ride, ravi = on_trip(QUOTE_BODY)
+    drive(ride, [0.0, 50.0])
+
+    ride = end(ride, ravi, hours=2)
+
+    assert ride.final_fare_paise == ride.fare_paise
+    assert ride.extras_paise is None

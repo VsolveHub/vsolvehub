@@ -40,7 +40,13 @@ from apps.rides.exceptions import (
     VehicleUnavailableError,
     WaitNotOverError,
 )
-from apps.rides.fares import metres_between, trip_fare_paise, waiting_charge_paise
+from apps.rides.fares import (
+    metres_between,
+    rental_extras,
+    track_metres,
+    trip_fare_paise,
+    waiting_charge_paise,
+)
 from apps.rides.models import (
     OPEN_RIDE_STATES,
     ActorKind,
@@ -56,6 +62,7 @@ from apps.rides.models import (
     RideRating,
     RideSosEvent,
     RideState,
+    RideTrackPoint,
     RideTransition,
 )
 from apps.rides.routing import RoutingUnavailableError, get_route
@@ -820,9 +827,12 @@ def start_trip(*, partner: PartnerProfile, ride_id: UUID, otp: str) -> tuple[Rid
 
     now = timezone.now()
     card = FareQuote.objects.select_related("rate_card").get(pk=ride.quote_id).rate_card
-    arrived_at = ride.captain_arrived_at or now
+    wait_from = ride.captain_arrived_at or now
+    if ride.pickup_at is not None:
+        # A booked trip's free wait starts at the booked time: arriving early costs nothing (D8).
+        wait_from = max(wait_from, ride.pickup_at)
     ride.waiting_paise = waiting_charge_paise(
-        card, waited_s=int((now - arrived_at).total_seconds())
+        card, waited_s=max(0, int((now - wait_from).total_seconds()))
     )
     ride.started_at = now
     if ride.kind == RideKind.PARCEL:
@@ -860,9 +870,33 @@ def _end_pass_if_trip_limit_reached(partner: PartnerProfile, now: datetime) -> N
         captain_pass.save(update_fields=("ends_at", "updated_at"))
 
 
+def _settle_rental_extras(ride: Ride, *, ended_at: datetime) -> int:
+    """Set a rental's use past its package and return what it costs (D11).
+
+    Time runs from the start code to End trip; km come from the ride's GPS track in that window,
+    priced on the rate card version the rider was quoted.
+    """
+    if ride.started_at is None or ride.rental_hours is None:
+        raise ValueError(f"Rental {ride.id} has no start time or package")
+    card = FareQuote.objects.select_related("rate_card").get(pk=ride.quote_id).rate_card
+    points = RideTrackPoint.objects.filter(
+        ride=ride, captured_at__gte=ride.started_at, captured_at__lte=ended_at
+    ).order_by("captured_at", "id")
+    ride.extra_km, ride.extra_minutes, ride.extras_paise = rental_extras(
+        card,
+        hours=ride.rental_hours,
+        used_seconds=int((ended_at - ride.started_at).total_seconds()),
+        used_metres=track_metres(points),
+    )
+    return ride.extras_paise
+
+
 @transaction.atomic
 def complete_trip(*, partner: PartnerProfile, ride_id: UUID) -> Ride:
-    """End the trip. The rider pays the upfront fare plus waiting; GPS never re-prices it."""
+    """End the trip. The rider pays the upfront fare plus waiting; GPS never re-prices it.
+
+    A rental adds what was used past its package (D11), worked out here from the GPS track.
+    """
     ride = _captain_ride(partner, ride_id)
     if ride.kind == RideKind.PARCEL:
         # A parcel ends only with `deliver_parcel`, which checks the PIN and the payment.
@@ -873,13 +907,23 @@ def complete_trip(*, partner: PartnerProfile, ride_id: UUID) -> Ride:
         raise InvalidTransitionError
     now = timezone.now()
     ride.completed_at = now
-    ride.final_fare_paise = ride.fare_paise + ride.waiting_paise
+    extras = _settle_rental_extras(ride, ended_at=now) if ride.kind == RideKind.RENTAL else 0
+    ride.final_fare_paise = ride.fare_paise + ride.waiting_paise + extras
     ride.payment_status = Ride.PaymentStatus.DUE
     _transition(
         ride, RideState.COMPLETED, actor=partner.user, actor_kind=ActorKind.CAPTAIN, now=now
     )
     ride.save(
-        update_fields=("state", "completed_at", "final_fare_paise", "payment_status", "updated_at")
+        update_fields=(
+            "state",
+            "completed_at",
+            "extra_km",
+            "extra_minutes",
+            "extras_paise",
+            "final_fare_paise",
+            "payment_status",
+            "updated_at",
+        )
     )
     _end_pass_if_trip_limit_reached(partner, now)
     _log_step("ride_completed", ride)

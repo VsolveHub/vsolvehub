@@ -1,9 +1,12 @@
 """Builders for Taxi tests: rental and outstation cards and requests. Test rows only."""
 
+from datetime import datetime
 from typing import Any
 
 from apps.locations.models import ServiceArea
-from apps.rides.models import RideKind, RideRateCard
+from apps.partners.models import PartnerProfile
+from apps.rides.models import Ride, RideKind, RideRateCard, RideState
+from tests.rides.helpers import ready_captain
 from tests.rides.parcel_world import QUOTE_BODY, make_card
 
 #: The brief's starting prices for a Cab (Taxi brief §2), in paise.
@@ -46,3 +49,16 @@ def rental_body(hours: int = 4, **extra: Any) -> dict[str, Any]:
 
 def outstation_body(**extra: Any) -> dict[str, Any]:
     return {"pickup": PICKUP_BODY, "drop": FAR_DROP, "kind": "OUTSTATION", **extra}
+
+
+def arrived_captain(ride: Ride, *, at: datetime) -> PartnerProfile:
+    """Give the ride an approved captain who reached the pickup at `at`. Test rows only."""
+    user, _ = ready_captain("Taxi Captain")
+    partner = PartnerProfile.objects.get(user=user)
+    Ride.objects.filter(pk=ride.pk).update(
+        state=RideState.CAPTAIN_ARRIVED,
+        captain=partner,
+        captain_assigned_at=at,
+        captain_arrived_at=at,
+    )
+    return partner
