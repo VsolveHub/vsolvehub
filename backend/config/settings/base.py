@@ -423,7 +423,7 @@ M1_CANCELLATION_BAND_VERIFIED_ARRIVAL = "verified-arrival"
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.117.0",
+    "VERSION": "1.118.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -467,6 +467,9 @@ SPECTACULAR_SETTINGS = {
         # the generator emits a positional `CodeF25Enum` that shifts whenever any unrelated model
         # gains a `code` choice set — silently renaming a component both frontends import.
         "PlatformFeedbackTagEnum": "apps.ratings.models.PlatformFeedback.Tag",
+        # Who answers the booking chat. `mode` already names other choice sets, so without this
+        # the generator emits a positional `Mode...Enum` that both frontends would import.
+        "AssistantModeEnum": "apps.assistant.modes.AssistantMode",
         # Web push subscriptions (customer and partner share this set). The mobile app's
         # `PushDevice.platform` is a second `platform` choice set; without this the web one is
         # renamed to a hashed `Platform798Enum`.
@@ -1522,10 +1525,12 @@ WHATSAPP_READ_TIMEOUT_SECONDS = env.float("WHATSAPP_READ_TIMEOUT_SECONDS", defau
 WHATSAPP_WEBHOOK_VERIFY_TOKEN = env("WHATSAPP_WEBHOOK_VERIFY_TOKEN", default="")
 WHATSAPP_APP_SECRET = env("WHATSAPP_APP_SECRET", default="")
 
-# AI booking assistant (`apps.assistant`, ADR 0013). Off unless explicitly enabled, and fail-closed
-# like every other provider (ADR 0004): a named provider without its key and model refuses with a
-# 503 instead of switching to something nobody configured. The fallback is opt-in.
-ASSISTANT_ENABLED = env.bool("ASSISTANT_ENABLED", default=False)
+# Booking chat (`apps.assistant`, ADR 0013). The chat is always on; this one switch picks who
+# answers. True: the AI agent (Gemini, paid per token). False or unset: the guided chat
+# (`apps.assistant.guided`), which answers from fixed steps and buttons, calls no model and costs
+# nothing per message. Switched on but without a key and model, the guided chat answers and an
+# error is logged: no customer text ever goes to a provider nobody configured (ADR 0004).
+AI_ASSISTANT_ENABLED = env.bool("AI_ASSISTANT_ENABLED", default=False)
 ASSISTANT_PRIMARY_PROVIDER = env("ASSISTANT_PRIMARY_PROVIDER", default="gemini")
 ASSISTANT_FALLBACK_PROVIDER = env("ASSISTANT_FALLBACK_PROVIDER", default="")
 GEMINI_API_KEY = env("GEMINI_API_KEY", default="")

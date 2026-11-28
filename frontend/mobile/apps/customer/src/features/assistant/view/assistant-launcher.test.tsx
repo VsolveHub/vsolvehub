@@ -18,7 +18,7 @@ describe("Assistant mobile launcher", () => {
   it("renders the elevated Ask AI tab orb with equal column sizing and hitSlop", async () => {
     const onPress = jest.fn();
     const screen = await render(
-      <AssistantTabOrb active={false} unreadCount={2} onPress={onPress} />,
+      <AssistantTabOrb mode="ai" active={false} unreadCount={2} onPress={onPress} />,
     );
 
     const tab = screen.getByRole("tab", { name: "Ask AI, 2 unread" });
@@ -29,6 +29,15 @@ describe("Assistant mobile launcher", () => {
     expect(screen.getByText("2")).toBeTruthy();
     await fireEvent.press(tab);
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("says Chat, not Ask AI, unless the server reports that the AI answers", async () => {
+    const screen = await render(
+      <AssistantTabOrb mode="guided" active={false} unreadCount={0} onPress={jest.fn()} />,
+    );
+
+    expect(screen.getByRole("tab", { name: "Chat" })).toBeTruthy();
+    expect(screen.queryByText("Ask AI")).toBeNull();
   });
 
   it("keeps the HelperBot eye blinking animation active when animated", async () => {
@@ -87,6 +96,7 @@ describe("Assistant mobile launcher", () => {
         bottomOffset={94}
         onOpen={onOpen}
         onDismiss={onDismiss}
+        mode="ai"
       />,
     );
 
@@ -98,6 +108,22 @@ describe("Assistant mobile launcher", () => {
 
     await fireEvent.press(screen.getByLabelText("Dismiss reply preview"));
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the guided chat without saying AI in the reply preview", async () => {
+    const screen = await render(
+      <ReplyPeekBanner
+        message={{ sequence: 6, sender: "assistant", text: "Pick a time", actions: [], created_at: "" }}
+        isDesktop={false}
+        bottomOffset={94}
+        onOpen={jest.fn()}
+        onDismiss={jest.fn()}
+        mode="guided"
+      />,
+    );
+
+    expect(screen.getByText("V Solve Hub Assistant")).toBeTruthy();
+    expect(screen.queryByText("V Solve Hub AI")).toBeNull();
   });
 
   it("renders and dismisses the first-visit nudge pill", async () => {

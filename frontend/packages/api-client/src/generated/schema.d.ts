@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.117.0)
- * Checksum: b6eed6352eb065e9
+ * Source:   contracts/openapi/v1.yaml (version 1.118.0)
+ * Checksum: 53e91a2829dfdde4
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -10119,6 +10119,13 @@ export interface components {
             is_answering: boolean;
             signed_in: boolean;
             has_open_booking: boolean;
+            /**
+             * @description Who answers: `ai`, the AI agent, or `guided`, fixed steps and buttons with no AI. The server's `AI_ASSISTANT_ENABLED` switch decides; it can change between reads.
+             *
+             *     * `ai` - AI agent
+             *     * `guided` - Guided chat
+             */
+            mode: components["schemas"]["AssistantModeEnum"];
         };
         AssistantConversationCreated: {
             /** @description Send as the X-Assistant-Token header. Shown once; keep it on the device. */
@@ -10138,6 +10145,12 @@ export interface components {
             /** @description A client-generated id. Resending the same id replays the stored answer. */
             client_message_id: string;
         };
+        /**
+         * @description * `ai` - AI agent
+         *     * `guided` - Guided chat
+         * @enum {string}
+         */
+        AssistantModeEnum: "ai" | "guided";
         AssistantTurn: {
             messages: components["schemas"]["AssistantMessage"][];
         };
@@ -22269,7 +22282,7 @@ export interface operations {
                     "application/json": components["schemas"]["AssistantConversation"];
                 };
             };
-            404: {
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22277,7 +22290,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            503: {
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22311,6 +22324,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantTurn"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             404: {
@@ -22364,7 +22385,7 @@ export interface operations {
                     "application/json": components["schemas"]["AssistantConversationCreated"];
                 };
             };
-            503: {
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

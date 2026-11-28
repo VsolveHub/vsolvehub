@@ -11,17 +11,33 @@ export const ASSISTANT_HIDDEN_PREFIXES = [
   "/bookings/",
 ] as const;
 
+/**
+ * Where the chat's launcher may show. There is no build-time switch: the chat is always on, and
+ * the server's one setting (`AI_ASSISTANT_ENABLED`) only decides who answers it.
+ */
 export function isAssistantRouteAvailable(pathname: string): boolean {
-  if (process.env.NEXT_PUBLIC_ASSISTANT_ENABLED !== "true") return false;
   return !ASSISTANT_HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+/** Who answers, as the server reports it on the conversation. `null` until one has been read. */
+export type AssistantMode = "ai" | "guided" | null;
+
+/** "AI" is said only when the AI is answering; until the server has said so, it is not. */
+export function assistantName(mode: AssistantMode): string {
+  return mode === "ai" ? "V Solve Hub AI" : "V Solve Hub Assistant";
+}
+
+export function assistantTabLabel(mode: AssistantMode): string {
+  return mode === "ai" ? "Ask AI" : "Chat";
 }
 
 export interface AssistantLauncherSnapshot {
   open: boolean;
   unreadCount: number;
+  mode: AssistantMode;
 }
 
-let snapshot: AssistantLauncherSnapshot = { open: false, unreadCount: 0 };
+let snapshot: AssistantLauncherSnapshot = { open: false, unreadCount: 0, mode: null };
 const stateListeners = new Set<() => void>();
 const openListeners = new Set<() => void>();
 
@@ -46,7 +62,13 @@ export function useAssistantLauncherState(): AssistantLauncherSnapshot {
 }
 
 export function updateAssistantLauncherState(next: AssistantLauncherSnapshot): void {
-  if (snapshot.open === next.open && snapshot.unreadCount === next.unreadCount) return;
+  if (
+    snapshot.open === next.open &&
+    snapshot.unreadCount === next.unreadCount &&
+    snapshot.mode === next.mode
+  ) {
+    return;
+  }
   snapshot = next;
   emitState();
 }

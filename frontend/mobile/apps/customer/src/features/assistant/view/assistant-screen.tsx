@@ -55,6 +55,10 @@ import { HelperBot, WelcomeHero } from "./welcome-hero";
  */
 
 const MAX_MESSAGE_LENGTH = 1000;
+const PLACEHOLDER = {
+  ai: "e.g. AC not cooling, tomorrow evening",
+  guided: "Type a service, e.g. AC repair",
+} as const;
 const KEYBOARD_OPEN_DELAY_MS = 300;
 
 /**
@@ -130,6 +134,8 @@ export function AssistantScreen({
     [conversation.data?.messages, hidden],
   );
   const answering = send.isPending || Boolean(conversation.data?.is_answering);
+  // Same as the website: the server's `mode` says who answers, and only the AI is called AI.
+  const aiAnswers = conversation.data?.mode === "ai";
   const hasCustomerMessage = pending !== null || messages.some((message) => message.sender === "customer");
   const latestSequence = useMemo(
     () => messages.reduce((highest, msg) => Math.max(highest, msg.sequence), 0),
@@ -296,6 +302,7 @@ export function AssistantScreen({
         {/* Always at the top of the chat, so the starter chips stay one tap away. */}
         <WelcomeHero
           key={token ?? "new"}
+          ai={aiAnswers}
           disabled={!token || send.isPending}
           onPick={(categoryName) => sendText(`I need ${categoryName}`)}
         />
@@ -349,7 +356,7 @@ export function AssistantScreen({
           onChangeText={setDraft}
           multiline
           maxLength={MAX_MESSAGE_LENGTH}
-          placeholder="e.g. AC not cooling, tomorrow evening"
+          placeholder={aiAnswers ? PLACEHOLDER.ai : PLACEHOLDER.guided}
           placeholderTextColor="#94A3B8"
           accessibilityLabel="Your message"
           textAlignVertical="center"

@@ -2,8 +2,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The website booking assistant: the welcome with category chips, the server's greeting
- * hidden, and edit / delete on the customer's latest message (same as the phone app).
+ * The website booking assistant: always on (no build switch), login before it opens, "AI" said
+ * only when the AI answers, the welcome with category chips, the server's greeting hidden, and
+ * edit / delete on the customer's latest message (same as the phone app).
  */
 
 const DEFAULT_MESSAGES = [
@@ -16,6 +17,11 @@ const DEFAULT_MESSAGES = [
 const hooks = vi.hoisted(() => ({
   hideMessages: vi.fn(),
   send: vi.fn(),
+  save: vi.fn(),
+  openSignIn: vi.fn(),
+  signedIn: true,
+  mode: "guided" as "ai" | "guided",
+  conversationTokens: [] as (string | null)[],
   hidden: [] as number[],
   isAnswering: false,
   messages: [
@@ -30,28 +36,37 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 vi.mock("@/features/catalog/client-queries", () => ({
   useCategories: () => ({ data: [{ name: "AC Repair" }, { name: "Plumbing" }, { name: "  " }] }),
 }));
+vi.mock("@/features/session/queries", () => ({
+  useCustomerSession: () => ({
+    isAuthenticated: hooks.signedIn,
+    isAnonymous: !hooks.signedIn,
+    isResolving: false,
+  }),
+}));
+vi.mock("@/features/session/view/sign-in-gate", () => ({ openSignIn: hooks.openSignIn }));
 vi.mock("../queries", () => ({
   useAssistantToken: () => ({
     token: "t-1",
     loaded: true,
     hidden: hooks.hidden,
-    save: vi.fn(),
+    save: hooks.save,
     hideMessages: hooks.hideMessages,
   }),
   useStartConversation: () => ({ mutate: vi.fn(), isPending: false, isError: false, error: null }),
-  useConversation: () => ({
-    data: {
-      is_answering: hooks.isAnswering,
-      messages: hooks.messages,
-    },
-    error: null,
-  }),
+  useConversation: (token: string | null) => {
+    hooks.conversationTokens.push(token);
+    return {
+      data: token
+        ? { is_answering: hooks.isAnswering, mode: hooks.mode, messages: hooks.messages }
+        : undefined,
+      error: null,
+    };
+  },
   useSendMessage: () => ({ mutate: hooks.send, isPending: false, error: null }),
 }));
 
 // jsdom has no element scrolling; the chat scrolls to the newest message.
 Element.prototype.scrollTo = vi.fn();
-vi.stubEnv("NEXT_PUBLIC_ASSISTANT_ENABLED", "true");
 const { AssistantWidget } = await import("./assistant-widget");
 
 function openChat() {
@@ -67,6 +82,58 @@ describe("AssistantWidget", () => {
     hooks.hidden = [];
     hooks.isAnswering = false;
     hooks.messages = [...DEFAULT_MESSAGES];
+    hooks.signedIn = true;
+    hooks.mode = "guided";
+    hooks.conversationTokens = [];
+  });
+
+  it("asks a signed-out visitor to log in instead of opening the chat", () => {
+    hooks.signedIn = false;
+    render(<AssistantWidget />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Open the booking assistant" }));
+
+    expect(hooks.openSignIn).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog", { name: "Booking assistant" })).toBeNull();
+  });
+
+  it("opens the chat by itself once the visitor has logged in", () => {
+    hooks.signedIn = false;
+    const { rerender } = render(<AssistantWidget />);
+    fireEvent.click(screen.getByRole("button", { name: "Open the booking assistant" }));
+
+    hooks.signedIn = true;
+    rerender(<AssistantWidget />);
+
+    expect(screen.getByRole("dialog", { name: "Booking assistant" })).toBeInTheDocument();
+  });
+
+  it("reads no chat while signed out and forgets this browser's conversation", () => {
+    hooks.signedIn = false;
+    render(<AssistantWidget />);
+
+    expect(hooks.conversationTokens.every((token) => token === null)).toBe(true);
+    expect(hooks.save).toHaveBeenCalledWith(null);
+  });
+
+  it("does not say AI while the guided chat answers", () => {
+    openChat();
+    expect(screen.getByText(/Assistant$/)).toBeInTheDocument();
+    expect(screen.queryByText(/AI$/)).toBeNull();
+    expect(screen.getByLabelText("Your message")).toHaveAttribute(
+      "placeholder",
+      "Type a service, e.g. AC repair",
+    );
+  });
+
+  it("says AI when the AI answers", () => {
+    hooks.mode = "ai";
+    openChat();
+    expect(screen.getByText(/AI$/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Your message")).toHaveAttribute(
+      "placeholder",
+      "e.g. AC not cooling, tomorrow evening",
+    );
   });
 
   it("renders the helper bot icon launcher instead of Book by chat text", () => {

@@ -2,6 +2,7 @@ import { kvGet, kvRemove, kvSet } from "@vsolve/mobile-core/storage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DeviceEventEmitter, Platform, Vibration } from "react-native";
 
+import type { AssistantMode } from "./naming";
 import { useConversation, type AssistantMessage } from "./queries";
 
 const TOKEN_STORAGE_KEY = "assistant.conversation";
@@ -62,6 +63,23 @@ export async function writeSoundMuted(muted: boolean): Promise<void> {
 
 export function emitAssistantSync(): void {
   DeviceEventEmitter.emit(SYNC_EVENT);
+}
+
+/**
+ * Forget this phone's chat: called on sign-out, so the next person to sign in on it starts a
+ * fresh conversation and nothing keeps reading the old one. The server keeps every message.
+ */
+export async function forgetAssistantChat(): Promise<void> {
+  try {
+    await Promise.all([
+      kvRemove(TOKEN_STORAGE_KEY),
+      kvRemove(HIDDEN_STORAGE_KEY),
+      kvRemove(SEEN_STORAGE_KEY),
+    ]);
+  } catch {
+    // Storage unavailable: nothing was kept to forget.
+  }
+  emitAssistantSync();
 }
 
 /**
@@ -150,9 +168,12 @@ async function readAlertSnapshot(): Promise<{
 export function useMobileAssistantAlerts({
   activeOnChat,
   enabled = true,
+  signedIn,
 }: {
   activeOnChat: boolean;
   enabled?: boolean;
+  /** The chat API is signed-in only: signed out, nothing is read, and only the nudge shows. */
+  signedIn: boolean;
 }) {
   const [token, setToken] = useState<string | null>(null);
   const [storageReady, setStorageReady] = useState(false);
@@ -194,7 +215,7 @@ export function useMobileAssistantAlerts({
     };
   }, [enabled]);
 
-  const activeToken = enabled ? token : null;
+  const activeToken = enabled && signedIn ? token : null;
 
   // Show a gentle first-visit nudge once per app launch when the customer has no open chat yet.
   useEffect(() => {
@@ -293,5 +314,7 @@ export function useMobileAssistantAlerts({
     nudgeVisible: !activeOnChat && enabled && activeToken === null && nudgeVisible,
     dismissPeek,
     dismissNudge,
+    /** Who answers, from the open chat (`null` before one has been read). */
+    mode: (conversation.data?.mode ?? null) as AssistantMode,
   };
 }

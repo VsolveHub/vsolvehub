@@ -10,8 +10,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Path, Polyline, Rect } from "react-native-svg";
 
 import { useCustomerProfile } from "@/features/account/queries";
-import { useMobileAssistantAlerts } from "@/features/assistant/alerts";
-import { ASSISTANT_ENABLED } from "@/features/assistant/enabled";
+import { forgetAssistantChat, useMobileAssistantAlerts } from "@/features/assistant/alerts";
+import { assistantTabLabel } from "@/features/assistant/naming";
 import {
   AssistantNudgePill,
   AssistantTabOrb,
@@ -56,15 +56,19 @@ export default function TabsLayout() {
   const cartCount = cart.data?.items.reduce((sum, item) => sum + item.quantity, 0) ?? cart.data?.items.length ?? 0;
   const unreadCount = useUnreadNotificationCount(status === "signedIn");
   const unreadTotal = unreadCount.data?.unread ?? 0;
-  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantRequested, setAssistantOpen] = useState(false);
+  // The chat is signed-in only: signed out (or once a session ends), it is never shown.
+  const assistantOpen = assistantRequested && status === "signedIn";
   const assistantHidden =
-    !ASSISTANT_ENABLED ||
     pathname.startsWith("/ai-chat") ||
     ASSISTANT_HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   const assistantAlerts = useMobileAssistantAlerts({
     activeOnChat: pathname.startsWith("/ai-chat") || assistantOpen,
     enabled: !assistantHidden,
+    signedIn: status === "signedIn",
   });
+  // Tapped "Ask AI" while signed out: the chat opens once the login sheet succeeds.
+  const [assistantAfterLogin, setAssistantAfterLogin] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [pendingRedirect, setPendingRedirect] = useState<string | null>(null);
@@ -86,6 +90,7 @@ export default function TabsLayout() {
   const handleSignout = async () => {
     try {
       setIsSigningOut(true);
+      setAssistantOpen(false);
       await signOut();
       router.replace("/");
     } catch (err) {
@@ -120,28 +125,44 @@ export default function TabsLayout() {
     router.replace(lastPublicHref.current as never);
   }, [href, pathname, router, status]);
 
+  // Signed out, by choice or because the session ended, on any screen: forget this phone's
+  // conversation, so nothing reads it and the next person to sign in starts fresh.
+  useEffect(() => {
+    if (status !== "signedOut") return;
+    void forgetAssistantChat();
+  }, [status]);
+
   const tabs: TabItem[] = [
     { name: "Home", href: "/", icon: "home" },
     { name: "Services", href: "/catalog", icon: "services" },
-    ...(ASSISTANT_ENABLED ? [{ name: "Ask AI", href: "/ai-chat", icon: "aichat" } as TabItem] : []),
+    { name: assistantTabLabel(assistantAlerts.mode), href: "/ai-chat", icon: "aichat" },
     { name: "Bookings", href: "/activity", icon: "bookings" },
     status === "signedIn"
       ? { name: "Profile", href: "/account", icon: "profile" }
       : { name: "Log in", href: null, icon: "login" },
   ];
 
+  // Every way into the chat comes through here, and the chat is signed-in only: a signed-out
+  // tap opens the login sheet, and the chat opens by itself once they are in.
   const openAssistant = () => {
     assistantAlerts.dismissNudge();
-    if (!assistantHidden) {
-      setAssistantOpen(true);
+    if (assistantHidden) return;
+    if (status !== "signedIn") {
+      setAssistantAfterLogin(true);
+      setLoginOpen(true);
+      return;
     }
+    setAssistantOpen(true);
   };
 
   const handleTabPress = (tab: TabItem) => {
     if (tab.icon === "aichat") {
       if (pathname.startsWith("/ai-chat")) return;
-      assistantAlerts.dismissNudge();
-      setAssistantOpen((prev) => !prev);
+      if (assistantOpen) {
+        setAssistantOpen(false);
+        return;
+      }
+      openAssistant();
       return;
     }
 
@@ -174,8 +195,17 @@ export default function TabsLayout() {
   const loginSheet = (
     <CustomerLoginSheet
       open={loginOpen}
-      onOpenChange={setLoginOpen}
+      onOpenChange={(nextOpen) => {
+        setLoginOpen(nextOpen);
+        // Closed without logging in: a later, unrelated login must not pop the chat open. On
+        // success the sheet closes first and then calls onSuccess, which still sees the request.
+        if (!nextOpen) setAssistantAfterLogin(false);
+      }}
       onSuccess={() => {
+        if (assistantAfterLogin) {
+          setAssistantAfterLogin(false);
+          setAssistantOpen(true);
+        }
         if (pendingRedirect) {
           const target = pendingRedirect;
           setPendingRedirect(null);
@@ -456,6 +486,7 @@ export default function TabsLayout() {
       ) : null}
       {!assistantOpen && !assistantHidden && assistantAlerts.latestUnread ? (
         <ReplyPeekBanner
+          mode={assistantAlerts.mode}
           message={assistantAlerts.latestUnread}
           isDesktop={isDesktop}
           bottomOffset={Math.max(8, insets.bottom) + 90}
@@ -488,6 +519,7 @@ export default function TabsLayout() {
             if (tab.icon === "aichat") {
               return (
                 <AssistantTabOrb
+                  mode={assistantAlerts.mode}
                   key={tab.name}
                   active={active || assistantOpen}
                   unreadCount={assistantAlerts.unreadCount}

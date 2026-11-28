@@ -11,6 +11,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import {
+  assistantTabLabel,
   isAssistantRouteAvailable,
   requestOpenAssistant,
   useAssistantLauncherState,
@@ -471,7 +472,7 @@ export function BottomNav() {
                 aria-label={
                   unread > 0
                     ? `Open the booking assistant, ${unread} unread`
-                    : "Ask AI"
+                    : assistantTabLabel(assistantState.mode)
                 }
                 className={cn(
                   "group relative flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 border-none bg-transparent p-0 py-0.5",
@@ -512,7 +513,7 @@ export function BottomNav() {
                     assistantState.open ? "text-action" : "text-[#00112e]",
                   )}
                 >
-                  Ask AI
+                  {assistantTabLabel(assistantState.mode)}
                 </span>
               </button>
             );

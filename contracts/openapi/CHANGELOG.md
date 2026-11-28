@@ -1,5 +1,27 @@
 # API Contract Changelog
 
+## 1.118.0 - The booking chat works without AI
+
+Additive for clients. The chat is always on now; one server switch, `AI_ASSISTANT_ENABLED`, picks
+who answers it: the AI agent (`true`), or the guided chat (`false`, the default), which answers
+from fixed steps and buttons over the same booking tools, calls no model and costs nothing per
+message. Both speak this same API, so a client needs no switch of its own.
+
+- **Added** `mode` (`AssistantModeEnum`: `ai`, `guided`) on `AssistantConversation`: who answers
+  this conversation right now. Clients use it for wording only ("AI" is said only for `ai`); it
+  can change between reads when the switch is flipped.
+- **Removed** the `503` responses of `POST /assistant/conversations/` and
+  `GET /assistant/conversation/`: switched off no longer means unavailable. `POST
+  /assistant/conversation/messages/` keeps `503 assistant_unavailable` for the AI-only 24-hour cap.
+- **Changed** all three assistant routes are signed-in only: a signed-out request answers
+  `403 not_authenticated` and no conversation is created. The website and the app ask for login
+  before opening the chat ("Ask AI"), so `signed_in` is now always `true`.
+- **Behaviour** switched on without `GEMINI_API_KEY` and `GEMINI_MODEL`, the guided chat answers and
+  `assistant.ai_not_configured` is logged, instead of every route answering `503`.
+- Migration: none. Setting `ASSISTANT_ENABLED` is renamed `AI_ASSISTANT_ENABLED`; a server that
+  still sets the old name gets the guided chat and a `manage.py check` warning (`assistant.W001`).
+  The website's `NEXT_PUBLIC_ASSISTANT_ENABLED` is no longer read and can be deleted.
+
 ## 1.117.0 - Firebase sign-in removed
 
 Breaking, with no live caller. Sign-in and the Operations step-up use the MSG91 codes Django sends

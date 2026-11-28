@@ -3,6 +3,7 @@ import { X } from "lucide-react-native";
 import { type ReactNode, useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, View } from "react-native";
 
+import { assistantName, assistantTabLabel, type AssistantMode } from "../naming";
 import type { AssistantMessage } from "../queries";
 import { HelperBot } from "./welcome-hero";
 
@@ -213,10 +214,13 @@ export function AssistantTabOrb({
   active,
   unreadCount,
   onPress,
+  mode = null,
 }: {
   active: boolean;
   unreadCount: number;
   onPress: () => void;
+  /** Who answers (the server's `mode`): "Ask AI" only for the AI, "Chat" otherwise. */
+  mode?: AssistantMode;
 }) {
   const floatAnim = useIdleFloatAnimation(true);
   const [pressScale] = useState(() => new Animated.Value(1));
@@ -235,7 +239,9 @@ export function AssistantTabOrb({
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       accessibilityLabel={
-        unreadCount > 0 ? `Ask AI, ${unreadCount} unread` : "Ask AI"
+        unreadCount > 0
+          ? `${assistantTabLabel(mode)}, ${unreadCount} unread`
+          : assistantTabLabel(mode)
       }
       hitSlop={{ top: 24, bottom: 4, left: 4, right: 4 }}
       onPress={onPress}
@@ -329,7 +335,7 @@ export function AssistantTabOrb({
           lineHeight: 14,
         }}
       >
-        Ask AI
+        {assistantTabLabel(mode)}
       </Text>
     </Pressable>
   );
@@ -397,12 +403,14 @@ export function ReplyPeekBanner({
   bottomOffset,
   onOpen,
   onDismiss,
+  mode = null,
 }: {
   message: AssistantMessage;
   isDesktop: boolean;
   bottomOffset: number;
   onOpen: () => void;
   onDismiss: () => void;
+  mode?: AssistantMode;
 }) {
   return (
     <FloatingBannerSlot
@@ -441,7 +449,7 @@ export function ReplyPeekBanner({
           className="min-w-0 flex-1 active:opacity-80"
         >
           <Text style={{ fontSize: 12, fontWeight: "bold", color: "#00112E" }}>
-            V Solve Hub AI
+            {assistantName(mode)}
           </Text>
           <Text
             numberOfLines={2}

@@ -47,6 +47,7 @@ const created = {
     is_answering: false,
     signed_in: true,
     has_open_booking: false,
+    mode: "guided" as "ai" | "guided",
   },
 };
 
@@ -389,5 +390,28 @@ describe("AssistantScreen", () => {
 
     await fireEvent.press(screen.getByLabelText("Dismiss booking assistant"));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+  // Last in the file: the first test pays Jest's cold start and can outrun the 5 s limit.
+  it("does not say AI while the guided chat answers", async () => {
+    mockClient.POST.mockResolvedValue(reply(created));
+    const screen = await renderScreen();
+
+    await conversationReady();
+    expect(await screen.findByText(/Hub Assistant$/)).toBeTruthy();
+    expect(screen.queryByText(/Hub AI$/)).toBeNull();
+    expect(screen.getByPlaceholderText("Type a service, e.g. AC repair")).toBeTruthy();
+  });
+
+  it("says AI when the AI answers", async () => {
+    const ai = { ...created.conversation, mode: "ai" as const };
+    mockClient.GET.mockImplementation(async (path: string) =>
+      path === "/api/v1/categories/" ? reply(categories, 200) : reply(ai, 200),
+    );
+    mockClient.POST.mockResolvedValue(reply({ ...created, conversation: ai }));
+    const screen = await renderScreen();
+
+    await conversationReady();
+    expect(await screen.findByText(/Hub AI$/)).toBeTruthy();
+    expect(screen.getByPlaceholderText("e.g. AC not cooling, tomorrow evening")).toBeTruthy();
   });
 });

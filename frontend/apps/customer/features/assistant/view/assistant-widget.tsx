@@ -6,10 +6,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
+import { useCustomerSession } from "@/features/session/queries";
+import { openSignIn } from "@/features/session/view/sign-in-gate";
+
 import {
+  assistantName,
   isAssistantRouteAvailable,
   subscribeOpenAssistant,
   updateAssistantLauncherState,
+  type AssistantMode,
 } from "../launcher-bridge";
 import {
   playReplyChime,
@@ -39,11 +44,25 @@ import { HelperBot, WelcomeHero } from "./welcome-hero";
  * second payment surface. Hidden on screens that already own the bottom of the
  * viewport (cart, checkout, the booking flow, sign-in) so it never covers a
  * docked action.
+ *
+ * Signed-in only. Every way in (the floating button, the bottom-bar tab, the
+ * nudge, the reply preview) goes through `openAssistant`, which asks a
+ * signed-out customer to log in first and opens the chat the moment they have.
+ * Nothing here calls the chat API while signed out, and signing out forgets the
+ * stored conversation, so the next person on this browser starts fresh.
+ *
+ * Who answers comes from the server (`mode`): "AI" is said only when the AI is.
  */
 
 const MAX_MESSAGE_LENGTH = 1000;
 /** `create_session` in backend/apps/assistant/services.py writes the greeting first. */
 const OPENING_GREETING_SEQUENCE = 1;
+/** A login finished within this long of tapping "Ask AI" opens the chat; a later one does not. */
+const OPEN_AFTER_LOGIN_MS = 5 * 60_000;
+const PLACEHOLDER = {
+  ai: "e.g. AC not cooling, tomorrow evening",
+  guided: "Type a service, e.g. AC repair",
+} as const;
 
 export function AssistantWidget() {
   const pathname = usePathname() ?? "/";
@@ -69,12 +88,23 @@ function maxSequence(messages: AssistantMessage[]): number {
 
 function AssistantLauncher({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false);
-  const tokenState = useAssistantToken();
-  const { token, loaded, hidden, save: saveToken } = tokenState;
+  const session = useCustomerSession();
+  const signedIn = session.isAuthenticated;
+  const storedTokenState = useAssistantToken();
+  const { hidden, save: saveToken } = storedTokenState;
+  // A stored conversation is read only while signed in: the chat API refuses anyone else.
+  const token = signedIn ? storedTokenState.token : null;
+  const loaded = storedTokenState.loaded && signedIn;
+  const tokenState = useMemo(
+    () => ({ ...storedTokenState, token, loaded }),
+    [storedTokenState, token, loaded],
+  );
   const start = useStartConversation(saveToken);
   const forget = useCallback(() => saveToken(null), [saveToken]);
   const conversation = useConversation(token, forget);
   const send = useSendMessage(token);
+  const mode: AssistantMode = conversation.data?.mode ?? null;
+  const openAfterLoginAt = useRef<number | null>(null);
 
   const [muted, setMuted] = useState(false);
   const [nudgeVisible, setNudgeVisible] = useState(false);
@@ -92,9 +122,10 @@ function AssistantLauncher({ pathname }: { pathname: string }) {
     setMuted(readSoundMuted());
   }, []);
 
-  // Show a gentle first-visit nudge once per browser session when the launcher is idle.
+  // Show a gentle first-visit nudge once per browser session when the launcher is idle. Signed-out
+  // visitors see it too: tapping it is the way to log in and start.
   useEffect(() => {
-    if (!loaded || open || token !== null || readNudgeDismissed()) return;
+    if (!storedTokenState.loaded || open || token !== null || readNudgeDismissed()) return;
     const showTimer = window.setTimeout(() => setNudgeVisible(true), 1800);
     const hideTimer = window.setTimeout(() => {
       setNudgeVisible(false);
@@ -104,7 +135,7 @@ function AssistantLauncher({ pathname }: { pathname: string }) {
       window.clearTimeout(showTimer);
       window.clearTimeout(hideTimer);
     };
-  }, [loaded, open, token]);
+  }, [storedTokenState.loaded, open, token]);
 
   // Baseline or advance seen sequence so historical messages never trigger alerts on mount.
   useEffect(() => {
@@ -170,18 +201,40 @@ function AssistantLauncher({ pathname }: { pathname: string }) {
   const openAssistant = useCallback(() => {
     setNudgeVisible(false);
     writeNudgeDismissed();
+    if (!signedIn) {
+      // Login first. The header's sign-in popup keeps the customer on this page.
+      openAfterLoginAt.current = Date.now();
+      openSignIn();
+      return;
+    }
     setOpen(true);
-  }, []);
+  }, [signedIn]);
+
+  // Logged in after tapping "Ask AI": open the chat they asked for.
+  useEffect(() => {
+    if (!signedIn || openAfterLoginAt.current === null) return;
+    const askedAt = openAfterLoginAt.current;
+    openAfterLoginAt.current = null;
+    if (Date.now() - askedAt < OPEN_AFTER_LOGIN_MS) setOpen(true);
+  }, [signedIn]);
+
+  // Signed out (or the session ended): close the chat and forget this browser's conversation.
+  // Only on a definite "not signed in", never while the session is still being checked.
+  useEffect(() => {
+    if (!session.isAnonymous) return;
+    setOpen(false);
+    if (storedTokenState.loaded && storedTokenState.token !== null) saveToken(null);
+  }, [session.isAnonymous, saveToken, storedTokenState.loaded, storedTokenState.token]);
 
   useEffect(() => subscribeOpenAssistant(openAssistant), [openAssistant]);
 
   useEffect(() => {
-    updateAssistantLauncherState({ open, unreadCount });
-  }, [open, unreadCount]);
+    updateAssistantLauncherState({ open, unreadCount, mode });
+  }, [open, unreadCount, mode]);
 
   useEffect(
     () => () => {
-      updateAssistantLauncherState({ open: false, unreadCount: 0 });
+      updateAssistantLauncherState({ open: false, unreadCount: 0, mode: null });
     },
     [],
   );
@@ -214,6 +267,7 @@ function AssistantLauncher({ pathname }: { pathname: string }) {
           visibleMessages={visibleMessages}
           muted={muted}
           onToggleMute={toggleMute}
+          mode={mode}
         />
       ) : null}
       {!open ? (
@@ -229,7 +283,7 @@ function AssistantLauncher({ pathname }: { pathname: string }) {
                 onClick={openAssistant}
                 className="min-w-0 flex-1 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00112e]"
               >
-                <p className="text-xs font-bold text-[#00112e]">V Solve Hub AI</p>
+                <p className="text-xs font-bold text-[#00112e]">{assistantName(mode)}</p>
                 <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{latestUnread.text}</p>
               </button>
               <button
@@ -270,7 +324,7 @@ function AssistantLauncher({ pathname }: { pathname: string }) {
                 ? `Open the booking assistant, ${unreadCount} unread`
                 : "Open the booking assistant"
             }
-            title="V Solve Hub AI"
+            title={assistantName(mode)}
           >
             {unreadCount > 0 ? (
               <>
@@ -306,6 +360,7 @@ function AssistantPanel({
   visibleMessages,
   muted,
   onToggleMute,
+  mode,
 }: {
   pathname: string;
   onClose: () => void;
@@ -316,6 +371,7 @@ function AssistantPanel({
   visibleMessages: AssistantMessage[];
   muted: boolean;
   onToggleMute: () => void;
+  mode: AssistantMode;
 }) {
   const { token, loaded, hideMessages } = tokenState;
   const [draft, setDraft] = useState("");
@@ -413,6 +469,7 @@ function AssistantPanel({
         {/* Always at the top of the chat, so the starter chips stay one tap away. */}
         <WelcomeHero
           key={token ?? "new"}
+          ai={mode === "ai"}
           disabled={!token || send.isPending}
           onPick={(categoryName) => sendText(`I need ${categoryName}`)}
         />
@@ -456,7 +513,7 @@ function AssistantPanel({
           }}
           rows={1}
           maxLength={MAX_MESSAGE_LENGTH}
-          placeholder="e.g. AC not cooling, tomorrow evening"
+          placeholder={mode === "ai" ? PLACEHOLDER.ai : PLACEHOLDER.guided}
           aria-label="Your message"
           className="max-h-28 flex-1 resize-none rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-[#00112e]"
         />

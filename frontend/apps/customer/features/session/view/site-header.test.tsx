@@ -92,7 +92,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  updateAssistantLauncherState({ open: false, unreadCount: 0 });
+  updateAssistantLauncherState({ open: false, unreadCount: 0, mode: null });
   vi.clearAllMocks();
   queryClient.clear();
 });
@@ -286,8 +286,7 @@ describe("BottomNav", () => {
     }
   });
 
-  it("places the Ask AI elevated orb in the center slot instead of Cart when assistant is enabled", () => {
-    vi.stubEnv("NEXT_PUBLIC_ASSISTANT_ENABLED", "true");
+  it("places the chat's elevated orb in the center slot instead of Cart, with no build switch", () => {
     route.pathname = "/";
     const onOpen = vi.fn();
     const unsubscribe = subscribeOpenAssistant(onOpen);
@@ -303,20 +302,30 @@ describe("BottomNav", () => {
       expect(destination).toHaveClass("min-w-0", "flex-1");
     }
     expect(screen.queryByRole("link", { name: "Cart" })).toBeNull();
-    const askAi = screen.getByRole("button", { name: "Ask AI" });
-    expect(askAi.querySelector("svg")).not.toBeNull();
-    fireEvent.click(askAi);
+    // Until the server has said the AI answers, nothing claims to be AI.
+    const chat = screen.getByRole("button", { name: "Chat" });
+    expect(chat.querySelector("svg")).not.toBeNull();
+    fireEvent.click(chat);
     expect(onOpen).toHaveBeenCalledTimes(1);
     unsubscribe();
   });
 
+  it("says Ask AI only when the server reports that the AI answers", () => {
+    route.pathname = "/";
+    updateAssistantLauncherState({ open: false, unreadCount: 0, mode: "ai" });
+
+    render(<BottomNav />, { wrapper });
+
+    expect(screen.getByRole("button", { name: "Ask AI" })).toBeInTheDocument();
+    updateAssistantLauncherState({ open: false, unreadCount: 0, mode: null });
+  });
+
   it("keeps Cart in BottomNav on hidden assistant routes like /bookings/123", () => {
-    vi.stubEnv("NEXT_PUBLIC_ASSISTANT_ENABLED", "true");
     route.pathname = "/bookings/123";
 
     render(<BottomNav />, { wrapper });
 
     expect(screen.getByRole("link", { name: "Cart" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Ask AI" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Chat|Ask AI/ })).toBeNull();
   });
 });
