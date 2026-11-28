@@ -23,6 +23,12 @@ Customer:
   after pickup, or more than 7 days after it). A quote adds `rental_hours`, `included_km`,
   `extra_km_paise` and `extra_minute_paise` (rentals), `round_trip`, `return_at`, `billed_km` and
   `days` (outstation); each is null where it does not apply.
+- **Changed** `POST /rides/quotes/`: optional `pickup_at` for `RIDE`, `RENTAL` and `OUTSTATION`
+  (book for later). Errors: `422 book_ahead_not_allowed` (Pick up & Drop), `422 invalid_pickup_time`
+  (not 60 minutes to 7 days ahead in 15-minute steps).
+- **Changed** `POST /rides/`: a quote with `pickup_at` creates a `BOOKED` ride; `409
+  too_many_booked` over 3.
+- **Changed** `POST /rides/{id}/cancel/` and the Operations cancel: allowed in `BOOKED`.
 - **Renamed** generated enum `VehicleTypesEnum` to `VehicleTypeEnum`.
 
 ## 1.119.0 - Pick up & Drop V1

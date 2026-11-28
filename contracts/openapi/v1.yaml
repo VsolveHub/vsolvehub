@@ -33420,6 +33420,10 @@ components:
           type: string
           format: date-time
           description: Outstation round trips only, and required for them.
+        pickup_at:
+          type: string
+          format: date-time
+          description: Book for later. Empty means now. Not for Pick up & Drop.
       required:
       - pickup
     FulfilmentPlan:

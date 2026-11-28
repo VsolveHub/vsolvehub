@@ -1211,6 +1211,7 @@ class FareQuotesView(ThrottledWriteMixin, APIView):
             rental_hours=data.get("rental_hours"),
             round_trip=data["round_trip"],
             return_at=data.get("return_at"),
+            pickup_at=data.get("pickup_at"),
         )
         return Response(
             FareQuoteListSerializer({"quotes": quotes}).data, status=http_status.HTTP_201_CREATED

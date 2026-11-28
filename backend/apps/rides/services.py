@@ -20,7 +20,9 @@ from apps.partners.models import PartnerApplication, PartnerProfile
 from apps.rides import location, selectors
 from apps.rides.exceptions import (
     AreaNotServedError,
+    BookAheadNotAllowedError,
     CaptainNotApprovedError,
+    InvalidPickupTimeError,
     InvalidReturnTimeError,
     LocationStaleError,
     LocationUnavailableError,
@@ -269,6 +271,17 @@ def _check_return_time(return_at: datetime, *, leave: datetime) -> None:
         raise InvalidReturnTimeError
 
 
+def _check_pickup_time(pickup_at: datetime, *, now: datetime) -> None:
+    """D6: from the booking lead time to the furthest day ahead, on a 15-minute step."""
+    earliest = now + timedelta(minutes=int(settings.RIDES_BOOKED_LEAD_MINUTES))
+    latest = now + timedelta(days=int(settings.RIDES_BOOK_AHEAD_MAX_DAYS))
+    step_s = int(settings.RIDES_BOOK_AHEAD_STEP_MINUTES) * 60
+    # Whole steps since the epoch: India's +05:30 offset is itself a multiple of 15 minutes.
+    on_a_step = pickup_at.microsecond == 0 and int(pickup_at.timestamp()) % step_s == 0
+    if not (earliest <= pickup_at <= latest and on_a_step):
+        raise InvalidPickupTimeError
+
+
 def create_quotes(
     *,
     rider: Any,
@@ -278,6 +291,7 @@ def create_quotes(
     rental_hours: int | None = None,
     round_trip: bool = False,
     return_at: datetime | None = None,
+    pickup_at: datetime | None = None,
 ) -> list[FareQuote]:
     """One quote per bookable vehicle type, priced on the server.
 
@@ -292,6 +306,10 @@ def create_quotes(
         raise AreaNotServedError
 
     now = timezone.now()
+    if pickup_at is not None:
+        if kind == RideKind.PARCEL:
+            raise BookAheadNotAllowedError
+        _check_pickup_time(pickup_at, now=now)
     trip: dict[str, Any] = {
         "rider": rider,
         "service_area": area,
@@ -302,6 +320,7 @@ def create_quotes(
         "rental_hours": rental_hours,
         "round_trip": round_trip,
         "return_at": return_at,
+        "pickup_at": pickup_at,
         "expires_at": now + timedelta(seconds=settings.RIDES_QUOTE_TTL_SECONDS),
     }
     if kind == RideKind.RENTAL:
@@ -315,8 +334,9 @@ def create_quotes(
         if round_trip:
             if return_at is None:
                 raise ValueError("A round trip needs return_at")
-            _check_return_time(return_at, leave=now)
-            days = outstation_days(now, return_at)
+            leave = pickup_at or now
+            _check_return_time(return_at, leave=leave)
+            days = outstation_days(leave, return_at)
         quotes = [
             _routed_quote(card, pickup=pickup, drop=drop, days=days, trip=trip) for card in cards
         ]

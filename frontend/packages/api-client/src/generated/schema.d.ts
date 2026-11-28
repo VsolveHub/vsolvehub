@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.120.0)
- * Checksum: 0b365580d4699488
+ * Checksum: c2edbe702e2f2987
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -13816,6 +13816,11 @@ export interface components {
              * @description Outstation round trips only, and required for them.
              */
             return_at?: string;
+            /**
+             * Format: date-time
+             * @description Book for later. Empty means now. Not for Pick up & Drop.
+             */
+            pickup_at?: string;
         };
         FulfilmentPlan: {
             /** Format: uuid */

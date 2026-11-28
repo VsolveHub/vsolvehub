@@ -14,6 +14,7 @@ from typing import Any
 from uuid import UUID
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
@@ -35,6 +36,7 @@ from apps.rides.exceptions import (
     RideAlreadyOpenError,
     RideNoLongerAvailableError,
     RoutingUnavailableApiError,
+    TooManyBookedError,
     VehicleUnavailableError,
     WaitNotOverError,
 )
@@ -153,11 +155,23 @@ def _parcel_details(ride: Ride, parcel: dict[str, Any]) -> ParcelDetails:
     )
 
 
+def _require_room_to_book(rider: Any) -> None:
+    """D6: a rider holds at most `RIDES_MAX_BOOKED_PER_RIDER` booked trips.
+
+    The rider's row is locked first, so two bookings at once cannot both pass the count.
+    """
+    get_user_model().objects.select_for_update().filter(pk=rider.pk).first()
+    held = Ride.objects.filter(rider=rider, state=RideState.BOOKED).count()
+    if held >= int(settings.RIDES_MAX_BOOKED_PER_RIDER):
+        raise TooManyBookedError
+
+
 @transaction.atomic
 def create_ride(*, rider: Any, quote_id: UUID, parcel: dict[str, Any] | None = None) -> Ride:
     """Book a ride (or a Pick up & Drop parcel) from the rider's own quote and look for a captain.
 
-    A parcel quote needs `parcel`: both ends' details, who pays and the PIN setting.
+    A parcel quote needs `parcel`: both ends' details, who pays and the PIN setting. A quote with
+    a pickup time makes a `BOOKED` trip: no search yet, and it is not the rider's open ride.
     """
     quote = (
         FareQuote.objects.select_for_update()
@@ -189,8 +203,12 @@ def create_ride(*, rider: Any, quote_id: UUID, parcel: dict[str, Any] | None = N
     ).exists()
     if not quote.service_area.is_active or not vehicle_on_sale:
         raise VehicleUnavailableError
-    if Ride.objects.filter(rider=rider, state__in=OPEN_RIDE_STATES).exists():
+    booked = quote.pickup_at is not None
+    if booked:
+        _require_room_to_book(rider)
+    elif Ride.objects.filter(rider=rider, state__in=OPEN_RIDE_STATES).exists():
         raise RideAlreadyOpenError
+    first_state = RideState.BOOKED if booked else RideState.SEARCHING
 
     ride = Ride(
         rider=rider,
@@ -204,6 +222,8 @@ def create_ride(*, rider: Any, quote_id: UUID, parcel: dict[str, Any] | None = N
         drop_latitude=quote.drop_latitude,
         drop_longitude=quote.drop_longitude,
         drop_label=quote.drop_label,
+        pickup_at=quote.pickup_at,
+        state=first_state,
         rental_hours=quote.rental_hours,
         round_trip=quote.round_trip,
         return_at=quote.return_at,
@@ -217,19 +237,18 @@ def create_ride(*, rider: Any, quote_id: UUID, parcel: dict[str, Any] | None = N
         raise RideAlreadyOpenError from exc
     if parcel is not None:
         _parcel_details(ride, parcel)
-    _transition(
-        ride, RideState.SEARCHING, actor=rider, actor_kind=ActorKind.RIDER, now=now, first=True
-    )
+    _transition(ride, first_state, actor=rider, actor_kind=ActorKind.RIDER, now=now, first=True)
 
     quote.consumed_at = now
     quote.save(update_fields=("consumed_at",))
-    enqueue_outbox_event(
-        aggregate_type="ride",
-        aggregate_id=ride.id,
-        event_type=RIDE_REQUESTED,
-        idempotency_key=str(ride.id),
-        payload={"ride_id": str(ride.id)},
-    )
+    if not booked:
+        enqueue_outbox_event(
+            aggregate_type="ride",
+            aggregate_id=ride.id,
+            event_type=RIDE_REQUESTED,
+            idempotency_key=str(ride.id),
+            payload={"ride_id": str(ride.id)},
+        )
     logger.info(
         "ride_created",
         extra={
@@ -1053,6 +1072,7 @@ CAPTAIN_CANCEL_REASONS = (
 ITEM_NOT_ALLOWED = "ITEM_NOT_ALLOWED"
 #: The rider may cancel until the trip starts; after that only Operations can.
 _RIDER_CANCELLABLE = (
+    RideState.BOOKED,
     RideState.SEARCHING,
     RideState.CAPTAIN_ASSIGNED,
     RideState.CAPTAIN_ARRIVED,
@@ -1160,13 +1180,14 @@ def captain_cancel(*, partner: PartnerProfile, ride_id: UUID, reason: str) -> No
 
 @transaction.atomic
 def operations_cancel(*, operator: Any, ride_id: UUID, reason: str) -> Ride:
-    """Operations closes any open ride, including one in trip. Cancelling twice changes nothing."""
+    """Operations closes any open or booked ride, including one in trip. Cancelling twice
+    changes nothing."""
     ride = Ride.objects.select_for_update().filter(id=ride_id).first()
     if ride is None:
         raise NotFound("We couldn't find this ride.")
     if ride.state == RideState.CANCELLED:
         return ride
-    if ride.state not in OPEN_RIDE_STATES:
+    if ride.state not in (*OPEN_RIDE_STATES, RideState.BOOKED):
         raise InvalidTransitionError
     _cancel(
         ride, actor=operator, actor_kind=ActorKind.OPERATIONS, reason=reason, now=timezone.now()

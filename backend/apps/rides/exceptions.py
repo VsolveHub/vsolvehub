@@ -87,6 +87,37 @@ class OutstationTooShortError(RidesApiError):
         super().__init__(code="outstation_too_short", message="For trips under 40 km, use Ride.")
 
 
+class InvalidPickupTimeError(RidesApiError):
+    """A trip is booked 60 minutes to 7 days ahead, in 15-minute steps (D6)."""
+
+    status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="invalid_pickup_time",
+            message="Choose a pickup time from 1 hour to 7 days ahead.",
+        )
+
+
+class BookAheadNotAllowedError(RidesApiError):
+    status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="book_ahead_not_allowed", message="Pick up & Drop can't be booked for later."
+        )
+
+
+class TooManyBookedError(RidesApiError):
+    status_code = status.HTTP_409_CONFLICT
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="too_many_booked",
+            message="You already have the most booked trips allowed. Cancel one to book another.",
+        )
+
+
 class InvalidReturnTimeError(RidesApiError):
     """A round trip returns after pickup, within `RIDES_OUTSTATION_MAX_TRIP_DAYS` (D14)."""
 

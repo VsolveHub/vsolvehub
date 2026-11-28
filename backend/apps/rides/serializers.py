@@ -346,6 +346,10 @@ class FareQuoteRequestSerializer(serializers.Serializer[Any]):
     return_at = serializers.DateTimeField(
         required=False, help_text="Outstation round trips only, and required for them."
     )
+    pickup_at = serializers.DateTimeField(
+        required=False,
+        help_text="Book for later. Empty means now. Not for Pick up & Drop.",
+    )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         attrs.setdefault("round_trip", False)
@@ -451,10 +455,10 @@ class FareQuoteSerializer(serializers.ModelSerializer[FareQuote]):
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_days(self, obj: FareQuote) -> int | None:
-        # The quote is priced from the moment it is made (step 6 adds a booked pickup time).
+        # Counted from the booked pickup time, or from the quote when the trip leaves now.
         if obj.return_at is None:
             return None
-        return outstation_days(obj.created_at, obj.return_at)
+        return outstation_days(obj.pickup_at or obj.created_at, obj.return_at)
 
 
 _MOBILE = re.compile(r"[6-9]\d{9}")
