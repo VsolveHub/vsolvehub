@@ -46,7 +46,7 @@ describe("login", () => {
   it("does not ask the server to refuse numbers without a Partner account", async () => {
     // Regression: `intendedRole: "partner"` made Django answer 404 no_account_for_role for any
     // new number. The Partner role only exists after someone starts an application, so a new
-    // applicant (and "Register as a new Partner", which signs in first) could never get a code.
+    // applicant (who registers by signing in here first) could never get a code.
     mockFlow.phase = "phone";
     await render(<LoginScreen />);
     expect(mockUseMobileOtpFlow).toHaveBeenCalled();
@@ -59,7 +59,8 @@ describe("login", () => {
     mockFlow.phase = "phone";
     mockFlow.codeError = null;
     const view = await render(<LoginScreen />);
-    expect(view.getByText(/Welcome back/i)).toBeTruthy();
+    expect(view.getByText("Sign in or join")).toBeTruthy();
+    expect(view.getByText(/New to V Solve Hub\? You'll go straight to registration\./)).toBeTruthy();
     expect(view.getByText("Send code")).toBeTruthy();
   });
 
@@ -68,7 +69,10 @@ describe("login", () => {
     mockFlow.codeError = null;
     const view = await render(<LoginScreen />);
     expect(view.queryByText("Join")).toBeNull();
-    expect(view.getByText("Register as a new Partner")).toBeTruthy();
+    // Signing in is how a new Partner registers, so there is no separate link that could only
+    // lead back to this screen.
+    expect(view.queryByText("Register as a new Partner")).toBeNull();
+    expect(view.queryByText(/Welcome back/i)).toBeNull();
     expect(view.getByText("Need help with your phone number or OTP?")).toBeTruthy();
   });
 

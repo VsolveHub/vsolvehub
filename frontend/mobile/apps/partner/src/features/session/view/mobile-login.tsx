@@ -2,7 +2,7 @@ import type { MobileOtpFlow } from "@vsolve/mobile-core";
 import { OtpForm, Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { HelpCircle } from "lucide-react-native";
-import { useCallback, useEffect, useRef, type ComponentRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type ComponentRef } from "react";
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -15,6 +15,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LOGIN_COPY } from "../model/login-copy";
+
 const HERO = require("../../../../assets/images/login-hero.jpg");
 // Height / width of login-hero.jpg (1206 × 1305). Keep in step with the file when it changes.
 const HERO_ASPECT = 1305 / 1206;
@@ -26,11 +28,9 @@ const LOGO_PILL_HEIGHT = 34;
 
 export function MobileLogin({
   flow,
-  footer,
   onHelp,
 }: {
   flow: MobileOtpFlow;
-  footer: ReactNode;
   onHelp: () => void;
 }) {
   const { width } = useWindowDimensions();
@@ -88,14 +88,9 @@ export function MobileLogin({
                 {...flow}
                 canRequest={!flow.isRequesting && flow.resendInSeconds === 0}
                 className="max-w-none"
-                heading={isCodeStep ? "Enter verification code" : "Welcome back"}
-                description={
-                  isCodeStep
-                    ? undefined
-                    : "Sign in with the mobile number you registered with to see your account and job offers."
-                }
-                verifyLabel="Verify & Continue"
-                footer={isCodeStep ? undefined : footer}
+                heading={isCodeStep ? LOGIN_COPY.codeHeading : LOGIN_COPY.heading}
+                description={isCodeStep ? undefined : LOGIN_COPY.intro}
+                verifyLabel={LOGIN_COPY.verify}
               />
 
               <Pressable

@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MarketingHeader } from "@/components/marketing-header";
 import { usePartnerApplication } from "@/features/application/queries";
 import { destinationAfterSignIn } from "@/features/session/model/redirect";
+import { LOGIN_COPY } from "@/features/session/model/login-copy";
 import { MobileLogin } from "@/features/session/view/mobile-login";
 
 export default function LoginScreen() {
@@ -162,48 +163,10 @@ export default function LoginScreen() {
     );
   }
 
-  const newPartnerFooter = (
-    <View className="mt-4 rounded-2xl border border-line bg-surface-sunken p-4 gap-1">
-      <Text className="text-sm font-bold text-navy-900">New to V Solve Hub?</Text>
-      <Text className="text-xs text-text-muted leading-relaxed">
-        Takes only 5 minutes. Free to join with weekly payouts.
-      </Text>
-      <Pressable
-        accessibilityRole="link"
-        onPress={() => router.push("/apply")}
-        className="mt-1.5 self-start"
-      >
-        <Text
-          className="text-xs font-bold text-signal-700 underline"
-          style={{ textDecorationLine: "underline" }}
-        >
-          Register as a new Partner
-        </Text>
-      </Pressable>
-    </View>
-  );
-
   if (Platform.OS !== "web") {
     return (
       <MobileLogin
         flow={holdOnForm ? { ...flow, phase: "code", isVerifying: true } : flow}
-        footer={
-          <View className="mt-3 flex-row flex-wrap items-center justify-center gap-x-1">
-            <Text className="text-sm text-text-secondary">New to V Solve Hub?</Text>
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => router.push("/apply")}
-              className="min-h-11 justify-center"
-            >
-              <Text
-                className="text-sm font-bold text-signal-700 underline"
-                style={{ textDecorationLine: "underline" }}
-              >
-                Register as a new Partner
-              </Text>
-            </Pressable>
-          </View>
-        }
         onHelp={() => router.push("/contact")}
       />
     );
@@ -413,12 +376,10 @@ export default function LoginScreen() {
                 </View>
 
                 <Text className="text-2xl font-extrabold tracking-tight text-white">
-                  Welcome back
+                  {LOGIN_COPY.heading}
                 </Text>
                 <Text className="mt-1.5 text-sm text-slate-300 leading-relaxed">
-                  {flow.phase === "code"
-                    ? "We will send a 6-digit code by SMS."
-                    : "Sign in with the mobile number you registered with to see your account and job offers."}
+                  {flow.phase === "code" ? LOGIN_COPY.codeIntro : LOGIN_COPY.intro}
                 </Text>
               </View>
 
@@ -426,9 +387,8 @@ export default function LoginScreen() {
               <View className="p-6 sm:p-7">
                 <OtpForm
                   {...flow}
-                  heading={flow.phase === "code" ? "Enter verification code" : "Your mobile number"}
-                  verifyLabel={flow.phase === "code" ? "Verify & Continue" : "Send code"}
-                  footer={newPartnerFooter}
+                  heading={flow.phase === "code" ? LOGIN_COPY.codeHeading : "Your mobile number"}
+                  verifyLabel={flow.phase === "code" ? LOGIN_COPY.verify : "Send code"}
                 />
               </View>
             </Card>
