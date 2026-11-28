@@ -12,6 +12,7 @@ from apps.locations.models import ServiceArea
 from apps.partners.models import PartnerProfile
 from apps.rides.management.commands.seed_rides_demo import AREA_SLUG, TEST_CAPTAINS
 from apps.rides.models import (
+    KIND_VEHICLE_TYPES,
     CaptainPass,
     CaptainPassPlan,
     CaptainVehicle,
@@ -60,7 +61,9 @@ def test_creates_one_active_card_per_vehicle(settings: SettingsWrapper, area: Se
     settings.DEBUG = True
     seed()
     active = RideRateCard.objects.filter(service_area=area, is_active=True, kind=RideKind.RIDE)
-    assert sorted(active.values_list("vehicle_type", flat=True)) == ["AUTO", "BIKE", "CAB"]
+    assert sorted(active.values_list("vehicle_type", flat=True)) == sorted(
+        KIND_VEHICLE_TYPES[RideKind.RIDE]
+    )
 
 
 def test_creates_a_parcel_card_for_bike_and_auto_with_the_default_limits(
@@ -98,14 +101,15 @@ def test_a_live_parcel_price_is_never_overwritten(
     seed()
     card = RideRateCard.objects.get(service_area=area, kind=RideKind.PARCEL, vehicle_type="BIKE")
     assert (card.base_fare_paise, card.max_parcel_weight_grams) == (9900, 5000)
-    assert RideRateCard.objects.filter(service_area=area, kind=RideKind.RIDE).count() == 3
+    assert RideRateCard.objects.filter(service_area=area, kind=RideKind.RIDE).count() == 7
 
 
 def test_running_twice_changes_nothing(settings: SettingsWrapper, area: ServiceArea) -> None:
     settings.DEBUG = True
     seed()
     seed()
-    assert RideRateCard.objects.filter(service_area=area).count() == 5  # 3 rides + 2 parcels
+    # 7 rides, 2 parcels, 6 rentals and 5 outstation cards.
+    assert RideRateCard.objects.filter(service_area=area).count() == 20
 
 
 def test_a_live_price_is_never_overwritten(settings: SettingsWrapper, area: ServiceArea) -> None:
@@ -144,7 +148,8 @@ def test_a_retired_card_gets_the_next_version(settings: SettingsWrapper, area: S
         version=4,
     )
     seed()
-    assert RideRateCard.objects.get(vehicle_type=VehicleType.CAB, is_active=True).version == 5
+    cab = RideRateCard.objects.get(vehicle_type=VehicleType.CAB, kind=RideKind.RIDE, is_active=True)
+    assert cab.version == 5
 
 
 @pytest.mark.usefixtures("area")
@@ -170,6 +175,11 @@ def test_creates_a_free_and_a_paid_pass_plan(settings: SettingsWrapper, area: Se
         "day-pass-bike": (1900, 24, None, "BIKE"),
         "day-pass-auto": (2900, 24, None, "AUTO"),
         "day-pass-cab": (4900, 24, None, "CAB"),
+        "day-pass-ev_cab": (4900, 24, None, "EV_CAB"),
+        "day-pass-premium": (6900, 24, None, "PREMIUM"),
+        "day-pass-suv": (6900, 24, None, "SUV"),
+        "day-pass-innova": (7900, 24, None, "INNOVA"),
+        "day-pass-tempo": (9900, 24, None, "TEMPO"),
     }
 
 
@@ -199,3 +209,61 @@ def test_three_approved_test_captains_ready_for_duty(
         assert CaptainVehicle.objects.get(partner=partner).vehicle_type == vehicle_type
         assert CaptainPass.objects.filter(partner=partner, status="ACTIVE").count() == 1
         assert UserRole.objects.filter(user=partner.user, role__code="partner").exists()
+
+
+def test_every_allowed_vehicle_and_kind_has_one_card(
+    settings: SettingsWrapper, area: ServiceArea
+) -> None:
+    settings.DEBUG = True
+    seed()
+
+    seeded = set(
+        RideRateCard.objects.filter(service_area=area, is_active=True).values_list(
+            "kind", "vehicle_type"
+        )
+    )
+    allowed = {(kind, vt) for kind, types in KIND_VEHICLE_TYPES.items() for vt in types}
+    assert seeded == allowed
+
+
+def test_premium_suv_and_innova_ride_cards_are_the_cab_card_times_a_factor(
+    settings: SettingsWrapper, area: ServiceArea
+) -> None:
+    settings.DEBUG = True
+    seed()
+
+    def ride_card(vehicle_type: str) -> RideRateCard:
+        return RideRateCard.objects.get(
+            service_area=area, kind=RideKind.RIDE, vehicle_type=vehicle_type
+        )
+
+    cab = ride_card("CAB")
+    # Cab base 50 rupees: x 1.15 = 57.50, rounded half up to 58; x 1.30 = 65; x 1.50 = 75.
+    assert ride_card("PREMIUM").base_fare_paise == 5800
+    assert ride_card("SUV").base_fare_paise == 6500
+    assert ride_card("INNOVA").base_fare_paise == 7500
+    assert ride_card("EV_CAB").per_km_paise == cab.per_km_paise
+    assert ride_card("INNOVA").included_distance_m == cab.included_distance_m
+
+
+def test_the_rental_and_outstation_cards_carry_the_brief_prices(
+    settings: SettingsWrapper, area: ServiceArea
+) -> None:
+    settings.DEBUG = True
+    seed()
+
+    tempo = RideRateCard.objects.get(service_area=area, kind=RideKind.RENTAL, vehicle_type="TEMPO")
+    assert (tempo.rental_2h_paise, tempo.rental_4h_paise, tempo.rental_8h_paise) == (
+        None,
+        229900,
+        399900,
+    )
+    assert (tempo.per_km_paise, tempo.per_minute_paise) == (2500, 400)
+
+    suv = RideRateCard.objects.get(service_area=area, kind=RideKind.OUTSTATION, vehicle_type="SUV")
+    assert (suv.per_km_paise, suv.minimum_fare_paise) == (2000, 80000)
+    assert (suv.round_trip_per_km_paise, suv.round_trip_min_km_per_day) == (1600, 250)
+
+
+def test_one_test_captain_for_each_vehicle_type() -> None:
+    assert sorted(vehicle for _, _, vehicle, _ in TEST_CAPTAINS) == sorted(VehicleType.values)
