@@ -16,11 +16,13 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 __all__ = [
+    "CARD_FIELDS_BY_KIND",
     "KIND_VEHICLE_TYPES",
     "OPEN_RIDE_STATES",
     "PARCEL_LIMIT_FIELDS",
     "RATE_FIELDS",
     "RENTAL_HOURS",
+    "RENTAL_PACKAGE_FIELDS",
     "TAXI_RATE_FIELDS",
     "TRACKED_RIDE_STATES",
     "ActorKind",
@@ -161,6 +163,30 @@ TAXI_RATE_FIELDS = (
     "round_trip_per_km_paise",
     "round_trip_min_km_per_day",
 )
+
+#: A rental card's package prices: at least one is set; an empty one is not offered (D10).
+RENTAL_PACKAGE_FIELDS = ("rental_2h_paise", "rental_4h_paise", "rental_8h_paise")
+
+#: The price fields a card of each kind is made of (Taxi brief §4.1). The others stay 0 or empty.
+CARD_FIELDS_BY_KIND: dict[str, tuple[str, ...]] = {
+    RideKind.RIDE: RATE_FIELDS,
+    RideKind.PARCEL: (*RATE_FIELDS, *PARCEL_LIMIT_FIELDS),
+    RideKind.RENTAL: (
+        "per_km_paise",
+        "per_minute_paise",
+        "free_waiting_minutes",
+        "waiting_per_minute_paise",
+        *RENTAL_PACKAGE_FIELDS,
+    ),
+    RideKind.OUTSTATION: (
+        "per_km_paise",
+        "minimum_fare_paise",
+        "free_waiting_minutes",
+        "waiting_per_minute_paise",
+        "round_trip_per_km_paise",
+        "round_trip_min_km_per_day",
+    ),
+}
 
 
 def _any_of(conditions: Iterable[Q]) -> Q:

@@ -38,6 +38,15 @@ Customer:
 - **Added** `GET /rides/booked/`: the rider's booked trips, soonest pickup first.
 - **Changed** captain offers: adds `pickup_at`, `rental_hours`, `round_trip` and `return_at`.
 - **Changed** captain earnings: rental and outstation trips count like rides.
+- **Changed** Operations rate cards: kinds `RENTAL` and `OUTSTATION`, with `rental_2h_paise`,
+  `rental_4h_paise`, `rental_8h_paise`, `round_trip_per_km_paise` and `round_trip_min_km_per_day`.
+  Each kind sends only its own fields (`400` otherwise); the server sets the rest to 0, so the
+  price fields on create are no longer all required. `409 vehicle_not_allowed_for_kind` for a
+  vehicle type the kind does not offer (D3).
+- **Changed** `GET /operations/rides/`: `kind` adds `RENTAL` and `OUTSTATION`; new `booked=true`
+  (booked, or searching with a pickup time); each row adds `pickup_at`.
+- **Added** `PATCH /operations/rides/captains/{partner_id}/vehicle/` (`{vehicle_type}`), while the
+  application is not yet approved; `409 vehicle_locked` after.
 - **Renamed** generated enum `VehicleTypesEnum` to `VehicleTypeEnum`.
 
 ## 1.119.0 - Pick up & Drop V1

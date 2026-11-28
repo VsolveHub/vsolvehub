@@ -57,6 +57,7 @@ from apps.rides.serializers import (
     OpsRideDetailSerializer,
     OpsRideRowSerializer,
     OpsSosSerializer,
+    OpsVehicleTypeSerializer,
     ParcelPreferenceSerializer,
     RateCardCreateSerializer,
     RateCardUpdateSerializer,
@@ -315,7 +316,10 @@ class OpsRateCardsView(APIView):
             OpenApiParameter("service_area_id", OpenApiTypes.UUID, required=False),
             OpenApiParameter("vehicle_type", OpenApiTypes.STR, required=False),
             OpenApiParameter(
-                "kind", OpenApiTypes.STR, required=False, description="RIDE or PARCEL."
+                "kind",
+                OpenApiTypes.STR,
+                required=False,
+                description="RIDE, PARCEL, RENTAL or OUTSTATION.",
             ),
             OpenApiParameter("active", OpenApiTypes.BOOL, required=False),
         ],
@@ -1105,13 +1109,22 @@ class OpsRidesView(APIView):
                 description="One or more, comma-separated.",
             ),
             OpenApiParameter(
-                "kind", OpenApiTypes.STR, required=False, description="RIDE or PARCEL."
+                "kind",
+                OpenApiTypes.STR,
+                required=False,
+                description="RIDE, PARCEL, RENTAL or OUTSTATION.",
             ),
             OpenApiParameter(
                 "payment_status",
                 OpenApiTypes.STR,
                 required=False,
                 description="DUE, COLLECTED or UNPAID (a parcel the sender did not pay for).",
+            ),
+            OpenApiParameter(
+                "booked",
+                OpenApiTypes.BOOL,
+                required=False,
+                description="true: trips booked for later, still booked or searching.",
             ),
         ],
         responses=page_serializer(OpsRideRowSerializer, "PaginatedOperationsRides"),
@@ -1124,6 +1137,11 @@ class OpsRidesView(APIView):
             ("payment_status", Ride.PaymentStatus.values),
         ):
             rides = _choice_filter(rides, request, param, allowed)
+        if request.query_params.get("booked") == "true":
+            # Booked for later: not searching yet, or searching with a pickup time (Taxi brief §7).
+            rides = rides.filter(state=RideState.BOOKED) | rides.filter(
+                state=RideState.SEARCHING, pickup_at__isnull=False
+            )
         return paginated(
             request, self, rides, OpsRideRowSerializer, pagination=OperationsNewestFirstPagination
         )
@@ -1164,6 +1182,27 @@ class OpsCaptainsView(APIView):
             OpsCaptainSerializer,
             pagination=OperationsNewestFirstPagination,
         )
+
+
+class OpsCaptainVehicleView(APIView):
+    """Operations corrects a captain's vehicle type before approval (Taxi brief D4)."""
+
+    permission_classes = (IsOperationsUser,)
+
+    @extend_schema(
+        operation_id="operations_rides_captain_vehicle_partial_update",
+        request=OpsVehicleTypeSerializer,
+        responses=CaptainVehicleSerializer,
+    )
+    def patch(self, request: Any, partner_id: Any) -> Response:
+        serializer = OpsVehicleTypeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        vehicle = services.operations_set_vehicle_type(
+            operator=request.user,
+            partner_id=partner_id,
+            vehicle_type=serializer.validated_data["vehicle_type"],
+        )
+        return Response(CaptainVehicleSerializer(vehicle).data)
 
 
 class OpsSosView(APIView):

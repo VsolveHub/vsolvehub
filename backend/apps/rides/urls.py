@@ -25,6 +25,7 @@ from apps.rides.views import (
     OfferAcceptView,
     OfferDeclineView,
     OpsCaptainsView,
+    OpsCaptainVehicleView,
     OpsPassPlanDetailView,
     OpsPassPlansView,
     OpsRateCardDetailView,
@@ -117,6 +118,11 @@ urlpatterns = [
     path("operations/rides/", OpsRidesView.as_view(), name="ops-rides"),
     path("operations/rides/<uuid:ride_id>/", OpsRideDetailView.as_view(), name="ops-ride"),
     path("operations/rides/captains/", OpsCaptainsView.as_view(), name="ops-captains"),
+    path(
+        "operations/rides/captains/<uuid:partner_id>/vehicle/",
+        OpsCaptainVehicleView.as_view(),
+        name="ops-captain-vehicle",
+    ),
     path("operations/rides/sos/", OpsSosView.as_view(), name="ops-sos"),
     path(
         "operations/rides/sos/<uuid:sos_id>/resolve/",

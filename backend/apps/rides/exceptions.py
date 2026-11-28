@@ -178,6 +178,28 @@ class RateCardExistsError(RidesApiError):
         )
 
 
+class VehicleNotAllowedForKindError(RidesApiError):
+    """Each kind offers only its own vehicle types (Taxi brief D3)."""
+
+    status_code = status.HTTP_409_CONFLICT
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="vehicle_not_allowed_for_kind",
+            message="This vehicle type isn't offered for this kind of trip.",
+        )
+
+
+class VehicleLockedError(RidesApiError):
+    status_code = status.HTTP_409_CONFLICT
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="vehicle_locked",
+            message="The vehicle type can only be changed before approval.",
+        )
+
+
 class RateCardInactiveError(RidesApiError):
     status_code = status.HTTP_409_CONFLICT
 

@@ -27,10 +27,13 @@ from apps.rides.fares import (
     track_metres,
 )
 from apps.rides.models import (
+    CARD_FIELDS_BY_KIND,
     OPEN_RIDE_STATES,
     PARCEL_LIMIT_FIELDS,
     RATE_FIELDS,
     RENTAL_HOURS,
+    RENTAL_PACKAGE_FIELDS,
+    TAXI_RATE_FIELDS,
     ActorKind,
     CaptainDutySession,
     CaptainPass,
@@ -86,6 +89,7 @@ __all__ = [
     "OpsRideRowSerializer",
     "OpsSosSerializer",
     "OpsTransitionSerializer",
+    "OpsVehicleTypeSerializer",
     "ParcelContactSerializer",
     "ParcelEndSerializer",
     "ParcelLimitsSerializer",
@@ -1088,6 +1092,7 @@ class OpsRideRowSerializer(serializers.ModelSerializer[Ride]):
             "payment_status",
             "created_at",
             "cancelled_by",
+            "pickup_at",
         )
         read_only_fields = fields
 
@@ -1209,6 +1214,10 @@ class OpsCaptainSerializer(serializers.Serializer[Any]):
         if data["rating"] is not None:
             data["rating"] = round(float(data["rating"]), 2)
         return data
+
+
+class OpsVehicleTypeSerializer(serializers.Serializer[Any]):
+    vehicle_type = serializers.ChoiceField(choices=VehicleType.choices)
 
 
 class OpsSosSerializer(serializers.ModelSerializer[RideSosEvent]):
@@ -1382,6 +1391,7 @@ class RideRateCardSerializer(serializers.ModelSerializer[RideRateCard]):
             "kind",
             *RATE_FIELDS,
             *PARCEL_LIMIT_FIELDS,
+            *TAXI_RATE_FIELDS,
             "is_active",
             "version",
             "created_at",
@@ -1416,29 +1426,59 @@ class RateCardCreateSerializer(serializers.Serializer[Any]):
     kind = serializers.ChoiceField(choices=RideKind.choices, default=RideKind.RIDE)
     max_parcel_weight_grams = _weight()
     parcel_size_label = _size_label()
-    base_fare_paise = _amount(required=True)
-    included_distance_m = _amount(required=True)
-    per_km_paise = _amount(required=True)
-    per_minute_paise = _amount(required=True)
-    minimum_fare_paise = _amount(required=True)
-    free_waiting_minutes = _amount(required=True)
-    waiting_per_minute_paise = _amount(required=True)
+    base_fare_paise = _amount(required=False)
+    included_distance_m = _amount(required=False)
+    per_km_paise = _amount(required=False)
+    per_minute_paise = _amount(required=False)
+    minimum_fare_paise = _amount(required=False)
+    free_waiting_minutes = _amount(required=False)
+    waiting_per_minute_paise = _amount(required=False)
+    rental_2h_paise = _amount(required=False)
+    rental_4h_paise = _amount(required=False)
+    rental_8h_paise = _amount(required=False)
+    round_trip_per_km_paise = _amount(required=False)
+    round_trip_min_km_per_day = _amount(required=False)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        has_limits = [name for name in PARCEL_LIMIT_FIELDS if name in attrs]
-        if attrs["kind"] == RideKind.RIDE:
-            if has_limits:
-                raise serializers.ValidationError(
-                    dict.fromkeys(has_limits, "Only a Pick up & Drop card has limits.")
-                )
-            return attrs
-        if attrs["vehicle_type"] not in (VehicleType.BIKE, VehicleType.AUTO):
+        """Each kind sends its own fields only (Taxi brief §4.1); the server sets the rest to 0."""
+        kind = attrs["kind"]
+        own = CARD_FIELDS_BY_KIND[kind]
+        sent = [
+            name
+            for name in (*RATE_FIELDS, *PARCEL_LIMIT_FIELDS, *TAXI_RATE_FIELDS)
+            if name in attrs
+        ]
+        foreign = [name for name in sent if name not in own]
+        if foreign:
+            raise serializers.ValidationError(
+                {
+                    name: "Only a Pick up & Drop card has limits."
+                    if name in PARCEL_LIMIT_FIELDS
+                    else "This kind of card doesn't use this."
+                    for name in foreign
+                }
+            )
+        if kind == RideKind.PARCEL and attrs["vehicle_type"] not in (
+            VehicleType.BIKE,
+            VehicleType.AUTO,
+        ):
             raise serializers.ValidationError({"vehicle_type": "Pick up & Drop is bike and auto."})
-        missing = [name for name in PARCEL_LIMIT_FIELDS if name not in attrs]
+        missing = [name for name in own if name not in attrs and name not in RENTAL_PACKAGE_FIELDS]
         if missing:
             raise serializers.ValidationError(
-                dict.fromkeys(missing, "A Pick up & Drop card needs this.")
+                {
+                    name: "A Pick up & Drop card needs this."
+                    if name in PARCEL_LIMIT_FIELDS
+                    else "This field is required."
+                    for name in missing
+                }
             )
+        if kind == RideKind.RENTAL and not any(name in attrs for name in RENTAL_PACKAGE_FIELDS):
+            raise serializers.ValidationError(
+                {"rental_2h_paise": "Set the price of at least one package."}
+            )
+        for name in RATE_FIELDS:
+            attrs.setdefault(name, 0)
         return attrs
 
 
@@ -1455,9 +1495,15 @@ class RateCardUpdateSerializer(serializers.Serializer[Any]):
     waiting_per_minute_paise = _amount(required=False)
     max_parcel_weight_grams = _weight()
     parcel_size_label = _size_label()
+    rental_2h_paise = _amount(required=False)
+    rental_4h_paise = _amount(required=False)
+    rental_8h_paise = _amount(required=False)
+    round_trip_per_km_paise = _amount(required=False)
+    round_trip_min_km_per_day = _amount(required=False)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        rates = {k: v for k, v in attrs.items() if k in (*RATE_FIELDS, *PARCEL_LIMIT_FIELDS)}
+        price_fields = (*RATE_FIELDS, *PARCEL_LIMIT_FIELDS, *TAXI_RATE_FIELDS)
+        rates = {k: v for k, v in attrs.items() if k in price_fields}
         if attrs.get("is_active") is False and rates:
             raise serializers.ValidationError(
                 "Switch the card off on its own, without price changes."

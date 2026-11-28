@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.120.0)
- * Checksum: 223d7d97a060abc7
+ * Checksum: 8016ff8214934fd0
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -4790,6 +4790,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/rides/captains/{partner_id}/vehicle/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Operations corrects a captain's vehicle type before approval (Taxi brief D4). */
+        patch: operations["operations_rides_captain_vehicle_partial_update"];
         trace?: never;
     };
     "/api/v1/operations/rides/pass-plans/": {
@@ -16449,6 +16466,8 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
             readonly cancelled_by: components["schemas"]["CancelledByEnum"];
+            /** Format: date-time */
+            readonly pickup_at: string | null;
         };
         OpsSafetyStory: {
             /** Format: uuid */
@@ -18322,6 +18341,9 @@ export interface components {
             details?: string;
             is_active?: boolean;
         };
+        PatchedOpsVehicleTypeRequest: {
+            vehicle_type?: components["schemas"]["VehicleTypeEnum"];
+        };
         PatchedPartnerApplicationUpdateRequest: {
             expected_version?: number;
             track?: components["schemas"]["TrackEnum"];
@@ -18376,6 +18398,11 @@ export interface components {
             max_parcel_weight_grams?: number;
             /** @description Pick up & Drop cards only, such as '40 x 30 x 20 cm'. */
             parcel_size_label?: string;
+            rental_2h_paise?: number;
+            rental_4h_paise?: number;
+            rental_8h_paise?: number;
+            round_trip_per_km_paise?: number;
+            round_trip_min_km_per_day?: number;
         };
         /**
          * @description Partial update, one screen at a time, for save-and-resume.
@@ -20297,13 +20324,18 @@ export interface components {
             max_parcel_weight_grams?: number;
             /** @description Pick up & Drop cards only, such as '40 x 30 x 20 cm'. */
             parcel_size_label?: string;
-            base_fare_paise: number;
-            included_distance_m: number;
-            per_km_paise: number;
-            per_minute_paise: number;
-            minimum_fare_paise: number;
-            free_waiting_minutes: number;
-            waiting_per_minute_paise: number;
+            base_fare_paise?: number;
+            included_distance_m?: number;
+            per_km_paise?: number;
+            per_minute_paise?: number;
+            minimum_fare_paise?: number;
+            free_waiting_minutes?: number;
+            waiting_per_minute_paise?: number;
+            rental_2h_paise?: number;
+            rental_4h_paise?: number;
+            rental_8h_paise?: number;
+            round_trip_per_km_paise?: number;
+            round_trip_min_km_per_day?: number;
         };
         /**
          * @description One card's decline-rate reading, and whether an alarm can fire on it at all.
@@ -21602,6 +21634,11 @@ export interface components {
             readonly waiting_per_minute_paise: number;
             readonly max_parcel_weight_grams: number | null;
             readonly parcel_size_label: string;
+            readonly rental_2h_paise: number | null;
+            readonly rental_4h_paise: number | null;
+            readonly rental_8h_paise: number | null;
+            readonly round_trip_per_km_paise: number | null;
+            readonly round_trip_min_km_per_day: number | null;
             readonly is_active: boolean;
             readonly version: number;
             /** Format: date-time */
@@ -34724,9 +34761,11 @@ export interface operations {
     operations_rides_list: {
         parameters: {
             query?: {
+                /** @description true: trips booked for later, still booked or searching. */
+                booked?: boolean;
                 /** @description Opaque page cursor from `next`. */
                 cursor?: string;
-                /** @description RIDE or PARCEL. */
+                /** @description RIDE, PARCEL, RENTAL or OUTSTATION. */
                 kind?: string;
                 /** @description DUE, COLLECTED or UNPAID (a parcel the sender did not pay for). */
                 payment_status?: string;
@@ -34818,6 +34857,33 @@ export interface operations {
             };
         };
     };
+    operations_rides_captain_vehicle_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partner_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedOpsVehicleTypeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedOpsVehicleTypeRequest"];
+                "multipart/form-data": components["schemas"]["PatchedOpsVehicleTypeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainVehicle"];
+                };
+            };
+        };
+    };
     operations_rides_pass_plans_list: {
         parameters: {
             query?: never;
@@ -34893,7 +34959,7 @@ export interface operations {
         parameters: {
             query?: {
                 active?: boolean;
-                /** @description RIDE or PARCEL. */
+                /** @description RIDE, PARCEL, RENTAL or OUTSTATION. */
                 kind?: string;
                 service_area_id?: string;
                 vehicle_type?: string;

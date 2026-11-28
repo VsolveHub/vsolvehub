@@ -11665,6 +11665,11 @@ paths:
       description: Live and past rides, newest first.
       parameters:
       - in: query
+        name: booked
+        schema:
+          type: boolean
+        description: 'true: trips booked for later, still booked or searching.'
+      - in: query
         name: cursor
         schema:
           type: string
@@ -11673,7 +11678,7 @@ paths:
         name: kind
         schema:
           type: string
-        description: RIDE or PARCEL.
+        description: RIDE, PARCEL, RENTAL or OUTSTATION.
       - in: query
         name: payment_status
         schema:
@@ -11770,6 +11775,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedOperationsCaptains'
           description: ''
+  /api/v1/operations/rides/captains/{partner_id}/vehicle/:
+    patch:
+      operationId: operations_rides_captain_vehicle_partial_update
+      description: Operations corrects a captain's vehicle type before approval (Taxi
+        brief D4).
+      parameters:
+      - in: path
+        name: partner_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - operations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedOpsVehicleTypeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedOpsVehicleTypeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedOpsVehicleTypeRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptainVehicle'
+          description: ''
   /api/v1/operations/rides/pass-plans/:
     get:
       operationId: operations_rides_pass_plans_list
@@ -11861,7 +11900,7 @@ paths:
         name: kind
         schema:
           type: string
-        description: RIDE or PARCEL.
+        description: RIDE, PARCEL, RENTAL or OUTSTATION.
       - in: query
         name: service_area_id
         schema:
@@ -40323,6 +40362,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/CancelledByEnum'
           readOnly: true
+        pickup_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
       required:
       - cancelled_by
       - captain_name
@@ -40332,6 +40376,7 @@ components:
       - id
       - kind
       - payment_status
+      - pickup_at
       - rider_name
       - service_area_id
       - state
@@ -45202,6 +45247,11 @@ components:
           type: string
         is_active:
           type: boolean
+    PatchedOpsVehicleTypeRequest:
+      type: object
+      properties:
+        vehicle_type:
+          $ref: '#/components/schemas/VehicleTypeEnum'
     PatchedPartnerApplicationUpdateRequest:
       type: object
       properties:
@@ -45323,6 +45373,21 @@ components:
           minLength: 1
           description: Pick up & Drop cards only, such as '40 x 30 x 20 cm'.
           maxLength: 40
+        rental_2h_paise:
+          type: integer
+          minimum: 0
+        rental_4h_paise:
+          type: integer
+          minimum: 0
+        rental_8h_paise:
+          type: integer
+          minimum: 0
+        round_trip_per_km_paise:
+          type: integer
+          minimum: 0
+        round_trip_min_km_per_day:
+          type: integer
+          minimum: 0
     PatchedRequirementUpdateRequest:
       type: object
       description: |-
@@ -50107,16 +50172,24 @@ components:
         waiting_per_minute_paise:
           type: integer
           minimum: 0
+        rental_2h_paise:
+          type: integer
+          minimum: 0
+        rental_4h_paise:
+          type: integer
+          minimum: 0
+        rental_8h_paise:
+          type: integer
+          minimum: 0
+        round_trip_per_km_paise:
+          type: integer
+          minimum: 0
+        round_trip_min_km_per_day:
+          type: integer
+          minimum: 0
       required:
-      - base_fare_paise
-      - free_waiting_minutes
-      - included_distance_m
-      - minimum_fare_paise
-      - per_km_paise
-      - per_minute_paise
       - service_area_id
       - vehicle_type
-      - waiting_per_minute_paise
     RateCardDeclineAlarm:
       type: object
       description: |-
@@ -53360,6 +53433,26 @@ components:
         parcel_size_label:
           type: string
           readOnly: true
+        rental_2h_paise:
+          type: integer
+          readOnly: true
+          nullable: true
+        rental_4h_paise:
+          type: integer
+          readOnly: true
+          nullable: true
+        rental_8h_paise:
+          type: integer
+          readOnly: true
+          nullable: true
+        round_trip_per_km_paise:
+          type: integer
+          readOnly: true
+          nullable: true
+        round_trip_min_km_per_day:
+          type: integer
+          readOnly: true
+          nullable: true
         is_active:
           type: boolean
           readOnly: true
@@ -53383,6 +53476,11 @@ components:
       - parcel_size_label
       - per_km_paise
       - per_minute_paise
+      - rental_2h_paise
+      - rental_4h_paise
+      - rental_8h_paise
+      - round_trip_min_km_per_day
+      - round_trip_per_km_paise
       - service_area_id
       - service_area_name
       - vehicle_type

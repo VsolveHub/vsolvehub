@@ -9,7 +9,7 @@ from typing import Any
 from django.conf import settings
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.commerce.models import PaymentAttempt
 from apps.commerce.services.payments import initiate_standalone_payment_attempt
@@ -37,6 +37,8 @@ from apps.rides.exceptions import (
     RegistrationAlreadyUsedError,
     RentalPackageUnavailableError,
     RoutingUnavailableApiError,
+    VehicleLockedError,
+    VehicleNotAllowedForKindError,
     VehicleNotEligibleError,
 )
 from apps.rides.fares import (
@@ -47,6 +49,8 @@ from apps.rides.fares import (
     trip_fare_paise,
 )
 from apps.rides.models import (
+    CARD_FIELDS_BY_KIND,
+    KIND_VEHICLE_TYPES,
     OPEN_RIDE_STATES,
     PARCEL_LIMIT_FIELDS,
     RATE_FIELDS,
@@ -155,6 +159,44 @@ def save_captain_vehicle(
 
 
 # --- Fare quotes ------------------------------------------------------------------------------
+
+
+#: Operations may correct a captain's vehicle type until the application is approved (D4).
+OPERATIONS_VEHICLE_EDITABLE_STATUSES = (
+    PartnerApplication.Status.DRAFT,
+    PartnerApplication.Status.SUBMITTED,
+    PartnerApplication.Status.UNDER_REVIEW,
+    PartnerApplication.Status.CHANGES_REQUIRED,
+)
+
+
+@transaction.atomic
+def operations_set_vehicle_type(
+    *, operator: Any, partner_id: Any, vehicle_type: str
+) -> CaptainVehicle:
+    """Operations changes a captain's vehicle type during the review, never after approval."""
+    vehicle = CaptainVehicle.objects.select_for_update().filter(partner_id=partner_id).first()
+    if vehicle is None:
+        raise NotFound("We couldn't find this captain's vehicle.")
+    application = PartnerApplication.objects.filter(
+        partner_id=partner_id, track=PartnerApplication.Track.RIDE_CAPTAIN
+    ).first()
+    if application is None or application.status not in OPERATIONS_VEHICLE_EDITABLE_STATUSES:
+        raise VehicleLockedError
+    old = vehicle.vehicle_type
+    if old != vehicle_type:
+        vehicle.vehicle_type = vehicle_type
+        vehicle.save(update_fields=("vehicle_type", "updated_at"))
+    logger.info(
+        "ride_captain_vehicle_type_set",
+        extra={
+            "partner_id": str(partner_id),
+            "operator_id": str(getattr(operator, "pk", "")),
+            "old_vehicle_type": old,
+            "new_vehicle_type": vehicle_type,
+        },
+    )
+    return vehicle
 
 
 def set_parcel_preference(*, partner: PartnerProfile, takes_parcels: bool) -> CaptainVehicle:
@@ -822,8 +864,11 @@ def create_rate_card(
 ) -> RideRateCard:
     """A first (or renewed) price for a vehicle and kind in an area. Refused while one is active.
 
-    `rates` holds the prices and, for a Pick up & Drop card, its limits.
+    `rates` holds the prices and, for a Pick up & Drop card, its limits. Each kind offers only its
+    own vehicle types (Taxi brief D3).
     """
+    if vehicle_type not in KIND_VEHICLE_TYPES[kind]:
+        raise VehicleNotAllowedForKindError
     same = RideRateCard.objects.filter(
         service_area=service_area, vehicle_type=vehicle_type, kind=kind
     )
@@ -861,6 +906,9 @@ def update_rate_card(
         raise RateCardInactiveError
     if card.kind != RideKind.PARCEL and any(name in rates for name in PARCEL_LIMIT_FIELDS):
         raise ValidationError({"parcel_size_label": "Only a Pick up & Drop card has limits."})
+    foreign = [name for name in rates if name not in CARD_FIELDS_BY_KIND[card.kind]]
+    if foreign:
+        raise ValidationError(dict.fromkeys(foreign, "This kind of card doesn't use this."))
     card.is_active = False
     card.save(update_fields=("is_active", "updated_at"))
     if deactivate:
