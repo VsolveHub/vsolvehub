@@ -744,23 +744,11 @@ A5_PROJECT_SEEDS: tuple[ProjectSeed, ...] = (
         subcategory_slug="renovation-projects",
         subcategory_name="Renovation projects",
         subcategory_display_order=30,
-        # One tap - what the carpenter comes prepared for. Material and size are the visit's.
-        questions=(
-            (
-                "furniture_type",
-                "What are we building?",
-                ServiceQuestion.Kind.SINGLE_CHOICE,
-                True,
-                None,
-                (
-                    ("wardrobe", "Wardrobe", "Sliding or hinged, loft on top."),
-                    ("tv-unit", "TV unit", "Wall panel, floor unit or both."),
-                    ("study-table", "Study table or desk", ""),
-                    ("bed", "Bed with storage", ""),
-                    ("full-set", "Several pieces", "The carpenter lists them on the visit."),
-                ),
-            ),
-        ),
+        # Visit-first, as production publishes it: the tile is the requirement and the carpenter
+        # sees what to build on the visit. The demo used to ask "What are we building?" here,
+        # which production does not, so a development build walked three steps while customers
+        # saw a different screen (2026-11-28). Re-running this command retires the old question.
+        questions=(),
         image_subject="carpentry",
         short_description=(
             "Wardrobes, units and tables built to your measurements — a carpenter "
