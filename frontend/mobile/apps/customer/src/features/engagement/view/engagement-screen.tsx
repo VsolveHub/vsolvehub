@@ -4,8 +4,9 @@ import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
 import { Badge, Button, Dialog, EmptyState, ErrorState, Readout, Sheet, Skeleton, Text, Timeline, TimelineEvent, buttonStyles } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
 import { evidenceIndex, toProjectView } from "@/features/project/adapters";
@@ -37,6 +38,13 @@ import {
 import { EngagementTimeline } from "@/features/engagement/view/engagement-timeline";
 import { ProjectCompletionCodePanel } from "@/features/engagement/view/project-completion-code";
 import { TodayCard } from "@/features/engagement/view/today-card";
+import { toRateTermsView } from "@/features/crew/adapters";
+import { RateTermsLink } from "@/features/crew/view/rate-terms-sheet";
+import { CompletionRating } from "@/features/ratings/view/completion-rating";
+import { BookingSupport } from "@/features/support/view/booking-support";
+import { DayChips } from "./day-chips";
+import { ProblemSheet } from "./problem-sheet";
+import { Receipt } from "./receipt";
 import { REQUESTS_HREF, bookCrewHref, engagementListHref, receiptHref, requestHref, stageHref } from "@/lib/routes";
 
 function BackToBookingsButton() {
@@ -126,7 +134,7 @@ export function EngagementScreen({ engagementId }: { engagementId: string }) {
         className="flex-1"
         contentContainerClassName="gap-4 px-4 pb-16 pt-6"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refetchAll} colors={["#EA580C"]} tintColor="#EA580C" />
+          <RefreshControl refreshing={refreshing} onRefresh={refetchAll} colors={["#f87000"]} tintColor="#f87000" />
         }
       >
         <BackToBookingsButton />
@@ -140,7 +148,7 @@ export function EngagementScreen({ engagementId }: { engagementId: string }) {
       className="flex-1"
       contentContainerClassName="px-4 pb-16 pt-6"
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refetchAll} colors={["#EA580C"]} tintColor="#EA580C" />
+        <RefreshControl refreshing={refreshing} onRefresh={refetchAll} colors={["#f87000"]} tintColor="#f87000" />
       }
     >
       <BackToBookingsButton />
@@ -206,42 +214,173 @@ export function EngagementScreen({ engagementId }: { engagementId: string }) {
           engagementNoun={nouns.engagement}
         />
       ) : null}
-      <View className={isProject ? "mt-6" : "mt-8"}>
-        <Text className="text-lg font-semibold text-text">What was agreed, and how it changed</Text>
-        {amendments === null ? (
-          <Text className="mt-2 text-sm leading-6 text-text-secondary">
-            We could not read the change history just now, so we are not going to show you a version of this agreement we cannot vouch for.
+      {isProject ? (
+        <View accessibilityLabel="Agreement versions" className="mt-6">
+          <RecordDisclosure
+            icon="agreement"
+            title="Agreement versions"
+            hint="Original scope, accepted changes and totals"
+          >
+            {amendments === null ? (
+              <Text className="pt-4 text-sm leading-6 text-text-secondary">
+                We could not read the change history just now, so no unverified version is shown.
+              </Text>
+            ) : (
+              <AgreementHistory
+                engagement={view}
+                amendments={amendments}
+                originalTotalPaise={view.stagedTotalPaise - view.amendmentDeltaPaise}
+              />
+            )}
+          </RecordDisclosure>
+        </View>
+      ) : (
+        <View className="mt-8">
+          <Text accessibilityRole="header" className="text-lg font-semibold text-text">
+            What was agreed, and how it changed
           </Text>
+          {amendments === null ? (
+            <Text className="mt-2 text-sm leading-6 text-text-secondary">
+              We could not read the change history just now, so we are not going to show you a version of this agreement we cannot vouch for.
+            </Text>
+          ) : (
+            <AgreementHistory
+              engagement={view}
+              amendments={amendments}
+              originalTotalPaise={view.stagedTotalPaise - view.amendmentDeltaPaise}
+            />
+          )}
+        </View>
+      )}
+      <EngagementTimeline engagementId={engagementId} />
+      <BookingSupport reference={view.engagementId} />
+      <View className={isProject ? "mt-6" : "mt-8"}>
+        <CompletionRating
+          subject="engagement"
+          id={view.engagementId}
+          isComplete={["COMPLETED", "WARRANTY", "CLOSED"].includes(view.status)}
+        />
+      </View>
+      <View className={isProject ? "mt-6" : "mt-8"}>
+        {isProject ? (
+          <RecordDisclosure
+            icon="folder"
+            title="Project records"
+            hint="Request, visits, quote and payment receipts"
+          >
+            <View className="pt-4">
+              <Receipt engagementId={view.engagementId} variant="inline" />
+            </View>
+            <View className="mt-4 gap-2">
+              <Link href={requestLink} asChild>
+                <Pressable
+                  accessibilityRole="link"
+                  className={buttonStyles({ variant: "outline", className: "flex-row justify-between" })}
+                >
+                  <Text className="text-sm font-semibold text-text">Open request history</Text>
+                  <ForwardChevron />
+                </Pressable>
+              </Link>
+              <Link href={engagementListHref("managed")} asChild>
+                <Pressable
+                  accessibilityRole="link"
+                  className={buttonStyles({ variant: "ghost", className: "flex-row justify-between" })}
+                >
+                  <Text className="text-sm font-semibold text-text">{`All your ${nouns.engagement}s`}</Text>
+                  <ForwardChevron />
+                </Pressable>
+              </Link>
+            </View>
+          </RecordDisclosure>
         ) : (
-          <AgreementHistory
-            engagement={view}
-            amendments={amendments}
-            originalTotalPaise={view.stagedTotalPaise - view.amendmentDeltaPaise}
-          />
+          <>
+            <Text accessibilityRole="header" className="text-lg font-semibold text-text">
+              The record
+            </Text>
+            <Text className="mt-1 text-sm leading-6 text-text-secondary">
+              What you asked for, who was invited, what they quoted, when they visited and what you chose all stay on the request it came from, for both of you.
+            </Text>
+            <Receipt engagementId={view.engagementId} variant="inline" />
+            <View className="mt-3 flex-row flex-wrap gap-2">
+              <Link href={requestLink} asChild>
+                <Pressable accessibilityRole="link" className={buttonStyles({ variant: "outline" })}>
+                  <Text className="text-sm font-semibold text-text">Open the full history</Text>
+                </Pressable>
+              </Link>
+              {view.mode !== "unknown" ? (
+                <Link href={engagementListHref(view.mode)} asChild>
+                  <Pressable accessibilityRole="link" className={buttonStyles({ variant: "ghost" })}>
+                    <Text className="text-sm font-semibold text-text">{`All your ${nouns.engagement}s`}</Text>
+                  </Pressable>
+                </Link>
+              ) : null}
+            </View>
+          </>
         )}
       </View>
-      <EngagementTimeline engagementId={engagementId} />
-      <View className="mt-8">
-        <Text className="text-lg font-semibold text-text">The record</Text>
-        <Text className="mt-1 text-sm leading-6 text-text-secondary">
-          What you asked for, who was invited, what they quoted, when they visited and what you chose all stay on the request it came from, for both of you.
-        </Text>
-        <View className="mt-3 flex-row flex-wrap gap-2">
-          <Link href={requestLink} asChild>
-            <Pressable className={buttonStyles({ variant: "outline" })}>
-              <Text className="text-sm font-semibold text-text">Open the full history</Text>
-            </Pressable>
-          </Link>
-          {view.mode !== "unknown" ? (
-            <Link href={engagementListHref(view.mode)} asChild>
-              <Pressable className={buttonStyles({ variant: "ghost" })}>
-                <Text className="text-sm font-semibold text-text-link">All your {nouns.engagement}s</Text>
-              </Pressable>
-            </Link>
-          ) : null}
-        </View>
-      </View>
     </ScrollView>
+  );
+}
+
+/** The web's `<details>` record card: icon, title and hint, opening onto a canvas panel. */
+function RecordDisclosure({
+  icon,
+  title,
+  hint,
+  children,
+}: {
+  icon: "agreement" | "folder";
+  title: string;
+  hint: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View className="overflow-hidden rounded-card border border-line bg-surface">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={title}
+        onPress={() => setOpen((current) => !current)}
+        className="min-h-16 flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+      >
+        <RecordIcon kind={icon} />
+        <View className="min-w-0 flex-1">
+          <Text className="text-sm font-extrabold text-text">{title}</Text>
+          <Text className="text-xs font-medium text-text-secondary">{hint}</Text>
+        </View>
+        <Svg
+          width={16}
+          height={16}
+          viewBox="0 0 24 24"
+          fill="none"
+          style={open ? { transform: [{ rotate: "180deg" }] } : undefined}
+        >
+          <Path d="m6 9 6 6 6-6" stroke="#756c5e" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      </Pressable>
+      {open ? <View className="border-t border-line bg-canvas px-4 pb-4">{children}</View> : null}
+    </View>
+  );
+}
+
+function ForwardChevron() {
+  return (
+    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+      <Path d="m9 18 6-6-6-6" stroke="#00112e" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+function RecordIcon({ kind }: { kind: "agreement" | "folder" }) {
+  const path =
+    kind === "agreement" ? "M7 3h7l4 4v14H7V3Zm7 0v5h5M10 13h5m-5 4h5" : "M3 7h7l2 2h9v10H3V7Zm0 0V5h6l2 2";
+  return (
+    <View className="size-9 shrink-0 items-center justify-center rounded-full bg-surface-sunken">
+      <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+        <Path d={path} stroke="#d65e00" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+    </View>
   );
 }
 
@@ -259,11 +398,13 @@ function LeadOnlyHub({ view, onRefresh }: { view: EngagementView; onRefresh: () 
   const amendments = amendmentsQuery.data === undefined ? null : toAmendmentsView(amendmentsQuery.data);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [notRightDay, setNotRightDay] = useState<ShiftDayView | null>(null);
+  const [problemOpen, setProblemOpen] = useState(false);
 
   const phase = leadOnlyHubPhase(view.status);
   const isDone = phase === "done";
   const isCompleting = phase === "completion";
   const activeDay = isDone || isCompleting ? null : firstUnsettledDay(view.stages);
+  const terms = view.crewTerms === null ? null : toRateTermsView(view.crewTerms);
   const liveAmendment = amendments === null ? null : amendments.live;
   const pendingAmendmentForDay =
     activeDay === null || liveAmendment === null ? null : liveAmendment.stageId === activeDay.stageId ? liveAmendment : null;
@@ -291,6 +432,11 @@ function LeadOnlyHub({ view, onRefresh }: { view: EngagementView; onRefresh: () 
       ) : view.contactReleasedAt !== null ? (
         <Text className="text-sm text-text-secondary">You can contact each other from {view.contactReleasedAt}.</Text>
       ) : null}
+      {view.stages.length > 0 ? (
+        <View accessibilityLabel="Days">
+          <DayChips engagementId={view.engagementId} days={view.stages} />
+        </View>
+      ) : null}
       {isCompleting ? (
         <CompletionPanel engagement={view} project={null} nouns={nounsFor(view.mode)} onDone={onRefresh} embedded />
       ) : isDone ? (
@@ -312,20 +458,55 @@ function LeadOnlyHub({ view, onRefresh }: { view: EngagementView; onRefresh: () 
       ) : (
         <EmptyState title="Nothing due today" compact description="Check the days above for what is next." />
       )}
-      {view.siteAddress !== null ? (
-        <Text className="text-sm text-text-secondary">📍 {view.siteAddress.summary}</Text>
+      {view.accessReceipt !== null ? (
+        <Receipt engagementId={view.engagementId} variant="inline" />
+      ) : terms !== null ? (
+        <View className="flex-row flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface p-4">
+          <View className="min-w-0">
+            <Text className="text-sm text-text">{`${terms.leadDayReceiptLabel} a day to the crew`}</Text>
+          </View>
+          <RateTermsLink terms={terms} />
+        </View>
       ) : null}
-      <View className="flex-row flex-wrap gap-x-4 border-t border-line pt-4">
+      {view.siteAddress !== null ? (
+        <View className="flex-row items-start gap-2">
+          <Text className="text-sm text-text-secondary">📍</Text>
+          <Text className="flex-1 text-sm text-text-secondary">{view.siteAddress.summary}</Text>
+        </View>
+      ) : null}
+      <View className="flex-row justify-end">
+        <Pressable accessibilityRole="button" onPress={() => setProblemOpen(true)}>
+          <Text className="text-sm font-semibold text-danger-text underline">⚠ Problem</Text>
+        </Pressable>
+      </View>
+      <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-4">
         <Link href={receiptHref(view.engagementId)} asChild>
-          <Pressable>
+          <Pressable accessibilityRole="link">
             <Text className="text-sm font-semibold text-text-link underline">Payment record</Text>
           </Pressable>
         </Link>
         <Pressable accessibilityRole="button" onPress={() => setHistoryOpen(true)}>
           <Text className="text-sm font-semibold text-text-link underline">History</Text>
         </Pressable>
+        {terms !== null ? <RateTermsLink terms={terms} /> : null}
+      </View>
+      <BookingSupport reference={view.engagementId} />
+      <View className="mt-2">
+        <CompletionRating subject="engagement" id={view.engagementId} isComplete={isDone} />
       </View>
       <HistorySheet engagementId={view.engagementId} open={historyOpen} onOpenChange={setHistoryOpen} />
+      <ProblemSheet
+        open={problemOpen}
+        onOpenChange={setProblemOpen}
+        engagementId={view.engagementId}
+        requirementId={view.requirementId}
+        firstDayStageId={view.stages[0]?.stageId ?? null}
+        canRecordFirstDay={activeDay !== null && activeDay.position === 1}
+        onDone={() => {
+          setProblemOpen(false);
+          onRefresh();
+        }}
+      />
       {notRightDay !== null ? (
         <NotRightDaySheet
           engagementId={view.engagementId}
@@ -388,7 +569,14 @@ function DoneCard({ view }: { view: EngagementView }) {
       {view.accessReceipt !== null ? (
         <View className="mt-1 flex-row items-center justify-between">
           <Text className="text-sm text-text">Booking fee (Vsolve)</Text>
-          <Text className="text-sm font-semibold text-text">{view.accessReceipt.amountLabel}</Text>
+          <View className="flex-row items-center gap-2">
+            <Text className="text-sm font-semibold text-text">{view.accessReceipt.amountLabel}</Text>
+            <Link href={receiptHref(view.engagementId)} asChild>
+              <Pressable accessibilityRole="link">
+                <Text className="text-sm text-text-link underline">Payment record</Text>
+              </Pressable>
+            </Link>
+          </View>
         </View>
       ) : null}
       {view.serviceSlug !== null ? (

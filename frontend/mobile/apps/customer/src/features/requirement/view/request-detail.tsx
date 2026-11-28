@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/requirement/view/request-detail-screen.tsx
-import { categorizeError, describeError, isFreelyEditable, useServerCountdown } from "@vsolve/query/native";
+import { bookingPhase, categorizeError, describeError, isFreelyEditable, useServerCountdown } from "@vsolve/query/native";
 import {
   Badge,
   Button,
@@ -23,6 +23,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { toEngagementLists } from "@/features/engagement/adapters";
 import { useEngagements } from "@/features/engagement/queries";
 import { RequestAccessPanel } from "@/features/access/view/request-access-panel";
+import { useRateCardState } from "@/features/crew/queries";
+import { CrewDispatchPanel, isFullScreenCrewPhase } from "@/features/crew/view/crew-dispatch-panel";
+import { QuestionInbox } from "@/features/quotes/view/question-inbox";
 import { toArchetype, toRequestHeader, toServerAttachmentRows, toTimelineEvents, type RequestRowView, type TimelineEventView } from "@/features/requirement/adapters";
 import { engagementDestination } from "@/features/requirement/model/engagement-redirect";
 import {
@@ -89,7 +92,6 @@ function isSameWords(a: string, b: string): boolean {
 
 export function RequestDetail({ requirementId }: { requirementId: string }) {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const requirementQuery = useRequirement(requirementId);
   const timelineQuery = useRequirementTimeline(requirementId);
   const draft = requirementQuery.data ?? null;
@@ -129,6 +131,13 @@ export function RequestDetail({ requirementId }: { requirementId: string }) {
           budget === null ? null : { label: "Budget you gave", value: budget },
         ].filter((fact): fact is { label: string; value: string } => fact !== null);
 
+  // On a phone, waiting for a crew and running out of crews are whole screens rather than
+  // panels on the request — the website's phone layout. The request hands the screen over.
+  const isCrewRequest =
+    draft !== null && draft.status !== "DRAFT" && toArchetype(draft) === "A3_TIME_BLOCK";
+  const rateQuery = useRateCardState(requirementId, isCrewRequest);
+  const crewPhase = rateQuery.data === undefined ? null : bookingPhase(rateQuery.data);
+
   const support = (
     <Link href="/account/messages" asChild>
       <Pressable className={buttonStyles({ variant: "outline" })}>
@@ -136,6 +145,19 @@ export function RequestDetail({ requirementId }: { requirementId: string }) {
       </Pressable>
     </Link>
   );
+
+  if (isCrewRequest && draft !== null && isFullScreenCrewPhase(crewPhase)) {
+    return (
+      <CrewDispatchPanel
+        presentation="screen"
+        requirementId={requirementId}
+        bookCrewFeeHref={bookCrewFeeHref(requirementId)}
+        supportAction={support}
+        requestFacts={requestFacts}
+        serviceName={draft.service_name}
+      />
+    );
+  }
 
   return (
     <RequestDetailLayout
@@ -173,28 +195,21 @@ export function RequestDetail({ requirementId }: { requirementId: string }) {
       onRetryTimeline={() => void timelineQuery.refetch()}
       supportAction={support}
     >
+      {/* A professional's question, with somewhere to answer it, above the money surface —
+          the one thing here only the Customer can move. */}
+      {draft !== null && !isFreelyEditable(draft.status) ? (
+        <QuestionInbox requirementId={requirementId} supportAction={support} />
+      ) : null}
       {draft !== null ? (
-        <View className="gap-2">
-          <Text className="text-sm text-text-secondary">{draft.service_name}</Text>
-          {/* The visit plan or the quote unlock, with its payment; the web's money surface. */}
-          {draft.status !== "DRAFT" ? (
-            <RequestAccessPanel
-              requirementId={requirementId}
-              archetype={toArchetype(draft)}
-              supportAction={support}
-            />
-          ) : null}
-          <Link href={requestQuotesHref(requirementId)} asChild>
-            <Pressable>
-              <Text className="text-sm font-semibold text-text-link">Quotes</Text>
-            </Pressable>
-          </Link>
-          <Link href={bookCrewFeeHref(requirementId)} asChild>
-            <Pressable>
-              <Text className="text-sm font-semibold text-text-link">Book a crew</Text>
-            </Pressable>
-          </Link>
-        </View>
+        // The A3 crew panel or its quote fallback, or the A5 visit tracker, chosen from the
+        // server's inferred archetype — the website's money surface.
+        <RequestAccessPanel
+          requirementId={requirementId}
+          archetype={toArchetype(draft)}
+          supportAction={support}
+          requestFacts={requestFacts}
+          serviceName={draft.service_name}
+        />
       ) : null}
     </RequestDetailLayout>
   );

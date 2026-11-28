@@ -469,9 +469,43 @@ function StageEvidenceList({ evidence, stageNoun }: { evidence: readonly Evidenc
               {item.contentType !== null ? ` · ${item.contentType}` : ""}
             </Text>
           ) : null}
+          {item.kind !== "NOTE" ? <FileState item={item} /> : null}
         </View>
       ))}
     </View>
+  );
+}
+
+/** What the record knows about a file and, when it is not readable, why. Fails closed. */
+function FileState({ item }: { item: EvidenceView }) {
+  if (item.scanStatus === "PENDING") {
+    return (
+      <Text accessibilityLiveRegion="polite" className="mt-2 text-sm leading-6 text-text-secondary">
+        We are still checking this file is safe. It is not ready to look at yet.
+      </Text>
+    );
+  }
+
+  if (item.scanStatus === "INFECTED" || item.scanStatus === "FAILED") {
+    return (
+      <Text className="mt-2 text-sm leading-6 text-danger-text">
+        {`We could not accept this file${item.failureReason !== null ? `: ${item.failureReason}` : "."} Ask the professional to send it again.`}
+      </Text>
+    );
+  }
+
+  if (!item.isReadable) {
+    return (
+      <Text className="mt-2 text-sm leading-6 text-text-secondary">
+        We cannot tell whether this file is safe to open, so we are not offering it.
+      </Text>
+    );
+  }
+
+  return (
+    <Text className="mt-2 text-sm leading-6 text-text-secondary">
+      Checked and accepted. Opening files from this screen is not available yet — ask the professional to walk you through it, or contact support and we will send it to you.
+    </Text>
   );
 }
 
