@@ -92,7 +92,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "POST_NOTIFICATIONS",
       "VIBRATE",
     ],
-    blockedPermissions: ["ACCESS_BACKGROUND_LOCATION", "RECORD_AUDIO"],
+    // RECORD_AUDIO is no longer blocked: voice search (expo-speech-recognition, below) needs the
+    // microphone, and blocking it made every tap on the mic fail as "permission denied". It is
+    // asked for only when the customer taps the mic. Background location stays blocked.
+    blockedPermissions: ["ACCESS_BACKGROUND_LOCATION"],
     ...(googleServicesFile ? { googleServicesFile } : {}),
   },
   plugins: [
@@ -149,7 +152,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         photosPermission: "Choose photos of documents and work.",
         cameraPermission: "Take photos of documents and work.",
-        microphonePermission: false,
+        // Not `false`: on Android that makes this plugin strip RECORD_AUDIO, which voice search
+        // needs. The text is the one iOS shows for the microphone, the same as voice search's.
+        microphonePermission: "V Solve Hub uses the microphone so you can search for services by voice.",
       },
     ],
     ...firebasePlugins,
