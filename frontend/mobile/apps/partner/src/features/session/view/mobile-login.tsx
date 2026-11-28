@@ -16,16 +16,20 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LOGIN_COPY } from "../model/login-copy";
+import { CARD_MAX_WIDTH, loginLayout } from "../model/login-layout";
 
 const HERO = require("../../../../assets/images/login-hero.jpg");
-// Height / width of login-hero.jpg (1206 × 1305). Keep in step with the file when it changes.
-const HERO_ASPECT = 1305 / 1206;
 const LOGO_MARK = require("../../../../assets/logo-mark.png");
 // The photo's own white background, so the area around it blends in.
 const HERO_BG = "#ffffff";
 const LOGO_TOP_GAP = 12;
 const LOGO_PILL_HEIGHT = 34;
 
+/**
+ * Sign in or join, on the phone. The photo and the form share the screen by `loginLayout`: the
+ * photo never takes more than its share and is left out when the screen is too short, and on a
+ * tablet the form is a centred card. Everything scrolls, so large text sizes still fit.
+ */
 export function MobileLogin({
   flow,
   onHelp,
@@ -33,8 +37,9 @@ export function MobileLogin({
   flow: MobileOtpFlow;
   onHelp: () => void;
 }) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const layout = loginLayout(width, height);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const cardY = useRef(0);
   const headerHeight = insets.top + LOGO_TOP_GAP + LOGO_PILL_HEIGHT + 8;
@@ -50,21 +55,28 @@ export function MobileLogin({
 
   return (
     <View style={{ flex: 1, backgroundColor: HERO_BG }}>
-      <View style={StyleSheet.absoluteFill}>
-        {/* Starts below the logo pill, so the pill never covers a face. */}
-        <Image
-          source={HERO}
-          style={{ width, height: Math.round(width * HERO_ASPECT), marginTop: headerHeight }}
-          contentFit="cover"
-          priority="high"
-          accessible={false}
-        />
-      </View>
-      <View
-        pointerEvents="none"
-        className="bg-canvas"
-        style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "30%" }}
-      />
+      {layout.heroHeight > 0 ? (
+        <>
+          <View style={StyleSheet.absoluteFill}>
+            {/* Starts below the logo pill, so the pill never covers a face; anchored to the top
+                so a capped photo trims the bottom, never the faces. */}
+            <Image
+              testID="login-hero"
+              source={HERO}
+              style={{ width, height: layout.heroHeight, marginTop: headerHeight }}
+              contentFit="cover"
+              contentPosition="top"
+              priority="high"
+              accessible={false}
+            />
+          </View>
+          <View
+            pointerEvents="none"
+            className="bg-canvas"
+            style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "30%" }}
+          />
+        </>
+      ) : null}
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
         <ScrollView
           ref={scrollRef}
@@ -73,17 +85,26 @@ export function MobileLogin({
           showsVerticalScrollIndicator={false}
         >
           <View style={{ height: headerHeight }} />
-          <View style={{ flex: 1, minHeight: 80 }} />
+          <View style={{ flex: 1, minHeight: layout.heroHeight > 0 ? 80 : 16 }} />
 
           <View
+            testID="login-card"
             className="bg-canvas"
-            style={styles.sheet}
+            style={[
+              styles.sheet,
+              layout.floatingCard
+                ? [styles.card, { marginBottom: insets.bottom + 24 }]
+                : null,
+            ]}
             onLayout={(event) => {
               cardY.current = event.nativeEvent.layout.y;
               if (Keyboard.isVisible()) scrollCardIntoView();
             }}
           >
-            <View className="px-6 pt-6" style={{ paddingBottom: insets.bottom + 12 }}>
+            <View
+              className="px-6 pt-6"
+              style={{ paddingBottom: layout.floatingCard ? 16 : insets.bottom + 12 }}
+            >
               <OtpForm
                 {...flow}
                 canRequest={!flow.isRequesting && flow.resendInSeconds === 0}
@@ -108,8 +129,8 @@ export function MobileLogin({
                 })}
               >
                 <HelpCircle size={15} color="#453f37" />
-                <Text style={{ fontSize: 12, fontWeight: "600", color: "#453f37" }}>
-                  Need help with your phone number or OTP?
+                <Text style={{ fontSize: 13, fontWeight: "600", color: "#453f37" }}>
+                  {LOGIN_COPY.help}
                 </Text>
               </Pressable>
             </View>
@@ -139,5 +160,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderBottomWidth: 0,
     borderColor: "rgba(255, 255, 255, 0.6)",
+  },
+  // Tablets and unfolded foldables: a centred card, not a sheet stretched across the screen.
+  card: {
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: CARD_MAX_WIDTH,
+    borderRadius: 28,
+    borderBottomWidth: 1,
+    borderColor: "rgba(0, 17, 46, 0.08)",
   },
 });

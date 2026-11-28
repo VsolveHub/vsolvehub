@@ -60,7 +60,7 @@ describe("login", () => {
     mockFlow.codeError = null;
     const view = await render(<LoginScreen />);
     expect(view.getByText("Sign in or join")).toBeTruthy();
-    expect(view.getByText(/New to V Solve Hub\? You'll go straight to registration\./)).toBeTruthy();
+    expect(view.getByText("New and existing Partners start here.")).toBeTruthy();
     expect(view.getByText("Send code")).toBeTruthy();
   });
 
@@ -73,7 +73,7 @@ describe("login", () => {
     // lead back to this screen.
     expect(view.queryByText("Register as a new Partner")).toBeNull();
     expect(view.queryByText(/Welcome back/i)).toBeNull();
-    expect(view.getByText("Need help with your phone number or OTP?")).toBeTruthy();
+    expect(view.getByText("Trouble signing in? Get help")).toBeTruthy();
   });
 
   it("renders a phone number error", async () => {

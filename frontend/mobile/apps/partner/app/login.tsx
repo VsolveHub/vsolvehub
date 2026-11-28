@@ -409,7 +409,7 @@ export default function LoginScreen() {
             >
               <HelpCircle size={15} color="#756c5e" />
               <Text style={{ fontSize: 12, fontWeight: "600", color: "#756c5e" }}>
-                Need help with your phone number or OTP?
+                {LOGIN_COPY.help}
               </Text>
             </Pressable>
           </View>
