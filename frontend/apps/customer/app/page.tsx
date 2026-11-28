@@ -19,6 +19,7 @@ import { getActiveHeroSlides } from "@/features/home/hero-slides";
 import { HeroCarousel } from "@/features/home/hero-carousel";
 import { catalogCategoryHref } from "@/lib/routes";
 import { GroupedCategoryTile } from "@/features/catalog/components/grouped-category-tile";
+import { HomeSearchField } from "@/features/catalog/components/home-search-field";
 import { groupHomeRepairs } from "@/features/catalog/home-category-groups";
 import { DEFAULT_DESCRIPTION, HOME_TITLE } from "@/lib/site";
 
@@ -316,14 +317,8 @@ export default async function HomePage() {
                 <path d="m20 20-4.5-4.5" />
               </svg>
             </div>
-            <input
-              type="search"
-              name="q"
-              enterKeyHint="search"
-              aria-label="Search for a service"
-              placeholder="Search for a service..."
-              className="w-full bg-[#f4f1ec] border-0 rounded-xl py-3.5 pl-11 pr-4 text-base text-navy-900 placeholder:text-text-secondary/70 focus:outline-none focus:ring-2 focus:ring-focus-ring/25 font-medium shadow-2xs"
-            />
+            {/* The input, plus a microphone where the browser can listen (same as the phone app). */}
+            <HomeSearchField />
           </Form>
 
           {/* Hero Banner Carousel */}
