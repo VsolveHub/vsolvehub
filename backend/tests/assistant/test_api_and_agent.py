@@ -75,7 +75,7 @@ def _use(monkeypatch: pytest.MonkeyPatch, model: ScriptedModel) -> ScriptedModel
 def _customer(phone_number: str = "+919811111111") -> APIClient:
     """A signed-in Customer's client: the chat refuses anyone else."""
 
-    client = _customer()
+    client = APIClient()
     client.force_authenticate(User.objects.create_user(phone_number=phone_number))
     return client
 
