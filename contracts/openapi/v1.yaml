@@ -50561,9 +50561,14 @@ components:
         display_order:
           type: integer
           readOnly: true
+        image_url:
+          type: string
+          format: uri
+          readOnly: true
       required:
       - display_order
       - id
+      - image_url
       - kind
       - text
       - title

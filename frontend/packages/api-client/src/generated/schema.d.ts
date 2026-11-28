@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.118.0)
- * Checksum: 53e91a2829dfdde4
+ * Checksum: df9f1de17b81f612
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -20302,6 +20302,8 @@ export interface components {
             readonly title: string;
             readonly text: string;
             readonly display_order: number;
+            /** Format: uri */
+            readonly image_url: string;
         };
         /**
          * @description * `INCLUDED` - Included
