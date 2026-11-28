@@ -1,4 +1,10 @@
-import { CARD_MIN_WIDTH, HERO_SHARE, loginLayout } from "./login-layout";
+import {
+  CARD_MIN_WIDTH,
+  HERO_OVERLAP,
+  HERO_SHARE,
+  NO_HERO_GAP,
+  loginLayout,
+} from "./login-layout";
 
 /** Window sizes in dp, as `useWindowDimensions` reports them. */
 const DEVICES = {
@@ -19,6 +25,14 @@ describe("loginLayout", () => {
       const { heroHeight } = loginLayout(width, height);
       expect(heroHeight).toBeLessThanOrEqual(height * HERO_SHARE);
       expect(height - heroHeight).toBeGreaterThanOrEqual(height * (1 - HERO_SHARE));
+    },
+  );
+
+  it.each(Object.entries(DEVICES))(
+    "starts the form where the photo ends, with no empty band between them, on %s",
+    (_name, { width, height }) => {
+      const { heroHeight, spaceAboveForm } = loginLayout(width, height);
+      expect(spaceAboveForm).toBe(heroHeight > 0 ? heroHeight - HERO_OVERLAP : NO_HERO_GAP);
     },
   );
 

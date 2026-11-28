@@ -70,11 +70,6 @@ export function MobileLogin({
               accessible={false}
             />
           </View>
-          <View
-            pointerEvents="none"
-            className="bg-canvas"
-            style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "30%" }}
-          />
         </>
       ) : null}
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
@@ -85,7 +80,9 @@ export function MobileLogin({
           showsVerticalScrollIndicator={false}
         >
           <View style={{ height: headerHeight }} />
-          <View style={{ flex: 1, minHeight: layout.heroHeight > 0 ? 80 : 16 }} />
+          {/* The form starts where the photo ends (its top overlapping the photo), so there is no
+              empty band between them. Spare height goes below the form, inside the sheet. */}
+          <View testID="login-space-above-form" style={{ height: layout.spaceAboveForm }} />
 
           <View
             testID="login-card"
@@ -94,7 +91,7 @@ export function MobileLogin({
               styles.sheet,
               layout.floatingCard
                 ? [styles.card, { marginBottom: insets.bottom + 24 }]
-                : null,
+                : styles.fillToBottom,
             ]}
             onLayout={(event) => {
               cardY.current = event.nativeEvent.layout.y;
@@ -160,6 +157,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderBottomWidth: 0,
     borderColor: "rgba(255, 255, 255, 0.6)",
+  },
+  // Phones: the sheet runs from under the photo to the bottom of the screen.
+  fillToBottom: {
+    flexGrow: 1,
   },
   // Tablets and unfolded foldables: a centred card, not a sheet stretched across the screen.
   card: {

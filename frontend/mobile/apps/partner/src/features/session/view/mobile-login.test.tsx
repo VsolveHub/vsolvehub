@@ -2,7 +2,7 @@ import type { MobileOtpFlow } from "@vsolve/mobile-core";
 import { render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
-import { CARD_MAX_WIDTH } from "../model/login-layout";
+import { CARD_MAX_WIDTH, HERO_OVERLAP, loginLayout } from "../model/login-layout";
 import { MobileLogin } from "./mobile-login";
 
 /**
@@ -46,8 +46,18 @@ function renderAt(width: number, height: number) {
   return render(<MobileLogin flow={flow} onHelp={jest.fn()} />);
 }
 
-function cardMaxWidth(view: Awaited<ReturnType<typeof renderAt>>): unknown {
-  return StyleSheet.flatten(view.getByTestId("login-card").props.style).maxWidth;
+type View = Awaited<ReturnType<typeof renderAt>>;
+
+function cardStyle(view: View) {
+  return StyleSheet.flatten(view.getByTestId("login-card").props.style);
+}
+
+function cardMaxWidth(view: View): unknown {
+  return cardStyle(view).maxWidth;
+}
+
+function spaceAboveForm(view: View): unknown {
+  return StyleSheet.flatten(view.getByTestId("login-space-above-form").props.style).height;
 }
 
 describe("MobileLogin on different screens", () => {
@@ -56,6 +66,9 @@ describe("MobileLogin on different screens", () => {
 
     expect(view.getByTestId("login-hero")).toBeTruthy();
     expect(cardMaxWidth(view)).toBeUndefined();
+    // The form starts where the photo ends and the sheet runs to the bottom: no empty band.
+    expect(spaceAboveForm(view)).toBe(loginLayout(360, 800).heroHeight - HERO_OVERLAP);
+    expect(cardStyle(view).flexGrow).toBe(1);
     expect(view.getByText("Sign in or join")).toBeTruthy();
     expect(view.getByText("New and existing Partners start here.")).toBeTruthy();
   });
