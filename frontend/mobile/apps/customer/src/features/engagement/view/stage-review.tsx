@@ -15,14 +15,15 @@ import {
   EmptyState,
   ErrorState,
   Field,
-  Input,
   Select,
   Skeleton,
   Text,
+  Textarea,
+  buttonStyles,
 } from "@vsolve/mobile-ui";
-import { useRouter } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
@@ -39,6 +40,7 @@ import {
 } from "../adapters";
 import {
   DISPUTE_REASONS,
+  approvalMoneyEffect,
   canSubmitCorrection,
   canSubmitDispute,
 } from "../model/stage-review";
@@ -50,6 +52,7 @@ import {
   useRequestCorrection,
   useStage,
 } from "../queries";
+import { engagementHref } from "@/lib/routes";
 import { TodayCard } from "./today-card";
 import {
   StageKindBadge,
@@ -94,14 +97,19 @@ export function StageReview({ engagementId, stageId }: { engagementId: string; s
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.push(`/engagements/${engagementId}` as never);
+      router.push(engagementHref(engagementId) as never);
     }
   };
 
-  if (stageQuery.isPending || engagementQuery.isPending) {
+  const backHref = engagementHref(engagementId);
+
+  if (stageQuery.isPending) {
     return (
-      <View className="px-4 py-6">
-        <Skeleton className="h-64 w-full" />
+      <View className="px-4 pb-16 pt-6">
+        <View accessibilityLiveRegion="polite">
+          <Text className="sr-only">Loading the work to check</Text>
+          <Skeleton className="h-64 w-full" />
+        </View>
       </View>
     );
   }
@@ -126,6 +134,7 @@ export function StageReview({ engagementId, stageId }: { engagementId: string; s
           onAction={() => void stageQuery.refetch()}
           reference={presentation.reference}
         />
+        <BackLink href={backHref} nouns={nouns} />
       </View>
     );
   }
@@ -143,7 +152,7 @@ export function StageReview({ engagementId, stageId }: { engagementId: string; s
         className="flex-1 bg-canvas"
         contentContainerClassName="px-4 pb-16 pt-6"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#f87000"]} tintColor="#f87000" />
         }
       >
         <View className="mb-4 flex-row items-center gap-2.5">
@@ -185,10 +194,11 @@ export function StageReview({ engagementId, stageId }: { engagementId: string; s
             onOpenChange={setNotRightOpen}
             engagementId={engagementId}
             day={shift}
-            amendmentHref=""
+            amendmentHref={backHref}
             onDone={onRefresh}
           />
         ) : null}
+        <BackLink href={backHref} nouns={nouns} />
       </ScrollView>
     );
   }
@@ -198,7 +208,7 @@ export function StageReview({ engagementId, stageId }: { engagementId: string; s
       className="flex-1 bg-canvas"
       contentContainerClassName="px-4 pb-16 pt-6"
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#f87000"]} tintColor="#f87000" />
       }
     >
       <View className="mb-4 flex-row items-center gap-2.5">
@@ -268,7 +278,23 @@ export function StageReview({ engagementId, stageId }: { engagementId: string; s
         deferToShiftDay={attendanceDecisionOpen}
         onDone={onRefresh}
       />
+      <BackLink href={backHref} nouns={nouns} />
     </ScrollView>
+  );
+}
+
+/** The web `Wrapper`'s closing link, under every state of this screen. */
+function BackLink({ href, nouns }: { href: string; nouns: ModeNouns }): ReactNode {
+  return (
+    <View className="mt-8 flex-row">
+      <Link href={href as never} asChild>
+        <Pressable accessibilityRole="link" className={buttonStyles({ variant: "ghost" })}>
+          <Text className="text-sm font-semibold text-text">
+            {`Back to ${nouns.engagement === "agreement" ? "the agreement" : `your ${nouns.engagement}`}`}
+          </Text>
+        </Pressable>
+      </Link>
+    </View>
   );
 }
 
@@ -469,9 +495,43 @@ function StageEvidenceList({ evidence, stageNoun }: { evidence: readonly Evidenc
               {item.contentType !== null ? ` · ${item.contentType}` : ""}
             </Text>
           ) : null}
+          {item.kind !== "NOTE" ? <FileState item={item} /> : null}
         </View>
       ))}
     </View>
+  );
+}
+
+/** What the record knows about a file and, when it is not readable, why. Fails closed. */
+function FileState({ item }: { item: EvidenceView }) {
+  if (item.scanStatus === "PENDING") {
+    return (
+      <Text accessibilityLiveRegion="polite" className="mt-2 text-sm leading-6 text-text-secondary">
+        We are still checking this file is safe. It is not ready to look at yet.
+      </Text>
+    );
+  }
+
+  if (item.scanStatus === "INFECTED" || item.scanStatus === "FAILED") {
+    return (
+      <Text className="mt-2 text-sm leading-6 text-danger-text">
+        {`We could not accept this file${item.failureReason !== null ? `: ${item.failureReason}` : "."} Ask the professional to send it again.`}
+      </Text>
+    );
+  }
+
+  if (!item.isReadable) {
+    return (
+      <Text className="mt-2 text-sm leading-6 text-text-secondary">
+        We cannot tell whether this file is safe to open, so we are not offering it.
+      </Text>
+    );
+  }
+
+  return (
+    <Text className="mt-2 text-sm leading-6 text-text-secondary">
+      Checked and accepted. Opening files from this screen is not available yet — ask the professional to walk you through it, or contact support and we will send it to you.
+    </Text>
   );
 }
 
@@ -527,7 +587,7 @@ function StageActions({
   engagementId,
   stage,
   mode,
-  commercialMode: _commercialMode,
+  commercialMode,
   nouns,
   deferToShiftDay,
   onDone,
@@ -537,6 +597,10 @@ function StageActions({
   mode: "lead_only" | "managed" | "unknown";
   commercialMode: EngagementCommercialMode | null;
   nouns: ModeNouns;
+  /**
+   * The shift-day below is waiting on the Customer's attendance answer, so the generic three
+   * controls stand down: only `respond_attendance` leaves the day with an amount to settle.
+   */
   deferToShiftDay: boolean;
   onDone: () => void;
 }) {
@@ -545,60 +609,78 @@ function StageActions({
   const dispute = useDisputeStage();
 
   const [confirmingApproval, setConfirmingApproval] = useState(false);
-  const [confirmingDispute, setConfirmingDispute] = useState(false);
   const [correctionNote, setCorrectionNote] = useState("");
   const [disputeReason, setDisputeReason] = useState<StageDisputeReason | null>(null);
   const [disputeNote, setDisputeNote] = useState("");
-
-  const rowNoun = stageRowNoun(stage.kind, nouns);
-  const isMaterial = stage.kind === "material_advance";
+  const [confirmingDispute, setConfirmingDispute] = useState(false);
 
   const anyPending = approve.isPending || correction.isPending || dispute.isPending;
   const commandError = approve.error ?? correction.error ?? dispute.error;
+  const kindCopy = stageKindCopy(stage.kind, nouns);
+  const isMaterial = stage.kind === "material_advance";
+  const rowNoun = stageRowNoun(stage.kind, nouns);
 
   if (deferToShiftDay) {
     return (
-      <View className="mt-6 rounded-card border border-warning-line bg-warning-surface p-4">
-        <Text className="font-semibold text-text">Attendance confirmation needed</Text>
-        <Text className="mt-1 text-sm leading-6 text-text">
-          Please confirm the attendance and today&apos;s count above before approving this day.
+      <View className="mt-6">
+        <Text className="rounded-card border border-line bg-surface-sunken p-4 text-sm leading-6 text-text-secondary">
+          You decide this {rowNoun} by confirming or disputing who turned up —
+          that is the one action, and it is below. Approving it any other way
+          would leave today with no agreed amount.
         </Text>
       </View>
     );
   }
 
+  if (!stage.canApprove && !stage.canRequestCorrection && !stage.canDispute) {
+    return (
+      <View className="mt-6">
+        <Text className="rounded-card border border-line bg-surface-sunken p-4 text-sm leading-6 text-text-secondary">
+          There is nothing to decide on this {rowNoun} right now.
+        </Text>
+      </View>
+    );
+  }
+
+  // Derived from the agreement's commercial mode, because the same command does two different
+  // things to money depending on who holds it — and an unknown mode says nothing at all.
+  const approvalConsequence = ((): string => {
+    if (stage.kind === "unknown") {
+      return "This app does not recognise what this money is for, so we will not tell you what approving does to it. Please contact support before approving.";
+    }
+    switch (approvalMoneyEffect(commercialMode)) {
+      case "releases_held_earning":
+        return isMaterial
+          ? `${stage.amountLabel} is approved and set aside for the professional to buy the materials. Once the hold period ends it is theirs, and you cannot take it back from this screen.`
+          : `${stage.amountLabel} is approved and set aside for the professional. Once the hold period ends it is theirs, and you cannot take it back from this screen.`;
+      case "no_platform_money":
+        return `This records that the ${rowNoun} was as agreed. Vsolve is not holding your money for this job, so no payment is sent — you still owe the professional ${stage.amountLabel} directly.`;
+      default:
+        return "This app cannot describe how this agreement is paid for, so we will not tell you what this does to your money. Please contact support before approving.";
+    }
+  })();
+
   return (
-    <View className="mt-6">
-      <Text className="text-lg font-semibold text-text">Your decision</Text>
+    <View className="mt-8">
+      <Text accessibilityRole="header" className="text-lg font-semibold text-text">
+        What do you want to do?
+      </Text>
 
       {/* Approve */}
       {stage.canApprove ? (
         <View className="mt-3 rounded-card border border-line bg-surface p-4">
-          <Text className="font-semibold text-text">
-            {isMaterial ? "Everything is as agreed" : "The work is done properly"}
-          </Text>
-          <Text className="mt-1 text-sm leading-6 text-text-secondary">
-            {mode === "managed"
-              ? `Releases ${stage.amountLabel} on this ${rowNoun}. The money is held for a dispute window before reaching the professional.`
-              : `Records that this ${rowNoun} was completed as agreed.`}
-          </Text>
-          <View className="mt-3">
-            <Button
-              disabled={anyPending}
-              onPress={() => setConfirmingApproval(true)}
-            >
-              {isMaterial ? "Approve these materials" : "Approve this work"}
+          <Text className="font-semibold text-text">{kindCopy.approveHeading}</Text>
+          <Text className="mt-1 text-sm leading-6 text-text-secondary">{approvalConsequence}</Text>
+          <View className="mt-3 flex-row">
+            <Button onPress={() => setConfirmingApproval(true)} disabled={anyPending}>
+              {`Approve this ${rowNoun}`}
             </Button>
           </View>
           <ConfirmAction
             open={confirmingApproval}
             onOpenChange={setConfirmingApproval}
-            title={isMaterial ? "Approve these materials?" : "Approve this work?"}
-            consequence={
-              mode === "managed"
-                ? `This releases ${stage.amountLabel}. It is held until the dispute window closes, and then reaches the professional.`
-                : "This confirms the work was completed as agreed."
-            }
+            title={`Approve this ${rowNoun}?`}
+            consequence={approvalConsequence}
             confirmLabel="Yes, approve it"
             pending={approve.isPending}
             onConfirm={() => {
@@ -616,27 +698,43 @@ function StageActions({
         </View>
       ) : null}
 
-      {/* Correction */}
+      {/* Correction — the one that moves no money */}
       {stage.canRequestCorrection ? (
         <View className="mt-3 rounded-card border border-line bg-surface p-4">
-          <Text className="font-semibold text-text">Needs a change or correction</Text>
+          <Text className="font-semibold text-text">{kindCopy.correctionHeading}</Text>
           <Text className="mt-1 text-sm leading-6 text-text-secondary">
-            Sends this {rowNoun} back to the professional with your instruction. Moves no money.
+            {isMaterial
+              ? "Sends it back so the materials match what you agreed — the right quantity, the right thing. "
+              : "Sends it back to be done properly. "}
+            <Text className="font-semibold">No money moves</Text>, and nothing
+            about what you agreed changes. When they submit again you get a fresh
+            window to check it. If you want something{" "}
+            <Text className="italic">different</Text> from what you agreed, that is a change to the job
+            and the professional has to agree to it — ask them for one instead.
           </Text>
-          <Field label="What needs to be corrected" required className="mt-3">
-            <Input
+          <Field
+            label={isMaterial ? "What is wrong with them" : "What needs doing"}
+            description="They see exactly what you write here."
+            required
+            className="mt-3"
+          >
+            <Textarea
               value={correctionNote}
               onChangeText={setCorrectionNote}
-              placeholder="Explain clearly what needs fixing"
+              placeholder={
+                isMaterial
+                  ? "Only 30 of the 40 bags were delivered."
+                  : "The second coat was missed on the back wall."
+              }
             />
           </Field>
-          <View className="mt-3">
+          <View className="mt-3 flex-row">
             <Button
               variant="outline"
               disabled={!canSubmitCorrection(correctionNote) || anyPending}
               loading={correction.isPending}
               loadingLabel="Sending"
-              onPress={() => {
+              onPress={() =>
                 correction.mutate(
                   { engagementId, stageId: stage.stageId, note: correctionNote.trim() },
                   {
@@ -645,16 +743,22 @@ function StageActions({
                       onDone();
                     },
                   },
-                );
-              }}
+                )
+              }
             >
               Ask for it to be corrected
             </Button>
           </View>
+          {!canSubmitCorrection(correctionNote) ? (
+            <Text className="mt-2 text-sm text-text-secondary">
+              Say what needs doing first — a {rowNoun} sent back with no
+              instruction helps nobody.
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
-      {/* Dispute */}
+      {/* Dispute — the one that stops the clock */}
       {stage.canDispute ? (
         <View className="mt-3 rounded-card border border-danger-line bg-surface p-4">
           <Text className="font-semibold text-text">Something is wrong</Text>
@@ -694,13 +798,9 @@ function StageActions({
             required={disputeReason === "OTHER"}
             className="mt-3"
           >
-            <Input
-              value={disputeNote}
-              onChangeText={setDisputeNote}
-              placeholder="Describe what happened"
-            />
+            <Textarea value={disputeNote} onChangeText={setDisputeNote} />
           </Field>
-          <View className="mt-3">
+          <View className="mt-3 flex-row">
             <Button
               variant="danger"
               disabled={!canSubmitDispute(disputeReason, disputeNote) || anyPending}
@@ -744,6 +844,8 @@ function StageActions({
         </View>
       ) : null}
 
+      {/* The two refusals this screen can meet on a well-formed request, each with a recovery
+          that is a re-read rather than the same button again. */}
       {isStageDisputed(commandError) ? (
         <View className="mt-4">
           <ErrorState

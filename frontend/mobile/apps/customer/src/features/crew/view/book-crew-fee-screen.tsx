@@ -127,7 +127,7 @@ export function BookCrewFeeScreen({ requirementId, requestHref: requestHrefProp 
       }}
       contentContainerClassName="mx-auto w-full max-w-md gap-4"
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#f87000"]} tintColor="#f87000" />
       }
     >
       <Pressable

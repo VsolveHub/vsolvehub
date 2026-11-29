@@ -1,8 +1,8 @@
 import { useLocalSearchParams } from "expo-router";
 
-import { VisitDetail } from "@/features/access/view/visit-detail";
+import { VisitDetailScreen } from "@/features/access/view/visit-detail-screen";
 
 export default function Screen() {
-  const { visitId } = useLocalSearchParams<{ visitId: string }>();
-  return <VisitDetail visitId={visitId} />;
+  const { requirementId, visitId } = useLocalSearchParams<{ requirementId: string; visitId: string }>();
+  return <VisitDetailScreen requirementId={requirementId} siteVisitId={visitId} />;
 }

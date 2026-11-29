@@ -1,13 +1,15 @@
 // Ported from frontend/apps/customer/features/payment/view/receipt.tsx
 import { describeError } from "@vsolve/query/native";
 import { Badge, Button, ErrorState, Logo, Skeleton, Text } from "@vsolve/mobile-ui";
-import { apiBaseUrl, getApiClient } from "@vsolve/mobile-core";
+import { request } from "@vsolve/api-client";
+import { getApiClient } from "@vsolve/mobile-core";
 import { Link } from "expo-router";
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Share, View } from "react-native";
 
 import { useBookingGroup } from "@/features/bookings/queries";
 import { Money } from "@/features/payment/view/money";
+import { sharePdf } from "@/lib/pdf-document";
 import { useOrder, type Order, type TaxDocument } from "@/features/payment/queries";
 
 const DOCUMENT_LABELS: Record<TaxDocument["kind"], string> = {
@@ -66,11 +68,16 @@ function DownloadInvoiceButton({ document }: { document: TaxDocument }) {
   async function download() {
     setState("working");
     try {
-      const url = `${apiBaseUrl()}/api/v1/tax-documents/${document.id}/download/`;
-      await getApiClient().GET("/api/v1/tax-documents/{document_id}/", {
-        params: { path: { document_id: document.id } },
-      });
-      await Share.share({ message: url, title: `invoice-${document.number}.pdf` });
+      // Fetched through the API client (the download is authenticated) and handed to the share
+      // sheet as a file. Sharing the bare URL gave the recipient a link they could not open.
+      const bytes = await request(() =>
+        getApiClient().GET("/api/v1/tax-documents/{document_id}/download/", {
+          params: { path: { document_id: document.id } },
+          parseAs: "arrayBuffer",
+        }),
+      );
+      const name = (document.title ?? "invoice").toLowerCase();
+      await sharePdf(bytes, `${name.replaceAll(" ", "-")}-${document.number}.pdf`, "Download invoice PDF");
       setState("idle");
     } catch {
       setState("failed");

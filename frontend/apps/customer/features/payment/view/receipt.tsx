@@ -199,9 +199,6 @@ export function Receipt({ groupId }: { groupId: string }) {
             {ORDER_STATUS_LABELS[order.status]}
           </Badge>
           {invoice === null ? null : <DownloadInvoiceButton document={invoice} />}
-          <Button variant="outline" className="h-11 shrink-0 px-3 md:px-5" onClick={() => window.print()}>
-            Print
-          </Button>
         </div>
       </div>
 

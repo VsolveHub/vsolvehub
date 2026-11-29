@@ -234,3 +234,67 @@ export function useReportCrewNoShow() {
     retry: false,
   });
 }
+
+/* --------------------------------------------------------------------------
+   After nobody accepted at the published rate: search wider, get quotes, or
+   cancel the request. Ported from the website's `useRateCardRecovery`.
+   -------------------------------------------------------------------------- */
+
+export interface RateCardRecoveryInput {
+  requirementId: string;
+}
+
+function useRateCardRecovery(
+  path:
+    | "/api/v1/requirements/{requirement_id}/rate-card/retry/"
+    | "/api/v1/requirements/{requirement_id}/rate-card/quotes/"
+    | "/api/v1/requirements/{requirement_id}/rate-card/cancel/",
+  scope: string,
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: RateCardRecoveryInput) =>
+      request(() =>
+        getApiClient().POST(path, {
+          params: {
+            path: { requirement_id: input.requirementId },
+            header: {
+              "Idempotency-Key": getStableIdempotencyKey(`${scope}:${input.requirementId}`),
+            },
+          },
+        }),
+      ),
+    onSettled: (_data, _error, input) => {
+      void queryClient.invalidateQueries({ queryKey: m2RateCardKeys.state(input.requirementId) });
+      void queryClient.invalidateQueries({
+        queryKey: m2QueryKeys.requirements.detail(input.requirementId),
+      });
+    },
+    retry: false,
+  });
+}
+
+/** Offer the job to crews again, at the same published rate, further out. */
+export function useRetryCrewSearch() {
+  return useRateCardRecovery(
+    "/api/v1/requirements/{requirement_id}/rate-card/retry/",
+    "m2-rate-card-retry",
+  );
+}
+
+/** Move the request to the quote flow: professionals send their own prices. */
+export function useChooseQuotesInstead() {
+  return useRateCardRecovery(
+    "/api/v1/requirements/{requirement_id}/rate-card/quotes/",
+    "m2-rate-card-quotes",
+  );
+}
+
+/** Close the request after nobody accepted. Nothing has been charged. */
+export function useCancelUnmatchedRequest() {
+  return useRateCardRecovery(
+    "/api/v1/requirements/{requirement_id}/rate-card/cancel/",
+    "m2-rate-card-cancel",
+  );
+}

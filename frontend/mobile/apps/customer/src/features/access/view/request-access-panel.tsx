@@ -1,55 +1,54 @@
-// Ported from frontend/apps/customer/features/access/view/{request-access-panel,unlock-panel,visit-plan-checkout}.tsx
-// and the payment and phase parts of visit-tracker.tsx. Compact for the phone: the web's full
-// visit tracker is a page of its own here (`visits/[visitId]`), linked from each row.
+// Ported from frontend/apps/customer/features/access/view/request-access-panel.tsx, with the
+// unlock surface ported from unlock-panel.tsx. The A3 instant booking is the website's
+// `CrewDispatchPanel`; the A5 plan is its `VisitPlanCheckout` around the `VisitTracker`.
 import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
 import { Badge, Button, EmptyState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
 import {
   bookingPhase,
   canCheckOutVisitPlan,
+  canReadFullEstimates,
   unlockPhase,
   visitPlanPhase,
-  type RateCardBookingPhase,
   type UnlockPhase,
-  type VisitPlanPhase,
 } from "@vsolve/query/native";
 import { Link } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { useProfileCompletionGate } from "@/features/account/view/profile-completion-dialog";
 import { useRateCardState } from "@/features/crew/queries";
+import { CrewDispatchPanel } from "@/features/crew/view/crew-dispatch-panel";
+import { firstStageOf, toQuoteListView } from "@/features/quotes/adapters";
+import { useCustomerQuotes } from "@/features/quotes/queries";
+import { timelineLabel } from "@/features/quotes/view/quote-card";
 import type { RequirementArchetype } from "@/features/requirement/adapters";
-import { bookCrewFeeHref, requestQuotesHref, visitHref } from "@/lib/routes";
+import { bookCrewFeeHref, requestEstimateHref, requestQuotesHref, visitHref } from "@/lib/routes";
 
 import {
-  formatVisitSlot,
-  toPlanCheckoutView,
   toTeaserListView,
   toVisitTrackerView,
   unlockPriceLabel,
+  vendorNamesByVisit,
   type TeaserView,
-  type VisitTrackerView,
 } from "../adapters";
-import {
-  useQuoteTeasers,
-  useStartUnlockCheckout,
-  useStartVisitPlanCheckout,
-  useUnlockState,
-  useVisitPlan,
-} from "../queries";
+import { useQuoteTeasers, useStartUnlockCheckout, useUnlockState, useVisitPlan } from "../queries";
 import { AccessRefusal } from "./access-refusal";
+import { VisitPlanCheckout } from "./visit-plan-checkout";
+import { VisitTracker } from "./visit-tracker";
 
 export interface RequestAccessPanelProps {
   requirementId: string;
   archetype: RequirementArchetype | null;
   supportAction?: ReactNode;
+  /** The request's own facts, for the crew waiting summary. */
+  requestFacts?: { addressLine: string | null; startsOn: string | null };
+  /** The service being booked. */
+  serviceName?: string;
 }
 
 /**
- * The money surface on one request: the A3 door or the A5 one, never both. Which one is decided
- * by the server's inferred archetype, because the two doors have different endpoints and
- * different refusals. An unrecognised archetype renders nothing rather than the closest-looking
- * money control.
+ * The money surface on one request: the A3 door or the A5 one, never both, decided by the
+ * server's inferred archetype. An unrecognised archetype renders nothing.
  */
 export function RequestAccessPanel(props: RequestAccessPanelProps) {
   if (props.archetype === "A3_TIME_BLOCK") return <A3Access {...props} />;
@@ -69,35 +68,23 @@ function Body({ children }: { children: ReactNode }) {
    A3: the rate-card crew booking, or the quote unlock (the thin-supply fallback)
    ------------------------------------------------------------------------------------------ */
 
-const CREW_STATUS: Partial<Record<RateCardBookingPhase, string>> = {
-  matching: "We are offering your job to crews at the published rate.",
-  offer_held: "A crew is holding your job. Pay the booking fee to confirm them.",
-  confirmed: "Your crew is confirmed.",
-  cancelled: "This crew booking was cancelled.",
-};
-
-function A3Access({ requirementId, supportAction }: RequestAccessPanelProps) {
+function A3Access({ requirementId, supportAction, requestFacts, serviceName }: RequestAccessPanelProps) {
   const rateQuery = useRateCardState(requirementId);
   const rateState = rateQuery.data ?? null;
   const crewPhase = rateState === null ? null : bookingPhase(rateState);
-  // Until the rate-card read answers, the request is on neither door. Showing the quote
-  // surface and then swapping it for a crew booking would flash a paywall at somebody who has
-  // a crew booked.
   const onInstantPath = crewPhase !== null && crewPhase !== "unbooked";
   const showQuoteFallback = !onInstantPath || crewPhase === "fell_back";
 
   return (
-    <View className="gap-4">
+    <View className="gap-6">
       {onInstantPath ? (
-        <Card>
-          <Text className="text-lg font-semibold text-text">Your crew booking</Text>
-          <Body>{(crewPhase && CREW_STATUS[crewPhase]) ?? "Open the booking to see where it stands."}</Body>
-          <Link href={bookCrewFeeHref(requirementId) as never} asChild>
-            <Pressable accessibilityRole="button" className={buttonStyles({ block: true })}>
-              <Text className="text-sm font-semibold text-white">Open the crew booking</Text>
-            </Pressable>
-          </Link>
-        </Card>
+        <CrewDispatchPanel
+          requirementId={requirementId}
+          bookCrewFeeHref={bookCrewFeeHref(requirementId)}
+          supportAction={supportAction}
+          requestFacts={requestFacts}
+          serviceName={serviceName}
+        />
       ) : null}
       {showQuoteFallback ? (
         <A3QuoteAccess
@@ -328,203 +315,60 @@ function UnlockAction({
 }
 
 /* ------------------------------------------------------------------------------------------
-   A5: the visit plan, paid once when the first professional confirms a time
+   A5: the visit plan, paid once when the first professional confirms a time — the website's
+   `A5Access`: the checkout owner around the tracker, with the estimates that have arrived.
    ------------------------------------------------------------------------------------------ */
 
 function A5Access({ requirementId, supportAction }: RequestAccessPanelProps) {
   const planQuery = useVisitPlan(requirementId);
-  const checkout = useStartVisitPlanCheckout();
-  const completeOrOpenCheckout = useCompleteOrOpenCheckout();
-  const profileGate = useProfileCompletionGate("payment");
-  const [isHandingOff, setIsHandingOff] = useState(false);
-  const [handoffError, setHandoffError] = useState<unknown>(null);
-
   const state = planQuery.data ?? null;
-  const phase: VisitPlanPhase = state === null ? "choosing" : visitPlanPhase(state);
-  const view = state === null ? null : toPlanCheckoutView(state);
-  const tracker = state === null ? null : toVisitTrackerView(state);
-  const checkoutAvailable = state !== null && canCheckOutVisitPlan(state);
-  const paymentAttemptId = state?.plan?.payment_attempt_id ?? null;
-  const canResumePayment = state?.plan?.status === "PENDING" && paymentAttemptId !== null;
-  const isStarting = checkout.isPending || isHandingOff;
 
-  async function handOff(attemptId: string) {
-    setHandoffError(null);
-    setIsHandingOff(true);
-    try {
-      await completeOrOpenCheckout(String(attemptId));
-      void planQuery.refetch();
-    } catch (error) {
-      setHandoffError(error);
-    } finally {
-      setIsHandingOff(false);
-    }
-  }
-
-  function startCheckout() {
-    if (view === null) return;
-    checkout.mutate(
-      { requirementId, planId: view.planId, isRetryAfterFailure: phase === "failed" },
-      { onSuccess: (started) => void handOff(started.payment_attempt_id) },
-    );
-  }
-
-  /** The web shows the fee breakdown before charging; the phone confirms it the same way. */
-  function confirmAndPay() {
-    if (view === null) return;
-    const lines = [
-      `${view.planSize === 1 ? "1 visit" : `${view.planSize} visits`}: ${view.priceLabel}`,
-      view.creditLabel === null ? null : `Credit applied: ${view.creditLabel}`,
-      `You pay now: ${view.chargeableLabel}`,
-      "Paid once for the whole plan. Any slot nobody fills refunds its share on its own.",
-    ].filter((line): line is string => line !== null);
-    Alert.alert("Pay for your visits", lines.join("\n"), [
-      { text: "Not now", style: "cancel" },
-      { text: `Pay ${view.chargeableLabel}`, onPress: () => profileGate.run(startCheckout) },
-    ]);
-  }
-
-  if (planQuery.isPending) return <Skeleton className="h-40 w-full" />;
-  if (planQuery.error) {
-    return (
-      <AccessRefusal
-        error={planQuery.error}
-        attempting="see the visits on this request"
-        supportAction={supportAction}
-        onRetry={() => void planQuery.refetch()}
-        inline={false}
-      />
-    );
-  }
-
-  const paid = phase === "active" || phase === "settled";
-  const status = paid
-    ? { label: "Paid", tone: "success" as const }
-    : phase === "pending"
-      ? { label: "Confirming", tone: "info" as const }
-      : checkoutAvailable
-        ? { label: "Ready", tone: "warning" as const }
-        : { label: "Not charged", tone: "neutral" as const };
+  // Entitlement to the figures is the server's answer: estimates are read only once the plan
+  // says they may be.
+  const quotesQuery = useCustomerQuotes(requirementId, state !== null && canReadFullEstimates(state));
+  const vendorNames =
+    quotesQuery.data === undefined ? new Map<string, string>() : vendorNamesByVisit(quotesQuery.data.quotes);
+  const tracker = state === null ? null : toVisitTrackerView(state, vendorNames);
+  const estimates =
+    quotesQuery.data === undefined
+      ? []
+      : toQuoteListView(quotesQuery.data).cards.map((card) => ({
+          proposalId: card.proposalId,
+          vendorName: card.vendorName,
+          priceLabel: card.payableLabel,
+          href: requestEstimateHref(requirementId, card.proposalId),
+          trust: card.trust,
+          startLabel: firstStageOf(card)?.amountLabel ?? null,
+          timelineLabel: timelineLabel(card),
+        }));
 
   return (
-    <Card>
-      <View className="flex-row items-start justify-between gap-3">
-        <View>
-          <Text className="text-xs font-extrabold uppercase text-text-muted">
-            {tracker === null ? "Site visits" : tracker.liveSlots === 1 ? "1 visit" : `${tracker.liveSlots} visits`}
-          </Text>
-          {tracker !== null ? (
-            <Text className="mt-0.5 text-2xl font-extrabold text-text">
-              {view?.chargeableLabel ?? tracker.priceLabel}
-            </Text>
-          ) : null}
-        </View>
-        <Badge tone={status.tone}>{status.label}</Badge>
-      </View>
-
-      <VisitPlanNotice phase={phase} tracker={tracker} />
-
-      {checkoutAvailable ? (
-        <Button block size="lg" loading={isStarting} loadingLabel="Starting your payment" onPress={confirmAndPay}>
-          {`${phase === "failed" ? "Try again" : "Pay"} ${view?.chargeableLabel ?? tracker?.priceLabel ?? ""} and lock the visits`}
-        </Button>
-      ) : phase === "pending" && canResumePayment ? (
-        <Button
-          variant="outline"
-          block
-          loading={isStarting}
-          loadingLabel="Opening payment"
-          onPress={() => profileGate.run(() => void handOff(String(paymentAttemptId)))}
-        >
-          Continue payment
-        </Button>
-      ) : null}
-
-      <AccessRefusal error={checkout.error ?? handoffError} attempting="pay for these visits" supportAction={supportAction} />
-
-      {tracker !== null && tracker.rows.length > 0 ? (
-        <View className="gap-2 border-t border-line pt-3">
-          {tracker.rows.map((row) => {
-            const when = formatVisitSlot(row.scheduledFor, row.timeZone) ?? "Time not set yet";
-            const label = VISIT_STATE_LABEL[row.state] ?? row.state;
-            const content = (
-              <View className="flex-row items-center justify-between gap-3 rounded-card border border-line p-3">
-                <View className="min-w-0 flex-1">
-                  <Text className="font-medium text-text">{`Visit ${row.position + 1}`}</Text>
-                  <Text className="text-sm text-text-secondary">{when}</Text>
-                </View>
-                <Badge tone="neutral">{label}</Badge>
-              </View>
-            );
-            return row.visitId === null ? (
-              <View key={row.id}>{content}</View>
-            ) : (
-              <Link key={row.id} href={visitHref(requirementId, row.visitId) as never} asChild>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Open visit ${row.position + 1}`}>
-                  {content}
-                </Pressable>
-              </Link>
-            );
-          })}
-        </View>
-      ) : null}
-      {profileGate.dialog}
-    </Card>
+    <VisitPlanCheckout
+      requirementId={requirementId}
+      state={state}
+      onSettled={() => void planQuery.refetch()}
+    >
+      {(checkoutFlow) => (
+        <VisitTracker
+          requirementId={requirementId}
+          estimates={estimates}
+          phase={state === null ? "choosing" : visitPlanPhase(state)}
+          tracker={tracker}
+          isLoading={planQuery.isPending}
+          readError={planQuery.error}
+          onRetryRead={() => void planQuery.refetch()}
+          checkoutAvailable={state !== null && canCheckOutVisitPlan(state)}
+          checkoutPriceLabel={checkoutFlow.chargeableLabel}
+          onStartCheckout={checkoutFlow.openPayment}
+          isStartingCheckout={checkoutFlow.isPending}
+          checkoutError={checkoutFlow.error}
+          canResumePayment={checkoutFlow.canResumePayment}
+          onResumePayment={checkoutFlow.resumePayment}
+          estimatesHref={requestQuotesHref(requirementId)}
+          visitHref={(siteVisitId) => visitHref(requirementId, siteVisitId)}
+          supportAction={supportAction}
+        />
+      )}
+    </VisitPlanCheckout>
   );
-}
-
-const VISIT_STATE_LABEL: Record<string, string> = {
-  awaiting: "Waiting for a professional",
-  held: "Held for you",
-  scheduled: "Booked",
-  in_progress: "In progress",
-  completed: "Done",
-  cancelled: "Cancelled",
-  vendor_no_show: "Professional did not come",
-  customer_no_show: "Missed",
-  unmatched: "Nobody took it",
-  dropped: "Dropped",
-};
-
-function VisitPlanNotice({ phase, tracker }: { phase: VisitPlanPhase; tracker: VisitTrackerView | null }) {
-  const size = tracker?.planSize ?? 0;
-  const price = tracker?.priceLabel ?? null;
-  switch (phase) {
-    case "unpriced":
-      return <Body>We cannot offer site visits for this yet. Nothing has been charged.</Body>;
-    case "choosing":
-      return <Body>You have not chosen how many professionals should visit. Nothing has been charged.</Body>;
-    case "chosen":
-      return (
-        <Body>
-          {`You asked for ${size === 1 ? "one professional" : `${size} professionals`} to visit and estimate on site. Nothing has been charged. You pay ${price ?? "for the plan"} once, when the first one confirms a time.`}
-        </Body>
-      );
-    case "pending":
-      return (
-        <Body>
-          We are confirming your payment for these visits. Your bank or UPI app tells us the outcome
-          and that can take a few minutes. Do not pay again — this screen updates itself.
-        </Body>
-      );
-    case "active":
-      return (
-        <Body>
-          {`You paid ${price ?? "for the plan"} for ${size === 1 ? "one visit" : `${size} visits`}. Any slot nobody fills refunds its share of that on its own — you do not have to ask.`}
-        </Body>
-      );
-    case "failed":
-      return (
-        <Body>
-          The payment for these visits did not go through, so you have not been charged and the slot
-          that was being held has gone back.
-        </Body>
-      );
-    case "void":
-      return <Body>This request closed before any professional confirmed a visit. Nothing was charged.</Body>;
-    case "settled":
-      return <Body>Every visit on this plan is settled — paid to the professional who came, or refunded to you.</Body>;
-    default:
-      return <Body>We cannot describe where these visits stand right now.</Body>;
-  }
 }

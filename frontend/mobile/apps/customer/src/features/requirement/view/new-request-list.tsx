@@ -29,7 +29,7 @@ export function NewRequestList() {
       }}
       contentContainerClassName="gap-3"
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#f87000"]} tintColor="#f87000" />
       }
     >
       <View className="flex-row items-center gap-2.5">

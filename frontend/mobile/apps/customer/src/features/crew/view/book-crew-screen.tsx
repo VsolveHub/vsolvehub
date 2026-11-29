@@ -248,10 +248,6 @@ function BookCrewFlow({ service, variant }: { service: RequirementService; varia
   const rate = state === null ? null : toRateDisclosureView(state.preview);
   const unavailable = state === null ? null : toRateUnavailableView(state.preview);
 
-  const handleRefresh = async () => {
-    await Promise.all([addressesQuery.refetch(), requestsQuery.refetch(), previewQuery.refetch()]);
-  };
-
   const formComplete =
     requiredAnswersPresent(questions, answers) &&
     effectiveAddressId !== null &&
@@ -653,25 +649,24 @@ function BookCrewFlow({ service, variant }: { service: RequirementService; varia
         onContinue={() => void handleShowRate()}
         saveError={writeErrorMessage === null ? undefined : <JobFormError message={writeErrorMessage} />}
         stepLabel="Step 3 of 3"
-        selectedWorkEyebrow="YOUR EVENT"
+        selectedWorkEyebrow="Your event"
         selectedWorkLabel={joinPresent([eventTypeLabel, mixLabel]) ?? "Your crew"}
         onChangeWork={() => setBookingStep("crew")}
-        onRefresh={handleRefresh}
         onBack={() => setBookingStep("crew")}
       />
     ) : (
       <JobFormScreen
-        serviceName={service.name.toUpperCase()}
-        title={isFixedTeam ? "Book a cook" : "Book a crew"}
-        heading={isFixedTeam ? "Plan your house function" : "Plan your crew"}
+        serviceName={service.name}
+        title={isFixedTeam ? "Book a cook" : undefined}
+        heading={isFixedTeam ? "Plan your house function" : undefined}
         questions={detailQuestions}
         answers={answers}
         hiddenCodes={hiddenCodes}
         onAnswer={handleAnswer}
         requestedStart={requestedStart === "" ? null : requestedStart}
         onRequestedStart={setRequestedStart}
-        dateLabel={isFixedTeam ? "Event date" : "Start from"}
-        dateHorizonDays={isFixedTeam ? EVENT_DATE_HORIZON_DAYS : 10}
+        dateLabel={isFixedTeam ? "Event date" : undefined}
+        dateHorizonDays={isFixedTeam ? EVENT_DATE_HORIZON_DAYS : undefined}
         reportingTime={isFixedTeam ? reportingTime : undefined}
         onReportingTime={isFixedTeam ? setReportingTime : undefined}
         addressLine={siteLine}
@@ -681,11 +676,9 @@ function BookCrewFlow({ service, variant }: { service: RequirementService; varia
         isSaving={saveRequirement.isPending || createRequirement.isPending}
         onContinue={() => void handleShowRate()}
         saveError={writeErrorMessage === null ? undefined : <JobFormError message={writeErrorMessage} />}
-        stepLabel={workQuestion === null ? "STEP 1 OF 2" : "STEP 2 OF 3"}
-        selectedWorkEyebrow="WORK SELECTED"
-        selectedWorkLabel={workQuestion === null ? null : workLabel}
+        stepLabel={workQuestion === null ? "Step 1 of 2" : "Step 2 of 3"}
+        selectedWorkLabel={workQuestion === null ? null : (workLabel ?? "Selected work")}
         onChangeWork={workQuestion === null ? undefined : () => setBookingStep("work")}
-        onRefresh={handleRefresh}
         aboutPanel={
           workQuestion === null ? (
             <View className="gap-3">

@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/project/view/vendor-transfer-panel.tsx
-import { useServerCountdown } from "@vsolve/query/native";
-import { Badge, Button, ConfirmAction, Text } from "@vsolve/mobile-ui";
+import { isAmendmentNotActionable, isStageDisputed, useServerCountdown } from "@vsolve/query/native";
+import { Badge, Button, ConfirmAction, ErrorState, Text } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -372,12 +372,37 @@ function DecisionRefusal({
 }) {
   if (error === null || error === undefined) return null;
 
+  if (isStageDisputed(error)) {
+    return (
+      <View className="mt-3">
+        <ErrorState
+          title="A problem you raised has to be settled first"
+          message={`A ${stageNoun} on this ${engagementNoun} has an open problem on it. Moving the work to somebody else around that would close your objection by deleting it, so we will not do it. Nothing has changed — we will settle the problem and come back to you.`}
+          severity="warning"
+          inline
+        />
+      </View>
+    );
+  }
+
+  if (isAmendmentNotActionable(error)) {
+    return (
+      <View className="mt-3">
+        <ErrorState
+          title="This replacement is no longer on the table"
+          message={`It has already been answered, or it ran out, or the work left on this ${engagementNoun} changed after it was priced — in which case the prices were for a list of work that no longer exists, and we will not let you accept them. Nothing has changed. We have re-read it.`}
+          severity="warning"
+          actionLabel="Refresh"
+          onAction={onRefresh}
+          inline
+        />
+      </View>
+    );
+  }
+
   return (
     <View className="mt-3">
-      <AccessRefusal
-        error={error}
-        attempting={`answer this replacement proposal for your ${engagementNoun}`}
-      />
+      <AccessRefusal error={error} attempting="answer this replacement" />
     </View>
   );
 }
