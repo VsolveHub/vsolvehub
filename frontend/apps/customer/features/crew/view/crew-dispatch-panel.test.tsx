@@ -122,10 +122,7 @@ function wrapper({ children }: { children: ReactNode }) {
 
 function renderPanel() {
   return render(
-    <CrewDispatchPanel
-      requirementId="req-1"
-      bookCrewFeeHref="/requests/req-1/book-crew"
-    />,
+    <CrewDispatchPanel requirementId="req-1" />,
     { wrapper },
   );
 }
@@ -201,7 +198,7 @@ describe("request-detail crew payment", () => {
     );
   });
 
-  it("shows Pay again after failure and opens Razorpay for the replacement attempt", async () => {
+  it("offers a retry after failure and opens Razorpay for the replacement attempt", async () => {
     const failedState = state({
       booking_fee: fee("FAILED", {
         payment_attempt_id: "attempt-failed",
@@ -228,10 +225,24 @@ describe("request-detail crew payment", () => {
     });
     renderPanel();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Pay again" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Try again — Pay ₹150 & confirm" }),
+    );
 
     await waitFor(() =>
       expect(handoff.complete).toHaveBeenCalledWith("attempt-new", expect.anything()),
     );
+  });
+
+  it("drops the offer and the Pay button once the hold has run out", async () => {
+    const lapsed = state({
+      booking: { ...booking(), hold_expires_at: "2020-01-01T00:00:00.000Z" },
+    });
+    client.GET.mockResolvedValue(ok(lapsed));
+    renderPanel();
+
+    expect(await screen.findByText("Nobody is holding this job any more")).toBeInTheDocument();
+    expect(screen.queryByText("A supervisor accepted")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /& confirm/ })).not.toBeInTheDocument();
   });
 });

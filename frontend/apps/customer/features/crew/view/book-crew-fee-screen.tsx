@@ -6,53 +6,47 @@ import {
   canCheckOutBookingFee,
   isBookingFeeNotChargeable,
   useServerCountdown,
-  type BookingFeePhase,
 } from "@vsolve/query";
-import { Badge, Button, ErrorState, Skeleton, buttonStyles, useIsWideScreen } from "@vsolve/ui";
+import { Skeleton, buttonStyles, useIsWideScreen } from "@vsolve/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
+import { MobileScreen } from "@/features/booking/view/mobile-screen";
 import { completeOrOpenCheckout } from "@/features/payment/standalone-handoff";
+import { engagementHref, engagementListHref } from "@/lib/routes";
 import { confirmedCrewName, toBookingView, toRateTermsView } from "../adapters";
+import { heldOfferMoment } from "../model/held-offer";
 import { useRateCardState, useStartBookingFeeCheckout } from "../queries";
+import { crewLineOf } from "./crew-dispatch-panel";
+import { HeldOfferPanel } from "./held-offer";
+import { OfferHeldScreen } from "./mobile/offer-held-screen";
 import { RateTermsLink } from "./rate-terms-sheet";
 
 /**
  * A3 · 3 — the booking-fee checkout — `M2-FE-428`.
  *
- * The whole screen is one card: who accepted, the fee, the wage line, and one
- * button. It exists only against a real accepted commitment, keeps an
- * addressable recovery screen for the held crew, and **nothing but a verified
- * provider callback confirms it** — there is no confirmation dialog any more,
- * because a screen that is already the confirmation does not need a second one
- * stacked on top of it. Pressing the pay button starts the checkout directly.
+ * An addressable screen for the held offer: the Customer who closed the tab mid-UPI, or opened a
+ * link, holds a requirement id and this answers from that alone. It draws exactly one of three
+ * things, and never the held offer when nobody is holding:
  *
- * ## Why this can be reached before the money exists, and why leaving is safe
- *
- * A lead has accepted and is holding the job. The hold **lapses harmlessly** if
- * the Customer never pays: the lead goes back on the market, the next offer or
- * wave proceeds and nothing was charged. So arriving here and leaving is a safe
- * outcome, and the screen says so rather than pressuring.
+ * - **A held offer** (`offer_held`): the same offer the request page shows — a whole screen on a
+ *   phone, a block on a wide screen — with Pay only while the hold is live
+ *   (`heldOfferMoment`), "continue" while a charge is in flight, and the plain truth once the
+ *   hold has ended.
+ * - **A confirmed crew**: one line and the way into the booking.
+ * - **Anything else** — still searching, nobody free, moved to quotes, cancelled — is the request
+ *   page's to draw, so this hands over to it. It used to stay here and draw "A supervisor
+ *   accepted · Holding it for you" above "No one is holding this job right now", with nothing to
+ *   press: the screen a Customer met when a hold lapsed.
  *
  * ## Never success from the redirect
  *
- * `POST .../booking-fee/checkout/` answers with an `AccessCheckout`, which says
- * an attempt exists and nothing more. The fee reaches `ACTIVE` — and the same
- * callback creates the engagement — only when the provider confirms. So the
- * screen polls the state read and shows a pending state with **nothing to
- * press** until the server answers, because every control that could exist
- * there is a way to pay twice.
- *
- * ## The pay control is gated on `checkout_available`, never on a fee status
- *
- * `BookingFee.Status.OFFER_ACCEPTED` **is** reachable: `hold_booking_fee`
- * (`backend/apps/requirements/booking_fees.py`) opens the fee in that status
- * the moment a lead takes the job, so while a lead holds it the read carries a
- * fee in `awaiting_payment`. The control is still gated on `checkout_available`
- * rather than on that status, because it is the server's own answer to "is a
- * lead holding this right now, and is the fee unsettled".
+ * `POST .../booking-fee/checkout/` answers with an `AccessCheckout`, which says an attempt exists
+ * and nothing more. The fee reaches `ACTIVE` — and the same callback creates the engagement — only
+ * when the provider confirms, so after the checkout closes this re-reads the server and shows what
+ * it says.
  */
 
 export interface BookCrewFeeScreenProps {
@@ -71,34 +65,45 @@ export function BookCrewFeeScreen({ requirementId, requestHref }: BookCrewFeeScr
 
   const state = rateQuery.data ?? null;
   const booking = state?.booking ?? null;
+  const phase = state === null ? null : bookingPhase(state);
+  const holdCountdown = useServerCountdown(booking?.hold_expires_at ?? null);
 
-  async function payBookingFee() {
-    if (booking === null) return;
+  // Nothing is held and nothing confirmed: the request page draws whatever is true now.
+  const belongsOnRequest =
+    state !== null && booking !== null && phase !== "offer_held" && phase !== "confirmed";
+  useEffect(() => {
+    if (belongsOnRequest) router.replace(requestHref);
+  }, [belongsOnRequest, requestHref, router]);
+
+  async function handOff(paymentAttemptId: string) {
     setHandoffError(null);
+    setIsHandingOff(true);
     try {
-      const started = await checkout.mutateAsync({
-        requirementId,
-        bookingId: booking.id,
-        isRetryAfterFailure: bookingFeePhase(state!) === "failed",
-      });
-      setIsHandingOff(true);
-      await completeOrOpenCheckout(String(started.payment_attempt_id), {
-        businessName: "Vsolve Hub",
-      });
-      void rateQuery.refetch();
+      await completeOrOpenCheckout(paymentAttemptId, { businessName: "Vsolve Hub" });
     } catch (error) {
       setHandoffError(error);
     } finally {
       setIsHandingOff(false);
+      void rateQuery.refetch();
     }
   }
 
-  const holdCountdown = useServerCountdown(booking?.hold_expires_at ?? null);
-  const holdAnnouncement = holdCountdown?.announce ?? undefined;
-  const holdRemaining =
-    holdCountdown === null || holdCountdown.isExpired ? null : holdCountdown.display;
+  function payBookingFee() {
+    if (state === null || booking === null) return;
+    checkout.mutate(
+      {
+        requirementId,
+        bookingId: booking.id,
+        isRetryAfterFailure: bookingFeePhase(state) === "failed",
+      },
+      {
+        onSuccess: (started) => void handOff(String(started.payment_attempt_id)),
+        onError: () => void rateQuery.refetch(),
+      },
+    );
+  }
 
-  if (rateQuery.isPending) {
+  if (rateQuery.isPending || belongsOnRequest) {
     return (
       <Wrapper>
         <div aria-busy="true" aria-live="polite">
@@ -125,84 +130,109 @@ export function BookCrewFeeScreen({ requirementId, requestHref }: BookCrewFeeScr
 
   const view = toBookingView(booking);
   const terms = toRateTermsView(view);
-  const feePhase = bookingFeePhase(state);
   const crewName = confirmedCrewName(state);
-  const isHeld = bookingPhase(state) === "offer_held";
+  const feePhase = bookingFeePhase(state);
 
-  const refusal = isBookingFeeNotChargeable(checkout.error ?? handoffError) ? (
-    // `m2_booking_fee_not_chargeable` is not in the frozen `errors.ts` and falls
-    // through to `choose_again` — offered against nothing the Customer can
-    // choose. What actually happened is that the hold lapsed between the render
-    // and the tap, and the only true next step is to wait.
-    <ErrorState
-      title="Nobody is holding this job any more"
-      message="The hold ran out while you were here, so there is nothing to pay for right now. Nothing has been charged. We are still looking for a crew at the same published rate."
-      severity="warning"
-      inline
-    />
-  ) : (
-    <AccessRefusal error={checkout.error ?? handoffError} attempting="pay the booking fee" />
-  );
-
-  const body = (
-    <div className="flex flex-col gap-4">
-      <div className="rounded-card border border-success-line bg-success-surface p-4">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <p className="font-semibold text-text">
-            {crewName ?? "A supervisor accepted"}
-          </p>
-          {isHeld && holdRemaining !== null ? (
-            <Badge tone="success">
-              Holding <span aria-label={holdAnnouncement}>{holdRemaining}</span>
-            </Badge>
-          ) : (
-            <Badge tone="success">Holding it for you</Badge>
-          )}
-        </div>
-
-        <p className="mt-3 text-sm font-semibold text-text">
-          Booking fee <span data-numeric>{view.bookingFeeLabel}</span>
-        </p>
-        <p className="mt-0.5 text-sm leading-6 text-text-secondary">
-          Now, on UPI, to Vsolve. Refunded if nobody turns up.
-        </p>
-        <p className="mt-2 text-sm leading-6 text-text-secondary">
-          Then <span data-numeric>{view.leadDayReceiptLabel}</span> a day to the crew, paid
-          by you each evening.
-        </p>
+  if (phase === "confirmed") {
+    const bookingHref =
+      state.engagement_id === null || state.engagement_id === undefined
+        ? engagementListHref("lead_only")
+        : engagementHref(state.engagement_id);
+    const confirmed = (
+      <div className="flex flex-col items-center gap-1 pt-4 text-center">
+        <span aria-hidden className="text-3xl">
+          ✅
+        </span>
+        <h2 className="mt-1 text-xl font-bold text-text">Your crew is confirmed</h2>
+        <p className="text-sm text-text-secondary">{crewLineOf(view, null)}</p>
       </div>
-
-      <CheckoutAction
-        phase={feePhase}
-        canCheckOut={canCheckOutBookingFee(state)}
-        feeLabel={view.bookingFeeLabel}
-        isPending={checkout.isPending || isHandingOff}
-        onPay={() => void payBookingFee()}
-        requestHref={requestHref}
-      />
-
-      {refusal}
-
-      <RateTermsLink terms={terms} />
-    </div>
-  );
-
-  if (!isWide) {
-    return (
-      <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-6">
-        <button
-          type="button"
-          onClick={() => router.push(requestHref)}
-          className="self-start text-sm font-semibold text-text-link"
+    );
+    if (!isWide) {
+      return (
+        <MobileScreen
+          title="Confirm your crew"
+          onBack={() => router.push(requestHref)}
+          action={
+            <Link
+              href={bookingHref}
+              className={buttonStyles({ block: true, className: "h-[46px] rounded-[11px] text-[15px]" })}
+            >
+              Open this booking
+            </Link>
+          }
         >
-          ← Back
-        </button>
-        {body}
-      </div>
+          {confirmed}
+          <div className="mt-1 flex justify-center">
+            <RateTermsLink terms={terms} />
+          </div>
+        </MobileScreen>
+      );
+    }
+    return (
+      <Wrapper>
+        {confirmed}
+        <div className="mt-4 flex justify-center">
+          <Link href={bookingHref} className={buttonStyles({ variant: "primary" })}>
+            Open this booking
+          </Link>
+        </div>
+      </Wrapper>
     );
   }
 
-  return <Wrapper>{body}</Wrapper>;
+  const moment = heldOfferMoment({
+    feePhase,
+    canCheckOut: canCheckOutBookingFee(state),
+    holdExpired: holdCountdown !== null && holdCountdown.isExpired,
+  });
+  const feeAttemptId = state.booking_fee?.payment_attempt_id ?? null;
+  const isPaymentPending = checkout.isPending || isHandingOff;
+  const refusalError = checkout.error ?? handoffError;
+  // A refused checkout almost always means the hold moved on; the re-read already says so.
+  const refusal = isBookingFeeNotChargeable(refusalError) ? null : (
+    <AccessRefusal error={refusalError} attempting="pay the booking fee" />
+  );
+  const resume = () => {
+    if (feeAttemptId !== null) void handOff(String(feeAttemptId));
+  };
+
+  if (!isWide) {
+    return (
+      <OfferHeldScreen
+        title="Confirm your crew"
+        booking={view}
+        crewName={crewName}
+        crewLine={crewLineOf(view, null)}
+        terms={terms}
+        moment={moment}
+        canResumePendingFee={feeAttemptId !== null}
+        isPaymentPending={isPaymentPending}
+        onPay={payBookingFee}
+        onResumePending={resume}
+        onBack={() => router.push(requestHref)}
+        notice={refusal}
+      />
+    );
+  }
+
+  return (
+    <Wrapper>
+      <div className="flex flex-col gap-4">
+        <HeldOfferPanel
+          booking={view}
+          crewName={crewName}
+          moment={moment}
+          canResumePendingFee={feeAttemptId !== null}
+          isPaymentPending={isPaymentPending}
+          onPay={payBookingFee}
+          onResumePending={resume}
+        />
+        {refusal}
+        <RateTermsLink terms={terms} />
+        <BackLink href={requestHref} />
+      </div>
+    </Wrapper>
+  );
 }
 
 function Wrapper({ children }: { children: React.ReactNode }) {
@@ -219,86 +249,3 @@ function BackLink({ href }: { href: string }) {
   );
 }
 
-/**
- * The one control on this screen, and the four states in which there is none.
- *
- * The **settled** states are read off the fee, which is the record that knows
- * them. The **payable** state is read off `checkout_available`, which is the
- * only field that knows it — see the header on why a fee status cannot answer
- * "may I pay now".
- */
-function CheckoutAction({
-  phase,
-  canCheckOut,
-  feeLabel,
-  isPending,
-  onPay,
-  requestHref,
-}: {
-  phase: BookingFeePhase;
-  canCheckOut: boolean;
-  feeLabel: string;
-  isPending: boolean;
-  onPay: () => void;
-  requestHref: string;
-}) {
-  // 1. A charge is in flight. Nothing to press — every control that could exist
-  //    on a pending charge is a way to pay twice.
-  if (phase === "pending") {
-    return (
-      <p className="text-sm leading-6 text-text" role="status">
-        Confirming your payment… don&rsquo;t pay again.
-      </p>
-    );
-  }
-
-  // 2. Verified. Only the provider callback reaches this, and the same callback
-  //    created the booking.
-  if (phase === "active" || phase === "earned") {
-    return (
-      <div>
-        <p className="text-sm font-medium text-text">Your crew is confirmed</p>
-        <div className="mt-3">
-          <Link href={requestHref} className={buttonStyles({ variant: "primary" })}>
-            Open this booking
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  // 3. The money already went one way or the other. The request page states which.
-  if (phase === "forfeited" || phase === "refunded") {
-    return (
-      <p className="text-sm leading-6 text-text-secondary">
-        This booking is already settled — the request itself says what happened
-        to the fee.
-      </p>
-    );
-  }
-
-  // 4. Nothing is held. True whether the Customer arrived early, late, or on a
-  //    request that never used the instant path.
-  if (!canCheckOut) {
-    return (
-      <p className="text-sm leading-6 text-text-secondary">
-        No one is holding this job right now, so there is nothing to pay for.
-        ₹0 charged.
-      </p>
-    );
-  }
-
-  // 5. Payable. A previous attempt may have failed, and only then does pressing
-  //    again start a genuinely new charge.
-  const hasFailed = phase === "failed";
-  return (
-    <div>
-      <Button block onClick={onPay} loading={isPending} loadingLabel="Starting your payment">
-        {hasFailed ? `Try again — Pay ${feeLabel} & confirm` : `Pay ${feeLabel} & confirm`}
-      </Button>
-      <p className="mt-2 text-center text-xs leading-5 text-text-secondary">
-        Not now — hold lapses, ₹0 charged
-      </p>
-    </div>
-  );
-}

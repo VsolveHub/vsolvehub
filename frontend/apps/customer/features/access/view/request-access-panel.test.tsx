@@ -123,7 +123,6 @@ function renderPanel() {
       requirementId="req-1"
       archetype="A5_CUSTOM_PROJECT"
       quotesHref="/requests/req-1/quotes"
-      bookCrewFeeHref="/requests/req-1/book-crew"
       slot="rail"
     />,
     { wrapper },
@@ -289,7 +288,6 @@ function renderTracker(slot: "main" | "rail") {
       requirementId="req-1"
       archetype="A5_CUSTOM_PROJECT"
       quotesHref="/requests/req-1/quotes"
-      bookCrewFeeHref="/requests/req-1/book-crew"
       slot={slot}
     />,
     { wrapper },

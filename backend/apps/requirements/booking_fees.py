@@ -104,6 +104,11 @@ def booking_fee_checkout_availability(requirement: CustomerRequirement) -> bool:
     booking = RateCardBooking.objects.filter(requirement=requirement).first()
     if booking is None or booking.status != RateCardBooking.Status.OFFER_HELD:
         return False
+    # The command refuses an expired hold before the sweep returns the booking to the market, and
+    # the sweep runs once a minute. Without this the read said "pay now" for up to that minute
+    # and the Pay button was refused with "The crew's hold on this job has expired".
+    if booking.hold_expires_at is not None and booking.hold_expires_at <= timezone.now():
+        return False
     fee = live_booking_fee(requirement)
     return fee is None or fee.status in (
         BookingFee.Status.OFFER_ACCEPTED,

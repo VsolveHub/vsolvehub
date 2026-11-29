@@ -1,7 +1,7 @@
 "use client";
 
-import { isFreelyEditable } from "@vsolve/query";
-import { buttonStyles, formatMoney } from "@vsolve/ui";
+import { bookingPhase, isFreelyEditable } from "@vsolve/query";
+import { buttonStyles, formatMoney, useIsWideScreen } from "@vsolve/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -9,10 +9,11 @@ import { useEffect } from "react";
 import { useQuoteTeasers } from "@/features/access/queries";
 import { RequestAccessPanel } from "@/features/access/view/request-access-panel";
 import { useAddresses } from "@/features/addresses/queries";
+import { useRateCardState } from "@/features/crew/queries";
+import { isFullScreenCrewPhase } from "@/features/crew/view/crew-dispatch-panel";
 import { useEngagements } from "@/features/engagement/queries";
 import { toEngagementLists } from "@/features/engagement/adapters";
 import {
-  bookCrewFeeHref,
   engagementHref,
   engagementReceiptHref,
   requestQuotesHref,
@@ -171,6 +172,18 @@ export function RequestDetailScreen({ requirementId }: RequestDetailScreenProps)
     startsOn: formatStartDay(draft?.service_by ?? null),
   };
   const budget = budgetLabel(draft?.budget_min_paise ?? null, draft?.budget_max_paise ?? null);
+
+  /**
+   * On a phone the crew's three moments — waiting, crew found, nobody free — are whole screens,
+   * and the request hands the screen over to them rather than drawing its breadcrumb, title and
+   * history around a screen that is meant to be the only thing showing. The crew panel reads the
+   * same rate-card state (one cache entry, one request), so this costs no extra fetch.
+   */
+  const isWide = useIsWideScreen();
+  const isCrewRequest =
+    draft !== null && draft.status !== "DRAFT" && toArchetype(draft) === "A3_TIME_BLOCK";
+  const rateQuery = useRateCardState(requirementId, isCrewRequest);
+  const crewPhase = rateQuery.data === undefined ? null : bookingPhase(rateQuery.data);
   const submittedAt =
     timelineEvents.find((event) => event.type === "REQUIREMENT_SUBMITTED")?.at ?? null;
   const sentDay = formatSentDay(submittedAt);
@@ -256,6 +269,20 @@ export function RequestDetailScreen({ requirementId }: RequestDetailScreenProps)
           (row): row is { label: string; value: string; href?: string } => row !== null,
         );
 
+  if (!isWide && isCrewRequest && draft !== null && isFullScreenCrewPhase(crewPhase)) {
+    return (
+      <RequestAccessPanel
+        slot="main"
+        requirementId={requirementId}
+        archetype={toArchetype(draft)}
+        quotesHref={requestQuotesHref(requirementId)}
+        supportAction={supportAction}
+        requestFacts={requestFacts}
+        serviceName={draft.service_name}
+      />
+    );
+  }
+
   return (
       <RequestDetail
         visualLifecycle={
@@ -270,7 +297,6 @@ export function RequestDetailScreen({ requirementId }: RequestDetailScreenProps)
             requirementId={requirementId}
             archetype={toArchetype(draft)}
             quotesHref={requestQuotesHref(requirementId)}
-            bookCrewFeeHref={bookCrewFeeHref(requirementId)}
             supportAction={supportAction}
             requestFacts={requestFacts}
             serviceName={draft.service_name}
@@ -332,7 +358,6 @@ export function RequestDetailScreen({ requirementId }: RequestDetailScreenProps)
           requirementId={requirementId}
           archetype={toArchetype(draft)}
           quotesHref={requestQuotesHref(requirementId)}
-          bookCrewFeeHref={bookCrewFeeHref(requirementId)}
           supportAction={supportAction}
           requestFacts={requestFacts}
           serviceName={draft.service_name}

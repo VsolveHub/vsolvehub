@@ -39,7 +39,6 @@ import { useQuoteTeasers } from "@/features/access/queries";
 import { useRequirement, useRequirementTimeline } from "@/features/requirement/queries";
 import { REQUEST_STATE_COPY } from "@/features/requirement/view/request-state";
 import {
-  bookCrewFeeHref,
   engagementHref,
   receiptHref,
   requestQuotesHref,
@@ -151,7 +150,6 @@ export function RequestDetail({ requirementId }: { requirementId: string }) {
       <CrewDispatchPanel
         presentation="screen"
         requirementId={requirementId}
-        bookCrewFeeHref={bookCrewFeeHref(requirementId)}
         supportAction={support}
         requestFacts={requestFacts}
         serviceName={draft.service_name}
