@@ -78,11 +78,17 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   // Rides only: how far ahead this pickup can be booked. Pick up & Drop is always now.
   const availability = useAvailability(parcel ? null : pickup);
   const limits = !parcel && availability.data?.vehicle_types.length ? availability.data.book_ahead : null;
-  // Ride · Rental (Taxi brief D1, D19). Outstation joins when its screen exists.
-  const offered = rideTabs(availability.data, kind).filter((tab) => tab !== "OUTSTATION");
-  const tabs = offered.length > 1 ? offered : [];
+  // Ride · Rental · Outstation, each only where it runs (Taxi brief D1, D19).
+  const tabs = rideTabs(availability.data, kind);
   const [tab, setTab] = useState<RideTab>("RIDE");
   const rental = tab === "RENTAL" && tabs.includes("RENTAL");
+  const outstation = tab === "OUTSTATION" && tabs.includes("OUTSTATION");
+  const [roundTrip, setRoundTrip] = useState(false);
+  const [returnAt, setReturnAt] = useState<Date | null>(null);
+  const [returnOpen, setReturnOpen] = useState(false);
+  // A return must come after leaving (D14): a leave time moved past it clears it.
+  const leaveAt = pickupAt ?? new Date();
+  const returnTime = outstation && roundTrip && returnAt && returnAt > leaveAt ? returnAt : null;
   const packages = rentalPackages(availability.data);
   const [hours, setHours] = useState<number | null>(null);
   const chosenHours = hours ?? defaultPackage(packages);
@@ -190,6 +196,8 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
         dropLng: String(drop.longitude),
         dropLabel: drop.label,
         ...later,
+        ...(outstation ? { outstation: "1" } : {}),
+        ...(outstation && roundTrip && returnTime ? { roundTrip: "1", returnAt: returnTime.toISOString() } : {}),
       },
     });
   }
@@ -280,7 +288,9 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => router.back()}>
           <ArrowLeft size={24} color={NAVY} />
         </Pressable>
-        <Text className="flex-1 text-xl font-extrabold text-text">{rental ? "Rental" : question}</Text>
+        <Text className="flex-1 text-xl font-extrabold text-text">
+          {rental ? "Rental" : outstation ? "Outstation" : question}
+        </Text>
         <Pressable accessibilityRole="link" hitSlop={10} onPress={() => router.push("/rides/history" as never)}>
           <Text className="text-sm font-semibold text-text-link">Your rides</Text>
         </Pressable>
@@ -324,7 +334,9 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
           className="mx-4 mb-2 min-h-11 flex-row items-center gap-2 self-start rounded-full border border-line bg-surface px-4 active:bg-surface-hover"
         >
           <Clock size={16} color={NAVY} />
-          <Text className="text-sm font-semibold text-text">{pickupAt ? whenLabel(pickupAt) : "Now"}</Text>
+          <Text className="text-sm font-semibold text-text">
+            {`${outstation ? "Leave · " : ""}${pickupAt ? whenLabel(pickupAt) : "Now"}`}
+          </Text>
           <ChevronDown size={16} color={MUTED} />
         </Pressable>
       ) : null}
@@ -352,6 +364,43 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
           {rental ? null : renderField("drop", drop, question)}
         </View>
       </View>
+
+      {outstation ? (
+        <View className="mx-4 mt-3 gap-2">
+          <View className="flex-row gap-2">
+            {[false, true].map((round) => (
+              <Pressable
+                key={String(round)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: roundTrip === round }}
+                onPress={() => setRoundTrip(round)}
+                className={`min-h-11 flex-1 items-center justify-center rounded-full border ${
+                  roundTrip === round ? "border-selected bg-action-surface" : "border-line bg-surface"
+                }`}
+              >
+                <Text className="text-sm font-semibold text-text">{round ? "Round trip" : "One way"}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {roundTrip && limits ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Choose return"
+              onPress={() => {
+                Keyboard.dismiss();
+                setReturnOpen(true);
+              }}
+              className="min-h-11 flex-row items-center gap-2 rounded-control border border-line bg-surface px-3 active:bg-surface-hover"
+            >
+              <Clock size={16} color={NAVY} />
+              <Text className="flex-1 text-sm font-semibold text-text">
+                {`Return · ${returnTime ? whenLabel(returnTime) : "Choose a time"}`}
+              </Text>
+              <ChevronDown size={16} color={MUTED} />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
 
       {rental ? (
         <View className="mx-4 mt-3 flex-row gap-2">
@@ -455,7 +504,7 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
         </Pressable>
       </ScrollView>
 
-      {pickup && (rental ? chosenHours !== null : drop) ? (
+      {pickup && (rental ? chosenHours !== null : drop && (!outstation || !roundTrip || returnTime)) ? (
         <View style={{ paddingBottom: insets.bottom + 12 }} className="border-t border-line bg-surface px-4 pt-3">
           <Pressable
             accessibilityRole="button"
@@ -475,6 +524,19 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
           limits={limits}
           value={pickupAt}
           onChange={setPickupAt}
+        />
+      ) : null}
+      {limits && outstation ? (
+        <LaterSheet
+          open={returnOpen}
+          onOpenChange={setReturnOpen}
+          title="Return"
+          // A return may be any step after leaving, up to the furthest day ahead.
+          limits={{ ...limits, min_minutes: limits.step_minutes }}
+          from={pickupAt ?? undefined}
+          allowNow={false}
+          value={returnTime}
+          onChange={setReturnAt}
         />
       ) : null}
     </KeyboardAvoidingView>

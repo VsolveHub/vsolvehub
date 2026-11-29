@@ -7,6 +7,7 @@ const mockRefetch = jest.fn();
 let mockQuotes: Record<string, unknown>;
 let mockPickupAt: string | undefined;
 let mockRentalHours: string | undefined;
+let mockOutstation: Record<string, string> = {};
 const mockAskedFor = jest.fn();
 
 jest.mock("expo-router", () => ({
@@ -21,6 +22,7 @@ jest.mock("expo-router", () => ({
     dropLabel: "Boat jetty",
     pickupAt: mockPickupAt,
     rentalHours: mockRentalHours,
+    ...mockOutstation,
   }),
 }));
 jest.mock("react-native-maps", () => {
@@ -92,6 +94,7 @@ beforeEach(() => {
   mockAskedFor.mockClear();
   mockPickupAt = undefined;
   mockRentalHours = undefined;
+  mockOutstation = {};
   mockQuotes = quotes("");
 });
 
@@ -245,5 +248,45 @@ describe("a rental", () => {
     expect(view.getByText("After 4 h / 40 km: ₹12/km, ₹2/min")).toBeTruthy();
     expect(view.getByText("Stop as many times as you like.")).toBeTruthy();
     expect(view.queryByText("Tolls, parking and airport entry are paid by you.")).toBeNull();
+  });
+});
+
+describe("an outstation trip", () => {
+  it("asks for round-trip prices and shows the fixed-price notes", async () => {
+    const returnAt = new Date(2026, 10, 30, 20, 0).toISOString();
+    mockOutstation = { outstation: "1", roundTrip: "1", returnAt };
+    const base = quotes("");
+    mockQuotes = {
+      ...base,
+      data: { quotes: [{ ...base.data.quotes[0], vehicle_type: "CAB", billed_km: 500, days: 2, round_trip: true }] },
+    };
+
+    const view = await render(<ChooseRideScreen />);
+
+    const [, , kind, options] = mockAskedFor.mock.calls[0] ?? [];
+    expect(kind).toBe("OUTSTATION");
+    expect(options).toEqual({ roundTrip: true, returnAt });
+    expect(view.getByText("500 km · 2 days")).toBeTruthy();
+    expect(
+      view.getByText("Fixed price. Driver allowance included. Tolls, parking and permit paid by you on the way."),
+    ).toBeTruthy();
+    expect(view.getByText("At least 250 km a day.")).toBeTruthy();
+    expect(view.queryByText("Tolls, parking and airport entry are paid by you.")).toBeNull();
+  });
+
+  it("sends a short trip back to Ride", async () => {
+    mockOutstation = { outstation: "1" };
+    mockQuotes = {
+      isPending: false,
+      isError: true,
+      isFetching: false,
+      refetch: mockRefetch,
+      errorUpdatedAt: 3,
+      error: { api: true, status: 422, code: "outstation_too_short", details: null },
+    };
+
+    const view = await render(<ChooseRideScreen />);
+
+    expect(view.getByText("For trips under 40 km, use Ride.")).toBeTruthy();
   });
 });

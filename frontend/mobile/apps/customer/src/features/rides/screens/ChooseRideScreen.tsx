@@ -15,6 +15,7 @@ import { whenLabel } from "../later";
 import { limitsText } from "../parcel/model";
 import { decodePolyline } from "../polyline";
 import { bookRide, findOpenRide, useFareQuotes, type QuoteTrip, type RideKind } from "../queries";
+import { outstationRowText } from "../outstation";
 import { rentalExtraText } from "../rental";
 import { pickupTripFrom, tripFrom, type TripParams } from "../trip-params";
 import { VEHICLES, type VehicleType } from "../vehicles";
@@ -52,6 +53,10 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   // A rental: a package in hours from a pickup, with no drop (Taxi brief §5.4).
   const rentalHours = !parcel && params.rentalHours ? Number(params.rentalHours) : undefined;
   const rental = rentalHours !== undefined;
+  // Outstation: a fixed price to another city, one way or round trip (§5.5).
+  const outstation = !parcel && !rental && params.outstation === "1";
+  const roundTrip = outstation && params.roundTrip === "1";
+  const returnAt = roundTrip ? params.returnAt : undefined;
   // The router hands back a new params object on render. Key the trip on its values, so nothing
   // below re-runs (refit the map, ask for prices) unless the trip really changed.
   const trip = useMemo<QuoteTrip | null>(
@@ -66,9 +71,10 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   const [booked, setBooked] = useState(false);
 
   const pickupAt = parcel ? undefined : params.pickupAt;
-  const quotes = useFareQuotes(trip, signedIn && !booked, rental ? "RENTAL" : kind, {
+  const quotes = useFareQuotes(trip, signedIn && !booked, rental ? "RENTAL" : outstation ? "OUTSTATION" : kind, {
     pickupAt,
     rentalHours: rentalHours as 2 | 4 | 8 | undefined,
+    ...(outstation ? { roundTrip, returnAt } : {}),
   });
   const list = quotes.data?.quotes ?? [];
   // Remember the vehicle, not the quote: a fresh answer has new quote ids for the same vehicles.
@@ -138,7 +144,13 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
       style={{ paddingBottom: Math.max(insets.bottom, 16) }}
       className="flex-1 gap-2 bg-canvas px-4 pt-2"
     >
-      {pickupAt ? (
+      {outstation ? (
+        <Text className="text-sm font-semibold text-text">
+          {`Leave · ${pickupAt ? whenLabel(new Date(pickupAt)) : "Now"}${
+            returnAt ? ` · Return · ${whenLabel(new Date(returnAt))}` : ""
+          }`}
+        </Text>
+      ) : pickupAt ? (
         <Text className="text-sm font-semibold text-text">{`Later · ${whenLabel(new Date(pickupAt))}`}</Text>
       ) : null}
       <View className="min-h-40 flex-1 overflow-hidden rounded-2xl border border-line">
@@ -211,7 +223,9 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
                     <Text className="text-xs text-slate-500">
                       {rental
                         ? `${quote.rental_hours} h · ${quote.included_km} km`
-                        : `${minutes(quote.duration_s)} · ${km(quote.distance_m)}`}
+                        : outstation
+                          ? (outstationRowText(quote) ?? "")
+                          : `${minutes(quote.duration_s)} · ${km(quote.distance_m)}`}
                     </Text>
                   </View>
                   <Text className="text-base font-bold text-slate-900">{formatMoney(quote.fare_paise)}</Text>
@@ -225,7 +239,15 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
               <Text className="text-center text-xs text-slate-500">Stop as many times as you like.</Text>
             </View>
           ) : null}
-          {!parcel && !rental ? (
+          {outstation ? (
+            <View className="mt-1 items-center">
+              <Text className="text-center text-xs text-slate-500">
+                Fixed price. Driver allowance included. Tolls, parking and permit paid by you on the way.
+              </Text>
+              {roundTrip ? <Text className="text-center text-xs text-slate-500">At least 250 km a day.</Text> : null}
+            </View>
+          ) : null}
+          {!parcel && !rental && !outstation ? (
             <Text className="mt-1 text-center text-xs text-slate-500">
               Tolls, parking and airport entry are paid by you.
             </Text>
@@ -311,6 +333,20 @@ export function QuoteError({
     return (
       <Message text={`${product} isn't available here yet.`}>
         <Button onPress={onChangePickup}>Change pickup</Button>
+      </Message>
+    );
+  }
+  if (code === "outstation_too_short") {
+    return (
+      <Message text="For trips under 40 km, use Ride.">
+        <Button onPress={onChangePickup}>Change drop</Button>
+      </Message>
+    );
+  }
+  if (code === "invalid_return_time") {
+    return (
+      <Message text="Choose a return time after pickup, within 7 days.">
+        <Button onPress={onChangePickup}>Change return</Button>
       </Message>
     );
   }

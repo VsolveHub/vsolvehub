@@ -9,6 +9,10 @@ export type TripParams = Record<
   pickupAt?: string;
   /** A rental: the package in hours; absent for any other trip. */
   rentalHours?: string;
+  /** "1" for an outstation trip; then "1" in `roundTrip` with its `returnAt` (ISO). */
+  outstation?: string;
+  roundTrip?: string;
+  returnAt?: string;
 };
 
 function point(lat?: string, lng?: string, address?: string): TripPoint | null {

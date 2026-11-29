@@ -12,6 +12,11 @@ interface Props {
   /** The chosen pickup time, or null for now. */
   value: Date | null;
   onChange: (value: Date | null) => void;
+  /** False for a return time: it is always later. */
+  allowNow?: boolean;
+  /** Count the times from this moment (the leave time) instead of now. */
+  from?: Date;
+  title?: string;
 }
 
 function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
@@ -29,9 +34,10 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
   );
 }
 
-function WhenForm({ onOpenChange, limits, value, onChange }: Omit<Props, "open">) {
-  const [now] = useState(() => new Date());
-  const [later, setLater] = useState(value !== null);
+function WhenForm({ onOpenChange, limits, value, onChange, allowNow = true, from }: Omit<Props, "open" | "title">) {
+  const [today] = useState(() => new Date());
+  const now = from ?? today;
+  const [later, setLater] = useState(!allowNow || value !== null);
   const [chosen, setChosen] = useState<Date | null>(value);
 
   const days = bookableDays(now, limits);
@@ -46,10 +52,12 @@ function WhenForm({ onOpenChange, limits, value, onChange }: Omit<Props, "open">
 
   return (
     <View className="gap-3">
-      <View className="flex-row gap-2">
-        <Chip label="Now" selected={!later} onPress={() => setLater(false)} />
-        <Chip label="Later" selected={later} onPress={() => setLater(true)} />
-      </View>
+      {allowNow ? (
+        <View className="flex-row gap-2">
+          <Chip label="Now" selected={!later} onPress={() => setLater(false)} />
+          <Chip label="Later" selected={later} onPress={() => setLater(true)} />
+        </View>
+      ) : null}
 
       {later ? (
         <>
@@ -57,7 +65,7 @@ function WhenForm({ onOpenChange, limits, value, onChange }: Omit<Props, "open">
             {days.map((d) => (
               <Chip
                 key={d.toDateString()}
-                label={dayLabel(d, now)}
+                label={dayLabel(d, today)}
                 selected={d.toDateString() === day?.toDateString()}
                 onPress={() => setChosen(bookableTimes(d, now, limits)[0] ?? null)}
               />
@@ -81,9 +89,11 @@ function WhenForm({ onOpenChange, limits, value, onChange }: Omit<Props, "open">
               );
             })}
           </ScrollView>
-          <Text className="text-sm text-text-muted">
-            We assign your captain 1 hour before. Free to cancel until then.
-          </Text>
+          {allowNow ? (
+            <Text className="text-sm text-text-muted">
+              We assign your captain 1 hour before. Free to cancel until then.
+            </Text>
+          ) : null}
         </>
       ) : null}
 
@@ -94,9 +104,9 @@ function WhenForm({ onOpenChange, limits, value, onChange }: Omit<Props, "open">
   );
 }
 
-export function LaterSheet({ open, ...form }: Props) {
+export function LaterSheet({ open, title = "When?", ...form }: Props) {
   return (
-    <Sheet open={open} onOpenChange={form.onOpenChange} title="When?">
+    <Sheet open={open} onOpenChange={form.onOpenChange} title={title}>
       {/* Mounted only while open, so it starts from the current choice and the current time. */}
       {open ? <WhenForm {...form} /> : null}
     </Sheet>
