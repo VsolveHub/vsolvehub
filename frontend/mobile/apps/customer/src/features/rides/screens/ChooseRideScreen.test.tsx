@@ -6,6 +6,7 @@ const mockFit = jest.fn();
 const mockRefetch = jest.fn();
 let mockQuotes: Record<string, unknown>;
 let mockPickupAt: string | undefined;
+let mockRentalHours: string | undefined;
 const mockAskedFor = jest.fn();
 
 jest.mock("expo-router", () => ({
@@ -19,6 +20,7 @@ jest.mock("expo-router", () => ({
     dropLng: "76.340000",
     dropLabel: "Boat jetty",
     pickupAt: mockPickupAt,
+    rentalHours: mockRentalHours,
   }),
 }));
 jest.mock("react-native-maps", () => {
@@ -89,6 +91,7 @@ beforeEach(() => {
   mockRefetch.mockClear();
   mockAskedFor.mockClear();
   mockPickupAt = undefined;
+  mockRentalHours = undefined;
   mockQuotes = quotes("");
 });
 
@@ -205,7 +208,7 @@ describe("booking for later", () => {
     const view = await render(<ChooseRideScreen />);
 
     expect(view.getByText("Later · Sun 29 · 5:45 AM")).toBeTruthy();
-    expect(mockAskedFor.mock.calls[0]?.[3]).toBe(mockPickupAt);
+    expect(mockAskedFor.mock.calls[0]?.[3]?.pickupAt).toBe(mockPickupAt);
   });
 
   it("says nothing about later for a ride now, and always says who pays tolls", async () => {
@@ -213,6 +216,34 @@ describe("booking for later", () => {
 
     expect(view.queryByText(/^Later/)).toBeNull();
     expect(view.getByText("Tolls, parking and airport entry are paid by you.")).toBeTruthy();
-    expect(mockAskedFor.mock.calls[0]?.[3]).toBeUndefined();
+    expect(mockAskedFor.mock.calls[0]?.[3]?.pickupAt).toBeUndefined();
+  });
+});
+
+describe("a rental", () => {
+  it("asks for the package's prices from the pickup and says what going over costs", async () => {
+    mockRentalHours = "4";
+    const base = quotes("");
+    const rentalQuote = (type: string, fare: number) => ({
+      ...base.data.quotes[0],
+      id: `r-${type}`,
+      vehicle_type: type,
+      fare_paise: fare,
+      rental_hours: 4,
+      included_km: 40,
+      extra_km_paise: 1200,
+      extra_minute_paise: 200,
+    });
+    mockQuotes = { ...base, data: { quotes: [rentalQuote("CAB", 84900), rentalQuote("SUV", 109900)] } };
+
+    const view = await render(<ChooseRideScreen />);
+
+    const [trip, , kind, options] = mockAskedFor.mock.calls[0] ?? [];
+    expect(kind).toBe("RENTAL");
+    expect(options).toEqual({ pickupAt: undefined, rentalHours: 4 });
+    expect((trip as { drop?: unknown }).drop).toBeUndefined();
+    expect(view.getByText("After 4 h / 40 km: ₹12/km, ₹2/min")).toBeTruthy();
+    expect(view.getByText("Stop as many times as you like.")).toBeTruthy();
+    expect(view.queryByText("Tolls, parking and airport entry are paid by you.")).toBeNull();
   });
 });

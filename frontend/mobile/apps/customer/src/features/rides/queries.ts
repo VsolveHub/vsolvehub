@@ -9,12 +9,25 @@ import {
 import { getApiClient } from "@vsolve/mobile-core";
 
 export type FareQuote = Schemas["FareQuote"];
-export type RideKind = "RIDE" | "PARCEL";
+export type RideKind = "RIDE" | "PARCEL" | "RENTAL" | "OUTSTATION";
 export type TripPoint = Schemas["TripPointRequest"];
 
 export interface Trip {
   pickup: TripPoint;
   drop: TripPoint;
+}
+
+/** What a price is asked for: a rental has a pickup and no drop (Taxi brief D10). */
+export interface QuoteTrip {
+  pickup: TripPoint;
+  drop?: TripPoint;
+}
+
+export interface QuoteOptions {
+  /** Book for later: the pickup time (ISO); absent for now. */
+  pickupAt?: string;
+  /** Rentals only: the package, 2, 4 or 8 hours. */
+  rentalHours?: Schemas["FareQuoteRequestRequest"]["rental_hours"];
 }
 
 /**
@@ -27,25 +40,28 @@ export interface Trip {
 const QUOTES_KEPT_MS = 4 * 60 * 1000;
 
 export function useFareQuotes(
-  trip: Trip | null,
+  trip: QuoteTrip | null,
   enabled: boolean,
   kind: RideKind = "RIDE",
-  /** Book for later: the pickup time (ISO), or undefined for now. */
-  pickupAt?: string,
+  { pickupAt, rentalHours }: QuoteOptions = {},
 ) {
-  const later = pickupAt ? { pickup_at: pickupAt } : {};
+  const extra = {
+    ...(pickupAt ? { pickup_at: pickupAt } : {}),
+    ...(rentalHours ? { rental_hours: rentalHours } : {}),
+  };
   return useQuery({
     // A parcel's prices are kept apart from a ride's for the same trip: different cards. A later
-    // pickup time is its own price too.
+    // pickup time, and a rental package, are their own prices too.
     queryKey: [
       "rides",
       "quotes",
       ...(kind === "RIDE" ? [] : [kind]),
       trip,
       ...(pickupAt ? [pickupAt] : []),
+      ...(rentalHours ? [rentalHours] : []),
     ],
     queryFn: () =>
-      request(() => getApiClient().POST("/api/v1/rides/quotes/", { body: { ...trip!, kind, ...later } })),
+      request(() => getApiClient().POST("/api/v1/rides/quotes/", { body: { ...trip!, kind, ...extra } })),
     enabled: enabled && trip !== null,
     staleTime: Infinity,
     gcTime: QUOTES_KEPT_MS,

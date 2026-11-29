@@ -3,8 +3,9 @@ import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import { WhereToScreen } from "./WhereToScreen";
 
 let mockAvailability: Record<string, unknown> | undefined;
+const mockPush = jest.fn();
 
-jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: mockPush }) }));
 jest.mock("expo-location", () => ({
   Accuracy: { Balanced: 3 },
   requestForegroundPermissionsAsync: async () => ({ status: "granted" }),
@@ -23,9 +24,11 @@ jest.mock("../LaterSheet", () => ({ LaterSheet: () => null }));
 jest.mock("../queries", () => ({ useAvailability: () => ({ data: mockAvailability }) }));
 
 const BOOK_AHEAD = { min_minutes: 60, max_days: 7, step_minutes: 15 };
+const pack = (hours: number) => ({ hours, km: hours * 10, price_paise: hours * 20000 });
 
 beforeEach(() => {
-  mockAvailability = { vehicle_types: ["CAB"], book_ahead: BOOK_AHEAD };
+  mockPush.mockClear();
+  mockAvailability = { vehicle_types: ["CAB"], rental: [], outstation: [], book_ahead: BOOK_AHEAD };
 });
 
 describe("the Now / Later pill", () => {
@@ -44,10 +47,53 @@ describe("the Now / Later pill", () => {
   });
 
   it("is not shown where no ride runs", async () => {
-    mockAvailability = { vehicle_types: [], book_ahead: BOOK_AHEAD };
+    mockAvailability = { vehicle_types: [], rental: [], outstation: [], book_ahead: BOOK_AHEAD };
 
     const view = await render(<WhereToScreen />);
 
     expect(view.queryByLabelText("Choose when")).toBeNull();
+  });
+});
+
+describe("the Rental tab", () => {
+  beforeEach(() => {
+    mockAvailability = {
+      vehicle_types: ["CAB"],
+      rental: [{ vehicle_type: "CAB", packages: [pack(2), pack(4), pack(8)] }],
+      outstation: [],
+      book_ahead: BOOK_AHEAD,
+    };
+  });
+
+  it("is not there where no rental runs", async () => {
+    mockAvailability = { vehicle_types: ["CAB"], rental: [], outstation: [], book_ahead: BOOK_AHEAD };
+
+    const view = await render(<WhereToScreen />);
+
+    expect(view.queryByText("Rental")).toBeNull();
+  });
+
+  it("asks for a package instead of a destination, starting on 4 h", async () => {
+    const view = await render(<WhereToScreen />);
+
+    await fireEvent.press(view.getByText("Rental"));
+
+    expect(view.queryByLabelText("Where to?")).toBeNull();
+    expect(view.getByLabelText("2 hours, 20 km")).toBeTruthy();
+    expect(view.getByLabelText("4 hours, 40 km").props.accessibilityState).toEqual({ checked: true });
+  });
+
+  it("goes on with the pickup and the chosen package only", async () => {
+    const view = await render(<WhereToScreen />);
+    await fireEvent.press(view.getByText("Rental"));
+    await fireEvent.press(view.getByLabelText("8 hours, 80 km"));
+
+    await waitFor(() => expect(view.getByLabelText("Continue")).toBeTruthy());
+    await fireEvent.press(view.getByLabelText("Continue"));
+
+    const [target] = mockPush.mock.calls[0] ?? [];
+    expect(target.pathname).toBe("/rides/choose-ride");
+    expect(target.params.rentalHours).toBe("8");
+    expect(target.params.dropLat).toBeUndefined();
   });
 });

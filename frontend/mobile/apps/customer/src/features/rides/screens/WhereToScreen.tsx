@@ -21,6 +21,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LaterSheet } from "../LaterSheet";
 import { whenLabel } from "../later";
+import { defaultPackage, rentalPackages } from "../rental";
+import { rideTabs, type RideTab } from "../ride-tabs";
 import { useAvailability, type RideKind } from "../queries";
 
 interface Place {
@@ -41,6 +43,8 @@ const NAVY = "#00246b";
 const MUTED = "#756c5e";
 const SIGNAL = "#f87000";
 const DANGER = "#b3261e";
+
+const TAB_NAMES: Record<RideTab, string> = { RIDE: "Ride", RENTAL: "Rental", OUTSTATION: "Outstation" };
 
 /** "Forum Mall, Koramangala, Bengaluru" -> a bold name and a grey line for the rest. */
 function splitLabel(label: string): { title: string; subtitle: string } {
@@ -74,6 +78,14 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   // Rides only: how far ahead this pickup can be booked. Pick up & Drop is always now.
   const availability = useAvailability(parcel ? null : pickup);
   const limits = !parcel && availability.data?.vehicle_types.length ? availability.data.book_ahead : null;
+  // Ride · Rental (Taxi brief D1, D19). Outstation joins when its screen exists.
+  const offered = rideTabs(availability.data, kind).filter((tab) => tab !== "OUTSTATION");
+  const tabs = offered.length > 1 ? offered : [];
+  const [tab, setTab] = useState<RideTab>("RIDE");
+  const rental = tab === "RENTAL" && tabs.includes("RENTAL");
+  const packages = rentalPackages(availability.data);
+  const [hours, setHours] = useState<number | null>(null);
+  const chosenHours = hours ?? defaultPackage(packages);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(query), SEARCH_PAUSE_MS);
@@ -132,8 +144,8 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
     const place = { label: s.label, latitude: Number(s.latitude), longitude: Number(s.longitude) };
     setters[field](place);
     if (field === "pickup") setPickupStatus("ready");
-    // Move on to the next empty field, or close the editor.
-    const next = field === "pickup" && !drop ? "drop" : null;
+    // Move on to the next empty field, or close the editor. A rental has no drop.
+    const next = field === "pickup" && !drop && !rental ? "drop" : null;
     activate(next);
     if (next === null) Keyboard.dismiss();
   }
@@ -153,6 +165,20 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   }
 
   function next() {
+    const later = limits && pickupAt ? { pickupAt: pickupAt.toISOString() } : {};
+    if (rental && pickup && chosenHours !== null) {
+      router.push({
+        pathname: "/rides/choose-ride",
+        params: {
+          pickupLat: String(pickup.latitude),
+          pickupLng: String(pickup.longitude),
+          pickupLabel: pickup.label,
+          rentalHours: String(chosenHours),
+          ...later,
+        },
+      });
+      return;
+    }
     if (!pickup || !drop) return;
     router.push({
       pathname: parcel ? "/rides/parcel/choose" : "/rides/choose-ride",
@@ -163,7 +189,7 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
         dropLat: String(drop.latitude),
         dropLng: String(drop.longitude),
         dropLabel: drop.label,
-        ...(limits && pickupAt ? { pickupAt: pickupAt.toISOString() } : {}),
+        ...later,
       },
     });
   }
@@ -254,11 +280,38 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => router.back()}>
           <ArrowLeft size={24} color={NAVY} />
         </Pressable>
-        <Text className="flex-1 text-xl font-extrabold text-text">{question}</Text>
+        <Text className="flex-1 text-xl font-extrabold text-text">{rental ? "Rental" : question}</Text>
         <Pressable accessibilityRole="link" hitSlop={10} onPress={() => router.push("/rides/history" as never)}>
           <Text className="text-sm font-semibold text-text-link">Your rides</Text>
         </Pressable>
       </View>
+
+      {tabs.length > 0 ? (
+        <View accessibilityRole="tablist" className="mx-4 mb-2 flex-row gap-2">
+          {tabs.map((name) => {
+            const selected = name === tab;
+            return (
+              <Pressable
+                key={name}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  setTab(name);
+                  if (name === "RENTAL") {
+                    Keyboard.dismiss();
+                    activate(null);
+                  }
+                }}
+                className={`min-h-11 justify-center rounded-full px-4 ${selected ? "bg-selected" : "bg-surface-sunken"}`}
+              >
+                <Text className={`text-sm font-semibold ${selected ? "text-white" : "text-text"}`}>
+                  {TAB_NAMES[name]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
 
       {limits ? (
         <Pressable
@@ -280,8 +333,12 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
         {/* Pickup dot, connector line, drop square */}
         <View className="items-center py-4">
           <View className="h-2.5 w-2.5 rounded-full border-2 border-selected" />
-          <View className="my-1 w-0.5 flex-1 bg-line-strong" />
-          <View className="h-2.5 w-2.5 bg-selected" />
+          {rental ? null : (
+            <>
+              <View className="my-1 w-0.5 flex-1 bg-line-strong" />
+              <View className="h-2.5 w-2.5 bg-selected" />
+            </>
+          )}
         </View>
         <View className="flex-1 gap-2">
           {pickupStatus === "locating" && active !== "pickup" ? (
@@ -292,9 +349,32 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
           ) : (
             renderField("pickup", pickup, "Pickup location")
           )}
-          {renderField("drop", drop, question)}
+          {rental ? null : renderField("drop", drop, question)}
         </View>
       </View>
+
+      {rental ? (
+        <View className="mx-4 mt-3 flex-row gap-2">
+          {packages.map((pack) => {
+            const selected = pack.hours === chosenHours;
+            return (
+              <Pressable
+                key={pack.hours}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                accessibilityLabel={`${pack.hours} hours, ${pack.km} km`}
+                onPress={() => setHours(pack.hours)}
+                className={`min-h-touch flex-1 items-center justify-center rounded-card border ${
+                  selected ? "border-selected bg-action-surface" : "border-line bg-surface"
+                }`}
+              >
+                <Text className="text-base font-bold text-text">{`${pack.hours} h`}</Text>
+                <Text className="text-xs text-text-muted">{`${pack.km} km`}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
 
       {pickupStatus === "locating" && !pickup ? (
         <Text className="mx-4 mt-3 text-xs text-text-muted">We use your location to find your pickup.</Text>
@@ -375,7 +455,7 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
         </Pressable>
       </ScrollView>
 
-      {pickup && drop ? (
+      {pickup && (rental ? chosenHours !== null : drop) ? (
         <View style={{ paddingBottom: insets.bottom + 12 }} className="border-t border-line bg-surface px-4 pt-3">
           <Pressable
             accessibilityRole="button"

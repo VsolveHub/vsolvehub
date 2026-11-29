@@ -13,7 +13,11 @@ const ROUTE_BLUE = "#2563EB";
 export function RideMap({ ride }: { ride: Ride }) {
   const mapRef = useRef<MapView>(null);
   const pickup = { latitude: Number(ride.pickup.latitude), longitude: Number(ride.pickup.longitude) };
-  const drop = { latitude: Number(ride.drop.latitude), longitude: Number(ride.drop.longitude) };
+  // A rental has no destination (Taxi brief D10): no drop pin.
+  const drop =
+    ride.drop.latitude !== null && ride.drop.longitude !== null
+      ? { latitude: Number(ride.drop.latitude), longitude: Number(ride.drop.longitude) }
+      : null;
   const route = useMemo(() => decodePolyline(ride.route_polyline), [ride.route_polyline]);
   const position = ride.captain?.position ?? null;
   const captain: LatLng | null = position ? { latitude: position.latitude, longitude: position.longitude } : null;
@@ -23,7 +27,7 @@ export function RideMap({ ride }: { ride: Ride }) {
   // Frame the trip, and the captain once they appear. Not on every move, so the rider can pan.
   useEffect(() => {
     if (!mapReady) return;
-    const points = [pickup, drop, ...(captain ? [captain] : [])];
+    const points = [pickup, ...(drop ? [drop] : []), ...(captain ? [captain] : [])];
     mapRef.current?.fitToCoordinates(points, {
       edgePadding: { top: 40, right: 40, bottom: 40, left: 40 },
       animated: true,
@@ -41,7 +45,7 @@ export function RideMap({ ride }: { ride: Ride }) {
       initialRegion={{ ...pickup, latitudeDelta: 0.04, longitudeDelta: 0.04 }}
     >
       <Marker coordinate={pickup} title="Pickup" pinColor="green" />
-      <Marker coordinate={drop} title="Drop" pinColor="red" />
+      {drop ? <Marker coordinate={drop} title="Drop" pinColor="red" /> : null}
       {route.length > 1 ? <Polyline coordinates={route} strokeColor={ROUTE_BLUE} strokeWidth={4} /> : null}
       {captain ? <Marker coordinate={captain} title="Your captain" pinColor="blue" /> : null}
     </MapView>

@@ -14,8 +14,9 @@ import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
 import { whenLabel } from "../later";
 import { limitsText } from "../parcel/model";
 import { decodePolyline } from "../polyline";
-import { bookRide, findOpenRide, useFareQuotes, type RideKind } from "../queries";
-import { tripFrom, type TripParams } from "../trip-params";
+import { bookRide, findOpenRide, useFareQuotes, type QuoteTrip, type RideKind } from "../queries";
+import { rentalExtraText } from "../rental";
+import { pickupTripFrom, tripFrom, type TripParams } from "../trip-params";
 import { VEHICLES, type VehicleType } from "../vehicles";
 
 const ROUTE_BLUE = "#2563EB";
@@ -48,18 +49,27 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<TripParams>();
   const { pickupLat, pickupLng, pickupLabel, dropLat, dropLng, dropLabel } = params;
+  // A rental: a package in hours from a pickup, with no drop (Taxi brief §5.4).
+  const rentalHours = !parcel && params.rentalHours ? Number(params.rentalHours) : undefined;
+  const rental = rentalHours !== undefined;
   // The router hands back a new params object on render. Key the trip on its values, so nothing
   // below re-runs (refit the map, ask for prices) unless the trip really changed.
-  const trip = useMemo(
-    () => tripFrom({ pickupLat, pickupLng, pickupLabel, dropLat, dropLng, dropLabel }),
-    [pickupLat, pickupLng, pickupLabel, dropLat, dropLng, dropLabel],
+  const trip = useMemo<QuoteTrip | null>(
+    () =>
+      rental
+        ? pickupTripFrom({ pickupLat, pickupLng, pickupLabel })
+        : tripFrom({ pickupLat, pickupLng, pickupLabel, dropLat, dropLng, dropLabel }),
+    [rental, pickupLat, pickupLng, pickupLabel, dropLat, dropLng, dropLabel],
   );
   const signedIn = useAuthStore((state) => state.status) === "signedIn";
   const [loginOpen, setLoginOpen] = useState(false);
   const [booked, setBooked] = useState(false);
 
   const pickupAt = parcel ? undefined : params.pickupAt;
-  const quotes = useFareQuotes(trip, signedIn && !booked, kind, pickupAt);
+  const quotes = useFareQuotes(trip, signedIn && !booked, rental ? "RENTAL" : kind, {
+    pickupAt,
+    rentalHours: rentalHours as 2 | 4 | 8 | undefined,
+  });
   const list = quotes.data?.quotes ?? [];
   // Remember the vehicle, not the quote: a fresh answer has new quote ids for the same vehicles.
   const [selectedType, setSelectedType] = useState<VehicleType | null>(null);
@@ -88,13 +98,15 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
 
   const mapRef = useRef<MapView>(null);
   const pickup = trip && { latitude: Number(trip.pickup.latitude), longitude: Number(trip.pickup.longitude) };
-  const drop = trip && { latitude: Number(trip.drop.latitude), longitude: Number(trip.drop.longitude) };
+  const drop = trip?.drop ? { latitude: Number(trip.drop.latitude), longitude: Number(trip.drop.longitude) } : null;
 
   // Frame the pickup and drop as soon as the map is ready, and the whole route once it arrives.
   // Only then: any other re-render must leave the rider's own zoom and pan alone.
   const [mapReady, setMapReady] = useState(false);
   const hasRoute = route.length > 0;
-  const tripKey = trip ? `${trip.pickup.latitude},${trip.pickup.longitude},${trip.drop.latitude},${trip.drop.longitude}` : "";
+  const tripKey = trip
+    ? `${trip.pickup.latitude},${trip.pickup.longitude},${trip.drop?.latitude},${trip.drop?.longitude}`
+    : "";
   useEffect(() => {
     if (!mapReady) return;
     const points = hasRoute ? route : [pickup, drop].filter((p) => p !== null);
@@ -197,7 +209,9 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
                     <Text className="text-sm font-semibold text-slate-900">{vehicle.name}</Text>
                     {parcel ? <Text className="text-xs font-semibold text-slate-700">{limitsText(quote)}</Text> : null}
                     <Text className="text-xs text-slate-500">
-                      {minutes(quote.duration_s)} · {km(quote.distance_m)}
+                      {rental
+                        ? `${quote.rental_hours} h · ${quote.included_km} km`
+                        : `${minutes(quote.duration_s)} · ${km(quote.distance_m)}`}
                     </Text>
                   </View>
                   <Text className="text-base font-bold text-slate-900">{formatMoney(quote.fare_paise)}</Text>
@@ -205,7 +219,13 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
               );
             })}
           </ScrollView>
-          {!parcel ? (
+          {rental && selected ? (
+            <View className="mt-1 items-center">
+              <Text className="text-center text-xs font-semibold text-slate-700">{rentalExtraText(selected)}</Text>
+              <Text className="text-center text-xs text-slate-500">Stop as many times as you like.</Text>
+            </View>
+          ) : null}
+          {!parcel && !rental ? (
             <Text className="mt-1 text-center text-xs text-slate-500">
               Tolls, parking and airport entry are paid by you.
             </Text>
@@ -291,6 +311,13 @@ export function QuoteError({
     return (
       <Message text={`${product} isn't available here yet.`}>
         <Button onPress={onChangePickup}>Change pickup</Button>
+      </Message>
+    );
+  }
+  if (code === "rental_package_unavailable") {
+    return (
+      <Message text="This package isn't offered here. Choose another.">
+        <Button onPress={onChangePickup}>Choose another</Button>
       </Message>
     );
   }
