@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from django.conf import settings
-from django.contrib.auth import login, logout
+from django.contrib.auth import SESSION_KEY, login, logout
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.cache import cache
 from django.db import transaction
@@ -340,6 +340,9 @@ def create_authenticated_session(
     device_identifier: str = "",
     device_label: str = "",
 ) -> UserSession:
+    # A signed-out visitor's cart is filed under their session key, and login() renews an
+    # anonymous session's key. Read the key it had first, so the cart can follow it below.
+    guest_session_key = None if SESSION_KEY in request.session else request.session.session_key
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     request.session.save()
     session_key = request.session.session_key
@@ -349,6 +352,10 @@ def create_authenticated_session(
         session_key = request.session.session_key
     if not session_key:
         raise RuntimeError("Django did not create a session key.")
+    if guest_session_key:
+        from apps.carts.services import carry_session_cart  # noqa: PLC0415
+
+        carry_session_cart(from_session_key=guest_session_key, to_session_key=session_key)
 
     device = None
     if device_identifier:
