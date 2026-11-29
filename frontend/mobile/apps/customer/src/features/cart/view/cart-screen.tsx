@@ -4,17 +4,16 @@ import { useAuthStore } from "@vsolve/mobile-core";
 import { Button, EmptyState, ErrorState, Spinner, Text, formatMoney } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
-import { useAddresses } from "@/features/addresses/queries";
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useServiceDetail } from "@/features/catalog/client-queries";
-import { useAddCartItem, useCart, useCartSuggestions, useRemoveCartItem, useSchedulingGroups, useUpdateCartItem, type CartItem } from "@/features/checkout/queries";
-import { SlotsSheet } from "@/features/checkout/view/slots-sheet";
-import { deriveSchedulingGroups } from "@/features/checkout/view/scheduling-groups";
+import { cartMergeConflict } from "@/features/checkout/conflicts";
+import { useAddCartItem, useCart, useCartSuggestions, useMergeCart, useRemoveCartItem, useUpdateCartItem, type CartItem } from "@/features/checkout/queries";
+import { MergeDialog } from "@/features/checkout/view/merge-dialog";
 import { useIsDesktop } from "@/lib/responsive";
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 import { CartSuggestions } from "./cart-suggestions";
@@ -102,8 +101,9 @@ function CartItemRow({
             </Pressable>
           </View>
 
-          {/* Stepper and Price matching Image 1 */}
-          <View className="mt-5 flex-row items-center justify-between">
+          {/* Stepper and Price matching Image 1. Wraps, so a phone with large text or display
+              size puts the price on its own line instead of pushing it past the card's edge. */}
+          <View className="mt-5 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <View className="flex-row items-center">
               <Text className="mr-3 text-xs font-semibold text-[#64748B]">Quantity</Text>
               <View className="flex-row items-center rounded-xl border border-[#E5E7EB] bg-white overflow-hidden">
@@ -256,35 +256,24 @@ export function CartScreen() {
   const isDesktop = useIsDesktop();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { status } = useAuthStore();
+  const status = useAuthStore((state) => state.status);
+  const isAuthenticated = status === "signedIn";
   const cartQuery = useCart();
-  const addressesQuery = useAddresses(status === "signedIn");
   const addItem = useAddCartItem();
   const updateItem = useUpdateCartItem();
   const removeItem = useRemoveCartItem();
+  const mergeCart = useMergeCart();
 
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
   const [addingVariantId, setAddingVariantId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-
-  // Slots Sheet state for Image 2, Image 3, and Image 4
-  const [slotsSheetOpen, setSlotsSheetOpen] = useState(false);
-  const [selectedStarts, setSelectedStarts] = useState<Record<string, string>>({});
+  const [mergeDismissed, setMergeDismissed] = useState(false);
 
   const cart = cartQuery.data;
-  const addresses = addressesQuery.data ?? [];
-  const defaultAddressId = addresses[0]?.id ?? "";
 
-  const groupsQuery = useSchedulingGroups(
-    cart && defaultAddressId
-      ? { cartVersion: cart.version, addressId: defaultAddressId }
-      : null
-  );
-
-  const schedulingGroups = useMemo(
-    () => deriveSchedulingGroups(cart?.items ?? [], groupsQuery.data),
-    [cart?.items, groupsQuery.data]
-  );
+  // As on the web: Django merges the cart kept before logging in inside `GET /cart/`, and
+  // refuses with `cart_merge_conflict` when the customer has to choose what to keep.
+  const mergeConflict = mergeDismissed ? null : cartMergeConflict(cartQuery.error);
 
   const suggestionsQuery = useCartSuggestions(cart?.version ?? null);
   const suggestions = suggestionsQuery.data ?? [];
@@ -303,23 +292,53 @@ export function CartScreen() {
     setRefreshing(false);
   };
 
-  const handleOpenSlots = () => {
-    setSlotsSheetOpen(true);
-  };
-
-  const handleConfirmSlots = (confirmedStarts: Record<string, string>) => {
-    setSelectedStarts(confirmedStarts);
-    setSlotsSheetOpen(false);
-    router.push({
-      pathname: "/checkout",
-      params: { slots: JSON.stringify(confirmedStarts) },
-    } as never);
+  // As on the web (cart-summary.tsx): the cart is open to visitors, checkout is not. The address
+  // and the start times are picked on /checkout, because the times on offer depend on the
+  // address. A visitor logs in first and is taken straight on to checkout; the cart is kept.
+  const continueLabel = isAuthenticated ? "Proceed to checkout" : "Log in to continue";
+  const continueNote = isAuthenticated
+    ? "You pick a time and address next. Nothing is charged until you confirm."
+    : "Your cart is saved and will still be here after you log in.";
+  const handleContinue = () => {
+    router.push(
+      (isAuthenticated ? "/checkout" : `/login?next=${encodeURIComponent("/checkout")}`) as never,
+    );
   };
 
   if (cartQuery.isPending) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas">
         <Spinner size="lg" />
+      </View>
+    );
+  }
+
+  if (mergeConflict !== null) {
+    return (
+      <View className="flex-1 bg-canvas">
+        <MergeDialog
+          conflict={mergeConflict}
+          isMerging={mergeCart.isPending}
+          errorMessage={mergeCart.isError ? describeError(mergeCart.error, "mutation").message : null}
+          onConfirm={(decisions) => {
+            if (mergeConflict.customerCartVersion == null || mergeConflict.sessionCartVersion == null) {
+              return;
+            }
+            mergeCart.mutate(
+              {
+                expectedCustomerCartVersion: mergeConflict.customerCartVersion,
+                expectedSessionCartVersion: mergeConflict.sessionCartVersion,
+                decisions,
+              },
+              { onSuccess: () => setMergeDismissed(true) },
+            );
+          }}
+          onRefresh={() => {
+            mergeCart.reset();
+            void cartQuery.refetch();
+          }}
+          onDismiss={() => setMergeDismissed(true)}
+        />
       </View>
     );
   }
@@ -449,23 +468,21 @@ export function CartScreen() {
                 />
               ))}
 
-              {/* Suggestions */}
-              {suggestions.length > 0 ? (
-                <View className="mt-4">
-                  <CartSuggestions
-                    suggestions={suggestions}
-                    isAdding={addItem.isPending}
-                    addingVariantId={addingVariantId}
-                    onAdd={(variantId) => {
-                      setAddingVariantId(variantId);
-                      addItem.mutate(
-                        { expectedCartVersion: cart.version, variantId, quantity: 1 },
-                        { onSettled: () => setAddingVariantId(null) },
-                      );
-                    }}
-                  />
-                </View>
-              ) : null}
+              {/* Suggestions: always mounted, so an open options sheet survives the list refetching */}
+              <View className={suggestions.length > 0 ? "mt-4" : undefined}>
+                <CartSuggestions
+                  suggestions={suggestions}
+                  isAdding={addItem.isPending}
+                  addingVariantId={addingVariantId}
+                  onAdd={(variantId) => {
+                    setAddingVariantId(variantId);
+                    addItem.mutate(
+                      { expectedCartVersion: cart.version, variantId, quantity: 1 },
+                      { onSettled: () => setAddingVariantId(null) },
+                    );
+                  }}
+                />
+              </View>
             </View>
 
             {/* Right Column: Payment summary card */}
@@ -526,33 +543,23 @@ export function CartScreen() {
                   ) : null}
                 </View>
 
-                {/* Desktop Proceed to Checkout Button */}
+                {/* Desktop continue button: checkout when signed in, log in first otherwise */}
                 <Pressable
                   accessibilityRole="button"
-                  onPress={handleOpenSlots}
+                  accessibilityLabel={continueLabel}
+                  onPress={handleContinue}
                   className="mt-6 w-full items-center justify-center rounded-xl bg-[#EA580C] hover:bg-[#D9480F] active:bg-[#C2410C] py-3.5 shadow-xs"
                 >
-                  <Text className="text-base font-bold text-white">Proceed to checkout</Text>
+                  <Text className="text-base font-bold text-white">{continueLabel}</Text>
                 </Pressable>
 
                 <Text className="mt-3 text-center text-xs leading-relaxed text-[#64748B]">
-                  You pick a time and address next. Nothing is charged until you confirm.
+                  {continueNote}
                 </Text>
               </View>
             </View>
           </View>
         </View>
-
-        {/* Slots Modal */}
-        <SlotsSheet
-          open={slotsSheetOpen}
-          onOpenChange={setSlotsSheetOpen}
-          groups={schedulingGroups}
-          cartVersion={cart?.version ?? 0}
-          addressId={defaultAddressId}
-          initialStarts={selectedStarts}
-          onConfirm={handleConfirmSlots}
-        />
 
         <DesktopSiteFooter />
       </ScrollView>
@@ -679,6 +686,10 @@ export function CartScreen() {
             </View>
           </View>
         ) : null}
+
+        <Text className="mt-1 text-center text-xs leading-relaxed text-[#64748B]">
+          {continueNote}
+        </Text>
       </ScrollView>
 
       {/* Floating Bottom Checkout Bar matching Image 1 */}
@@ -696,24 +707,14 @@ export function CartScreen() {
 
           <Pressable
             accessibilityRole="button"
-            onPress={handleOpenSlots}
+            accessibilityLabel={continueLabel}
+            onPress={handleContinue}
             className="rounded-xl bg-[#EA580C] px-6 py-3.5 active:bg-[#C2410C] shadow-xs"
           >
-            <Text className="text-base font-bold text-white">Proceed to checkout</Text>
+            <Text className="text-base font-bold text-white">{continueLabel}</Text>
           </Pressable>
         </View>
       </View>
-
-      {/* Slots Sheet matching Image 2, Image 3, and Image 4 */}
-      <SlotsSheet
-        open={slotsSheetOpen}
-        onOpenChange={setSlotsSheetOpen}
-        groups={schedulingGroups}
-        cartVersion={cart?.version ?? 0}
-        addressId={defaultAddressId}
-        initialStarts={selectedStarts}
-        onConfirm={handleConfirmSlots}
-      />
     </View>
   );
 }

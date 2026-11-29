@@ -3,8 +3,8 @@
 import { describeError } from "@vsolve/query/native";
 import { useAuthStore } from "@vsolve/mobile-core";
 import { Button, COLOR_TOKENS, Spinner, Text, cn, formatMoney } from "@vsolve/mobile-ui";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -33,7 +33,6 @@ import { AddressSheet } from "./address-sheet";
 import { ChevronLeftIcon, ClockIcon, DetailRow, PhoneIcon, PinIcon } from "./detail-row";
 import { OrderSummary } from "./order-summary";
 import { SlotsSheet } from "./slots-sheet";
-import { deriveSchedulingGroups } from "./scheduling-groups";
 import { useIsDesktop } from "@/lib/responsive";
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 
@@ -93,7 +92,6 @@ export function CheckoutScreen() {
   const isDesktop = useIsDesktop();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ slots?: string }>();
   const status = useAuthStore((state) => state.status);
   const [loginOpen, setLoginOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -104,37 +102,28 @@ export function CheckoutScreen() {
 
   const [addressId, setAddressId] = useState<string | null>(null);
   const [addressSheetOpen, setAddressSheetOpen] = useState(false);
-  const [slotsSheetOpen, setSlotsSheetOpen] = useState(false);
-  const [starts, setStarts] = useState<Record<string, string>>(() => {
-    if (params.slots) {
-      try {
-        const parsed = JSON.parse(params.slots);
-        if (parsed && typeof parsed === "object") return parsed;
-      } catch {}
-    }
-    return {};
-  });
+  /**
+   * Ported from the web checkout's `slotsOverride`: `null` means nobody has decided, and the
+   * picker then opens by itself once there are visits to schedule and none has a time. `true`
+   * or `false` is the customer opening or closing it, and wins until the schedule is reset.
+   */
+  const [slotsOverride, setSlotsOverride] = useState<boolean | null>(null);
+  const [starts, setStarts] = useState<Record<string, string>>({});
   const [bookingMode, setBookingMode] = useState<BookingMode>("SCHEDULED");
-
-  const [prevSlotsParam, setPrevSlotsParam] = useState<string | undefined | null>(null);
-  if (params.slots !== prevSlotsParam) {
-    setPrevSlotsParam(params.slots);
-    if (params.slots) {
-      try {
-        const parsed = JSON.parse(params.slots);
-        if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) {
-          setStarts(parsed);
-        }
-      } catch {
-        // A malformed deep-link parameter is ignored; the customer picks slots in the sheet.
-      }
-    }
-  }
 
   const [planSetId, setPlanSetId] = useState<string | null>(null);
   const [quoteId, setQuoteId] = useState<string | null>(null);
 
   const cart = cartQuery.data;
+
+  // Logging in from the cart lands here. When Django could not fold the cart kept from before
+  // logging in into the account's own on its own (`cart_merge_conflict`), the choice of what to
+  // keep is made on the cart screen, so the customer is taken there.
+  const cartNeedsMerge = cartMergeConflict(cartQuery.error) !== null;
+  useEffect(() => {
+    if (cartNeedsMerge) router.replace("/cart" as never);
+  }, [cartNeedsMerge, router]);
+
   const addresses = addressesQuery.data ?? [];
   const effectiveAddressId = addressId ?? addresses[0]?.id ?? null;
   const selectedAddress = addresses.find((a) => a.id === effectiveAddressId) ?? addresses[0] ?? null;
@@ -155,11 +144,9 @@ export function CheckoutScreen() {
       ? { cartVersion: cart!.version, addressId: effectiveAddressId }
       : null,
   );
-  const derivedGroups = useMemo(
-    () => deriveSchedulingGroups(cart?.items ?? [], groupsQuery.data),
-    [cart?.items, groupsQuery.data],
-  );
-  const groups = groupsQuery.data && groupsQuery.data.length > 0 ? groupsQuery.data : derivedGroups;
+  // The visits are Django's answer, verbatim, as on the web. A grouping guessed on the phone
+  // publishes group keys the planner refuses, so nothing is shown until the server has answered.
+  const groups = groupsQuery.data ?? [];
 
   const firstGroupKey = groupsQuery.data && groupsQuery.data.length > 0 ? groupsQuery.data[0].key : null;
   const windowsQuery = useCandidateStarts(
@@ -192,10 +179,16 @@ export function CheckoutScreen() {
       : groups.length > 0 && groups.every((g) => starts[g.key] && starts[g.key].trim().length > 0);
   const isServiceable = serviceabilityQuery.data ? serviceabilityQuery.data.is_serviceable : true;
 
+  const slotsSheetOpen =
+    bookingMode === "SCHEDULED" &&
+    effectiveAddressId !== null &&
+    (slotsOverride ?? (groups.length > 0 && Object.keys(starts).length === 0));
+
   function rescheduleFromScratch() {
     setPlanSetId(null);
     setQuoteId(null);
     setStarts({});
+    setSlotsOverride(null);
     createPlanSet.reset();
     createQuote.reset();
     createCheckout.reset();
@@ -211,6 +204,8 @@ export function CheckoutScreen() {
     createPlanSet.reset();
     createQuote.reset();
     createCheckout.reset();
+    // As on the web: instant needs no picker, and switching back to scheduled opens it.
+    setSlotsOverride(nextMode === "SCHEDULED");
 
     if (nextMode === "INSTANT") {
       if (instant?.isAvailable && instant.earliestStartsAt && cart && effectiveAddressId) {
@@ -260,6 +255,7 @@ export function CheckoutScreen() {
 
   function handleSchedule(chosen: Record<string, string>) {
     setStarts(chosen);
+    setSlotsOverride(false);
     if (!cart || !effectiveAddressId) return;
 
     const preferredStarts = Object.entries(chosen).map(([groupKey, startsAt]) => ({
@@ -624,7 +620,7 @@ export function CheckoutScreen() {
                         disabled={!effectiveAddressId || groups.length === 0}
                         onPress={() => {
                           if (effectiveAddressId && groups.length > 0) {
-                            setSlotsSheetOpen(true);
+                            setSlotsOverride(true);
                           }
                         }}
                         className="rounded-xl border border-[#D1D5DB] bg-white px-4 py-2 active:bg-surface-sunken hover:bg-surface-sunken disabled:opacity-40"
@@ -783,14 +779,14 @@ export function CheckoutScreen() {
           <DesktopSiteFooter />
         </ScrollView>
 
-        {/* Slots Sheet */}
-        {cart ? (
+        {/* Slots Sheet: only once there is an address, because the times depend on it */}
+        {cart && effectiveAddressId ? (
           <SlotsSheet
             open={slotsSheetOpen}
-            onOpenChange={setSlotsSheetOpen}
-            groups={groups.length > 0 ? groups : deriveSchedulingGroups(cart.items)}
+            onOpenChange={setSlotsOverride}
+            groups={groups}
             cartVersion={cart.version}
-            addressId={effectiveAddressId ?? ""}
+            addressId={effectiveAddressId}
             initialStarts={starts}
             onConfirm={handleSchedule}
           />
@@ -939,7 +935,7 @@ export function CheckoutScreen() {
               actionVariant="outline"
               onAction={() => {
                 if (effectiveAddressId && groups.length > 0 && !groupsQuery.isError) {
-                  setSlotsSheetOpen(true);
+                  setSlotsOverride(true);
                 }
               }}
             >
@@ -1109,14 +1105,14 @@ export function CheckoutScreen() {
         </View>
       ) : null}
 
-      {/* Slots Sheet */}
-      {cart ? (
+      {/* Slots Sheet: only once there is an address, because the times depend on it */}
+      {cart && effectiveAddressId ? (
         <SlotsSheet
           open={slotsSheetOpen}
-          onOpenChange={setSlotsSheetOpen}
-          groups={groups.length > 0 ? groups : deriveSchedulingGroups(cart.items)}
+          onOpenChange={setSlotsOverride}
+          groups={groups}
           cartVersion={cart.version}
-          addressId={effectiveAddressId ?? ""}
+          addressId={effectiveAddressId}
           initialStarts={starts}
           onConfirm={handleSchedule}
         />
