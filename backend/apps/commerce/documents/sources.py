@@ -8,6 +8,7 @@ once, through the package-local `money` helper — the renderer receives strings
 arithmetic at all.
 """
 
+import re
 from datetime import UTC, datetime
 
 from django.conf import settings
@@ -53,7 +54,7 @@ def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
     gstin = _issuer_gstin()
     lines = tuple(
         DocumentLine(
-            label=line.label,
+            label=_line_name(line.label, line.quantity, line.code),
             amount=format_money(line.total_paise),
             quantity=line.quantity,
             # Tax is itemised only by a registered issuer; see `BOOKING_RECEIPT_FOOTNOTE`.
@@ -62,6 +63,9 @@ def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
             ),
         )
         for line in document.lines.all()
+        # A ₹0 line is not a charge. Documents issued before quotes stopped writing them carry a
+        # "Minimum visit charge top-up ₹0" row; the total is the stored total either way.
+        if line.total_paise != 0
     )
 
     return DocumentSpec(
@@ -177,7 +181,18 @@ def _person(user: object) -> str:
     name = str(getattr(user, "display_name", "") or "").strip()
     if name:
         return name
-    return str(getattr(user, "phone_number", "") or "Customer")
+    phone = str(getattr(user, "phone_number", "") or "")
+    return display_phone(phone) if phone else "Customer"
+
+
+def display_phone(e164: str) -> str:
+    """`+918790930575` as `+91 879 093 0575`: the grouping the website prints its own number in.
+
+    Only an Indian mobile number is regrouped; anything else is printed exactly as stored rather
+    than guessed at.
+    """
+    match = re.fullmatch(r"\+91(\d{3})(\d{3})(\d{4})", e164.strip())
+    return f"+91 {match[1]} {match[2]} {match[3]}" if match else e164
 
 
 def issuer_name() -> str:
@@ -190,6 +205,28 @@ def issuer_address() -> str:
 
 def _issuer_gstin() -> str:
     return str(settings.DOCUMENT_ISSUER_GSTIN).strip().upper()
+
+
+#: Charge lines are named by what they are, as the receipt screen names them (the customer apps'
+#: `linePresentationLabel`), so the screen and the PDF of one payment agree. Documents issued before
+#: the quote stopped storing "Allocated platform fee" still say that in their stored label.
+_CHARGE_NAMES = {
+    "platform_fee_allocation": "Platform fee",
+    "minimum_visit_topup": "Minimum visit charge",
+}
+
+
+def _line_name(label: str, quantity: int, code: str = "") -> str:
+    """A document line's name without the count, which the renderer adds when it is not one.
+
+    Service labels were stored as "Fan installation x 1" and are now stored as
+    "Fan installation" (or "Fan installation x 2"; see `apps.carts.line_labels`). Issued documents
+    keep the label they were issued with, so both shapes arrive here. Without this a quantity of 2
+    printed as "Fan installation x 2 x 2" and a quantity of 1 as "... x 1".
+    """
+    if code in _CHARGE_NAMES:
+        return _CHARGE_NAMES[code]
+    return re.sub(rf"\s+x\s*{quantity}$", "", label.strip(), flags=re.IGNORECASE)
 
 
 def issuer_contact() -> str:

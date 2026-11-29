@@ -186,6 +186,8 @@ export function taxDocument(overrides: Record<string, unknown> = {}) {
   return {
     id: "tax-1",
     kind: "INVOICE",
+    // Contract 1.78.0: what the document is called is the server's; a receipt until a GSTIN.
+    title: "Payment receipt",
     number: "VSH/2026-27/000123",
     legal_entity_code: "vsolve-local",
     financial_year: "2026-27",

@@ -1,93 +1,94 @@
 "use client";
 
 import { describeError } from "@vsolve/query";
-import { Badge, Button, ErrorState, Logo, Skeleton , formatDate} from "@vsolve/ui";
+import { Button, Disclosure, ErrorState, Logo, Skeleton, useHydrated } from "@vsolve/ui";
+import { Check, CircleCheck, Clock, Copy, Download, Share2, TriangleAlert, Undo2, XCircle } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useBookingGroup } from "@/features/bookings/queries";
+import { formatBookingDate, formatBookingTime } from "@/features/bookings/view/booking-format";
 import { Money } from "@/features/checkout/view/money";
 import { PUBLIC_API_BASE_URL } from "@/lib/api/config";
 import { SUPPORT } from "@/lib/support";
 
+import {
+  ORDER_STATUS_LABELS,
+  arrivalEndsAt,
+  documentTitle,
+  hasTestDocument,
+  isTaxInvoice,
+  paymentDocument,
+  pdfFileName,
+  receiptLines,
+} from "../model/receipt";
 import { useOrder, type Order, type TaxDocument } from "../queries";
 
 /**
- * The receipt for a paid booking: itemised visits, the documents issued for it, and the PDF.
+ * The receipt for a paid booking: how much, when, for what, and the PDF to keep or send.
  *
- * What a document is called comes from the server (`TaxDocument.title`, contract 1.78.0): a
- * payment receipt until V Solve Hub's GSTIN is configured, a tax invoice after. This screen never
- * names the issuer's legal entity, address or GSTIN itself — the downloaded PDF is the formal
- * document and carries exactly what the backend is configured to state.
+ * Answer first: the amount and its status lead, the PDF actions sit right under them, the
+ * itemised bill follows, and the references a support agent needs are folded away. What the
+ * document is called, and everything it may legally claim, comes from the server; see
+ * `../model/receipt`.
  */
 
-const ORDER_STATUS_LABELS: Record<Order["status"], string> = {
-  CONFIRMED: "Paid",
-  CANCELLED: "Cancelled",
-  REFUNDING: "Refund in progress",
-  REFUNDED: "Refunded",
+const STATUS_MARKS: Record<Order["status"], { icon: ReactNode; className: string }> = {
+  CONFIRMED: { icon: <CircleCheck className="size-6" aria-hidden />, className: "bg-success-surface text-success-text" },
+  REFUNDING: { icon: <Clock className="size-6" aria-hidden />, className: "bg-warning-surface text-warning-text" },
+  REFUNDED: { icon: <Undo2 className="size-6" aria-hidden />, className: "bg-surface-sunken text-text-secondary" },
+  CANCELLED: { icon: <XCircle className="size-6" aria-hidden />, className: "bg-surface-sunken text-text-secondary" },
 };
 
-function TaxDocumentCard({ document }: { document: TaxDocument }) {
-  return (
-    <div className="rounded-lg border border-line bg-surface p-4 text-xs">
-      <div className="flex items-start justify-between gap-2 border-b border-line pb-2">
-        <div className="min-w-0 font-semibold text-text">
-          {document.title}{" "}
-          <span className="break-all font-mono text-text-secondary">{document.number}</span>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {document.is_test ? <Badge tone="warning">Test document</Badge> : null}
-        </div>
-      </div>
-
-      {document.issued_at !== null ? (
-        <p className="mt-1 text-text-secondary">
-          Issued{" "}
-          <time dateTime={document.issued_at}>
-            {formatDate(document.issued_at)}
-          </time>
-        </p>
-      ) : null}
-
-      <ul className="mt-2 space-y-1">
-        {document.lines.map((line) => (
-          <li key={line.id} className="flex items-start justify-between gap-3">
-            <span className="min-w-0 wrap-anywhere text-text">
-              {line.label} {line.quantity > 1 ? `× ${line.quantity}` : ""}
-            </span>
-            <span className="shrink-0 tabular-nums text-text-secondary">
-              <Money value={line.total} />
-            </span>
-          </li>
-        ))}
-      </ul>
-
-      <div className="mt-2 flex justify-between gap-3 border-t border-line pt-2 font-semibold text-text">
-        <span>Document Total</span>
-        <Money value={document.total} className="shrink-0 tabular-nums" />
-      </div>
-    </div>
-  );
+function formatPaidAt(instant: string): string {
+  return new Date(instant).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 }
 
-function DownloadInvoiceButton({ document }: { document: TaxDocument }) {
-  const [state, setState] = useState<"idle" | "working" | "failed">("idle");
-  const name = (document.title ?? "invoice").toLowerCase();
+/**
+ * Whether this browser can hand a PDF file to the system share sheet (most phones can, many
+ * desktops cannot). Where it cannot, Share is not offered: Download is the whole answer there.
+ */
+function canShareFiles(): boolean {
+  try {
+    const probe = new File([""], "receipt.pdf", { type: "application/pdf" });
+    return typeof navigator.canShare === "function" && navigator.canShare({ files: [probe] });
+  } catch {
+    return false;
+  }
+}
+
+type PdfState = "idle" | "downloading" | "sharing" | "share-again" | "failed";
+
+/**
+ * One document's PDF: fetched with the session cookie, kept after the first fetch.
+ *
+ * Kept so a second tap on Share opens the share sheet at once. A browser opens it only in
+ * response to a tap, and Safari stops treating the tap as one once the download has been
+ * awaited, so the first Share can be refused with `NotAllowedError` after the file is ready.
+ */
+function usePdf(document: TaxDocument) {
+  const file = useRef<File | null>(null);
+  const [state, setState] = useState<PdfState>("idle");
+
+  async function load(): Promise<File> {
+    if (file.current !== null) return file.current;
+    const response = await fetch(`${PUBLIC_API_BASE_URL}/api/v1/tax-documents/${document.id}/download/`, {
+      credentials: "include",
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    const blob = await response.blob();
+    file.current = new File([blob], pdfFileName(document), { type: "application/pdf" });
+    return file.current;
+  }
 
   async function download() {
-    setState("working");
+    setState("downloading");
     try {
-      const response = await fetch(
-        `${PUBLIC_API_BASE_URL}/api/v1/tax-documents/${document.id}/download/`,
-        { credentials: "include" },
-      );
-      if (!response.ok) throw new Error(String(response.status));
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
+      const pdf = await load();
+      const url = URL.createObjectURL(pdf);
       const anchor = window.document.createElement("a");
       anchor.href = url;
-      anchor.download = `${name.replaceAll(" ", "-")}-${document.number}.pdf`;
+      anchor.download = pdf.name;
       window.document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -98,27 +99,154 @@ function DownloadInvoiceButton({ document }: { document: TaxDocument }) {
     }
   }
 
+  async function share() {
+    setState("sharing");
+    let pdf: File;
+    try {
+      pdf = await load();
+    } catch {
+      setState("failed");
+      return;
+    }
+    try {
+      await navigator.share({ files: [pdf], title: `${document.title} ${document.number}` });
+      setState("idle");
+    } catch (error) {
+      const name = error instanceof Error ? error.name : "";
+      // Closing the share sheet is a choice, not a failure.
+      if (name === "AbortError") setState("idle");
+      else if (name === "NotAllowedError") setState("share-again");
+      else setState("failed");
+    }
+  }
+
+  return { state, download, share };
+}
+
+function PdfMessage({ state }: { state: PdfState }) {
+  if (state === "failed") {
+    return (
+      <p className="text-xs text-danger-text" role="alert">
+        The PDF could not be prepared. Try again.
+      </p>
+    );
+  }
+  if (state === "share-again") {
+    return (
+      <p className="text-xs text-text-secondary" role="status">
+        Your PDF is ready. Tap Share again to send it.
+      </p>
+    );
+  }
+  return null;
+}
+
+function PdfActions({ document }: { document: TaxDocument }) {
+  const hydrated = useHydrated();
+  const shareable = hydrated && canShareFiles();
+  const pdf = usePdf(document);
+  const busy = pdf.state === "downloading" || pdf.state === "sharing";
+
   return (
-    <div className="min-w-0">
-      <Button
-        variant="primary"
-        onClick={() => void download()}
-        loading={state === "working"}
-        loadingLabel="Preparing PDF"
-        className="h-11 max-w-full px-3 text-center leading-tight whitespace-normal md:px-5"
-      >
-        <span className="md:hidden">
-          Download {name}
-          <br />
-          PDF
-        </span>
-        <span className="hidden md:inline">Download {name} PDF</span>
-      </Button>
-      {state === "failed" ? (
-        <p className="mt-1 text-xs text-danger-text" role="alert">
-          The PDF could not be downloaded. Try again.
-        </p>
-      ) : null}
+    <div className="mt-6 space-y-2">
+      <div className={shareable ? "grid grid-cols-2 gap-2" : "grid grid-cols-1"}>
+        <Button
+          block
+          onClick={() => void pdf.download()}
+          loading={pdf.state === "downloading"}
+          loadingLabel="Preparing PDF"
+          disabled={busy}
+          icon={<Download className="size-4" aria-hidden />}
+        >
+          Download PDF
+        </Button>
+        {shareable ? (
+          <Button
+            block
+            variant="outline"
+            onClick={() => void pdf.share()}
+            loading={pdf.state === "sharing"}
+            loadingLabel="Preparing PDF"
+            disabled={busy}
+            icon={<Share2 className="size-4" aria-hidden />}
+          >
+            Share
+          </Button>
+        ) : null}
+      </div>
+      <PdfMessage state={pdf.state} />
+    </div>
+  );
+}
+
+function DocumentRow({ document }: { document: TaxDocument }) {
+  const pdf = usePdf(document);
+  return (
+    <li className="py-3 first:pt-0 last:pb-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 text-sm">
+          <p className="font-medium text-text">{document.title}</p>
+          <p className="break-all font-mono text-xs text-text-secondary">{document.number}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Money value={document.total} className="text-sm tabular-nums text-text" />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void pdf.download()}
+            loading={pdf.state === "downloading"}
+            loadingLabel="Preparing PDF"
+            aria-label={`Download ${document.title.toLowerCase()} ${document.number}`}
+            icon={<Download className="size-3.5" aria-hidden />}
+          >
+            PDF
+          </Button>
+        </div>
+      </div>
+      <PdfMessage state={pdf.state} />
+    </li>
+  );
+}
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+    } catch {
+      // The browser refused the clipboard. The value is on screen and selectable.
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => void copy()}
+      aria-label={copied ? `${label} copied` : `Copy ${label}`}
+      className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-control px-2 text-xs font-semibold text-text-link hover:bg-selected-surface"
+    >
+      {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+      {copied ? "Copied" : "Copy"}
+    </button>
+  );
+}
+
+function ReferenceRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0">
+        <dt className="text-xs text-text-muted">{label}</dt>
+        <dd className="break-all font-mono text-xs text-text">{value}</dd>
+      </div>
+      <CopyButton value={value} label={label} />
     </div>
   );
 }
@@ -131,9 +259,10 @@ export function Receipt({ groupId }: { groupId: string }) {
 
   if (groupQuery.isPending) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
         <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-96 w-full rounded-xl" />
+        <Skeleton className="h-72 w-full rounded-card" />
+        <Skeleton className="h-48 w-full rounded-card" />
       </div>
     );
   }
@@ -144,9 +273,7 @@ export function Receipt({ groupId }: { groupId: string }) {
         severity="warning"
         title="We could not open this booking"
         message={
-          groupQuery.isError
-            ? describeError(groupQuery.error, "read").message
-            : "This booking could not be found."
+          groupQuery.isError ? describeError(groupQuery.error, "read").message : "This booking could not be found."
         }
       />
     );
@@ -162,7 +289,7 @@ export function Receipt({ groupId }: { groupId: string }) {
     );
   }
 
-  if (orderQuery.isPending) return <Skeleton className="h-96 w-full rounded-xl" />;
+  if (orderQuery.isPending) return <Skeleton className="mx-auto h-72 w-full max-w-xl rounded-card" />;
 
   if (orderQuery.data == null) {
     return (
@@ -170,9 +297,7 @@ export function Receipt({ groupId }: { groupId: string }) {
         severity="warning"
         title="We could not show your receipt"
         message={
-          orderQuery.isError
-            ? describeError(orderQuery.error, "read").message
-            : "This receipt could not be loaded."
+          orderQuery.isError ? describeError(orderQuery.error, "read").message : "This receipt could not be loaded."
         }
         actionLabel="Try again"
         onAction={() => void orderQuery.refetch()}
@@ -181,176 +306,133 @@ export function Receipt({ groupId }: { groupId: string }) {
   }
 
   const order = orderQuery.data;
-  const lines = group.units.flatMap((u) => u.lines);
-  const invoice = order.tax_documents.find((document) => document.kind === "INVOICE") ?? null;
+  const document = paymentDocument(order);
+  const mark = STATUS_MARKS[order.status];
+  const visits = group.units;
+  const manyVisits = visits.length > 1;
 
   return (
-    <div className="w-full min-w-0 max-w-full space-y-6">
-      {/* Top Action Bar (Screen only, hidden when printing) */}
-      <div className="flex flex-col gap-3 print:hidden md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-4">
+    <div className="mx-auto w-full min-w-0 max-w-xl space-y-4">
+      <header className="space-y-1">
         <Link
           href={`/bookings/${group.id}`}
           className="inline-flex min-h-11 items-center text-sm font-semibold text-text-link hover:underline"
         >
           ← Back to booking
         </Link>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 md:gap-3">
-          <Badge tone={order.status === "CONFIRMED" ? "success" : "neutral"}>
-            {ORDER_STATUS_LABELS[order.status]}
-          </Badge>
-          {invoice === null ? null : <DownloadInvoiceButton document={invoice} />}
-        </div>
-      </div>
+        <h1 className="text-xl font-bold text-text sm:text-2xl">Your receipt</h1>
+      </header>
 
-      {/* Receipt paper: what the customer paid for, and the documents issued for it */}
-      <div className="box-border w-full max-w-full space-y-8 overflow-x-hidden rounded-xl border border-line bg-surface p-4 shadow-sm print:border-none print:p-0 print:shadow-none sm:p-6 lg:p-10">
-
-        {/* Document Header: Logo & Receipt Metadata */}
-        <div className="flex flex-col items-start justify-between gap-6 border-b border-line pb-6 md:flex-row">
-          <div className="min-w-0">
-            <Logo className="h-8 w-auto max-w-full md:h-10" />
-            <div className="mt-3 space-y-0.5 text-xs wrap-anywhere text-text-secondary">
-              <p className="font-semibold text-text">V Solve Hub</p>
-              <p>Home services and project marketplace</p>
-              <p>
-                Support: {SUPPORT.email}
-                {SUPPORT.phone ? ` | ${SUPPORT.phone.display}` : ""} | www.vsolvehub.com
-              </p>
-            </div>
-          </div>
-
-          <div className="min-w-0 space-y-1 text-left md:text-right">
-            <h1 className="text-xl font-bold tracking-tight text-text uppercase md:text-2xl">
-              {invoice?.title ?? "Payment receipt"}
-            </h1>
-            <p className="text-xs text-text-secondary">
-              Booking reference{" "}
-              <span className="break-all font-mono font-medium text-text">{group.id}</span>
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2 md:justify-end">
-              <Badge tone={order.status === "CONFIRMED" ? "success" : "neutral"}>
-                {ORDER_STATUS_LABELS[order.status]}
-              </Badge>
-              <span className="break-all text-xs font-mono text-text-secondary">
-                Order Ref: {order.id}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Billed To & Service Information Grid */}
-        <div className="grid grid-cols-1 gap-6 rounded-lg border border-line bg-surface-sunken p-4 text-sm md:grid-cols-2 sm:p-5">
-          <div className="min-w-0">
-            <p className="mb-1 text-xs font-bold tracking-wider text-text-secondary uppercase">
-              Customer & Billing Details
-            </p>
-            <p className="font-semibold text-text">Service Account Holder</p>
-            <p className="mt-1 text-xs text-text-secondary">
-              Order Reference:{" "}
-              <span className="break-all font-mono">{order.id}</span>
-            </p>
-            <p className="text-xs text-text-secondary">
-              Booking Reference:{" "}
-              <span className="break-all font-mono">{group.id}</span>
-            </p>
-          </div>
-
-          <div className="min-w-0">
-            <p className="mb-1 text-xs font-bold tracking-wider text-text-secondary uppercase">
-              Fulfillment Summary
-            </p>
-            <p className="text-xs text-text-secondary">
-              Booked Date:{" "}
-              <span className="font-medium text-text">
-                {new Date(group.created_at).toLocaleString("en-IN", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              </span>
-            </p>
-            <p className="mt-1 text-xs text-text-secondary">
-              Visits Scheduled:{" "}
-              <span className="font-medium text-text">
-                {group.units.length} {group.units.length === 1 ? "visit" : "visits"}
-              </span>
-            </p>
-          </div>
-        </div>
-
-        {/* Itemized Invoice Table — table-fixed so amounts stay in view on a phone */}
-        <div className="w-full min-w-0 max-w-full">
-          <table className="w-full table-fixed border-collapse text-left text-sm">
-            <colgroup>
-              <col className="w-[10%]" />
-              <col className="w-[50%]" />
-              <col className="w-[15%]" />
-              <col className="w-[25%]" />
-            </colgroup>
-            <thead>
-              <tr className="border-b border-line-strong bg-surface-sunken text-xs font-semibold tracking-wider text-text-secondary uppercase">
-                <th className="px-1 py-3 md:px-4">#</th>
-                <th className="px-1 py-3 md:px-4">Service / Description</th>
-                <th className="px-1 py-3 text-center md:px-4">Qty</th>
-                <th className="px-1 py-3 text-right md:px-4">Amount</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {lines.map((line, index) => (
-                <tr key={line.id} className="hover:bg-surface-sunken/50">
-                  <td className="px-1 py-3 align-top text-xs font-mono text-text-secondary md:px-4">
-                    {index + 1}
-                  </td>
-                  <td className="min-w-0 px-1 py-3 align-top font-medium wrap-anywhere text-text md:px-4">
-                    {line.label}
-                  </td>
-                  <td className="px-1 py-3 align-top text-center text-text-secondary md:px-4">
-                    {line.quantity}
-                  </td>
-                  <td className="px-1 py-3 align-top text-right font-mono tabular-nums text-text md:px-4">
-                    <Money value={line.amount} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Financial Summary & Tax Documents */}
-        <div className="flex flex-col items-start justify-between gap-6 border-t border-line pt-6 lg:flex-row">
-          <div className="w-full min-w-0 space-y-3 lg:w-1/2">
-            {order.tax_documents.length > 0 ? (
-              <div>
-                <p className="mb-2 text-xs font-bold tracking-wider text-text-secondary uppercase">
-                  Documents
-                </p>
-                <div className="space-y-2">
-                  {order.tax_documents.map((doc) => (
-                    <TaxDocumentCard key={doc.id} document={doc} />
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </div>
-
-          <div className="w-full min-w-0 space-y-3 rounded-lg border border-line bg-surface-sunken p-4 lg:w-80 lg:shrink-0">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-base font-bold text-text">Total Paid</span>
-              <Money value={order.total} className="shrink-0 text-2xl font-bold tabular-nums text-text" />
-            </div>
-          </div>
-        </div>
-
-        {/* Document Footer Sign-off: says what this is, never more than the PDF states */}
-        <div className="space-y-1 border-t border-line pt-6 text-center text-xs text-text-secondary">
-          <p className="text-pretty font-medium text-text">
-            {invoice?.title === "Tax invoice"
-              ? "This is a computer-generated tax invoice. The downloadable PDF is the formal copy."
-              : "This is a receipt for your payment to V Solve Hub. It is not a tax invoice."}
+      {hasTestDocument(order) ? (
+        <div
+          role="note"
+          className="flex gap-2 rounded-card border border-warning-line bg-warning-surface p-3 text-sm text-warning-text"
+        >
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <p>
+            <span className="font-semibold">Test document.</span> This payment was made in test mode, so this
+            receipt is not valid for accounts or reimbursement.
           </p>
-          <p className="text-pretty">Thank you for choosing V Solve Hub for your home service needs!</p>
         </div>
+      ) : null}
 
+      <section
+        aria-labelledby="receipt-status"
+        className="rounded-card border border-line bg-surface p-5 text-center shadow-xs sm:p-8"
+      >
+        <Logo className="mx-auto h-6 w-auto" />
+        <div className={`mx-auto mt-6 flex size-12 items-center justify-center rounded-full ${mark.className}`}>
+          {mark.icon}
+        </div>
+        <p id="receipt-status" className="mt-2 text-sm font-semibold text-text">
+          {ORDER_STATUS_LABELS[order.status]}
+        </p>
+        <Money value={order.total} className="mt-1 block text-4xl font-bold tracking-tight tabular-nums text-text" />
+        <p className="mt-2 text-sm text-text-secondary">Paid on {formatPaidAt(order.created_at)}</p>
+        {document === null ? (
+          <p className="mt-6 text-xs text-text-secondary">The PDF appears here once it has been issued.</p>
+        ) : (
+          <>
+            <p className="mt-1 text-xs text-text-secondary">
+              {documentTitle(document)} <span className="break-all font-mono">{document.number}</span>
+            </p>
+            <PdfActions document={document} />
+          </>
+        )}
+      </section>
+
+      <section aria-labelledby="receipt-items" className="rounded-card border border-line bg-surface p-5 shadow-xs sm:p-6">
+        <h2 id="receipt-items" className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+          What you paid for
+        </h2>
+        <ol className="mt-3 divide-y divide-line">
+          {visits.map((unit, index) => (
+            <li key={unit.id} className="py-4 first:pt-0">
+              {manyVisits ? (
+                <p className="text-xs font-semibold text-text-muted">
+                  Visit {index + 1} of {visits.length}
+                </p>
+              ) : null}
+              <p className="text-sm font-semibold text-text">
+                {formatBookingDate(unit.starts_at)} · {formatBookingTime(unit.starts_at)} –{" "}
+                {formatBookingTime(arrivalEndsAt(unit))}
+              </p>
+              {unit.professional !== null ? (
+                <p className="text-xs text-text-secondary">With {unit.professional.display_name}</p>
+              ) : null}
+              <ul className="mt-3 space-y-2">
+                {receiptLines(unit).map((line) => (
+                  <li key={line.id} className="flex items-start justify-between gap-3 text-sm">
+                    <span className="min-w-0 wrap-anywhere text-text">{line.label}</span>
+                    <Money value={line.amount} className="shrink-0 tabular-nums text-text" />
+                  </li>
+                ))}
+              </ul>
+              {manyVisits ? (
+                <div className="mt-2 flex justify-between gap-3 text-xs text-text-secondary">
+                  <span>Visit total</span>
+                  <Money value={unit.total} className="tabular-nums" />
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+        <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-line-strong pt-4">
+          <span className="text-base font-bold text-text">Total paid</span>
+          <Money value={order.total} className="text-lg font-bold tabular-nums text-text" />
+        </div>
+      </section>
+
+      {order.tax_documents.length > 1 ? (
+        <section aria-labelledby="receipt-documents" className="rounded-card border border-line bg-surface p-5 shadow-xs sm:p-6">
+          <h2 id="receipt-documents" className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+            Documents
+          </h2>
+          <ul className="mt-3 divide-y divide-line">
+            {order.tax_documents.map((doc) => (
+              <DocumentRow key={doc.id} document={doc} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <div className="rounded-card border border-line bg-surface px-5 py-3 shadow-xs">
+        <Disclosure summary="Booking and order IDs" hint="For support">
+          <dl className="space-y-3">
+            <ReferenceRow label="Booking ID" value={group.id} />
+            <ReferenceRow label="Order ID" value={order.id} />
+          </dl>
+          <p className="mt-3 text-xs">
+            Quote these if you write to {SUPPORT.email} about this payment.
+          </p>
+        </Disclosure>
       </div>
+
+      <p className="px-2 text-center text-xs text-pretty text-text-secondary">
+        {isTaxInvoice(document)
+          ? "This is a computer-generated tax invoice. The downloadable PDF is the formal copy."
+          : "This is a receipt for your payment to V Solve Hub. It is not a tax invoice."}
+      </p>
     </div>
   );
 }

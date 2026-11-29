@@ -478,7 +478,7 @@ test.describe("the receipt", () => {
     await expect(page.getByText(/you have not been charged/i)).toBeVisible();
   });
 
-  test("shows the invoice Django wrote, line by line", async ({ page }) => {
+  test("shows the receipt Django wrote, line by line", async ({ page }) => {
     await installPaymentApi(page, {
       groupReads: [{ body: paidGroup() }],
       order: { body: order() },
@@ -487,8 +487,8 @@ test.describe("the receipt", () => {
 
     await expect(page.getByRole("heading", { name: "Your receipt" })).toBeVisible();
     await expect(page.getByText("Total paid")).toBeVisible();
-    await expect(page.getByText("Invoice")).toBeVisible();
-    await expect(page.getByText("Document total")).toBeVisible();
+    await expect(page.getByText("VSH/2026-27/000123")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Download PDF/ })).toBeVisible();
     // The document total and the line total are separate server fields; nothing
     // on this page derives one from the other.
     await expect(page.getByText("₹317.42").first()).toBeVisible();

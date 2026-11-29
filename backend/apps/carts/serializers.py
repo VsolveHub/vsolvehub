@@ -6,6 +6,7 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.carts.line_labels import service_line_label
 from apps.carts.models import (
     BookingGroup,
     Cart,
@@ -764,7 +765,7 @@ class QuoteSerializer(serializers.ModelSerializer[Quote]):
         lines: list[dict[str, object]] = [
             {
                 "code": f"task.{task_code}",
-                "label": f"{label} x {quantity}",
+                "label": service_line_label(label, quantity),
                 "amount": self._money(quote, quote.task_subtotal_paise),
             },
         ]

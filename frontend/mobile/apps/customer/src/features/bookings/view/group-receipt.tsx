@@ -1,104 +1,208 @@
 // Ported from frontend/apps/customer/features/payment/view/receipt.tsx
-import { describeError } from "@vsolve/query/native";
-import { Badge, Button, ErrorState, Logo, Skeleton, Text } from "@vsolve/mobile-ui";
+import type { Schemas } from "@vsolve/api-client";
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
+import { Button, COLOR_TOKENS, ErrorState, Logo, Skeleton, Text } from "@vsolve/mobile-ui";
+import { describeError } from "@vsolve/query/native";
+import * as Clipboard from "expo-clipboard";
 import { Link } from "expo-router";
-import { useState } from "react";
-import { Pressable, RefreshControl, ScrollView, Share, View } from "react-native";
+import { Check, CircleCheck, Clock, Copy, Share2, TriangleAlert, Undo2, XCircle } from "lucide-react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 
 import { useBookingGroup } from "@/features/bookings/queries";
+import { formatBookingDate, formatBookingTime } from "@/features/bookings/view/booking-format";
+import {
+  ORDER_STATUS_LABELS,
+  arrivalEndsAt,
+  documentTitle,
+  hasTestDocument,
+  isTaxInvoice,
+  paymentDocument,
+  pdfFileName,
+  receiptLines,
+} from "@/features/payment/model/receipt";
+import { useOrder, type TaxDocument } from "@/features/payment/queries";
 import { Money } from "@/features/payment/view/money";
-import { sharePdf } from "@/lib/pdf-document";
-import { useOrder, type Order, type TaxDocument } from "@/features/payment/queries";
+import { SharingUnavailableError, sharePdf } from "@/lib/pdf-document";
+import { SUPPORT } from "@/lib/support";
 
-const DOCUMENT_LABELS: Record<TaxDocument["kind"], string> = {
-  INVOICE: "Invoice",
-  CREDIT_NOTE: "Credit note",
+/**
+ * The receipt for a paid booking: how much, when, for what, and the PDF to keep or send.
+ *
+ * The website offers Download and Share. A phone has no downloads folder an app can write to, so
+ * here one button hands the PDF file to the share sheet, where it is sent (WhatsApp, email) or
+ * saved (Files, Drive). It shares the document itself: a link would not open for the recipient,
+ * because the download is authenticated (see `@/lib/pdf-document`).
+ */
+
+type OrderStatus = Schemas["Order"]["status"];
+
+const STATUS_MARKS: Record<OrderStatus, { icon: ReactNode; className: string }> = {
+  CONFIRMED: { icon: <CircleCheck size={24} color={COLOR_TOKENS.successText} />, className: "bg-success-surface" },
+  REFUNDING: { icon: <Clock size={24} color={COLOR_TOKENS.warningText} />, className: "bg-warning-surface" },
+  REFUNDED: { icon: <Undo2 size={24} color={COLOR_TOKENS.textSecondary} />, className: "bg-surface-sunken" },
+  CANCELLED: { icon: <XCircle size={24} color={COLOR_TOKENS.textSecondary} />, className: "bg-surface-sunken" },
 };
 
-const ORDER_STATUS_LABELS: Record<Order["status"], string> = {
-  CONFIRMED: "Paid",
-  CANCELLED: "Cancelled",
-  REFUNDING: "Refund in progress",
-  REFUNDED: "Refunded",
-};
-
-function TaxDocumentCard({ document }: { document: TaxDocument }) {
-  return (
-    <View className="rounded-lg border border-line bg-surface p-4">
-      <View className="flex-row items-start justify-between gap-2 border-b border-line pb-2">
-        <Text className="min-w-0 flex-1 text-xs font-semibold text-text">
-          {DOCUMENT_LABELS[document.kind]}{" "}
-          <Text className="font-mono text-xs text-text-secondary">{document.number}</Text>
-        </Text>
-        {document.is_test ? <Badge tone="warning">Test document</Badge> : null}
-      </View>
-      {document.issued_at !== null ? (
-        <Text className="mt-1 text-xs text-text-secondary">
-          Issued{" "}
-          {new Date(document.issued_at).toLocaleDateString("en-IN", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          })}
-        </Text>
-      ) : null}
-      <View className="mt-2 gap-1">
-        {document.lines.map((line) => (
-          <View key={line.id} className="flex-row items-start justify-between gap-3">
-            <Text className="min-w-0 flex-1 text-xs text-text">
-              {line.label} {line.quantity > 1 ? `× ${line.quantity}` : ""}
-            </Text>
-            <Money value={line.total} className="shrink-0 text-xs tabular-nums text-text-secondary" />
-          </View>
-        ))}
-      </View>
-      <View className="mt-2 flex-row justify-between gap-3 border-t border-line pt-2">
-        <Text className="text-xs font-semibold text-text">Document Total</Text>
-        <Money value={document.total} className="shrink-0 text-xs font-semibold tabular-nums text-text" />
-      </View>
-    </View>
-  );
+function formatPaidAt(instant: string): string {
+  return new Date(instant).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 }
 
-function DownloadInvoiceButton({ document }: { document: TaxDocument }) {
-  const [state, setState] = useState<"idle" | "working" | "failed">("idle");
+type PdfState = "idle" | "working" | "failed" | "unavailable";
 
-  async function download() {
+/** One document's PDF, fetched through the API client and handed to the share sheet. */
+function useSharePdf(document: TaxDocument) {
+  const [state, setState] = useState<PdfState>("idle");
+
+  async function share() {
     setState("working");
     try {
-      // Fetched through the API client (the download is authenticated) and handed to the share
-      // sheet as a file. Sharing the bare URL gave the recipient a link they could not open.
       const bytes = await request(() =>
         getApiClient().GET("/api/v1/tax-documents/{document_id}/download/", {
           params: { path: { document_id: document.id } },
           parseAs: "arrayBuffer",
         }),
       );
-      const name = (document.title ?? "invoice").toLowerCase();
-      await sharePdf(bytes, `${name.replaceAll(" ", "-")}-${document.number}.pdf`, "Download invoice PDF");
+      await sharePdf(bytes, pdfFileName(document), `${document.title} ${document.number}`);
       setState("idle");
-    } catch {
-      setState("failed");
+    } catch (error) {
+      setState(error instanceof SharingUnavailableError ? "unavailable" : "failed");
     }
   }
 
+  return { state, share };
+}
+
+function PdfMessage({ state }: { state: PdfState }) {
+  if (state === "failed") {
+    return (
+      <Text className="text-xs text-danger-text" accessibilityRole="alert">
+        The PDF could not be prepared. Try again.
+      </Text>
+    );
+  }
+  if (state === "unavailable") {
+    return (
+      <Text className="text-xs text-danger-text" accessibilityRole="alert">
+        This phone cannot open or save files from this app.
+      </Text>
+    );
+  }
+  return null;
+}
+
+function SharePdfAction({ document }: { document: TaxDocument }) {
+  const pdf = useSharePdf(document);
   return (
-    <View className="min-w-0">
+    <View className="mt-6 gap-2">
       <Button
-        variant="primary"
-        onPress={() => void download()}
-        loading={state === "working"}
+        block
+        onPress={() => void pdf.share()}
+        loading={pdf.state === "working"}
         loadingLabel="Preparing PDF"
-        className="h-11 max-w-full px-3"
+        icon={<Share2 size={16} color={COLOR_TOKENS.actionText} />}
       >
-        Download invoice PDF
+        Share or save PDF
       </Button>
-      {state === "failed" ? (
-        <Text className="mt-1 text-xs text-danger-text" accessibilityRole="alert">
-          The PDF could not be downloaded. Try again.
+      {pdf.state === "idle" || pdf.state === "working" ? (
+        <Text className="text-center text-xs text-text-secondary">
+          Send it on WhatsApp or email, or save it to your phone.
         </Text>
+      ) : (
+        <PdfMessage state={pdf.state} />
+      )}
+    </View>
+  );
+}
+
+function DocumentRow({ document, first }: { document: TaxDocument; first: boolean }) {
+  const pdf = useSharePdf(document);
+  return (
+    <View className={first ? "gap-1 py-3" : "gap-1 border-t border-line py-3"}>
+      <View className="flex-row items-start justify-between gap-3">
+        <View className="min-w-0 flex-1">
+          <Text className="text-sm font-medium text-text">{document.title}</Text>
+          <Text className="font-mono text-xs text-text-secondary">{document.number}</Text>
+        </View>
+        <Money value={document.total} className="text-sm tabular-nums text-text" />
+        <Button
+          variant="ghost"
+          size="sm"
+          onPress={() => void pdf.share()}
+          loading={pdf.state === "working"}
+          loadingLabel="Preparing PDF"
+          accessibilityLabel={`Share ${document.title.toLowerCase()} ${document.number}`}
+        >
+          PDF
+        </Button>
+      </View>
+      <PdfMessage state={pdf.state} />
+    </View>
+  );
+}
+
+function ReferenceRow({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  function copy() {
+    void Clipboard.setStringAsync(value).then(() => setCopied(true));
+  }
+
+  return (
+    <View className="flex-row items-center justify-between gap-2">
+      <View className="min-w-0 flex-1">
+        <Text className="text-xs text-text-muted">{label}</Text>
+        <Text className="font-mono text-xs text-text" selectable>
+          {value}
+        </Text>
+      </View>
+      <Pressable
+        onPress={copy}
+        accessibilityRole="button"
+        accessibilityLabel={copied ? `${label} copied` : `Copy ${label}`}
+        className="min-h-11 min-w-11 flex-row items-center justify-center gap-1 rounded-control px-2 active:bg-selected-surface"
+      >
+        {copied ? (
+          <Check size={14} color={COLOR_TOKENS.infoText} />
+        ) : (
+          <Copy size={14} color={COLOR_TOKENS.infoText} />
+        )}
+        <Text className="text-xs font-semibold text-text-link">{copied ? "Copied" : "Copy"}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** The booking and order IDs, folded away: a support agent needs them, a Customer rarely does. */
+function References({ bookingId, orderId }: { bookingId: string; orderId: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View className="rounded-card border border-line bg-surface px-5 py-2">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((current) => !current)}
+        className="min-h-11 flex-row items-center gap-1.5"
+      >
+        <Text className="text-sm text-text-link">{open ? "▾" : "▸"}</Text>
+        <Text className="flex-1 text-sm font-semibold text-text-link">Booking and order IDs</Text>
+        <Text className="text-xs text-text-muted">For support</Text>
+      </Pressable>
+      {open ? (
+        <View className="gap-3 pb-3 pt-1">
+          <ReferenceRow label="Booking ID" value={bookingId} />
+          <ReferenceRow label="Order ID" value={orderId} />
+          <Text className="text-xs text-text-secondary">
+            Quote these if you write to {SUPPORT.email} about this payment.
+          </Text>
+        </View>
       ) : null}
     </View>
   );
@@ -121,7 +225,8 @@ export function GroupReceipt({ groupId }: { groupId: string }) {
     return (
       <View className="gap-4 px-4 py-6">
         <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-96 w-full rounded-xl" />
+        <Skeleton className="h-72 w-full rounded-card" />
+        <Skeleton className="h-48 w-full rounded-card" />
       </View>
     );
   }
@@ -148,7 +253,7 @@ export function GroupReceipt({ groupId }: { groupId: string }) {
     );
   }
 
-  if (orderQuery.isPending) return <Skeleton className="mx-4 mt-6 h-96 w-full rounded-xl" />;
+  if (orderQuery.isPending) return <Skeleton className="mx-4 mt-6 h-72 rounded-card" />;
 
   if (orderQuery.data == null) {
     return (
@@ -165,159 +270,122 @@ export function GroupReceipt({ groupId }: { groupId: string }) {
   }
 
   const order = orderQuery.data;
-  const lines = group.units.flatMap((unit) => unit.lines);
-  const invoice = order.tax_documents.find((document) => document.kind === "INVOICE") ?? null;
+  const document = paymentDocument(order);
+  const mark = STATUS_MARKS[order.status];
+  const visits = group.units;
+  const manyVisits = visits.length > 1;
 
   return (
     <ScrollView
       className="flex-1"
-      contentContainerClassName="gap-6 px-4 py-6"
+      contentContainerClassName="gap-4 px-4 py-6"
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
       }
     >
-      <View className="gap-3">
+      <View className="gap-1">
         <Link href={`/bookings/${group.id}`} asChild>
-          <Pressable className="min-h-11 justify-center">
+          <Pressable className="min-h-11 justify-center" accessibilityRole="link">
             <Text className="text-sm font-semibold text-text-link">← Back to booking</Text>
           </Pressable>
         </Link>
-        <View className="flex-row flex-wrap items-center gap-2">
-          <Badge tone={order.status === "CONFIRMED" ? "success" : "neutral"}>{ORDER_STATUS_LABELS[order.status]}</Badge>
-          {invoice === null ? null : <DownloadInvoiceButton document={invoice} />}
-          <Button
-            variant="outline"
-            className="h-11 shrink-0 px-3"
-            onPress={() =>
-              void Share.share({
-                message: `Payment receipt for booking ${group.id}`,
-              })
-            }
-          >
-            Share
-          </Button>
-        </View>
+        <Text className="text-xl font-bold text-text" accessibilityRole="header">
+          Your receipt
+        </Text>
       </View>
 
-      <View className="gap-8 rounded-xl border border-line bg-surface p-4 shadow-sm">
-        <View className="gap-6 border-b border-line pb-6">
-          <View className="min-w-0">
-            <Logo className="h-8 w-auto max-w-full" />
-            <View className="mt-3 gap-0.5">
-              <Text className="text-xs font-semibold text-text">Vsolve Hub Services India Pvt. Ltd.</Text>
-              <Text className="text-xs text-text-secondary">Home services and project marketplace</Text>
-              <Text className="text-xs text-text-secondary">
-                Plot 12, Hitech City Road, Madhapur, Hyderabad, Telangana 500081
-              </Text>
-              <Text className="text-xs text-text-secondary">Support: support@vsolvehub.com | www.vsolvehub.com</Text>
-            </View>
-          </View>
-          <View className="min-w-0 gap-1">
-            <Text className="text-xl font-bold uppercase tracking-tight text-text">Payment Receipt & Invoice</Text>
-            <Text className="text-xs text-text-secondary">
-              Tax Invoice for Booking Reference{" "}
-              <Text className="font-mono text-xs font-medium text-text">{group.id}</Text>
-            </Text>
-            <View className="mt-2 flex-row flex-wrap items-center gap-2">
-              <Badge tone={order.status === "CONFIRMED" ? "success" : "neutral"}>
-                {ORDER_STATUS_LABELS[order.status]}
-              </Badge>
-              <Text className="font-mono text-xs text-text-secondary">Order Ref: {order.id}</Text>
-            </View>
-          </View>
+      {hasTestDocument(order) ? (
+        <View className="flex-row gap-2 rounded-card border border-warning-line bg-warning-surface p-3">
+          <TriangleAlert size={16} color={COLOR_TOKENS.warningText} />
+          <Text className="flex-1 text-sm text-warning-text">
+            <Text className="text-sm font-semibold text-warning-text">Test document.</Text> This payment was made in
+            test mode, so this receipt is not valid for accounts or reimbursement.
+          </Text>
         </View>
+      ) : null}
 
-        <View className="gap-6 rounded-lg border border-line bg-surface-sunken p-4">
-          <View>
-            <Text className="mb-1 text-xs font-bold uppercase tracking-wider text-text-secondary">
-              Customer & Billing Details
+      <View className="items-center rounded-card border border-line bg-surface p-5 shadow-xs">
+        <Logo />
+        <View className={`mt-6 h-12 w-12 items-center justify-center rounded-full ${mark.className}`}>{mark.icon}</View>
+        <Text className="mt-2 text-sm font-semibold text-text">{ORDER_STATUS_LABELS[order.status]}</Text>
+        <Money value={order.total} className="mt-1 text-4xl font-bold tracking-tight tabular-nums text-text" />
+        <Text className="mt-2 text-sm text-text-secondary">Paid on {formatPaidAt(order.created_at)}</Text>
+        {document === null ? (
+          <Text className="mt-6 text-xs text-text-secondary">The PDF appears here once it has been issued.</Text>
+        ) : (
+          <>
+            <Text className="mt-1 text-center text-xs text-text-secondary">
+              {documentTitle(document)} <Text className="font-mono text-xs text-text-secondary">{document.number}</Text>
             </Text>
-            <Text className="text-sm font-semibold text-text">Service Account Holder</Text>
-            <Text className="mt-1 text-xs text-text-secondary">
-              Order Reference: <Text className="font-mono text-xs text-text-secondary">{order.id}</Text>
-            </Text>
-            <Text className="text-xs text-text-secondary">
-              Booking Reference: <Text className="font-mono text-xs text-text-secondary">{group.id}</Text>
-            </Text>
-          </View>
-          <View>
-            <Text className="mb-1 text-xs font-bold uppercase tracking-wider text-text-secondary">
-              Fulfillment Summary
-            </Text>
-            <Text className="text-xs text-text-secondary">
-              Booked Date:{" "}
-              <Text className="text-xs font-medium text-text">
-                {new Date(group.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
-              </Text>
-            </Text>
-            <Text className="mt-1 text-xs text-text-secondary">
-              Visits Scheduled:{" "}
-              <Text className="text-xs font-medium text-text">
-                {group.units.length} {group.units.length === 1 ? "visit" : "visits"}
-              </Text>
-            </Text>
-          </View>
-        </View>
+            <View className="w-full">
+              <SharePdfAction document={document} />
+            </View>
+          </>
+        )}
+      </View>
 
-        <View>
-          <View className="flex-row border-b border-line-strong bg-surface-sunken">
-            <Text className="w-[10%] px-1 py-3 text-xs font-semibold uppercase tracking-wider text-text-secondary">#</Text>
-            <Text className="w-[50%] px-1 py-3 text-xs font-semibold uppercase tracking-wider text-text-secondary">
-              Service / Description
-            </Text>
-            <Text className="w-[15%] px-1 py-3 text-center text-xs font-semibold uppercase tracking-wider text-text-secondary">
-              Qty
-            </Text>
-            <Text className="w-[25%] px-1 py-3 text-right text-xs font-semibold uppercase tracking-wider text-text-secondary">
-              Amount
-            </Text>
-          </View>
-          {lines.map((line, index) => (
-            <View key={line.id} className="flex-row border-b border-line">
-              <Text className="w-[10%] px-1 py-3 font-mono text-xs text-text-secondary">{index + 1}</Text>
-              <Text className="w-[50%] px-1 py-3 text-sm font-medium text-text">{line.label}</Text>
-              <Text className="w-[15%] px-1 py-3 text-center text-sm text-text-secondary">{line.quantity}</Text>
-              <Money value={line.amount} className="w-[25%] px-1 py-3 text-right font-mono text-sm tabular-nums text-text" />
+      <View className="rounded-card border border-line bg-surface p-5 shadow-xs">
+        <Text className="text-xs font-semibold uppercase tracking-wider text-text-muted" accessibilityRole="header">
+          What you paid for
+        </Text>
+        <View className="mt-3">
+          {visits.map((unit, index) => (
+            <View key={unit.id} className={index === 0 ? "pb-4" : "border-t border-line py-4"}>
+              {manyVisits ? (
+                <Text className="text-xs font-semibold text-text-muted">
+                  Visit {index + 1} of {visits.length}
+                </Text>
+              ) : null}
+              <Text className="text-sm font-semibold text-text">
+                {formatBookingDate(unit.starts_at)} · {formatBookingTime(unit.starts_at)} –{" "}
+                {formatBookingTime(arrivalEndsAt(unit))}
+              </Text>
+              {unit.professional !== null ? (
+                <Text className="text-xs text-text-secondary">With {unit.professional.display_name}</Text>
+              ) : null}
+              <View className="mt-3 gap-2">
+                {receiptLines(unit).map((line) => (
+                  <View key={line.id} className="flex-row items-start justify-between gap-3">
+                    <Text className="min-w-0 flex-1 text-sm text-text">{line.label}</Text>
+                    <Money value={line.amount} className="shrink-0 text-sm tabular-nums text-text" />
+                  </View>
+                ))}
+              </View>
+              {manyVisits ? (
+                <View className="mt-2 flex-row justify-between gap-3">
+                  <Text className="text-xs text-text-secondary">Visit total</Text>
+                  <Money value={unit.total} className="text-xs tabular-nums text-text-secondary" />
+                </View>
+              ) : null}
             </View>
           ))}
         </View>
-
-        <View className="gap-6 border-t border-line pt-6">
-          {order.tax_documents.length > 0 ? (
-            <View>
-              <Text className="mb-2 text-xs font-bold uppercase tracking-wider text-text-secondary">Tax Documents</Text>
-              <View className="gap-2">
-                {order.tax_documents.map((document) => (
-                  <TaxDocumentCard key={document.id} document={document} />
-                ))}
-              </View>
-            </View>
-          ) : null}
-          <View className="gap-3 rounded-lg border border-line bg-surface-sunken p-4">
-            <View className="flex-row justify-between gap-3">
-              <Text className="text-sm text-text-secondary">Subtotal</Text>
-              <Money value={order.total} className="shrink-0 font-mono text-sm tabular-nums text-text" />
-            </View>
-            <View className="flex-row justify-between gap-3">
-              <Text className="text-xs text-text-secondary">Applicable Taxes & GST</Text>
-              <Text className="shrink-0 text-xs text-text-secondary">Included</Text>
-            </View>
-            <View className="flex-row items-baseline justify-between gap-3 border-t border-line pt-3">
-              <Text className="text-base font-bold text-text">Total Paid</Text>
-              <Money value={order.total} className="shrink-0 text-2xl font-bold tabular-nums text-text" />
-            </View>
-          </View>
-        </View>
-
-        <View className="gap-1 border-t border-line pt-6">
-          <Text className="text-center text-xs font-medium text-text">
-            This is an official computer-generated tax invoice issued by Vsolve Hub Services India Pvt. Ltd.
-          </Text>
-          <Text className="text-center text-xs text-text-secondary">
-            Thank you for choosing Vsolve Hub for your home service needs!
-          </Text>
+        <View className="flex-row items-baseline justify-between gap-3 border-t border-line-strong pt-4">
+          <Text className="text-base font-bold text-text">Total paid</Text>
+          <Money value={order.total} className="text-lg font-bold tabular-nums text-text" />
         </View>
       </View>
+
+      {order.tax_documents.length > 1 ? (
+        <View className="rounded-card border border-line bg-surface p-5 shadow-xs">
+          <Text className="text-xs font-semibold uppercase tracking-wider text-text-muted" accessibilityRole="header">
+            Documents
+          </Text>
+          <View className="mt-1">
+            {order.tax_documents.map((doc, index) => (
+              <DocumentRow key={doc.id} document={doc} first={index === 0} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      <References bookingId={group.id} orderId={order.id} />
+
+      <Text className="px-2 text-center text-xs text-text-secondary">
+        {isTaxInvoice(document)
+          ? "This is a computer-generated tax invoice. The PDF is the formal copy."
+          : "This is a receipt for your payment to V Solve Hub. It is not a tax invoice."}
+      </Text>
     </ScrollView>
   );
 }

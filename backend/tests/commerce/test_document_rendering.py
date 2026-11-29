@@ -7,9 +7,11 @@ grouping and whether a test document announces itself — are checkable without 
 
 import pytest
 from django.utils import timezone
+from reportlab.pdfbase import pdfmetrics
 
 from apps.commerce.documents import DocumentLine, DocumentSpec, render_pdf
 from apps.commerce.documents.money import format_money
+from apps.commerce.documents.render import FONT, FONT_BOLD, FONT_HEAVY
 
 
 def _spec(**overrides: object) -> DocumentSpec:
@@ -41,7 +43,10 @@ class TestMoney:
             # The two that a naive thousands separator gets wrong: lakh, then crore.
             (12_345_678, "₹1,23,456.78"),
             (123_456_789, "₹12,34,567.89"),
-            (10_000_000_000, "₹1,00,00,000.00"),
+            # One crore is 1,00,00,000 rupees: 1_000_000_000 paise. This case used to pass
+            # 10_000_000_000 (ten crore) and expect one, so it failed against a correct formatter.
+            (1_000_000_000, "₹1,00,00,000.00"),
+            (10_000_000_000, "₹10,00,00,000.00"),
         ],
     )
     def test_grouping(self, paise: int, expected: str) -> None:
@@ -50,6 +55,24 @@ class TestMoney:
     def test_a_refund_keeps_its_sign_outside_the_symbol(self) -> None:
         """`-₹300.00`, not `₹-300.00`. A credit note is read at a glance."""
         assert format_money(-30_000) == "-₹300.00"
+
+
+class TestTypeface:
+    """Every amount on a receipt starts with ₹.
+
+    The page used ReportLab's built-in Helvetica, which has no rupee sign, so every receipt printed
+    "■299.00". `format_money` was right all along; the font could not draw what it returned.
+    """
+
+    @pytest.mark.parametrize("font", [FONT, FONT_BOLD, FONT_HEAVY])
+    def test_every_face_on_the_page_can_draw_the_rupee_sign(self, font: str) -> None:
+        face = pdfmetrics.getFont(font).face  # type: ignore[attr-defined]
+        assert 0x20B9 in face.charToGlyph
+
+    def test_the_page_embeds_the_bundled_font_rather_than_a_built_in_one(self) -> None:
+        pdf = render_pdf(_spec())
+
+        assert b"PlusJakartaSans" in pdf
 
 
 class TestRender:
