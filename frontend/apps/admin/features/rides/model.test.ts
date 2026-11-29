@@ -1,19 +1,25 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  KIND_VEHICLES,
   RIDE_FILTERS,
   areasOf,
+  canChangeVehicleType,
   canForceCancel,
   cancelReasonError,
   changedRates,
   distanceText,
   durationText,
+  fareText,
   fromInput,
   mapLink,
+  rateFields,
   rateForm,
   readRates,
+  rentalUsageText,
   stateLabel,
   stateTone,
+  tripTitle,
 } from "./model";
 
 const CARD = {
@@ -95,5 +101,128 @@ describe("rides model", () => {
     expect(durationText(24)).toBe("1 day");
     expect(durationText(72)).toBe("3 days");
     expect(durationText(12)).toBe("12 h");
+  });
+});
+
+const RENTAL_CARD = {
+  kind: "RENTAL",
+  per_km_paise: 1200,
+  per_minute_paise: 200,
+  free_waiting_minutes: 0,
+  waiting_per_minute_paise: 0,
+  rental_2h_paise: 49900,
+  rental_4h_paise: 84900,
+  rental_8h_paise: null,
+};
+
+describe("taxi in the rides model (Taxi brief §7)", () => {
+  it("shows each kind's own boxes, in the brief's words", () => {
+    expect(rateFields("RENTAL").map((field) => field.label)).toEqual([
+      "2 h package (₹)",
+      "4 h package (₹)",
+      "8 h package (₹)",
+      "Extra per km (₹)",
+      "Extra per minute (₹)",
+      "Free waiting (min)",
+      "Waiting per minute after that (₹)",
+    ]);
+    expect(rateFields("OUTSTATION").map((field) => field.key)).toEqual([
+      "per_km_paise",
+      "minimum_fare_paise",
+      "round_trip_per_km_paise",
+      "round_trip_min_km_per_day",
+      "free_waiting_minutes",
+      "waiting_per_minute_paise",
+    ]);
+    expect(rateFields("PARCEL")).toBe(rateFields("RIDE"));
+  });
+
+  it("reads a rental: an empty package is not offered, but one is needed", () => {
+    const form = rateForm(RENTAL_CARD);
+    expect(form.rental_8h_paise).toBe("");
+    expect(readRates(form, "RENTAL")).toEqual({
+      rates: {
+        rental_2h_paise: 49900,
+        rental_4h_paise: 84900,
+        per_km_paise: 1200,
+        per_minute_paise: 200,
+        free_waiting_minutes: 0,
+        waiting_per_minute_paise: 0,
+      },
+    });
+    expect(readRates({ ...form, rental_2h_paise: "", rental_4h_paise: " " }, "RENTAL")).toEqual({
+      error: "Set the price of at least one package.",
+    });
+  });
+
+  it("reads an outstation card, its km a day whole", () => {
+    const form = rateForm({
+      per_km_paise: 1400,
+      minimum_fare_paise: 99900,
+      round_trip_per_km_paise: 1100,
+      round_trip_min_km_per_day: 250,
+      free_waiting_minutes: 0,
+      waiting_per_minute_paise: 0,
+    });
+    const read = readRates(form, "OUTSTATION");
+    expect(read).toEqual({
+      rates: {
+        per_km_paise: 1400,
+        minimum_fare_paise: 99900,
+        round_trip_per_km_paise: 1100,
+        round_trip_min_km_per_day: 250,
+        free_waiting_minutes: 0,
+        waiting_per_minute_paise: 0,
+      },
+    });
+    expect(readRates({ ...form, round_trip_min_km_per_day: "250.5" }, "OUTSTATION")).toEqual({
+      error: expect.stringContaining("Round trip minimum km a day"),
+    });
+  });
+
+  it("sums up each kind's prices in one line", () => {
+    expect(fareText(RENTAL_CARD)).toBe(
+      "2 h ₹499 · 4 h ₹849 · extra ₹12/km, ₹2/min · 0 min free, then ₹0/min",
+    );
+    expect(
+      fareText({
+        kind: "OUTSTATION",
+        per_km_paise: 1400,
+        minimum_fare_paise: 99900,
+        round_trip_per_km_paise: 1100,
+        round_trip_min_km_per_day: 250,
+        free_waiting_minutes: 0,
+        waiting_per_minute_paise: 0,
+      }),
+    ).toBe("one way ₹14/km, at least ₹999 · round trip ₹11/km, 250 km a day · 0 min free, then ₹0/min");
+    expect(fareText({ kind: "RIDE", ...CARD })).toBe(
+      "₹15 for 1.0 km · ₹6/km, ₹1/min · at least ₹25 · 3 min free, then ₹1/min",
+    );
+  });
+
+  it("offers each kind only its own vehicles (D3)", () => {
+    expect(KIND_VEHICLES.PARCEL).toEqual(["BIKE", "AUTO"]);
+    expect(KIND_VEHICLES.RENTAL).toContain("TEMPO");
+    expect(KIND_VEHICLES.RENTAL).not.toContain("BIKE");
+    expect(KIND_VEHICLES.OUTSTATION).not.toContain("EV_CAB");
+    expect(KIND_VEHICLES.RIDE).not.toContain("TEMPO");
+  });
+
+  it("names a booked trip, lets Operations cancel it, and titles each kind", () => {
+    expect(stateLabel("BOOKED")).toBe("Booked");
+    expect(canForceCancel("BOOKED")).toBe(true);
+    expect(RIDE_FILTERS.find((filter) => filter.key === "booked")).toMatchObject({ label: "Booked", booked: true });
+    expect(tripTitle("RENTAL", "CAB")).toBe("Cab rental");
+    expect(tripTitle("OUTSTATION", "SUV")).toBe("SUV outstation");
+    expect(tripTitle("RIDE", "BIKE")).toBe("Bike ride");
+    expect(tripTitle("PARCEL", "AUTO")).toBe("Pick up & Drop · Auto");
+  });
+
+  it("says rental use, and lets the type change only in review", () => {
+    expect(rentalUsageText({ hours: 4, included_km: 40, used_minutes: 90, used_km: 12 })).toBe(
+      "1 h 30 m of 4 h · 12 of 40 km",
+    );
+    expect(canChangeVehicleType("UNDER_REVIEW")).toBe(true);
+    expect(canChangeVehicleType("APPROVED")).toBe(false);
   });
 });

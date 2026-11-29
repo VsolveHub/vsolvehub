@@ -8,6 +8,7 @@ export type OpsRideRow = Schemas["OpsRideRow"];
 export type OpsRideDetail = Schemas["OpsRideDetail"];
 export type OpsCaptain = Schemas["OpsCaptain"];
 export type OpsSos = Schemas["OpsSos"];
+export type VehicleType = Schemas["VehicleTypeEnum"];
 
 /** How often the live lists ask again: an SOS must show within 10 s (brief §7.3, scenario 25). */
 export const LIVE_REFRESH_MS = 10_000;
@@ -21,7 +22,7 @@ export function rideDetailKey(rideId: string) {
 
 /** One page of rides for a state filter and a kind (`""` for every kind), newest first. */
 export function fetchRidesPage(
-  filter: { states: string; paymentStatus?: string },
+  filter: { states: string; paymentStatus?: string; booked?: boolean },
   kind: string,
   cursor?: string,
 ): Promise<Page<OpsRideRow>> {
@@ -32,6 +33,7 @@ export function fetchRidesPage(
           state: filter.states || undefined,
           kind: kind || undefined,
           payment_status: filter.paymentStatus || undefined,
+          booked: filter.booked || undefined,
           cursor,
         },
       },
@@ -39,8 +41,25 @@ export function fetchRidesPage(
   );
 }
 
+export const captainsKey = ["ops", "rides", "captains"] as const;
+
 export function fetchCaptainsPage(cursor?: string): Promise<Page<OpsCaptain>> {
   return request(() => getApiClient().GET("/api/v1/operations/rides/captains/", { params: { query: { cursor } } }));
+}
+
+/** Operations corrects a captain's vehicle type before approval (Taxi brief D4); 409 after it. */
+export function useSetVehicleType() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ partnerId, vehicleType }: { partnerId: string; vehicleType: VehicleType }) =>
+      request(() =>
+        getApiClient().PATCH("/api/v1/operations/rides/captains/{partner_id}/vehicle/", {
+          params: { path: { partner_id: partnerId } },
+          body: { vehicle_type: vehicleType },
+        }),
+      ),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: captainsKey }),
+  });
 }
 
 export function fetchSosPage(status: string, cursor?: string): Promise<Page<OpsSos>> {

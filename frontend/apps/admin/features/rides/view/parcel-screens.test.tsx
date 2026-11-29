@@ -50,6 +50,7 @@ function parcelRide(state: string, extra: Record<string, unknown> = {}, parcel: 
     cancelled_by: "",
     cancel_reason: "",
     emergency_number: "112",
+    fare_lines: [],
     service_area_id: "area-1",
     rider: { name: "Priya", phone_number: "+919990000003" },
     captain: { name: "Ravi", phone_number: "+919000077701" },
@@ -193,7 +194,7 @@ describe("a parcel's detail (§7.2)", () => {
     client.GET.mockResolvedValue(ok(parcelRide("IN_TRIP")));
     render(<RideDetail rideId="ride-1" />, { wrapper });
 
-    expect(await screen.findByText("Pick up & Drop · BIKE")).toBeInTheDocument();
+    expect(await screen.findByText("Pick up & Drop · Bike")).toBeInTheDocument();
     expect(screen.getByText("Sending")).toBeInTheDocument();
     expect(screen.getByText("Receiver pays, at the drop")).toBeInTheDocument();
     expect(screen.getByText("On")).toBeInTheDocument(); // PIN confirmation
@@ -252,7 +253,7 @@ describe("a parcel's detail (§7.2)", () => {
     client.GET.mockResolvedValue(ok({ ...parcelRide("IN_TRIP"), kind: "RIDE", parcel: null }));
     render(<RideDetail rideId="ride-1" />, { wrapper });
 
-    expect(await screen.findByText("BIKE ride")).toBeInTheDocument();
+    expect(await screen.findByText("Bike ride")).toBeInTheDocument();
     expect(screen.queryByText("Pickup and drop details")).not.toBeInTheDocument();
   });
 });

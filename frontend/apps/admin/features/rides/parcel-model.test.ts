@@ -57,10 +57,12 @@ describe("the list filters (§7.1)", () => {
     expect(unpaid).toMatchObject({ label: "Unpaid", states: "", paymentStatus: "UNPAID" });
   });
 
-  it("has a kind filter: everything, rides, or Pick up & Drop", () => {
+  it("has a kind filter: everything, rides, rentals, outstation or Pick up & Drop", () => {
     expect(KIND_FILTERS.map((kind) => [kind.label, kind.kind])).toEqual([
       ["All", ""],
       ["Rides", "RIDE"],
+      ["Rental", "RENTAL"],
+      ["Outstation", "OUTSTATION"],
       ["Pick up & Drop", "PARCEL"],
     ]);
   });
@@ -74,7 +76,16 @@ describe("the list filters (§7.1)", () => {
 
 describe("vehicles", () => {
   it("uses the server's code for a cab (CAB, not CAR)", () => {
-    expect(VEHICLE_TYPES.map((type) => type.code)).toEqual(["BIKE", "AUTO", "CAB"]);
+    expect(VEHICLE_TYPES.map((type) => type.code)).toEqual([
+      "BIKE",
+      "AUTO",
+      "CAB",
+      "EV_CAB",
+      "PREMIUM",
+      "SUV",
+      "INNOVA",
+      "TEMPO",
+    ]);
   });
 
   it("has parcel cards for a bike or an auto only", () => {

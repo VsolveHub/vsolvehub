@@ -4,6 +4,7 @@
 export const OPEN_STATES = ["SEARCHING", "CAPTAIN_ASSIGNED", "CAPTAIN_ARRIVED", "IN_TRIP", "RETURNING"] as const;
 
 export const STATE_LABEL: Record<string, string> = {
+  BOOKED: "Booked",
   SEARCHING: "Searching",
   CAPTAIN_ASSIGNED: "Captain on the way",
   CAPTAIN_ARRIVED: "Captain at pickup",
@@ -18,7 +19,7 @@ export const STATE_LABEL: Record<string, string> = {
 export type StateTone = "info" | "success" | "warning" | "neutral";
 
 export function stateTone(state: string): StateTone {
-  if (isOpen(state)) return "info";
+  if (isOpen(state) || state === "BOOKED") return "info";
   if (state === "COMPLETED") return "success";
   if (state === "NO_CAPTAIN_FOUND") return "warning";
   return "neutral";
@@ -34,22 +35,30 @@ export function isOpen(state: string): boolean {
   return (OPEN_STATES as readonly string[]).includes(state);
 }
 
-/** Operations can close any open ride, even one in trip; never a finished one (brief §5.4). */
-export const canForceCancel = isOpen;
+/**
+ * Operations can close any open ride, even one in trip, and a trip booked for later (Taxi brief
+ * §7); never a finished one (brief §5.4).
+ */
+export function canForceCancel(state: string): boolean {
+  return isOpen(state) || state === "BOOKED";
+}
 
 /**
  * The list filters: each the comma-separated `?state=` the server takes. "Unpaid" is different: it
  * looks at every state for a parcel whose sender did not pay, for Operations to follow up (§7.1).
  */
 export interface RideFilter {
-  key: "live" | "completed" | "cancelled" | "no-captain" | "unpaid";
+  key: "live" | "booked" | "completed" | "cancelled" | "no-captain" | "unpaid";
   label: string;
   states: string;
   paymentStatus?: "UNPAID";
+  /** Trips booked for later, still waiting or searching (Taxi brief §7). */
+  booked?: true;
 }
 
 export const RIDE_FILTERS: readonly RideFilter[] = [
   { key: "live", label: "Live", states: OPEN_STATES.join(",") },
+  { key: "booked", label: "Booked", states: "", booked: true },
   { key: "completed", label: "Completed", states: "COMPLETED" },
   { key: "cancelled", label: "Cancelled", states: "CANCELLED" },
   { key: "no-captain", label: "No captain", states: "NO_CAPTAIN_FOUND" },
@@ -58,16 +67,23 @@ export const RIDE_FILTERS: readonly RideFilter[] = [
 
 export type RideFilterKey = RideFilter["key"];
 
-/** The Kind filter on the rides list (§7.1): everything, rides, or Pick up & Drop parcels. */
+/** The Kind filter on the rides list (§7.1, Taxi brief §7). */
 export const KIND_FILTERS = [
   { key: "all", label: "All", kind: "" },
   { key: "rides", label: "Rides", kind: "RIDE" },
+  { key: "rentals", label: "Rental", kind: "RENTAL" },
+  { key: "outstation", label: "Outstation", kind: "OUTSTATION" },
   { key: "parcels", label: "Pick up & Drop", kind: "PARCEL" },
 ] as const;
 
 export type KindFilterKey = (typeof KIND_FILTERS)[number]["key"];
 
-export const KIND_LABEL: Record<string, string> = { RIDE: "Ride", PARCEL: "Pick up & Drop" };
+export const KIND_LABEL: Record<string, string> = {
+  RIDE: "Ride",
+  RENTAL: "Rental",
+  OUTSTATION: "Outstation",
+  PARCEL: "Pick up & Drop",
+};
 
 export function kindLabel(kind: string | undefined): string {
   return KIND_LABEL[kind ?? "RIDE"] ?? "Ride";
@@ -135,10 +151,25 @@ export type RateKey =
   | "per_minute_paise"
   | "minimum_fare_paise"
   | "free_waiting_minutes"
-  | "waiting_per_minute_paise";
+  | "waiting_per_minute_paise"
+  | "rental_2h_paise"
+  | "rental_4h_paise"
+  | "rental_8h_paise"
+  | "round_trip_per_km_paise"
+  | "round_trip_min_km_per_day";
 
-/** The seven numbers of a rate card, typed by Operations in rupees, metres and minutes. */
-export const RATE_FIELDS: readonly { key: RateKey; label: string; unit: "rupees" | "metres" | "minutes" }[] = [
+export type RateUnit = "rupees" | "metres" | "minutes" | "km";
+
+export interface RateField {
+  key: RateKey;
+  label: string;
+  unit: RateUnit;
+  /** A rental package: empty means the card does not offer it. */
+  optional?: boolean;
+}
+
+/** The seven numbers of a ride or parcel card, typed by Operations in rupees, metres and minutes. */
+export const RATE_FIELDS: readonly RateField[] = [
   { key: "base_fare_paise", label: "Base fare (₹)", unit: "rupees" },
   { key: "included_distance_m", label: "Distance in base fare (m)", unit: "metres" },
   { key: "per_km_paise", label: "Per km after that (₹)", unit: "rupees" },
@@ -148,16 +179,49 @@ export const RATE_FIELDS: readonly { key: RateKey; label: string; unit: "rupees"
   { key: "waiting_per_minute_paise", label: "Waiting per minute after that (₹)", unit: "rupees" },
 ];
 
-export type RateForm = Record<RateKey, string>;
-export type Rates = Record<RateKey, number>;
+const WAITING_FIELDS = RATE_FIELDS.filter(({ key }) => key === "free_waiting_minutes" || key === "waiting_per_minute_paise");
 
-/** What the server stores (paise, metres, minutes) as the text in a form box. */
-export function toInput(value: number, unit: "rupees" | "metres" | "minutes"): string {
+/** The boxes of each kind of card, as the server's `CARD_FIELDS_BY_KIND` (Taxi brief §4.1, §7.1). */
+export const RATE_FIELDS_BY_KIND: Record<string, readonly RateField[]> = {
+  RIDE: RATE_FIELDS,
+  PARCEL: RATE_FIELDS,
+  RENTAL: [
+    { key: "rental_2h_paise", label: "2 h package (₹)", unit: "rupees", optional: true },
+    { key: "rental_4h_paise", label: "4 h package (₹)", unit: "rupees", optional: true },
+    { key: "rental_8h_paise", label: "8 h package (₹)", unit: "rupees", optional: true },
+    { key: "per_km_paise", label: "Extra per km (₹)", unit: "rupees" },
+    { key: "per_minute_paise", label: "Extra per minute (₹)", unit: "rupees" },
+    ...WAITING_FIELDS,
+  ],
+  OUTSTATION: [
+    { key: "per_km_paise", label: "One way per km (₹)", unit: "rupees" },
+    { key: "minimum_fare_paise", label: "Minimum fare (₹)", unit: "rupees" },
+    { key: "round_trip_per_km_paise", label: "Round trip per km (₹)", unit: "rupees" },
+    { key: "round_trip_min_km_per_day", label: "Round trip minimum km a day", unit: "km" },
+    ...WAITING_FIELDS,
+  ],
+};
+
+export function rateFields(kind: string = "RIDE"): readonly RateField[] {
+  return RATE_FIELDS_BY_KIND[kind] ?? RATE_FIELDS;
+}
+
+const ALL_RATE_FIELDS: readonly RateField[] = [
+  ...new Map(Object.values(RATE_FIELDS_BY_KIND).flat().map((field) => [field.key, field])).values(),
+];
+
+export type RateForm = Record<RateKey, string>;
+export type Rates = Partial<Record<RateKey, number>>;
+/** A card as the server sends it: the fields a kind does not use are null. */
+export type CardRates = Partial<Record<RateKey, number | null>>;
+
+/** What the server stores (paise, metres, minutes, km) as the text in a form box. */
+export function toInput(value: number, unit: RateUnit): string {
   return unit === "rupees" ? (value / 100).toString() : value.toString();
 }
 
 /** The box's text as what the server stores, or null when it is not a valid, non-negative number. */
-export function fromInput(raw: string, unit: "rupees" | "metres" | "minutes"): number | null {
+export function fromInput(raw: string, unit: RateUnit): number | null {
   const text = raw.trim();
   if (!text) return null;
   const value = Number(text);
@@ -166,24 +230,63 @@ export function fromInput(raw: string, unit: "rupees" | "metres" | "minutes"): n
   return Number.isInteger(value) ? value : null;
 }
 
-export function rateForm(card: Rates | null): RateForm {
-  return Object.fromEntries(RATE_FIELDS.map(({ key, unit }) => [key, card ? toInput(card[key], unit) : ""])) as RateForm;
+export function rateForm(card: CardRates | null): RateForm {
+  return Object.fromEntries(
+    ALL_RATE_FIELDS.map(({ key, unit }) => {
+      const value = card?.[key];
+      return [key, value == null ? "" : toInput(value, unit)];
+    }),
+  ) as RateForm;
 }
 
-/** Every number read from the form, or the label of the first box that is wrong. */
-export function readRates(form: RateForm): { rates: Rates } | { error: string } {
-  const rates: Partial<Rates> = {};
-  for (const { key, label, unit } of RATE_FIELDS) {
+/**
+ * The kind's numbers read from the form, or the label of the first box that is wrong. An empty
+ * rental package is left out (not offered); a rental needs at least one.
+ */
+export function readRates(form: RateForm, kind: string = "RIDE"): { rates: Rates } | { error: string } {
+  const rates: Rates = {};
+  for (const { key, label, unit, optional } of rateFields(kind)) {
+    if (optional && !form[key].trim()) continue;
     const value = fromInput(form[key], unit);
     if (value === null) return { error: `Check “${label}”: a number, 0 or more${unit === "rupees" ? "" : ", whole"}.` };
     rates[key] = value;
   }
-  return { rates: rates as Rates };
+  if (kind === "RENTAL" && rateFields(kind).every(({ key, optional }) => !optional || rates[key] === undefined)) {
+    return { error: "Set the price of at least one package." };
+  }
+  return { rates };
 }
 
 /** Only what changed, since an edit saves a new version (the server refuses an empty edit). */
-export function changedRates(card: Rates, rates: Rates): Partial<Rates> {
-  return Object.fromEntries(RATE_FIELDS.filter(({ key }) => card[key] !== rates[key]).map(({ key }) => [key, rates[key]]));
+export function changedRates(card: CardRates, rates: Rates): Rates {
+  return Object.fromEntries(
+    (Object.keys(rates) as RateKey[]).filter((key) => card[key] !== rates[key]).map((key) => [key, rates[key]]),
+  );
+}
+
+/** One short line of a card's prices, in the kind's own words, for the list. */
+export function fareText(card: CardRates & { kind?: string }): string {
+  const money = (key: RateKey) => `₹${((card[key] ?? 0) / 100).toString()}`;
+  const waiting = `${card.free_waiting_minutes ?? 0} min free, then ${money("waiting_per_minute_paise")}/min`;
+  if (card.kind === "RENTAL") {
+    const packages = ([2, 4, 8] as const)
+      .filter((hours) => card[`rental_${hours}h_paise`] != null)
+      .map((hours) => `${hours} h ${money(`rental_${hours}h_paise`)}`);
+    return [...packages, `extra ${money("per_km_paise")}/km, ${money("per_minute_paise")}/min`, waiting].join(" · ");
+  }
+  if (card.kind === "OUTSTATION") {
+    return [
+      `one way ${money("per_km_paise")}/km, at least ${money("minimum_fare_paise")}`,
+      `round trip ${money("round_trip_per_km_paise")}/km, ${card.round_trip_min_km_per_day ?? 0} km a day`,
+      waiting,
+    ].join(" · ");
+  }
+  return [
+    `${money("base_fare_paise")} for ${distanceText(card.included_distance_m ?? 0)}`,
+    `${money("per_km_paise")}/km, ${money("per_minute_paise")}/min`,
+    `at least ${money("minimum_fare_paise")}`,
+    waiting,
+  ].join(" · ");
 }
 
 /** The areas Operations can add a card for: those that already have one (areas come from the seed in V1). */
@@ -198,16 +301,63 @@ export const VEHICLE_TYPES = [
   { code: "BIKE", label: "Bike" },
   { code: "AUTO", label: "Auto" },
   { code: "CAB", label: "Cab" },
+  { code: "EV_CAB", label: "EV Cab" },
+  { code: "PREMIUM", label: "Premium" },
+  { code: "SUV", label: "SUV" },
+  { code: "INNOVA", label: "Innova" },
+  { code: "TEMPO", label: "Tempo Traveller" },
 ] as const;
 
-/** What a card is for: rides, or Pick up & Drop parcels (§7.3). */
+/** What a card is for (§7.3, Taxi brief §7.1). */
 export const RATE_KINDS = [
   { code: "RIDE", label: "Ride" },
+  { code: "RENTAL", label: "Rental" },
+  { code: "OUTSTATION", label: "Outstation" },
   { code: "PARCEL", label: "Pick up & Drop" },
 ] as const;
 
 /** A parcel card exists only for these (D2): there are no cab parcels. */
 export const PARCEL_VEHICLES = ["BIKE", "AUTO"] as const;
+
+/**
+ * The vehicles each kind of card may be for, as the server's `KIND_VEHICLE_TYPES` (Taxi brief D3).
+ * Only to narrow the form: the server refuses any other pair with `vehicle_not_allowed_for_kind`.
+ */
+export const KIND_VEHICLES: Record<string, readonly string[]> = {
+  RIDE: ["BIKE", "AUTO", "CAB", "EV_CAB", "PREMIUM", "SUV", "INNOVA"],
+  PARCEL: PARCEL_VEHICLES,
+  RENTAL: ["CAB", "EV_CAB", "PREMIUM", "SUV", "INNOVA", "TEMPO"],
+  OUTSTATION: ["CAB", "PREMIUM", "SUV", "INNOVA", "TEMPO"],
+};
+
+/** "Cab rental", "SUV outstation", "Bike ride", "Pick up & Drop · Bike": a ride's title. */
+export function tripTitle(kind: string, vehicle: string): string {
+  const name = VEHICLE_TYPES.find((type) => type.code === vehicle)?.label ?? vehicle;
+  if (kind === "PARCEL") return `Pick up & Drop · ${name}`;
+  if (kind === "RENTAL") return `${name} rental`;
+  if (kind === "OUTSTATION") return `${name} outstation`;
+  return `${name} ride`;
+}
+
+/** The application states in which Operations may still change a captain's vehicle type (D4). */
+export const VEHICLE_EDITABLE_APPROVALS = ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "CHANGES_REQUIRED"] as const;
+
+export function canChangeVehicleType(approval: string): boolean {
+  return (VEHICLE_EDITABLE_APPROVALS as readonly string[]).includes(approval);
+}
+
+/** "1 h 30 m of 4 h · 12 of 40 km", from the server's `rental` block. */
+export function rentalUsageText(usage: {
+  hours: number;
+  included_km: number;
+  used_minutes: number;
+  used_km: number;
+}): string {
+  const hours = Math.floor(usage.used_minutes / 60);
+  const rest = usage.used_minutes % 60;
+  const used = hours === 0 ? `${rest} m` : rest === 0 ? `${hours} h` : `${hours} h ${rest} m`;
+  return `${used} of ${usage.hours} h · ${usage.used_km} of ${usage.included_km} km`;
+}
 
 /**
  * The limits Operations starts a new parcel card with (D5). Only a starting point: the saved card

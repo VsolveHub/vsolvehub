@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { VEHICLE_TYPES, durationText, fromInput, toInput } from "../model";
 import { usePassPlans, useSavePassPlan, type PassPlan, type PassPlanWrite } from "../queries";
-import { Stacked, Table, Td, Th, Toolbar } from "./layout";
+import { Stacked, Table, Td, Th, Toolbar, vehicleLabel } from "./layout";
 
 function PlanDialog({ plan, onClose }: { plan: PassPlan | null; onClose: () => void }) {
   const save = useSavePassPlan();
@@ -210,7 +210,7 @@ export function PassPlans() {
                 <Stacked main={plan.name} sub={<span className="font-mono">{plan.code}</span>} />
               </Td>
               <Td numeric>{plan.price_paise === 0 ? "Free" : formatMoney(plan.price_paise)}</Td>
-              <Td>{VEHICLE_TYPES.find((type) => type.code === plan.vehicle_type)?.label ?? "All"}</Td>
+              <Td>{plan.vehicle_type ? vehicleLabel(plan.vehicle_type) : "All"}</Td>
               <Td>
                 {durationText(plan.duration_hours)}
                 {plan.max_trips ? ` · ${plan.max_trips} trips` : ""}

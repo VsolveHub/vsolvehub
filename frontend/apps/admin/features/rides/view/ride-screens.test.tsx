@@ -39,6 +39,7 @@ function ride(state: string) {
     cancelled_by: "",
     cancel_reason: "",
     emergency_number: "112",
+    fare_lines: [],
     service_area_id: "area-1",
     rider: { name: "Priya", phone_number: "+919990000003" },
     captain: { name: "Ravi", phone_number: "+919000077701" },

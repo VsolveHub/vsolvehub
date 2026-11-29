@@ -1,26 +1,26 @@
 "use client";
 
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Badge, Button, Dialog, EmptyState, ErrorState, Field, Input, Select, Spinner, formatMoney } from "@vsolve/ui";
+import { Badge, Button, Dialog, EmptyState, ErrorState, Field, Input, Select, Spinner } from "@vsolve/ui";
 import { useState, type ReactNode } from "react";
 
 import {
   KIND_FILTERS,
+  KIND_VEHICLES,
   PARCEL_DEFAULTS,
-  PARCEL_VEHICLES,
-  RATE_FIELDS,
   RATE_KINDS,
   SIZE_LABEL_MAX,
   VEHICLE_TYPES,
   areasOf,
   changedParcelLimits,
   changedRates,
-  distanceText,
+  fareText,
   fromInput,
   gramsToKg,
   kgToGrams,
   kindLabel,
   limitsText,
+  rateFields,
   rateForm,
   readParcelLimits,
   readRates,
@@ -46,11 +46,24 @@ const UNIT_HINT = {
   rupees: "Enter an amount in rupees, 0 or more.",
   metres: "Enter whole metres, 0 or more.",
   minutes: "Enter whole minutes, 0 or more.",
+  km: "Enter whole km, 0 or more.",
 } as const;
 
-function boxProblems(form: RateForm, parcel: boolean, weightKg: string, size: string): Problems {
+function boxProblems(
+  form: RateForm,
+  kind: string,
+  card: RideRateCard | null,
+  weightKg: string,
+  size: string,
+): Problems {
   const problems: Problems = {};
-  for (const { key, unit } of RATE_FIELDS) {
+  const parcel = kind === "PARCEL";
+  for (const { key, unit, optional } of rateFields(kind)) {
+    if (optional && !form[key].trim()) {
+      // An edit keeps the packages the card has: a package stops only with a new card.
+      if (card?.[key] != null) problems[key] = "To stop offering a package, switch the card off and add a new one.";
+      continue;
+    }
     if (fromInput(form[key], unit) === null) problems[key] = UNIT_HINT[unit];
   }
   if (parcel) {
@@ -116,23 +129,24 @@ function RateCardDialog({
 
   function chooseKind(next: RideRateCard["kind"]) {
     setKind(next);
-    // There are no cab parcels: a chosen cab is cleared when the card becomes a parcel card.
-    if (next === "PARCEL" && !(PARCEL_VEHICLES as readonly string[]).includes(vehicle)) setVehicle("");
+    setProblems({});
+    // Each kind has its own vehicles (D3): one the new kind does not take is cleared.
+    if (!(KIND_VEHICLES[next] ?? []).includes(vehicle)) setVehicle("");
   }
 
   function submit() {
-    const found = boxProblems(form, parcel, weightKg, size);
+    const found = boxProblems(form, kind, card, weightKg, size);
     if (!card && !areaId) found.area = "Choose an area.";
     if (!card && !vehicle) found.vehicle = "Choose a vehicle.";
     setProblems(found);
     if (Object.values(found).some(Boolean)) return setProblem(null);
 
-    const read = readRates(form);
+    const read = readRates(form, kind);
     if ("error" in read) return setProblem(read.error);
     const limits = parcel ? readParcelLimits(weightKg, size) : null;
     if (limits && "error" in limits) return setProblem(limits.error);
     if (card) {
-      const changed: Record<string, number | string> = changedRates(card, read.rates);
+      const changed: Record<string, number | string> = { ...changedRates(card, read.rates) };
       if (limits) Object.assign(changed, changedParcelLimits(card, limits.limits));
       if (Object.keys(changed).length === 0) return setProblem("Nothing changed.");
       setProblem(null);
@@ -162,7 +176,7 @@ function RateCardDialog({
       }}
       title={
         card
-          ? `Edit ${card.service_area_name} · ${vehicleLabel(card.vehicle_type)}${parcel ? " · Pick up & Drop" : ""}`
+          ? `Edit ${card.service_area_name} · ${vehicleLabel(card.vehicle_type)}${kind === "RIDE" ? "" : ` · ${kindLabel(kind)}`}`
           : "Add a rate card"
       }
       description={
@@ -213,21 +227,28 @@ function RateCardDialog({
             </Field>
             <Field label="Vehicle" required error={problems.vehicle}>
               <Select value={vehicle} placeholder="Choose a vehicle" onChange={(e) => chooseVehicle(e.target.value)}>
-                {VEHICLE_TYPES.filter((type) => !parcel || (PARCEL_VEHICLES as readonly string[]).includes(type.code)).map(
-                  (type) => (
-                    <option key={type.code} value={type.code}>
-                      {type.label}
-                    </option>
-                  ),
-                )}
+                {VEHICLE_TYPES.filter((type) => (KIND_VEHICLES[kind] ?? []).includes(type.code)).map((type) => (
+                  <option key={type.code} value={type.code}>
+                    {type.label}
+                  </option>
+                ))}
               </Select>
             </Field>
           </Section>
         )}
 
-        <Section title="Fare" hint="Amounts in rupees, distance in metres, time in minutes.">
-          {RATE_FIELDS.map(({ key, label }) => (
-            <Field key={key} label={label} required error={problems[key]}>
+        <Section
+          title="Fare"
+          hint={
+            kind === "RENTAL"
+              ? "Amounts in rupees, time in minutes. Leave a package empty if this vehicle doesn't offer it."
+              : kind === "OUTSTATION"
+                ? "Amounts in rupees, time in minutes."
+                : "Amounts in rupees, distance in metres, time in minutes."
+          }
+        >
+          {rateFields(kind).map(({ key, label, optional }) => (
+            <Field key={key} label={label} required={!optional} error={problems[key]}>
               <Input
                 inputMode="decimal"
                 value={form[key]}
@@ -283,7 +304,7 @@ function SwitchOff({ card, onClose }: { card: RideRateCard; onClose: () => void 
       onOpenChange={(next) => {
         if (!next && !save.isPending) onClose();
       }}
-      title={`Switch off ${card.kind === "PARCEL" ? "Pick up & Drop · " : ""}${card.vehicle_type} in ${card.service_area_name}?`}
+      title={`Switch off ${card.kind === "RIDE" ? "" : `${kindLabel(card.kind)} · `}${vehicleLabel(card.vehicle_type)} in ${card.service_area_name}?`}
       description={
         card.kind === "PARCEL"
           ? "Customers here stop seeing Pick up & Drop for this vehicle at once. Parcels already booked go ahead. Add a new card to switch it back on."
@@ -336,9 +357,18 @@ export function RateCards() {
   }
 
   const kindFilter = KIND_FILTERS.find((k) => k.key === kindKey)?.kind ?? "";
-  const shown = cards.data.filter(
-    (card) => (showAll || card.is_active) && (kindFilter === "" || (card.kind ?? "RIDE") === kindFilter),
-  );
+  const vehicleOrder = (code: string) => VEHICLE_TYPES.findIndex((type) => type.code === code);
+  const kindOrder = (code: string) => RATE_KINDS.findIndex((kind) => kind.code === code);
+  // Grouped by vehicle, then kind (Taxi brief §7.1).
+  const shown = cards.data
+    .filter((card) => (showAll || card.is_active) && (kindFilter === "" || (card.kind ?? "RIDE") === kindFilter))
+    .sort(
+      (a, b) =>
+        a.service_area_name.localeCompare(b.service_area_name) ||
+        vehicleOrder(a.vehicle_type) - vehicleOrder(b.vehicle_type) ||
+        kindOrder(a.kind) - kindOrder(b.kind) ||
+        b.version - a.version,
+    );
   const areas = areasOf(cards.data);
 
   return (
@@ -363,15 +393,9 @@ export function RateCards() {
           head={
             <>
               <Th>Area</Th>
-              <Th>Type</Th>
               <Th>Vehicle</Th>
-              <Th numeric>Base fare</Th>
-              <Th numeric>Distance in base fare</Th>
-              <Th numeric>Per km</Th>
-              <Th numeric>Per minute</Th>
-              <Th numeric>Minimum fare</Th>
-              <Th numeric>Free waiting time</Th>
-              <Th numeric>Waiting per minute</Th>
+              <Th>Type</Th>
+              <Th>Fare</Th>
               <Th>Status</Th>
               <Th>
                 <span className="sr-only">Actions</span>
@@ -382,17 +406,11 @@ export function RateCards() {
           {shown.map((card) => (
             <tr key={card.id} className="hover:bg-surface-sunken">
               <Td className="font-semibold">{card.service_area_name}</Td>
-              <Td className="whitespace-nowrap">{kindLabel(card.kind)}</Td>
               <Td>
                 <Stacked main={vehicleLabel(card.vehicle_type)} sub={card.kind === "PARCEL" ? limitsText(card) : undefined} />
               </Td>
-              <Td numeric>{formatMoney(card.base_fare_paise)}</Td>
-              <Td numeric>{distanceText(card.included_distance_m)}</Td>
-              <Td numeric>{formatMoney(card.per_km_paise)}</Td>
-              <Td numeric>{formatMoney(card.per_minute_paise)}</Td>
-              <Td numeric>{formatMoney(card.minimum_fare_paise)}</Td>
-              <Td numeric>{card.free_waiting_minutes} min</Td>
-              <Td numeric>{formatMoney(card.waiting_per_minute_paise)}</Td>
+              <Td className="whitespace-nowrap">{kindLabel(card.kind)}</Td>
+              <Td className="text-text">{fareText(card)}</Td>
               <Td>
                 <Stacked
                   main={card.is_active ? <Badge tone="success">Active</Badge> : <Badge tone="neutral">Retired</Badge>}

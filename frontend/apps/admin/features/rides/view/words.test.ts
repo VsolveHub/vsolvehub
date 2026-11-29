@@ -7,6 +7,8 @@ describe("full words, never codes, on the Rides screens", () => {
     expect(vehicleLabel("BIKE")).toBe("Bike");
     expect(vehicleLabel("AUTO")).toBe("Auto");
     expect(vehicleLabel("CAB")).toBe("Cab");
+    expect(vehicleLabel("EV_CAB")).toBe("EV Cab");
+    expect(vehicleLabel("TEMPO")).toBe("Tempo Traveller");
     expect(vehicleLabel(null)).toBe("—");
   });
 

@@ -15,10 +15,11 @@ import {
   canForceCancel,
   cancelReasonError,
   distanceText,
-  kindLabel,
   paymentText,
+  rentalUsageText,
   stateLabel,
   stateTone,
+  tripTitle,
 } from "../model";
 import { useForceCancel, useOpsRide, type OpsRideDetail } from "../queries";
 
@@ -179,9 +180,7 @@ export function RideDetail({ rideId }: { rideId: string }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-navy-900">
-            {data.kind === "PARCEL" ? `${kindLabel(data.kind)} · ${data.vehicle_type}` : `${data.vehicle_type} ride`}
-          </h1>
+          <h1 className="text-2xl font-bold text-navy-900">{tripTitle(data.kind, data.vehicle_type)}</h1>
           <Badge tone={stateTone(data.state)}>{stateLabel(data.state, data.kind)}</Badge>
         </div>
         {canForceCancel(data.state) ? <ForceCancel ride={data} /> : null}
@@ -214,8 +213,19 @@ export function RideDetail({ rideId }: { rideId: string }) {
 
         <Card className="p-4">
           <h2 className="mb-2 font-semibold text-text">Trip</h2>
+          {data.pickup_at ? <Row label="Pickup time">{when(data.pickup_at)}</Row> : null}
           <Row label="From">{data.pickup.address}</Row>
-          <Row label="To">{data.drop.address}</Row>
+          {/* A rental has no destination (Taxi brief D10). */}
+          <Row label="To">{data.kind === "RENTAL" ? "Pickup only" : data.drop.address}</Row>
+          {data.kind === "RENTAL" && data.rental_hours != null ? (
+            <Row label="Package">
+              {data.rental ? `${data.rental.hours} h · ${data.rental.included_km} km` : `${data.rental_hours} h`}
+            </Row>
+          ) : null}
+          {data.rental ? <Row label="Used">{rentalUsageText(data.rental)}</Row> : null}
+          {data.kind === "OUTSTATION" ? (
+            <Row label="Trip">{data.round_trip ? `Round trip, back ${when(data.return_at)}` : "One way"}</Row>
+          ) : null}
           <Row label="Fare">{formatMoney(data.fare_paise)}</Row>
           <Row label="Waiting">{formatMoney(data.waiting_paise)}</Row>
           <Row label="Final fare">{data.final_fare_paise != null ? formatMoney(data.final_fare_paise) : "—"}</Row>
@@ -231,6 +241,18 @@ export function RideDetail({ rideId }: { rideId: string }) {
       </div>
 
       {data.parcel ? <ParcelDetails parcel={data.parcel} /> : null}
+
+      {data.fare_lines.length > 0 ? (
+        // The bill line by line, as the server worked it out (Taxi brief §6.4).
+        <Card className="p-4">
+          <h2 className="mb-2 font-semibold text-text">Bill</h2>
+          {data.fare_lines.map((line) => (
+            <Row key={line.code} label={line.text}>
+              {formatMoney(line.amount_paise)}
+            </Row>
+          ))}
+        </Card>
+      ) : null}
 
       <Card className="p-4">
         <h2 className="mb-2 font-semibold text-text">What happened</h2>

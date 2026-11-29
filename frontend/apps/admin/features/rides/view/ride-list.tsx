@@ -52,7 +52,9 @@ export function RideList() {
               ? "No rides going right now"
               : filterKey === "unpaid"
                 ? "Nothing unpaid"
-                : "No rides here yet"
+                : filterKey === "booked"
+                  ? "Nothing booked for later"
+                  : "No rides here yet"
           }
           description={
             filterKey === "live"
@@ -86,6 +88,12 @@ export function RideList() {
                 >
                   {WHEN.format(new Date(ride.created_at))}
                 </Link>
+                {ride.pickup_at ? (
+                  // Booked for later (Taxi brief §7.2): when the rider is to be picked up.
+                  <div className="mt-0.5 whitespace-nowrap text-xs text-text-secondary">
+                    Pickup {WHEN.format(new Date(ride.pickup_at))}
+                  </div>
+                ) : null}
               </Td>
               <Td>
                 <Badge tone={stateTone(ride.state)}>{stateLabel(ride.state, ride.kind)}</Badge>
