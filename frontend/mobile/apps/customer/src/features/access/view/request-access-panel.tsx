@@ -357,6 +357,7 @@ function A5Access({ requirementId, supportAction }: RequestAccessPanelProps) {
           readError={planQuery.error}
           onRetryRead={() => void planQuery.refetch()}
           checkoutAvailable={state !== null && canCheckOutVisitPlan(state)}
+          holdExpiresAt={state?.hold_expires_at ?? null}
           checkoutPriceLabel={checkoutFlow.chargeableLabel}
           onStartCheckout={checkoutFlow.openPayment}
           isStartingCheckout={checkoutFlow.isPending}
