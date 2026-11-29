@@ -254,7 +254,9 @@ export function AddressStage({
               Back to saved addresses
             </Button>
           ) : mode === "add" ? (
-            <>
+            // Wraps, as the website's footer does: two labels this long do not fit side by side
+            // on a narrow phone.
+            <View className="w-full flex-row flex-wrap justify-end gap-2">
               <Button variant="ghost" onPress={() => setMode("list")}>
                 Back to saved addresses
               </Button>
@@ -265,16 +267,16 @@ export function AddressStage({
               >
                 Save and use
               </Button>
-            </>
+            </View>
           ) : mode === "list" ? (
-            <>
+            <View className="w-full flex-row flex-wrap justify-end gap-2">
               <Button variant="ghost" onPress={closePicker}>
                 Cancel
               </Button>
               <Button onPress={commitSelection} disabled={pendingAddressId === null}>
                 Use this address
               </Button>
-            </>
+            </View>
           ) : null
         }
       >
