@@ -100,6 +100,7 @@ import { JobFormError, JobFormScreen } from "./mobile/job-form-screen";
 import { RateScreen } from "./mobile/rate-screen";
 import { OccasionFields, OccasionScreen } from "./occasion-screen";
 import { PresetQuestions, requiredAnswersPresent } from "./preset-questions";
+import { PriceSummary } from "./price-summary";
 import { RateTermsLink } from "./rate-terms-sheet";
 import { WorkPickerScreen, WorkTypeIcon } from "./work-picker-screen";
 
@@ -785,13 +786,6 @@ export function BookCrewScreen({ service, variant }: BookCrewScreenProps) {
           ) : isFixedTeam && guestLimit !== null ? (
             <FixedTeamRateSummary days={size?.days ?? 1} guestLimit={guestLimit} />
           ) : undefined
-        }
-        crewLabel={
-          isEvent && mixLabel !== null
-            ? "for the whole event"
-            : isFixedTeam
-              ? "for the cook team, full day"
-              : undefined
         }
         unavailable={
           rate === null && state !== null && !previewQuery.isFetching ? (
@@ -1813,12 +1807,14 @@ function TrimmedRateRail({
           <p className="text-sm leading-6 text-text-secondary">{placeholder}</p>
         ) : (
           <>
-            <p className="text-sm font-semibold text-text">
-              {rate.dayRateLabel} a day to the crew
-            </p>
-            <p className="mt-1 text-sm text-text-secondary">
-              {rate.bookingFeeLabel} booking fee when a supervisor accepts
-            </p>
+            <PriceSummary
+              totalLabel={rate.totalLabel}
+              bookingFeeLabel={rate.bookingFeeLabel}
+              leadDayReceiptLabel={rate.leadDayReceiptLabel}
+              headcount={rate.headcount}
+              days={rate.days}
+              showSize
+            />
           </>
         )}
       </div>

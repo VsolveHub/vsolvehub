@@ -5,13 +5,14 @@ import type { ReactNode } from "react";
 
 import { MobileScreen } from "@/features/booking/view/mobile-screen";
 import { toRateTermsView, type RateDisclosureView } from "../../adapters";
+import { PriceSummary } from "../price-summary";
 import { RateTermsLink } from "../rate-terms-sheet";
 
 /**
  * A3 · 13 — Our rate for this.
  *
- * Step three of three, trimmed to what a Customer decides on: the day rate,
- * the total, the two money lines, and one link to everything else. The full
+ * Step three of three, trimmed to what a Customer decides on: the total, the
+ * two money lines (`PriceSummary`), and one link to everything else. The full
  * explanation — inclusions, overtime, add-ons, the cancellation window, the
  * wage-money promise — lives in `RateTermsSheet` now, not repeated here.
  *
@@ -34,8 +35,6 @@ export interface RateScreenProps {
   unavailable?: ReactNode;
   /** What is being priced — the event card — between the rate and the money. */
   summary?: ReactNode;
-  /** Product wording for the single day-rate line. */
-  crewLabel?: string;
 }
 
 export function RateScreen({
@@ -47,7 +46,6 @@ export function RateScreen({
   notice,
   unavailable,
   summary,
-  crewLabel,
 }: RateScreenProps) {
   return (
     <MobileScreen
@@ -78,12 +76,14 @@ export function RateScreen({
             {summary}
 
             <div className="rounded-2xl border border-line bg-surface p-4">
-              <p className="text-sm font-semibold text-text">
-                {rate.dayRateLabel} {crewLabel ?? "a day to the crew"}
-              </p>
-              <p className="mt-1 text-sm text-text-secondary">
-                {rate.bookingFeeLabel} booking fee when a supervisor accepts
-              </p>
+              <PriceSummary
+                totalLabel={rate.totalLabel}
+                bookingFeeLabel={rate.bookingFeeLabel}
+                leadDayReceiptLabel={rate.leadDayReceiptLabel}
+                headcount={rate.headcount}
+                days={rate.days}
+                showSize
+              />
             </div>
 
             <RateTermsLink terms={toRateTermsView(rate)} />
