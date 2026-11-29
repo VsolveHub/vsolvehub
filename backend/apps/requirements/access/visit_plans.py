@@ -160,11 +160,39 @@ def visit_plan_checkout_availability(requirement: CustomerRequirement) -> bool:
     plan = VisitPlan.objects.filter(requirement=requirement).first()
     if plan is None or plan.status in VisitPlan.CHARGED_STATUSES or not plan.charge_required:
         return False
-    return SiteVisit.objects.filter(
+    held = SiteVisit.objects.filter(
         requirement=requirement,
         status=SiteVisit.Status.REQUESTED,
         plan_share__isnull=False,
     ).exists()
+    return held and not _hold_has_lapsed(requirement)
+
+
+def visit_plan_hold_expires_at(requirement: CustomerRequirement) -> datetime | None:
+    """When the professional's hold on the held visit slot lapses, or None when nothing is held.
+
+    The hold is the held visit's `TENTATIVE` reservation: the same row and the same `expires_at`
+    the release sweep (`expired_visit_hold_ids`) compares against, so the time the screen counts
+    down to is the time the slot is actually handed back. Published on the visit-plan read; the
+    screen used to say the slot was "held until you do" when it was held for thirty minutes.
+    """
+    reservation = (
+        Reservation.objects.filter(
+            site_visit__requirement=requirement,
+            site_visit__status=SiteVisit.Status.REQUESTED,
+            site_visit__plan_share__isnull=False,
+            status=Reservation.Status.TENTATIVE,
+        )
+        .order_by("expires_at")
+        .first()
+    )
+    return None if reservation is None else reservation.expires_at
+
+
+def _hold_has_lapsed(requirement: CustomerRequirement) -> bool:
+    """The hold's time is up, whether or not the sweep (every two minutes) has released it yet."""
+    expires_at = visit_plan_hold_expires_at(requirement)
+    return expires_at is not None and expires_at <= timezone.now()
 
 
 def assert_visit_plan_chosen(requirement: CustomerRequirement) -> VisitPlan:
@@ -530,14 +558,27 @@ def create_visit_plan_checkout(
     ).first()
     if held is None:
         raise VisitPlanNotChargeableError()
+    # Refused before the sweep gets to it: a hold whose time is up is not a slot to pay for, even
+    # in the up-to-two minutes before the sweep hands it back.
+    hold_expires_at = visit_plan_hold_expires_at(requirement)
+    if hold_expires_at is not None and hold_expires_at <= timezone.now():
+        raise VisitPlanNotChargeableError(
+            "The professional's hold on this visit time has ended, so there is nothing to pay "
+            "right now. Nothing has been charged — we are offering your visit again.",
+        )
 
     attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.M2_VISIT_PLAN,
         amount_paise=plan.chargeable_paise,
         idempotency_key=idempotency_key,
-        # The attempt expires with the slot it is holding. A payment that lands after the hold has
-        # gone would buy a visit the vendor is no longer free for.
-        expires_at=timezone.now() + timedelta(seconds=settings.M2_VISIT_PLAN_HOLD_SECONDS),
+        # The attempt expires with the slot it is holding — the hold's own end, not a fresh thirty
+        # minutes from the press. A payment that lands after the hold has gone would buy a visit
+        # the vendor is no longer free for.
+        expires_at=(
+            hold_expires_at
+            if hold_expires_at is not None
+            else timezone.now() + timedelta(seconds=settings.M2_VISIT_PLAN_HOLD_SECONDS)
+        ),
     )
     plan.status = VisitPlan.Status.PENDING
     plan.payment_attempt = attempt

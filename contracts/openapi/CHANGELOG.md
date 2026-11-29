@@ -1,5 +1,20 @@
 # API Contract Changelog
 
+## 1.119.0 - A visit slot's hold has an end time, and an ended hold cannot be paid
+
+Additive for clients. When a professional accepts a visit time on an A5 request, the slot is held
+while the Customer pays the visit plan, for `M2_VISIT_PLAN_HOLD_SECONDS` (30 minutes). The screen
+used to say the slot was "held until you do", because nothing published when the hold ends.
+
+- **Added** `hold_expires_at` (date-time, nullable) on `VisitPlanState`
+  (`GET /requirements/{requirement_id}/visit-plan/`): when the held slot is handed back if the plan
+  is still unpaid; null when no slot is held.
+- **Changed** `checkout_available` is false once that time has passed, even before the release sweep
+  (every two minutes) hands the slot back; `POST .../visit-plan/checkout/` refuses the same case with
+  `m2_visit_plan_not_chargeable`. A new checkout's payment attempt now expires when the hold does,
+  instead of thirty minutes after the press.
+- Migration: none.
+
 ## 1.118.0 - The booking chat works without AI
 
 Additive for clients. The chat is always on now; one server switch, `AI_ASSISTANT_ENABLED`, picks

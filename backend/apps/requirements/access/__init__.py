@@ -95,6 +95,7 @@ from .visit_plans import (
     create_visit_plan_checkout,
     reschedule_plan_visit,
     visit_plan_checkout_availability,
+    visit_plan_hold_expires_at,
 )
 
 __all__ = [
@@ -149,4 +150,5 @@ __all__ = [
     "unlock_availability",
     "usable_proposals",
     "visit_plan_checkout_availability",
+    "visit_plan_hold_expires_at",
 ]

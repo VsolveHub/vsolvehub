@@ -199,6 +199,10 @@ class VisitPlanStateSerializer(serializers.Serializer[dict[str, Any]]):
     #: Mirrors `create_visit_plan_checkout`'s guard: true once a vendor holds a slot and the plan
     #: has not been paid for. The command re-checks.
     checkout_available = serializers.BooleanField(read_only=True)
+    #: When the professional's hold on the held slot lapses (1.119.0), or null when nothing is
+    #: held. The slot is handed back at this time if the plan is still unpaid, so the screen counts
+    #: down to it and stops offering the payment once it passes.
+    hold_expires_at = serializers.DateTimeField(read_only=True, allow_null=True)
     can_read_full_estimates = serializers.BooleanField(read_only=True)
     server_now = serializers.DateTimeField(read_only=True)
 

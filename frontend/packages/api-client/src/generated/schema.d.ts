@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.118.0)
- * Checksum: 53e91a2829dfdde4
+ * Source:   contracts/openapi/v1.yaml (version 1.119.0)
+ * Checksum: dfc3e0045257bc2f
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -21708,6 +21708,8 @@ export interface components {
             readonly available_tiers: components["schemas"]["VisitPlanTier"][];
             readonly visits: components["schemas"]["SiteVisit"][];
             readonly checkout_available: boolean;
+            /** Format: date-time */
+            readonly hold_expires_at: string | null;
             readonly can_read_full_estimates: boolean;
             /** Format: date-time */
             readonly server_now: string;
