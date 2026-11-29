@@ -177,4 +177,27 @@ describe("BookCrewFeeScreen", () => {
     expect(await screen.findByText(/confirming your payment/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Pay ₹300/ })).not.toBeInTheDocument();
   });
+
+  it("hands over to the request page when nobody is holding the job", async () => {
+    client.GET.mockResolvedValue(
+      ok(state({ booking: { ...booking(), status: "MATCHING", hold_expires_at: null }, checkout_available: false })),
+    );
+    renderScreen();
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/requests/req-1"));
+    // Never the held offer above "nobody is holding this job".
+    expect(screen.queryByText(/A supervisor accepted/)).not.toBeInTheDocument();
+  });
+
+  it("says the hold ended, with nothing to pay, once the countdown runs out", async () => {
+    client.GET.mockResolvedValue(
+      ok(state({ booking: { ...booking(), hold_expires_at: "2020-01-01T00:00:00.000Z" } })),
+    );
+    renderScreen();
+
+    expect(await screen.findByText("Nobody is holding this job any more")).toBeInTheDocument();
+    expect(screen.queryByText(/A supervisor accepted/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Pay ₹300/ })).not.toBeInTheDocument();
+  });
 });
+

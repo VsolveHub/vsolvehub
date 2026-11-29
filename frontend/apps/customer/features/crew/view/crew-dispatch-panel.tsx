@@ -5,6 +5,7 @@ import {
   bookingPhase,
   canCancelBooking,
   canCheckOutBookingFee,
+  isBookingFeeNotChargeable,
   useServerCountdown,
   type BookingFeePhase,
   type RateCardBookingPhase,
@@ -26,7 +27,7 @@ import type { ReactNode } from "react";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
 import { completeOrOpenCheckout } from "@/features/payment/standalone-handoff";
-// Imported rather than taken as a prop, unlike `bookCrewFeeHref`: this
+// Imported rather than taken as a prop: this
 // destination is not a function of any record — every A3 engagement lands in the
 // same list — and `lib/routes` exists precisely so both sides of the
 // server/client boundary can name a route without a function crossing it.
@@ -50,9 +51,12 @@ import {
   useRetryCrewSearch,
   useStartBookingFeeCheckout,
 } from "../queries";
+import { heldOfferMoment } from "../model/held-offer";
 import { CascadeStrip } from "./cascade-strip";
+import { HeldOfferPanel } from "./held-offer";
 import { MatchingScreen } from "./mobile/matching-screen";
 import { NoCrewScreen } from "./mobile/no-crew-screen";
+import { OfferHeldScreen } from "./mobile/offer-held-screen";
 import { RateTermsLink } from "./rate-terms-sheet";
 
 /**
@@ -91,8 +95,6 @@ import { RateTermsLink } from "./rate-terms-sheet";
 
 export interface CrewDispatchPanelProps {
   requirementId: string;
-  /** The booking-fee checkout. This feature owns no route. */
-  bookCrewFeeHref: string;
   supportAction?: ReactNode;
   /**
    * The request's own facts, for the waiting screen's rail.
@@ -113,7 +115,6 @@ export interface CrewDispatchPanelProps {
 
 export function CrewDispatchPanel({
   requirementId,
-  bookCrewFeeHref,
   supportAction,
   requestFacts,
   serviceName = "Your request",
@@ -128,8 +129,12 @@ export function CrewDispatchPanel({
   const feeCheckout = useStartBookingFeeCheckout();
 
   const [confirming, setConfirming] = useState<"cancel" | null>(null);
+  const [handoffError, setHandoffError] = useState<unknown>(null);
+  const [isHandingOff, setIsHandingOff] = useState(false);
 
   const state = rateQuery.data ?? null;
+  // With the other hooks, above the early returns: whether the held offer's clock has run out.
+  const holdCountdown = useServerCountdown(state?.booking?.hold_expires_at ?? null);
 
   if (rateQuery.isPending) {
     return (
@@ -160,19 +165,35 @@ export function CrewDispatchPanel({
   const feeAttemptId = state.booking_fee?.payment_attempt_id ?? null;
   // A fee charge was started but not finished (e.g. the page reloaded): Razorpay can reopen it.
   const canResumePendingFee = feeAttemptId !== null;
-  const feePaymentPending = feeCheckout.isPending;
+  const feePaymentPending = feeCheckout.isPending || isHandingOff;
+  const holdExpired = holdCountdown !== null && holdCountdown.isExpired;
+  const moment = heldOfferMoment({
+    feePhase,
+    canCheckOut: canCheckOutBookingFee(state),
+    holdExpired,
+  });
 
+  /**
+   * Opens the checkout, and stays on this page whatever happens.
+   *
+   * This used to send the Customer to the booking-fee route when the window did not open in time
+   * or the hand-off threw — a bare recovery page that, once the hold had lapsed, still drew the
+   * held offer above "nobody is holding this job". The offer on this page already knows every
+   * state that follows (a charge in flight with "Continue payment", a failure to try again, a
+   * lapsed hold), so the server is re-read and this page shows the true one.
+   */
   const handOffFee = async (paymentAttemptId: string) => {
+    setHandoffError(null);
+    setIsHandingOff(true);
     try {
-      const result = await completeOrOpenCheckout(paymentAttemptId, {
+      await completeOrOpenCheckout(paymentAttemptId, {
         businessName: "Vsolve Hub",
       });
-      if (result.mode === "pending") {
-        // Order not ready yet — recovery screen can retry Checkout.
-        router.push(bookCrewFeeHref);
-      }
-    } catch {
-      router.push(bookCrewFeeHref);
+    } catch (error) {
+      setHandoffError(error);
+    } finally {
+      setIsHandingOff(false);
+      void rateQuery.refetch();
     }
   };
 
@@ -187,6 +208,8 @@ export function CrewDispatchPanel({
         onSuccess: (checkout) => {
           void handOffFee(String(checkout.payment_attempt_id));
         },
+        // A refusal usually means the hold moved on under the button; the re-read shows where to.
+        onError: () => void rateQuery.refetch(),
       },
     );
   };
@@ -225,6 +248,46 @@ export function CrewDispatchPanel({
         {/* Mounted here too, because this branch returns before the panel's own
             copy. `<dialog>` renders in the top layer, so it is unaffected by the
             screen's sticky header and footer. */}
+        <CancelBookingConfirm
+          open={confirming === "cancel"}
+          onOpenChange={(open) => setConfirming(open ? "cancel" : null)}
+          feeLabel={booking.bookingFeeLabel}
+          onConfirm={() => {
+            cancel.mutate({ requirementId });
+            setConfirming(null);
+          }}
+          isPending={cancel.isPending}
+        />
+      </>
+    );
+  }
+
+  if (!isWide && phase === "offer_held") {
+    return (
+      <>
+        <OfferHeldScreen
+          title={serviceName}
+          booking={booking}
+          crewName={crewName}
+          crewLine={crewLineOf(booking, requestFacts?.startsOn ?? null)}
+          terms={toRateTermsView(booking)}
+          moment={moment}
+          canResumePendingFee={canResumePendingFee}
+          isPaymentPending={feePaymentPending}
+          onPay={startFeePayment}
+          onResumePending={() => {
+            if (feeAttemptId !== null) void handOffFee(feeAttemptId);
+          }}
+          onBack={() => router.push("/requests")}
+          onCancel={canCancelBooking(state) ? () => setConfirming("cancel") : undefined}
+          isCancelling={cancel.isPending}
+          notice={
+            <PaymentRefusal
+              error={feeCheckout.error ?? handoffError ?? cancel.error}
+              supportAction={supportAction}
+            />
+          }
+        />
         <CancelBookingConfirm
           open={confirming === "cancel"}
           onOpenChange={(open) => setConfirming(open ? "cancel" : null)}
@@ -291,11 +354,10 @@ export function CrewDispatchPanel({
       ) : null}
 
       {phase === "offer_held" ? (
-        <OfferHeld
+        <HeldOfferPanel
           booking={booking}
-          holdExpiresAt={booking.holdExpiresAt}
-          canCheckOut={canCheckOutBookingFee(state)}
-          feePhase={feePhase}
+          crewName={crewName}
+          moment={moment}
           canResumePendingFee={canResumePendingFee}
           isPaymentPending={feePaymentPending}
           onPay={startFeePayment}
@@ -356,13 +418,8 @@ export function CrewDispatchPanel({
         </div>
       ) : null}
 
-      <AccessRefusal
-        error={feeCheckout.error ?? cancel.error}
-        attempting={
-          feeCheckout.error !== null
-            ? "confirm this payment"
-            : "update this booking"
-        }
+      <PaymentRefusal
+        error={feeCheckout.error ?? handoffError ?? cancel.error}
         supportAction={supportAction}
       />
 
@@ -591,95 +648,6 @@ function FallbackHandoff({ booking }: { booking: BookingView }) {
    `M2-FE-428` entry point, and the confirmed booking
    -------------------------------------------------------------------------- */
 
-function OfferHeld({
-  booking,
-  holdExpiresAt,
-  canCheckOut,
-  feePhase,
-  canResumePendingFee,
-  isPaymentPending,
-  onPay,
-  onResumePending,
-}: {
-  booking: BookingView;
-  holdExpiresAt: string | null;
-  canCheckOut: boolean;
-  feePhase: BookingFeePhase;
-  canResumePendingFee: boolean;
-  isPaymentPending: boolean;
-  onPay: () => void;
-  onResumePending: () => void;
-}) {
-  const countdown = useServerCountdown(holdExpiresAt);
-  const terms = toRateTermsView(booking);
-
-  return (
-    <div className="rounded-card border border-success-line bg-success-surface p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="font-semibold text-text">A supervisor accepted</p>
-        {countdown !== null && !countdown.isExpired ? (
-          <Badge tone="success">
-            Holding {booking.headcount === 1 ? "1 person" : `${booking.headcount} people`}{" "}
-            <span aria-label={countdown.announce}>{countdown.display}</span>
-          </Badge>
-        ) : (
-          <Badge tone="success">Holding it for you</Badge>
-        )}
-      </div>
-
-      <p className="mt-3 text-sm font-semibold text-text">
-        Booking fee <span data-numeric>{booking.bookingFeeLabel}</span>
-      </p>
-      <p className="mt-0.5 text-sm leading-6 text-text-secondary">
-        Now, on UPI, to Vsolve. Refunded if nobody turns up.
-      </p>
-      <p className="mt-2 text-sm leading-6 text-text-secondary">
-        Then <span data-numeric>{booking.leadDayReceiptLabel}</span> a day to the crew, paid
-        by you each evening.
-      </p>
-
-      {feePhase === "pending" && canResumePendingFee ? (
-        <div className="mt-3">
-          <p className="text-sm leading-6 text-text" role="status">
-            Confirming your payment… don&rsquo;t pay again.
-          </p>
-          <Button
-            className="mt-2"
-            variant="secondary"
-            onClick={onResumePending}
-            loading={isPaymentPending}
-            loadingLabel="Opening payment"
-          >
-            Continue payment
-          </Button>
-        </div>
-      ) : feePhase === "pending" ? (
-        <p className="mt-3 text-sm leading-6 text-text" role="status">
-          Confirming your payment… don&rsquo;t pay again.
-        </p>
-      ) : canCheckOut ? (
-        <div className="mt-3">
-          <Button
-            onClick={onPay}
-            loading={isPaymentPending}
-            loadingLabel="Confirming payment"
-          >
-            {feePhase === "failed"
-              ? "Pay again"
-              : `Pay ${booking.bookingFeeLabel} & confirm`}
-          </Button>
-          <p className="mt-2 text-xs leading-5 text-text-secondary">
-            Not now — hold lapses, ₹0 charged
-          </p>
-        </div>
-      ) : null}
-
-      <div className="mt-3">
-        <RateTermsLink terms={terms} />
-      </div>
-    </div>
-  );
-}
 
 /**
  * A confirmed booking, said once — and then handed over — screen 4.
@@ -950,8 +918,25 @@ function NobodyAccepted({
   );
 }
 
+/**
+ * The phases the phone draws as whole screens rather than as a panel on the request: waiting,
+ * crew found (pay to confirm) and nobody free. The request page hands the screen over for these.
+ */
+export function isFullScreenCrewPhase(phase: RateCardBookingPhase | null): boolean {
+  return phase === "matching" || phase === "offer_held" || phase === "exhausted";
+}
+
+/**
+ * A refused payment or cancel, said once. A refused fee checkout is not repeated here: it almost
+ * always means the hold moved on, and the re-read already shows the offer as ended.
+ */
+function PaymentRefusal({ error, supportAction }: { error: unknown; supportAction?: ReactNode }) {
+  if (isBookingFeeNotChargeable(error)) return null;
+  return <AccessRefusal error={error} attempting="confirm this payment" supportAction={supportAction} />;
+}
+
 /** "4 people · 3 days · from Mon" — the waiting screen's one summary line. */
-function crewLineOf(booking: BookingView, startsOn: string | null): string {
+export function crewLineOf(booking: BookingView, startsOn: string | null): string {
   const people = `${booking.headcount} ${booking.headcount === 1 ? "person" : "people"}`;
   const days = `${booking.days} ${booking.days === 1 ? "day" : "days"}`;
   return startsOn === null ? `${people} · ${days}` : `${people} · ${days} · from ${startsOn}`;

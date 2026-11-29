@@ -65,8 +65,6 @@ export interface RequestAccessPanelProps {
   archetype: RequirementArchetype | null;
   /** Where the full quotes and estimates are read. */
   quotesHref: string;
-  /** Where the A3 booking fee is paid (revision 4). */
-  bookCrewFeeHref: string;
   supportAction?: ReactNode;
   /** Forwarded to the A3 phone screens. See `CrewDispatchPanel`. */
   serviceName?: string;
@@ -185,7 +183,6 @@ function countWord(count: number): string {
 function A3Access({
   requirementId,
   quotesHref,
-  bookCrewFeeHref,
   supportAction,
   requestFacts,
   serviceName,
@@ -206,7 +203,6 @@ function A3Access({
       {onInstantPath ? (
         <CrewDispatchPanel
           requirementId={requirementId}
-          bookCrewFeeHref={bookCrewFeeHref}
           supportAction={supportAction}
           requestFacts={requestFacts}
           serviceName={serviceName}
