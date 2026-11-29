@@ -313,11 +313,14 @@ describe("BookCrewScreen rate rail", () => {
     render(<BookCrewScreen service={service} variant={variant} />, { wrapper });
     await openRate();
 
-    // The trimmed rail shows exactly two figures — the day rate and the
-    // booking fee — both fields on the payload, plus the booking control that
-    // states the fee again rather than a total this screen would compute.
-    expect(await screen.findByText(/₹900 a day to the crew/)).toBeInTheDocument();
-    expect(screen.getAllByText(/₹300 booking fee/).length).toBeGreaterThanOrEqual(1);
+    // The price in three lines, every figure a field on the payload: the whole
+    // booking (never the per-person day rate dressed up as a total), the
+    // booking fee, and the crew's money for each day.
+    expect(await screen.findByText("₹5,400")).toBeInTheDocument();
+    expect(screen.getByText("3 people · 2 days")).toBeInTheDocument();
+    expect(screen.getByText("₹300")).toBeInTheDocument();
+    expect(screen.getByText("₹2,550")).toBeInTheDocument();
+    expect(screen.queryByText(/₹900 a day to the crew/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Book this crew/i })).toBeInTheDocument();
     expect(
       screen.getByText(/You pay ₹300 only when a supervisor accepts/),

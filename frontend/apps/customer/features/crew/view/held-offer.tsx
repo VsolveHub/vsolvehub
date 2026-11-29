@@ -5,12 +5,13 @@ import { Badge, Button } from "@vsolve/ui";
 
 import type { BookingView } from "../adapters";
 import { payLabel, type HeldOfferMoment } from "../model/held-offer";
+import { PriceSummary } from "./price-summary";
 
 /**
  * The held crew offer, drawn the same way wherever it appears.
  *
- * `HeldOfferCard` is the offer itself — who accepted, the countdown, the fee now and the wage
- * each evening — and is only ever drawn while somebody is holding the job. `HoldEndedNotice` is
+ * `HeldOfferCard` is the offer itself — who accepted, the countdown, and the price in three lines
+ * (total, pay now, the crew each day) — and is only ever drawn while somebody is holding the job. `HoldEndedNotice` is
  * what replaces it when they are not. `HeldOfferPanel` is the two plus the one control, for the
  * request page on a wide screen and the booking-fee route; the phone draws the same parts as a
  * full screen (`mobile/offer-held-screen.tsx`). Which of them shows is `heldOfferMoment`'s call.
@@ -40,16 +41,17 @@ export function HeldOfferCard({
         )}
       </div>
 
-      <p className="mt-3 text-sm font-semibold text-text">
-        Booking fee <span data-numeric>{booking.bookingFeeLabel}</span>
-      </p>
-      <p className="mt-0.5 text-sm leading-6 text-text-secondary">
-        Now, on UPI, to Vsolve. Refunded if nobody turns up.
-      </p>
-      <p className="mt-2 text-sm leading-6 text-text-secondary">
-        Then <span data-numeric>{booking.leadDayReceiptLabel}</span> a day to the crew, paid
-        by you each evening.
-      </p>
+      <div className="mt-3 border-t border-success-line pt-3">
+        <PriceSummary
+          totalLabel={booking.totalLabel}
+          bookingFeeLabel={booking.bookingFeeLabel}
+          leadDayReceiptLabel={booking.leadDayReceiptLabel}
+          headcount={booking.headcount}
+          days={booking.days}
+          feeLabel="Pay now"
+          tone="success"
+        />
+      </div>
     </div>
   );
 }
