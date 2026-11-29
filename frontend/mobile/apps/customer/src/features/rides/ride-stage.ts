@@ -1,5 +1,6 @@
 /** What the rider's ride screen shows for each ride state (brief §5.11, rider items 4–8). */
 export type RideStage =
+  | "booked"
   | "searching"
   | "no_captain"
   | "coming"
@@ -12,6 +13,8 @@ export type RideStage =
 
 export function rideStage(state: string): RideStage {
   switch (state) {
+    case "BOOKED":
+      return "booked";
     case "SEARCHING":
       return "searching";
     case "NO_CAPTAIN_FOUND":
@@ -33,9 +36,10 @@ export function rideStage(state: string): RideStage {
   }
 }
 
-/** The rider may cancel until the trip starts; after that only support can (V1 rule). */
+/** The rider may cancel until the trip starts; after that only support can (V1 rule). A trip
+ * booked for later is free to cancel (Taxi brief D9). */
 export function canRiderCancel(stage: RideStage): boolean {
-  return stage === "searching" || stage === "coming" || stage === "arrived";
+  return stage === "booked" || stage === "searching" || stage === "coming" || stage === "arrived";
 }
 
 /** The reasons the server accepts for a rider's cancel (agreed on Day 5). */

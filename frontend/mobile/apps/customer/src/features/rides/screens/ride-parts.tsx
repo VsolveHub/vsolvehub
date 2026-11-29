@@ -51,6 +51,22 @@ export function StartCode({ code }: { code: string }) {
   );
 }
 
+/** The bill line by line (Taxi brief §5.6), when there is more than the fare: from the server. */
+export function FareLines({ ride }: { ride: Ride }) {
+  const lines = ride.fare_lines ?? [];
+  if (lines.length < 2) return null;
+  return (
+    <View className="gap-1 border-t border-line pt-2">
+      {lines.map((line) => (
+        <View key={line.code} className="flex-row items-center justify-between">
+          <Text className="text-sm text-text-muted">{line.text}</Text>
+          <Text className="text-sm text-text">{formatMoney(line.amount_paise)}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** Where from, where to, and what to pay. The fare is paid to the captain, in cash or UPI. */
 export function TripSummary({ ride }: { ride: Ride }) {
   const parcel = ride.kind === "PARCEL" ? ride.parcel : null;
@@ -62,8 +78,11 @@ export function TripSummary({ ride }: { ride: Ride }) {
       </View>
       <View className="flex-row items-start gap-3">
         <View className="mt-1.5 h-2.5 w-2.5 bg-text" />
-        <Text className="flex-1 text-sm text-text">{ride.drop.address}</Text>
+        <Text className="flex-1 text-sm text-text">
+          {ride.kind === "RENTAL" ? `Pickup only · ${ride.rental_hours} h package` : ride.drop.address}
+        </Text>
       </View>
+      <FareLines ride={ride} />
       <View className="flex-row items-center justify-between gap-3 border-t border-line pt-2">
         <Text className="flex-1 text-xs text-text-muted">
           {parcel ? paymentNote(parcel.payer) : "Cash or UPI to your captain"}
@@ -214,6 +233,9 @@ export function ReviewSheet({
           {parcel ? null : (
             <>
               <Text className="text-5xl font-extrabold text-text">{formatMoney(ride.final_fare_paise ?? ride.fare_paise)}</Text>
+              <View className="w-full">
+                <FareLines ride={ride} />
+              </View>
               <View className="h-px w-full bg-line" />
             </>
           )}

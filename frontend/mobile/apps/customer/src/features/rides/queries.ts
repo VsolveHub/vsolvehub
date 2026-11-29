@@ -178,7 +178,9 @@ export function useRide(rideId: string) {
       request(() => getApiClient().GET("/api/v1/rides/{ride_id}/", { params: { path: { ride_id: rideId } } })),
     refetchInterval: (query) => {
       const state = query.state.data?.state;
-      return state === undefined || isOpenRide(state) ? 3000 : false;
+      if (state === undefined || isOpenRide(state)) return 3000;
+      // A trip booked for later: checked now and then, so it turns into the live ride on its own.
+      return state === "BOOKED" ? 30_000 : false;
     },
   });
 }
@@ -223,5 +225,13 @@ export function useRideHistory() {
   return useQuery({
     queryKey: ["rides", "history"],
     queryFn: () => request(() => getApiClient().GET("/api/v1/rides/")),
+  });
+}
+
+/** The rider's trips booked for later, soonest first (Taxi brief §5.6). */
+export function useBookedRides() {
+  return useQuery({
+    queryKey: ["rides", "booked"],
+    queryFn: () => request(() => getApiClient().GET("/api/v1/rides/booked/")),
   });
 }

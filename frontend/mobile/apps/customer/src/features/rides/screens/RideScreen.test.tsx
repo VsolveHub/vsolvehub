@@ -240,3 +240,58 @@ test("cancelling asks for a reason", async () => {
 
   await waitFor(() => expect(mockCancel).toHaveBeenCalledWith("ride-1", "CHANGED_MIND"));
 });
+
+describe("a trip booked for later", () => {
+  it("says when it is and when the search starts, and can be cancelled for free", async () => {
+    expect(rideStage("BOOKED")).toBe("booked");
+    expect(canRiderCancel("booked")).toBe(true);
+    mockRide = ride("BOOKED", {
+      pickup_at: new Date(2026, 10, 29, 5, 45).toISOString(),
+      search_starts_at: new Date(2026, 10, 29, 4, 45).toISOString(),
+    });
+
+    const view = await renderRide();
+
+    expect(view.getByText("Booked · Sun 29 · 5:45 AM")).toBeTruthy();
+    expect(view.getByText("We'll find your captain at 4:45 AM.")).toBeTruthy();
+    await fireEvent.press(view.getByText("Cancel ride"));
+    await fireEvent.press(view.getByText("Changed my mind"));
+    await waitFor(() => expect(mockCancel).toHaveBeenCalledWith("ride-1", "CHANGED_MIND"));
+  });
+});
+
+describe("a rental", () => {
+  const RENTAL = {
+    kind: "RENTAL",
+    rental_hours: 4,
+    drop: { latitude: null, longitude: null, address: "" },
+    captain: CAPTAIN,
+  };
+
+  it("shows the time and km used against the package while in trip", async () => {
+    mockRide = ride("IN_TRIP", { ...RENTAL, rental: { hours: 4, included_km: 40, used_minutes: 90, used_km: 12 } });
+
+    const view = await renderRide();
+
+    expect(view.getByText("1 h 30 m of 4 h · 12 of 40 km")).toBeTruthy();
+    expect(view.getByText("Pickup only · 4 h package")).toBeTruthy();
+  });
+
+  it("lists the bill line by line at the end", async () => {
+    mockRide = ride("COMPLETED", {
+      ...RENTAL,
+      final_fare_paise: 93100,
+      fare_lines: [
+        { code: "PACKAGE", text: "4 h package", amount_paise: 84900 },
+        { code: "EXTRA_KM", text: "5 extra km", amount_paise: 6000 },
+        { code: "EXTRA_TIME", text: "11 extra min", amount_paise: 2200 },
+      ],
+    });
+
+    const view = await renderRide();
+
+    expect(view.getAllByText("5 extra km").length).toBeGreaterThan(0);
+    expect(view.getAllByText("11 extra min").length).toBeGreaterThan(0);
+    expect(view.getAllByText("₹931").length).toBeGreaterThan(0);
+  });
+});

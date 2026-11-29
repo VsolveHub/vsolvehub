@@ -4,9 +4,10 @@ import { RideHistoryScreen } from "./RideHistoryScreen";
 
 const mockPush = jest.fn();
 let mockHistory: Record<string, unknown>;
+let mockBooked: Record<string, unknown> = { data: { results: [] } };
 
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
-jest.mock("../queries", () => ({ useRideHistory: () => mockHistory }));
+jest.mock("../queries", () => ({ useRideHistory: () => mockHistory, useBookedRides: () => mockBooked }));
 
 const ROW = {
   id: "ride-1",
@@ -39,4 +40,27 @@ test("lists past rides with the final fare, and a tap opens the ride", async () 
 test("says so when there are no rides yet", async () => {
   mockHistory = { isPending: false, isError: false, isRefetching: false, data: { results: [] } };
   expect((await render(<RideHistoryScreen />)).getByText("No rides yet")).toBeTruthy();
+});
+
+test("shows trips booked for later on top, with their pickup time", async () => {
+  mockHistory = { isPending: false, isError: false, isRefetching: false, data: { results: [ROW] } };
+  const pickupAt = new Date(2026, 10, 29, 5, 45).toISOString();
+  mockBooked = {
+    data: { results: [{ ...ROW, id: "b-1", state: "BOOKED", vehicle_type: "CAB", pickup_at: pickupAt, final_fare_paise: null }] },
+  };
+
+  const view = await render(<RideHistoryScreen />);
+
+  expect(view.getByText("Booked")).toBeTruthy();
+  expect(view.getByText("Cab · Booked · Sun 29 · 5:45 AM")).toBeTruthy();
+  expect(view.getByText("Bike · Completed")).toBeTruthy();
+});
+
+test("has no Booked section without booked trips", async () => {
+  mockHistory = { isPending: false, isError: false, isRefetching: false, data: { results: [ROW] } };
+  mockBooked = { data: { results: [] } };
+
+  const view = await render(<RideHistoryScreen />);
+
+  expect(view.queryByText("Booked")).toBeNull();
 });

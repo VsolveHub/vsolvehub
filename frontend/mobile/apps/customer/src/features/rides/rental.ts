@@ -37,3 +37,20 @@ export function rentalExtraText(quote: RentalQuote): string | null {
   if (hours == null || km == null || perKm == null || perMinute == null) return null;
   return `After ${hours} h / ${km} km: ${formatMoney(perKm)}/km, ${formatMoney(perMinute)}/min`;
 }
+
+function duration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} m`;
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} m`;
+}
+
+/** "1 h 30 m of 4 h · 12 of 40 km", from the server's `rental` block while in trip. */
+export function rentalUsageText(usage: {
+  hours: number;
+  included_km: number;
+  used_minutes: number;
+  used_km: number;
+}): string {
+  return `${duration(usage.used_minutes)} of ${usage.hours} h · ${usage.used_km} of ${usage.included_km} km`;
+}

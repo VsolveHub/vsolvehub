@@ -2,12 +2,14 @@ import { Button, Text, formatMoney } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { CheckCircle2, SearchX, Undo2, XCircle } from "lucide-react-native";
+import { CheckCircle2, Clock, SearchX, Undo2, XCircle } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { timeLabel, whenLabel } from "../later";
 import { CodesCard } from "../parcel/CodesCard";
+import { rentalUsageText } from "../rental";
 import { parcelCopy, parcelStageLabel } from "../parcel/model";
 import { cancelRide, rideKey, useRide, type Ride } from "../queries";
 import { RIDER_CANCEL_REASONS, canRiderCancel, cancelledText, etaText, rideStage } from "../ride-stage";
@@ -15,8 +17,10 @@ import { RideMap } from "./RideMap";
 import { CaptainCard, ReviewSheet, SafetyRow, StartCode, TripSummary } from "./ride-parts";
 
 /** A large soft icon for a finished ride: done, cancelled or nobody found. */
-function ResultIcon({ stage }: { stage: "pay" | "cancelled" | "no_captain" | "returned" }) {
+function ResultIcon({ stage }: { stage: "booked" | "pay" | "cancelled" | "no_captain" | "returned" }) {
   const look = {
+    // Booked for later: waiting, not a result yet.
+    booked: { Icon: Clock, color: "#00246b", bg: "bg-surface" },
     pay: { Icon: CheckCircle2, color: "#16a34a", bg: "bg-green-50" },
     cancelled: { Icon: XCircle, color: "#b3261e", bg: "bg-red-50" },
     no_captain: { Icon: SearchX, color: "#756c5e", bg: "bg-surface" },
@@ -68,17 +72,24 @@ export function RideScreen() {
   const stage = rideStage(data.state);
   const captainName = data.captain?.name ?? "Your captain";
   const isParcel = data.kind === "PARCEL";
+  // The same kind of trip again, always for now (a booked time may have passed).
+  const pickupParams = { pickupLat: data.pickup.latitude, pickupLng: data.pickup.longitude, pickupLabel: data.pickup.address };
+  const dropParams = { dropLat: data.drop.latitude ?? "", dropLng: data.drop.longitude ?? "", dropLabel: data.drop.address };
+  const sameTrip =
+    data.kind === "RENTAL"
+      ? { ...pickupParams, rentalHours: String(data.rental_hours) }
+      : data.kind === "OUTSTATION"
+        ? {
+            ...pickupParams,
+            ...dropParams,
+            outstation: "1",
+            ...(data.round_trip && data.return_at ? { roundTrip: "1", returnAt: data.return_at } : {}),
+          }
+        : { ...pickupParams, ...dropParams };
   const tryAgain = () =>
     router.replace({
       pathname: isParcel ? "/rides/parcel/choose" : "/rides/choose-ride",
-      params: {
-        pickupLat: data.pickup.latitude,
-        pickupLng: data.pickup.longitude,
-        pickupLabel: data.pickup.address,
-        dropLat: data.drop.latitude,
-        dropLng: data.drop.longitude,
-        dropLabel: data.drop.address,
-      },
+      params: sameTrip,
     } as never);
 
   const live = stage === "coming" || stage === "arrived" || stage === "in_trip" || stage === "returning";
@@ -87,7 +98,12 @@ export function RideScreen() {
 
   let headline: string;
   let detail: string | null = null;
-  if (stage === "searching") {
+  if (stage === "booked") {
+    headline = data.pickup_at ? `Booked · ${whenLabel(new Date(data.pickup_at))}` : "Booked";
+    detail = data.search_starts_at
+      ? `We'll find your captain at ${timeLabel(new Date(data.search_starts_at))}.`
+      : null;
+  } else if (stage === "searching") {
     headline = data.searching_again ? "Finding another captain…" : "Finding your captain…";
     detail = data.searching_again ? "Your captain had to cancel. We're finding you another one." : null;
   } else if (stage === "no_captain") {
@@ -121,12 +137,40 @@ export function RideScreen() {
   // Open the review sheet only for a ride that is still to be rated; it carries its own Done.
   const reviewing = stage === "pay" && data.captain != null && data.my_rating == null;
   const showDone =
-    stage === "cancelled" || stage === "no_captain" || stage === "returned" || (stage === "pay" && !reviewing);
+    stage === "booked" ||
+    stage === "cancelled" ||
+    stage === "no_captain" ||
+    stage === "returned" ||
+    (stage === "pay" && !reviewing);
+
+  const cancelControls = canRiderCancel(stage) ? (
+    choosingReason ? (
+      <View className="gap-2">
+        <Text className="text-sm font-semibold text-slate-900">Why are you cancelling?</Text>
+        {RIDER_CANCEL_REASONS.map(({ code, label }) => (
+          <Button key={code} variant="outline" block disabled={cancel.isPending} onPress={() => cancel.mutate(code)}>
+            {label}
+          </Button>
+        ))}
+      </View>
+    ) : (
+      <Button variant="outline" block onPress={() => setChoosingReason(true)}>
+        Cancel ride
+      </Button>
+    )
+  ) : null;
+  const cancelError = cancel.isError ? (
+    <Text accessibilityRole="alert" className="text-sm text-red-600">
+      {describeError(cancel.error, "mutation").message}
+    </Text>
+  ) : null;
 
   if (!showMap) {
     // A finished ride: the result in the middle of the page, the trip and the buttons at the bottom.
     const result =
-      stage === "pay" || stage === "cancelled" || stage === "no_captain" || stage === "returned" ? stage : "cancelled";
+      stage === "booked" || stage === "pay" || stage === "cancelled" || stage === "no_captain" || stage === "returned"
+        ? stage
+        : "cancelled";
     return (
       <View className="flex-1 bg-canvas">
         <View className="flex-1 items-center justify-center gap-5 px-6">
@@ -138,6 +182,8 @@ export function RideScreen() {
         </View>
         <View className="gap-3 px-4" style={{ paddingBottom: Math.max(insets.bottom, 16) + 20 }}>
           <TripSummary ride={data} />
+          {stage === "booked" ? cancelError : null}
+          {stage === "booked" ? cancelControls : null}
           {stage === "no_captain" ? (
             <Button size="lg" block onPress={tryAgain}>
               Try again
@@ -176,6 +222,11 @@ export function RideScreen() {
             </Text>
           ) : null}
           {detail ? <Text className="text-sm text-text-muted">{detail}</Text> : null}
+          {stage === "in_trip" && data.rental ? (
+            <Text accessibilityLabel="Rental use" className="text-sm font-semibold text-text">
+              {rentalUsageText(data.rental)}
+            </Text>
+          ) : null}
         </View>
 
         {live ? <CaptainCard ride={data} /> : null}
@@ -188,28 +239,8 @@ export function RideScreen() {
 
         <TripSummary ride={data} />
 
-        {cancel.isError ? (
-          <Text accessibilityRole="alert" className="text-sm text-red-600">
-            {describeError(cancel.error, "mutation").message}
-          </Text>
-        ) : null}
-
-        {canRiderCancel(stage) ? (
-          choosingReason ? (
-            <View className="gap-2">
-              <Text className="text-sm font-semibold text-slate-900">Why are you cancelling?</Text>
-              {RIDER_CANCEL_REASONS.map(({ code, label }) => (
-                <Button key={code} variant="outline" block disabled={cancel.isPending} onPress={() => cancel.mutate(code)}>
-                  {label}
-                </Button>
-              ))}
-            </View>
-          ) : (
-            <Button variant="outline" block onPress={() => setChoosingReason(true)}>
-              Cancel ride
-            </Button>
-          )
-        ) : null}
+        {cancelError}
+        {cancelControls}
       </ScrollView>
     </View>
   );
