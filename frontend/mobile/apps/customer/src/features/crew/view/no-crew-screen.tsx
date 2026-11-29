@@ -55,7 +55,7 @@ export function NoCrewScreen({
 
       <Disclosure summary="What “quotes instead” means">
         <Text className="text-sm leading-6 text-text-secondary">
-          {`Professionals send their own price instead of the published ${dayRateLabel} day rate. It is slower, and nothing is charged to ask for one.`}
+          {`Professionals send their own price instead of the published ${dayRateLabel} per person per day. It is slower, and nothing is charged to ask for one.`}
         </Text>
       </Disclosure>
     </MobileScreen>

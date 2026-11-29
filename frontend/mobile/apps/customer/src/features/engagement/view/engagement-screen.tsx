@@ -586,7 +586,8 @@ function DoneCard({ view }: { view: EngagementView }) {
       ))}
       {view.crewTerms !== null ? (
         <View className="mt-3 flex-row justify-between border-t border-success-line pt-3">
-          <Text className="text-sm text-text">Paid to crew</Text>
+          {/* The agreed figure, not what changed hands: a short day settles for less. */}
+          <Text className="text-sm text-text">Agreed with the crew</Text>
           <Text className="text-sm font-semibold text-text">{view.crewTerms.leadReceiptLabel}</Text>
         </View>
       ) : null}

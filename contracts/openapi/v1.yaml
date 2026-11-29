@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.118.0
+  version: 1.119.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -53777,6 +53777,11 @@ components:
         checkout_available:
           type: boolean
           readOnly: true
+        hold_expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         can_read_full_estimates:
           type: boolean
           readOnly: true
@@ -53788,6 +53793,7 @@ components:
       - available_tiers
       - can_read_full_estimates
       - checkout_available
+      - hold_expires_at
       - plan
       - server_now
       - visits

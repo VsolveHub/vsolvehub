@@ -274,3 +274,63 @@ def test_unpaid_hold_expiry_releases_capacity_and_reopens_matching(world: M2Worl
         status=VendorInvitation.Status.INVITED,
         wave=2,
     ).exists()
+
+
+def _held_visit(world: M2World) -> tuple[CustomerRequirement, Reservation]:
+    """A one-visit plan whose slot a professional has just accepted and is holding, unpaid."""
+    requirement = _choose_and_submit(world, size=1)
+    share = requirement.visit_plan.shares.get()
+    invitation = VendorInvitation.objects.get(requested_visit_share=share, partner=world.vendor)
+    confirmation = access.accept_fixed_visit_offer(invitation_id=invitation.id)
+    reservation = Reservation.objects.get(
+        site_visit_id=confirmation.visit.id, status=Reservation.Status.TENTATIVE
+    )
+    return requirement, reservation
+
+
+def test_a_held_visit_publishes_when_its_hold_ends(world: M2World) -> None:
+    requirement, reservation = _held_visit(world)
+
+    assert access.visit_plan_hold_expires_at(requirement) == reservation.expires_at
+    assert access.visit_plan_checkout_availability(requirement) is True
+
+    response = world.customer_client.get(f"/api/v1/requirements/{requirement.id}/visit-plan/")
+    assert response.status_code == HTTPStatus.OK
+    assert response.json()["hold_expires_at"] is not None
+    assert response.json()["checkout_available"] is True
+
+
+def test_a_lapsed_visit_hold_cannot_be_paid_even_before_the_sweep(world: M2World) -> None:
+    requirement, reservation = _held_visit(world)
+    Reservation.objects.filter(pk=reservation.pk).update(
+        expires_at=timezone.now() - timedelta(seconds=1)
+    )
+
+    # The sweep has not run: the visit is still REQUESTED. The read and the command already say no.
+    assert access.visit_plan_checkout_availability(requirement) is False
+    with pytest.raises(VisitPlanNotChargeableError):
+        access.create_visit_plan_checkout(
+            requirement_id=requirement.id,
+            actor=world.customer,
+            idempotency_key="lapsed-visit-hold",
+        )
+
+
+def test_the_visit_plan_payment_expires_with_the_hold(world: M2World) -> None:
+    requirement, reservation = _held_visit(world)
+
+    _plan, attempt = access.create_visit_plan_checkout(
+        requirement_id=requirement.id,
+        actor=world.customer,
+        idempotency_key="payment-expires-with-hold",
+    )
+
+    # Not a fresh thirty minutes from the press: a payment landing after the hold would buy a
+    # visit the professional is no longer free for.
+    assert attempt.expires_at == reservation.expires_at
+
+
+def test_nothing_held_publishes_no_hold_end(world: M2World) -> None:
+    requirement = _draft_with_plan(world, size=1)
+
+    assert access.visit_plan_hold_expires_at(requirement) is None
