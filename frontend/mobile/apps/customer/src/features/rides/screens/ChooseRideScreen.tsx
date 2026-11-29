@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
 
+import { whenLabel } from "../later";
 import { limitsText } from "../parcel/model";
 import { decodePolyline } from "../polyline";
 import { bookRide, findOpenRide, useFareQuotes, type RideKind } from "../queries";
@@ -57,7 +58,8 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   const [loginOpen, setLoginOpen] = useState(false);
   const [booked, setBooked] = useState(false);
 
-  const quotes = useFareQuotes(trip, signedIn && !booked, kind);
+  const pickupAt = parcel ? undefined : params.pickupAt;
+  const quotes = useFareQuotes(trip, signedIn && !booked, kind, pickupAt);
   const list = quotes.data?.quotes ?? [];
   // Remember the vehicle, not the quote: a fresh answer has new quote ids for the same vehicles.
   const [selectedType, setSelectedType] = useState<VehicleType | null>(null);
@@ -124,6 +126,9 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
       style={{ paddingBottom: Math.max(insets.bottom, 16) }}
       className="flex-1 gap-2 bg-canvas px-4 pt-2"
     >
+      {pickupAt ? (
+        <Text className="text-sm font-semibold text-text">{`Later · ${whenLabel(new Date(pickupAt))}`}</Text>
+      ) : null}
       <View className="min-h-40 flex-1 overflow-hidden rounded-2xl border border-line">
         <MapView
           ref={mapRef}
@@ -200,6 +205,11 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
               );
             })}
           </ScrollView>
+          {!parcel ? (
+            <Text className="mt-1 text-center text-xs text-slate-500">
+              Tolls, parking and airport entry are paid by you.
+            </Text>
+          ) : null}
           {book.isError ? (
             <Text accessibilityRole="alert" className="mt-1 text-center text-sm text-red-600">
               {bookingErrorText(book.error)}
@@ -230,6 +240,7 @@ function bookingErrorText(error: unknown): string {
   if (code === "quote_expired" || code === "quote_used") return "Prices changed. Check the new price and book again.";
   if (code === "ride_already_open") return "You already have a ride going.";
   if (code === "vehicle_unavailable") return "This vehicle can't be booked here right now. Choose another.";
+  if (code === "too_many_booked") return "You have the most booked trips allowed. Cancel one to book another.";
   return describeError(error, "mutation").message;
 }
 
@@ -280,6 +291,13 @@ export function QuoteError({
     return (
       <Message text={`${product} isn't available here yet.`}>
         <Button onPress={onChangePickup}>Change pickup</Button>
+      </Message>
+    );
+  }
+  if (code === "invalid_pickup_time") {
+    return (
+      <Message text="Choose a later pickup time.">
+        <Button onPress={onChangePickup}>Change time</Button>
       </Message>
     );
   }

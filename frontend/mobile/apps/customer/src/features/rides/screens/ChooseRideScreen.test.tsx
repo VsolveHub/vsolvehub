@@ -5,6 +5,8 @@ import { ChooseRideScreen } from "./ChooseRideScreen";
 const mockFit = jest.fn();
 const mockRefetch = jest.fn();
 let mockQuotes: Record<string, unknown>;
+let mockPickupAt: string | undefined;
+const mockAskedFor = jest.fn();
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), replace: jest.fn() }),
@@ -16,6 +18,7 @@ jest.mock("expo-router", () => ({
     dropLat: "9.500000",
     dropLng: "76.340000",
     dropLabel: "Boat jetty",
+    pickupAt: mockPickupAt,
   }),
 }));
 jest.mock("react-native-maps", () => {
@@ -51,7 +54,10 @@ jest.mock("@/features/session/customer-login-sheet", () => ({ CustomerLoginSheet
 jest.mock("../queries", () => ({
   bookRide: jest.fn(),
   findOpenRide: jest.fn(),
-  useFareQuotes: () => mockQuotes,
+  useFareQuotes: (...args: unknown[]) => {
+    mockAskedFor(...args);
+    return mockQuotes;
+  },
 }));
 
 // Two points, as the server sends them: an encoded polyline.
@@ -81,6 +87,8 @@ function quotes(routePolyline: string, idPrefix = "q", expiresAt = Date.now() + 
 beforeEach(() => {
   mockFit.mockClear();
   mockRefetch.mockClear();
+  mockAskedFor.mockClear();
+  mockPickupAt = undefined;
   mockQuotes = quotes("");
 });
 
@@ -187,5 +195,24 @@ describe("any other price error", () => {
     await fireEvent.press(view.getByText("Try again"));
 
     expect(mockRefetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("booking for later", () => {
+  it("asks for prices at the chosen time and says when that is", async () => {
+    mockPickupAt = new Date(2026, 10, 29, 5, 45).toISOString();
+
+    const view = await render(<ChooseRideScreen />);
+
+    expect(view.getByText("Later · Sun 29 · 5:45 AM")).toBeTruthy();
+    expect(mockAskedFor.mock.calls[0]?.[3]).toBe(mockPickupAt);
+  });
+
+  it("says nothing about later for a ride now, and always says who pays tolls", async () => {
+    const view = await render(<ChooseRideScreen />);
+
+    expect(view.queryByText(/^Later/)).toBeNull();
+    expect(view.getByText("Tolls, parking and airport entry are paid by you.")).toBeTruthy();
+    expect(mockAskedFor.mock.calls[0]?.[3]).toBeUndefined();
   });
 });

@@ -4,7 +4,10 @@ import type { Trip } from "./queries";
 export type TripParams = Record<
   "pickupLat" | "pickupLng" | "pickupLabel" | "dropLat" | "dropLng" | "dropLabel",
   string
->;
+> & {
+  /** A later pickup time (ISO); absent for now. */
+  pickupAt?: string;
+};
 
 /** The trip from the Where-to screen, or null if any part is missing or not a number. */
 export function tripFrom(params: Partial<TripParams>): Trip | null {

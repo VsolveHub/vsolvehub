@@ -26,11 +26,26 @@ export interface Trip {
  */
 const QUOTES_KEPT_MS = 4 * 60 * 1000;
 
-export function useFareQuotes(trip: Trip | null, enabled: boolean, kind: RideKind = "RIDE") {
+export function useFareQuotes(
+  trip: Trip | null,
+  enabled: boolean,
+  kind: RideKind = "RIDE",
+  /** Book for later: the pickup time (ISO), or undefined for now. */
+  pickupAt?: string,
+) {
+  const later = pickupAt ? { pickup_at: pickupAt } : {};
   return useQuery({
-    // A parcel's prices are kept apart from a ride's for the same trip: different cards.
-    queryKey: kind === "RIDE" ? ["rides", "quotes", trip] : ["rides", "quotes", kind, trip],
-    queryFn: () => request(() => getApiClient().POST("/api/v1/rides/quotes/", { body: { ...trip!, kind } })),
+    // A parcel's prices are kept apart from a ride's for the same trip: different cards. A later
+    // pickup time is its own price too.
+    queryKey: [
+      "rides",
+      "quotes",
+      ...(kind === "RIDE" ? [] : [kind]),
+      trip,
+      ...(pickupAt ? [pickupAt] : []),
+    ],
+    queryFn: () =>
+      request(() => getApiClient().POST("/api/v1/rides/quotes/", { body: { ...trip!, kind, ...later } })),
     enabled: enabled && trip !== null,
     staleTime: Infinity,
     gcTime: QUOTES_KEPT_MS,

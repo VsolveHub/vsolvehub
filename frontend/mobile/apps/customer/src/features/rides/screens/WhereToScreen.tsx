@@ -3,7 +3,7 @@ import { Text } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
-import { ArrowLeft, LocateFixed, MapPin, Search } from "lucide-react-native";
+import { ArrowLeft, ChevronDown, Clock, LocateFixed, MapPin, Search } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -19,7 +19,9 @@ import {
 import MapView, { Marker, type MapPressEvent } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import type { RideKind } from "../queries";
+import { LaterSheet } from "../LaterSheet";
+import { whenLabel } from "../later";
+import { useAvailability, type RideKind } from "../queries";
 
 interface Place {
   latitude: number;
@@ -67,6 +69,11 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [mapMode, setMapMode] = useState(false);
+  const [pickupAt, setPickupAt] = useState<Date | null>(null);
+  const [whenOpen, setWhenOpen] = useState(false);
+  // Rides only: how far ahead this pickup can be booked. Pick up & Drop is always now.
+  const availability = useAvailability(parcel ? null : pickup);
+  const limits = !parcel && availability.data?.vehicle_types.length ? availability.data.book_ahead : null;
 
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(query), SEARCH_PAUSE_MS);
@@ -156,6 +163,7 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
         dropLat: String(drop.latitude),
         dropLng: String(drop.longitude),
         dropLabel: drop.label,
+        ...(limits && pickupAt ? { pickupAt: pickupAt.toISOString() } : {}),
       },
     });
   }
@@ -251,6 +259,22 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
           <Text className="text-sm font-semibold text-text-link">Your rides</Text>
         </Pressable>
       </View>
+
+      {limits ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Choose when"
+          onPress={() => {
+            Keyboard.dismiss();
+            setWhenOpen(true);
+          }}
+          className="mx-4 mb-2 min-h-11 flex-row items-center gap-2 self-start rounded-full border border-line bg-surface px-4 active:bg-surface-hover"
+        >
+          <Clock size={16} color={NAVY} />
+          <Text className="text-sm font-semibold text-text">{pickupAt ? whenLabel(pickupAt) : "Now"}</Text>
+          <ChevronDown size={16} color={MUTED} />
+        </Pressable>
+      ) : null}
 
       <View className="mx-4 flex-row gap-3 rounded-card border border-line bg-surface p-3">
         {/* Pickup dot, connector line, drop square */}
@@ -362,6 +386,16 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
             <Text className="text-base font-bold text-action-text">Continue</Text>
           </Pressable>
         </View>
+      ) : null}
+
+      {limits ? (
+        <LaterSheet
+          open={whenOpen}
+          onOpenChange={setWhenOpen}
+          limits={limits}
+          value={pickupAt}
+          onChange={setPickupAt}
+        />
       ) : null}
     </KeyboardAvoidingView>
   );
