@@ -86,7 +86,16 @@ jest.mock("@/features/checkout/queries", () => ({
           total: { amount_paise: 150000 },
           starts_at: "2026-10-15T10:00:00Z",
           arrival_window_minutes: 60,
-          lines: [{ id: "l-1", label: "Painting", quantity: 1, amount: { amount_paise: 150000 } }],
+          lines: [
+            { id: "l-1", kind: "SERVICE", label: "Painting", quantity: 1, amount: { amount_paise: 150000 } },
+            {
+              id: "l-2",
+              kind: "MINIMUM_VISIT_ADJUSTMENT",
+              label: "Minimum visit charge top-up",
+              quantity: 1,
+              amount: { amount_paise: 0 },
+            },
+          ],
         },
       ],
     },
@@ -100,6 +109,18 @@ test("checkout shows the cart total", async () => {
   expect(view.getByText("Painting")).toBeTruthy();
   expect(view.getByText("Total bill")).toBeTruthy();
   expect(view.getByText(/Home/)).toBeTruthy();
+});
+
+test("a priced checkout has one confirm button, the amount beside it, and no ₹0 charge lines", async () => {
+  const view = await render(<CheckoutScreen />);
+
+  expect(view.getAllByText("Confirm booking")).toHaveLength(1);
+  expect(view.getByText("Amount to pay")).toBeTruthy();
+  // The Painting line, the summary's total, and the bottom bar.
+  expect(view.getAllByText("₹1,500")).toHaveLength(3);
+  expect(view.getByText("You will pay after we have assigned your professionals.")).toBeTruthy();
+  expect(view.queryByText("Pay on completion")).toBeNull();
+  expect(view.queryByText("Minimum visit charge top-up")).toBeNull();
 });
 
 test("the slot picker opens by itself once the server has published the visits", async () => {
