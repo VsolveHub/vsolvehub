@@ -2,21 +2,37 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { describeError, queryKeys } from "@vsolve/query";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useProfileCompletionGate } from "@/features/account/view/profile-completion-dialog";
 import type { BookingGroup } from "@/features/bookings/queries";
+import { paymentPhase } from "./model/outcome";
 import { handoffTarget, openProviderCheckout } from "./model/provider-handoff";
-import {
-  useCheckoutPayment,
-  useStartPayment,
-  type PaymentAttempt,
-} from "./queries";
+import { serverNow, useCheckoutPayment, useStartPayment, type PaymentAttempt } from "./queries";
 import { waitForPaymentHandoff } from "./standalone-handoff";
 import { useCheckoutLoyalty } from "./view/checkout-loyalty-options";
 
 const BUSINESS_NAME = "Vsolve Hub";
 
+/** How often the booking is re-read while a payment is being confirmed. */
+const CONFIRM_POLL_MS = 2_000;
+/** After this long without the server confirming, the page says so and points to the details. */
+const CONFIRM_GIVE_UP_MS = 90_000;
+
+/**
+ * - `ready`: Pay can be pressed.
+ * - `confirming`: Razorpay took the money (or the server already has it); the booking is confirmed
+ *   when the server records it. No Pay button, so nobody pays twice.
+ * - `check`: the outcome is not clear yet, or confirming took too long. "Do not pay again", and
+ *   the payment page's details.
+ * - `not-charged`: the last payment did not go through; Pay starts a new one.
+ */
+export type BookingPaymentState = "ready" | "confirming" | "check" | "not-charged";
+
+/**
+ * Pay for a booking in one click from the booking page: reuse the open payment or start one, wait
+ * until Razorpay can open, open it, then re-read the booking until the server confirms it.
+ */
 export function useBookingPayment(group: BookingGroup) {
   const qc = useQueryClient();
   const profileGate = useProfileCompletionGate("payment");
@@ -27,10 +43,16 @@ export function useBookingPayment(group: BookingGroup) {
 
   const [isHandingOff, setIsHandingOff] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
+  /** Razorpay reported a payment in this session; the server has not recorded it yet. */
+  const [justPaid, setJustPaid] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
 
   const payablePaise =
     group.units.reduce((sum, unit) => sum + (unit.total?.amount_paise ?? 0), 0);
   const loyalty = useCheckoutLoyalty(payablePaise);
+
+  const attempt: PaymentAttempt | null = attemptQuery.data ?? startPayment.data ?? null;
+  const phase = attempt === null ? null : paymentPhase(attempt, serverNow());
 
   const refreshBooking = useCallback(() => {
     void qc.invalidateQueries({ queryKey: queryKeys.booking.group(group.id) });
@@ -39,6 +61,20 @@ export function useBookingPayment(group: BookingGroup) {
     }
   }, [qc, group.id, checkoutId]);
 
+  // Paid here just now, or a payment the server already has (coming back to the page after paying).
+  const confirming = justPaid || phase === "paid";
+
+  // While confirming, re-read until the booking is paid (the page then shows it booked).
+  useEffect(() => {
+    if (!confirming || gaveUp) return;
+    const poll = setInterval(refreshBooking, CONFIRM_POLL_MS);
+    const giveUp = setTimeout(() => setGaveUp(true), CONFIRM_GIVE_UP_MS);
+    return () => {
+      clearInterval(poll);
+      clearTimeout(giveUp);
+    };
+  }, [confirming, gaveUp, refreshBooking]);
+
   async function handlePayAttempt(current: PaymentAttempt) {
     setPayError(null);
     setIsHandingOff(true);
@@ -46,10 +82,15 @@ export function useBookingPayment(group: BookingGroup) {
       const readyAttempt = await waitForPaymentHandoff(current.id);
       const target = handoffTarget(readyAttempt);
       if (target === null) {
-        setPayError("This payment is still preparing. Please try again in a moment.");
+        if (paymentPhase(readyAttempt, serverNow()) === "paid") {
+          setJustPaid(true);
+        } else {
+          setPayError("This payment is still preparing. Please try again in a moment.");
+        }
         return;
       }
-      await openProviderCheckout(target, { businessName: BUSINESS_NAME });
+      const ended = await openProviderCheckout(target, { businessName: BUSINESS_NAME });
+      if (ended === "paid") setJustPaid(true);
     } catch (error) {
       setPayError(
         error instanceof Error
@@ -70,17 +111,14 @@ export function useBookingPayment(group: BookingGroup) {
 
     setPayError(null);
     try {
-      let activeAttempt = attemptQuery.data ?? startPayment.data ?? null;
-      if (activeAttempt?.status === "CAPTURED" || activeAttempt?.status === "AUTHORIZED") {
+      let activeAttempt = attempt;
+      const current = activeAttempt === null ? null : paymentPhase(activeAttempt, serverNow());
+      if (current === "paid" || current === "ambiguous") {
         refreshBooking();
         return;
       }
 
-      if (
-        !activeAttempt ||
-        activeAttempt.status === "EXPIRED" ||
-        activeAttempt.status === "FAILED"
-      ) {
+      if (activeAttempt === null || current === "not-charged" || current === "expired") {
         activeAttempt = await startPayment.mutateAsync({
           checkoutId,
           expectedCheckoutVersion: group.checkout_version,
@@ -99,14 +137,20 @@ export function useBookingPayment(group: BookingGroup) {
     profileGate.run(() => void executePayment());
   };
 
-  const isPaying =
-    startPayment.isPending ||
-    isHandingOff;
+  const state: BookingPaymentState =
+    phase === "ambiguous" || (confirming && gaveUp)
+      ? "check"
+      : confirming
+        ? "confirming"
+        : phase === "not-charged"
+          ? "not-charged"
+          : "ready";
 
   return {
     handlePay,
-    isPaying,
+    isPaying: startPayment.isPending || isHandingOff,
     payError,
+    state,
     profileDialog: profileGate.dialog,
     loyalty,
   };

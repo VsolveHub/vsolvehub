@@ -66,7 +66,7 @@ function PaymentSkeleton() {
  */
 const ALLOCATION_KIND_LABEL: Record<Schemas["QuoteLineKindEnum"], string> = {
   SERVICE: "Service",
-  MINIMUM_VISIT_ADJUSTMENT: "Tax",
+  MINIMUM_VISIT_ADJUSTMENT: "Minimum visit charge",
   PLATFORM_FEE_ALLOCATION: "Platform fee",
 };
 

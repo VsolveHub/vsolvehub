@@ -85,7 +85,12 @@ export function trackerStep(phase: BookingPhase): number | null {
 export function bookingTitle(group: BookingGroup): string {
   const names = [
     ...new Set(
-      group.units.flatMap((unit) => unit.lines.filter((line) => line.kind === "SERVICE").map((line) => line.label)),
+      group.units.flatMap((unit) =>
+        unit.lines
+          .filter((line) => line.kind === "SERVICE")
+          // Some labels already end in "x 1"; the quantity is not part of the booking's name.
+          .map((line) => line.label.trim().replace(new RegExp(`\\s*[x×]\\s*${line.quantity}$`, "i"), "")),
+      ),
     ),
   ];
   if (names.length === 0) return "Your booking";
@@ -94,12 +99,16 @@ export function bookingTitle(group: BookingGroup): string {
 
 /**
  * When the professionals held for this booking are released if it is not paid: the earliest
- * visit deadline the server published, otherwise the booking's own expiry.
+ * visit deadline the server published, or `null` when none is published.
+ *
+ * Never the booking's own `expires_at`: that is the search window, which can end minutes before
+ * a hold does, and the server expires a booking waiting for payment on the hold alone. Falling
+ * back to it would end the hold on screen (and remove Pay) while the server still holds it.
  */
-export function holdDeadline(group: BookingGroup): string {
+export function holdDeadline(group: BookingGroup): string | null {
   const deadlines = group.units
     .map((unit) => unit.state_deadline)
     .filter((value): value is string => value !== null)
     .sort((a, b) => Date.parse(a) - Date.parse(b));
-  return deadlines[0] ?? group.expires_at;
+  return deadlines[0] ?? null;
 }

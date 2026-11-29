@@ -1,6 +1,6 @@
 "use client";
 
-import { describeError } from "@vsolve/query";
+import { describeError, useServerCountdown } from "@vsolve/query";
 import { Button, Dialog, ErrorState, Skeleton, Textarea, buttonStyles } from "@vsolve/ui";
 import { CalendarClock, ChevronLeft, Clock, UserCheck } from "lucide-react";
 import Link from "next/link";
@@ -24,6 +24,7 @@ import {
   bookingPhase,
   bookingTitle,
   canPay,
+  holdDeadline,
   isPaidGroup,
   trackerStep,
   type BookingPhase,
@@ -77,6 +78,10 @@ import {
  * Paid visits keep their own cards (`paid-visit-cards.tsx`): a one-visit booking's card is its
  * live view, with the start code, the completion decision and reschedule/cancel.
  */
+
+/** After a payment hold ends: how often, and for how long, the booking is re-read. */
+const HOLD_ENDED_POLL_MS = 3_000;
+const HOLD_ENDED_POLL_FOR_MS = 60_000;
 
 function BackToBookingsLink() {
   return (
@@ -188,48 +193,105 @@ function groupTotal(group: BookingGroup) {
  * one profile check.
  */
 function PayControls({ group }: { group: BookingGroup }) {
-  const { handlePay, isPaying, payError, profileDialog, loyalty } = useBookingPayment(group);
+  const { handlePay, isPaying, payError, profileDialog, loyalty, state } = useBookingPayment(group);
   const total = groupTotal(group);
+  const isConfirming = state === "confirming" || state === "check";
+  const payLabel = state === "not-charged" ? "Try again" : "Pay now";
 
   useEffect(() => claimViewport(), []);
 
+  // While a payment is being confirmed there is no Pay button anywhere, so nobody pays twice.
+  const confirmingNotice = (
+    <div role="status" className="min-w-0">
+      <p className="text-sm font-bold text-navy-950">
+        {state === "confirming" ? "Confirming your payment…" : "We are confirming this payment"}
+      </p>
+      <p className="text-xs text-text-secondary">Do not pay again.</p>
+    </div>
+  );
+  const detailsLink =
+    state === "check" ? (
+      <Link
+        href={`/bookings/${group.id}/pay`}
+        className={buttonStyles({ variant: "outline", size: "sm", className: "shrink-0" })}
+      >
+        Payment details
+      </Link>
+    ) : null;
+
   return (
     <>
-      {loyalty.show ? (
+      {loyalty.show && !isConfirming ? (
         <div className="mt-4 border-t border-line/60 pt-3">
           <CheckoutLoyaltyOptions loyalty={loyalty} />
         </div>
       ) : null}
+      {/* The published fee table lives on the refund policy page (server-rendered from the same
+          policy the app shows); a new tab keeps this booking open. */}
+      <a
+        href="/refund-policy"
+        target="_blank"
+        rel="noopener"
+        className="mt-3 flex min-h-11 items-center justify-between text-sm font-semibold text-text-link hover:underline"
+      >
+        See cancellation fees
+        <span aria-hidden className="text-text-muted">
+          ›
+        </span>
+      </a>
       {payError ? (
         <p className="mt-3 text-center text-xs font-medium text-critical" role="alert">
           {payError}
         </p>
+      ) : state === "not-charged" ? (
+        <p className="mt-3 text-center text-xs text-text-secondary">
+          That payment did not go through and you have not been charged.
+        </p>
       ) : null}
-      <Button
-        loading={isPaying}
-        loadingLabel="Opening payment..."
-        onClick={handlePay}
-        className="mt-4 hidden h-12 w-full justify-center bg-[#EA580C] text-base font-bold text-white hover:bg-[#C2410C] lg:flex"
-      >
-        Pay now
-      </Button>
+
+      <div className="mt-4 hidden lg:block">
+        {isConfirming ? (
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-surface-sunken p-3">
+            {confirmingNotice}
+            {detailsLink}
+          </div>
+        ) : (
+          <Button
+            loading={isPaying}
+            loadingLabel="Opening payment..."
+            onClick={handlePay}
+            className="h-12 w-full justify-center bg-[#EA580C] text-base font-bold text-white hover:bg-[#C2410C]"
+          >
+            {payLabel}
+          </Button>
+        )}
+      </div>
 
       <div className="fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] lg:hidden">
         <div className="mx-auto flex max-w-lg items-center justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-text-secondary">Amount to pay</p>
-            <p className="text-2xl font-extrabold tabular-nums text-navy-950">
-              <Money value={total} />
-            </p>
-          </div>
-          <Button
-            loading={isPaying}
-            loadingLabel="Opening..."
-            onClick={handlePay}
-            className="h-12 shrink-0 bg-[#EA580C] px-7 text-base font-bold text-white hover:bg-[#C2410C]"
-          >
-            Pay now
-          </Button>
+          {isConfirming ? (
+            <>
+              {confirmingNotice}
+              {detailsLink}
+            </>
+          ) : (
+            <>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-text-secondary">Amount to pay</p>
+                <p className="text-2xl font-extrabold tabular-nums text-navy-950">
+                  <Money value={total} />
+                </p>
+              </div>
+              <Button
+                loading={isPaying}
+                loadingLabel="Opening..."
+                onClick={handlePay}
+                className="h-12 shrink-0 bg-[#EA580C] px-7 text-base font-bold text-white hover:bg-[#C2410C]"
+              >
+                {payLabel}
+              </Button>
+            </>
+          )}
         </div>
       </div>
       {profileDialog}
@@ -237,9 +299,17 @@ function PayControls({ group }: { group: BookingGroup }) {
   );
 }
 
-function PaymentCard({ group, phase }: { group: BookingGroup; phase: BookingPhase }) {
+function PaymentCard({
+  group,
+  phase,
+  holdEnded,
+}: {
+  group: BookingGroup;
+  phase: BookingPhase;
+  holdEnded: boolean;
+}) {
   const isMultiVisit = group.units.length > 1;
-  const askedToPay = phase.kind === "pay" && canPay(group);
+  const askedToPay = phase.kind === "pay" && canPay(group) && !holdEnded;
   const note =
     phase.kind === "pay"
       ? askedToPay
@@ -419,6 +489,26 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const group = groupQuery.data;
 
+  // A booking waiting for payment is not polled (only the customer can move it), so when its
+  // hold ends the page re-reads it itself until the server has moved it on, and stops offering
+  // Pay meanwhile: paying an ended hold is refused.
+  const payDeadline =
+    group !== undefined && bookingPhase(group).kind === "pay" && canPay(group)
+      ? holdDeadline(group)
+      : null;
+  const holdCountdown = useServerCountdown(payDeadline, 1000);
+  const holdEnded = holdCountdown?.isExpired === true;
+  const { refetch } = groupQuery;
+  useEffect(() => {
+    if (!holdEnded) return;
+    const poll = setInterval(() => void refetch(), HOLD_ENDED_POLL_MS);
+    const stop = setTimeout(() => clearInterval(poll), HOLD_ENDED_POLL_FOR_MS);
+    return () => {
+      clearInterval(poll);
+      clearTimeout(stop);
+    };
+  }, [holdEnded, refetch]);
+
   if (groupQuery.isPending) {
     return (
       <div className="flex flex-col gap-3">
@@ -451,7 +541,7 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
   const canCancel = !isTerminal(group) && !isPartnerOnTheWay;
   // The page polls a live visit, but the customer at the door may not want to wait for the tick.
   const canRefresh = hasLiveVisit(group);
-  const showPayBar = phase.kind === "pay" && canPay(group);
+  const showPayBar = phase.kind === "pay" && canPay(group) && !holdEnded;
   const isSinglePaidVisit = isPaid && group.units.length === 1;
   const isMultiPaidVisit = isPaid && group.units.length > 1;
   const isSingleVisitHelp =
@@ -514,7 +604,7 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
           ) : isMultiPaidVisit ? (
             <PaidGroupPaymentCard group={group} />
           ) : (
-            <PaymentCard group={group} phase={phase} />
+            <PaymentCard group={group} phase={phase} holdEnded={holdEnded} />
           )}
 
           <BookingSupport reference={group.id} variant={isSingleVisitHelp ? "faq" : "compact"} />

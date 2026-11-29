@@ -60,6 +60,11 @@ describe("bookingTitle", () => {
     expect(bookingTitle(group())).toBe("Fan installation");
   });
 
+  test("leaves out a quantity the label already carries", () => {
+    const g = group({ units: [unit({ lines: [unitLine({ label: "Cupboard / Hinge Repair x 1", quantity: 1 })] })] });
+    expect(bookingTitle(g)).toBe("Cupboard / Hinge Repair");
+  });
+
   test("names the first service and counts the rest, ignoring fee lines", () => {
     const g = group({
       units: [
@@ -87,7 +92,8 @@ describe("holdDeadline", () => {
     expect(holdDeadline(g)).toBe("2026-08-03T09:10:00Z");
   });
 
-  test("the booking's own expiry when no visit has one", () => {
-    expect(holdDeadline(group({ expires_at: "2026-08-03T09:30:00Z" }))).toBe("2026-08-03T09:30:00Z");
+  test("unknown when no visit has one: never the booking's search deadline", () => {
+    // The search window can end before the hold does; the server expires on the hold alone.
+    expect(holdDeadline(group({ expires_at: "2026-08-03T09:30:00Z" }))).toBeNull();
   });
 });

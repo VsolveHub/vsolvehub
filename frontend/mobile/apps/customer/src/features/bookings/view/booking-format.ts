@@ -41,3 +41,12 @@ export function linePresentationLabel(line: FulfilmentUnit["lines"][number]): st
 export function serviceLinesOf(unit: FulfilmentUnit): FulfilmentUnit["lines"] {
   return unit.lines.filter((line) => line.kind === "SERVICE");
 }
+
+/** Strips a trailing "x {qty}" / "× {qty}" from labels that already include it (as on the web). */
+export function cleanServiceLabel(label: string, quantity: number): string {
+  if (!label) return "";
+  return label
+    .trim()
+    .replace(new RegExp(`[x×]\\s*${quantity}$`, "i"), "")
+    .trim();
+}

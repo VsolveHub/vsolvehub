@@ -6,6 +6,7 @@ import { CalendarClock, CheckCircle2, MapPin, RotateCcw, Wrench, X } from "lucid
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
+import { useCart } from "@/features/checkout/queries";
 import { bookingVisitHref } from "@/lib/routes";
 
 import { TRACKER_STEPS, canPay, holdDeadline, type BookingPhase } from "../model/booking-phase";
@@ -135,11 +136,14 @@ function PayHero({ group }: { group: BookingGroup }) {
       title={plural ? "Professionals found" : "Professional found"}
     >
       <Body>
-        {canPay(group)
-          ? `${plural ? "Pay to confirm your visits." : "Pay to confirm your visit."} Nothing has been charged yet.`
-          : GROUP_STATUS_MEANING[group.status]}
+        {canPay(group) && countdown?.isExpired
+          ? // Until the server moves the booking on, which the screen re-reads for.
+            "The hold on your professional ended before payment. Nothing has been charged. Updating this booking…"
+          : canPay(group)
+            ? `${plural ? "Pay to confirm your visits." : "Pay to confirm your visit."} Nothing has been charged yet.`
+            : GROUP_STATUS_MEANING[group.status]}
       </Body>
-      {canPay(group) && countdown && !countdown.isExpired ? (
+      {canPay(group) && deadline !== null && countdown && !countdown.isExpired ? (
         <Text className="mt-2 text-sm font-semibold text-[#B45309]" accessibilityLabel={countdown.announce}>
           Held for you for {countdown.display} (until {formatBookingTime(deadline)})
         </Text>
@@ -197,7 +201,8 @@ function LiveHero({ group, unit }: { group: BookingGroup; unit: FulfilmentUnit }
 
 const CLOSED_TITLES: Record<"CANCELLED" | "EXPIRED" | "FAILED", string> = {
   CANCELLED: "Booking cancelled",
-  EXPIRED: "No professional was free in time",
+  // Both a search that ran out and a hold that ended unpaid end here, so it names neither.
+  EXPIRED: "This booking expired",
   FAILED: "We could not complete this booking",
 };
 
@@ -235,25 +240,40 @@ export function StatusHero({ group, phase }: { group: BookingGroup; phase: Booki
         </HeroFrame>
       );
     case "closed":
-      // "Nothing has been charged" is only true of a booking that was never paid for; a paid one
-      // that ended points to its receipt instead.
-      return (
-        <HeroFrame
-          tone="neutral"
-          icon={(color) => <X size={22} color={color} />}
-          title={CLOSED_TITLES[phase.status]}
-          action={
-            group.order_id !== null ? (
-              <HeroAction href={`/bookings/${group.id}/receipt`} label="View receipt" />
-            ) : (
-              <HeroAction href="/catalog" label="Browse services" />
-            )
-          }
-        >
-          {group.order_id === null ? <Body>{GROUP_STATUS_MEANING[phase.status]}</Body> : null}
-        </HeroFrame>
-      );
+      return <ClosedHero group={group} status={phase.status} />;
   }
+}
+
+/**
+ * A booking that ended without going ahead. Unpaid, its services are still in the cart (the cart
+ * is only emptied when a payment is captured), so the way on is checkout with a new time: same
+ * service and address, the time picker opens by itself. Not "Reschedule": that moves a paid visit,
+ * with its own fees. With the cart emptied since, there is nothing to book again. A paid booking
+ * that ended points to its receipt, and never says "nothing has been charged".
+ */
+function ClosedHero({ group, status }: { group: BookingGroup; status: "CANCELLED" | "EXPIRED" | "FAILED" }) {
+  const isPaid = group.order_id !== null;
+  const cart = useCart(!isPaid);
+  const canBookAgain = (cart.data?.items?.length ?? 0) > 0;
+
+  const action = isPaid ? (
+    <HeroAction href={`/bookings/${group.id}/receipt`} label="View receipt" />
+  ) : cart.isPending ? null : canBookAgain ? (
+    <View className="gap-2">
+      <HeroAction href="/checkout" label="Pick a new time" />
+      <Text className="text-center text-xs text-text-muted">
+        Same service and address. Nothing is charged until you confirm.
+      </Text>
+    </View>
+  ) : (
+    <HeroAction href="/catalog" label="Browse services" />
+  );
+
+  return (
+    <HeroFrame tone="neutral" icon={(color) => <X size={22} color={color} />} title={CLOSED_TITLES[status]} action={action}>
+      {isPaid ? null : <Body>{GROUP_STATUS_MEANING[status]}</Body>}
+    </HeroFrame>
+  );
 }
 
 /** Requested → Professional found → Paid → Done, with the step in progress marked. */

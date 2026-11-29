@@ -284,6 +284,30 @@ describe("payment is offered only when the server asks", () => {
     expect(screen.queryByRole("button", { name: "Pay now" })).not.toBeInTheDocument();
   });
 
+  it("removes Pay once the hold has ended, and says so", async () => {
+    client.GET.mockResolvedValue(
+      ok(
+        group({
+          status: "PAYMENT_PENDING",
+          recovery_action: "PAYMENT_REQUIRED",
+          units: [
+            unit({
+              status: "PAYMENT_PENDING",
+              state_deadline: new Date(Date.now() - 60_000).toISOString(),
+            }),
+          ],
+        }),
+      ),
+    );
+
+    renderDetail();
+
+    expect(
+      await screen.findByText(/the hold on your professional ended before payment/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay now" })).not.toBeInTheDocument();
+  });
+
   it("withholds Pay when there is no checkout to pay against", async () => {
     client.GET.mockResolvedValue(
       ok(group({ status: "PAYMENT_PENDING", recovery_action: "PAYMENT_REQUIRED", checkout_id: null })),
@@ -711,6 +735,44 @@ describe("paid booking presentation", () => {
     expect(screen.queryByRole("link", { name: /track this visit/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Suggestions for you" })).not.toBeInTheDocument();
     expect(screen.queryByText("Can I reschedule this visit?")).not.toBeInTheDocument();
+  });
+});
+
+describe("an unpaid booking that ended offers to book it again", () => {
+  /** The booking read and the cart read answer separately. */
+  function serve(booking: ReturnType<typeof group>, cartItems: { id: string }[]) {
+    client.GET.mockImplementation((path: string) => {
+      if (path === "/api/v1/booking-groups/{group_id}/") return Promise.resolve(ok(booking));
+      if (path === "/api/v1/cart/") return Promise.resolve(ok({ version: 3, items: cartItems }));
+      return Promise.resolve(refusal("not_found", 404));
+    });
+  }
+
+  it("with its services still in the cart: Pick a new time, to checkout", async () => {
+    serve(group({ status: "EXPIRED", recovery_action: "NONE" }), [{ id: "line-1" }]);
+
+    renderDetail();
+
+    expect(await screen.findByRole("link", { name: "Pick a new time" })).toHaveAttribute(
+      "href",
+      "/checkout",
+    );
+    expect(screen.getByText("Same service and address. Nothing is charged until you confirm.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Browse services" })).not.toBeInTheDocument();
+    // "Reschedule" moves a paid visit, with its own fees; this booking was never booked.
+    expect(screen.queryByText(/reschedule/i)).not.toBeInTheDocument();
+  });
+
+  it("with the cart emptied since: Browse services", async () => {
+    serve(group({ status: "FAILED", recovery_action: "NONE" }), []);
+
+    renderDetail();
+
+    expect(await screen.findByRole("link", { name: "Browse services" })).toHaveAttribute(
+      "href",
+      "/catalog",
+    );
+    expect(screen.queryByRole("link", { name: "Pick a new time" })).not.toBeInTheDocument();
   });
 });
 
