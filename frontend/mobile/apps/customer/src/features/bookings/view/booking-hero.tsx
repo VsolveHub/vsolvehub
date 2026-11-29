@@ -1,0 +1,302 @@
+import { useServerCountdown } from "@vsolve/query/native";
+import { Text, cn } from "@vsolve/mobile-ui";
+import { Link } from "expo-router";
+import LottieView from "lottie-react-native";
+import { CalendarClock, CheckCircle2, MapPin, RotateCcw, Wrench, X } from "lucide-react-native";
+import type { ReactNode } from "react";
+import { Pressable, View } from "react-native";
+
+import { bookingVisitHref } from "@/lib/routes";
+
+import { TRACKER_STEPS, canPay, holdDeadline, type BookingPhase } from "../model/booking-phase";
+import type { BookingGroup, FulfilmentUnit } from "../queries";
+import { formatBookingDate, formatBookingTime } from "./booking-format";
+import { GROUP_STATUS_MEANING, heldUnitCount } from "./group-status";
+import searchAnimationData from "./search-lottie.json";
+
+type Tone = "success" | "progress" | "warning" | "neutral";
+
+const TONE_SURFACE: Record<Tone, string> = {
+  success: "bg-emerald-50",
+  progress: "bg-orange-50",
+  warning: "bg-amber-50",
+  neutral: "bg-surface-sunken",
+};
+
+const TONE_INK: Record<Tone, string> = {
+  success: "#047857",
+  progress: "#EA580C",
+  warning: "#B45309",
+  neutral: "#64748B",
+};
+
+function HeroFrame({
+  tone,
+  icon,
+  title,
+  children,
+  action,
+}: {
+  tone: Tone;
+  icon: (color: string) => ReactNode;
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <View className="rounded-2xl border border-line bg-surface p-5 shadow-xs">
+      <View className="flex-row items-start gap-3.5">
+        <View className={cn("size-11 shrink-0 items-center justify-center rounded-full", TONE_SURFACE[tone])}>
+          {icon(TONE_INK[tone])}
+        </View>
+        <View className="min-w-0 flex-1">
+          <Text accessibilityRole="header" className="text-lg font-bold leading-snug text-navy-950">
+            {title}
+          </Text>
+          {children}
+        </View>
+      </View>
+      {action ? <View className="mt-4">{action}</View> : null}
+    </View>
+  );
+}
+
+function Body({ children }: { children: ReactNode }) {
+  return <Text className="mt-1 text-sm leading-relaxed text-text-secondary">{children}</Text>;
+}
+
+function HeroAction({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href as never} asChild>
+      <Pressable
+        accessibilityRole="button"
+        className="min-h-12 items-center justify-center rounded-xl bg-[#EA580C] px-5 active:bg-[#C2410C]"
+      >
+        <Text className="text-base font-bold text-white">{label}</Text>
+      </Pressable>
+    </Link>
+  );
+}
+
+/** A soft bar for time left: full when the window opens, empty when it closes. */
+function TimeLeftBar({ fraction }: { fraction: number }) {
+  const width = `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%`;
+  return (
+    <View className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
+      <View className="h-full rounded-full bg-[#EA580C]" style={{ width: width as `${number}%` }} />
+    </View>
+  );
+}
+
+function SearchingHero({ group }: { group: BookingGroup }) {
+  const countdown = useServerCountdown(group.expires_at, 1000);
+  const windowMs = Date.parse(group.expires_at) - Date.parse(group.created_at);
+  const total = group.units.length;
+  const held = heldUnitCount(group);
+
+  return (
+    <View className="items-center rounded-2xl border border-line bg-surface px-5 pb-5 pt-2 shadow-xs">
+      <LottieView source={searchAnimationData} autoPlay loop style={{ width: 120, height: 120 }} />
+      <Text accessibilityRole="header" className="text-lg font-bold text-navy-950">
+        {group.status === "PARTIALLY_HELD"
+          ? "Still finding professionals"
+          : total > 1
+            ? "Finding your professionals"
+            : "Finding your professional"}
+      </Text>
+      {total > 1 ? (
+        <Text className="mt-1 text-center text-sm text-text-secondary">
+          {held} of {total} visits have a professional held. They are booked together or not at all.
+        </Text>
+      ) : null}
+      <Text className="mt-1 text-center text-sm leading-relaxed text-text-secondary">
+        {countdown && !countdown.isExpired
+          ? `We'll keep trying until ${formatBookingTime(group.expires_at)}. Nothing is charged until a professional is found.`
+          : "Nothing is charged until a professional is found."}
+      </Text>
+      {countdown && !countdown.isExpired && windowMs > 0 ? (
+        <View className="w-full" accessibilityLabel={countdown.announce}>
+          <TimeLeftBar fraction={countdown.remainingMs / windowMs} />
+        </View>
+      ) : null}
+      <Text className="mt-3 text-center text-xs text-text-muted">{"You can close the app — we'll let you know."}</Text>
+    </View>
+  );
+}
+
+function PayHero({ group }: { group: BookingGroup }) {
+  const deadline = holdDeadline(group);
+  const countdown = useServerCountdown(deadline, 1000);
+  const plural = group.units.length > 1;
+  return (
+    <HeroFrame
+      tone="success"
+      icon={(color) => <CheckCircle2 size={22} color={color} />}
+      title={plural ? "Professionals found" : "Professional found"}
+    >
+      <Body>
+        {canPay(group)
+          ? `${plural ? "Pay to confirm your visits." : "Pay to confirm your visit."} Nothing has been charged yet.`
+          : GROUP_STATUS_MEANING[group.status]}
+      </Body>
+      {canPay(group) && countdown && !countdown.isExpired ? (
+        <Text className="mt-2 text-sm font-semibold text-[#B45309]" accessibilityLabel={countdown.announce}>
+          Held for you for {countdown.display} (until {formatBookingTime(deadline)})
+        </Text>
+      ) : null}
+    </HeroFrame>
+  );
+}
+
+function arrivalRange(unit: FulfilmentUnit): string {
+  const end = new Date(Date.parse(unit.starts_at) + unit.arrival_window_minutes * 60_000).toISOString();
+  return `${formatBookingTime(unit.starts_at)} and ${formatBookingTime(end)}`;
+}
+
+function BookedHero({ group }: { group: BookingGroup }) {
+  const next = [...group.units].sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0];
+  if (!next) {
+    return <HeroFrame tone="success" icon={(color) => <CalendarClock size={22} color={color} />} title="You're booked" />;
+  }
+  const isSingle = group.units.length === 1;
+  const who = isSingle && next.professional ? next.professional.display_name : "Your professional";
+  return (
+    <HeroFrame
+      tone="success"
+      icon={(color) => <CalendarClock size={22} color={color} />}
+      title={isSingle ? `You're booked for ${formatBookingDate(next.starts_at)}` : `${group.units.length} visits booked`}
+    >
+      <Body>
+        {isSingle
+          ? `${who} will arrive between ${arrivalRange(next)}.`
+          : `Next visit ${formatBookingDate(next.starts_at)}, arriving between ${arrivalRange(next)}.`}
+      </Body>
+    </HeroFrame>
+  );
+}
+
+const LIVE_TITLES: Record<string, string> = {
+  EN_ROUTE: "Your professional is on the way",
+  ARRIVED: "Your professional has arrived",
+  IN_PROGRESS: "Work in progress",
+};
+
+function LiveHero({ group, unit }: { group: BookingGroup; unit: FulfilmentUnit }) {
+  const status = unit.booking_status ?? "";
+  return (
+    <HeroFrame
+      tone="progress"
+      icon={(color) => (status === "IN_PROGRESS" ? <Wrench size={22} color={color} /> : <MapPin size={22} color={color} />)}
+      title={LIVE_TITLES[status] ?? "Your visit is under way"}
+      action={unit.booking_id ? <HeroAction href={bookingVisitHref(group.id, unit.booking_id)} label="Track visit" /> : null}
+    >
+      {status === "ARRIVED" ? <Body>Share your start code when they ask for it.</Body> : null}
+    </HeroFrame>
+  );
+}
+
+const CLOSED_TITLES: Record<"CANCELLED" | "EXPIRED" | "FAILED", string> = {
+  CANCELLED: "Booking cancelled",
+  EXPIRED: "No professional was free in time",
+  FAILED: "We could not complete this booking",
+};
+
+/** The card at the top of the booking screen: where the booking is and the one next step. */
+export function StatusHero({ group, phase }: { group: BookingGroup; phase: BookingPhase }) {
+  switch (phase.kind) {
+    case "searching":
+      return <SearchingHero group={group} />;
+    case "pay":
+      return <PayHero group={group} />;
+    case "booked":
+      return <BookedHero group={group} />;
+    case "live":
+      return <LiveHero group={group} unit={phase.unit} />;
+    case "completed":
+      return (
+        <HeroFrame
+          tone="success"
+          icon={(color) => <CheckCircle2 size={22} color={color} />}
+          title="All done"
+          action={group.order_id !== null ? <HeroAction href={`/bookings/${group.id}/receipt`} label="View receipt" /> : null}
+        >
+          <Body>{GROUP_STATUS_MEANING.COMPLETED}</Body>
+        </HeroFrame>
+      );
+    case "replan":
+      return (
+        <HeroFrame
+          tone="warning"
+          icon={(color) => <RotateCcw size={22} color={color} />}
+          title="We could not fill every visit"
+          action={<HeroAction href="/cart" label="Choose a new arrangement" />}
+        >
+          <Body>{GROUP_STATUS_MEANING.REPLAN_REQUIRED}</Body>
+        </HeroFrame>
+      );
+    case "closed":
+      // "Nothing has been charged" is only true of a booking that was never paid for; a paid one
+      // that ended points to its receipt instead.
+      return (
+        <HeroFrame
+          tone="neutral"
+          icon={(color) => <X size={22} color={color} />}
+          title={CLOSED_TITLES[phase.status]}
+          action={
+            group.order_id !== null ? (
+              <HeroAction href={`/bookings/${group.id}/receipt`} label="View receipt" />
+            ) : (
+              <HeroAction href="/catalog" label="Browse services" />
+            )
+          }
+        >
+          {group.order_id === null ? <Body>{GROUP_STATUS_MEANING[phase.status]}</Body> : null}
+        </HeroFrame>
+      );
+  }
+}
+
+/** Requested → Professional found → Paid → Done, with the step in progress marked. */
+export function ProgressTracker({ step }: { step: number }) {
+  return (
+    <View
+      accessibilityLabel={`Step ${Math.min(step + 1, TRACKER_STEPS.length)} of ${TRACKER_STEPS.length}`}
+      className="flex-row items-start px-1"
+    >
+      {TRACKER_STEPS.map((label, index) => {
+        const isDone = index < step;
+        const isCurrent = index === step;
+        return (
+          <View key={label} className="flex-1 items-center">
+            <View className="w-full flex-row items-center">
+              <View className={cn("h-0.5 flex-1", index === 0 ? "bg-transparent" : index <= step ? "bg-[#EA580C]" : "bg-line")} />
+              <View
+                className={cn(
+                  "size-5 items-center justify-center rounded-full border-2",
+                  isDone ? "border-[#EA580C] bg-[#EA580C]" : isCurrent ? "border-[#EA580C] bg-surface" : "border-line bg-surface",
+                )}
+              >
+                {isDone ? <Text className="text-[10px] font-bold text-white">✓</Text> : null}
+                {isCurrent ? <View className="size-2 rounded-full bg-[#EA580C]" /> : null}
+              </View>
+              <View
+                className={cn(
+                  "h-0.5 flex-1",
+                  index === TRACKER_STEPS.length - 1 ? "bg-transparent" : index < step ? "bg-[#EA580C]" : "bg-line",
+                )}
+              />
+            </View>
+            <Text
+              className={cn(
+                "mt-1.5 text-center text-[11px]",
+                isDone || isCurrent ? "font-semibold text-navy-950" : "text-text-muted",
+              )}
+            >
+              {label}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
