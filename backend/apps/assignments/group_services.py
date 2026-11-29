@@ -790,7 +790,12 @@ def _void_open_payment_attempts(
 
 @transaction.atomic
 def cancel_booking_group(
-    *, customer_id: UUID, group_id: UUID, expected_version: int
+    *,
+    customer_id: UUID,
+    group_id: UUID,
+    expected_version: int,
+    reason: str = "",
+    feedback: str = "",
 ) -> BookingGroup:
     # Payment attempts first, then the group — the order capture takes them in
     # (`apply_provider_payment` locks the attempt, then `_materialize_captured_group` the group),
@@ -815,5 +820,10 @@ def cancel_booking_group(
         )
     _void_open_payment_attempts(group=group, already_locked=open_attempts)
     _compensate_group(group, terminal_status=BookingGroup.Status.CANCELLED)
+    # Why the customer cancelled, kept with the booking. A plain column write: it is not a
+    # state change, so it does not move the version the customer just cancelled against.
+    BookingGroup.objects.filter(id=group.id).update(
+        cancellation_reason=reason, cancellation_feedback=feedback.strip()
+    )
     group.refresh_from_db()
     return group

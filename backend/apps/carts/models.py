@@ -528,8 +528,24 @@ class BookingGroup(models.Model):
         choices=BookingMode.choices,
         default=BookingMode.SCHEDULED,
     )
+
+    class CancellationReason(models.TextChoices):
+        """Why the customer cancelled a booking before it was paid (the choices the apps offer)."""
+
+        WAIT_OR_SCHEDULE = "WAIT_OR_SCHEDULE", "Wait time is too long / Schedule conflict"
+        BOOKED_BY_MISTAKE = "BOOKED_BY_MISTAKE", "Booked by mistake"
+        FOUND_ALTERNATIVE = "FOUND_ALTERNATIVE", "Found an alternative service provider"
+        PRICE = "PRICE", "Pricing or budget concerns"
+        CHANGE_DETAILS = "CHANGE_DETAILS", "Need to change service details or address"
+        OTHER = "OTHER", "Other reason"
+
     version = models.PositiveIntegerField(default=1)
     expires_at = models.DateTimeField()
+    # Set only by the customer's own cancel; blank for every other ending.
+    cancellation_reason = models.CharField(
+        max_length=24, choices=CancellationReason.choices, blank=True
+    )
+    cancellation_feedback = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

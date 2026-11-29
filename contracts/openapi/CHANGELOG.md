@@ -1,5 +1,19 @@
 # API Contract Changelog
 
+## 1.120.0 - Why a booking was cancelled is kept
+
+Additive for clients. The apps asked "Why do you want to cancel?" before cancelling a booking that
+was not paid yet, but the answer was never sent, so it was lost.
+
+- **Added** optional `reason` (`BookingGroupCancelReasonEnum`: `WAIT_OR_SCHEDULE`,
+  `BOOKED_BY_MISTAKE`, `FOUND_ALTERNATIVE`, `PRICE`, `CHANGE_DETAILS`, `OTHER`) and optional
+  `feedback` (string, at most 500 characters) on `BookingGroupCancelRequest`
+  (`POST /booking-groups/{group_id}/cancel/`). An unknown `reason` is a `400`. A client that sends
+  only `expected_version` still cancels, with nothing recorded.
+- Stored on the booking group (`cancellation_reason`, `cancellation_feedback`); not published in
+  any response.
+- Migration: `carts.0010_bookinggroup_cancellation_reason` (two blank-default columns).
+
 ## 1.119.0 - A visit slot's hold has an end time, and an ended hold cannot be paid
 
 Additive for clients. When a professional accepts a visit time on an A5 request, the slot is held

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.119.0
+  version: 1.120.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -25282,12 +25282,33 @@ components:
       description: |-
         * `INSTANT` - Instant
         * `SCHEDULED` - Scheduled
+    BookingGroupCancelReasonEnum:
+      enum:
+      - WAIT_OR_SCHEDULE
+      - BOOKED_BY_MISTAKE
+      - FOUND_ALTERNATIVE
+      - PRICE
+      - CHANGE_DETAILS
+      - OTHER
+      type: string
+      description: |-
+        * `WAIT_OR_SCHEDULE` - Wait time is too long / Schedule conflict
+        * `BOOKED_BY_MISTAKE` - Booked by mistake
+        * `FOUND_ALTERNATIVE` - Found an alternative service provider
+        * `PRICE` - Pricing or budget concerns
+        * `CHANGE_DETAILS` - Need to change service details or address
+        * `OTHER` - Other reason
     BookingGroupCancelRequest:
       type: object
       properties:
         expected_version:
           type: integer
           minimum: 1
+        reason:
+          $ref: '#/components/schemas/BookingGroupCancelReasonEnum'
+        feedback:
+          type: string
+          maxLength: 500
       required:
       - expected_version
     BookingGroupPage:
