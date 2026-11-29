@@ -1,11 +1,12 @@
 // Ported from frontend/apps/customer/features/crew/view/mobile/rate-screen.tsx
-import { Button, Text } from "@vsolve/mobile-ui";
+import { Button } from "@vsolve/mobile-ui";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { MobileScreen } from "@/features/booking/view/mobile-screen";
 
 import { toRateTermsView, type RateDisclosureView } from "../adapters";
+import { PriceSummary } from "./price-summary";
 import { RateTermsLink } from "./rate-terms-sheet";
 
 /** Crew · last — our published rate for this, and "Book — pay the fee when accepted". */
@@ -18,7 +19,6 @@ export interface RateScreenProps {
   notice?: ReactNode;
   unavailable?: ReactNode;
   summary?: ReactNode;
-  crewLabel?: string;
 }
 
 export function RateScreen({
@@ -30,7 +30,6 @@ export function RateScreen({
   notice,
   unavailable,
   summary,
-  crewLabel,
 }: RateScreenProps) {
   return (
     <MobileScreen
@@ -61,12 +60,14 @@ export function RateScreen({
             {summary}
 
             <View className="rounded-2xl border border-line bg-surface p-4">
-              <Text className="text-sm font-semibold text-text">
-                {`${rate.dayRateLabel} ${crewLabel ?? "a day to the crew"}`}
-              </Text>
-              <Text className="mt-1 text-sm text-text-secondary">
-                {`${rate.bookingFeeLabel} booking fee when a supervisor accepts`}
-              </Text>
+              <PriceSummary
+                totalLabel={rate.totalLabel}
+                bookingFeeLabel={rate.bookingFeeLabel}
+                leadDayReceiptLabel={rate.leadDayReceiptLabel}
+                headcount={rate.headcount}
+                days={rate.days}
+                showSize
+              />
             </View>
 
             <RateTermsLink terms={toRateTermsView(rate)} />
