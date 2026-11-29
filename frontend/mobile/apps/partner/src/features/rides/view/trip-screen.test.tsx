@@ -270,3 +270,42 @@ test("with no ride, says so and offers Home", async () => {
 
   expect(view.getByText("You don't have a ride right now.")).toBeTruthy();
 });
+
+describe("a rental", () => {
+  const RENTAL = { kind: "RENTAL", rental_hours: 4, drop: { latitude: null, longitude: null, address: "" } };
+
+  it("shows the time and km used while in trip, and no drop", async () => {
+    mockRide = ride("IN_TRIP", { ...RENTAL, rental: { hours: 4, included_km: 40, used_minutes: 90, used_km: 12 } });
+
+    const view = await renderTrip();
+
+    expect(view.getByText("1 h 30 m of 4 h · 12 of 40 km")).toBeTruthy();
+    expect(view.getByText("Pickup only · 4 h package")).toBeTruthy();
+  });
+
+  it("lists the bill line by line when collecting", async () => {
+    mockRide = ride("COMPLETED", {
+      ...RENTAL,
+      final_fare_paise: 93100,
+      fare_lines: [
+        { code: "PACKAGE", text: "4 h package", amount_paise: 84900 },
+        { code: "EXTRA_KM", text: "5 extra km", amount_paise: 6000 },
+        { code: "EXTRA_TIME", text: "11 extra min", amount_paise: 2200 },
+      ],
+    });
+
+    const view = await renderTrip();
+
+    expect(view.getByText("₹931")).toBeTruthy();
+    expect(view.getByText("5 extra km")).toBeTruthy();
+    expect(view.getByText("11 extra min")).toBeTruthy();
+  });
+});
+
+test("a booked trip says when the pickup is", async () => {
+  mockRide = ride("CAPTAIN_ASSIGNED", { pickup_at: new Date(2026, 10, 28, 6, 0).toISOString() });
+
+  const view = await renderTrip();
+
+  expect(view.getByText("Pickup at Sat 6:00 AM")).toBeTruthy();
+});

@@ -11,6 +11,7 @@ import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, View
 import { START_FAILED_MESSAGE, goOffDuty, goOnDuty, locationSwitchOn, turnOnLocation } from "../duty";
 import { nextSetupStep, offDutyMessage } from "../model/duty-setup";
 import { blockedReasonTexts, vehicleTypeName, type CaptainStatus } from "../model/shell";
+import { pickupAtText } from "../model/taxi";
 import { captainStatusKey, useCaptainStatus, useCurrentRide, type CaptainRide } from "../queries";
 import { readSetup } from "../setup-state";
 import { BatteryHelpSheet } from "./battery-help";
@@ -84,8 +85,13 @@ function YourRide({ ride }: { ride: CaptainRide }) {
         {ride.kind === "PARCEL" ? "Your parcel" : "Your ride"}
       </Text>
       <Text className="text-lg font-bold text-white">{RIDE_STATE[ride.state] ?? ride.state}</Text>
+      {pickupAtText(ride.pickup_at) ? (
+        <Text className="text-sm font-semibold text-[#f87000]">{pickupAtText(ride.pickup_at)}</Text>
+      ) : null}
       <Text className="text-sm text-white">Pickup: {ride.pickup.address}</Text>
-      <Text className="text-sm text-white/80">Drop: {ride.drop.address}</Text>
+      <Text className="text-sm text-white/80">
+        {ride.kind === "RENTAL" ? `Pickup only · ${ride.rental_hours} h` : `Drop: ${ride.drop.address}`}
+      </Text>
       <Text className="text-sm text-white">
         {ride.rider.name} · {formatMoney(ride.fare_paise)}
       </Text>

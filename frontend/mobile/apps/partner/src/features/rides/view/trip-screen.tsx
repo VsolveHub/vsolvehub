@@ -30,6 +30,7 @@ import {
   navigationUrl,
   tripStep,
 } from "../model/trip";
+import { pickupAtText, rentalUsageText } from "../model/taxi";
 import {
   cancelAsCaptain,
   captainStatusKey,
@@ -180,7 +181,7 @@ function RouteCard({ ride, step }: { ride: CaptainRide; step: string }) {
       <RouteRow kind="pickup" address={ride.pickup.address} leg={toPickup ? "current" : "done"} />
       <RouteRow
         kind="drop"
-        address={ride.drop.address}
+        address={ride.kind === "RENTAL" ? `Pickup only · ${ride.rental_hours} h package` : ride.drop.address}
         leg={step === "in_trip" ? "current" : toPickup ? "next" : "done"}
       />
     </View>
@@ -321,7 +322,13 @@ export function TripScreen() {
   let panel: React.ReactNode = null;
   let action: React.ReactNode = null;
   if (step === "to_pickup") {
-    header = <Header title="Go to the pickup" subtitle={`Pick up ${name}`} fare={ride.fare_paise} />;
+    header = (
+      <Header
+        title="Go to the pickup"
+        subtitle={pickupAtText(ride.pickup_at) ?? `Pick up ${name}`}
+        fare={ride.fare_paise}
+      />
+    );
     action = (
       <>
         <ErrorLine error={arrived.error} />
@@ -352,7 +359,13 @@ export function TripScreen() {
       </>
     );
   } else if (step === "in_trip") {
-    header = <Header title="Drop the rider" subtitle={name} fare={ride.fare_paise} />;
+    header = (
+      <Header
+        title={ride.kind === "RENTAL" ? "On the rental" : "Drop the rider"}
+        subtitle={ride.kind === "RENTAL" && ride.rental ? rentalUsageText(ride.rental) : name}
+        fare={ride.fare_paise}
+      />
+    );
     action = (
       <>
         <ErrorLine error={complete.error} />
@@ -377,11 +390,23 @@ export function TripScreen() {
     panel = (
       <View className="items-center gap-1 rounded-2xl border border-line bg-canvas p-6">
         <Text className="text-5xl font-extrabold text-text">{formatMoney(total)}</Text>
-        <Text className="text-sm text-text-muted">
-          {ride.waiting_paise > 0
-            ? `Fare ${formatMoney(ride.fare_paise)} + waiting ${formatMoney(ride.waiting_paise)}`
-            : "Cash or UPI to you"}
-        </Text>
+        {(ride.fare_lines ?? []).length > 1 ? (
+          // The bill line by line, from the server (Taxi brief §6.4).
+          <View className="mt-2 w-full gap-1">
+            {(ride.fare_lines ?? []).map((line) => (
+              <View key={line.code} className="flex-row justify-between">
+                <Text className="text-sm text-text-muted">{line.text}</Text>
+                <Text className="text-sm text-text">{formatMoney(line.amount_paise)}</Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text className="text-sm text-text-muted">
+            {ride.waiting_paise > 0
+              ? `Fare ${formatMoney(ride.fare_paise)} + waiting ${formatMoney(ride.waiting_paise)}`
+              : "Cash or UPI to you"}
+          </Text>
+        )}
       </View>
     );
     action = (

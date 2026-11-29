@@ -9,6 +9,7 @@ import { shouldRing, useOfferRingtone } from "@/features/notifications/use-offer
 
 import { collectAtText, meetText } from "../model/parcel-trip";
 import { vehicleTypeName } from "../model/shell";
+import { tripKindLine } from "../model/taxi";
 import {
   acceptOffer,
   captainStatusKey,
@@ -124,6 +125,9 @@ export function RideOfferScreen({ offerId }: { offerId: string }) {
                   {vehicleTypeName(offer.vehicle_type)}
                 </Text>
               </View>
+              {tripKindLine(offer) ? (
+                <Text className="text-xs font-bold uppercase tracking-wider text-[#f87000]">{tripKindLine(offer)}</Text>
+              ) : null}
               <Text className="text-5xl font-extrabold text-white">{formatMoney(offer.fare_paise)}</Text>
               <Text className="text-sm text-white/60">
                 {offer.parcel ? collectAtText(offer.parcel.payment_point) : "Cash or UPI from the rider"}
@@ -134,7 +138,11 @@ export function RideOfferScreen({ offerId }: { offerId: string }) {
               <Stat label="Pickup" value={`${km(offer.pickup_distance_m)} away`} />
               <Stat
                 label="Trip"
-                value={`${km(offer.trip_distance_m)} · ${Math.round(offer.trip_duration_s / 60)} min`}
+                value={
+                  offer.kind === "RENTAL"
+                    ? `${offer.rental_hours} h · ${Math.round(offer.trip_distance_m / 1000)} km`
+                    : `${km(offer.trip_distance_m)} · ${Math.round(offer.trip_duration_s / 60)} min`
+                }
               />
             </View>
 
@@ -153,7 +161,12 @@ export function RideOfferScreen({ offerId }: { offerId: string }) {
                 />
                 <Place
                   label="Drop"
-                  address={offer.drop.address}
+                  address={
+                    // A rental has no destination (Taxi brief D10): its package km come from the quote.
+                    offer.kind === "RENTAL"
+                      ? `Pickup only · ${offer.rental_hours} h / ${Math.round(offer.trip_distance_m / 1000)} km`
+                      : offer.drop.address
+                  }
                   note={offer.parcel ? meetText(offer.parcel.drop_meet_at) : undefined}
                 />
               </View>

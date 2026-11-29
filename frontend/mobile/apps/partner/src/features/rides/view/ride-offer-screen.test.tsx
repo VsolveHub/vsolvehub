@@ -169,3 +169,28 @@ describe("a Pick up & Drop request", () => {
     await waitFor(() => expect(mockAccept).toHaveBeenCalledWith("offer-1"));
   });
 });
+
+test("a rental offer says what it is, and that there is no drop", async () => {
+  mockOffer = { ...OFFER, vehicle_type: "CAB", kind: "RENTAL", rental_hours: 4, trip_distance_m: 40_000, pickup_at: null };
+
+  const view = await renderOffer();
+
+  expect(view.getByText("RENTAL 4 h")).toBeTruthy();
+  expect(view.getByText("Pickup only · 4 h / 40 km")).toBeTruthy();
+  expect(view.getByText("4 h · 40 km")).toBeTruthy();
+});
+
+test("an outstation round trip booked for later says when", async () => {
+  mockOffer = {
+    ...OFFER,
+    vehicle_type: "CAB",
+    kind: "OUTSTATION",
+    round_trip: true,
+    pickup_at: new Date(2026, 10, 28, 6, 0).toISOString(),
+  };
+
+  const view = await renderOffer();
+
+  expect(view.getByText("OUTSTATION · ROUND TRIP · Sat 6:00 AM")).toBeTruthy();
+  expect(view.getByText("Hitec City")).toBeTruthy();
+});
