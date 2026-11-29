@@ -1,14 +1,16 @@
 // Ported from frontend/apps/customer/features/engagement/view/receipt.tsx
+import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
-import { Logo, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { Button, Logo, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
 import { useAuthGuard } from "@vsolve/query/native";
 import { Link } from "expo-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
 import { WageLine } from "@/features/crew/view/wage-line";
+import { sharePdf } from "@/lib/pdf-document";
 import { engagementHref, receiptHref } from "@/lib/routes";
 import { SUPPORT } from "@/lib/support";
 
@@ -21,8 +23,8 @@ import { useEngagement } from "../queries";
  * only the fee it collected; direct crew payments are shown beside it from the two-sided day
  * acknowledgements, never relabelled as money Vsolve received.
  *
- * The website also offers "Download PDF" and "Print" on the document. Neither is here yet: the
- * PDF is an authenticated download the app has no file-sharing package for.
+ * The document carries the website's "Download PDF". Print is not offered, on the website or here
+ * (owner decision, 29 November 2026).
  */
 export interface ReceiptProps {
   engagementId: string;
@@ -144,6 +146,14 @@ function DocumentReceipt({
   const crewPayment = toCrewPaymentRecord(view);
 
   return (
+    <>
+    <View className="mb-4 flex-row flex-wrap items-center gap-2">
+      <DownloadButton
+        engagementId={engagementId}
+        number={receipt.number}
+        label={crewPayment === null ? "Download PDF" : "Download V Solve Hub receipt (PDF)"}
+      />
+    </View>
     <View className="overflow-hidden rounded-card border border-line bg-surface">
       <View className="flex-row flex-wrap items-start justify-between gap-4 border-b-2 border-action-secondary p-5">
         <Logo />
@@ -265,6 +275,52 @@ function DocumentReceipt({
           about this payment.
         </Text>
       </View>
+    </View>
+    </>
+  );
+}
+
+/**
+ * The website's Download button. The PDF is fetched through the app's API client (the download is
+ * authenticated) and handed to the phone's share sheet to save or open.
+ */
+function DownloadButton({
+  engagementId,
+  number,
+  label,
+}: {
+  engagementId: string;
+  number: string;
+  label: string;
+}) {
+  const [state, setState] = useState<"idle" | "working" | "failed">("idle");
+
+  async function download() {
+    setState("working");
+    try {
+      const bytes = await request(() =>
+        getApiClient().GET("/api/v1/engagements/{engagement_id}/receipt/download/", {
+          params: { path: { engagement_id: engagementId } },
+          parseAs: "arrayBuffer",
+        }),
+      );
+      await sharePdf(bytes, `receipt-${number}.pdf`, label);
+      setState("idle");
+    } catch {
+      setState("failed");
+    }
+  }
+
+  return (
+    <View>
+      <Button variant="primary" onPress={() => void download()} loading={state === "working"} loadingLabel="Preparing">
+        {label}
+      </Button>
+      {state === "failed" ? (
+        <Text accessibilityRole="alert" className="mt-1 text-xs text-danger-text">
+          Could not download. Try again.
+        </Text>
+      ) : null}
     </View>
   );
 }

@@ -4,6 +4,12 @@ import { type ConfigPlugin, withAndroidManifest } from "expo/config-plugins";
 const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
 const googleServiceInfoPlist = process.env.GOOGLE_SERVICE_INFO_PLIST;
 
+// The address dialog's map picker, the website's LocationPicker (owner decision, 29 November 2026).
+// Android draws Google maps with a key restricted to this app's package and signing certificate
+// (EAS secret GOOGLE_MAPS_ANDROID_API_KEY, never committed); iOS uses Apple Maps and needs none.
+// Without the key the dialog offers search and "Use my current location" and draws no map.
+const googleMapsAndroidKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim() ?? "";
+
 // Firebase, for Crashlytics crash reports only: sign-in is Django's own code (MSG91) since
 // 23 November 2026. The plugins read the Firebase config files, so they switch on only when a
 // build provides one (EAS file secrets GOOGLE_SERVICES_JSON / GOOGLE_SERVICE_INFO_PLIST). Expo Go
@@ -62,7 +68,11 @@ export default ({ config }: ConfigContext): ExpoConfig =>
   slug: "vsolve-customer",
   owner: "webaura7000s",
   scheme: "vsolvehub",
-  version: "1.0.0",
+  // 1.1.0: the address dialog's map (react-native-maps) and the receipt's Download PDF
+  // (expo-file-system + expo-sharing) add native modules. With the `appVersion` runtime policy this
+  // keeps their JS off 1.0.0 binaries, which would crash on it. 1.0.0 updates are published from
+  // the commit before this one.
+  version: "1.1.0",
   orientation: "portrait",
   userInterfaceStyle: "light",
   icon: "./assets/icon.png",
@@ -117,6 +127,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     // asked for only when the customer taps the mic. Background location stays blocked.
     blockedPermissions: ["ACCESS_BACKGROUND_LOCATION"],
     ...(googleServicesFile ? { googleServicesFile } : {}),
+    ...(googleMapsAndroidKey ? { config: { googleMaps: { apiKey: googleMapsAndroidKey } } } : {}),
   },
   plugins: [
     // Push notifications (OneSignal). It must be the first plugin. `mode` is the iOS APNs
@@ -143,6 +154,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     "expo-audio",
     "expo-image",
     "expo-web-browser",
+    "expo-sharing",
     [
       "expo-speech-recognition",
       {
@@ -182,6 +194,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
   extra: {
     apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? "",
     webBaseUrl: process.env.EXPO_PUBLIC_WEB_BASE_URL ?? "",
+    // The key is an EAS secret: builds can read it, `eas update` on a PC cannot. An update keeps the
+    // key already inside the installed app, so it says so with this public flag instead.
+    mapsEnabled: googleMapsAndroidKey !== "" || process.env.EXPO_PUBLIC_MAPS_ENABLED === "true",
     eas: {
       projectId: "4c93edc0-6aa8-40a9-a9ea-b3d218b46b22",
     },

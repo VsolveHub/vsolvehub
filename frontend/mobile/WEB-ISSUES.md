@@ -10,3 +10,8 @@
 - Customer `features/requirement/view/requirement-flow.tsx` `handleSubmit`: `catch {}` swallows the plain `Error` that `persistCustomerVisitSlotsForSubmit` throws when a chosen visit time has gone ("One or more selected visit times are no longer available."), so Send does nothing and says nothing. Mobile shows that sentence as a notice.
 - Customer `features/project-request/view/parts/visit-plan-chooser.tsx`: with no priced tier it says "Your request still sends, and it costs nothing", but the flow then blocks Send (`VISIT_PLAN_NOT_CHOSEN`) and the server requires a plan for A5 (`m2_visit_plan_required`). Mobile ports the copy as it is.
 - Customer `features/project-request/view/where-when-screen.tsx`: the start-date `DateSheet` takes its defaults, so a visit-first request (custom furniture, consultations) opens a sheet titled "Start from" with "The first day you need the crew." — crew wording on a project visit. Mobile ports it as it is.
+
+## Found while porting the address dialog (29 Nov 2026)
+
+- Customer `features/crew/view/crew-address-picker.tsx` and `features/requirement/view/requirement-address-picker.tsx`: neither passes `updateError` to `AddressStage`, so a failed "Save address" in the dialog's edit mode says nothing — the button stops spinning and the old address stays. Mobile ports it as it is.
+- Customer `features/booking/view/address-stage.tsx`: the `locationAction` copy says "Your browser will ask for permission", which is wrong inside the app; mobile says "Your phone will ask for permission". (Only shown on the no-`addNew` path, which no M2 screen uses.)
