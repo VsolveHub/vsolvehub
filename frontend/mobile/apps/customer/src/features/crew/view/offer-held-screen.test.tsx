@@ -69,6 +69,12 @@ test("a live hold shows the offer and docks one Pay button", async () => {
 
   expect(screen.getByText("Crew found")).toBeTruthy();
   expect(screen.getByText("A supervisor accepted")).toBeTruthy();
+  // The price in three lines: the whole booking, what is paid now, the crew each day.
+  expect(screen.getByText("₹14,400")).toBeTruthy();
+  expect(screen.getByText("Pay now")).toBeTruthy();
+  expect(screen.getByText("₹800")).toBeTruthy();
+  expect(screen.getByText("To the crew, each day")).toBeTruthy();
+  expect(screen.getByText("₹6,800")).toBeTruthy();
   expect(screen.getByText("Not now — hold lapses, ₹0 charged")).toBeTruthy();
 
   await fireEvent.press(screen.getByText("Pay ₹800 & confirm"));

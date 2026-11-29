@@ -708,7 +708,6 @@ function BookCrewFlow({ service, variant }: { service: RequirementService; varia
           <FixedTeamRateSummary days={size?.days ?? 1} guestLimit={guestLimit} />
         ) : undefined
       }
-      crewLabel={isEvent && mixLabel !== null ? "for the whole event" : isFixedTeam ? "for the cook team, full day" : undefined}
       unavailable={
         rate === null && state !== null && !previewQuery.isFetching ? (
           <RateUnavailable

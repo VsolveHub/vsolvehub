@@ -183,6 +183,10 @@ test("the rate screen books for the published fee", async () => {
     <RateScreen rate={RATE} onBack={jest.fn()} onBook={jest.fn()} isBooking={false} />,
   );
   expect(view.getByText("Our rate for this")).toBeTruthy();
-  expect(view.getByText("₹900 a day to the crew")).toBeTruthy();
+  // The whole booking, then the fee and the crew's money each day — all from the server.
+  expect(view.getByText("Total")).toBeTruthy();
+  expect(view.getByText(RATE.totalLabel)).toBeTruthy();
+  expect(view.getByText("Booking fee")).toBeTruthy();
+  expect(view.queryByText("₹900 a day to the crew")).toBeNull();
   expect(view.getByText("Book — pay ₹50 when accepted")).toBeTruthy();
 });
