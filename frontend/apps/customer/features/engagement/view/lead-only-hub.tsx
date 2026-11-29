@@ -271,7 +271,8 @@ function DoneCard({ view }: { view: EngagementView }) {
             settlement labels, which are formatted strings and not numbers. */}
         {view.crewTerms !== null ? (
           <div className="flex items-baseline justify-between">
-            <span className="text-text">Paid to crew</span>
+            {/* The agreed figure, not what changed hands: a short day settles for less. */}
+            <span className="text-text">Agreed with the crew</span>
             <span data-numeric className="font-semibold text-text">
               {view.crewTerms.leadReceiptLabel}
             </span>
