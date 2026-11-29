@@ -1,16 +1,30 @@
-// Ported from frontend/apps/customer/features/bookings/view/group-detail.tsx
-import { describeError, useServerCountdown } from "@vsolve/query/native";
-import { Button, Dialog, ErrorState, Skeleton, Text, Textarea, buttonStyles } from "@vsolve/mobile-ui";
-import { Link } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
-import { useState } from "react";
+// Ported from frontend/apps/customer/features/bookings/view/group-detail.tsx, redesigned for the
+// phone (owner decision 2026-11-29): one screen for every state of a booking.
+import { describeError } from "@vsolve/query/native";
+import { Button, Dialog, ErrorState, Skeleton, Text, Textarea } from "@vsolve/mobile-ui";
+import * as Clipboard from "expo-clipboard";
+import { Link, useRouter } from "expo-router";
+import { CalendarClock, ChevronLeft, ChevronRight, Clock, UserCheck } from "lucide-react-native";
+import { useState, type ReactNode } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { bookingVisitHref } from "@/lib/routes";
+import { formatServiceDuration } from "@/features/checkout/view/duration";
 import { Money } from "@/features/payment/view/money";
+import { BookingSupport } from "@/features/support/view/booking-support";
+import { bookingVisitHref } from "@/lib/routes";
 
 import {
+  bookingPhase,
+  bookingTitle,
+  canPay,
+  isPaidGroup,
+  trackerStep,
+  type BookingPhase,
+} from "../model/booking-phase";
+import { CANCEL_FEEDBACK_MAX, CANCEL_REASONS } from "../model/cancel-reasons";
+import {
+  type CancelReason,
   isCancellationRefused,
   isGroupVersionConflict,
   isPartnerOnTheWayOrBeyond,
@@ -20,66 +34,142 @@ import {
   type BookingGroup,
   type FulfilmentUnit,
 } from "../queries";
-import { AssignmentProgress } from "./assignment-progress";
-import { formatBookingWhen } from "./booking-format";
-import { FullScreenPartnerSearch } from "./full-screen-search";
-import { GROUP_STATUS_LABELS, GroupStatusBadge, UnitStatusBadge } from "./group-status";
-import { MockProfessionalCard } from "./mock-professional-card";
+import { ProgressTracker, StatusHero } from "./booking-hero";
 import {
-  MultiVisitOverviewCard,
-  PaidGroupPaymentCard,
-  PaidVisitPaymentCard,
-  SingleVisitDetailCard,
-} from "./paid-visit-cards";
-import { MobilePaymentBottomBar } from "./payment-summary-card";
+  formatBookingDate,
+  formatBookingTime,
+  formatBookingWhen,
+  linePresentationLabel,
+  serviceLinesOf,
+} from "./booking-format";
+import { UnitStatusBadge } from "./group-status";
 import { ProfessionalCard } from "./professional-card";
 import { VisitProgress } from "./visit-progress";
 import { VisitStartCode } from "./visit-start-code";
 
-function BackToBookingsLink() {
+const ICON_INK = "#756C5E";
+const LIVE_VISIT_STATUSES: readonly string[] = ["EN_ROUTE", "ARRIVED", "IN_PROGRESS"];
+
+function Header({ title, subtitle }: { title: string; subtitle?: string }) {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
   return (
-    <Link href="/activity" asChild>
-      <Pressable className={buttonStyles({ variant: "outline", size: "sm", className: "w-fit gap-1 px-3" })}>
-        <ChevronLeft size={16} color="#00112e" />
-        <Text className="text-xs font-semibold text-text">Back to Bookings</Text>
+    <View
+      style={{ paddingTop: Math.max(insets.top, 24) + 6 }}
+      className="flex-row items-center gap-3 border-b border-line/70 bg-canvas px-4 pb-3"
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Back to bookings"
+        onPress={() => router.push("/activity" as never)}
+        className="size-10 items-center justify-center rounded-full border border-line bg-surface shadow-xs active:bg-surface-sunken"
+      >
+        <ChevronLeft size={20} color="#0B1B3D" />
       </Pressable>
-    </Link>
+      <View className="min-w-0 flex-1">
+        <Text className="text-lg font-bold text-navy-950" numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text className="text-xs text-text-secondary" numberOfLines={1}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
-function UnitCard({
+function InfoRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <View className="flex-row items-center gap-2">
+      {icon}
+      <Text className="min-w-0 flex-1 text-sm text-text-secondary">{children}</Text>
+    </View>
+  );
+}
+
+function arrivalWindow(unit: FulfilmentUnit): string {
+  const end = new Date(Date.parse(unit.starts_at) + unit.arrival_window_minutes * 60_000).toISOString();
+  return `${formatBookingTime(unit.starts_at)} – ${formatBookingTime(end)}`;
+}
+
+/** Who is coming: the real professional once paid, a reserved place before, nothing while searching. */
+function ProfessionalRow({ unit, isPaid }: { unit: FulfilmentUnit; isPaid: boolean }) {
+  if (unit.professional && isPaid) {
+    return (
+      <View className="mt-3 border-t border-line/70 pt-3">
+        <Text className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-text-muted">Your professional</Text>
+        <ProfessionalCard professional={unit.professional} embedded />
+      </View>
+    );
+  }
+  if (unit.professional || unit.status === "HELD" || unit.status === "PAYMENT_PENDING") {
+    return (
+      <View className="mt-3 flex-row items-start gap-2.5 border-t border-line/70 pt-3">
+        <UserCheck size={18} color="#047857" />
+        <View className="min-w-0 flex-1">
+          <Text className="text-sm font-semibold text-text">Professional reserved</Text>
+          <Text className="text-xs text-text-secondary">Name and contact unlock after payment.</Text>
+        </View>
+      </View>
+    );
+  }
+  return null;
+}
+
+function VisitCard({
+  group,
   unit,
   index,
-  total,
-  groupId,
   isPaid,
 }: {
+  group: BookingGroup;
   unit: FulfilmentUnit;
   index: number;
-  total: number;
-  groupId: string;
   isPaid: boolean;
 }) {
-  const deadline = useServerCountdown(unit.state_deadline, 1000);
+  const total = group.units.length;
+  const services = serviceLinesOf(unit);
+  const isLive = unit.booking_status !== null && LIVE_VISIT_STATUSES.includes(unit.booking_status);
+
   return (
-    <View className="rounded-card border border-line bg-surface p-4 shadow-sm">
-      <View className="flex-row flex-wrap items-baseline justify-between gap-2">
-        <Text className="text-sm font-semibold text-text">
-          Visit {index + 1} of {total}
+    <View className="rounded-2xl border border-line bg-surface p-4 shadow-xs">
+      {total > 1 ? (
+        <View className="mb-2 flex-row items-center justify-between gap-2">
+          <Text className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+            Visit {index + 1} of {total}
+          </Text>
+          <UnitStatusBadge unit={unit} />
+        </View>
+      ) : null}
+
+      {services.map((line) => (
+        <Text key={line.id} className="text-base font-semibold text-text">
+          {line.label}
+          {line.quantity > 1 ? <Text className="font-normal text-text-secondary"> × {line.quantity}</Text> : null}
         </Text>
-        <UnitStatusBadge unit={unit} />
+      ))}
+
+      <View className="mt-2 gap-1.5">
+        <InfoRow icon={<CalendarClock size={16} color={ICON_INK} />}>
+          {formatBookingDate(unit.starts_at)} · arrives {arrivalWindow(unit)}
+        </InfoRow>
+        <InfoRow icon={<Clock size={16} color={ICON_INK} />}>
+          About {formatServiceDuration(unit.estimated_duration_minutes)} of work
+        </InfoRow>
       </View>
-      <Text className="mt-1 text-sm text-text-secondary">
-        {formatBookingWhen(unit.starts_at)}
-        {" · arrival window "}
-        {unit.arrival_window_minutes} min · about {unit.estimated_duration_minutes} min of work
-      </Text>
-      {deadline && !deadline.isExpired ? (
-        <Text className="mt-1 text-sm text-text-secondary">
-          {deadline.display} until the next step on this visit
+
+      <ProfessionalRow unit={unit} isPaid={isPaid} />
+
+      {unit.status === "RECOVERY_REQUIRED" ? (
+        <Text className="mt-3 rounded-xl bg-surface-sunken p-3 text-sm leading-6 text-text-secondary">
+          Your professional had to step back. We are assigning someone else now — if we cannot, this visit is
+          cancelled and refunded in full automatically.
         </Text>
       ) : null}
-      {unit.booking_status ? (
+
+      {isLive && unit.booking_status ? (
         <View className="mt-3">
           <VisitProgress status={unit.booking_status} />
         </View>
@@ -89,42 +179,15 @@ function UnitCard({
           <VisitStartCode bookingId={unit.booking_id} status={unit.booking_status} />
         </View>
       ) : null}
-      {unit.professional && isPaid ? (
-        <View className="mt-3 gap-1.5">
-          <View className="flex-row items-center gap-1.5 self-start rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5">
-            <Text className="text-xs font-semibold text-emerald-700">✓ Real Partner Details Unlocked</Text>
-          </View>
-          <ProfessionalCard professional={unit.professional} />
-        </View>
-      ) : unit.professional || unit.status === "HELD" || unit.status === "PAYMENT_PENDING" ? (
-        <View className="mt-3">
-          <MockProfessionalCard serviceName={unit.lines[0]?.label} />
-        </View>
-      ) : null}
-      {unit.status === "RECOVERY_REQUIRED" ? (
-        <Text className="mt-3 rounded-control bg-surface-sunken p-3 text-sm leading-6 text-text-secondary">
-          Your professional had to step back. We are assigning someone else now — if we cannot, this visit is cancelled and refunded in full automatically.
-        </Text>
-      ) : null}
-      <View className="mt-4 gap-1 border-t border-line pt-3">
-        {unit.lines.map((line) => (
-          <View key={line.id} className="flex-row justify-between gap-3">
-            <Text className="text-sm text-text">
-              {line.label}
-              {line.quantity > 1 ? <Text className="text-text-secondary"> × {line.quantity}</Text> : null}
-            </Text>
-            <Money value={line.amount} className="shrink-0 text-sm tabular-nums text-text-secondary" />
-          </View>
-        ))}
-      </View>
-      <View className="mt-3 flex-row justify-between">
-        <Text className="text-sm font-semibold text-text">Visit total</Text>
-        <Money value={unit.total} className="text-sm font-semibold tabular-nums text-text" />
-      </View>
+
       {unit.booking_id ? (
-        <Link href={bookingVisitHref(groupId, unit.booking_id)} asChild>
-          <Pressable className="mt-3 min-h-11 justify-center">
+        <Link href={bookingVisitHref(group.id, unit.booking_id) as never} asChild>
+          <Pressable
+            accessibilityRole="link"
+            className="mt-3 min-h-11 flex-row items-center justify-between border-t border-line/70 pt-3"
+          >
             <Text className="text-sm font-semibold text-text-link">Track this visit</Text>
+            <ChevronRight size={18} color="#0B1B3D" />
           </Pressable>
         </Link>
       ) : null}
@@ -132,16 +195,128 @@ function UnitCard({
   );
 }
 
-const CANCELLATION_REASONS = [
-  "Wait time is too long / Schedule conflict",
-  "Booked by mistake",
-  "Found an alternative service provider",
-  "Pricing or budget concerns",
-  "Need to change service details or address",
-  "Other reason",
-];
+type Line = FulfilmentUnit["lines"][number];
 
-function CancelSupportDialog({
+/** A ₹0 minimum-visit top-up is not a charge (the cart and checkout leave it out too). */
+function isShown(line: Line): boolean {
+  return !(line.kind === "MINIMUM_VISIT_ADJUSTMENT" && line.amount.amount_paise === 0);
+}
+
+function PaymentCard({ group, phase, isPaid }: { group: BookingGroup; phase: BookingPhase; isPaid: boolean }) {
+  const isMultiVisit = group.units.length > 1;
+  const currency = group.units[0]?.total.currency ?? "INR";
+  // The sum of the visit totals the server sent, as the paid booking card always showed it.
+  const totalPaise = group.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0);
+
+  const note = isPaid
+    ? null
+    : phase.kind === "pay"
+      ? canPay(group)
+        ? "Not charged yet. Pay to confirm your booking."
+        : "Not charged yet."
+      : phase.kind === "searching"
+        ? "Not charged yet — you pay once a professional is found."
+        : null;
+
+  return (
+    <View className="rounded-2xl border border-line bg-surface p-4 shadow-xs">
+      <View className="flex-row items-center justify-between gap-2">
+        <Text className="text-base font-bold text-text">Payment</Text>
+        {isPaid ? (
+          <View className="rounded-full bg-emerald-50 px-2.5 py-0.5">
+            <Text className="text-xs font-bold text-emerald-700">Paid</Text>
+          </View>
+        ) : null}
+      </View>
+
+      {group.units.map((unit, index) => (
+        <View key={unit.id} className={index === 0 ? "mt-3 gap-2" : "mt-3 gap-2 border-t border-line/70 pt-3"}>
+          {isMultiVisit ? <Text className="text-xs font-semibold text-text-muted">Visit {index + 1}</Text> : null}
+          {unit.lines.filter(isShown).map((line) => (
+            <View key={line.id} className="flex-row items-start justify-between gap-3">
+              <Text className="min-w-0 flex-1 text-sm text-text-secondary">
+                {linePresentationLabel(line)}
+                {line.kind === "SERVICE" && line.quantity > 1 ? ` × ${line.quantity}` : ""}
+              </Text>
+              <Money value={line.amount} className="shrink-0 text-sm tabular-nums text-text" />
+            </View>
+          ))}
+        </View>
+      ))}
+
+      <View className="mt-3 flex-row items-baseline justify-between border-t border-line pt-3">
+        <Text className="text-base font-bold text-text">Total</Text>
+        <Money value={{ amount_paise: totalPaise, currency }} className="text-lg font-extrabold tabular-nums text-text" />
+      </View>
+
+      {note ? (
+        <View className="mt-3 rounded-xl bg-surface-sunken px-3 py-2.5">
+          <Text className="text-xs leading-relaxed text-text-secondary">{note}</Text>
+        </View>
+      ) : null}
+
+      {group.order_id !== null ? (
+        <Link href={`/bookings/${group.id}/receipt` as never} asChild>
+          <Pressable accessibilityRole="link" className="mt-3 min-h-11 flex-row items-center justify-between">
+            <Text className="text-sm font-semibold text-text-link">View receipt</Text>
+            <ChevronRight size={18} color="#0B1B3D" />
+          </Pressable>
+        </Link>
+      ) : null}
+    </View>
+  );
+}
+
+function PayBar({ group }: { group: BookingGroup }) {
+  const insets = useSafeAreaInsets();
+  const currency = group.units[0]?.total.currency ?? "INR";
+  const totalPaise = group.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0);
+  return (
+    <View
+      style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+      className="absolute bottom-0 left-0 right-0 border-t border-line bg-surface px-4 pt-3 shadow-raised"
+    >
+      <View className="flex-row items-center justify-between gap-4">
+        <View className="min-w-0 flex-1">
+          <Text className="text-xs font-medium text-text-secondary">Amount to pay</Text>
+          <Money value={{ amount_paise: totalPaise, currency }} className="text-2xl font-extrabold tabular-nums text-navy-950" />
+        </View>
+        <Link href={`/bookings/${group.id}/pay` as never} asChild>
+          <Pressable
+            accessibilityRole="button"
+            className="min-h-12 shrink-0 items-center justify-center rounded-xl bg-[#EA580C] px-7 active:bg-[#C2410C]"
+          >
+            <Text className="text-base font-bold text-white">Pay now</Text>
+          </Pressable>
+        </Link>
+      </View>
+    </View>
+  );
+}
+
+function BookingReference({ id }: { id: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Copy booking reference"
+      onPress={() => {
+        void Clipboard.setStringAsync(id).then(() => setCopied(true));
+      }}
+      className="min-h-11 items-center justify-center"
+    >
+      <Text className="text-xs text-text-muted">
+        Booking ref #{id.slice(0, 8).toUpperCase()} · {copied ? "Copied" : "Tap to copy"}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Confirms a cancel and asks why. A reason is required and none is pre-selected, so what is kept
+ * with the booking is what the customer chose; the note is optional.
+ */
+function CancelDialog({
   group,
   isOpen,
   isCancelling,
@@ -153,13 +328,12 @@ function CancelSupportDialog({
   isOpen: boolean;
   isCancelling: boolean;
   errorMessage: string | null;
-  onConfirm: (reason: string, feedback: string) => void;
+  onConfirm: (reason: CancelReason, feedback: string) => void;
   onClose: () => void;
 }) {
-  const assignedProfessional = group.units.find((unit) => unit.professional != null)?.professional;
-  const isPartnerAssigned = Boolean(assignedProfessional);
-  const [selectedReason, setSelectedReason] = useState(CANCELLATION_REASONS[0]);
-  const [feedbackText, setFeedbackText] = useState("");
+  const count = group.units.length;
+  const [reason, setReason] = useState<CancelReason | null>(null);
+  const [feedback, setFeedback] = useState("");
 
   return (
     <Dialog
@@ -169,60 +343,49 @@ function CancelSupportDialog({
       }}
       dismissable={!isCancelling}
       title="Cancel this booking?"
-      description={`All ${group.units.length} ${
-        group.units.length === 1 ? "visit" : "visits"
-      } will be cancelled together. Nothing has been charged, so there is nothing to refund.`}
+      description={`${count === 1 ? "The visit" : `All ${count} visits`} will be cancelled. Nothing has been charged, so there is nothing to refund.`}
     >
       <View className="gap-4">
-        <View className="rounded-md border border-line bg-surface-sunken p-3">
-          <View className="flex-row items-center justify-between">
-            <Text className="text-sm font-semibold text-text">Assignment Status</Text>
-            <Text
-              className={`rounded px-2 py-0.5 text-xs font-bold ${
-                isPartnerAssigned ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
-              }`}
-            >
-              {isPartnerAssigned ? "Partner Assigned" : "Searching for Partner"}
-            </Text>
-          </View>
-          <Text className="mt-1 text-xs text-text-secondary">
-            {isPartnerAssigned
-              ? `Professional ${assignedProfessional?.display_name} is reserved for your service. Cancelling now will release their hold.`
-              : "We are matching your request with nearby service professionals."}
-          </Text>
-        </View>
-        <View>
-          <Text className="mb-2 text-sm font-semibold text-text">Why do you want to cancel?</Text>
-          <View className="gap-1.5">
-            {CANCELLATION_REASONS.map((reason) => (
+        <View accessibilityRole="radiogroup" accessibilityLabel="Why are you cancelling?" className="gap-1.5">
+          <Text className="mb-1 text-sm font-semibold text-text">Why are you cancelling?</Text>
+          {CANCEL_REASONS.map((option) => {
+            const selected = reason === option.code;
+            return (
               <Pressable
-                key={reason}
-                accessibilityRole="button"
-                onPress={() => setSelectedReason(reason)}
-                className={`flex-row items-center gap-3 rounded-md border p-2.5 ${
-                  selectedReason === reason ? "border-brand-600 bg-brand-50/20" : "border-line bg-surface"
-                }`}
+                key={option.code}
+                accessibilityRole="radio"
+                accessibilityState={{ selected, disabled: isCancelling }}
+                disabled={isCancelling}
+                onPress={() => setReason(option.code)}
+                className={
+                  selected
+                    ? "min-h-11 flex-row items-center gap-3 rounded-xl border-2 border-[#EA580C] bg-[#FFF8F3] px-3 py-2"
+                    : "min-h-11 flex-row items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2"
+                }
               >
                 <View
-                  className={`size-4 rounded-full border ${
-                    selectedReason === reason ? "border-brand-600 bg-brand-600" : "border-line"
-                  }`}
-                />
-                <Text className={`flex-1 text-sm ${selectedReason === reason ? "font-medium text-text" : "text-text"}`}>
-                  {reason}
-                </Text>
+                  className={
+                    selected
+                      ? "size-4 items-center justify-center rounded-full border-2 border-[#EA580C]"
+                      : "size-4 rounded-full border border-line-strong"
+                  }
+                >
+                  {selected ? <View className="size-2 rounded-full bg-[#EA580C]" /> : null}
+                </View>
+                <Text className="flex-1 text-sm text-text">{option.label}</Text>
               </Pressable>
-            ))}
-          </View>
+            );
+          })}
         </View>
         <View>
-          <Text className="mb-1 text-sm font-semibold text-text">Additional Feedback (Optional)</Text>
+          <Text className="mb-1 text-sm font-semibold text-text">Anything else? (optional)</Text>
           <Textarea
             rows={2}
-            className="w-full rounded-md border border-line bg-surface p-2 text-sm text-text"
-            placeholder="Help us improve by telling us what went wrong..."
-            value={feedbackText}
-            onChangeText={setFeedbackText}
+            maxLength={CANCEL_FEEDBACK_MAX}
+            editable={!isCancelling}
+            placeholder="Tell us what went wrong"
+            value={feedback}
+            onChangeText={setFeedback}
           />
         </View>
         {errorMessage !== null ? (
@@ -230,33 +393,85 @@ function CancelSupportDialog({
             {errorMessage}
           </Text>
         ) : null}
-        <View className="mt-5 flex-row flex-wrap gap-3 border-t border-line pt-2">
+        <View className="flex-row flex-wrap gap-3">
           <Button
             variant="danger"
-            onPress={() => onConfirm(selectedReason ?? CANCELLATION_REASONS[0] ?? "", feedbackText)}
+            disabled={reason === null}
+            onPress={() => {
+              if (reason !== null) onConfirm(reason, feedback);
+            }}
             loading={isCancelling}
             loadingLabel="Cancelling"
           >
-            Cancel this booking
+            Cancel booking
           </Button>
           <Button variant="outline" onPress={onClose} disabled={isCancelling}>
             Keep it
           </Button>
         </View>
+        {reason === null ? <Text className="text-xs text-text-muted">Choose a reason to continue.</Text> : null}
       </View>
     </Dialog>
   );
 }
 
+function describeCancelFailure(error: unknown): string {
+  if (isGroupVersionConflict(error)) {
+    return "This booking changed while you were deciding, so we did not cancel it. We have reloaded it — check where it is now before trying again.";
+  }
+  if (isCancellationRefused(error)) {
+    return "This booking can no longer be cancelled from here. Please contact support.";
+  }
+  return describeError(error, "mutation").message;
+}
+
+/**
+ * One booking, in every state it can be in: a status card with the one next step, a progress
+ * tracker, each visit, the payment, and the way out. The server's poll keeps it current; pull
+ * to refresh asks now.
+ */
 export function GroupDetail({ groupId }: { groupId: string }) {
   const insets = useSafeAreaInsets();
   const groupQuery = useBookingGroup(groupId);
   const cancelGroup = useCancelBookingGroup();
   const [isCancelOpen, setIsCancelOpen] = useState(false);
-  const [isSearchDismissed, setIsSearchDismissed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const group = groupQuery.data;
-  const expiry = useServerCountdown(group?.expires_at ?? null, 1000);
+
+  if (groupQuery.isPending) {
+    return (
+      <View className="flex-1 bg-canvas">
+        <Header title="Your booking" />
+        <View className="gap-3 px-4 pt-4">
+          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-36 w-full" />
+        </View>
+      </View>
+    );
+  }
+
+  if (groupQuery.isError || !group) {
+    return (
+      <View className="flex-1 bg-canvas">
+        <Header title="Your booking" />
+        <View className="px-4 pt-4">
+          <ErrorState
+            title="We could not load this booking"
+            message={describeError(groupQuery.error, "read").message}
+            actionLabel="Try again"
+            onAction={() => void groupQuery.refetch()}
+          />
+        </View>
+      </View>
+    );
+  }
+
+  const phase = bookingPhase(group);
+  const step = trackerStep(phase);
+  const isPaid = isPaidGroup(group);
+  const canCancel = !isTerminal(group) && !isPartnerOnTheWayOrBeyond(group);
+  const showPayBar = phase.kind === "pay" && canPay(group);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -264,247 +479,72 @@ export function GroupDetail({ groupId }: { groupId: string }) {
     setRefreshing(false);
   };
 
-  if (groupQuery.isPending) {
-    return (
-      <View
-        className="flex-1 gap-3 bg-canvas px-4"
-        style={{
-          paddingTop: Math.max(insets.top + 14, 32),
-          paddingBottom: Math.max(insets.bottom + 24, 36),
-        }}
-      >
-        <BackToBookingsLink />
-        <Skeleton className="h-8 w-56" />
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-32 w-full" />
-      </View>
-    );
-  }
-
-  if (groupQuery.isError || !group) {
-    return (
-      <View
-        className="flex-1 gap-4 bg-canvas px-4"
-        style={{
-          paddingTop: Math.max(insets.top + 14, 32),
-          paddingBottom: Math.max(insets.bottom + 24, 36),
-        }}
-      >
-        <BackToBookingsLink />
-        <ErrorState
-          title="We could not load this booking"
-          message={describeError(groupQuery.error, "read").message}
-          actionLabel="Try again"
-          onAction={() => void groupQuery.refetch()}
-        />
-      </View>
-    );
-  }
-
-  const isPaid = group.order_id !== null || group.status === "BOOKED" || group.status === "COMPLETED";
-  const isAwaitingPayment =
-    !isPaid &&
-    (group.recovery_action === "PAYMENT_REQUIRED" ||
-      group.status === "PAYMENT_PENDING" ||
-      group.status === "ALL_UNITS_HELD");
-  const isSearching =
-    !isPaid &&
-    !isAwaitingPayment &&
-    (group.status === "CONFIRMED" || group.status === "MATCHING" || group.status === "PARTIALLY_HELD") &&
-    !isSearchDismissed;
-  const isPartnerOnTheWay = isPartnerOnTheWayOrBeyond(group);
-  const canCancel = !isTerminal(group) && !isPartnerOnTheWay;
-  const canRefresh = !isTerminal(group) && !isPartnerOnTheWay;
-  const isSinglePaidVisit = isPaid && group.units.length === 1;
-  const isMultiPaidVisit = isPaid && group.units.length > 1;
-  const showBookingSummaryCard =
-    !isAwaitingPayment && group.status !== "BOOKED" && group.status !== "COMPLETED";
-
-  function describeCancelFailure(error: unknown): string {
-    if (isGroupVersionConflict(error)) {
-      return "This booking changed while you were deciding, so we did not cancel it. We have reloaded it — check where it is now before trying again.";
-    }
-    if (isCancellationRefused(error)) {
-      return "This booking can no longer be cancelled from here. Please contact support.";
-    }
-    return describeError(error, "mutation").message;
-  }
-
-  if (isSearching) {
-    return <FullScreenPartnerSearch group={group} onDismiss={() => setIsSearchDismissed(true)} />;
-  }
-
   return (
     <View className="flex-1 bg-canvas">
+      <Header title={bookingTitle(group)} subtitle={`Requested ${formatBookingWhen(group.created_at)}`} />
       <ScrollView
-        contentContainerStyle={{
-          paddingTop: Math.max(insets.top + 14, 32),
-          paddingBottom: Math.max(insets.bottom + 24, 36),
-          paddingHorizontal: 16,
-        }}
-        contentContainerClassName="gap-4"
+        className="flex-1"
+        contentContainerClassName="gap-3 px-4 pt-4"
+        contentContainerStyle={{ paddingBottom: (showPayBar ? 112 : 24) + Math.max(insets.bottom, 12) }}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
         }
       >
-        <BackToBookingsLink />
-        {isMultiPaidVisit ? <Text className="text-2xl font-bold text-text">Your visits</Text> : null}
-        {showBookingSummaryCard ? (
-          <View className="rounded-card border border-line bg-surface p-5 shadow-sm">
-            <View className="flex-row flex-wrap items-start justify-between gap-3">
-              <View>
-                <Text className="text-2xl font-bold text-text">
-                  {isSinglePaidVisit
-                    ? "Your booking"
-                    : `${group.units.length} ${group.units.length === 1 ? "visit" : "visits"}`}
-                </Text>
-                <Text className="mt-1 text-sm text-text-secondary">Booked {formatBookingWhen(group.created_at)}</Text>
-              </View>
-              <GroupStatusBadge group={group} />
-            </View>
-            <View className="mt-4">
-              <AssignmentProgress group={group} />
-            </View>
-            {group.order_id !== null && !isSinglePaidVisit && !isMultiPaidVisit ? (
-              <Link href={`/bookings/${group.id}/receipt`} asChild>
-                <Pressable className={buttonStyles({ variant: "outline", className: "mt-4" })}>
-                  <Text className="text-sm font-semibold text-text">View your receipt</Text>
-                </Pressable>
-              </Link>
-            ) : null}
-            {expiry && !expiry.isExpired && !isTerminal(group) ? (
-              <View className="mt-4 gap-3 rounded-xl border border-line bg-warm-100/70 p-3">
-                <Text className="text-xs font-medium text-text">
-                  ⏱️ {expiry.display} before this booking expires if we cannot fill every visit
-                </Text>
-                <Text className="text-xs font-semibold text-emerald-700">Live matching active</Text>
-              </View>
-            ) : null}
-            <Text className="mt-3 text-xs text-text-secondary">
-              {groupQuery.isFetching
-                ? "Checking for updates…"
-                : groupQuery.isError
-                  ? "We could not check for updates just now."
-                  : isTerminal(group)
-                    ? "This booking is finished, so it will not change again."
-                    : isPartnerOnTheWay
-                      ? "Your professional is on the way or work is in progress."
-                      : "Updating automatically. You can close this page — it keeps going without it."}
-            </Text>
+        <StatusHero group={group} phase={phase} />
+
+        {step !== null ? (
+          <View className="rounded-2xl border border-line bg-surface px-2 py-3">
+            <ProgressTracker step={step} />
           </View>
         ) : null}
 
-        <View className="gap-4">
-          {isSinglePaidVisit && group.units[0] !== undefined ? (
-            <SingleVisitDetailCard unit={group.units[0]} isPaid={isPaid} />
-          ) : isMultiPaidVisit ? (
-            <View className="gap-3">
-              {group.units.map((unit, index) => (
-                <MultiVisitOverviewCard
-                  key={unit.id}
-                  unit={unit}
-                  index={index}
-                  total={group.units.length}
-                  groupId={group.id}
-                  isPaid={isPaid}
-                />
-              ))}
-            </View>
-          ) : (
-            <View className="gap-3">
-              {group.units.map((unit, index) => (
-                <UnitCard
-                  key={unit.id}
-                  unit={unit}
-                  index={index}
-                  total={group.units.length}
-                  groupId={group.id}
-                  isPaid={isPaid}
-                />
-              ))}
-            </View>
-          )}
+        {group.units.map((unit, index) => (
+          <VisitCard key={unit.id} group={group} unit={unit} index={index} isPaid={isPaid} />
+        ))}
 
-          {isAwaitingPayment ? (
-            <View>
-              {canRefresh || canCancel ? (
-                <View className="mt-6 flex-row flex-wrap gap-3">
-                  {canRefresh ? (
-                    <Button variant="outline" onPress={() => void groupQuery.refetch()} disabled={groupQuery.isFetching}>
-                      Refresh now
-                    </Button>
-                  ) : null}
-                  {canCancel ? (
-                    <Button variant="ghost" onPress={() => setIsCancelOpen(true)}>
-                      Cancel this booking
-                    </Button>
-                  ) : null}
-                </View>
-              ) : null}
-              {cancelGroup.isError && !isCancelOpen ? (
-                <Text className="mt-3 text-sm text-critical" accessibilityRole="alert">
-                  {describeCancelFailure(cancelGroup.error)}
-                </Text>
-              ) : null}
-              <Text className="mt-4 text-xs text-text-secondary">
-                Reference <Text className="font-mono text-xs tabular-nums text-text-secondary">{group.id}</Text>
-              </Text>
-            </View>
-          ) : null}
+        <PaymentCard group={group} phase={phase} isPaid={isPaid} />
 
-          {isSinglePaidVisit && group.units[0] !== undefined ? (
-            <PaidVisitPaymentCard unit={group.units[0]} groupId={group.id} orderId={group.order_id} />
+        <BookingSupport reference={group.id} />
+
+        {cancelGroup.isError && !isCancelOpen ? (
+          <Text className="text-sm text-critical" accessibilityRole="alert">
+            {describeCancelFailure(cancelGroup.error)}
+          </Text>
+        ) : null}
+
+        <View className="items-center pt-1">
+          {canCancel ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setIsCancelOpen(true)}
+              className="min-h-11 items-center justify-center px-4"
+            >
+              <Text className="text-sm font-semibold text-danger-text">Cancel booking</Text>
+            </Pressable>
           ) : null}
-          {isMultiPaidVisit ? <PaidGroupPaymentCard group={group} /> : null}
+          <BookingReference id={group.id} />
         </View>
-
-        {!isAwaitingPayment ? (
-          <View className="gap-6">
-            {canRefresh || canCancel ? (
-              <View className="flex-row flex-wrap gap-3">
-                {canRefresh ? (
-                  <Button variant="outline" onPress={() => void groupQuery.refetch()} disabled={groupQuery.isFetching}>
-                    Refresh now
-                  </Button>
-                ) : null}
-                {canCancel ? (
-                  <Button variant="ghost" onPress={() => setIsCancelOpen(true)}>
-                    Cancel this booking
-                  </Button>
-                ) : null}
-              </View>
-            ) : null}
-            {cancelGroup.isError && !isCancelOpen ? (
-              <Text className="text-sm text-critical" accessibilityRole="alert">
-                {describeCancelFailure(cancelGroup.error)}
-              </Text>
-            ) : null}
-            <Text className="text-xs text-text-secondary">
-              Reference <Text className="font-mono text-xs tabular-nums text-text-secondary">{group.id}</Text>
-            </Text>
-          </View>
-        ) : null}
-
-        <CancelSupportDialog
-          group={group}
-          isOpen={isCancelOpen}
-          isCancelling={cancelGroup.isPending}
-          errorMessage={cancelGroup.isError ? describeCancelFailure(cancelGroup.error) : null}
-          onConfirm={() =>
-            cancelGroup.mutate(
-              { groupId: group.id, expectedVersion: group.version },
-              { onSuccess: () => setIsCancelOpen(false) },
-            )
-          }
-          onClose={() => {
-            cancelGroup.reset();
-            setIsCancelOpen(false);
-          }}
-        />
       </ScrollView>
-      {isAwaitingPayment ? <MobilePaymentBottomBar group={group} /> : null}
+
+      {showPayBar ? <PayBar group={group} /> : null}
+
+      <CancelDialog
+        group={group}
+        isOpen={isCancelOpen}
+        isCancelling={cancelGroup.isPending}
+        errorMessage={cancelGroup.isError ? describeCancelFailure(cancelGroup.error) : null}
+        onConfirm={(reason, feedback) =>
+          cancelGroup.mutate(
+            { groupId: group.id, expectedVersion: group.version, reason, feedback },
+            { onSuccess: () => setIsCancelOpen(false) },
+          )
+        }
+        onClose={() => {
+          cancelGroup.reset();
+          setIsCancelOpen(false);
+        }}
+      />
     </View>
   );
 }
-
-export { GROUP_STATUS_LABELS };

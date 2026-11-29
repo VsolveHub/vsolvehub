@@ -1135,6 +1135,11 @@ class BookingGroupPageSerializer(serializers.Serializer[dict[str, object]]):
 
 class BookingGroupCancelSerializer(serializers.Serializer[dict[str, object]]):
     expected_version = serializers.IntegerField(min_value=1)
+    # Both optional: an older app that sends only the version still cancels.
+    reason = serializers.ChoiceField(
+        choices=BookingGroup.CancellationReason.choices, required=False
+    )
+    feedback = serializers.CharField(required=False, allow_blank=True, max_length=500)
 
 
 class CheckoutSerializer(serializers.ModelSerializer[CheckoutSession]):

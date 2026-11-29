@@ -10,6 +10,8 @@ type AddToCartButtonProps = {
   variantId: string;
   className?: string;
   size?: "default" | "compact";
+  /** Replaces opening /cart, for a button shown on the cart itself (the options sheet). */
+  onViewCart?: () => void;
 };
 
 const DEFAULT_CLASS =
@@ -18,7 +20,7 @@ const DEFAULT_CLASS =
 const COMPACT_CLASS =
   "min-h-10 shrink-0 flex-row items-center justify-center rounded-xl bg-navy-900 px-5 shadow-xs active:scale-[0.98] disabled:opacity-50";
 
-export function AddToCartButton({ variantId, className, size = "default" }: AddToCartButtonProps) {
+export function AddToCartButton({ variantId, className, size = "default", onViewCart }: AddToCartButtonProps) {
   const router = useRouter();
   const cartQuery = useCart();
   const addItem = useAddCartItem();
@@ -84,7 +86,7 @@ export function AddToCartButton({ variantId, className, size = "default" }: AddT
         <Pressable
           accessibilityRole="link"
           accessibilityLabel="View Cart"
-          onPress={() => router.push("/cart" as never)}
+          onPress={() => (onViewCart ? onViewCart() : router.push("/cart" as never))}
           hitSlop={6}
           className="flex-row items-center gap-1 active:opacity-75"
         >

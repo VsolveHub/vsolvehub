@@ -205,6 +205,8 @@ class BookingGroupCancelView(APIView):
                 customer_id=cast(User, request.user).id,
                 group_id=group_id,
                 expected_version=serializer.validated_data["expected_version"],
+                reason=serializer.validated_data.get("reason", ""),
+                feedback=serializer.validated_data.get("feedback", ""),
             )
             return status.HTTP_200_OK, cast(dict[str, object], BookingGroupSerializer(group).data)
 

@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.119.0)
- * Checksum: dfc3e0045257bc2f
+ * Source:   contracts/openapi/v1.yaml (version 1.120.0)
+ * Checksum: 7a39d122de3444d8
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -10337,8 +10337,20 @@ export interface components {
          * @enum {string}
          */
         BookingGroupBookingModeEnum: "INSTANT" | "SCHEDULED";
+        /**
+         * @description * `WAIT_OR_SCHEDULE` - Wait time is too long / Schedule conflict
+         *     * `BOOKED_BY_MISTAKE` - Booked by mistake
+         *     * `FOUND_ALTERNATIVE` - Found an alternative service provider
+         *     * `PRICE` - Pricing or budget concerns
+         *     * `CHANGE_DETAILS` - Need to change service details or address
+         *     * `OTHER` - Other reason
+         * @enum {string}
+         */
+        BookingGroupCancelReasonEnum: "WAIT_OR_SCHEDULE" | "BOOKED_BY_MISTAKE" | "FOUND_ALTERNATIVE" | "PRICE" | "CHANGE_DETAILS" | "OTHER";
         BookingGroupCancelRequest: {
             expected_version: number;
+            reason?: components["schemas"]["BookingGroupCancelReasonEnum"];
+            feedback?: string;
         };
         BookingGroupPage: {
             /** Format: uri */

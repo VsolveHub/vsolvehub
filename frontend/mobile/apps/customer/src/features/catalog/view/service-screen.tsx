@@ -267,10 +267,12 @@ function VariantList({
   variants,
   serviceCoverUrl,
   serviceCopy = [],
+  onViewCart,
 }: {
   variants: ServiceDetail["variants"];
   serviceCoverUrl?: string | null;
   serviceCopy?: string[];
+  onViewCart?: () => void;
 }) {
   const isChoice = variants.length > 1;
 
@@ -332,7 +334,7 @@ function VariantList({
 
               {isChoice ? (
                 <View className="shrink-0 sm:mt-2">
-                  <AddToCartButton variantId={variant.id} size="compact" />
+                  <AddToCartButton variantId={variant.id} size="compact" onViewCart={onViewCart} />
                 </View>
               ) : null}
             </View>
@@ -520,16 +522,102 @@ function RelatedServiceCard({
   );
 }
 
+/** How many of this service's options are in the cart, all options together. */
+function useQuantityInCart(variants: readonly { id: string }[] | undefined): number {
+  const cart = useCart().data;
+  if (!variants || !cart) return 0;
+  const variantIds = new Set(variants.map((v) => v.id));
+  return cart.items
+    .filter((item) => variantIds.has(item.variant_id))
+    .reduce((sum, item) => sum + item.quantity, 0);
+}
+
+/**
+ * A service's options, each with its own Add, in a sheet. The service page opens it from
+ * "Add to Cart"; the cart opens it from a suggestion's "Choose an option", so the customer picks
+ * the option without leaving the cart. It reads the service itself (the service page already has
+ * it cached), so the cart only needs the slug.
+ *
+ * `onViewCart` replaces opening /cart: on the cart itself, "View Cart" just closes the sheet.
+ */
+export function ServiceVariantSheet({
+  serviceSlug,
+  serviceName,
+  open,
+  onOpenChange,
+  onViewCart,
+}: {
+  serviceSlug: string;
+  serviceName: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onViewCart?: () => void;
+}) {
+  const router = useRouter();
+  const detail = useServiceDetail(serviceSlug, open);
+  const service = detail.data;
+  const totalQuantity = useQuantityInCart(service?.variants);
+
+  const viewCart = () => {
+    onOpenChange(false);
+    if (onViewCart) onViewCart();
+    else router.push("/cart" as never);
+  };
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title="What you can book"
+      description={service?.name ?? serviceName}
+      footer={
+        <View className="w-full flex-row items-center justify-between gap-3">
+          {totalQuantity > 0 ? (
+            <Pressable accessibilityRole="link" onPress={viewCart}>
+              <Text className="text-xs font-bold text-action">View Cart ({totalQuantity}) →</Text>
+            </Pressable>
+          ) : (
+            <Text className="text-xs text-text-secondary">Prices confirmed before payment</Text>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onOpenChange(false)}
+            className="rounded-xl bg-navy-900 px-5 py-2.5 active:scale-[0.98]"
+          >
+            <Text className="text-xs font-bold text-white">Done</Text>
+          </Pressable>
+        </View>
+      }
+    >
+      {service ? (
+        <ScrollView className="max-h-[60vh]" showsVerticalScrollIndicator={false}>
+          <VariantList
+            variants={service.variants}
+            serviceCoverUrl={service.cover?.url}
+            serviceCopy={[service.short_description, service.description ?? ""]}
+            onViewCart={onViewCart ? viewCart : undefined}
+          />
+        </ScrollView>
+      ) : detail.isError ? (
+        <ErrorState
+          title="We could not load our services"
+          message="This is a problem on our side, not yours. Nothing has been booked or charged."
+          actionLabel="Try again"
+          onAction={() => void detail.refetch()}
+        />
+      ) : (
+        <View className="mt-4 gap-4">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </View>
+      )}
+    </Sheet>
+  );
+}
+
 function ServiceVariantModal({ service }: { service: ServiceDetail }) {
   const [open, setOpen] = useState(false);
-  const cartQuery = useCart();
-  const cart = cartQuery.data;
-  const router = useRouter();
-
-  const variantIds = new Set(service.variants.map((v) => v.id));
-  const cartItemsInService = cart?.items.filter((item) => variantIds.has(item.variant_id)) ?? [];
-  const totalQuantity = cartItemsInService.reduce((sum, item) => sum + item.quantity, 0);
-  const hasItemsInCart = totalQuantity > 0;
+  const totalQuantity = useQuantityInCart(service.variants);
 
   return (
     <>
@@ -539,48 +627,16 @@ function ServiceVariantModal({ service }: { service: ServiceDetail }) {
         className="h-11 w-full flex-row items-center justify-center rounded-xl bg-navy-900 px-6 shadow-xs active:scale-[0.98]"
       >
         <Text className="text-sm font-bold text-white">
-          {hasItemsInCart ? `${totalQuantity} in cart • Change` : "Add to Cart"}
+          {totalQuantity > 0 ? `${totalQuantity} in cart • Change` : "Add to Cart"}
         </Text>
       </Pressable>
 
-      <Sheet
+      <ServiceVariantSheet
+        serviceSlug={service.slug}
+        serviceName={service.name}
         open={open}
         onOpenChange={setOpen}
-        title="What you can book"
-        description={service.name}
-        footer={
-          <View className="w-full flex-row items-center justify-between gap-3">
-            {hasItemsInCart ? (
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => {
-                  setOpen(false);
-                  router.push("/cart" as never);
-                }}
-              >
-                <Text className="text-xs font-bold text-action">View Cart ({totalQuantity}) →</Text>
-              </Pressable>
-            ) : (
-              <Text className="text-xs text-text-secondary">Prices confirmed before payment</Text>
-            )}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setOpen(false)}
-              className="rounded-xl bg-navy-900 px-5 py-2.5 active:scale-[0.98]"
-            >
-              <Text className="text-xs font-bold text-white">Done</Text>
-            </Pressable>
-          </View>
-        }
-      >
-        <ScrollView className="max-h-[60vh]" showsVerticalScrollIndicator={false}>
-          <VariantList
-            variants={service.variants}
-            serviceCoverUrl={service.cover?.url}
-            serviceCopy={[service.short_description, service.description ?? ""]}
-          />
-        </ScrollView>
-      </Sheet>
+      />
     </>
   );
 }
