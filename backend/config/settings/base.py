@@ -303,7 +303,12 @@ REST_FRAMEWORK = {
 # M1 operational limits.  These are server-authoritative and deliberately
 # separate from editable commercial configuration such as tax and platform fee.
 M1_PARTNER_SEARCH_TIMEOUT_SECONDS = 180
+# The payment window for rentals, stays and other one-off payments.
 M1_PAYMENT_WINDOW_SECONDS = 300
+# How long a professional found for a home-visit booking is held for the Customer to pay (owner
+# decision 2026-11-29: 10 minutes; 5 left too many found professionals released unpaid). The
+# checkout and its payment follow this hold, so they expire with it. Tunable per environment.
+M1_BOOKING_HOLD_SECONDS = env.int("M1_BOOKING_HOLD_SECONDS", default=600)
 M1_TODAY_LEAD_TIME_MINUTES = 120
 M1_SCHEDULED_MAX_DAYS = 7
 M1_ARRIVAL_WINDOW_MINUTES = 60
@@ -745,9 +750,11 @@ PAYMENT_LIVE_COLLECTIONS_APPROVED = env.bool("PAYMENT_LIVE_COLLECTIONS_APPROVED"
 DOCUMENT_ISSUER_NAME = env("DOCUMENT_ISSUER_NAME", default="V Solve Hub")
 DOCUMENT_ISSUER_ADDRESS = env("DOCUMENT_ISSUER_ADDRESS", default="")
 DOCUMENT_ISSUER_GSTIN = env("DOCUMENT_ISSUER_GSTIN", default="")
+# The support line the website and apps publish (`frontend/apps/customer/lib/support.ts`); the PDF
+# printed a different number until 2026-11-29. Keep the two the same.
 DOCUMENT_ISSUER_CONTACT = env(
     "DOCUMENT_ISSUER_CONTACT",
-    default="support@vsolvehub.com · +91 733 076 4634 · www.vsolvehub.com",
+    default="support@vsolvehub.com · +91 879 056 4634 · www.vsolvehub.com",
 )
 
 # Outbound payouts. Separate credentials from collections on purpose: the key that can move
@@ -1056,8 +1063,8 @@ M2_ATTACHMENT_RETENTION_DAYS = env.int("M2_ATTACHMENT_RETENTION_DAYS", default=9
 # Outbox: the recovery beat runs every 30 seconds, so ten minutes overdue means roughly twenty
 # ticks did not happen.
 M2_STUCK_OUTBOX_SECONDS = env.int("M2_STUCK_OUTBOX_SECONDS", default=600)
-# Payments: `reconcile-payments` runs every 30 seconds and `M1_PAYMENT_WINDOW_SECONDS` is 300. An
-# attempt unresolved after an hour is not a slow bank.
+# Payments: `reconcile-payments` runs every 30 seconds and a booking hold
+# (`M1_BOOKING_HOLD_SECONDS`) is 600. An attempt unresolved after an hour is not a slow bank.
 M2_STUCK_PAYMENT_SECONDS = env.int("M2_STUCK_PAYMENT_SECONDS", default=60 * 60)
 # Refunds: a real bank refund genuinely takes days, so this is deliberately far looser than the
 # rest. Six hours matches `reconciliation.refunds_awaiting_provider`'s own default cutoff, which is

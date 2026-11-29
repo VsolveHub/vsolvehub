@@ -229,7 +229,7 @@ def commit_offer(*, offer_id: UUID) -> PartnerOffer:
     if reservation_id is None:
         raise ValueError("This offer has no reservation.")
     reservation = Reservation.objects.select_for_update().get(id=reservation_id)
-    reservation.expires_at = timezone.now() + timedelta(seconds=settings.M1_PAYMENT_WINDOW_SECONDS)
+    reservation.expires_at = timezone.now() + timedelta(seconds=settings.M1_BOOKING_HOLD_SECONDS)
     reservation.save(update_fields=("expires_at",))
     checkout = offer.checkout
     if checkout is None:

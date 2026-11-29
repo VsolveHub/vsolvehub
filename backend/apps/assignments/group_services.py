@@ -492,7 +492,7 @@ def directly_assign(*, unit: FulfilmentUnit) -> Reservation | None:
                     fulfilment_unit=unit,
                     partner=candidate,
                     occupied_range=occupied,
-                    expires_at=now + timedelta(seconds=settings.M1_PAYMENT_WINDOW_SECONDS),
+                    expires_at=now + timedelta(seconds=settings.M1_BOOKING_HOLD_SECONDS),
                     status=Reservation.Status.TENTATIVE,
                 )
         except IntegrityError:
@@ -626,7 +626,7 @@ def _commit_locked_unit_offer(
         )
         return offer
     reservation = Reservation.objects.select_for_update().get(id=offer.reservation_id)
-    reservation.expires_at = timezone.now() + timedelta(seconds=settings.M1_PAYMENT_WINDOW_SECONDS)
+    reservation.expires_at = timezone.now() + timedelta(seconds=settings.M1_BOOKING_HOLD_SECONDS)
     reservation.save(update_fields=("expires_at",))
     _set_unit_status(unit, FulfilmentUnit.Status.HELD)
     _sync_group_state(group)
