@@ -22,7 +22,7 @@ import { firstStageOf, toQuoteListView } from "@/features/quotes/adapters";
 import { useCustomerQuotes } from "@/features/quotes/queries";
 import { timelineLabel } from "@/features/quotes/view/quote-card";
 import type { RequirementArchetype } from "@/features/requirement/adapters";
-import { bookCrewFeeHref, requestEstimateHref, requestQuotesHref, visitHref } from "@/lib/routes";
+import { requestEstimateHref, requestQuotesHref, visitHref } from "@/lib/routes";
 
 import {
   toTeaserListView,
@@ -80,7 +80,6 @@ function A3Access({ requirementId, supportAction, requestFacts, serviceName }: R
       {onInstantPath ? (
         <CrewDispatchPanel
           requirementId={requirementId}
-          bookCrewFeeHref={bookCrewFeeHref(requirementId)}
           supportAction={supportAction}
           requestFacts={requestFacts}
           serviceName={serviceName}

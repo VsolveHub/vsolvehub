@@ -5,21 +5,34 @@ import {
   canCheckOutBookingFee,
   isBookingFeeNotChargeable,
   useServerCountdown,
-  type BookingFeePhase,
 } from "@vsolve/query/native";
 import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
-import { Badge, Button, ErrorState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { Button, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
-import { useState, type ReactNode } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-
-import { requestHref } from "@/lib/routes";
+import { useEffect, useState, type ReactNode } from "react";
+import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { MobileScreen } from "@/features/booking/view/mobile-screen";
+import { engagementHref, engagementListHref, requestHref } from "@/lib/routes";
+
 import { confirmedCrewName, toBookingView, toRateTermsView } from "../adapters";
+import { heldOfferMoment } from "../model/held-offer";
 import { useRateCardState, useStartBookingFeeCheckout } from "../queries";
 import { AccessRefusal } from "./access-refusal";
+import { crewLineOf } from "./crew-dispatch-panel";
+import { OfferHeldScreen } from "./offer-held-screen";
 import { RateTermsLink } from "./rate-terms-sheet";
+
+/**
+ * A3 · 3 — the booking-fee checkout, as an addressable screen for the held offer.
+ *
+ * It draws one of three things and never the held offer when nobody is holding: the held offer
+ * (the same full screen the request shows, with Pay only while the hold is live), a confirmed
+ * crew, or — for anything else, still searching, nobody free, cancelled — it hands over to the
+ * request, which draws what is true now. It used to stay and draw "A supervisor accepted ·
+ * Holding it for you" above "No one is holding this job right now", with nothing to press.
+ */
 
 export interface BookCrewFeeScreenProps {
   requirementId: string;
@@ -28,31 +41,52 @@ export interface BookCrewFeeScreenProps {
 
 export function BookCrewFeeScreen({ requirementId, requestHref: requestHrefProp }: BookCrewFeeScreenProps) {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const backHref = requestHrefProp ?? requestHref(requirementId);
   const rateQuery = useRateCardState(requirementId);
   const checkout = useStartBookingFeeCheckout();
   const completeOrOpenCheckout = useCompleteOrOpenCheckout();
   const [isHandingOff, setIsHandingOff] = useState(false);
   const [handoffError, setHandoffError] = useState<unknown>(null);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await rateQuery.refetch();
-    setRefreshing(false);
-  };
 
   const state = rateQuery.data ?? null;
   const booking = state?.booking ?? null;
+  const phase = state === null ? null : bookingPhase(state);
   const holdCountdown = useServerCountdown(booking?.hold_expires_at ?? null);
-  const holdAnnouncement = holdCountdown?.announce ?? undefined;
-  const holdRemaining = holdCountdown === null || holdCountdown.isExpired ? null : holdCountdown.display;
 
-  if (rateQuery.isPending) {
+  // Nothing is held and nothing confirmed: the request draws whatever is true now.
+  const belongsOnRequest = state !== null && booking !== null && phase !== "offer_held" && phase !== "confirmed";
+  useEffect(() => {
+    if (belongsOnRequest) router.replace(backHref as never);
+  }, [belongsOnRequest, backHref, router]);
+
+  async function handOff(paymentAttemptId: string) {
+    setHandoffError(null);
+    setIsHandingOff(true);
+    try {
+      await completeOrOpenCheckout(paymentAttemptId);
+    } catch (error) {
+      setHandoffError(error);
+    } finally {
+      setIsHandingOff(false);
+      void rateQuery.refetch();
+    }
+  }
+
+  function payBookingFee() {
+    if (state === null || booking === null) return;
+    checkout.mutate(
+      { requirementId, bookingId: booking.id, isRetryAfterFailure: bookingFeePhase(state) === "failed" },
+      {
+        onSuccess: (started) => void handOff(String(started.payment_attempt_id)),
+        onError: () => void rateQuery.refetch(),
+      },
+    );
+  }
+
+  if (rateQuery.isPending || belongsOnRequest) {
     return (
       <Wrapper>
-        <View accessibilityState={{ busy: true }} accessibilityLiveRegion="polite">
+        <View accessibilityLiveRegion="polite">
           <Text className="sr-only">Loading your booking</Text>
           <Skeleton className="h-40 w-full" />
         </View>
@@ -69,7 +103,7 @@ export function BookCrewFeeScreen({ requirementId, requestHref: requestHrefProp 
           onRetry={() => void rateQuery.refetch()}
           inline={false}
         />
-        <View className="mt-8">
+        <View className="mt-8 flex-row">
           <Link href={backHref as never} asChild>
             <Pressable accessibilityRole="button" className={buttonStyles({ variant: "ghost" })}>
               <Text className="text-sm font-semibold text-text-link">Back to this request</Text>
@@ -82,98 +116,71 @@ export function BookCrewFeeScreen({ requirementId, requestHref: requestHrefProp 
 
   const view = toBookingView(booking);
   const terms = toRateTermsView(view);
-  const feePhase = bookingFeePhase(state);
   const crewName = confirmedCrewName(state);
-  const isHeld = bookingPhase(state) === "offer_held";
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.push(backHref as never);
+  };
 
-  /** Same as the web: create the charge, open Razorpay, then re-read the booking. */
-  async function payBookingFee() {
-    if (booking === null || state === null) return;
-    setHandoffError(null);
-    try {
-      const started = await checkout.mutateAsync({
-        requirementId,
-        bookingId: booking.id,
-        isRetryAfterFailure: bookingFeePhase(state) === "failed",
-      });
-      setIsHandingOff(true);
-      await completeOrOpenCheckout(String(started.payment_attempt_id));
-      void rateQuery.refetch();
-    } catch (error) {
-      setHandoffError(error);
-    } finally {
-      setIsHandingOff(false);
-    }
+  if (phase === "confirmed") {
+    const bookingHref =
+      state.engagement_id === null || state.engagement_id === undefined
+        ? engagementListHref("lead_only")
+        : engagementHref(state.engagement_id);
+    return (
+      <MobileScreen
+        title="Confirm your crew"
+        onBack={goBack}
+        action={
+          <Button block onPress={() => router.push(bookingHref as never)} className="h-[46px] rounded-[11px]">
+            Open this booking
+          </Button>
+        }
+      >
+        <View className="items-center gap-1 pt-4">
+          <Text className="text-3xl">✅</Text>
+          <Text accessibilityRole="header" className="mt-1 text-center text-xl font-bold text-text">
+            Your crew is confirmed
+          </Text>
+          <Text className="text-center text-sm text-text-secondary">{crewLineOf(view, null)}</Text>
+        </View>
+        <View className="mt-1 items-center">
+          <RateTermsLink terms={terms} />
+        </View>
+      </MobileScreen>
+    );
   }
 
-  const refusal = isBookingFeeNotChargeable(checkout.error) ? (
-    <ErrorState
-      title="Nobody is holding this job any more"
-      message="The hold ran out while you were here, so there is nothing to pay for right now. Nothing has been charged. We are still looking for a crew at the same published rate."
-      severity="warning"
-      inline
-    />
-  ) : (
-    <AccessRefusal error={checkout.error ?? handoffError} attempting="pay the booking fee" />
-  );
+  const moment = heldOfferMoment({
+    feePhase: bookingFeePhase(state),
+    canCheckOut: canCheckOutBookingFee(state),
+    holdExpired: holdCountdown !== null && holdCountdown.isExpired,
+  });
+  const feeAttemptId = state.booking_fee?.payment_attempt_id ?? null;
+  const refusalError = checkout.error ?? handoffError;
 
   return (
-    <ScrollView
-      className="flex-1 bg-canvas"
-      contentContainerStyle={{
-        paddingTop: Math.max(insets.top + 16, 32),
-        paddingBottom: Math.max(insets.bottom + 24, 40),
-        paddingHorizontal: 16,
+    <OfferHeldScreen
+      title="Confirm your crew"
+      booking={view}
+      crewName={crewName}
+      crewLine={crewLineOf(view, null)}
+      terms={terms}
+      moment={moment}
+      canResumePendingFee={feeAttemptId !== null}
+      isPaymentPending={checkout.isPending || isHandingOff}
+      onPay={payBookingFee}
+      onResumePending={() => {
+        if (feeAttemptId !== null) void handOff(String(feeAttemptId));
       }}
-      contentContainerClassName="mx-auto w-full max-w-md gap-4"
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#f87000"]} tintColor="#f87000" />
+      onBack={goBack}
+      notice={
+        // A refused checkout almost always means the hold moved on; the re-read already says so.
+        isBookingFeeNotChargeable(refusalError) ? null : (
+          <AccessRefusal error={refusalError} attempting="pay the booking fee" />
+        )
       }
-    >
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => {
-          if (router.canGoBack()) {
-            router.back();
-          } else {
-            router.push(backHref as never);
-          }
-        }}
-        className="self-start"
-      >
-        <Text className="text-sm font-semibold text-text-link">← Back</Text>
-      </Pressable>
-      <View className="gap-4">
-        <View className="rounded-card border border-success-line bg-success-surface p-4">
-          <View className="flex-row flex-wrap items-start justify-between gap-2">
-            <Text className="font-semibold text-text">{crewName ?? "A supervisor accepted"}</Text>
-            {isHeld && holdRemaining !== null ? (
-              <Badge tone="success">
-                Holding <Text accessibilityLabel={holdAnnouncement}>{holdRemaining}</Text>
-              </Badge>
-            ) : (
-              <Badge tone="success">Holding it for you</Badge>
-            )}
-          </View>
-          <Text className="mt-3 text-sm font-semibold text-text">Booking fee {view.bookingFeeLabel}</Text>
-          <Text className="mt-0.5 text-sm leading-6 text-text-secondary">Now, on UPI, to Vsolve. Refunded if nobody turns up.</Text>
-          <Text className="mt-2 text-sm leading-6 text-text-secondary">
-            Then {view.leadDayReceiptLabel} a day to the crew, paid by you each evening.
-          </Text>
-        </View>
-
-        <CheckoutAction
-          phase={feePhase}
-          canCheckOut={canCheckOutBookingFee(state)}
-          feeLabel={view.bookingFeeLabel}
-          isPending={checkout.isPending || isHandingOff}
-          onPay={() => void payBookingFee()}
-          requestHref={backHref}
-        />
-        {refusal}
-        <RateTermsLink terms={terms} />
-      </View>
-    </ScrollView>
+    />
   );
 }
 
@@ -189,67 +196,6 @@ function Wrapper({ children }: { children: ReactNode }) {
       className="mx-auto w-full max-w-md"
     >
       {children}
-    </View>
-  );
-}
-
-function CheckoutAction({
-  phase,
-  canCheckOut,
-  feeLabel,
-  isPending,
-  onPay,
-  requestHref: href,
-}: {
-  phase: BookingFeePhase;
-  canCheckOut: boolean;
-  feeLabel: string;
-  isPending: boolean;
-  onPay: () => void;
-  requestHref: string;
-}) {
-  if (phase === "pending") {
-    return (
-      <Text accessibilityRole="text" className="text-sm leading-6 text-text">
-        Confirming your payment… don’t pay again.
-      </Text>
-    );
-  }
-  if (phase === "active" || phase === "earned") {
-    return (
-      <View>
-        <Text className="text-sm font-medium text-text">Your crew is confirmed</Text>
-        <View className="mt-3">
-          <Link href={href as never} asChild>
-            <Pressable accessibilityRole="button" className={buttonStyles({ variant: "primary" })}>
-              <Text className="text-sm font-semibold text-action-text">Open this booking</Text>
-            </Pressable>
-          </Link>
-        </View>
-      </View>
-    );
-  }
-  if (phase === "forfeited" || phase === "refunded") {
-    return (
-      <Text className="text-sm leading-6 text-text-secondary">
-        This booking is already settled — the request itself says what happened to the fee.
-      </Text>
-    );
-  }
-  if (!canCheckOut) {
-    return (
-      <Text className="text-sm leading-6 text-text-secondary">
-        No one is holding this job right now, so there is nothing to pay for. ₹0 charged.
-      </Text>
-    );
-  }
-  const hasFailed = phase === "failed";
-  return (
-    <View>
-      <Button block onPress={onPay} loading={isPending} loadingLabel="Starting your payment">
-        {hasFailed ? `Try again — Pay ${feeLabel} & confirm` : `Pay ${feeLabel} & confirm`}
-      </Button>
-      <Text className="mt-2 text-center text-xs leading-5 text-text-secondary">Not now — hold lapses, ₹0 charged</Text>
     </View>
   );
 }
