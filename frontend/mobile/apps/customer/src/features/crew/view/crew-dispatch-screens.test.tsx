@@ -28,9 +28,11 @@ const TERMS: RateTermsView = {
   addOns: [],
 };
 
-test("only matching and exhausted take the whole screen", () => {
+test("waiting, crew found and nobody free take the whole screen", () => {
   expect(isFullScreenCrewPhase("matching")).toBe(true);
+  expect(isFullScreenCrewPhase("offer_held")).toBe(true);
   expect(isFullScreenCrewPhase("exhausted")).toBe(true);
+  expect(isFullScreenCrewPhase("confirmed")).toBe(false);
   expect(isFullScreenCrewPhase("unbooked")).toBe(false);
   expect(isFullScreenCrewPhase(null)).toBe(false);
 });
