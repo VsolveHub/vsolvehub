@@ -35,7 +35,7 @@ export function EventSummaryCard({
             onPress={onChange}
             className="min-h-9 justify-center"
           >
-            <Text className="text-[13px] font-bold text-text-link">{changeLabel}</Text>
+            <Text className="text-sm font-bold text-text-link">{changeLabel}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -53,7 +53,7 @@ export function EventSummaryCard({
               </View>
             ) : null}
             <View className="min-w-0 flex-1">
-              <Text className="text-[11px] font-semibold uppercase tracking-[0.7px] text-text-muted">
+              <Text className="text-xs font-semibold uppercase tracking-[0.7px] text-text-muted">
                 {line.label}
               </Text>
               <Text

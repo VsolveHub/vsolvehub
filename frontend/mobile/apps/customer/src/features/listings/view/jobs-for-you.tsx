@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Text } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { MapPin, Sparkles, UserCheck } from "lucide-react-native";
 import { Pressable, ScrollView, View } from "react-native";
@@ -31,7 +31,7 @@ export function JobsForYou() {
       <View className="rounded-2xl border border-brand/30 bg-brand/5 p-4 gap-3">
         <View className="flex-row items-start gap-3">
           <View className="rounded-full bg-brand/10 p-2">
-            <UserCheck size={18} color="#EA580C" />
+            <UserCheck size={18} color={COLOR_TOKENS.actionStrong} />
           </View>
           <View className="flex-1 gap-1">
             <Text className="text-sm font-black text-navy-900">Make your job profile once</Text>
@@ -58,7 +58,7 @@ export function JobsForYou() {
     <View className="gap-2.5">
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-1.5">
-          <Sparkles size={16} color="#EA580C" />
+          <Sparkles size={16} color={COLOR_TOKENS.actionStrong} />
           <Text className="text-sm font-black text-navy-900">Jobs for you</Text>
         </View>
         <Pressable
@@ -96,16 +96,16 @@ export function JobsForYou() {
                 <View className="flex-row items-center justify-between">
                   <Text className="text-base font-black text-navy-900">{match.score}%</Text>
                   <Badge tone={look.tone}>
-                    <Text className="text-[10px] font-bold">{look.label}</Text>
+                    <Text className="text-xs font-bold">{look.label}</Text>
                   </Badge>
                 </View>
 
                 <View className="gap-0.5">
-                  <Text className="text-xs font-extrabold text-navy-900" numberOfLines={1}>
+                  <Text className="text-xs font-extrabold text-navy-900">
                     {listing.title}
                   </Text>
                   {listing.poster_name ? (
-                    <Text className="text-[11px] text-text-secondary" numberOfLines={1}>
+                    <Text className="text-xs text-text-secondary">
                       {listing.poster_name}
                     </Text>
                   ) : null}
@@ -113,8 +113,8 @@ export function JobsForYou() {
 
                 {listing.location_text ? (
                   <View className="flex-row items-center gap-1 mt-auto pt-1">
-                    <MapPin size={11} color="#6B6560" />
-                    <Text className="text-[10px] text-text-muted" numberOfLines={1}>
+                    <MapPin size={11} color={COLOR_TOKENS.textMuted} />
+                    <Text className="text-xs text-text-muted">
                       {listing.location_text}
                     </Text>
                   </View>

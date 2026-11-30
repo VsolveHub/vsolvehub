@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/requirement/view/requirement-flow.tsx (its phone-width
 // branch) and frontend/apps/customer/app/(flow)/requests/new/[service]/page.tsx.
 import { ApiRequestError } from "@vsolve/api-client";
-import { EmptyState, ErrorState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, EmptyState, ErrorState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
 import { describeError, isLifecycleUnsupported } from "@vsolve/query/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -680,8 +680,8 @@ function RequestFlow({
         <RefreshControl
           refreshing={refreshing}
           onRefresh={() => void handleRefresh()}
-          colors={["#f87000"]}
-          tintColor="#f87000"
+          colors={[COLOR_TOKENS.action]}
+          tintColor={COLOR_TOKENS.action}
         />
       }
     >

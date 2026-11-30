@@ -43,14 +43,14 @@ export function CartSuggestions({
           <View key={card.slug} className="w-56 rounded-card border border-line bg-surface p-4">
             <Pressable accessibilityRole="link" onPress={() => router.push(`/catalog/${card.category_slug}/${card.slug}` as never)}>
               <Text className="text-sm font-semibold text-text">{card.name}</Text>
-              <Text className="mt-1 text-xs text-text-secondary" numberOfLines={2}>
+              <Text className="mt-1 text-xs text-text-secondary">
                 {card.short_description}
               </Text>
             </Pressable>
             <View className="mt-3">
               {card.starting_price !== null ? (
                 <Text className="text-base font-bold text-text">
-                  <Text className="text-[0.6875rem] uppercase tracking-[0.08em] text-text-muted">Starts at </Text>
+                  <Text className="text-xs uppercase tracking-[0.08em] text-text-muted">Starts at </Text>
                   {formatMoney(card.starting_price.amount_paise)}
                 </Text>
               ) : null}

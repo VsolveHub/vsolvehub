@@ -2,7 +2,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
-import { Dialog, Text, formatMoney } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Dialog, Text, formatMoney } from "@vsolve/mobile-ui";
 import { describeError, STATIC_CONTENT, fetchCachedQuery, queryKeys, SESSION_STATE } from "@vsolve/query/native";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
@@ -160,9 +160,9 @@ const FEATURED_SERVICES = [
 ];
 
 const GUIDES = [
-  { label: "Electrician Guide", key: "electrician", icon: "⚡", iconBg: "bg-[#FFF0E5]" },
-  { label: "Plumbing Guide", key: "plumbing", icon: "💧", iconBg: "bg-[#E0F2FE]" },
-  { label: "Carpenter Guide", key: "carpentry", icon: "🪚", iconBg: "bg-[#F3F4F6]" },
+  { label: "Electrician Guide", key: "electrician", icon: "⚡", iconBg: "bg-action-surface" },
+  { label: "Plumbing Guide", key: "plumbing", icon: "💧", iconBg: "bg-info-surface" },
+  { label: "Carpenter Guide", key: "carpentry", icon: "🪚", iconBg: "bg-surface-sunken" },
 ] as const;
 
 export function HomepageClientSections() {
@@ -288,12 +288,12 @@ export function HomepageClientSections() {
           hitSlop={8}
           disabled={addingSlug === slug || Boolean(cartMerge)}
           onPress={() => handleQuickAdd(slug)}
-          className="h-8 items-center justify-center rounded-full bg-action px-5 disabled:opacity-50"
+          className="min-h-8 items-center justify-center rounded-full bg-action px-5 disabled:opacity-50"
         >
           <Text className="text-xs font-bold text-white">{addingSlug === slug ? "Adding..." : "Add +"}</Text>
         </Pressable>
         {addErrorSlug === slug ? (
-          <Text className="max-w-[180px] text-right text-[10px] font-semibold leading-tight text-[#C2410C]">
+          <Text className="max-w-[180px] text-right text-xs font-semibold leading-tight text-action-strong">
             {cartQuery.error
               ? describeError(cartQuery.error, "read").message
               : addItem.error
@@ -323,7 +323,7 @@ export function HomepageClientSections() {
   return (
     <View className="gap-12">
       {cartMerge ? (
-        <View className="rounded-2xl border border-[#EA580C]/30 bg-[#FFF0E5] px-4 py-3">
+        <View className="rounded-2xl border border-action/30 bg-action-surface px-4 py-3">
           <Text className="text-sm text-navy-900">Your basket needs a quick merge after sign-in before you can add services. </Text>
           <Pressable accessibilityRole="link" onPress={() => router.push("/cart")}>
             <Text className="text-sm font-bold text-action underline">Review cart</Text>
@@ -357,7 +357,7 @@ export function HomepageClientSections() {
                 key={guide.key}
                 accessibilityRole="button"
                 onPress={() => setActiveGuideKey(guide.key)}
-                className="flex-1 flex-row items-center justify-between rounded-2xl border border-[#e7e2da] bg-white p-5 shadow-2xs hover:border-[#EA580C] hover:shadow-sm"
+                className="flex-1 flex-row items-center justify-between rounded-2xl border border-warm-200 bg-white p-5 shadow-2xs hover:border-action hover:shadow-sm"
               >
                 <View className="flex-row items-center gap-4">
                   <View className={`size-10 items-center justify-center rounded-full ${guide.iconBg}`}>
@@ -365,10 +365,10 @@ export function HomepageClientSections() {
                   </View>
                   <View>
                     <Text className="text-sm font-extrabold text-navy-900">{guide.label}</Text>
-                    <Text className="mt-0.5 text-[10px] font-semibold text-text-secondary">Check inclusions & prep</Text>
+                    <Text className="mt-0.5 text-xs font-semibold text-text-secondary">Check inclusions & prep</Text>
                   </View>
                 </View>
-                <Chevron color="#EA580C" />
+                <Chevron color={COLOR_TOKENS.actionStrong} />
               </Pressable>
             ))}
           </View>
@@ -379,7 +379,7 @@ export function HomepageClientSections() {
                 key={guide.key}
                 accessibilityRole="button"
                 onPress={() => setActiveGuideKey(guide.key)}
-                className="flex-row items-center justify-between rounded-2xl border border-[#e7e2da] bg-white p-5"
+                className="flex-row items-center justify-between rounded-2xl border border-warm-200 bg-white p-5"
               >
                 <View className="flex-row items-center gap-4">
                   <View className={`size-10 items-center justify-center rounded-full ${guide.iconBg}`}>
@@ -387,7 +387,7 @@ export function HomepageClientSections() {
                   </View>
                   <View>
                     <Text className="text-sm font-extrabold text-navy-900">{guide.label}</Text>
-                    <Text className="mt-0.5 text-[10px] font-semibold text-text-secondary">Check inclusions & prep</Text>
+                    <Text className="mt-0.5 text-xs font-semibold text-text-secondary">Check inclusions & prep</Text>
                   </View>
                 </View>
                 <Chevron />
@@ -432,7 +432,7 @@ export function HomepageClientSections() {
             </View>
             <View className="flex-row items-center justify-between border-t border-line/60 pt-3">
               <Text className="text-xs font-extrabold text-navy-900">Estimated Duration:</Text>
-              <Text className="rounded-md border border-[#e7e2da] bg-[#FAF9F7] px-2.5 py-1 text-xs font-medium text-text-secondary">{activeGuide.duration}</Text>
+              <Text className="rounded-md border border-warm-200 bg-warm-50 px-2.5 py-1 text-xs font-medium text-text-secondary">{activeGuide.duration}</Text>
             </View>
             <View className="gap-1 border-t border-line/60 pt-3">
               <Text className="text-xs font-bold uppercase tracking-wider text-navy-900">Pricing Policy:</Text>
@@ -448,9 +448,9 @@ export function HomepageClientSections() {
                 setActiveGuideKey(null);
                 router.push("/catalog/technician");
               }}
-              className="mt-3 items-center rounded-xl bg-[#EA580C] py-3"
+              className="mt-3 items-center rounded-xl bg-action py-3"
             >
-              <Text className="text-sm font-bold text-white">Explore and Book Services</Text>
+              <Text className="text-sm font-bold text-action-text">Explore and Book Services</Text>
             </Pressable>
           </View>
         ) : null}
@@ -467,7 +467,7 @@ export function HomepageClientSections() {
         {variantPicker ? (
           <View className="gap-3 py-2">
             {variantPicker.variants.map((variant) => (
-              <View key={variant.id} className="flex-row items-center justify-between gap-4 rounded-xl border border-[#e7e2da] bg-white p-4">
+              <View key={variant.id} className="flex-row items-center justify-between gap-4 rounded-xl border border-warm-200 bg-white p-4">
                 <View className="min-w-0 flex-1">
                   <Text className="text-sm font-bold text-navy-900">{variant.name}</Text>
                   <Text className="mt-1 text-sm font-black text-navy-900">{formatMoney(variant.pricePaise)}</Text>
@@ -477,7 +477,7 @@ export function HomepageClientSections() {
                   hitSlop={8}
                   disabled={addItem.isPending || Boolean(cartMerge)}
                   onPress={() => runAddToCart(variant.id, "variant-picker", () => setVariantPicker(null))}
-                  className="h-8 items-center justify-center rounded-full bg-action px-5 disabled:opacity-50"
+                  className="min-h-8 items-center justify-center rounded-full bg-action px-5 disabled:opacity-50"
                 >
                   <Text className="text-xs font-bold text-white">Add +</Text>
                 </Pressable>
@@ -515,18 +515,18 @@ function ServiceRail({
         </View>
         {seeAll ? (
           <Pressable accessibilityRole="link" onPress={() => router.push(seeAll as never)} className="flex-row items-center gap-1">
-            <Text className="text-xs font-bold text-[#EA580C]">See all</Text>
-            <Chevron color="#EA580C" />
+            <Text className="text-xs font-bold text-action-strong">See all</Text>
+            <Chevron color={COLOR_TOKENS.actionStrong} />
           </Pressable>
         ) : null}
       </View>
       {isDesktop ? (
         <View className="flex-row gap-6">
           {items.map((item) => (
-            <View key={item.slug} className="flex-1 justify-between gap-4 rounded-2xl border border-[#e7e2da] bg-white p-5 shadow-2xs">
+            <View key={item.slug} className="flex-1 justify-between gap-4 rounded-2xl border border-warm-200 bg-white p-5 shadow-2xs">
               <Pressable accessibilityRole="link" onPress={() => router.push(`/catalog/${item.categorySlug}/${item.slug}` as never)} className="gap-1.5">
                 <Text className="text-base font-extrabold text-navy-900">{item.name}</Text>
-                <Text numberOfLines={2} className="text-xs leading-relaxed text-text-secondary">{item.desc}</Text>
+                <Text className="text-xs leading-relaxed text-text-secondary">{item.desc}</Text>
               </Pressable>
               <View className="mt-1 flex-row items-center justify-between">
                 <Text className="text-sm font-black text-navy-900">{`₹${item.price}`}</Text>
@@ -549,10 +549,10 @@ function ServiceRail({
 function ServiceCard({ item, action }: { item: HomepageServiceItem; action: ReactNode }) {
   const router = useRouter();
   return (
-    <View className="w-[280px] justify-between gap-4 rounded-2xl border border-[#e7e2da] bg-white p-4">
+    <View className="w-[280px] justify-between gap-4 rounded-2xl border border-warm-200 bg-white p-4">
       <Pressable accessibilityRole="link" onPress={() => router.push(`/catalog/${item.categorySlug}/${item.slug}` as never)} className="gap-1.5">
         <Text className="text-base font-extrabold text-navy-900">{item.name}</Text>
-        <Text numberOfLines={2} className="text-xs leading-relaxed text-text-secondary">{item.desc}</Text>
+        <Text className="text-xs leading-relaxed text-text-secondary">{item.desc}</Text>
       </Pressable>
       <View className="mt-1 flex-row items-center justify-between">
         <Text className="text-sm font-black text-navy-900">{`₹${item.price}`}</Text>
@@ -682,14 +682,14 @@ function HeroSplitCarousel({
                   opacity: isCurrent ? 1 : 0.5,
                   zIndex: isCurrent ? 2 : 1,
                 }}
-                className="overflow-hidden rounded-3xl border border-[#E7E2DA] bg-white p-6 md:p-8 shadow-sm flex-row items-center gap-8"
+                className="overflow-hidden rounded-3xl border border-warm-200 bg-white p-6 md:p-8 shadow-sm flex-row items-center gap-8"
               >
                 {/* Left Content (55%) */}
                 <View className="flex-1 justify-between gap-3.5">
                   <View className="gap-2">
                     <View className="flex-row items-center gap-2">
-                      <View className="rounded-full border border-[#EA580C]/20 bg-[#FFF0E5] px-2.5 py-0.5">
-                        <Text className="text-[11px] font-black uppercase tracking-wider text-[#EA580C]">Featured Service</Text>
+                      <View className="rounded-full border border-action/20 bg-action-surface px-2.5 py-0.5">
+                        <Text className="text-xs font-black uppercase tracking-wider text-action-strong">Featured Service</Text>
                       </View>
                     </View>
 
@@ -703,11 +703,11 @@ function HeroSplitCarousel({
                   </View>
 
                   {/* 2 Checkmark Highlights */}
-                  <View className="gap-2 border-y border-[#F1EFEA] py-2">
+                  <View className="gap-2 border-y border-line py-2">
                     {service.highlights.map((hl: string, hlIdx: number) => (
                       <View key={hlIdx} className="flex-row items-center gap-2">
-                        <View className="size-4.5 items-center justify-center rounded-full bg-[#E6F4EA]">
-                          <Text className="text-[10px] font-bold text-[#137333]">✓</Text>
+                        <View className="size-4.5 items-center justify-center rounded-full bg-success-surface">
+                          <Text className="text-xs font-bold text-success-text">✓</Text>
                         </View>
                         <Text className="text-xs font-medium text-navy-900">{hl}</Text>
                       </View>
@@ -717,35 +717,35 @@ function HeroSplitCarousel({
                   {/* Price & Rating Row */}
                   <View className="flex-row items-center justify-between pt-1">
                     <View>
-                      <Text className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Starting from</Text>
+                      <Text className="text-xs font-semibold uppercase tracking-wider text-text-secondary">Starting from</Text>
                       <Text className="text-2xl font-black text-navy-900">{service.price}</Text>
                     </View>
 
-                    <View className="flex-row items-center gap-1.5 rounded-xl border border-[#E7E2DA] bg-[#FAF9F7] px-3 py-1.5">
-                      <Text className="text-sm font-black text-amber-500">★</Text>
+                    <View className="flex-row items-center gap-1.5 rounded-xl border border-warm-200 bg-warm-50 px-3 py-1.5">
+                      <Text className="text-sm font-black text-warning-text">★</Text>
                       <Text className="text-xs font-extrabold text-navy-900">{service.rating}</Text>
-                      <Text className="text-[11px] text-text-secondary">· {service.bookings}</Text>
+                      <Text className="text-xs text-text-secondary">· {service.bookings}</Text>
                     </View>
                   </View>
 
                   {/* Primary CTA Button */}
                   <View className="items-start">
-                    <View className="flex-row items-center gap-2 rounded-xl bg-[#EA580C] px-6 py-3">
-                      <Text className="text-sm font-bold text-white">{service.buttonText}</Text>
-                      <Text className="text-base text-white font-bold leading-none">→</Text>
+                    <View className="flex-row items-center gap-2 rounded-xl bg-action px-6 py-3">
+                      <Text className="text-sm font-bold text-action-text">{service.buttonText}</Text>
+                      <Text className="text-base text-action-text font-bold leading-none">→</Text>
                     </View>
                   </View>
                 </View>
 
                 {/* Right Inset Image (45%) */}
-                <View className="w-[45%] h-[310px] rounded-2xl overflow-hidden border border-[#E7E2DA]/60 bg-[#F8FAFC] relative">
+                <View className="w-[45%] h-[310px] rounded-2xl overflow-hidden border border-warm-200/60 bg-canvas relative">
                   <Image
                     source={service.image}
                     contentFit="cover"
                     style={{ width: "100%", height: "100%" }}
                   />
-                  <View className="absolute top-3 right-3 rounded-full border border-[#E7E2DA] bg-white/95 px-3 py-1 shadow-xs">
-                    <Text className="text-[11px] font-bold text-navy-900">{service.categoryTag}</Text>
+                  <View className="absolute top-3 right-3 rounded-full border border-warm-200 bg-white/95 px-3 py-1 shadow-xs">
+                    <Text className="text-xs font-bold text-navy-900">{service.categoryTag}</Text>
                   </View>
                 </View>
               </Pressable>
@@ -768,7 +768,7 @@ function HeroSplitCarousel({
                   height: 8,
                   borderRadius: 999,
                   width: idx === activeIdx ? 24 : 8,
-                  backgroundColor: idx === activeIdx ? "#EA580C" : "#D6D0C8",
+                  backgroundColor: idx === activeIdx ? COLOR_TOKENS.actionStrong : "#D6D0C8",
                 }}
               />
             </Pressable>
@@ -820,42 +820,42 @@ function HeroSplitCarousel({
             accessibilityRole="button"
             onPress={() => router.push(item.link as never)}
             style={{ width: cardWidth }}
-            className="overflow-hidden rounded-[24px] border border-[#ECE7E1] bg-white p-3 shadow-xs justify-between"
+            className="overflow-hidden rounded-[24px] border border-line bg-white p-3 shadow-xs justify-between"
           >
             {/* Inset Photo (150px height) */}
-            <View className="h-[150px] w-full rounded-2xl overflow-hidden bg-[#EDE7DF] relative">
+            <View className="h-[150px] w-full rounded-2xl overflow-hidden bg-surface-sunken relative">
               <Image
                 source={item.image}
                 contentFit="cover"
                 style={{ width: "100%", height: "100%" }}
               />
-              <View className="absolute top-2 left-2 rounded-full border border-[#E7E2DA] bg-white px-2.5 py-0.5 shadow-xs">
-                <Text className="text-[10px] font-black uppercase tracking-wider text-[#D9480F]">Featured</Text>
+              <View className="absolute top-2 left-2 rounded-full border border-warm-200 bg-white px-2.5 py-0.5 shadow-xs">
+                <Text className="text-xs font-black uppercase tracking-wider text-action-strong">Featured</Text>
               </View>
               <View className="absolute top-2 right-2 flex-row items-center gap-1 rounded-lg bg-black/80 px-2 py-0.5 shadow-xs">
-                <Text className="text-[11px] text-amber-400">★</Text>
-                <Text className="text-[11px] font-bold text-white">{item.rating}</Text>
+                <Text className="text-xs text-warning-line">★</Text>
+                <Text className="text-xs font-bold text-white">{item.rating}</Text>
               </View>
             </View>
 
             {/* Content Area */}
             <View className="pt-2">
-              <Text className="text-[19px] font-black text-navy-900 leading-tight mt-1 mb-1" numberOfLines={1}>
+              <Text className="text-xl font-black text-navy-900 leading-tight mt-1 mb-1">
                 {item.title}
               </Text>
-              <Text className="text-[12.5px] font-medium text-text-secondary leading-snug mb-2" numberOfLines={2} style={{ minHeight: 34 }}>
+              <Text className="text-xs font-medium text-text-secondary leading-snug mb-2" style={{ minHeight: 34 }}>
                 {item.subtitle}
               </Text>
             </View>
 
             {/* 2 Checkmarks Highlights */}
-            <View className="border-y border-[#ECE7E1] py-2 gap-1.5">
+            <View className="border-y border-line py-2 gap-1.5">
               {item.highlights.map((hl: string, hlIdx: number) => (
                 <View key={hlIdx} className="flex-row items-center gap-2">
-                  <View className="size-4.5 items-center justify-center rounded-full bg-[#E4F4EA]">
-                    <Text className="text-[10px] font-bold text-[#137333]">✓</Text>
+                  <View className="size-4.5 items-center justify-center rounded-full bg-success-surface">
+                    <Text className="text-xs font-bold text-success-text">✓</Text>
                   </View>
-                  <Text className="text-xs font-medium text-navy-900 flex-1" numberOfLines={1}>
+                  <Text className="text-xs font-medium text-navy-900 flex-1">
                     {hl}
                   </Text>
                 </View>
@@ -865,13 +865,13 @@ function HeroSplitCarousel({
             {/* Starts at Price + Book CTA Button */}
             <View className="mt-3 flex-row items-center justify-between gap-2.5">
               <View>
-                <Text className="text-[9.5px] font-bold uppercase tracking-wider text-[#3C4658] leading-none">STARTS AT</Text>
-                <Text className="text-[20px] font-black text-navy-900 leading-tight mt-0.5">{item.price}</Text>
+                <Text className="text-xs font-bold uppercase tracking-wider text-text-secondary leading-none">STARTS AT</Text>
+                <Text className="text-xl font-black text-navy-900 leading-tight mt-0.5">{item.price}</Text>
               </View>
 
-              <View className="h-[34px] px-3.5 rounded-xl bg-[#EA580C] items-center justify-center flex-row gap-1.5 shadow-xs">
-                <Text className="text-xs font-bold text-white">{item.buttonText}</Text>
-                <Text className="text-sm font-bold text-white leading-none">→</Text>
+              <View className="h-[34px] px-3.5 rounded-xl bg-action items-center justify-center flex-row gap-1.5 shadow-xs">
+                <Text className="text-xs font-bold text-action-text">{item.buttonText}</Text>
+                <Text className="text-sm font-bold text-action-text leading-none">→</Text>
               </View>
             </View>
           </Pressable>
@@ -889,7 +889,7 @@ function HeroSplitCarousel({
           });
           const dotColor = scrollX.interpolate({
             inputRange,
-            outputRange: ["#D6D0C8", "#EA580C", "#D6D0C8"],
+            outputRange: ["#D6D0C8", COLOR_TOKENS.actionStrong, "#D6D0C8"],
             extrapolate: "clamp",
           });
 
@@ -944,7 +944,7 @@ function QuantityControl({
   );
 }
 
-function Chevron({ flip = false, color = "#00112e" }: { flip?: boolean; color?: string }) {
+function Chevron({ flip = false, color = COLOR_TOKENS.text }: { flip?: boolean; color?: string }) {
   return (
     <Svg viewBox="0 0 20 20" width={16} height={16} fill={color} style={flip ? { transform: [{ rotate: "180deg" }] } : undefined}>
       <Path fillRule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clipRule="evenodd" />

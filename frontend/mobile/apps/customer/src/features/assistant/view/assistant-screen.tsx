@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/assistant/view/assistant-widget.tsx
 import { describeError } from "@vsolve/query/native";
-import { Logo, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Logo, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { type Href, useFocusEffect, usePathname, useRouter } from "expo-router";
 import { Check, Pencil, Plus, Send, Trash2, Volume2, VolumeX, X } from "lucide-react-native";
 import {
@@ -228,10 +228,10 @@ export function AssistantScreen({
       className="flex-1 bg-white"
     >
       {variant === "popup" ? (
-        <View className="flex-row items-center justify-between gap-2 rounded-t-2xl bg-[#00112e] px-4 py-3">
+        <View className="flex-row items-center justify-between gap-2 rounded-t-2xl bg-navy-900 px-4 py-3">
           <View className="min-w-0 flex-1">
             <Text className="text-sm font-semibold text-white">Booking assistant</Text>
-            <Text numberOfLines={1} className="text-xs text-white/70">
+            <Text className="text-xs text-white/70">
               Tell me what you need done at home
             </Text>
           </View>
@@ -243,7 +243,7 @@ export function AssistantScreen({
               onPress={toggleMute}
               className="min-h-10 min-w-10 items-center justify-center rounded-lg active:bg-white/10"
             >
-              {muted ? <VolumeX size={18} color="#FFFFFF" /> : <Volume2 size={18} color="#FFFFFF" />}
+              {muted ? <VolumeX size={18} color={COLOR_TOKENS.white} /> : <Volume2 size={18} color={COLOR_TOKENS.white} />}
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -256,7 +256,7 @@ export function AssistantScreen({
                 canStartNewChat ? "" : "opacity-40"
               }`}
             >
-              <Plus size={20} color="#FFFFFF" />
+              <Plus size={20} color={COLOR_TOKENS.white} />
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -265,14 +265,14 @@ export function AssistantScreen({
               onPress={onClose}
               className="min-h-10 min-w-10 items-center justify-center rounded-lg active:bg-white/10"
             >
-              <X size={20} color="#FFFFFF" />
+              <X size={20} color={COLOR_TOKENS.white} />
             </Pressable>
           </View>
         </View>
       ) : (
         <View
           style={{ paddingTop: Math.max(insets.top, 24) + 10 }}
-          className="flex-row items-center justify-between gap-3 border-b border-line bg-[#FAF9F7] px-4 pb-3"
+          className="flex-row items-center justify-between gap-3 border-b border-line bg-warm-50 px-4 pb-3"
         >
           <Logo className="flex-1" />
           <View className="flex-row items-center gap-1">
@@ -281,9 +281,9 @@ export function AssistantScreen({
               accessibilityLabel={muted ? "Unmute reply alerts" : "Mute reply alerts"}
               hitSlop={8}
               onPress={toggleMute}
-              className="min-h-11 min-w-11 items-center justify-center rounded-full active:bg-slate-100"
+              className="min-h-11 min-w-11 items-center justify-center rounded-full active:bg-surface-sunken"
             >
-              {muted ? <VolumeX size={20} color="#64748B" /> : <Volume2 size={20} color="#1E293B" />}
+              {muted ? <VolumeX size={20} color={COLOR_TOKENS.textMuted} /> : <Volume2 size={20} color={COLOR_TOKENS.text} />}
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -292,11 +292,11 @@ export function AssistantScreen({
               disabled={!canStartNewChat}
               hitSlop={8}
               onPress={startNewChat}
-              className={`min-h-11 min-w-11 items-center justify-center rounded-full active:bg-slate-100 ${
+              className={`min-h-11 min-w-11 items-center justify-center rounded-full active:bg-surface-sunken ${
                 canStartNewChat ? "" : "opacity-40"
               }`}
             >
-              <Plus size={22} color="#1E293B" />
+              <Plus size={22} color={COLOR_TOKENS.text} />
             </Pressable>
           </View>
         </View>
@@ -337,15 +337,15 @@ export function AssistantScreen({
         {pending ? <Bubble sender="customer" text={pending} muted /> : null}
         {answering ? <ReplyingDots /> : null}
         {error && !answering ? (
-          <View accessibilityRole="alert" className="gap-2 rounded-lg bg-red-50 px-3 py-2">
-            <Text className="text-xs text-red-700">{describeError(error, "mutation").message}</Text>
+          <View accessibilityRole="alert" className="gap-2 rounded-lg bg-danger-surface px-3 py-2">
+            <Text className="text-xs text-danger-text">{describeError(error, "mutation").message}</Text>
             {start.isError || conversation.isError ? (
               <Pressable
                 accessibilityRole="button"
                 onPress={retry}
-                className="min-h-11 items-center justify-center self-start rounded-full border border-red-300 px-4"
+                className="min-h-11 items-center justify-center self-start rounded-full border border-danger-line px-4"
               >
-                <Text className="text-xs font-semibold text-red-700">Try again</Text>
+                <Text className="text-xs font-semibold text-danger-text">Try again</Text>
               </Pressable>
             ) : null}
           </View>
@@ -358,30 +358,31 @@ export function AssistantScreen({
             ? { paddingBottom: keyboardHeight > 0 ? 10 : Math.max(12, insets.bottom) }
             : undefined
         }
-        className="flex-row items-end gap-2 border-t border-slate-100 bg-white px-3 pt-2.5"
+        className="flex-row items-end gap-2 border-t border-warm-100 bg-white px-3 pt-2.5"
       >
         <TextInput
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           ref={inputRef}
           value={draft}
           onChangeText={setDraft}
           multiline
           maxLength={MAX_MESSAGE_LENGTH}
           placeholder={aiAnswers ? PLACEHOLDER.ai : PLACEHOLDER.guided}
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={COLOR_TOKENS.textMuted}
           accessibilityLabel="Your message"
           textAlignVertical="center"
-          className="max-h-28 min-h-11 flex-1 rounded-2xl border border-slate-200 bg-[#F8F7F5] px-4 py-2.5 text-sm text-slate-900"
+          className="max-h-28 min-h-11 flex-1 rounded-2xl border border-line bg-[#F8F7F5] px-4 py-2.5 text-sm text-text"
         />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Send"
           disabled={!draft.trim() || !token || send.isPending}
           onPress={() => sendText(draft)}
-          className={`size-11 items-center justify-center rounded-full bg-[#EA580C] ${
+          className={`size-11 items-center justify-center rounded-full bg-action ${
             !draft.trim() || !token || send.isPending ? "opacity-40" : ""
           }`}
         >
-          <Send size={16} color="#FFFFFF" />
+          <Send size={16} color={COLOR_TOKENS.white} />
         </Pressable>
       </View>
 
@@ -471,10 +472,10 @@ function ReplyingDots() {
         accessibilityLiveRegion="polite"
         className="flex-row items-center gap-2"
       >
-        <View className="h-7 w-7 items-center justify-center rounded-full border border-[#EA580C]/25 bg-orange-50">
+        <View className="h-7 w-7 items-center justify-center rounded-full border border-action/25 bg-action-surface">
           <HelperBot size={20} animated={false} />
         </View>
-        <View className="flex-row items-center gap-1 rounded-2xl bg-slate-100 px-3 py-2.5">
+        <View className="flex-row items-center gap-1 rounded-2xl bg-surface-sunken px-3 py-2.5">
           {dots.map((dot, index) => (
             <Animated.View
               key={index}
@@ -482,7 +483,7 @@ function ReplyingDots() {
                 opacity: dot.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }),
                 transform: [{ translateY: dot.interpolate({ inputRange: [0, 1], outputRange: [0, -4] }) }],
               }}
-              className="size-1.5 rounded-full bg-[#0B1B3D]"
+              className="size-1.5 rounded-full bg-navy-900"
             />
           ))}
         </View>
@@ -497,11 +498,11 @@ function Bubble({ sender, text, muted }: { sender: string; text: string; muted?:
     <AnimatedMessageEntry>
       <View className={mine ? "items-end" : "items-start"}>
         <View
-          className={`max-w-[85%] rounded-2xl px-3 py-2 ${mine ? "bg-[#00112e]" : "bg-slate-100"} ${
+          className={`max-w-[85%] rounded-2xl px-3 py-2 ${mine ? "bg-navy-900" : "bg-surface-sunken"} ${
             muted ? "opacity-60" : ""
           }`}
         >
-          <Text className={`text-sm ${mine ? "text-white" : "text-slate-900"}`}>{text}</Text>
+          <Text className={`text-sm ${mine ? "text-white" : "text-text"}`}>{text}</Text>
         </View>
       </View>
     </AnimatedMessageEntry>
@@ -526,7 +527,7 @@ function IconAction({
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
-      className={`min-h-11 min-w-11 items-center justify-center rounded-full active:bg-slate-200 ${
+      className={`min-h-11 min-w-11 items-center justify-center rounded-full active:bg-warm-200 ${
         disabled ? "opacity-40" : ""
       }`}
     >
@@ -556,8 +557,9 @@ function OwnMessage({
     const edited = value.trim().slice(0, MAX_MESSAGE_LENGTH);
     return (
       <View className="items-end">
-        <View className="w-[85%] rounded-2xl bg-[#00112e] px-3 py-1">
+        <View className="w-[85%] rounded-2xl bg-navy-900 px-3 py-1">
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={value}
             onChangeText={setValue}
             multiline
@@ -575,7 +577,7 @@ function OwnMessage({
               setMode("idle");
             }}
           >
-            <X size={18} color="#475569" />
+            <X size={18} color={COLOR_TOKENS.textSecondary} />
           </IconAction>
           <IconAction
             label="Send edited message"
@@ -586,7 +588,7 @@ function OwnMessage({
               else onSave(edited);
             }}
           >
-            <Check size={18} color="#00112e" />
+            <Check size={18} color={COLOR_TOKENS.text} />
           </IconAction>
         </View>
       </View>
@@ -599,17 +601,17 @@ function OwnMessage({
         accessibilityRole="button"
         accessibilityHint="Shows edit and delete"
         onPress={() => setMode(mode === "tools" ? "idle" : "tools")}
-        className="max-w-[85%] rounded-2xl bg-[#00112e] px-3 py-2 active:opacity-80"
+        className="max-w-[85%] rounded-2xl bg-navy-900 px-3 py-2 active:opacity-80"
       >
         <Text className="text-sm text-white">{text}</Text>
       </Pressable>
       {mode === "tools" ? (
         <View className="flex-row">
           <IconAction label="Edit message" onPress={() => setMode("editing")}>
-            <Pencil size={17} color="#475569" />
+            <Pencil size={17} color={COLOR_TOKENS.textSecondary} />
           </IconAction>
           <IconAction label="Delete message" onPress={onDelete}>
-            <Trash2 size={17} color="#DC2626" />
+            <Trash2 size={17} color={COLOR_TOKENS.danger} />
           </IconAction>
         </View>
       ) : null}
@@ -650,7 +652,7 @@ function MessageBubble({
   );
 }
 
-const LINK_CLASS = "rounded-full border border-[#00112e] px-3 py-1.5";
+const LINK_CLASS = "rounded-full border border-navy-900 px-3 py-1.5";
 
 function ActionCard({
   action,
@@ -682,18 +684,18 @@ function ActionCard({
         <Pressable
           accessibilityRole="button"
           onPress={() => onSend(action.message ?? action.label)}
-          className="rounded-full bg-slate-100 px-3 py-1.5 active:bg-slate-200"
+          className="rounded-full bg-surface-sunken px-3 py-1.5 active:bg-warm-200"
         >
-          <Text className="text-xs font-medium text-slate-800">{action.label}</Text>
+          <Text className="text-xs font-medium text-text">{action.label}</Text>
         </Pressable>
       ) : null;
     case "QUOTE":
       return (
-        <View className="w-full rounded-xl border border-slate-200 p-3">
-          <Text className="text-base font-semibold text-slate-900">Total {action.amount}</Text>
+        <View className="w-full rounded-xl border border-line p-3">
+          <Text className="text-base font-semibold text-text">Total {action.amount}</Text>
           <View className="mt-1 gap-0.5">
             {(action.lines ?? []).map((line) => (
-              <Text key={line} className="text-xs text-slate-600">
+              <Text key={line} className="text-xs text-text-secondary">
                 {line}
               </Text>
             ))}
@@ -702,7 +704,7 @@ function ActionCard({
             <Pressable
               accessibilityRole="button"
               onPress={() => onSend(action.message ?? action.label)}
-              className="mt-3 w-full items-center rounded-lg bg-[#00112e] py-2"
+              className="mt-3 w-full items-center rounded-lg bg-navy-900 py-2"
             >
               <Text className="text-sm font-semibold text-white">{action.label}</Text>
             </Pressable>
@@ -714,7 +716,7 @@ function ActionCard({
         <Pressable
           accessibilityRole="link"
           onPress={() => navigateTo((action.href ?? "/bookings") as Href)}
-          className="w-full items-center rounded-lg bg-emerald-600 py-2"
+          className="w-full items-center rounded-lg bg-success py-2"
         >
           <Text className="text-sm font-semibold text-white">{action.label}</Text>
         </Pressable>
@@ -726,7 +728,7 @@ function ActionCard({
           onPress={() => navigateTo(`/login?next=${encodeURIComponent(pathname)}` as Href)}
           className={LINK_CLASS}
         >
-          <Text className="text-xs font-semibold text-[#00112e]">{action.label}</Text>
+          <Text className="text-xs font-semibold text-navy-900">{action.label}</Text>
         </Pressable>
       );
     default:
@@ -738,7 +740,7 @@ function ActionCard({
           }
           className={LINK_CLASS}
         >
-          <Text className="text-xs font-semibold text-[#00112e]">{action.label}</Text>
+          <Text className="text-xs font-semibold text-navy-900">{action.label}</Text>
         </Pressable>
       );
   }
@@ -798,13 +800,13 @@ export function AssistantPopup({
             { translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) },
             { scale: entrance.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
           ],
-          shadowColor: "#00112E",
+          shadowColor: COLOR_TOKENS.text,
           shadowOpacity: 0.22,
           shadowRadius: 24,
           shadowOffset: { width: 0, height: 10 },
           elevation: 16,
         }}
-        className="z-50 overflow-hidden rounded-2xl border border-[#E5E0D8] bg-white"
+        className="z-50 overflow-hidden rounded-2xl border border-line bg-white"
       >
         <AssistantScreen variant="popup" onClose={onClose} />
       </Animated.View>
@@ -851,7 +853,7 @@ export function AssistantPopup({
           transform: [
             { translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) },
           ],
-          shadowColor: "#00112E",
+          shadowColor: COLOR_TOKENS.text,
           shadowOpacity: 0.24,
           shadowRadius: 24,
           shadowOffset: { width: 0, height: -6 },

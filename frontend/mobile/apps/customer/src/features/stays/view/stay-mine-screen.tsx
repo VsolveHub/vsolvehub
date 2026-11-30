@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Button, EmptyState, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, EmptyState, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowLeft, Plus } from "lucide-react-native";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -110,7 +110,7 @@ export function StayMineScreen() {
           }}
           className="flex-row items-center gap-1.5"
         >
-          <ArrowLeft size={16} color="#00112e" />
+          <ArrowLeft size={16} color={COLOR_TOKENS.text} />
           <Text className="text-xs font-bold text-navy-900">Back to Stays</Text>
         </Pressable>
 
@@ -119,7 +119,7 @@ export function StayMineScreen() {
           onPress={() => router.push("/stays" as never)}
           className="flex-row items-center gap-1 rounded-full bg-brand/10 px-3 py-1.5 active:bg-brand/20"
         >
-          <Plus size={14} color="#EA580C" />
+          <Plus size={14} color={COLOR_TOKENS.actionStrong} />
           <Text className="text-xs font-bold text-brand">Browse Stays</Text>
         </Pressable>
       </View>

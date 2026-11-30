@@ -10,10 +10,10 @@ export interface SectionCardProps {
 
 export function SectionCard({ title, children, className = "" }: SectionCardProps) {
   return (
-    <View className={`overflow-hidden rounded-[1.25rem] border border-[#e7e2da]/80 bg-white shadow-xs ${className}`}>
+    <View className={`overflow-hidden rounded-[1.25rem] border border-warm-200/80 bg-white shadow-xs ${className}`}>
       {title ? (
-        <View className="border-b border-line/60 bg-[#FAF9F7] px-4 py-3">
-          <Text className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+        <View className="border-b border-line/60 bg-warm-50 px-4 py-3">
+          <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
             {title}
           </Text>
         </View>

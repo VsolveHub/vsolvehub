@@ -6,6 +6,7 @@ import { View } from "react-native";
 import type { Category } from "./client-queries";
 import { ServiceIcon } from "@/features/catalog/icon-catalogue/service-icon-view";
 
+import { COLOR_TOKENS } from "@vsolve/mobile-ui";
 const CLOUDFLARE_R2_BASE = "https://media.vsolvehub.com";
 
 /**
@@ -69,7 +70,7 @@ export function CategoryArtwork({
 
   return (
     <View className="items-center justify-center p-3">
-      <ServiceIcon iconKey={category.icon_key} size={iconSize} color="#00112e" strokeWidth={1.8} />
+      <ServiceIcon iconKey={category.icon_key} size={iconSize} color={COLOR_TOKENS.text} strokeWidth={1.8} />
     </View>
   );
 }

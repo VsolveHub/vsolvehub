@@ -88,7 +88,7 @@ export function PrivacyScreen({ embedded = false }: { embedded?: boolean } = {})
       <View className="gap-6">
         {/* Card 1: Consents matching Image 3 */}
         <View className="overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-xs">
-          <Text className="text-xl font-extrabold tracking-tight text-navy-950">Consents</Text>
+          <Text className="text-xl font-extrabold tracking-tight text-navy-900">Consents</Text>
           <Text className="mt-1 text-sm text-text-secondary">
             What you have agreed to, and when we record it.
           </Text>
@@ -122,7 +122,7 @@ export function PrivacyScreen({ embedded = false }: { embedded?: boolean } = {})
 
         {/* Card 2: Your data matching Image 3 */}
         <View className="overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-xs">
-          <Text className="text-xl font-extrabold tracking-tight text-navy-950">Your data</Text>
+          <Text className="text-xl font-extrabold tracking-tight text-navy-900">Your data</Text>
           <Text className="mt-1 text-sm text-text-secondary">
             Ask for a copy of what we hold, or ask us to delete it.
           </Text>
@@ -140,7 +140,7 @@ export function PrivacyScreen({ embedded = false }: { embedded?: boolean } = {})
                   accessibilityRole="button"
                   onPress={() => setConfirmingAccess(true)}
                   disabled={openAccess !== undefined || create.isPending}
-                  className="h-10 self-start items-center justify-center rounded-xl bg-[#0B1B3D] px-4 active:bg-[#071328] disabled:opacity-50"
+                  className="min-h-10 self-start items-center justify-center rounded-xl bg-navy-900 px-4 active:bg-navy-900 disabled:opacity-50"
                 >
                   <Text className="text-xs font-bold text-white">
                     {openAccess ? "Request submitted" : "Get a copy of my data"}
@@ -160,7 +160,7 @@ export function PrivacyScreen({ embedded = false }: { embedded?: boolean } = {})
                   accessibilityRole="button"
                   onPress={() => setConfirmingErasure(true)}
                   disabled={openErasure !== undefined || create.isPending}
-                  className="h-10 self-start items-center justify-center rounded-xl border border-line bg-white px-4 active:bg-[#FAF9F7] disabled:opacity-50"
+                  className="min-h-10 self-start items-center justify-center rounded-xl border border-line bg-white px-4 active:bg-warm-50 disabled:opacity-50"
                 >
                   <Text className="text-xs font-semibold text-navy-900">
                     {openErasure ? "Request pending" : "Delete my account"}
@@ -185,7 +185,7 @@ export function PrivacyScreen({ embedded = false }: { embedded?: boolean } = {})
                       <Text className="text-xs font-bold text-navy-900">
                         {item.kind === "ERASURE" ? "Deletion request" : "Data export request"}
                       </Text>
-                      <Text className="text-[10px] text-text-muted">{item.requested_at}</Text>
+                      <Text className="text-xs text-text-muted">{item.requested_at}</Text>
                     </View>
                     <Badge tone={item.status === "COMPLETED" ? "success" : "neutral"}>
                       {STATUS_LABEL[item.status] ?? item.status}

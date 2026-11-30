@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   AlertCircle,
@@ -237,7 +237,7 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
   if (profileQuery.isLoading || optionsQuery.isLoading) {
     return (
       <View className="flex-1 items-center justify-center p-8">
-        <ActivityIndicator color="#00112e" />
+        <ActivityIndicator color={COLOR_TOKENS.text} />
       </View>
     );
   }
@@ -261,16 +261,16 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
     >
       {/* Alert Notices */}
       {errorMessage ? (
-        <View className="flex-row items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3">
+        <View className="flex-row items-center gap-2 rounded-xl border border-danger-line bg-danger-surface p-3">
           <AlertCircle size={16} color={THEME_COLORS.danger} />
-          <Text className="flex-1 text-xs font-bold text-rose-700">{errorMessage}</Text>
+          <Text className="flex-1 text-xs font-bold text-danger-text">{errorMessage}</Text>
         </View>
       ) : null}
 
       {successMessage ? (
-        <View className="flex-row items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+        <View className="flex-row items-center gap-2 rounded-xl border border-success-line bg-success-surface p-3">
           <CheckCircle2 size={16} color={THEME_COLORS.success} />
-          <Text className="flex-1 text-xs font-bold text-emerald-800">{successMessage}</Text>
+          <Text className="flex-1 text-xs font-bold text-success-text">{successMessage}</Text>
         </View>
       ) : null}
 
@@ -280,6 +280,7 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
           Your Full Name *
         </Text>
         <TextInput
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           value={form.full_name}
           onChangeText={(v) => setForm((prev) => ({ ...prev, full_name: v }))}
           placeholder="e.g. Rahul Sharma"
@@ -294,7 +295,7 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
           <Text className="text-xs font-extrabold uppercase tracking-wider text-navy-900">
             Jobs You Want * (Pick up to 3)
           </Text>
-          <Text className="text-[11px] text-text-muted">
+          <Text className="text-xs text-text-muted">
             Tap the job roles that match your career goals
           </Text>
         </View>
@@ -308,9 +309,9 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
                 onPress={() => toggleRole(r)}
                 className="flex-row items-center gap-1.5 rounded-full bg-brand px-3.5 py-1.5"
               >
-                <Check size={12} color="#ffffff" />
+                <Check size={12} color={COLOR_TOKENS.white} />
                 <Text className="text-xs font-bold text-white">{r}</Text>
-                <X size={12} color="#ffffff" />
+                <X size={12} color={COLOR_TOKENS.white} />
               </Pressable>
             ))}
           </View>
@@ -318,8 +319,9 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
 
         {/* Role Search */}
         <View className="flex-row items-center rounded-xl bg-canvas px-3 py-2 border border-line">
-          <Search size={14} color="#6B6560" />
+          <Search size={14} color={COLOR_TOKENS.textMuted} />
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             placeholder="Search roles (e.g. sales, electrician, technician)"
             placeholderTextColor="rgba(107,101,96,0.5)"
             value={roleSearch}
@@ -342,7 +344,7 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
               >
                 <Plus size={11} color={THEME_COLORS.action} />
                 <Text className="text-xs font-semibold text-navy-900">{r.name}</Text>
-                <Text className="text-[10px] text-text-muted">· {r.category}</Text>
+                <Text className="text-xs text-text-muted">· {r.category}</Text>
               </Pressable>
             ))}
           </View>
@@ -361,7 +363,7 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
                   onPress={() => toggleRole(r.name)}
                   className="flex-row items-center gap-1 rounded-full border border-line bg-canvas px-3 py-1 active:border-brand"
                 >
-                  <Plus size={11} color="#6B6560" />
+                  <Plus size={11} color={COLOR_TOKENS.textMuted} />
                   <Text className="text-xs font-medium text-text-secondary">{r.name}</Text>
                 </Pressable>
               ))}
@@ -371,6 +373,7 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
         {/* Custom Role Input */}
         <View className="flex-row gap-2">
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             placeholder="Not listed? Type a role"
             placeholderTextColor="rgba(107,101,96,0.5)"
             value={customRole}
@@ -398,7 +401,7 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
           <Text className="text-xs font-extrabold uppercase tracking-wider text-navy-900">
             Your Skills
           </Text>
-          <Text className="text-[11px] text-text-muted">
+          <Text className="text-xs text-text-muted">
             {form.roles.length
               ? "Tap the skills you possess to boost your match scores"
               : "Pick roles above to view suggested skills"}
@@ -435,6 +438,7 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
 
         <View className="flex-row gap-2">
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             placeholder="Add custom skill"
             placeholderTextColor="rgba(107,101,96,0.5)"
             value={customSkill}
@@ -617,6 +621,7 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
 
         <View className="flex-row gap-2">
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             placeholder="Other city"
             placeholderTextColor="rgba(107,101,96,0.5)"
             value={opts?.cities.includes(form.city) ? "" : form.city}
@@ -624,6 +629,7 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
             className="flex-1 rounded-xl border border-line bg-canvas p-3 text-xs text-navy-900"
           />
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             placeholder="Area / Locality (e.g. Hitech City)"
             placeholderTextColor="rgba(107,101,96,0.5)"
             value={form.area}
@@ -670,6 +676,7 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
         </View>
 
         <TextInput
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           placeholder="Or enter amount (e.g. 35000)"
           placeholderTextColor="rgba(107,101,96,0.5)"
           keyboardType="numeric"
@@ -757,7 +764,7 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
           <Text className="text-xs font-extrabold uppercase tracking-wider text-navy-900">
             Resume (Optional)
           </Text>
-          <Text className="text-[11px] text-text-muted">
+          <Text className="text-xs text-text-muted">
             PDF, DOC, or DOCX up to 5 MB. Automatically shared when you apply.
           </Text>
         </View>
@@ -789,7 +796,7 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
           <Text className="text-xs font-extrabold uppercase tracking-wider text-navy-900">
             Who Can Discover Your Profile?
           </Text>
-          <Text className="text-[11px] text-text-muted">
+          <Text className="text-xs text-text-muted">
             Your phone number is only revealed to employers when you apply.
           </Text>
         </View>

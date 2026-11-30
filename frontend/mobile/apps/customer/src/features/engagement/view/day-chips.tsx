@@ -56,7 +56,7 @@ export function DayChip({ engagementId, day }: { engagementId: string; day: Stag
           plain ? "border-line bg-surface" : null,
         )}
       >
-        <Text className="text-[11px] font-bold uppercase tracking-[0.9px] text-text-muted">{day.label}</Text>
+        <Text className="text-xs font-bold uppercase tracking-[0.9px] text-text-muted">{day.label}</Text>
         <Text className="text-sm font-bold text-text">{day.scheduledOn ?? "Date to be confirmed"}</Text>
         {chip !== null ? (
           <Text

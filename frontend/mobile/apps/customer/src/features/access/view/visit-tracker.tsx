@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/access/view/visit-tracker.tsx (its phone layout:
 // the `main` slot with the plan rail embedded, as the website draws it below `lg`).
-import {
+import { COLOR_TOKENS,
   Badge,
   Button,
   Disclosure,
@@ -8,8 +8,7 @@ import {
   ErrorState,
   Skeleton,
   Text,
-  buttonStyles,
-} from "@vsolve/mobile-ui";
+  buttonStyles } from "@vsolve/mobile-ui";
 import { describeError, useServerCountdown, type VisitPlanPhase } from "@vsolve/query/native";
 import { Link } from "expo-router";
 import LottieView from "lottie-react-native";
@@ -74,12 +73,12 @@ export interface VisitTrackerProps {
 
 /** Token values for drawn glyphs, plus the website's own `orange-*` ring colours. */
 const COLOR = {
-  white: "#ffffff",
-  actionText: "#00112e",
-  actionActive: "#d65e00",
-  warningText: "#8a5200",
-  successText: "#0e7c3a",
-  muted: "#756c5e",
+  white: COLOR_TOKENS.white,
+  actionText: COLOR_TOKENS.text,
+  actionActive: COLOR_TOKENS.actionActive,
+  warningText: COLOR_TOKENS.warningText,
+  successText: COLOR_TOKENS.success,
+  muted: COLOR_TOKENS.textMuted,
   warm400: "#a89f90",
 } as const;
 
@@ -190,7 +189,7 @@ export function VisitTracker({
       <View className="border-b border-line bg-canvas px-4 py-4">
         <View className="flex-row items-center justify-between gap-3">
           <View className="min-w-0 flex-1">
-            <Text className="text-[11px] font-extrabold uppercase text-text-muted">
+            <Text className="text-xs font-extrabold uppercase text-text-muted">
               On-site estimate journey
             </Text>
             <Text accessibilityRole="header" className="mt-1 text-xl font-extrabold leading-tight text-text">
@@ -230,7 +229,7 @@ export function VisitTracker({
 
         {estimates.length > 0 ? (
           <View className="mt-5 rounded-[10px] border border-line bg-canvas p-3">
-            <Text accessibilityRole="header" className="text-[11px] font-bold uppercase text-text-secondary">
+            <Text accessibilityRole="header" className="text-xs font-bold uppercase text-text-secondary">
               {estimates.length === 1 ? "The estimate so far" : "The estimates so far"}
             </Text>
             <View className="mt-2 gap-1.5">
@@ -242,7 +241,7 @@ export function VisitTracker({
                     className="flex-row items-center gap-3 rounded-control border border-line bg-surface px-3 py-2.5 active:bg-surface-hover"
                   >
                     <View className="min-w-0 flex-1">
-                      <Text numberOfLines={1} className="text-sm font-semibold text-text">
+                      <Text className="text-sm font-semibold text-text">
                         {estimate.vendorName ?? `Estimate ${index + 1}`}
                       </Text>
                       {estimate.trust !== undefined ? <VendorTrustLine trust={estimate.trust} /> : null}
@@ -330,7 +329,7 @@ function VendorSearchPanel({ tracker }: { tracker: VisitTrackerView }) {
         </View>
 
         <View className="min-w-0">
-          <Text className="text-[11px] font-extrabold uppercase text-text-muted">Matching in progress</Text>
+          <Text className="text-xs font-extrabold uppercase text-text-muted">Matching in progress</Text>
           <Text accessibilityRole="header" className="mt-2 text-2xl font-extrabold leading-tight text-text">
             Finding the best professionals for this job
           </Text>
@@ -348,7 +347,7 @@ function VendorSearchPanel({ tracker }: { tracker: VisitTrackerView }) {
               { label: `Finding ${slots}`, state: "active" },
               { label: "Time confirmed", state: "next" },
             ]}
-            labelClassName="mt-2 text-[11px] font-bold leading-4 text-text-secondary"
+            labelClassName="mt-2 text-xs font-bold leading-4 text-text-secondary"
             doneTone="soft"
           />
         </View>
@@ -500,7 +499,7 @@ function VisitPlanRail({
           </View>
           {/* The plan as it now stands, not as it was bought. */}
           <View className="min-w-0">
-            <Text className="text-[11px] font-extrabold uppercase text-text-muted">
+            <Text className="text-xs font-extrabold uppercase text-text-muted">
               {tracker.liveSlots === 1 ? "1 visit" : `${tracker.liveSlots} visits`}
               {tracker.droppedSlots > 0 ? (
                 <Text className="font-bold text-text-muted">{` · ${tracker.droppedSlots} dropped`}</Text>
@@ -528,7 +527,7 @@ function VisitPlanRail({
           },
           { label: "Visits lock", state: paid ? "done" : "next" },
         ]}
-        labelClassName="mt-2 text-[10px] font-bold leading-4 text-text-secondary"
+        labelClassName="mt-2 text-xs font-bold leading-4 text-text-secondary"
         doneTone="solid"
       />
 
@@ -544,7 +543,7 @@ function VisitPlanRail({
             {`${phase === "failed" ? "Try again" : "Pay"} ${checkoutPriceLabel ?? tracker.priceLabel} and lock the visits`}
           </Button>
           {held !== null ? (
-            <Text className="text-center text-[13px] leading-5 text-text-secondary">
+            <Text className="text-center text-sm leading-5 text-text-secondary">
               {`${formatVisitSlot(held.scheduledFor, held.timeZone) ?? "The confirmed slot"} is held for you${
                 holdCountdown !== null ? ` for ${holdCountdown.display}` : ""
               }.`}
@@ -698,8 +697,8 @@ function VisitJourney({
             >
               <VisitStateGlyph state={row.state} color={tint.color} />
             </View>
-            <Text className="mt-2 text-[11px] font-bold text-text-secondary">{`Visit ${row.position}`}</Text>
-            <Text numberOfLines={2} className="mt-0.5 text-center text-xs font-extrabold leading-4 text-text">
+            <Text className="mt-2 text-xs font-bold text-text-secondary">{`Visit ${row.position}`}</Text>
+            <Text className="mt-0.5 text-center text-xs font-extrabold leading-4 text-text">
               {journeyLabel(row)}
             </Text>
           </>
@@ -901,11 +900,11 @@ function SlotWhen({
             onAction ? "bg-navy-900/10" : "bg-surface"
           }`}
         >
-          <Text className="text-[9px] font-bold uppercase leading-none text-text opacity-70">{day.weekday}</Text>
+          <Text className="text-xs font-bold uppercase leading-none text-text opacity-70">{day.weekday}</Text>
           <Text className="text-sm font-extrabold leading-none text-text">{day.dayOfMonth}</Text>
         </View>
       )}
-      <Text numberOfLines={1} className="min-w-0 flex-1 text-sm font-semibold text-text">
+      <Text className="min-w-0 flex-1 text-sm font-semibold text-text">
         {when ?? "Time being confirmed"}
       </Text>
     </View>

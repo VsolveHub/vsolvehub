@@ -1,6 +1,6 @@
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useQuery } from "@tanstack/react-query";
-import { Text } from "@vsolve/mobile-ui";
+import { Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { ArrowLeft, ArrowRight, Building2, Check, ChevronDown, Coffee, FileCheck2, Heart, Layers, MapPin, Search, ShieldCheck, Star, Users, Wind } from "lucide-react-native";
@@ -145,7 +145,7 @@ export function DesktopStaysBrowse() {
 
   return (
     <ScrollView
-      className="flex-1 bg-[#FAF9F7]"
+      className="flex-1 bg-warm-50"
       contentContainerClassName="min-h-screen justify-between"
       showsVerticalScrollIndicator
     >
@@ -219,9 +219,10 @@ export function DesktopStaysBrowse() {
           {/* Search Bar Container */}
           <View className="relative z-10 mt-8 flex-col gap-3 rounded-2xl bg-white p-2.5 shadow-2xl md:flex-row md:items-center border border-slate-100">
             {/* Input 1: Property Name */}
-            <View className="flex-1 flex-row items-center gap-3 rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] px-3.5 py-2.5 focus-within:border-navy-900">
+            <View className="flex-1 flex-row items-center gap-3 rounded-xl border border-[#E5E1DC] bg-warm-50 px-3.5 py-2.5 focus-within:border-navy-900">
               <Search size={16} color="#6B6560" />
               <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 value={draftQuery}
                 onChangeText={setDraftQuery}
                 onSubmitEditing={handleSearchSubmit}
@@ -390,7 +391,7 @@ export function DesktopStaysBrowse() {
                     onPress={() => setTenantPreference(value || undefined)}
                     className={`flex-row items-center gap-1 rounded-full px-3.5 py-1.5 transition cursor-pointer ${
                       isSelected
-                        ? "bg-[#0F172A] shadow-xs"
+                        ? "bg-navy-900 shadow-xs"
                         : "bg-white border border-[#EAE8E4] hover:border-slate-400"
                     }`}
                   >
@@ -438,7 +439,7 @@ export function DesktopStaysBrowse() {
                         className={`rounded-xl px-3 py-1.5 border text-xs font-bold cursor-pointer ${
                           isPresetSelected
                             ? "bg-[#EA580C] border-[#EA580C]"
-                            : "bg-[#FAF8F5] border-[#E5E1DC] hover:border-slate-400"
+                            : "bg-warm-50 border-[#E5E1DC] hover:border-slate-400"
                         }`}
                       >
                         <Text
@@ -470,7 +471,7 @@ export function DesktopStaysBrowse() {
                       className={`flex-row items-center gap-1 rounded-full px-3 py-1 transition cursor-pointer ${
                         isSelected
                           ? "bg-navy-900 shadow-xs"
-                          : "bg-[#FAF8F5] border border-[#EAE8E4] hover:border-slate-400"
+                          : "bg-warm-50 border border-[#EAE8E4] hover:border-slate-400"
                       }`}
                     >
                       <Text
@@ -541,7 +542,7 @@ export function DesktopStaysBrowse() {
                         }}
                         className={`flex-row items-center justify-between rounded-lg px-2.5 py-2 cursor-pointer ${
                           sort === opt.value
-                            ? "bg-[#FAF8F5] text-[#EA580C]"
+                            ? "bg-warm-50 text-[#EA580C]"
                             : "hover:bg-slate-50"
                         }`}
                       >
@@ -600,7 +601,7 @@ export function DesktopStaysBrowse() {
             <Pressable
               accessibilityRole="button"
               onPress={clearFilters}
-              className="mt-2 rounded-xl bg-[#FAF8F5] border border-[#EAE8E4] px-5 py-2.5 hover:border-slate-400 cursor-pointer"
+              className="mt-2 rounded-xl bg-warm-50 border border-[#EAE8E4] px-5 py-2.5 hover:border-slate-400 cursor-pointer"
             >
               <Text className="text-xs font-bold text-navy-900">Reset Filters</Text>
             </Pressable>
@@ -757,7 +758,6 @@ function DesktopStayCard({ property }: { property: StayPropertySummary }) {
         <View className="gap-0.5">
           <Text
             className="text-lg font-bold text-navy-900 group-hover:text-[#EA580C] transition"
-            numberOfLines={1}
           >
             {property.title}
           </Text>
@@ -770,7 +770,7 @@ function DesktopStayCard({ property }: { property: StayPropertySummary }) {
 
         {/* Description (2 lines clamp) */}
         {property.description ? (
-          <Text className="text-xs leading-relaxed text-[#6B6560]" numberOfLines={2}>
+          <Text className="text-xs leading-relaxed text-[#6B6560]">
             {property.description}
           </Text>
         ) : null}
@@ -779,7 +779,7 @@ function DesktopStayCard({ property }: { property: StayPropertySummary }) {
         {property.location_text ? (
           <View className="flex-row items-center gap-1.5">
             <MapPin size={13} color="#8C827A" />
-            <Text className="flex-1 text-xs text-[#6B6560]" numberOfLines={1}>
+            <Text className="flex-1 text-xs text-[#6B6560]">
               {property.location_text}
             </Text>
           </View>
@@ -794,7 +794,7 @@ function DesktopStayCard({ property }: { property: StayPropertySummary }) {
           ) : null}
 
           {occupancy ? (
-            <View className="flex-row items-center gap-1 rounded-md border border-[#EAE8E4] bg-[#FAF8F5] px-2.5 py-1">
+            <View className="flex-row items-center gap-1 rounded-md border border-[#EAE8E4] bg-warm-50 px-2.5 py-1">
               <Users size={11} color="#6B6560" />
               <Text className="text-[11px] font-semibold text-[#6B6560]">{occupancy}</Text>
             </View>
@@ -805,7 +805,7 @@ function DesktopStayCard({ property }: { property: StayPropertySummary }) {
             return (
               <View
                 key={amenity.key}
-                className="flex-row items-center gap-1 rounded-md border border-[#EAE8E4] bg-[#FAF8F5] px-2.5 py-1"
+                className="flex-row items-center gap-1 rounded-md border border-[#EAE8E4] bg-warm-50 px-2.5 py-1"
               >
                 <Icon size={11} color="#EA580C" />
                 <Text className="text-[11px] font-semibold text-[#6B6560]">{amenity.label}</Text>
@@ -825,7 +825,7 @@ function DesktopStayCard({ property }: { property: StayPropertySummary }) {
                 / {period === "NIGHT" ? "night" : "month"}
               </Text>
             </View>
-            <Text className="mt-0.5 text-[11px] font-medium text-[#8C827A]" numberOfLines={1}>
+            <Text className="mt-0.5 text-[11px] font-medium text-[#8C827A]">
               {typeof property.min_stay_nights === "number" && property.min_stay_nights > 1
                 ? `Minimum stay ${stayLengthLabel(property.min_stay_nights, period)} · `
                 : ""}

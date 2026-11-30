@@ -219,13 +219,13 @@ function VisitHeader({
     <View className="flex-row items-center gap-4 rounded-card border border-line bg-surface p-4 shadow-sm">
       {day === null ? null : (
         <View className="size-14 shrink-0 items-center justify-center rounded-control bg-action-secondary">
-          <Text className="text-[10px] font-bold uppercase tracking-[1px] text-action-secondary-text opacity-75">
+          <Text className="text-xs font-bold uppercase tracking-[1px] text-action-secondary-text opacity-75">
             {day.weekday}
           </Text>
           <Text className="text-2xl font-extrabold leading-none text-action-secondary-text">
             {day.dayOfMonth}
           </Text>
-          <Text className="text-[10px] font-bold uppercase tracking-[0.6px] text-action-secondary-text opacity-75">
+          <Text className="text-xs font-bold uppercase tracking-[0.6px] text-action-secondary-text opacity-75">
             {day.month}
           </Text>
         </View>
@@ -351,7 +351,7 @@ function VisitMoneyCard({ row }: { row: VisitSlotRow }) {
     <View className="gap-3 rounded-card border border-line bg-surface p-4 shadow-sm">
       <View className="relative self-start overflow-hidden rounded-plate border border-line bg-canvas py-3 pl-5 pr-4">
         <View className="absolute bottom-0 left-0 top-0 w-1 bg-line-strong" />
-        <Text className="text-[11px] font-bold uppercase tracking-[0.9px] text-text-secondary">
+        <Text className="text-xs font-bold uppercase tracking-[0.9px] text-text-secondary">
           Held for this visit
         </Text>
         <Text className="mt-0.5 text-2xl font-extrabold leading-none tabular-nums text-text">

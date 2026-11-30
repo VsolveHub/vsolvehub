@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/project-request/view/visits-send-screen.tsx
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { Calendar, CheckCircle2, Clock, MapPin, PackageCheck } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
@@ -42,9 +42,9 @@ function formatDay(isoDate: string | null): string | null {
 }
 
 /** `text-text-muted`, `text-action-secondary`, `text-success-text`. */
-const MUTED = "#756c5e";
-const NAVY_700 = "#00246b";
-const SUCCESS_TEXT = "#0e7c3a";
+const MUTED = COLOR_TOKENS.textMuted;
+const NAVY_700 = COLOR_TOKENS.textLink;
+const SUCCESS_TEXT = COLOR_TOKENS.success;
 
 export function VisitsSendScreen({
   serviceName,
@@ -118,7 +118,7 @@ export function VisitsSendScreen({
               <Text className="text-xs font-medium text-text-muted">
                 {eventMode ? "Venue" : "Site address"}
               </Text>
-              <Text numberOfLines={1} className="text-sm font-semibold text-text">
+              <Text className="text-sm font-semibold text-text">
                 {addressLine ?? "No address selected"}
               </Text>
             </View>

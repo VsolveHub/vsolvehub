@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/access/view/visit-detail-screen.tsx
-import { EmptyState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, EmptyState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
@@ -112,7 +112,7 @@ function PageFrame({
       contentContainerClassName="px-4 pb-28 pt-6"
       refreshControl={
         onRefresh === undefined ? undefined : (
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#f87000"]} tintColor="#f87000" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
         )
       }
     >
@@ -143,7 +143,7 @@ function VisitBreadcrumb({
         }}
         className="size-9 shrink-0 items-center justify-center rounded-full border border-line bg-surface shadow-2xs active:scale-95 active:bg-surface-hover"
       >
-        <ChevronLeft size={20} strokeWidth={2.2} color="#00112e" />
+        <ChevronLeft size={20} strokeWidth={2.2} color={COLOR_TOKENS.text} />
       </Pressable>
       <View accessibilityLabel="Breadcrumb" className="min-w-0 flex-1 flex-row flex-wrap items-center gap-2">
         <Link href="/activity" asChild>

@@ -1,4 +1,4 @@
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Pressable, View } from "react-native";
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
@@ -72,7 +72,7 @@ export function WelcomeHero({
       }}
     >
       <View
-        className="h-28 w-28 items-center justify-center self-center rounded-full bg-orange-50"
+        className="h-28 w-28 items-center justify-center self-center rounded-full bg-action-surface"
         style={{
           width: 112,
           height: 112,
@@ -98,7 +98,7 @@ export function WelcomeHero({
         className="mt-3 self-center text-center text-lg font-extrabold tracking-tight text-navy-900"
         style={{ textAlign: "center", alignSelf: "center" }}
       >
-        V Solve <Text className="text-lg font-extrabold text-[#EA580C]">Hub</Text>{" "}
+        V Solve <Text className="text-lg font-extrabold text-action-strong">Hub</Text>{" "}
         {ai ? "AI" : "Assistant"}
       </Text>
       <Text
@@ -118,11 +118,11 @@ export function WelcomeHero({
               accessibilityRole="button"
               disabled={disabled}
               onPress={() => onPick(name)}
-              className={`min-h-11 max-w-full justify-center rounded-full border border-[#EA580C]/30 bg-white px-4 active:bg-orange-50 ${
+              className={`min-h-11 max-w-full justify-center rounded-full border border-action/30 bg-white px-4 active:bg-action-surface ${
                 disabled ? "opacity-50" : ""
               }`}
             >
-              <Text numberOfLines={1} className="text-sm font-medium text-navy-900">
+              <Text className="text-sm font-medium text-navy-900">
                 {name}
               </Text>
             </Pressable>
@@ -224,7 +224,7 @@ export function HelperBot({
             width: tipSize,
             height: tipSize,
             borderRadius: tipSize / 2,
-            backgroundColor: "#EA580C",
+            backgroundColor: COLOR_TOKENS.actionStrong,
             opacity: antennaPulse.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] }),
             transform: [
               { scale: antennaPulse.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.7] }) },
@@ -234,36 +234,36 @@ export function HelperBot({
       ) : null}
       <Svg width={size} height={size} viewBox="0 0 120 120">
         {/* antenna */}
-        <Line x1={60} y1={24} x2={60} y2={12} stroke="#0B1B3D" strokeWidth={4} strokeLinecap="round" />
-        <Circle cx={60} cy={10} r={6} fill="#EA580C" />
+        <Line x1={60} y1={24} x2={60} y2={12} stroke={COLOR_TOKENS.text} strokeWidth={4} strokeLinecap="round" />
+        <Circle cx={60} cy={10} r={6} fill={COLOR_TOKENS.actionStrong} />
         {/* ears */}
-        <Rect x={10} y={50} width={11} height={24} rx={5.5} fill="#EA580C" />
-        <Rect x={99} y={50} width={11} height={24} rx={5.5} fill="#EA580C" />
+        <Rect x={10} y={50} width={11} height={24} rx={5.5} fill={COLOR_TOKENS.actionStrong} />
+        <Rect x={99} y={50} width={11} height={24} rx={5.5} fill={COLOR_TOKENS.actionStrong} />
         {/* shoulders */}
-        <Rect x={34} y={94} width={52} height={22} rx={11} fill="#0B1B3D" />
-        <Circle cx={60} cy={105} r={4} fill="#EA580C" />
+        <Rect x={34} y={94} width={52} height={22} rx={11} fill={COLOR_TOKENS.text} />
+        <Circle cx={60} cy={105} r={4} fill={COLOR_TOKENS.actionStrong} />
         {/* head */}
-        <Rect x={18} y={24} width={84} height={68} rx={26} fill="#0B1B3D" />
+        <Rect x={18} y={24} width={84} height={68} rx={26} fill={COLOR_TOKENS.text} />
         {/* face plate */}
-        <Rect x={27} y={34} width={66} height={46} rx={20} fill="#FFFFFF" />
+        <Rect x={27} y={34} width={66} height={46} rx={20} fill={COLOR_TOKENS.white} />
         {/* eyes */}
         {blinking ? (
           <>
-            <Path d="M41 55 Q47 59 53 55" stroke="#0B1B3D" strokeWidth={3.2} strokeLinecap="round" fill="none" />
-            <Path d="M67 55 Q73 59 79 55" stroke="#0B1B3D" strokeWidth={3.2} strokeLinecap="round" fill="none" />
+            <Path d="M41 55 Q47 59 53 55" stroke={COLOR_TOKENS.text} strokeWidth={3.2} strokeLinecap="round" fill="none" />
+            <Path d="M67 55 Q73 59 79 55" stroke={COLOR_TOKENS.text} strokeWidth={3.2} strokeLinecap="round" fill="none" />
           </>
         ) : (
           <>
-            <Circle cx={47} cy={55} r={6} fill="#0B1B3D" />
-            <Circle cx={73} cy={55} r={6} fill="#0B1B3D" />
-            <Circle cx={49} cy={53} r={2} fill="#FFFFFF" />
-            <Circle cx={75} cy={53} r={2} fill="#FFFFFF" />
+            <Circle cx={47} cy={55} r={6} fill={COLOR_TOKENS.text} />
+            <Circle cx={73} cy={55} r={6} fill={COLOR_TOKENS.text} />
+            <Circle cx={49} cy={53} r={2} fill={COLOR_TOKENS.white} />
+            <Circle cx={75} cy={53} r={2} fill={COLOR_TOKENS.white} />
           </>
         )}
         {/* cheeks and smile */}
-        <Circle cx={38} cy={65} r={4} fill="#EA580C" opacity={0.25} />
-        <Circle cx={82} cy={65} r={4} fill="#EA580C" opacity={0.25} />
-        <Path d="M51 66 Q60 74 69 66" stroke="#0B1B3D" strokeWidth={3.5} strokeLinecap="round" fill="none" />
+        <Circle cx={38} cy={65} r={4} fill={COLOR_TOKENS.actionStrong} opacity={0.25} />
+        <Circle cx={82} cy={65} r={4} fill={COLOR_TOKENS.actionStrong} opacity={0.25} />
+        <Path d="M51 66 Q60 74 69 66" stroke={COLOR_TOKENS.text} strokeWidth={3.5} strokeLinecap="round" fill="none" />
       </Svg>
     </View>
   );

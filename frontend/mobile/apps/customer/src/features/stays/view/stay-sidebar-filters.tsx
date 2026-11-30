@@ -1,4 +1,4 @@
-import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { RotateCcw, Search, X } from "lucide-react-native";
 import { Pressable, TextInput, View } from "react-native";
 
@@ -59,6 +59,7 @@ export function StaySidebarFilters({
         <View className="flex-row items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2">
           <Search size={15} color={COLOR_TOKENS.textMuted} />
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={draftQuery}
             onChangeText={onDraftQueryChange}
             onSubmitEditing={onSearchSubmit}
@@ -100,7 +101,7 @@ export function StaySidebarFilters({
                 }`}
             >
               <Text
-                className={`text-[11px] font-semibold ${!selectedServiceSlug ? "text-white" : "text-navy-900"
+                className={`text-xs font-semibold ${!selectedServiceSlug ? "text-white" : "text-navy-900"
                   }`}
               >
                 All
@@ -118,7 +119,7 @@ export function StaySidebarFilters({
                     }`}
                 >
                   <Text
-                    className={`text-[11px] font-semibold ${active ? "text-white" : "text-navy-900"
+                    className={`text-xs font-semibold ${active ? "text-white" : "text-navy-900"
                       }`}
                   >
                     {svc.name}
@@ -142,7 +143,7 @@ export function StaySidebarFilters({
               }`}
           >
             <Text
-              className={`text-[11px] font-semibold ${filterAc === true ? "text-white" : "text-navy-900"
+              className={`text-xs font-semibold ${filterAc === true ? "text-white" : "text-navy-900"
                 }`}
             >
               AC rooms
@@ -156,7 +157,7 @@ export function StaySidebarFilters({
               }`}
           >
             <Text
-              className={`text-[11px] font-semibold ${filterFood === true ? "text-white" : "text-navy-900"
+              className={`text-xs font-semibold ${filterFood === true ? "text-white" : "text-navy-900"
                 }`}
             >
               Food included
@@ -183,7 +184,7 @@ export function StaySidebarFilters({
                   }`}
               >
                 <Text
-                  className={`text-[11px] font-semibold ${active ? "text-white" : "text-navy-900"
+                  className={`text-xs font-semibold ${active ? "text-white" : "text-navy-900"
                     }`}
                 >
                   {pref.label}
@@ -210,7 +211,7 @@ export function StaySidebarFilters({
                   }`}
               >
                 <Text
-                  className={`text-[11px] font-semibold ${active ? "text-white" : "text-navy-900"
+                  className={`text-xs font-semibold ${active ? "text-white" : "text-navy-900"
                     }`}
                 >
                   {opt.label}
@@ -228,7 +229,7 @@ export function StaySidebarFilters({
           onPress={onClearFilters}
           className="flex-row items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-sunken py-2 active:bg-line"
         >
-          <RotateCcw size={13} color="#0B1B3D" />
+          <RotateCcw size={13} color={COLOR_TOKENS.text} />
           <Text className="text-xs font-bold text-navy-900">Clear all filters</Text>
         </Pressable>
       ) : null}

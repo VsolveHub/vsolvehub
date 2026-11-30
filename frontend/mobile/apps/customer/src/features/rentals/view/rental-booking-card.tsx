@@ -1,8 +1,8 @@
-import { Badge, Button, COLOR_TOKENS, MONO_FONT_FAMILY, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, COLOR_TOKENS, MONO_FONT_FAMILY, Text, useToast } from "@vsolve/mobile-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Calendar, Clock, MapPin, Navigation, ShieldCheck, Truck } from "lucide-react-native";
 import { useState } from "react";
-import { Alert, Linking, Pressable, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
 
 import {
   canCancelRentalBooking,
@@ -25,6 +25,7 @@ export function RentalBookingCard({
   onCancel?: (bookingId: string) => void;
   isCancelling?: boolean;
 }) {
+  const toast = useToast();
   const queryClient = useQueryClient();
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
@@ -67,9 +68,9 @@ export function RentalBookingCard({
     try {
       const result = await completeOrOpenCheckout(paymentAttemptId);
       if (result.mode === "pending") {
-        Alert.alert("Notice", "Payment is still preparing — try Pay Now again in a moment.");
+        toast.notify("Payment is still preparing — try Pay Now again in a moment.", "info");
       } else {
-        Alert.alert("Payment Initiated", "Waiting for payment capture.");
+        toast.notify("Waiting for payment capture.", "info");
       }
       void queryClient.invalidateQueries({ queryKey: ["my-rentals"] });
     } catch (err: unknown) {
@@ -109,10 +110,10 @@ export function RentalBookingCard({
         <View className="flex-1 gap-1">
           <View className="flex-row items-center gap-2">
             <Badge tone={statusBadge.tone} className="self-start">
-              <Text className="text-[10px] font-bold">{statusBadge.label}</Text>
+              <Text className="text-xs font-bold">{statusBadge.label}</Text>
             </Badge>
             <Badge tone={depositBadge.tone} className="self-start">
-              <Text className="text-[10px] font-bold">{depositBadge.label}</Text>
+              <Text className="text-xs font-bold">{depositBadge.label}</Text>
             </Badge>
           </View>
           <Text className="mt-1 text-base font-extrabold text-navy-900">
@@ -126,16 +127,16 @@ export function RentalBookingCard({
         </View>
 
         <View className="items-end rounded-xl bg-canvas p-2.5">
-          <Text className="text-[10px] text-text-muted">Total Rental Fee</Text>
+          <Text className="text-xs text-text-muted">Total Rental Fee</Text>
           <Text className="text-base font-black text-brand tabular-nums">
             {formatPaise((booking.price_paise ?? 0) + (booking.platform_fee_paise ?? 0))}
           </Text>
           {(booking.platform_fee_paise ?? 0) > 0 ? (
-            <Text className="mt-0.5 text-[10px] text-text-secondary tabular-nums">
+            <Text className="mt-0.5 text-xs text-text-secondary tabular-nums">
               Fee ({booking.platform_fee_percent ?? 0}%): {formatPaise(booking.platform_fee_paise ?? 0)}
             </Text>
           ) : null}
-          <Text className="mt-0.5 text-[10px] text-text-secondary tabular-nums">
+          <Text className="mt-0.5 text-xs text-text-secondary tabular-nums">
             Deposit: {formatPaise(deposit?.amount_paise ?? booking.deposit_paise ?? 0)}
           </Text>
         </View>
@@ -192,10 +193,10 @@ export function RentalBookingCard({
                 accessibilityRole="button"
                 accessibilityLabel="Open delivery directions in maps"
                 onPress={handleOpenDirections}
-                className="mt-2 flex-row items-center gap-1.5 self-start rounded-lg bg-sky-50 px-3 py-1.5 active:bg-sky-100"
+                className="mt-2 flex-row items-center gap-1.5 self-start rounded-lg bg-info-surface px-3 py-1.5 active:bg-info-surface"
               >
                 <Navigation size={13} color="#0284C7" />
-                <Text className="text-xs font-bold text-sky-700">Open Map Directions</Text>
+                <Text className="text-xs font-bold text-info-text">Open Map Directions</Text>
               </Pressable>
             ) : null}
           </View>
@@ -225,9 +226,9 @@ export function RentalBookingCard({
                 accessibilityRole="button"
                 accessibilityLabel="View pickup location on Google Maps"
                 onPress={handleOpenPickupMaps}
-                className="mt-2 flex-row items-center gap-1.5 self-start rounded-lg bg-orange-50 px-3 py-1.5 active:bg-orange-100"
+                className="mt-2 flex-row items-center gap-1.5 self-start rounded-lg bg-action-surface px-3 py-1.5 active:bg-signal-100"
               >
-                <Navigation size={13} color="#EA580C" />
+                <Navigation size={13} color={COLOR_TOKENS.actionStrong} />
                 <Text className="text-xs font-bold text-primary">View on Google Maps</Text>
               </Pressable>
             ) : null}
@@ -247,7 +248,7 @@ export function RentalBookingCard({
           >
             {handoverPin}
           </Text>
-          <Text className="text-[11px] text-text-secondary">
+          <Text className="text-xs text-text-secondary">
             Share this 4-digit PIN with the equipment partner when you collect or receive the tool.
           </Text>
         </View>
@@ -259,7 +260,7 @@ export function RentalBookingCard({
           <ShieldCheck size={16} color={COLOR_TOKENS.success} />
           <View className="flex-1">
             <Text className="text-xs font-bold text-navy-900">Handover & Protection Protocol:</Text>
-            <Text className="mt-0.5 text-[11px] leading-relaxed text-text-secondary">
+            <Text className="mt-0.5 text-xs leading-relaxed text-text-secondary">
               Inspect equipment condition with the owner upon handover. Return in good condition to
               trigger prompt security deposit release.
             </Text>

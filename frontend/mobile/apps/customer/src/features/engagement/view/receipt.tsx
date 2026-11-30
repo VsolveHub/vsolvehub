@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/engagement/view/receipt.tsx
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
-import { Button, Logo, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, Logo, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
 import { useAuthGuard } from "@vsolve/query/native";
 import { Link } from "expo-router";
 import { useState, type ReactNode } from "react";
@@ -163,7 +163,7 @@ function DocumentReceipt({
           </Text>
           <View className="flex-row items-center gap-1.5 rounded-full border border-success-line bg-success-surface px-2.5 py-1">
             <Svg width={10} height={10} viewBox="0 0 24 24" fill="none">
-              <Path d="m5 12 5 5 9-10" stroke="#0e7c3a" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+              <Path d="m5 12 5 5 9-10" stroke={COLOR_TOKENS.success} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
             </Svg>
             <Text className="text-xs font-extrabold text-success-text">
               {crewPayment?.allDaysConfirmed === true ? "All payments confirmed" : "Vsolve payment received"}
@@ -357,7 +357,7 @@ function PaymentRow({ label, amount, detail }: { label: string; amount: string; 
 function Reference({ label, value, last = false }: { label: string; value: string; last?: boolean }) {
   return (
     <View className={`bg-canvas px-5 py-3 ${last ? "" : "border-b border-line"}`}>
-      <Text className="text-[10px] font-extrabold uppercase tracking-[0.9px] text-text-secondary">{label}</Text>
+      <Text className="text-xs font-extrabold uppercase tracking-[0.9px] text-text-secondary">{label}</Text>
       <Text className="mt-0.5 text-sm font-bold tracking-tight tabular-nums text-text">{value}</Text>
     </View>
   );
@@ -366,7 +366,7 @@ function Reference({ label, value, last = false }: { label: string; value: strin
 function Party({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View>
-      <Text className="text-[10px] font-extrabold uppercase tracking-[0.9px] text-text-secondary">{label}</Text>
+      <Text className="text-xs font-extrabold uppercase tracking-[0.9px] text-text-secondary">{label}</Text>
       <View className="mt-1.5">{children}</View>
     </View>
   );

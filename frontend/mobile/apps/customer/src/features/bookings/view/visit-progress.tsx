@@ -45,7 +45,7 @@ export function VisitProgress({ status }: { status: VisitStatus }) {
 
   return (
     <View className="rounded-card bg-surface-sunken p-4">
-      <Text className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-text-muted">
+      <Text className="text-xs font-semibold uppercase tracking-[0.08em] text-text-muted">
         Visit status
       </Text>
       <View className="mt-3 flex-row items-start">
@@ -66,7 +66,7 @@ export function VisitProgress({ status }: { status: VisitStatus }) {
                         : "border-line bg-surface"
                   }`}
                 >
-                  {isDone ? <Text className="text-[10px] text-text-inverse">✓</Text> : null}
+                  {isDone ? <Text className="text-xs text-text-inverse">✓</Text> : null}
                   {isCurrent ? <PulseDot /> : null}
                 </View>
                 <View

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { EmptyState, ErrorState, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, EmptyState, ErrorState, Text } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   Building2,
@@ -203,7 +203,7 @@ export function StaysBrowseScreen() {
           className="flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1.5 shadow-2xs active:bg-surface-sunken"
         >
           <FileCheck2 size={13} color="#D97706" />
-          <Text className="text-[11px] font-bold text-navy-900">
+          <Text className="text-xs font-bold text-navy-900">
             {isNarrow ? "Bookings" : "My bookings"}
           </Text>
         </Pressable>
@@ -264,7 +264,7 @@ export function StaysBrowseScreen() {
       centerContent={
         staysQuery.isLoading ? (
           <View className="items-center justify-center py-12">
-            <ActivityIndicator size="large" color="#0B1B3D" />
+            <ActivityIndicator size="large" color={COLOR_TOKENS.text} />
           </View>
         ) : staysQuery.error ? (
           <ErrorState
@@ -275,7 +275,7 @@ export function StaysBrowseScreen() {
           />
         ) : stays.length === 0 ? (
           <EmptyState
-            icon={<Building2 size={28} color="#94A3B8" />}
+            icon={<Building2 size={28} color={COLOR_TOKENS.textMuted} />}
             title="No stays found"
             description="Try adjusting your stay type or location filters to see more properties."
             action={

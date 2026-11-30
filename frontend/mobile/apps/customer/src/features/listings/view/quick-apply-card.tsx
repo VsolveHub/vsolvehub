@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Button, Text } from "@vsolve/mobile-ui";
+import { Button, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { AlertCircle, CheckCircle2, FileText, UserCheck } from "lucide-react-native";
 import { isApiRequestError } from "@vsolve/api-client";
 
@@ -57,10 +57,10 @@ export function QuickApplyCard({
 
   if (applyMutation.isSuccess) {
     return (
-      <View className="rounded-2xl border border-emerald-500/30 bg-emerald-50/50 p-5 items-center text-center">
+      <View className="rounded-2xl border border-success/30 bg-success-surface/50 p-5 items-center text-center">
         <CheckCircle2 size={36} color={THEME_COLORS.success} />
-        <Text className="mt-2 text-base font-extrabold text-emerald-950">Application sent</Text>
-        <Text className="mt-1 text-xs text-center text-emerald-800">
+        <Text className="mt-2 text-base font-extrabold text-success-text">Application sent</Text>
+        <Text className="mt-1 text-xs text-center text-success-text">
           {posterName || "The employer"} has your profile. {"You'll be notified when they shortlist you."}
         </Text>
         <Button
@@ -77,10 +77,10 @@ export function QuickApplyCard({
 
   if (isDuplicate) {
     return (
-      <View className="rounded-2xl border border-amber-500/30 bg-amber-50/50 p-5 items-center text-center">
+      <View className="rounded-2xl border border-warning/30 bg-warning-surface/50 p-5 items-center text-center">
         <AlertCircle size={36} color={THEME_COLORS.action} />
-        <Text className="mt-2 text-base font-extrabold text-amber-950">Already Applied</Text>
-        <Text className="mt-1 text-xs text-center text-amber-800">
+        <Text className="mt-2 text-base font-extrabold text-warning-text">Already Applied</Text>
+        <Text className="mt-1 text-xs text-center text-warning-text">
           You have already submitted an application for this role. Track your progress under My Applications.
         </Text>
         <Button
@@ -106,19 +106,19 @@ export function QuickApplyCard({
           <Text className="text-sm font-extrabold text-navy-900">
             Apply with your V Solve Hub profile
           </Text>
-          <Text className="text-[11px] text-text-secondary">No forms to fill again.</Text>
+          <Text className="text-xs text-text-secondary">No forms to fill again.</Text>
         </View>
       </View>
 
       <View className="rounded-xl border border-line bg-canvas p-3">
         <Text className="text-xs font-bold text-navy-900">{profile.full_name || profile.name}</Text>
-        <Text className="text-[11px] text-text-secondary mt-0.5">
+        <Text className="text-xs text-text-secondary mt-0.5">
           {[roleText, locationText].filter(Boolean).join(" · ")}
         </Text>
         {profile.resume_name ? (
           <View className="mt-1.5 flex-row items-center gap-1">
             <FileText size={12} color={THEME_COLORS.muted} />
-            <Text className="text-[10px] text-text-muted">{profile.resume_name}</Text>
+            <Text className="text-xs text-text-muted">{profile.resume_name}</Text>
           </View>
         ) : null}
         <Pressable
@@ -126,7 +126,7 @@ export function QuickApplyCard({
           onPress={() => router.push("/listings/profile" as never)}
           className="mt-2 self-start"
         >
-          <Text className="text-[11px] font-bold text-brand">Edit profile →</Text>
+          <Text className="text-xs font-bold text-brand">Edit profile →</Text>
         </Pressable>
       </View>
 
@@ -140,11 +140,12 @@ export function QuickApplyCard({
               onPress={() => setNote(n)}
               className="rounded-full border border-line bg-canvas px-3 py-1 active:bg-brand/10"
             >
-              <Text className="text-[11px] text-text-secondary">{n}</Text>
+              <Text className="text-xs text-text-secondary">{n}</Text>
             </Pressable>
           ))}
         </View>
         <TextInput
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           multiline
           numberOfLines={2}
           maxLength={2000}
@@ -170,7 +171,7 @@ export function QuickApplyCard({
         {applyMutation.isPending ? "Sending application..." : "Apply now with 1-tap"}
       </Button>
 
-      <Text className="text-[10px] text-text-muted text-center">
+      <Text className="text-xs text-text-muted text-center">
         Your name, phone and profile are shared directly with this employer.
       </Text>
     </View>

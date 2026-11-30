@@ -82,7 +82,7 @@ function Row({
           <Text className="font-semibold text-text">{line.title}</Text>
           {line.note !== null ? <Text className="text-sm text-text-secondary">{line.note}</Text> : null}
         </View>
-        <Text className={cn("shrink-0 text-text", withBar ? "text-[17px] font-extrabold" : "font-semibold")}>
+        <Text className={cn("shrink-0 text-text", withBar ? "text-lg font-extrabold" : "font-semibold")}>
           {line.amountLabel}
         </Text>
       </View>

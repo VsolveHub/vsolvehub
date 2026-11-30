@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import {
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuthStore } from "@vsolve/mobile-core";
-import { ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ErrorState, Skeleton, Text, useToast } from "@vsolve/mobile-ui";
 import {
   ArrowLeft,
   Briefcase,
@@ -88,7 +87,7 @@ export function ListingDetailScreen({ slug }: { slug: string }) {
   if (isLoading) {
     return (
       <View
-        className="flex-1 bg-[#fcfbfa] p-4 gap-4"
+        className="flex-1 bg-warm-25 p-4 gap-4"
         style={{ paddingTop: Math.max(insets.top + 16, 36) }}
       >
         <Skeleton className="h-6 w-32 rounded-lg" />
@@ -102,7 +101,7 @@ export function ListingDetailScreen({ slug }: { slug: string }) {
   if (error || !listing) {
     return (
       <View
-        className="flex-1 bg-[#fcfbfa] p-6 justify-center"
+        className="flex-1 bg-warm-25 p-6 justify-center"
         style={{ paddingTop: Math.max(insets.top + 16, 36) }}
       >
         <ErrorState
@@ -143,6 +142,7 @@ function MobileListingDetailContent({
   insets: ReturnType<typeof useSafeAreaInsets>;
   slug: string;
 }) {
+  const toast = useToast();
   const router = useRouter();
   const queryClient = useQueryClient();
   const authStatus = useAuthStore((s) => s.status);
@@ -198,7 +198,7 @@ function MobileListingDetailContent({
       if (context?.previous) {
         queryClient.setQueryData(["saved-jobs"], context.previous);
       }
-      Alert.alert("Error", "Could not update saved job status.");
+      toast.notify("Could not update saved job status.", "danger");
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["saved-jobs"] });
@@ -207,7 +207,7 @@ function MobileListingDetailContent({
 
   const handleToggleSave = () => {
     if (!isAuthenticated) {
-      Alert.alert("Sign In Required", "Sign in to save this job to your saved list.");
+      toast.notify("Sign in to save this job to your saved list.", "info");
       return;
     }
     toggleSaveMutation.mutate();
@@ -225,10 +225,7 @@ function MobileListingDetailContent({
       setReportOpen(false);
       setReportDetail("");
       setReportError(undefined);
-      Alert.alert(
-        "Report Submitted",
-        "Thank you for notifying us. Our safety team will review this job posting immediately.",
-      );
+      toast.notify("Thank you for notifying us. Our safety team will review this job posting immediately.", "success");
     },
     onError: (err: any) => {
       setReportError(err?.message || "Failed to submit report. Please try again.");
@@ -328,314 +325,316 @@ function humanize(val: string | undefined, map: Record<string, string>): string 
   const match: JobMatch | null = matchQuery.data ?? null;
 
   return (
-    <View className="flex-1 bg-[#fcfbfa]">
-      <ScrollView
-        className="flex-1"
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
-        contentContainerStyle={{
-          paddingTop: Math.max(insets.top + 16, 38),
-          paddingBottom: Math.max(insets.bottom + 28, 48),
-          paddingHorizontal: 16,
-        }}
-        contentContainerClassName="gap-5 max-w-xl mx-auto w-full"
-      >
-        {/* 1. Main Job Details Card */}
-        <View className="rounded-3xl border border-line bg-surface p-5 shadow-xs gap-5">
-          {/* Top Navigation Row */}
-          <View className="flex-row items-center justify-between">
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                if (router.canGoBack()) {
-                  router.back();
-                } else {
-                  router.push("/listings" as never);
-                }
-              }}
-              className="flex-row items-center gap-1.5 active:opacity-80"
-            >
-              <ArrowLeft size={16} color="#6B6560" />
-              <Text className="text-sm font-medium text-text-muted">
-                Back to open listings
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push("/listings/my-applications" as never)}
-              className="flex-row items-center gap-1.5 active:opacity-80"
-            >
-              <FileCheck2 size={15} color="#00246b" />
-              <Text className="text-xs font-bold text-navy-700">My Applications</Text>
-            </Pressable>
-          </View>
-
-          {/* Badges & Publication Meta */}
-          <View className="flex-row flex-wrap items-center gap-2">
-            <View className="flex-row items-center gap-2 rounded-full bg-[#f4f1ec] border border-line py-1 pl-1 pr-3">
-              <View className="size-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface">
-                <EmployerMark employer={employer} />
-              </View>
-              <Text className="text-xs font-semibold text-text-secondary">{posterName}</Text>
-            </View>
-            <VerifiedBadge employer={employer} />
-            {employerDetail ? <Text className="text-xs text-text-muted">{employerDetail}</Text> : null}
-
-            {isFeatured ? (
-              <View className="flex-row items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1">
-                <View className="size-1.5 rounded-full bg-[#ea580c]" />
-                <Flame size={12} color="#ea580c" />
-                <Text className="text-xs font-bold text-amber-800">Featured</Text>
-              </View>
-            ) : null}
-
-            <View className="flex-row items-center gap-1 ml-0.5">
-              <Clock size={12} color="#6B6560" />
-              <Text className="text-xs text-text-muted">
-                Published {formatDate(listing.published_at || (listing as any).created_at)}
-              </Text>
-            </View>
-          </View>
-
-          {/* Job Title */}
-          <Text className="text-2xl font-black text-navy-900 tracking-tight leading-tight">
-            {listing.title}
-          </Text>
-
-          {/* Location & Applicants count */}
-          <View className="flex-row items-center gap-2 flex-wrap">
-            {locationText ? (
-              <>
-                <View className="flex-row items-center gap-1">
-                  <MapPin size={13} color="#6B6560" />
-                  <Text className="text-xs font-medium text-text-secondary">{locationText}</Text>
-                </View>
-                <Text className="text-text-muted text-xs">•</Text>
-              </>
-            ) : null}
-            <Text className="text-xs text-text-muted">
-              {applicationCount} {applicationCount === 1 ? "applicant" : "applicants"} applied
-            </Text>
-          </View>
-
-          {/* Save Job Button */}
-          <View className="flex-row">
-            <Pressable
-              accessibilityRole="button"
-              onPress={handleToggleSave}
-              className="flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2 active:bg-surface-sunken"
-            >
-              <Heart
-                size={14}
-                color={isSaved ? "#ea580c" : "#6B6560"}
-                fill={isSaved ? "#ea580c" : "transparent"}
-              />
-              <Text className="text-xs font-bold text-navy-900">
-                {isSaved ? "Saved" : "Save job"}
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* Match Score Card: the server's verdict, shown once it has one (as on the web) */}
-          {match ? <MatchCard match={match} /> : null}
-
-          {/* Structured Job Highlight Tiles: one per fact the employer gave */}
-          <View className="gap-2 pt-1">
-            {vacancies ? (
-              <View className="flex-row items-center gap-3 rounded-xl bg-[#f4f1ec] px-3.5 py-3 border border-line/40">
-                <Users size={16} color="#ea580c" />
-                <Text className="text-xs font-bold text-navy-900">
-                  {vacancies} {vacancies === 1 ? "person" : "people"} needed
-                </Text>
-              </View>
-            ) : null}
-
-            {typeLine ? (
-              <View className="flex-row items-center gap-3 rounded-xl bg-[#f4f1ec] px-3.5 py-3 border border-line/40">
-                <Briefcase size={16} color="#ea580c" />
-                <Text className="text-xs font-bold text-navy-900">{typeLine}</Text>
-              </View>
-            ) : null}
-
-            {shiftLine ? (
-              <View className="flex-row items-center gap-3 rounded-xl bg-[#f4f1ec] px-3.5 py-3 border border-line/40">
-                <Clock size={16} color="#ea580c" />
-                <Text className="text-xs font-bold text-navy-900">{shiftLine}</Text>
-              </View>
-            ) : null}
-
-            {placeLine ? (
-              <View className="flex-row items-center gap-3 rounded-xl bg-[#f4f1ec] px-3.5 py-3 border border-line/40">
-                <MapPin size={16} color="#ea580c" />
-                <Text className="text-xs font-bold text-navy-900">{placeLine}</Text>
-              </View>
-            ) : null}
-
-            {languages ? (
-              <View className="flex-row items-center gap-3 rounded-xl bg-[#f4f1ec] px-3.5 py-3 border border-line/40">
-                <Languages size={16} color="#ea580c" />
-                <Text className="text-xs font-bold text-navy-900">
-                  Speaks {languages}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-
-          {/* MUST HAVE Section */}
-          {requiredSkills.length > 0 ? (
-            <View className="gap-2 pt-2">
-              <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                MUST HAVE
-              </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {requiredSkills.map((skill) => (
-                  <View
-                    key={skill}
-                    className="flex-row items-center gap-1 rounded-full bg-[#eef2fb] px-3.5 py-1.5 border border-navy-200"
-                  >
-                    <Text className="text-xs font-bold text-navy-800">✓ {skill}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-          ) : null}
-
-          {/* GOOD TO HAVE Section */}
-          {preferredSkills.length > 0 ? (
-            <View className="gap-2">
-              <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                GOOD TO HAVE
-              </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {preferredSkills.map((skill) => (
-                  <View
-                    key={skill}
-                    className="rounded-full bg-[#f4f1ec] px-3.5 py-1.5 border border-line"
-                  >
-                    <Text className="text-xs font-medium text-text-secondary">{skill}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-          ) : null}
-
-          {/* WHAT YOU WILL DO Section */}
-          {duties.length > 0 ? (
-            <View className="gap-2">
-              <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                WHAT YOU WILL DO
-              </Text>
-              <View className="gap-1 pl-1">
-                {duties.map((duty, idx) => (
-                  <Text key={idx} className="text-xs text-text-secondary leading-relaxed">
-                    • {duty}
-                  </Text>
-                ))}
-              </View>
-            </View>
-          ) : null}
-
-          {/* BENEFITS Section */}
-          {benefits.length > 0 ? (
-            <View className="gap-2">
-              <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                BENEFITS
-              </Text>
-              <Text className="text-xs text-text-secondary">
-                {benefits.join(" · ")}
-              </Text>
-            </View>
-          ) : null}
-
-          {/* Disclaimer */}
-          <Text className="text-xs text-text-muted leading-relaxed">
-            This job is shown based on what the employer shared. Please read the full details before applying.
-          </Text>
-
-          {/* JOB DESCRIPTION Section: the employer's own words, or no section */}
-          {descriptionText ? (
-            <View className="gap-2">
-              <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                JOB DESCRIPTION
-              </Text>
-              <Text
-                numberOfLines={descriptionExpanded ? undefined : 6}
-                className="text-xs text-text-secondary leading-relaxed"
+    <View className="flex-1 bg-warm-25">
+      <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
+        <ScrollView
+          className="flex-1"
+          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
+          contentContainerStyle={{
+            paddingTop: 16,
+            paddingBottom: Math.max(insets.bottom + 28, 48),
+            paddingHorizontal: 16,
+          }}
+          contentContainerClassName="gap-5 max-w-xl mx-auto w-full"
+        >
+          {/* 1. Main Job Details Card */}
+          <View className="rounded-3xl border border-line bg-surface p-5 shadow-xs gap-5">
+            {/* Top Navigation Row */}
+            <View className="flex-row items-center justify-between">
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  if (router.canGoBack()) {
+                    router.back();
+                  } else {
+                    router.push("/listings" as never);
+                  }
+                }}
+                className="flex-row items-center gap-1.5 active:opacity-80"
               >
-                {descriptionText}
+                <ArrowLeft size={16} color={COLOR_TOKENS.textMuted} />
+                <Text className="text-sm font-medium text-text-muted">
+                  Back to open listings
+                </Text>
+              </Pressable>
+  
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push("/listings/my-applications" as never)}
+                className="flex-row items-center gap-1.5 active:opacity-80"
+              >
+                <FileCheck2 size={15} color={COLOR_TOKENS.textLink} />
+                <Text className="text-xs font-bold text-navy-700">My Applications</Text>
+              </Pressable>
+            </View>
+  
+            {/* Badges & Publication Meta */}
+            <View className="flex-row flex-wrap items-center gap-2">
+              <View className="flex-row items-center gap-2 rounded-full bg-warm-100 border border-line py-1 pl-1 pr-3">
+                <View className="size-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface">
+                  <EmployerMark employer={employer} />
+                </View>
+                <Text className="text-xs font-semibold text-text-secondary">{posterName}</Text>
+              </View>
+              <VerifiedBadge employer={employer} />
+              {employerDetail ? <Text className="text-xs text-text-muted">{employerDetail}</Text> : null}
+  
+              {isFeatured ? (
+                <View className="flex-row items-center gap-1 rounded-full bg-warning-surface border border-warning-line px-2.5 py-1">
+                  <View className="size-1.5 rounded-full bg-action" />
+                  <Flame size={12} color={COLOR_TOKENS.actionStrong} />
+                  <Text className="text-xs font-bold text-warning-text">Featured</Text>
+                </View>
+              ) : null}
+  
+              <View className="flex-row items-center gap-1 ml-0.5">
+                <Clock size={12} color={COLOR_TOKENS.textMuted} />
+                <Text className="text-xs text-text-muted">
+                  Published {formatDate(listing.published_at || (listing as any).created_at)}
+                </Text>
+              </View>
+            </View>
+  
+            {/* Job Title */}
+            <Text className="text-2xl font-black text-navy-900 tracking-tight leading-tight">
+              {listing.title}
+            </Text>
+  
+            {/* Location & Applicants count */}
+            <View className="flex-row items-center gap-2 flex-wrap">
+              {locationText ? (
+                <>
+                  <View className="flex-row items-center gap-1">
+                    <MapPin size={13} color={COLOR_TOKENS.textMuted} />
+                    <Text className="text-xs font-medium text-text-secondary">{locationText}</Text>
+                  </View>
+                  <Text className="text-text-muted text-xs">•</Text>
+                </>
+              ) : null}
+              <Text className="text-xs text-text-muted">
+                {applicationCount} {applicationCount === 1 ? "applicant" : "applicants"} applied
               </Text>
-              <Pressable onPress={() => setDescriptionExpanded((v) => !v)}>
+            </View>
+  
+            {/* Save Job Button */}
+            <View className="flex-row">
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleToggleSave}
+                className="flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2 active:bg-surface-sunken"
+              >
+                <Heart
+                  size={14}
+                  color={isSaved ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted}
+                  fill={isSaved ? COLOR_TOKENS.actionStrong : "transparent"}
+                />
                 <Text className="text-xs font-bold text-navy-900">
-                  {descriptionExpanded ? "Show less" : "Read more"}
+                  {isSaved ? "Saved" : "Save job"}
                 </Text>
               </Pressable>
             </View>
-          ) : null}
-
-          {/* Privacy-Protected Contact Exchange Box */}
-          <View className="rounded-2xl border border-navy-200 bg-[#f0f4fd] p-4 gap-1.5">
-            <View className="flex-row items-center gap-2">
-              <ShieldCheck size={16} color="#00112e" />
-              <Text className="text-xs font-bold text-navy-950">
-                Privacy-Protected Contact Exchange
+  
+            {/* Match Score Card: the server's verdict, shown once it has one (as on the web) */}
+            {match ? <MatchCard match={match} /> : null}
+  
+            {/* Structured Job Highlight Tiles: one per fact the employer gave */}
+            <View className="gap-2 pt-1">
+              {vacancies ? (
+                <View className="flex-row items-center gap-3 rounded-xl bg-warm-100 px-3.5 py-3 border border-line/40">
+                  <Users size={16} color={COLOR_TOKENS.actionStrong} />
+                  <Text className="text-xs font-bold text-navy-900">
+                    {vacancies} {vacancies === 1 ? "person" : "people"} needed
+                  </Text>
+                </View>
+              ) : null}
+  
+              {typeLine ? (
+                <View className="flex-row items-center gap-3 rounded-xl bg-warm-100 px-3.5 py-3 border border-line/40">
+                  <Briefcase size={16} color={COLOR_TOKENS.actionStrong} />
+                  <Text className="text-xs font-bold text-navy-900">{typeLine}</Text>
+                </View>
+              ) : null}
+  
+              {shiftLine ? (
+                <View className="flex-row items-center gap-3 rounded-xl bg-warm-100 px-3.5 py-3 border border-line/40">
+                  <Clock size={16} color={COLOR_TOKENS.actionStrong} />
+                  <Text className="text-xs font-bold text-navy-900">{shiftLine}</Text>
+                </View>
+              ) : null}
+  
+              {placeLine ? (
+                <View className="flex-row items-center gap-3 rounded-xl bg-warm-100 px-3.5 py-3 border border-line/40">
+                  <MapPin size={16} color={COLOR_TOKENS.actionStrong} />
+                  <Text className="text-xs font-bold text-navy-900">{placeLine}</Text>
+                </View>
+              ) : null}
+  
+              {languages ? (
+                <View className="flex-row items-center gap-3 rounded-xl bg-warm-100 px-3.5 py-3 border border-line/40">
+                  <Languages size={16} color={COLOR_TOKENS.actionStrong} />
+                  <Text className="text-xs font-bold text-navy-900">
+                    Speaks {languages}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+  
+            {/* MUST HAVE Section */}
+            {requiredSkills.length > 0 ? (
+              <View className="gap-2 pt-2">
+                <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                  MUST HAVE
+                </Text>
+                <View className="flex-row flex-wrap gap-2">
+                  {requiredSkills.map((skill) => (
+                    <View
+                      key={skill}
+                      className="flex-row items-center gap-1 rounded-full bg-navy-50 px-3.5 py-1.5 border border-navy-200"
+                    >
+                      <Text className="text-xs font-bold text-navy-800">✓ {skill}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+  
+            {/* GOOD TO HAVE Section */}
+            {preferredSkills.length > 0 ? (
+              <View className="gap-2">
+                <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                  GOOD TO HAVE
+                </Text>
+                <View className="flex-row flex-wrap gap-2">
+                  {preferredSkills.map((skill) => (
+                    <View
+                      key={skill}
+                      className="rounded-full bg-warm-100 px-3.5 py-1.5 border border-line"
+                    >
+                      <Text className="text-xs font-medium text-text-secondary">{skill}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+  
+            {/* WHAT YOU WILL DO Section */}
+            {duties.length > 0 ? (
+              <View className="gap-2">
+                <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                  WHAT YOU WILL DO
+                </Text>
+                <View className="gap-1 pl-1">
+                  {duties.map((duty, idx) => (
+                    <Text key={idx} className="text-xs text-text-secondary leading-relaxed">
+                      • {duty}
+                    </Text>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+  
+            {/* BENEFITS Section */}
+            {benefits.length > 0 ? (
+              <View className="gap-2">
+                <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                  BENEFITS
+                </Text>
+                <Text className="text-xs text-text-secondary">
+                  {benefits.join(" · ")}
+                </Text>
+              </View>
+            ) : null}
+  
+            {/* Disclaimer */}
+            <Text className="text-xs text-text-muted leading-relaxed">
+              This job is shown based on what the employer shared. Please read the full details before applying.
+            </Text>
+  
+            {/* JOB DESCRIPTION Section: the employer's own words, or no section */}
+            {descriptionText ? (
+              <View className="gap-2">
+                <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                  JOB DESCRIPTION
+                </Text>
+                <Text
+                  numberOfLines={descriptionExpanded ? undefined : 6}
+                  className="text-xs text-text-secondary leading-relaxed"
+                >
+                  {descriptionText}
+                </Text>
+                <Pressable onPress={() => setDescriptionExpanded((v) => !v)}>
+                  <Text className="text-xs font-bold text-navy-900">
+                    {descriptionExpanded ? "Show less" : "Read more"}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+  
+            {/* Privacy-Protected Contact Exchange Box */}
+            <View className="rounded-2xl border border-navy-200 bg-[#f0f4fd] p-4 gap-1.5">
+              <View className="flex-row items-center gap-2">
+                <ShieldCheck size={16} color={COLOR_TOKENS.text} />
+                <Text className="text-xs font-bold text-navy-900">
+                  Privacy-Protected Contact Exchange
+                </Text>
+              </View>
+              {listing.contact_masked?.phone || listing.contact_masked?.email ? (
+                <Text className="text-xs text-text-secondary leading-relaxed">
+                  Hiring contact info:{" "}
+                  <Text className="font-bold text-navy-900">
+                    {[listing.contact_masked?.phone, listing.contact_masked?.email].filter(Boolean).join(" | ")}
+                  </Text>
+                </Text>
+              ) : null}
+              <Text className="text-xs text-text-muted leading-relaxed">
+                Neither your direct phone nor email is published publicly. Verified posters unlock candidate details only for legitimate recruitment interviews.
               </Text>
             </View>
-            {listing.contact_masked?.phone || listing.contact_masked?.email ? (
-              <Text className="text-xs text-text-secondary leading-relaxed">
-                Hiring contact info:{" "}
-                <Text className="font-bold text-navy-900">
-                  {[listing.contact_masked?.phone, listing.contact_masked?.email].filter(Boolean).join(" | ")}
-                </Text>
-              </Text>
-            ) : null}
-            <Text className="text-[11px] text-text-muted leading-relaxed">
-              Neither your direct phone nor email is published publicly. Verified posters unlock candidate details only for legitimate recruitment interviews.
-            </Text>
-          </View>
-
-          {/* Report Job Trigger */}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setReportOpen(true)}
-            className="flex-row items-center gap-1.5 pt-1"
-          >
-            <Flag size={13} color="#6B6560" />
-            <Text className="text-xs font-medium text-text-muted">
-              Report suspicious or abusive job listing
-            </Text>
-          </Pressable>
-        </View>
-
-        {/* 2. Apply for this Position Card */}
-        <View className="rounded-3xl border border-line bg-surface p-5 shadow-xs gap-3.5">
-          <Text className="text-base font-bold text-navy-900">
-            Apply for this Position
-          </Text>
-
-          {existingApplication ? (
-            <AlreadyAppliedCard
-              posterName={posterName}
-              status={existingApplication.status}
-            />
-          ) : profileQuery.data ? (
-            <QuickApplyCard
-              listingId={listing.id}
-              posterName={posterName}
-              profile={profileQuery.data}
-            />
-          ) : (
+  
+            {/* Report Job Trigger */}
             <Pressable
               accessibilityRole="button"
-              onPress={() => setApplyOpen(true)}
-              className="items-center justify-center rounded-xl bg-[#ea580c] py-3.5 active:bg-[#c2410c]"
+              onPress={() => setReportOpen(true)}
+              className="flex-row items-center gap-1.5 pt-1"
             >
-              <Text className="text-xs font-bold text-white">
-                Apply for this Position
+              <Flag size={13} color={COLOR_TOKENS.textMuted} />
+              <Text className="text-xs font-medium text-text-muted">
+                Report suspicious or abusive job listing
               </Text>
             </Pressable>
-          )}
-        </View>
-      </ScrollView>
+          </View>
+  
+          {/* 2. Apply for this Position Card */}
+          <View className="rounded-3xl border border-line bg-surface p-5 shadow-xs gap-3.5">
+            <Text className="text-base font-bold text-navy-900">
+              Apply for this Position
+            </Text>
+  
+            {existingApplication ? (
+              <AlreadyAppliedCard
+                posterName={posterName}
+                status={existingApplication.status}
+              />
+            ) : profileQuery.data ? (
+              <QuickApplyCard
+                listingId={listing.id}
+                posterName={posterName}
+                profile={profileQuery.data}
+              />
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setApplyOpen(true)}
+                className="items-center justify-center rounded-xl bg-action py-3.5 active:bg-action-active"
+              >
+                <Text className="text-xs font-bold text-action-text">
+                  Apply for this Position
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        </ScrollView>
+      </View>
 
       {/* Application Sheet Modal */}
       <ApplySheet

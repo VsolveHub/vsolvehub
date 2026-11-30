@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/booking/view/address-stage.tsx
 import type { Schemas } from "@vsolve/api-client";
-import { Badge, Button, Dialog, EmptyState, Field, Input, Spinner, Text, cn } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Button, Dialog, EmptyState, Field, Input, Spinner, Text, cn } from "@vsolve/mobile-ui";
 import { useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -406,18 +406,18 @@ function PromotedAddressRow({ address, onOpen }: { address: Address | null; onOp
         <Svg width={17} height={17} viewBox="0 0 20 20" fill="none">
           <Path
             d="M10 17.5s5.5-4.9 5.5-9a5.5 5.5 0 0 0-11 0c0 4.1 5.5 9 5.5 9Z"
-            stroke="#8a5200"
+            stroke={COLOR_TOKENS.warningText}
             strokeWidth={1.7}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          <Circle cx={10} cy={8.5} r={1.9} stroke="#8a5200" strokeWidth={1.7} />
+          <Circle cx={10} cy={8.5} r={1.9} stroke={COLOR_TOKENS.warningText} strokeWidth={1.7} />
         </Svg>
       </View>
 
       <View className="min-w-0 flex-1">
         <Text className="text-[0.6875rem] font-bold uppercase tracking-[0.9px] text-warning-text">{label}</Text>
-        <Text numberOfLines={1} className="mt-0.5 text-[0.9063rem] font-semibold text-text">
+        <Text className="mt-0.5 text-[0.9063rem] font-semibold text-text">
           {line}
         </Text>
       </View>

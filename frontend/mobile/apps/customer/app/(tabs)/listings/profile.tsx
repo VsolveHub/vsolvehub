@@ -1,4 +1,4 @@
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
 import { Pressable, View } from "react-native";
@@ -27,7 +27,7 @@ export default function JobProfilePage() {
           }}
           className="flex-row items-center gap-1.5"
         >
-          <ArrowLeft size={16} color="#00112e" />
+          <ArrowLeft size={16} color={COLOR_TOKENS.text} />
           <Text className="text-sm font-bold text-navy-900">Job Board</Text>
         </Pressable>
       </View>

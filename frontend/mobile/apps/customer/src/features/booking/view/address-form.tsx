@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/booking/view/address-form.tsx
 import type { Schemas } from "@vsolve/api-client";
-import { ChoiceChips, Field, Input, Spinner, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ChoiceChips, Field, Input, Spinner, Text } from "@vsolve/mobile-ui";
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
@@ -349,12 +349,12 @@ export function FieldsDisclosure({
             viewBox="0 0 12 12"
             style={open ? { transform: [{ rotate: "90deg" }] } : undefined}
           >
-            <Path d="M4 2.5 8 6l-4 3.5" fill="none" stroke="#00246b" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+            <Path d="M4 2.5 8 6l-4 3.5" fill="none" stroke={COLOR_TOKENS.textLink} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
           <Text className="text-sm font-semibold text-action">{summary}</Text>
         </View>
         {hint ? (
-          <Text numberOfLines={1} className="pl-[18px] text-xs font-normal text-text-muted">
+          <Text className="pl-[18px] text-xs font-normal text-text-muted">
             {hint}
           </Text>
         ) : null}

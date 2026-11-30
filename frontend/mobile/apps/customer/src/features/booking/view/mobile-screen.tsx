@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/booking/view/mobile-screen.tsx
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import type { ReactElement, ReactNode } from "react";
 import {
   KeyboardAvoidingView,
@@ -78,7 +78,7 @@ export function MobileScreen({
               <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
                 <Path
                   d="M12.5 4.5 7 10l5.5 5.5"
-                  stroke="#453f37"
+                  stroke={COLOR_TOKENS.textSecondary}
                   strokeWidth={1.9}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -91,7 +91,6 @@ export function MobileScreen({
 
           <Text
             accessibilityRole="header"
-            numberOfLines={1}
             className="min-w-0 flex-1 px-1 text-[15px] font-bold text-text"
           >
             {title}

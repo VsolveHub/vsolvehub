@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/shift-day/view/not-right-sheet.tsx
 import { canSubmitAttendanceDispute } from "@vsolve/query/native";
-import { Button, ConfirmAction, Field, QuantityStepper, Sheet, Text, Textarea } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, ConfirmAction, Field, QuantityStepper, Sheet, Text, Textarea } from "@vsolve/mobile-ui";
 import { ChevronRight } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -76,7 +76,7 @@ function TileButton({ label, onPress }: { label: string; onPress: () => void }) 
       className="min-h-14 flex-row items-center justify-between rounded-card border border-line bg-surface px-4 py-3 active:bg-surface-hover"
     >
       <Text className="text-sm font-semibold text-text">{label}</Text>
-      <ChevronRight size={16} color="#64748B" />
+      <ChevronRight size={16} color={COLOR_TOKENS.textMuted} />
     </Pressable>
   );
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button, Dialog, Text } from "@vsolve/mobile-ui";
+import { Button, Dialog, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import {
@@ -181,6 +181,7 @@ export function StayReviewSheet({
         <View className="gap-1.5">
           <Text className="text-xs font-bold text-navy-900">Your Comments</Text>
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             placeholder="Tell other guests about the cleanliness, host communication, room condition, and amenities..."
             placeholderTextColor="rgba(107,101,96,0.6)"
             value={comment}
@@ -197,7 +198,7 @@ export function StayReviewSheet({
             <Text className="text-xs font-bold text-navy-900">
               Photos (optional)
             </Text>
-            <Text className="text-[10px] text-text-muted">
+            <Text className="text-xs text-text-muted">
               Up to {MAX_REVIEW_PHOTOS} photos (max 10MB)
             </Text>
           </View>
@@ -215,7 +216,7 @@ export function StayReviewSheet({
                 />
                 <Pressable
                   onPress={() => handleRemovePhoto(url)}
-                  className="absolute right-1 top-1 size-5 items-center justify-center rounded-full bg-navy-950/70"
+                  className="absolute right-1 top-1 size-5 items-center justify-center rounded-full bg-navy-900/70"
                 >
                   <X size={12} color={THEME_COLORS.white} />
                 </Pressable>
@@ -233,7 +234,7 @@ export function StayReviewSheet({
                 ) : (
                   <View className="items-center gap-1">
                     <ImagePlus size={16} color={THEME_COLORS.muted} />
-                    <Text className="text-[9px] font-bold text-text-muted">Add</Text>
+                    <Text className="text-xs font-bold text-text-muted">Add</Text>
                   </View>
                 )}
               </Pressable>

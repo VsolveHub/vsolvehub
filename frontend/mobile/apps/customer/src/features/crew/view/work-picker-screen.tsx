@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/crew/view/work-picker-screen.tsx (its phone layout)
-import { Button, ErrorState, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, ErrorState, Text } from "@vsolve/mobile-ui";
 import { Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
@@ -18,7 +18,7 @@ export interface WorkPickerScreenProps {
 
 /** `signal-300`, `navy-700`. */
 const SIGNAL_300 = "#ff9e63";
-const NAVY_700 = "#00246b";
+const NAVY_700 = COLOR_TOKENS.textLink;
 
 export function WorkPickerScreen({
   serviceName,
@@ -108,9 +108,9 @@ function WorkOptions({
               <WorkTypeIcon code={option.value} color={isSelected ? SIGNAL_300 : NAVY_700} />
             </View>
             <View className="min-w-0 flex-1">
-              <Text className="text-[15px] font-bold leading-5 text-text">{option.label}</Text>
+              <Text className="text-sm font-bold leading-5 text-text">{option.label}</Text>
               {option.description ? (
-                <Text className="mt-1.5 text-[13px] leading-5 text-text-secondary">
+                <Text className="mt-1.5 text-sm leading-5 text-text-secondary">
                   {option.description}
                 </Text>
               ) : null}
@@ -124,7 +124,7 @@ function WorkOptions({
                 <Svg width={14} height={14} viewBox="0 0 20 20" fill="none">
                   <Path
                     d="m4.5 10.2 3.2 3.2 7.8-7.8"
-                    stroke="#ffffff"
+                    stroke={COLOR_TOKENS.white}
                     strokeWidth={2}
                     strokeLinecap="round"
                     strokeLinejoin="round"

@@ -92,12 +92,12 @@ export function StayCard({ property }: { property: StayPropertySummary }) {
           <View className="flex-row items-center gap-2">
             <View className="flex-row items-center gap-1">
               <ShieldCheck size={14} color={THEME_COLORS.emerald600} />
-              <Text className="text-xs font-semibold text-emerald-700">Verified host</Text>
+              <Text className="text-xs font-semibold text-success-text">Verified host</Text>
             </View>
             {property.average_rating ? (
-              <View className="flex-row items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 border border-amber-200">
+              <View className="flex-row items-center gap-1 rounded bg-warning-surface px-1.5 py-0.5 border border-warning-line">
                 <Star size={10} color={THEME_COLORS.amber} fill={THEME_COLORS.amber} />
-                <Text className="text-[10px] font-bold text-amber-800">
+                <Text className="text-xs font-bold text-warning-text">
                   {Number(property.average_rating).toFixed(1)}
                   {property.review_count ? ` (${property.review_count})` : ""}
                 </Text>
@@ -124,7 +124,7 @@ export function StayCard({ property }: { property: StayPropertySummary }) {
 
         {/* Title and Host */}
         <View>
-          <Text className="text-base font-extrabold text-navy-900" numberOfLines={1}>
+          <Text className="text-base font-extrabold text-navy-900">
             {property.title}
           </Text>
           {hostName ? (
@@ -136,7 +136,7 @@ export function StayCard({ property }: { property: StayPropertySummary }) {
 
         {/* Description line-clamp */}
         {property.description ? (
-          <Text className="text-xs leading-relaxed text-text-secondary" numberOfLines={2}>
+          <Text className="text-xs leading-relaxed text-text-secondary">
             {property.description}
           </Text>
         ) : null}
@@ -145,7 +145,7 @@ export function StayCard({ property }: { property: StayPropertySummary }) {
         {property.location_text ? (
           <View className="flex-row items-center gap-1">
             <MapPin size={12} color={THEME_COLORS.muted} />
-            <Text className="text-xs text-text-secondary" numberOfLines={1}>
+            <Text className="text-xs text-text-secondary">
               {property.location_text}
             </Text>
             {property.distance_km != null ? (
@@ -160,14 +160,14 @@ export function StayCard({ property }: { property: StayPropertySummary }) {
         <View className="flex-row flex-wrap gap-1.5 pt-1">
           {tenantLabel ? (
             <View className="rounded-md border border-navy-200 bg-navy-50 px-2 py-0.5">
-              <Text className="text-[10px] font-bold text-navy-900">{tenantLabel}</Text>
+              <Text className="text-xs font-bold text-navy-900">{tenantLabel}</Text>
             </View>
           ) : null}
 
           {occupancy ? (
             <View className="flex-row items-center gap-1 rounded-md border border-line bg-surface-sunken px-2 py-0.5">
               <Users size={10} color={THEME_COLORS.muted} />
-              <Text className="text-[10px] font-medium text-text-secondary">{occupancy}</Text>
+              <Text className="text-xs font-medium text-text-secondary">{occupancy}</Text>
             </View>
           ) : null}
 
@@ -179,7 +179,7 @@ export function StayCard({ property }: { property: StayPropertySummary }) {
                 className="flex-row items-center gap-1 rounded-md border border-line bg-surface-sunken px-2 py-0.5"
               >
                 <Icon size={10} color={THEME_COLORS.action} />
-                <Text className="text-[10px] font-medium text-text-secondary">{amenity.label}</Text>
+                <Text className="text-xs font-medium text-text-secondary">{amenity.label}</Text>
               </View>
             );
           })}
@@ -194,7 +194,7 @@ export function StayCard({ property }: { property: StayPropertySummary }) {
                 / {period === "NIGHT" ? "night" : "month"}
               </Text>
             </View>
-            <Text className="mt-0.5 text-[10px] text-text-muted" numberOfLines={1}>
+            <Text className="mt-0.5 text-xs text-text-muted">
               {typeof property.min_stay_nights === "number" && property.min_stay_nights > 1
                 ? `Minimum stay ${stayLengthLabel(property.min_stay_nights, period)} · `
                 : ""}

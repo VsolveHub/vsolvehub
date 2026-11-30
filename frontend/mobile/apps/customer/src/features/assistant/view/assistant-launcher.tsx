@@ -1,4 +1,4 @@
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { X } from "lucide-react-native";
 import { type ReactNode, useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, View } from "react-native";
@@ -176,7 +176,7 @@ function UnreadAlertOverlays({ unreadCount }: { unreadCount: number }) {
           bottom: 0,
           borderRadius: 26,
           borderWidth: 2,
-          borderColor: "#EA580C",
+          borderColor: COLOR_TOKENS.actionStrong,
           opacity: pulse.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0.7, 0, 0] }),
           transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.38] }) }],
         }}
@@ -190,15 +190,15 @@ function UnreadAlertOverlays({ unreadCount }: { unreadCount: number }) {
           minWidth: 18,
           borderRadius: 9,
           borderWidth: 2,
-          borderColor: "#FAF9F7",
-          backgroundColor: "#EA580C",
+          borderColor: COLOR_TOKENS.canvas,
+          backgroundColor: COLOR_TOKENS.actionStrong,
           alignItems: "center",
           justifyContent: "center",
           paddingHorizontal: 4,
           zIndex: 10,
         }}
       >
-        <Text style={{ fontSize: 10, fontWeight: "800", lineHeight: 12, color: "#FFFFFF" }}>
+        <Text style={{ fontSize: 10, fontWeight: "800", lineHeight: 12, color: COLOR_TOKENS.white }}>
           {unreadCount > 9 ? "9+" : unreadCount}
         </Text>
       </View>
@@ -275,7 +275,7 @@ export function AssistantTabOrb({
             width: 52,
             height: 52,
             borderRadius: 26,
-            backgroundColor: "#FAF9F7",
+            backgroundColor: COLOR_TOKENS.canvas,
             alignItems: "center",
             justifyContent: "center",
             borderWidth: 1.5,
@@ -291,11 +291,11 @@ export function AssistantTabOrb({
               borderRadius: 22,
               backgroundColor: "#FFF7ED",
               borderWidth: 2,
-              borderColor: active ? "#EA580C" : "rgba(234, 88, 12, 0.45)",
+              borderColor: active ? COLOR_TOKENS.actionStrong : "rgba(234, 88, 12, 0.45)",
               alignItems: "center",
               justifyContent: "center",
               transform: [{ scale: pressScale }],
-              shadowColor: "#EA580C",
+              shadowColor: COLOR_TOKENS.actionStrong,
               shadowOpacity: active ? 0.3 : 0.18,
               shadowRadius: 8,
               shadowOffset: { width: 0, height: 3 },
@@ -331,7 +331,7 @@ export function AssistantTabOrb({
           fontWeight: "bold",
           textAlign: "center",
           marginTop: 2,
-          color: active ? "#EA580C" : "#00112E",
+          color: active ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.text,
           lineHeight: 14,
         }}
       >
@@ -381,7 +381,7 @@ export function FloatingAssistantOrb({
           backgroundColor: "#FFF7ED",
           alignItems: "center",
           justifyContent: "center",
-          shadowColor: "#EA580C",
+          shadowColor: COLOR_TOKENS.actionStrong,
           shadowOpacity: 0.25,
           shadowRadius: 10,
           shadowOffset: { width: 0, height: 4 },
@@ -430,16 +430,16 @@ export function ReplyPeekBanner({
           borderRadius: 16,
           borderWidth: 1.5,
           borderColor: "rgba(234, 88, 12, 0.35)",
-          backgroundColor: "#FFFFFF",
+          backgroundColor: COLOR_TOKENS.white,
           paddingHorizontal: 14,
           paddingVertical: 10,
-          shadowColor: "#00112E",
+          shadowColor: COLOR_TOKENS.text,
           shadowOpacity: 0.14,
           shadowRadius: 12,
           shadowOffset: { width: 0, height: 4 },
           elevation: 6,
         }}
-        className="w-full max-w-xs flex-row items-start gap-2 rounded-2xl border border-[#EA580C]/35 bg-white shadow-xl"
+        className="w-full max-w-xs flex-row items-start gap-2 rounded-2xl border border-action/35 bg-white shadow-xl"
       >
         <Pressable
           accessibilityRole="button"
@@ -448,12 +448,11 @@ export function ReplyPeekBanner({
           style={{ flex: 1, minWidth: 0 }}
           className="min-w-0 flex-1 active:opacity-80"
         >
-          <Text style={{ fontSize: 12, fontWeight: "bold", color: "#00112E" }}>
+          <Text style={{ fontSize: 12, fontWeight: "bold", color: COLOR_TOKENS.text }}>
             {assistantName(mode)}
           </Text>
           <Text
-            numberOfLines={2}
-            style={{ marginTop: 2, fontSize: 12, color: "#475569" }}
+            style={{ marginTop: 2, fontSize: 12, color: COLOR_TOKENS.textSecondary }}
           >
             {message.text}
           </Text>
@@ -470,9 +469,9 @@ export function ReplyPeekBanner({
             justifyContent: "center",
             borderRadius: 12,
           }}
-          className="h-7 w-7 items-center justify-center rounded-full active:bg-slate-100"
+          className="h-7 w-7 items-center justify-center rounded-full active:bg-surface-sunken"
         >
-          <X size={14} color="#64748B" />
+          <X size={14} color={COLOR_TOKENS.textMuted} />
         </Pressable>
       </View>
     </FloatingBannerSlot>
@@ -507,17 +506,17 @@ export function AssistantNudgePill({
           borderRadius: 9999,
           borderWidth: 1.5,
           borderColor: "rgba(234, 88, 12, 0.35)",
-          backgroundColor: "#FFFFFF",
+          backgroundColor: COLOR_TOKENS.white,
           paddingLeft: 14,
           paddingRight: 10,
           paddingVertical: 7,
-          shadowColor: "#00112E",
+          shadowColor: COLOR_TOKENS.text,
           shadowOpacity: 0.12,
           shadowRadius: 10,
           shadowOffset: { width: 0, height: 3 },
           elevation: 5,
         }}
-        className="flex-row items-center rounded-full border border-[#EA580C]/35 bg-white shadow-lg"
+        className="flex-row items-center rounded-full border border-action/35 bg-white shadow-lg"
       >
         <Pressable
           accessibilityRole="button"
@@ -530,7 +529,7 @@ export function AssistantNudgePill({
             style={{
               fontSize: 12,
               fontWeight: "600",
-              color: "#00112E",
+              color: COLOR_TOKENS.text,
             }}
           >
             Need help booking?
@@ -548,9 +547,9 @@ export function AssistantNudgePill({
             justifyContent: "center",
             borderRadius: 11,
           }}
-          className="h-6 w-6 items-center justify-center rounded-full active:bg-slate-100"
+          className="h-6 w-6 items-center justify-center rounded-full active:bg-surface-sunken"
         >
-          <X size={13} color="#64748B" />
+          <X size={13} color={COLOR_TOKENS.textMuted} />
         </Pressable>
       </View>
     </FloatingBannerSlot>

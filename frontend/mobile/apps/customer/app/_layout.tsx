@@ -33,7 +33,7 @@ import {
   useAuthStore,
   VersionGate,
 } from "@vsolve/mobile-core";
-import { ErrorState } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ConfirmProvider, ErrorState, ToastProvider } from "@vsolve/mobile-ui";
 import { Stack, useRouter, type ErrorBoundaryProps } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
@@ -66,7 +66,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
     reportError(error, "root error boundary");
   }, [error]);
   return (
-    <View style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: "#FAF9F7" }}>
+    <View style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: COLOR_TOKENS.canvas }}>
       <ErrorState
         title="Something went wrong"
         message="The page ran into an unexpected error. Nothing was charged or changed."
@@ -113,12 +113,16 @@ export default function RootLayout() {
 
   return (
     <MobileQueryProvider>
-      <VersionGate>
-        <PushRouting />
-        <ProviderCheckoutHost>
-          <Stack screenOptions={{ headerShown: false }} />
-        </ProviderCheckoutHost>
-      </VersionGate>
+      <ToastProvider>
+        <ConfirmProvider>
+          <VersionGate>
+            <PushRouting />
+            <ProviderCheckoutHost>
+              <Stack screenOptions={{ headerShown: false }} />
+            </ProviderCheckoutHost>
+          </VersionGate>
+        </ConfirmProvider>
+      </ToastProvider>
     </MobileQueryProvider>
   );
 }

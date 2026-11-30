@@ -2,13 +2,13 @@
 import type { Schemas } from "@vsolve/api-client";
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
-import { Button, COLOR_TOKENS, ErrorState, Logo, Skeleton, Text } from "@vsolve/mobile-ui";
+import { AppHeader, Button, COLOR_TOKENS, ErrorState, Logo, Screen, Skeleton, Text } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import * as Clipboard from "expo-clipboard";
-import { Link } from "expo-router";
+import { useRouter } from "expo-router";
 import { Check, CircleCheck, Clock, Copy, Share2, TriangleAlert, Undo2, XCircle } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { useBookingGroup } from "@/features/bookings/queries";
 import { formatBookingDate, formatBookingTime } from "@/features/bookings/view/booking-format";
@@ -214,6 +214,7 @@ export function GroupReceipt({ groupId }: { groupId: string }) {
   const orderId = group?.order_id ?? null;
   const orderQuery = useOrder(orderId);
   const [refreshing, setRefreshing] = useState(false);
+  const router = useRouter();
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -221,42 +222,61 @@ export function GroupReceipt({ groupId }: { groupId: string }) {
     setRefreshing(false);
   };
 
+  const header = (
+    <AppHeader
+      title="Your receipt"
+      backLabel="Back to booking"
+      onBack={() => {
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace(`/bookings/${groupId}` as never);
+        }
+      }}
+    />
+  );
+  /** Every state keeps the header, so there is always a way back. */
+  const framed = (body: ReactNode) => (
+    <Screen header={header} contentClassName="px-4 pt-4">
+      {body}
+    </Screen>
+  );
+
   if (groupQuery.isPending) {
-    return (
-      <View className="gap-4 px-4 py-6">
-        <Skeleton className="h-8 w-48" />
+    return framed(
+      <View className="gap-4">
         <Skeleton className="h-72 w-full rounded-card" />
         <Skeleton className="h-48 w-full rounded-card" />
-      </View>
+      </View>,
     );
   }
 
   if (group == null) {
-    return (
+    return framed(
       <ErrorState
         severity="warning"
         title="We could not open this booking"
         message={
           groupQuery.isError ? describeError(groupQuery.error, "read").message : "This booking could not be found."
         }
-      />
+      />,
     );
   }
 
   if (orderId === null) {
-    return (
+    return framed(
       <ErrorState
         severity="info"
         title="There is no receipt yet"
         message="A receipt appears once your payment is confirmed. You have not been charged."
-      />
+      />,
     );
   }
 
-  if (orderQuery.isPending) return <Skeleton className="mx-4 mt-6 h-72 rounded-card" />;
+  if (orderQuery.isPending) return framed(<Skeleton className="h-72 w-full rounded-card" />);
 
   if (orderQuery.data == null) {
-    return (
+    return framed(
       <ErrorState
         severity="warning"
         title="We could not show your receipt"
@@ -265,7 +285,7 @@ export function GroupReceipt({ groupId }: { groupId: string }) {
         }
         actionLabel="Try again"
         onAction={() => void orderQuery.refetch()}
-      />
+      />,
     );
   }
 
@@ -276,23 +296,7 @@ export function GroupReceipt({ groupId }: { groupId: string }) {
   const manyVisits = visits.length > 1;
 
   return (
-    <ScrollView
-      className="flex-1"
-      contentContainerClassName="gap-4 px-4 py-6"
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
-      }
-    >
-      <View className="gap-1">
-        <Link href={`/bookings/${group.id}`} asChild>
-          <Pressable className="min-h-11 justify-center" accessibilityRole="link">
-            <Text className="text-sm font-semibold text-text-link">← Back to booking</Text>
-          </Pressable>
-        </Link>
-        <Text className="text-xl font-bold text-text" accessibilityRole="header">
-          Your receipt
-        </Text>
-      </View>
+    <Screen scroll refreshing={refreshing} onRefresh={onRefresh} header={header} contentClassName="gap-4 px-4 pb-6 pt-2">
 
       {hasTestDocument(order) ? (
         <View className="flex-row gap-2 rounded-card border border-warning-line bg-warning-surface p-3">
@@ -386,6 +390,6 @@ export function GroupReceipt({ groupId }: { groupId: string }) {
           ? "This is a computer-generated tax invoice. The PDF is the formal copy."
           : "This is a receipt for your payment to V Solve Hub. It is not a tax invoice."}
       </Text>
-    </ScrollView>
+    </Screen>
   );
 }

@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
-import { Badge, formatMoney, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, formatMoney, Text } from "@vsolve/mobile-ui";
 import { Coins, Wallet } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Switch, View } from "react-native";
@@ -109,7 +109,7 @@ export function CheckoutLoyaltyOptions({ loyalty }: CheckoutLoyaltyOptionsProps)
   return (
     <View className="mt-4 rounded-xl border border-line bg-surface-sunken p-4">
       <View className="flex-row items-center justify-between border-b border-line pb-2">
-        <Text className="text-[11px] font-bold uppercase tracking-wider text-navy-900">
+        <Text className="text-xs font-bold uppercase tracking-wider text-navy-900">
           Wallet and coins
         </Text>
         <Badge tone="neutral">Optional</Badge>
@@ -125,8 +125,8 @@ export function CheckoutLoyaltyOptions({ loyalty }: CheckoutLoyaltyOptionsProps)
             className="flex-row items-center justify-between gap-3 active:opacity-80"
           >
             <View className="flex-1 flex-row items-center gap-2">
-              <View className="h-7 w-7 items-center justify-center rounded-lg bg-orange-100/70">
-                <Wallet size={14} color="#EA580C" />
+              <View className="h-7 w-7 items-center justify-center rounded-lg bg-signal-100/70">
+                <Wallet size={14} color={COLOR_TOKENS.actionStrong} />
               </View>
               <View className="flex-1">
                 <Text className="text-sm font-semibold text-navy-900">Use wallet</Text>
@@ -138,7 +138,7 @@ export function CheckoutLoyaltyOptions({ loyalty }: CheckoutLoyaltyOptionsProps)
             <Switch
               value={useWallet}
               onValueChange={setUseWallet}
-              trackColor={{ true: "#EA580C", false: "#E2E8F0" }}
+              trackColor={{ true: COLOR_TOKENS.actionStrong, false: COLOR_TOKENS.line }}
               accessibilityRole="switch"
               accessibilityLabel="Use wallet"
             />
@@ -154,8 +154,8 @@ export function CheckoutLoyaltyOptions({ loyalty }: CheckoutLoyaltyOptionsProps)
             className="flex-row items-center justify-between gap-3 active:opacity-80"
           >
             <View className="flex-1 flex-row items-center gap-2">
-              <View className="h-7 w-7 items-center justify-center rounded-lg bg-amber-100/70">
-                <Coins size={14} color="#D97706" />
+              <View className="h-7 w-7 items-center justify-center rounded-lg bg-warning-surface/70">
+                <Coins size={14} color={COLOR_TOKENS.action} />
               </View>
               <View className="flex-1">
                 <Text className="text-sm font-semibold text-navy-900">Use V Coins</Text>
@@ -168,7 +168,7 @@ export function CheckoutLoyaltyOptions({ loyalty }: CheckoutLoyaltyOptionsProps)
             <Switch
               value={useCoins}
               onValueChange={setUseCoins}
-              trackColor={{ true: "#EA580C", false: "#E2E8F0" }}
+              trackColor={{ true: COLOR_TOKENS.actionStrong, false: COLOR_TOKENS.line }}
               accessibilityRole="switch"
               accessibilityLabel="Use V Coins"
             />

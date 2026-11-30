@@ -27,7 +27,7 @@ function ServiceItemRow({ item }: { item: Cart["items"][number] }) {
 
   return (
     <View className="flex-row items-center gap-3">
-      <View className="size-12 items-center justify-center overflow-hidden rounded-xl bg-[#F4F1EC]">
+      <View className="size-12 items-center justify-center overflow-hidden rounded-xl bg-warm-100">
         {imageUrl !== "" ? (
           <Image
             source={{ uri: imageUrl }}
@@ -45,11 +45,11 @@ function ServiceItemRow({ item }: { item: Cart["items"][number] }) {
         )}
       </View>
       <View className="min-w-0 flex-1">
-        <Text className="text-sm font-semibold text-text" numberOfLines={2}>
+        <Text className="text-sm font-semibold text-text">
           {item.service_name}
         </Text>
         {item.variant_name ? (
-          <Text className="mt-0.5 text-xs text-text-secondary" numberOfLines={1}>
+          <Text className="mt-0.5 text-xs text-text-secondary">
             {item.variant_name}
           </Text>
         ) : null}

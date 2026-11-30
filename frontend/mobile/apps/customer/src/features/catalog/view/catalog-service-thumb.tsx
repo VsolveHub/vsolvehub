@@ -1,11 +1,14 @@
-import type { ReactNode } from "react";
-import { View } from "react-native";
+import { COLOR_TOKENS, ListCardMedia } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 
 import { useCatalogServiceIndex } from "@/features/catalog/client-queries";
 import { isServiceCoverUrl, type CatalogServiceHint } from "@/features/catalog/service-cover";
 import { ServiceIcon } from "@/features/catalog/icon-catalogue/service-icon-view";
 
+/**
+ * The service's cover photo, or its icon when it has none, in the kit's ListCardMedia box (which
+ * shrinks on narrow phones and with large text).
+ */
 export function CatalogServiceThumb({
   hint,
   className = "",
@@ -18,41 +21,17 @@ export function CatalogServiceThumb({
   const imageUrl = service?.cover?.url ?? "";
   const iconKey = service?.icon_key ?? "service";
 
-  if (imageUrl !== "") {
-    const contain = isServiceCoverUrl(imageUrl);
-    return (
-      <View
-        className={`h-[4.75rem] w-[7rem] shrink-0 overflow-hidden rounded-2xl border border-line bg-[#F4F1EC] ${className}`}
-      >
+  return (
+    <ListCardMedia className={className}>
+      {imageUrl !== "" ? (
         <Image
           source={{ uri: imageUrl }}
           style={{ width: "100%", height: "100%" }}
-          contentFit={contain ? "contain" : "cover"}
+          contentFit={isServiceCoverUrl(imageUrl) ? "contain" : "cover"}
         />
-      </View>
-    );
-  }
-
-  return (
-    <View
-      className={`h-[4.75rem] w-[7rem] shrink-0 items-center justify-center rounded-2xl border border-line bg-[#F4F1EC] ${className}`}
-    >
-      <ServiceIcon iconKey={iconKey} size={28} color="#0B1B3D" strokeWidth={1.8} />
-    </View>
-  );
-}
-
-export function CatalogServiceThumbRow({
-  hint,
-  children,
-}: {
-  hint: CatalogServiceHint;
-  children: ReactNode;
-}) {
-  return (
-    <View className="flex-row items-center gap-3.5">
-      <CatalogServiceThumb hint={hint} />
-      <View className="min-w-0 flex-1 justify-center">{children}</View>
-    </View>
+      ) : (
+        <ServiceIcon iconKey={iconKey} size={28} color={COLOR_TOKENS.text} strokeWidth={1.8} />
+      )}
+    </ListCardMedia>
   );
 }

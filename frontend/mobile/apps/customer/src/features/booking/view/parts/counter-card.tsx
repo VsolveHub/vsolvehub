@@ -42,7 +42,7 @@ export function CounterCard({
           accessibilityState={{ disabled: fewerDisabled }}
           disabled={fewerDisabled}
           onPress={() => onChange(Math.max(min, value - 1))}
-          className={`h-10 w-10 shrink-0 items-center justify-center rounded-full border ${
+          className={`min-h-10 w-10 shrink-0 items-center justify-center rounded-full border ${
             fewerDisabled ? "border-line" : "border-warm-300 active:bg-surface-hover"
           }`}
         >
@@ -67,7 +67,7 @@ export function CounterCard({
           accessibilityState={{ disabled: moreDisabled }}
           disabled={moreDisabled}
           onPress={() => onChange(max === undefined ? value + 1 : Math.min(max, value + 1))}
-          className={`h-10 w-10 shrink-0 items-center justify-center rounded-full border ${
+          className={`min-h-10 w-10 shrink-0 items-center justify-center rounded-full border ${
             moreDisabled ? "border-line" : "border-navy-900 active:bg-navy-50"
           }`}
         >

@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/engagement/view/agreed-work-panel.tsx
 import { readVendorIdentity } from "@vsolve/query/native";
-import { Badge, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
 import { Link } from "expo-router";
 import { Linking, Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
@@ -156,7 +156,7 @@ function QuotedProfessionalPanel({ engagement, nouns, quotesHref }: AgreedWorkPa
                   <Text className="mt-0.5 text-sm font-bold text-text">Scope and milestone terms</Text>
                 </View>
                 <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-                  <Path d="m9 18 6-6-6-6" stroke="#756c5e" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                  <Path d="m9 18 6-6-6-6" stroke={COLOR_TOKENS.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>
               </Pressable>
             </Link>
@@ -228,7 +228,7 @@ function PanelIcon({ kind }: { kind: "team" | "contact" | "quote" | "pin" }) {
       className="size-9 shrink-0 items-center justify-center rounded-full bg-surface-sunken"
     >
       <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-        <Path d={path} stroke="#d65e00" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+        <Path d={path} stroke={COLOR_TOKENS.actionActive} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
     </View>
   );

@@ -26,7 +26,7 @@ export function OptionalRow({ title, description, onAdd, disabled = false }: Opt
     >
       <View className="min-w-0 flex-1">
         <Text className="text-sm font-semibold text-text">{title}</Text>
-        <Text className="mt-0.5 text-[12.5px] leading-5 text-text-muted">{description}</Text>
+        <Text className="mt-0.5 text-xs leading-5 text-text-muted">{description}</Text>
       </View>
       <View className="h-8 w-8 shrink-0 items-center justify-center rounded-full border border-warm-400">
         <Text className="text-lg leading-none text-text-secondary">+</Text>
@@ -51,7 +51,7 @@ export function AnsweredOptionalRow({
       <View className="flex-row items-center gap-3">
         <View className="min-w-0 flex-1">
           <Text className="text-xs font-semibold text-text-muted">{title}</Text>
-          <Text numberOfLines={1} className="mt-0.5 text-[15px] font-semibold text-text">
+          <Text className="mt-0.5 text-sm font-semibold text-text">
             {value}
           </Text>
         </View>
@@ -59,9 +59,9 @@ export function AnsweredOptionalRow({
           accessibilityRole="button"
           accessibilityLabel={`Remove ${title.toLowerCase()}`}
           onPress={onRemove}
-          className="h-11 shrink-0 flex-row items-center rounded-control px-2 active:bg-surface-hover"
+          className="min-h-11 shrink-0 flex-row items-center rounded-control px-2 active:bg-surface-hover"
         >
-          <Text className="text-[13px] font-semibold text-text-link">Remove</Text>
+          <Text className="text-sm font-semibold text-text-link">Remove</Text>
         </Pressable>
       </View>
       {children}

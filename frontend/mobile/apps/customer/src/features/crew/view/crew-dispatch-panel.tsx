@@ -340,7 +340,7 @@ function CascadeHolding({
       </View>
 
       {cascade !== null && cascade.hasOffersOut ? (
-        <Text className="text-[15px] leading-6 text-text">
+        <Text className="text-sm leading-6 text-text">
           {`${cascade.offersOut} ${cascade.offersOut === 1 ? "supervisor" : "supervisors"} nearby ${
             cascade.offersOut === 1 ? "has" : "have"
           } this. First to accept gets it.`}

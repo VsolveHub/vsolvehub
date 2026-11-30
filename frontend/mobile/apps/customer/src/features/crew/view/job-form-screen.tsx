@@ -144,7 +144,7 @@ export function JobFormScreen({
             className="min-h-14 flex-row items-center justify-between gap-3 rounded-[14px] border border-selected-line bg-selected-surface px-3.5 py-3 active:scale-[0.99]"
           >
             <View className="min-w-0 flex-1">
-              <Text className="text-[11px] font-bold uppercase tracking-[1.1px] text-text-muted">
+              <Text className="text-xs font-bold uppercase tracking-[1.1px] text-text-muted">
                 {selectedWorkEyebrow}
               </Text>
               <Text className="mt-0.5 text-sm font-bold leading-5 text-text">

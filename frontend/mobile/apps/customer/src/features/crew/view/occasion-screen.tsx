@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/crew/view/occasion-screen.tsx (its phone layout)
-import { Button, Field, Input, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, Field, Input, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
@@ -117,7 +117,7 @@ export function OccasionTypeCards({
                     color={checked ? SIGNAL_300 : NAVY_800}
                   />
                 </View>
-                <Text className="mt-2.5 text-center text-[13.5px] font-bold leading-tight text-text">
+                <Text className="mt-2.5 text-center text-sm font-bold leading-tight text-text">
                   {option.label}
                 </Text>
               </Pressable>
@@ -184,6 +184,7 @@ function ExactGuestCount({ value, onChange }: { value: unknown; onChange: (value
   return (
     <View className="mt-3 flex-row flex-wrap items-center gap-2">
       <TextInput
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
         autoFocus
         keyboardType="number-pad"
         returnKeyType="done"
@@ -201,7 +202,7 @@ function ExactGuestCount({ value, onChange }: { value: unknown; onChange: (value
           onChange(String(Math.min(parsed, MAX_GUESTS)));
         }}
         placeholder="e.g. 180"
-        placeholderTextColor="#756c5e"
+        placeholderTextColor={COLOR_TOKENS.textMuted}
         className="h-11 w-24 rounded-control border border-navy-900 bg-surface px-3 text-center text-base text-text"
         style={{ fontFamily: "PlusJakartaSans_700Bold", fontVariant: ["tabular-nums"] }}
       />
@@ -248,7 +249,7 @@ function RadioCards({
               <View className="min-w-0 flex-1">
                 <Text className="text-sm font-semibold text-text">{option.label}</Text>
                 {option.description ? (
-                  <Text className="text-[13px] leading-5 text-text-secondary">
+                  <Text className="text-sm leading-5 text-text-secondary">
                     {option.description}
                   </Text>
                 ) : null}

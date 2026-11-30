@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/session/view/site-header.tsx (BottomNav)
 import { useAuthStore } from "@vsolve/mobile-core";
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { usePathname, useRouter } from "expo-router";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -69,7 +69,7 @@ export function CustomerBottomNav({
 
   return (
     <View
-      className="w-full border-t border-[#E7E2DA]/80 bg-[#FAF9F7]"
+      className="w-full border-t border-warm-200/80 bg-warm-50"
       style={{
         paddingTop: 8,
         paddingBottom: Math.max(8, insets.bottom),
@@ -85,7 +85,7 @@ export function CustomerBottomNav({
       <View className="flex-row w-full items-center justify-around">
         {targets.map((target) => {
           const active = target.href ? isCustomerTabActive(target.href, pathname) : false;
-          const iconColor = active ? "#ffffff" : "#453F37";
+          const iconColor = active ? COLOR_TOKENS.white : COLOR_TOKENS.textSecondary;
 
           return (
             <Pressable
@@ -103,7 +103,7 @@ export function CustomerBottomNav({
                   width: 36,
                   height: 36,
                   borderRadius: 18,
-                  backgroundColor: active ? "#f87000" : "transparent",
+                  backgroundColor: active ? COLOR_TOKENS.action : "transparent",
                   ...(active
                     ? {
                         shadowColor: "#000",
@@ -125,9 +125,8 @@ export function CustomerBottomNav({
                     ? Platform.select({ ios: "PlusJakartaSans-Bold", default: "PlusJakartaSans_700Bold" })
                     : Platform.select({ ios: "PlusJakartaSans-SemiBold", default: "PlusJakartaSans_600SemiBold" }),
                   fontWeight: active ? "700" : "600",
-                  color: active ? "#f87000" : "#453F37",
+                  color: active ? COLOR_TOKENS.action : COLOR_TOKENS.textSecondary,
                 }}
-                numberOfLines={1}
               >
                 {target.shortLabel}
               </Text>

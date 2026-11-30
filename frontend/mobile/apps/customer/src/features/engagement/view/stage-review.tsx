@@ -8,7 +8,7 @@ import {
   type EngagementCommercialMode,
   type StageDisputeReason,
 } from "@vsolve/query/native";
-import {
+import { COLOR_TOKENS,
   Badge,
   Button,
   ConfirmAction,
@@ -19,8 +19,7 @@ import {
   Skeleton,
   Text,
   Textarea,
-  buttonStyles,
-} from "@vsolve/mobile-ui";
+  buttonStyles } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
@@ -124,7 +123,7 @@ export function StageReview({ engagementId, stageId }: { engagementId: string; s
           onPress={handleBack}
           className="size-9 items-center justify-center rounded-full border border-line bg-surface shadow-2xs active:bg-surface-hover"
         >
-          <ChevronLeft size={18} color="#00112e" />
+          <ChevronLeft size={18} color={COLOR_TOKENS.text} />
         </Pressable>
         <ErrorState
           title={presentation.title}
@@ -152,7 +151,7 @@ export function StageReview({ engagementId, stageId }: { engagementId: string; s
         className="flex-1 bg-canvas"
         contentContainerClassName="px-4 pb-16 pt-6"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#f87000"]} tintColor="#f87000" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
         }
       >
         <View className="mb-4 flex-row items-center gap-2.5">
@@ -162,7 +161,7 @@ export function StageReview({ engagementId, stageId }: { engagementId: string; s
             onPress={handleBack}
             className="size-9 items-center justify-center rounded-full border border-line bg-surface shadow-2xs active:bg-surface-hover"
           >
-            <ChevronLeft size={18} color="#00112e" />
+            <ChevronLeft size={18} color={COLOR_TOKENS.text} />
           </Pressable>
           <View className="flex-1">
             <View className="flex-row flex-wrap items-start justify-between gap-2">
@@ -208,7 +207,7 @@ export function StageReview({ engagementId, stageId }: { engagementId: string; s
       className="flex-1 bg-canvas"
       contentContainerClassName="px-4 pb-16 pt-6"
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#f87000"]} tintColor="#f87000" />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
       }
     >
       <View className="mb-4 flex-row items-center gap-2.5">
@@ -218,7 +217,7 @@ export function StageReview({ engagementId, stageId }: { engagementId: string; s
           onPress={handleBack}
           className="size-9 items-center justify-center rounded-full border border-line bg-surface shadow-2xs active:bg-surface-hover"
         >
-          <ChevronLeft size={18} color="#00112e" />
+          <ChevronLeft size={18} color={COLOR_TOKENS.text} />
         </Pressable>
         <View className="flex-1">
           <View className="flex-row flex-wrap items-start justify-between gap-2">

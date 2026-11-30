@@ -90,7 +90,7 @@ export function VisitPlanChooser({
                   <View className="shrink-0 items-end gap-1">
                     {checked ? (
                       <View className="rounded-full bg-action px-2 py-0.5">
-                        <Text className="text-[11px] font-extrabold text-action-text">Selected</Text>
+                        <Text className="text-xs font-extrabold text-action-text">Selected</Text>
                       </View>
                     ) : null}
                     <Text

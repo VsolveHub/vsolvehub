@@ -34,12 +34,11 @@ export function Segmented({ label, options, value, onChange, disabled = false }:
             accessibilityState={{ checked, disabled }}
             disabled={disabled}
             onPress={() => onChange(option.value)}
-            className={`h-10 flex-1 items-center justify-center rounded-[9px] px-1 ${
+            className={`min-h-10 flex-1 items-center justify-center rounded-[9px] px-1 ${
               checked ? "bg-surface shadow-sm" : "bg-transparent"
             } ${disabled ? "opacity-60" : ""}`}
           >
             <Text
-              numberOfLines={1}
               className={`text-center text-[13px] ${
                 checked ? "font-bold text-text" : "font-semibold text-warm-600"
               }`}

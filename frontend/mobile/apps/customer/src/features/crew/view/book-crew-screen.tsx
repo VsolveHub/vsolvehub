@@ -8,10 +8,10 @@ import {
   isRateCardUnavailable,
   isRequirementDuplicate,
 } from "@vsolve/query/native";
-import { EmptyState, ErrorState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { EmptyState, ErrorState, Skeleton, Text, buttonStyles, useToast, useConfirm } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { preferredAddressId, useAddresses } from "@/features/addresses/queries";
 import { useServiceDetail } from "@/features/catalog/client-queries";
@@ -188,6 +188,8 @@ export function BookCrewScreen({ serviceSlug }: { serviceSlug: string }) {
 }
 
 function BookCrewFlow({ service, variant }: { service: RequirementService; variant: RequirementVariant }) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const router = useRouter();
   const questionSet = useMemo(() => toQuestionSet(variant), [variant]);
   const questions = questionSet.questions;
@@ -457,12 +459,9 @@ function BookCrewFlow({ service, variant }: { service: RequirementService; varia
   async function handleBook() {
     const targetId = await saveCrewDraft();
     if (targetId === null) {
-      Alert.alert(
-        "Notice",
-        effectiveAddressId === null
+      toast.notify(effectiveAddressId === null
           ? "Please select a service address in Step 2 to continue."
-          : "Please check your crew and date selections before booking.",
-      );
+          : "Please check your crew and date selections before booking.", "info");
       return;
     }
     book.mutate(
@@ -478,33 +477,30 @@ function BookCrewFlow({ service, variant }: { service: RequirementService; varia
             err?.code === "m2_requirement_duplicate" ||
             err?.status === 409
           ) {
-            Alert.alert(
-              "Existing Booking Found",
-              "You already have an active request for this service and location. Would you like to proceed anyway?",
-              [
-                { text: "Cancel", style: "cancel" },
+            void confirm({
+              title: "You already have this request",
+              message:
+                "You already have an active request for this service and location. Would you like to proceed anyway?",
+              confirmLabel: "Book anyway",
+              cancelLabel: "Cancel",
+            }).then((bookAnyway) => {
+              if (!bookAnyway) return;
+              book.mutate(
+                { requirementId: targetId, allowDuplicate: true },
                 {
-                  text: "Book Anyway",
-                  onPress: () => {
-                    book.mutate(
-                      { requirementId: targetId, allowDuplicate: true },
-                      {
-                        onSuccess: () => {
-                          clearCrewBookingIntent(crewIntentStorage(), service.slug);
-                          router.push(requestHref(targetId) as never);
-                        },
-                        onError: (retryErr: any) => {
-                          Alert.alert("Booking Notice", describeError(retryErr, "mutation").message);
-                        },
-                      },
-                    );
+                  onSuccess: () => {
+                    clearCrewBookingIntent(crewIntentStorage(), service.slug);
+                    router.push(requestHref(targetId) as never);
+                  },
+                  onError: (retryErr: any) => {
+                    toast.notify(describeError(retryErr, "mutation").message, "danger");
                   },
                 },
-              ],
-            );
+              );
+            });
             return;
           }
-          Alert.alert("Booking Notice", describeError(err, "mutation").message);
+          toast.notify(describeError(err, "mutation").message, "info");
         },
       },
     );

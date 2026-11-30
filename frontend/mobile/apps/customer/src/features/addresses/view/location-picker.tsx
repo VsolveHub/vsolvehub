@@ -1,7 +1,7 @@
 // Ported from frontend/packages/ui/src/location-picker/location-picker.tsx
 // and frontend/apps/customer/features/addresses/view/location-picker.tsx
 import { getCurrentPosition, usePlaceSearch, type PlaceSuggestion } from "@vsolve/mobile-core";
-import { Button, Input, Spinner, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, Input, Spinner, Text } from "@vsolve/mobile-ui";
 import Constants from "expo-constants";
 import { LocateFixed, Search } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -248,7 +248,7 @@ export function LocationPicker({
         onPress={() => void locate()}
         loading={isLocating}
         loadingLabel="Finding your location"
-        icon={<LocateFixed size={16} color="#00112e" />}
+        icon={<LocateFixed size={16} color={COLOR_TOKENS.text} />}
       >
         Use my current location
       </Button>
@@ -331,7 +331,7 @@ function PlaceSearch({ onPick }: { onPick: (point: LatLng) => void }) {
     <View className="relative" style={{ zIndex: 20, elevation: 20 }}>
       <View className="relative justify-center">
         <View pointerEvents="none" className="absolute left-3 z-10">
-          <Search size={16} color="#756c5e" />
+          <Search size={16} color={COLOR_TOKENS.textMuted} />
         </View>
         <Input
           accessibilityLabel="Search for the area, street or building"

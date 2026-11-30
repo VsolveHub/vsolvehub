@@ -2,7 +2,7 @@
 // and features/catalog/components/catalog-category-rows.tsx, search-results.tsx, service-row.tsx.
 // 100% faithful desktop layout matching the web customer portal when on desktop,
 // while leaving the mobile version 100% unchanged.
-import { Button, EmptyState, Skeleton, Text, formatMoney } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, EmptyState, Skeleton, Text, formatMoney, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ElementRef, useEffect, useRef, useState } from "react";
@@ -72,16 +72,16 @@ export function CatalogScreen() {
     <ScrollView
 
       ref={scrollViewRef}
-      className="flex-1 bg-[#FAF9F7]"
+      className="flex-1 bg-warm-50"
       contentContainerClassName={isDesktop ? "pb-0 pt-0" : "px-4 pb-6 pt-4"}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
       }
     >
       <View className={isDesktop ? "mx-auto w-full max-w-5xl px-6 py-6 min-h-[calc(100vh-180px)]" : "w-full"}>
         {/* Header Bar */}
         <View className="flex-row items-center gap-2">
-          <Text className={isDesktop ? "flex-1 text-[22px] font-extrabold tracking-tight text-navy-900" : "flex-1 text-[19px] font-extrabold tracking-tight text-text"}>
+          <Text className={isDesktop ? "flex-1 text-2xl font-extrabold tracking-tight text-navy-900" : "flex-1 text-xl font-extrabold tracking-tight text-text"}>
             All services
           </Text>
           <Pressable
@@ -103,12 +103,12 @@ export function CatalogScreen() {
             className="h-11 w-11 items-center justify-center rounded-control hover:bg-surface-hover"
           >
             {open ? (
-              <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke="#6B6560" strokeWidth={2}>
+              <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke={COLOR_TOKENS.textMuted} strokeWidth={2}>
                 <Path d="M18 6 6 18" strokeLinecap="round" />
                 <Path d="m6 6 12 12" strokeLinecap="round" />
               </Svg>
             ) : (
-              <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke="#6B6560" strokeWidth={2}>
+              <Svg viewBox="0 0 24 24" width={24} height={24} fill="none" stroke={COLOR_TOKENS.textMuted} strokeWidth={2}>
                 <Circle cx={11} cy={11} r={8} />
                 <Path d="m21 21-4.3-4.3" strokeLinecap="round" />
               </Svg>
@@ -118,15 +118,16 @@ export function CatalogScreen() {
 
         {open ? (
           <View className="mt-3 h-11 flex-row items-center rounded-full border border-line/80 bg-surface-sunken px-4">
-            <Svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="#756c5e" strokeWidth={2}>
+            <Svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke={COLOR_TOKENS.textMuted} strokeWidth={2}>
               <Circle cx={11} cy={11} r={7} />
               <Path d="m20 20-3.5-3.5" strokeLinecap="round" />
             </Svg>
             <TextInput
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
               value={query}
               onChangeText={setQuery}
               placeholder="Search services..."
-              placeholderTextColor="#756c5e"
+              placeholderTextColor={COLOR_TOKENS.textMuted}
               autoFocus
               ref={inputRef}
               style={{ outline: "none" } as never}
@@ -195,8 +196,8 @@ function CategoryRows({ categories, isDesktop }: { categories: Category[]; isDes
                 onPress={() => router.push(`/catalog/${category.slug}` as never)}
                 className="min-h-11 flex-row items-center gap-1 px-1 group"
               >
-                <Text className="text-sm font-bold text-[#EA580C] group-hover:underline">See all</Text>
-                <Svg viewBox="0 0 20 20" width={16} height={16} fill="none" stroke="#EA580C" strokeWidth={1.9}>
+                <Text className="text-sm font-bold text-action-strong group-hover:underline">See all</Text>
+                <Svg viewBox="0 0 20 20" width={16} height={16} fill="none" stroke={COLOR_TOKENS.actionStrong} strokeWidth={1.9}>
                   <Path d="m7.5 4.5 5.5 5.5-5.5 5.5" strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>
               </Pressable>
@@ -226,11 +227,10 @@ function CategoryRows({ categories, isDesktop }: { categories: Category[]; isDes
                   isDesktop={isDesktop}
                 />
                 <Text
-                  numberOfLines={2}
                   className={
                     isDesktop
-                      ? "w-full text-center text-[13px] font-bold leading-tight text-navy-900"
-                      : "w-full text-center text-[12px] font-semibold leading-tight text-text"
+                      ? "w-full text-center text-sm font-bold leading-tight text-navy-900"
+                      : "w-full text-center text-xs font-semibold leading-tight text-text"
                   }
                 >
                   {subcategory.name}
@@ -261,8 +261,8 @@ function TilePhoto({
     <View
       className={
         isDesktop
-          ? "aspect-square w-full items-center justify-center overflow-hidden rounded-2xl bg-[#F4F1EC] border border-[#e7e2da]/70 shadow-xs hover:border-[#EA580C] hover:bg-[#FFF8F3]"
-          : "aspect-square w-full items-center justify-center overflow-hidden rounded-card bg-[#F4F1EC]"
+          ? "aspect-square w-full items-center justify-center overflow-hidden rounded-2xl bg-warm-100 border border-warm-200/70 shadow-xs hover:border-action hover:bg-action-surface"
+          : "aspect-square w-full items-center justify-center overflow-hidden rounded-card bg-warm-100"
       }
     >
       {resolved && !loadError ? (
@@ -273,7 +273,7 @@ function TilePhoto({
           onError={() => setLoadError(true)}
         />
       ) : (
-        <ServiceIcon iconKey={iconKey} size={isDesktop ? 32 : 26} color="#00112e" strokeWidth={1.8} />
+        <ServiceIcon iconKey={iconKey} size={isDesktop ? 32 : 26} color={COLOR_TOKENS.text} strokeWidth={1.8} />
       )}
     </View>
   );
@@ -305,7 +305,7 @@ function SearchHits({ categories, query }: { categories: Category[]; query: stri
       {matches.services.length > 0 ? (
         <View>
           <View className="flex-row flex-wrap items-baseline justify-between gap-1 border-b border-line pb-3">
-            <Text className="text-[1.35rem] font-extrabold tracking-tight text-navy-900">Services</Text>
+            <Text className="text-2xl font-extrabold tracking-tight text-navy-900">Services</Text>
             <Text className="text-sm font-medium text-text-secondary">
               {matches.services.length} {matches.services.length === 1 ? "match" : "matches"} for “{query}”
             </Text>
@@ -319,7 +319,7 @@ function SearchHits({ categories, query }: { categories: Category[]; query: stri
       ) : null}
       {matches.categories.length > 0 ? (
         <View>
-          <Text className="border-b border-line pb-3 text-[1.35rem] font-extrabold tracking-tight text-navy-900">
+          <Text className="border-b border-line pb-3 text-2xl font-extrabold tracking-tight text-navy-900">
             {matches.services.length > 0 ? "Or open the whole trade" : "Trades that match"}
           </Text>
           <View className="mt-4 flex-row flex-wrap gap-2">
@@ -350,18 +350,18 @@ function ServiceResult({ service, category }: { service: ServiceCard; category: 
       className="flex-row items-stretch gap-4 rounded-card border border-line bg-surface px-4 py-4"
     >
       <View className="min-w-0 flex-1">
-        <Text className="text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-text-muted">{category.name}</Text>
-        <Text className="mt-1 text-[1.0625rem] font-bold leading-snug text-navy-900">{service.name}</Text>
+        <Text className="text-xs font-bold uppercase tracking-[0.12em] text-text-muted">{category.name}</Text>
+        <Text className="mt-1 text-lg font-bold leading-snug text-navy-900">{service.name}</Text>
         {service.short_description ? (
-          <Text numberOfLines={2} className="mt-1.5 text-sm leading-relaxed text-text-secondary">
+          <Text className="mt-1.5 text-sm leading-relaxed text-text-secondary">
             {service.short_description}
           </Text>
         ) : null}
       </View>
       <View className="items-end justify-center">
-        {mode ? <Text className="text-[0.625rem] font-bold uppercase tracking-[0.1em] text-text-muted">{mode}</Text> : null}
+        {mode ? <Text className="text-xs font-bold uppercase tracking-[0.1em] text-text-muted">{mode}</Text> : null}
         {service.starting_price !== null ? (
-          <Text className="mt-1 text-[1.0625rem] font-extrabold leading-none text-navy-900">
+          <Text className="mt-1 text-lg font-extrabold leading-none text-navy-900">
             {formatMoney(service.starting_price.amount_paise)}
           </Text>
         ) : null}

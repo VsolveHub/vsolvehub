@@ -1,4 +1,4 @@
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useRouter } from "expo-router";
@@ -128,8 +128,8 @@ function getJobCategoryVisuals(listing: Listing) {
   }
 
   return {
-    bg: "bg-slate-100",
-    icon: <Briefcase size={26} color="#475569" strokeWidth={1.8} />,
+    bg: "bg-surface-sunken",
+    icon: <Briefcase size={26} color={COLOR_TOKENS.textSecondary} strokeWidth={1.8} />,
     tag: listing.job_category || listing.service_name || "General",
   };
 }
@@ -175,12 +175,12 @@ export function JobCard({ listing }: { listing: Listing }) {
   };
 
   return (
-    <View className="rounded-3xl border border-slate-100 bg-white p-4 shadow-xs gap-3">
+    <View className="rounded-3xl border border-warm-100 bg-white p-4 shadow-xs gap-3">
       {/* Top Section: Icon Tile + Details + Actions */}
       <View className="flex-row items-start justify-between gap-3">
         {/* Left Category / Job Image Tile */}
         <View
-          className={`size-[56px] items-center justify-center rounded-2xl ${visuals.bg} shrink-0 overflow-hidden border border-slate-100`}
+          className={`size-[56px] items-center justify-center rounded-2xl ${visuals.bg} shrink-0 overflow-hidden border border-warm-100`}
         >
           {listing.media?.[0]?.url ? (
             <Image
@@ -199,25 +199,24 @@ export function JobCard({ listing }: { listing: Listing }) {
           className="flex-1 min-w-0 pr-1 active:opacity-85"
         >
           <Text
-            className="text-[14px] font-bold text-slate-900 leading-snug"
-            numberOfLines={2}
+            className="text-sm font-bold text-text leading-snug"
           >
             {listing.title}
           </Text>
           <View className="flex-row items-center gap-1.5 mt-1 flex-wrap">
-            <Text className="text-xs font-semibold text-slate-800 shrink" numberOfLines={1}>
+            <Text className="text-xs font-semibold text-text shrink">
               {company}
             </Text>
-            <VerifiedBadge employer={employer} textClassName="text-[11px] font-semibold text-emerald-700" />
+            <VerifiedBadge employer={employer} textClassName="text-xs font-semibold text-success-text" />
           </View>
           {employerDetail ? (
-            <Text className="mt-0.5 text-[11px] text-slate-500" numberOfLines={1}>
+            <Text className="mt-0.5 text-xs text-text-muted">
               {employerDetail}
             </Text>
           ) : null}
           <View className="flex-row items-center gap-1 mt-1">
-            <MapPin size={12} color="#94A3B8" />
-            <Text className="text-xs text-slate-500">{location}</Text>
+            <MapPin size={12} color={COLOR_TOKENS.textMuted} />
+            <Text className="text-xs text-text-muted">{location}</Text>
           </View>
         </Pressable>
 
@@ -232,8 +231,8 @@ export function JobCard({ listing }: { listing: Listing }) {
           >
             <Bookmark
               size={18}
-              color={isHearted ? "#EA580C" : "#94A3B8"}
-              fill={isHearted ? "#EA580C" : "transparent"}
+              color={isHearted ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted}
+              fill={isHearted ? COLOR_TOKENS.actionStrong : "transparent"}
               strokeWidth={1.8}
             />
           </Pressable>
@@ -246,19 +245,19 @@ export function JobCard({ listing }: { listing: Listing }) {
         {experience ? (
           <>
             <View className="flex-row items-center gap-1">
-              <Briefcase size={12} color="#64748B" />
-              <Text className="text-xs text-slate-600">{experience}</Text>
+              <Briefcase size={12} color={COLOR_TOKENS.textMuted} />
+              <Text className="text-xs text-text-secondary">{experience}</Text>
             </View>
-            <Text className="text-xs text-slate-400">·</Text>
+            <Text className="text-xs text-text-muted">·</Text>
           </>
         ) : null}
-        <Text className="text-xs font-bold text-slate-800">{pay}</Text>
+        <Text className="text-xs font-bold text-text">{pay}</Text>
         {mode ? (
           <>
-            <Text className="text-xs text-slate-400">·</Text>
+            <Text className="text-xs text-text-muted">·</Text>
             <View className="flex-row items-center gap-1">
-              <Building2 size={12} color="#64748B" />
-              <Text className="text-xs text-slate-600">{mode}</Text>
+              <Building2 size={12} color={COLOR_TOKENS.textMuted} />
+              <Text className="text-xs text-text-secondary">{mode}</Text>
             </View>
           </>
         ) : null}
@@ -266,8 +265,8 @@ export function JobCard({ listing }: { listing: Listing }) {
 
       {/* Footer: category tag + View job */}
       <View className="flex-row items-center justify-between gap-3">
-        <View className="min-w-0 shrink rounded-lg bg-slate-100 px-2.5 py-1">
-          <Text numberOfLines={1} className="text-[11px] font-semibold text-slate-700">
+        <View className="min-w-0 shrink rounded-lg bg-surface-sunken px-2.5 py-1">
+          <Text className="text-xs font-semibold text-text-secondary">
             {categoryTag}
           </Text>
         </View>
@@ -275,9 +274,9 @@ export function JobCard({ listing }: { listing: Listing }) {
           accessibilityRole="button"
           accessibilityLabel="View job"
           onPress={handleCardPress}
-          className="min-h-9 shrink-0 justify-center rounded-xl bg-[#EA580C] px-4 active:bg-[#C2410C]"
+          className="min-h-9 shrink-0 justify-center rounded-xl bg-action px-4 active:bg-action-active"
         >
-          <Text className="text-xs font-bold text-white">View job</Text>
+          <Text className="text-xs font-bold text-action-text">View job</Text>
         </Pressable>
       </View>
     </View>

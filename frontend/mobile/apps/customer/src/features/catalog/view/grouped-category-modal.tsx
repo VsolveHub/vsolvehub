@@ -1,4 +1,4 @@
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { BlurView, type BlurViewProps } from "expo-blur";
 import { Image, type ImageProps } from "expo-image";
 import { LinearGradient, type LinearGradientProps } from "expo-linear-gradient";
@@ -50,7 +50,7 @@ const TRADE_CARD_THEMES: Readonly<Record<string, TradeCardTheme>> = {
 };
 
 const DEFAULT_CARD_THEME: TradeCardTheme = {
-  accentColor: "#00112e",
+  accentColor: COLOR_TOKENS.text,
   iconBg: "#F8F9FA",
   iconShadowColor: "rgba(15, 23, 42, 0.16)",
   mobileArrowBg: "#F4F1EC",
@@ -71,16 +71,16 @@ function platformShadow(boxShadow: string, native: NativeShadow) {
 
 const MODAL_SHELL_SHADOW = platformShadow(
   "0 28px 70px -16px rgba(15, 23, 42, 0.22), 0 8px 24px -8px rgba(15, 23, 42, 0.08)",
-  { shadowColor: "#0f172a", shadowOffset: { width: 0, height: 18 }, shadowOpacity: 0.18, shadowRadius: 32, elevation: 16 },
+  { shadowColor: COLOR_TOKENS.text, shadowOffset: { width: 0, height: 18 }, shadowOpacity: 0.18, shadowRadius: 32, elevation: 16 },
 );
 
 const CARD_SHADOW = platformShadow(
   "0 12px 30px -12px rgba(15, 23, 42, 0.09), 0 2px 8px -2px rgba(15, 23, 42, 0.04)",
-  { shadowColor: "#0f172a", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 16, elevation: 4 },
+  { shadowColor: COLOR_TOKENS.text, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 16, elevation: 4 },
 );
 
 const CLOSE_BUTTON_SHADOW = platformShadow("0 4px 12px rgba(15, 23, 42, 0.06)", {
-  shadowColor: "#0f172a",
+  shadowColor: COLOR_TOKENS.text,
   shadowOffset: { width: 0, height: 2 },
   shadowOpacity: 0.08,
   shadowRadius: 6,
@@ -135,7 +135,7 @@ export function GroupedDesktopTile({
       onPress={onPress}
       className="group flex-1 items-center gap-2.5 active:opacity-85"
     >
-      <View className="relative aspect-square w-full overflow-hidden rounded-2xl border border-[#e7e2da] bg-[#F8F9FA] shadow-xs transition-transform duration-200 group-hover:scale-105">
+      <View className="relative aspect-square w-full overflow-hidden rounded-2xl border border-warm-200 bg-canvas shadow-xs transition-transform duration-200 group-hover:scale-105">
         <ExpoImage
           source={repairsMaintenanceAsset}
           contentFit="cover"
@@ -143,7 +143,7 @@ export function GroupedDesktopTile({
         />
       </View>
       <View className="w-full px-0.5 lg:px-1">
-        <Text className="w-full text-center text-[13.5px] font-bold leading-tight text-navy-900 xl:text-[15px]">
+        <Text className="w-full text-center text-sm font-bold leading-tight text-navy-900 xl:text-sm">
           {HOME_REPAIR_GROUP.title}
         </Text>
       </View>
@@ -165,14 +165,14 @@ export function GroupedMobileTile({
       onPress={onPress}
       className="w-full items-center gap-1.5 active:opacity-80"
     >
-      <View className="relative aspect-square w-full overflow-hidden rounded-2xl border border-line/80 bg-[#F8F9FA] shadow-2xs">
+      <View className="relative aspect-square w-full overflow-hidden rounded-2xl border border-line/80 bg-canvas shadow-2xs">
         <ExpoImage
           source={repairsMaintenanceAsset}
           contentFit="cover"
           style={{ width: "100%", height: "100%" }}
         />
       </View>
-      <Text className="w-full px-0.5 text-center text-[11px] font-bold leading-tight text-[#00112e] sm:text-xs">
+      <Text className="w-full px-0.5 text-center text-xs font-bold leading-tight text-navy-900 sm:text-xs">
         {HOME_REPAIR_GROUP.title}
       </Text>
     </Pressable>
@@ -222,13 +222,13 @@ export function RepairsTradesModal({
               borderWidth: isDesktop ? 1 : 0,
               borderTopWidth: 1,
               borderColor: "rgba(255, 255, 255, 0.9)",
-              backgroundColor: "#FFFFFF",
+              backgroundColor: COLOR_TOKENS.white,
             },
             MODAL_SHELL_SHADOW,
           ]}
         >
           <ExpoLinearGradient
-            colors={["#F4F6FD", "#FFFFFF", "#FDF4F3"]}
+            colors={["#F4F6FD", COLOR_TOKENS.white, "#FDF4F3"]}
             locations={[0, 0.5, 1]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
@@ -242,7 +242,7 @@ export function RepairsTradesModal({
           >
             {/* Mobile drag handle */}
             {!isDesktop ? (
-              <View className="mb-3.5 h-1 w-9 self-center rounded-full bg-[#D5DBE5]" />
+              <View className="mb-3.5 h-1 w-9 self-center rounded-full bg-warm-200" />
             ) : null}
 
             {/* Top-right circular close button */}
@@ -263,13 +263,13 @@ export function RepairsTradesModal({
                   alignItems: "center",
                   justifyContent: "center",
                   borderWidth: 1,
-                  borderColor: "#E6E8F0",
-                  backgroundColor: "#FFFFFF",
+                  borderColor: COLOR_TOKENS.line,
+                  backgroundColor: COLOR_TOKENS.white,
                 },
                 CLOSE_BUTTON_SHADOW,
               ]}
             >
-              <X size={16} color="#334155" strokeWidth={1.9} />
+              <X size={16} color={COLOR_TOKENS.textSecondary} strokeWidth={1.9} />
             </Pressable>
 
             {/* Clean header */}
@@ -277,8 +277,8 @@ export function RepairsTradesModal({
               <Text
                 className={
                   isDesktop
-                    ? "text-[26px] font-extrabold leading-[32px] tracking-tight text-navy-900 lg:text-[28px]"
-                    : "text-[20px] font-extrabold leading-[25px] tracking-tight text-navy-900"
+                    ? "text-2xl font-extrabold leading-[32px] tracking-tight text-navy-900 lg:text-3xl"
+                    : "text-xl font-extrabold leading-[25px] tracking-tight text-navy-900"
                 }
               >
                 {HOME_REPAIR_GROUP.title}
@@ -286,8 +286,8 @@ export function RepairsTradesModal({
               <Text
                 className={
                   isDesktop
-                    ? "mt-1.5 text-[15px] text-[#5A6270]"
-                    : "mt-1 text-xs text-[#5A6270]"
+                    ? "mt-1.5 text-sm text-text-secondary"
+                    : "mt-1 text-xs text-text-secondary"
                 }
               >
                 {HOME_REPAIR_GROUP.modalDescription}
@@ -315,7 +315,7 @@ export function RepairsTradesModal({
                   const description = member.description?.trim() || theme.fallbackDescription;
                   const iconShadow = platformShadow(
                     `0 10px 22px -6px ${theme.iconShadowColor}, 0 2px 6px -1px rgba(15, 23, 42, 0.06)`,
-                    { shadowColor: "#0f172a", shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.12, shadowRadius: 10, elevation: 3 },
+                    { shadowColor: COLOR_TOKENS.text, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.12, shadowRadius: 10, elevation: 3 },
                   );
 
                   if (!isDesktop) {
@@ -333,7 +333,7 @@ export function RepairsTradesModal({
                             borderRadius: 20,
                             borderWidth: 1,
                             borderColor: "rgba(15, 23, 42, 0.045)",
-                            backgroundColor: "#FFFFFF",
+                            backgroundColor: COLOR_TOKENS.white,
                             padding: 14,
                           },
                           CARD_SHADOW,
@@ -357,12 +357,11 @@ export function RepairsTradesModal({
                           <CategoryArtwork category={member} iconSize={22} />
                         </View>
                         <View className="min-w-0 flex-1">
-                          <Text className="text-[15px] font-extrabold tracking-tight text-navy-900">
+                          <Text className="text-sm font-extrabold tracking-tight text-navy-900">
                             {member.name}
                           </Text>
                           <Text
-                            numberOfLines={2}
-                            className="mt-1 text-xs leading-snug text-[#5A6270]"
+                            className="mt-1 text-xs leading-snug text-text-secondary"
                           >
                             {description}
                           </Text>
@@ -396,7 +395,7 @@ export function RepairsTradesModal({
                           borderRadius: 22,
                           borderWidth: 1,
                           borderColor: "rgba(15, 23, 42, 0.045)",
-                          backgroundColor: "#FFFFFF",
+                          backgroundColor: COLOR_TOKENS.white,
                           padding: 28,
                         },
                         CARD_SHADOW,
@@ -420,10 +419,10 @@ export function RepairsTradesModal({
                         >
                           <CategoryArtwork category={member} iconSize={24} />
                         </View>
-                        <Text className="mt-6 text-[18px] font-extrabold tracking-tight text-navy-900">
+                        <Text className="mt-6 text-lg font-extrabold tracking-tight text-navy-900">
                           {member.name}
                         </Text>
-                        <Text className="mt-1.5 text-[13px] leading-[20px] text-[#5A6270]">
+                        <Text className="mt-1.5 text-sm leading-[20px] text-text-secondary">
                           {description}
                         </Text>
                       </View>
@@ -431,7 +430,7 @@ export function RepairsTradesModal({
                       <View className="mt-6 flex-row items-center gap-1.5">
                         <Text
                           style={{ color: theme.accentColor }}
-                          className="text-[13px] font-bold"
+                          className="text-sm font-bold"
                         >
                           Explore
                         </Text>

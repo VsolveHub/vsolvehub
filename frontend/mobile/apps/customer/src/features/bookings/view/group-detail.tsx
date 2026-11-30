@@ -1,13 +1,25 @@
 // Ported from frontend/apps/customer/features/bookings/view/group-detail.tsx, redesigned for the
 // phone (owner decision 2026-11-29): one screen for every state of a booking.
 import { describeError, useServerCountdown } from "@vsolve/query/native";
-import { Button, Dialog, ErrorState, Sheet, Skeleton, Spinner, Text, Textarea } from "@vsolve/mobile-ui";
+import {
+  ActionBar,
+  AppHeader,
+  Button,
+  COLOR_TOKENS,
+  Dialog,
+  ErrorState,
+  Screen,
+  Sheet,
+  Skeleton,
+  Spinner,
+  Text,
+  Textarea,
+} from "@vsolve/mobile-ui";
 import * as Clipboard from "expo-clipboard";
 import { Link, useRouter } from "expo-router";
-import { CalendarClock, ChevronLeft, ChevronRight, Clock, UserCheck } from "lucide-react-native";
+import { CalendarClock, ChevronRight, Clock, UserCheck } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, View } from "react-native";
 
 import { CancellationLadder } from "@/features/booking/view/cancellation-ladder";
 import { formatServiceDuration } from "@/features/checkout/view/duration";
@@ -52,39 +64,21 @@ import { ProfessionalCard } from "./professional-card";
 import { VisitProgress } from "./visit-progress";
 import { VisitStartCode } from "./visit-start-code";
 
-const ICON_INK = "#756C5E";
+const ICON_INK = COLOR_TOKENS.textMuted;
 /** After a payment hold ends: how often, and for how long, the booking is re-read. */
 const HOLD_ENDED_POLL_MS = 3_000;
 const HOLD_ENDED_POLL_FOR_MS = 60_000;
 const LIVE_VISIT_STATUSES: readonly string[] = ["EN_ROUTE", "ARRIVED", "IN_PROGRESS"];
 
 function Header({ title, subtitle }: { title: string; subtitle?: string }) {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   return (
-    <View
-      style={{ paddingTop: Math.max(insets.top, 24) + 6 }}
-      className="flex-row items-center gap-3 border-b border-line/70 bg-canvas px-4 pb-3"
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back to bookings"
-        onPress={() => router.push("/activity" as never)}
-        className="size-10 items-center justify-center rounded-full border border-line bg-surface shadow-xs active:bg-surface-sunken"
-      >
-        <ChevronLeft size={20} color="#0B1B3D" />
-      </Pressable>
-      <View className="min-w-0 flex-1">
-        <Text className="text-lg font-bold text-navy-950" numberOfLines={1}>
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text className="text-xs text-text-secondary" numberOfLines={1}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-    </View>
+    <AppHeader
+      title={title}
+      subtitle={subtitle}
+      backLabel="Back to bookings"
+      onBack={() => router.push("/activity" as never)}
+    />
   );
 }
 
@@ -107,7 +101,7 @@ function ProfessionalRow({ unit, isPaid }: { unit: FulfilmentUnit; isPaid: boole
   if (unit.professional && isPaid) {
     return (
       <View className="mt-3 border-t border-line/70 pt-3">
-        <Text className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-text-muted">Your professional</Text>
+        <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-muted">Your professional</Text>
         <ProfessionalCard professional={unit.professional} embedded />
       </View>
     );
@@ -115,7 +109,7 @@ function ProfessionalRow({ unit, isPaid }: { unit: FulfilmentUnit; isPaid: boole
   if (unit.professional || unit.status === "HELD" || unit.status === "PAYMENT_PENDING") {
     return (
       <View className="mt-3 flex-row items-start gap-2.5 border-t border-line/70 pt-3">
-        <UserCheck size={18} color="#047857" />
+        <UserCheck size={18} color={COLOR_TOKENS.successText} />
         <View className="min-w-0 flex-1">
           <Text className="text-sm font-semibold text-text">Professional reserved</Text>
           <Text className="text-xs text-text-secondary">Name and contact unlock after payment.</Text>
@@ -145,7 +139,7 @@ function VisitCard({
     <View className="rounded-2xl border border-line bg-surface p-4 shadow-xs">
       {total > 1 ? (
         <View className="mb-2 flex-row items-center justify-between gap-2">
-          <Text className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+          <Text className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             Visit {index + 1} of {total}
           </Text>
           <UnitStatusBadge unit={unit} />
@@ -195,7 +189,7 @@ function VisitCard({
             className="mt-3 min-h-11 flex-row items-center justify-between border-t border-line/70 pt-3"
           >
             <Text className="text-sm font-semibold text-text-link">Track this visit</Text>
-            <ChevronRight size={18} color="#0B1B3D" />
+            <ChevronRight size={18} color={COLOR_TOKENS.text} />
           </Pressable>
         </Link>
       ) : null}
@@ -225,7 +219,7 @@ function CancellationFeesLink() {
         className="mt-2 min-h-11 flex-row items-center justify-between"
       >
         <Text className="text-sm font-semibold text-text-link">See cancellation fees</Text>
-        <ChevronRight size={18} color="#0B1B3D" />
+        <ChevronRight size={18} color={COLOR_TOKENS.text} />
       </Pressable>
       <Sheet open={open} onOpenChange={setOpen} title="If you cancel">
         <CancellationLadder />
@@ -265,8 +259,8 @@ function PaymentCard({
       <View className="flex-row items-center justify-between gap-2">
         <Text className="text-base font-bold text-text">Payment</Text>
         {isPaid ? (
-          <View className="rounded-full bg-emerald-50 px-2.5 py-0.5">
-            <Text className="text-xs font-bold text-emerald-700">Paid</Text>
+          <View className="rounded-full bg-success-surface px-2.5 py-0.5">
+            <Text className="text-xs font-bold text-success-text">Paid</Text>
           </View>
         ) : null}
       </View>
@@ -308,7 +302,7 @@ function PaymentCard({
         <Link href={`/bookings/${group.id}/receipt` as never} asChild>
           <Pressable accessibilityRole="link" className="mt-3 min-h-11 flex-row items-center justify-between">
             <Text className="text-sm font-semibold text-text-link">View receipt</Text>
-            <ChevronRight size={18} color="#0B1B3D" />
+            <ChevronRight size={18} color={COLOR_TOKENS.text} />
           </Pressable>
         </Link>
       ) : null}
@@ -322,17 +316,15 @@ function PaymentCard({
  * confirmed, so nobody pays twice.
  */
 function PayBar({ group, payment }: { group: BookingGroup; payment: BookingPayment }) {
-  const insets = useSafeAreaInsets();
   const currency = group.units[0]?.total.currency ?? "INR";
   const totalPaise = group.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0);
-  const frame = "absolute bottom-0 left-0 right-0 border-t border-line bg-surface px-4 pt-3 shadow-raised";
 
   if (payment.state === "confirming" || payment.state === "check") {
     return (
-      <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className={frame}>
-        <View className="flex-row items-center justify-between gap-4">
+      <ActionBar>
+        <View className="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <View className="min-w-0 flex-1">
-            <Text className="text-sm font-bold text-navy-950">
+            <Text className="text-sm font-bold text-navy-900">
               {payment.state === "confirming" ? "Confirming your payment…" : "We are confirming this payment"}
             </Text>
             <Text className="text-xs text-text-secondary">Do not pay again.</Text>
@@ -341,53 +333,43 @@ function PayBar({ group, payment }: { group: BookingGroup; payment: BookingPayme
             <Spinner size="sm" />
           ) : (
             <Link href={`/bookings/${group.id}/pay` as never} asChild>
-              <Pressable
-                accessibilityRole="link"
-                className="min-h-11 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-white px-5 active:bg-[#F2EFE9]"
-              >
-                <Text className="text-sm font-bold text-[#0B1B3D]">Payment details</Text>
-              </Pressable>
+              <Button variant="outline" accessibilityRole="link">
+                Payment details
+              </Button>
             </Link>
           )}
         </View>
-      </View>
+      </ActionBar>
     );
   }
 
   return (
-    <View style={{ paddingBottom: Math.max(insets.bottom, 12) }} className={frame}>
-      {payment.payError !== null ? (
-        <Text className="mb-2 text-xs text-critical" accessibilityRole="alert">
-          {payment.payError}
-        </Text>
-      ) : payment.state === "not-charged" ? (
-        <Text className="mb-2 text-xs text-text-secondary">
-          That payment did not go through and you have not been charged.
-        </Text>
-      ) : null}
-      <View className="flex-row items-center justify-between gap-4">
-        <View className="min-w-0 flex-1">
-          <Text className="text-xs font-medium text-text-secondary">Amount to pay</Text>
-          <Money value={{ amount_paise: totalPaise, currency }} className="text-2xl font-extrabold tabular-nums text-navy-950" />
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: payment.isPaying, busy: payment.isPaying }}
-          disabled={payment.isPaying}
-          onPress={payment.handlePay}
-          className={
-            payment.isPaying
-              ? "min-h-12 shrink-0 flex-row items-center justify-center gap-2 rounded-xl bg-[#C2410C] px-6"
-              : "min-h-12 shrink-0 flex-row items-center justify-center gap-2 rounded-xl bg-[#EA580C] px-7 active:bg-[#C2410C]"
-          }
-        >
-          {payment.isPaying ? <Spinner size="sm" /> : null}
-          <Text className="text-base font-bold text-white">
-            {payment.isPaying ? "Opening…" : payment.state === "not-charged" ? "Try again" : "Pay now"}
+    <ActionBar
+      label="Amount to pay"
+      amount={<Money value={{ amount_paise: totalPaise, currency }} />}
+      notice={
+        payment.payError !== null ? (
+          <Text className="text-xs text-critical" accessibilityRole="alert">
+            {payment.payError}
           </Text>
-        </Pressable>
-      </View>
-    </View>
+        ) : payment.state === "not-charged" ? (
+          <Text className="text-xs text-text-secondary">
+            That payment did not go through and you have not been charged.
+          </Text>
+        ) : null
+      }
+    >
+      <Button
+        size="lg"
+        block
+        disabled={payment.isPaying}
+        loading={payment.isPaying}
+        loadingLabel="Opening the payment"
+        onPress={payment.handlePay}
+      >
+        {payment.state === "not-charged" ? "Try again" : "Pay now"}
+      </Button>
+    </ActionBar>
   );
 }
 
@@ -473,18 +455,18 @@ function CancelDialog({
                 onPress={() => setReason(option.code)}
                 className={
                   selected
-                    ? "min-h-11 flex-row items-center gap-3 rounded-xl border-2 border-[#EA580C] bg-[#FFF8F3] px-3 py-2"
+                    ? "min-h-11 flex-row items-center gap-3 rounded-xl border-2 border-action bg-action-surface px-3 py-2"
                     : "min-h-11 flex-row items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2"
                 }
               >
                 <View
                   className={
                     selected
-                      ? "size-4 items-center justify-center rounded-full border-2 border-[#EA580C]"
+                      ? "size-4 items-center justify-center rounded-full border-2 border-action"
                       : "size-4 rounded-full border border-line-strong"
                   }
                 >
-                  {selected ? <View className="size-2 rounded-full bg-[#EA580C]" /> : null}
+                  {selected ? <View className="size-2 rounded-full bg-action" /> : null}
                 </View>
                 <Text className="flex-1 text-sm text-text">{option.label}</Text>
               </Pressable>
@@ -545,7 +527,6 @@ function describeCancelFailure(error: unknown): string {
  * to refresh asks now.
  */
 export function GroupDetail({ groupId }: { groupId: string }) {
-  const insets = useSafeAreaInsets();
   const groupQuery = useBookingGroup(groupId);
   const cancelGroup = useCancelBookingGroup();
   const [isCancelOpen, setIsCancelOpen] = useState(false);
@@ -572,21 +553,19 @@ export function GroupDetail({ groupId }: { groupId: string }) {
 
   if (groupQuery.isPending) {
     return (
-      <View className="flex-1 bg-canvas">
-        <Header title="Your booking" />
+      <Screen header={<Header title="Your booking" />}>
         <View className="gap-3 px-4 pt-4">
           <Skeleton className="h-40 w-full" />
           <Skeleton className="h-28 w-full" />
           <Skeleton className="h-36 w-full" />
         </View>
-      </View>
+      </Screen>
     );
   }
 
   if (groupQuery.isError || !group) {
     return (
-      <View className="flex-1 bg-canvas">
-        <Header title="Your booking" />
+      <Screen header={<Header title="Your booking" />}>
         <View className="px-4 pt-4">
           <ErrorState
             title="We could not load this booking"
@@ -595,7 +574,7 @@ export function GroupDetail({ groupId }: { groupId: string }) {
             onAction={() => void groupQuery.refetch()}
           />
         </View>
-      </View>
+      </Screen>
     );
   }
 
@@ -612,17 +591,14 @@ export function GroupDetail({ groupId }: { groupId: string }) {
   };
 
   const screen = (payment: BookingPayment | null) => (
-    <View className="flex-1 bg-canvas">
-      <Header title={bookingTitle(group)} subtitle={`Requested ${formatBookingWhen(group.created_at)}`} />
-      <ScrollView
-        className="flex-1"
-        contentContainerClassName="gap-3 px-4 pt-4"
-        contentContainerStyle={{ paddingBottom: (payment !== null ? 140 : 24) + Math.max(insets.bottom, 12) }}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
-        }
-      >
+    <Screen
+      scroll
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      contentClassName="gap-3 px-4 pb-6 pt-4"
+      header={<Header title={bookingTitle(group)} subtitle={`Requested ${formatBookingWhen(group.created_at)}`} />}
+      footer={payment !== null ? <PayBar group={group} payment={payment} /> : undefined}
+    >
         <StatusHero group={group} phase={phase} />
 
         {step !== null ? (
@@ -657,9 +633,6 @@ export function GroupDetail({ groupId }: { groupId: string }) {
           ) : null}
           <BookingReference id={group.id} />
         </View>
-      </ScrollView>
-
-      {payment !== null ? <PayBar group={group} payment={payment} /> : null}
 
       <CancelDialog
         group={group}
@@ -677,7 +650,7 @@ export function GroupDetail({ groupId }: { groupId: string }) {
           setIsCancelOpen(false);
         }}
       />
-    </View>
+    </Screen>
   );
 
   return showPayBar ? <WithPayment group={group}>{screen}</WithPayment> : screen(null);

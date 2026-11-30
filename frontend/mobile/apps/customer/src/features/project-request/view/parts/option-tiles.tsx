@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/project-request/view/parts/option-tiles.tsx
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import type { LucideIcon } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
@@ -41,8 +41,8 @@ export interface MultiOptionTilesProps extends OptionTilesBaseProps {
 export type OptionTilesProps = SingleOptionTilesProps | MultiOptionTilesProps;
 
 /** `text-action-secondary-text` and `text-text-secondary`, for the icon glyph. */
-const ICON_ON = "#ffffff";
-const ICON_OFF = "#453f37";
+const ICON_ON = COLOR_TOKENS.white;
+const ICON_OFF = COLOR_TOKENS.textSecondary;
 
 export function OptionTiles(props: OptionTilesProps) {
   const { label, options, columns = 2 } = props;
@@ -95,14 +95,14 @@ export function OptionTiles(props: OptionTilesProps) {
 
               <View className="min-w-0">
                 <Text
-                  className={`text-[13.5px] leading-[18px] text-text ${
+                  className={`text-sm leading-[18px] text-text ${
                     checked ? "font-bold" : "font-semibold"
                   }`}
                 >
                   {option.label}
                 </Text>
                 {option.description !== undefined ? (
-                  <Text numberOfLines={1} className="mt-0.5 text-[11.5px] leading-4 text-text-muted">
+                  <Text className="mt-0.5 text-xs leading-4 text-text-muted">
                     {option.description}
                   </Text>
                 ) : null}

@@ -62,7 +62,7 @@ function ServiceItemPhoto({ uri, iconKey }: { uri: string; iconKey: string }) {
   const cover = resolved ? (resolved.includes("/Service%20Cover/") || resolved.includes("/Service Cover/")) : false;
 
   return (
-    <View className="size-[5.5rem] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#F4F1EC]">
+    <View className="size-[5.5rem] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-warm-100">
       {resolved && !loadError ? (
         <Image
           source={{ uri: resolved }}
@@ -93,7 +93,7 @@ function DesktopTileServiceCard({
   const photoUrl = service.cover?.url ?? tile.imageUrl;
 
   return (
-    <View className="flex-row items-center gap-4 rounded-[1.25rem] border border-[#e7e2da] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <View className="flex-row items-center gap-4 rounded-[1.25rem] border border-warm-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
       {/* Service Photo / Thumbnail */}
       <ServiceItemPhoto uri={photoUrl} iconKey={service.icon_key} />
 
@@ -104,7 +104,6 @@ function DesktopTileServiceCard({
         </Text>
         {service.short_description ? (
           <Text
-            numberOfLines={2}
             className="mt-1 text-[13px] leading-5 text-text-secondary"
           >
             {service.short_description}
@@ -131,7 +130,7 @@ function DesktopTileServiceCard({
             accessibilityRole="button"
             accessibilityLabel={`View details for ${service.name}`}
             onPress={() => router.push(serviceHref(service, categorySlug) as never)}
-            className="inline-flex h-9 items-center justify-center rounded-lg border border-navy-900 bg-white px-3.5 hover:bg-[#FAF9F7]"
+            className="inline-flex min-h-9 items-center justify-center rounded-lg border border-navy-900 bg-white px-3.5 hover:bg-warm-50"
           >
             <Text className="text-[13px] font-bold text-navy-900">View details</Text>
           </Pressable>
@@ -147,7 +146,7 @@ function DesktopTileServiceCard({
               }
               onOpenPanel();
             }}
-            className="inline-flex h-9 items-center justify-center rounded-lg bg-[#0B192C] px-4 hover:bg-navy-900"
+            className="inline-flex min-h-9 items-center justify-center rounded-lg bg-[#0B192C] px-4 hover:bg-navy-900"
           >
             <Text className="text-[13px] font-bold text-white">Add</Text>
           </Pressable>
@@ -177,13 +176,13 @@ export function TileDesktopSplitPane({
   const headline = categoryHeadline(category.name);
 
   return (
-    <ScrollView className="flex-1 bg-[#FAF9F7]" showsVerticalScrollIndicator={false}>
+    <ScrollView className="flex-1 bg-warm-50" showsVerticalScrollIndicator={false}>
       {/* Full-width 2-column split pane matching web customer portal 100% */}
-      <View className="w-full flex-row items-stretch border-b border-[#e7e2da] bg-white min-h-[calc(100vh-64px)]">
+      <View className="w-full flex-row items-stretch border-b border-warm-200 bg-white min-h-[calc(100vh-64px)]">
         {/* Left Column (Sidebar w-[22rem] matching Web) */}
         <View
           style={{ width: 350 }}
-          className="shrink-0 border-r border-[#e7e2da] bg-white flex-col justify-between"
+          className="shrink-0 border-r border-warm-200 bg-white flex-col justify-between"
         >
           {/* Top content of sidebar */}
           <View>
@@ -200,12 +199,12 @@ export function TileDesktopSplitPane({
 
             {/* Select a service Card Container */}
             <View className="px-4 pb-3 pt-3">
-              <View className="rounded-[1.25rem] border border-[#e7e2da] px-3.5 pb-4 pt-3.5">
+              <View className="rounded-[1.25rem] border border-warm-200 px-3.5 pb-4 pt-3.5">
                 <View className="mb-4 flex-row items-center gap-3">
                   <Text className="shrink-0 text-[13px] font-medium text-text-secondary">
                     Select a service
                   </Text>
-                  <View className="h-px flex-1 bg-[#e7e2da]" />
+                  <View className="h-px flex-1 bg-warm-200" />
                 </View>
 
                 {/* 3-Column Tile Grid matching Web */}
@@ -231,7 +230,6 @@ export function TileDesktopSplitPane({
                           <TileItemGraphic tile={tile} size={48} />
                         </View>
                         <Text
-                          numberOfLines={2}
                           className={`text-center text-[11px] font-semibold leading-tight ${
                             active ? "text-navy-900" : "text-navy-800"
                           }`}
@@ -249,7 +247,7 @@ export function TileDesktopSplitPane({
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setSeeAllOpen(true)}
-                  className="mt-4 flex-row h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-navy-900 bg-white hover:bg-[#FAF9F7]"
+                  className="mt-4 flex-row min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-navy-900 bg-white hover:bg-warm-50"
                 >
                   <Text className="text-[13px] font-bold text-navy-900">See all services →</Text>
                 </Pressable>
@@ -259,9 +257,9 @@ export function TileDesktopSplitPane({
 
           {/* Bottom "Need help?" card matching Web */}
           <View className="p-4 pt-2">
-            <View className="rounded-2xl border border-[#e7e2da] bg-white p-4 shadow-xs">
+            <View className="rounded-2xl border border-warm-200 bg-white p-4 shadow-xs">
               <View className="flex-row items-start gap-3">
-                <View className="size-9 shrink-0 items-center justify-center rounded-full bg-[#FAF9F7] text-navy-900">
+                <View className="size-9 shrink-0 items-center justify-center rounded-full bg-warm-50 text-navy-900">
                   <Headphones size={16} color="#0F172A" strokeWidth={1.8} />
                 </View>
                 <View className="min-w-0 flex-1">
@@ -275,7 +273,7 @@ export function TileDesktopSplitPane({
                 accessibilityRole="button"
                 accessibilityLabel="Contact Us"
                 onPress={() => router.push("/catalog" as never)}
-                className="mt-3 flex-row h-9 items-center justify-center rounded-lg border border-navy-900 bg-white hover:bg-[#FAF9F7]"
+                className="mt-3 flex-row min-h-9 items-center justify-center rounded-lg border border-navy-900 bg-white hover:bg-warm-50"
               >
                 <Text className="text-[12px] font-bold text-navy-900">Contact Us</Text>
               </Pressable>
@@ -284,7 +282,7 @@ export function TileDesktopSplitPane({
         </View>
 
         {/* Right Column (Service Detail & Cards matching Web) */}
-        <View className="flex-1 min-w-0 bg-[#FAF9F7] px-8 py-6">
+        <View className="flex-1 min-w-0 bg-warm-50 px-8 py-6">
           {/* Top Breadcrumb */}
           <Pressable
             accessibilityRole="link"
@@ -384,7 +382,7 @@ export function TileDesktopSplitPane({
                       className="flex-col items-center gap-2 p-3 rounded-xl border border-line bg-surface active:bg-surface-sunken"
                     >
                       <TileItemGraphic tile={tile} size={48} />
-                      <Text className="text-center text-xs font-semibold text-navy-900" numberOfLines={2}>
+                      <Text className="text-center text-xs font-semibold text-navy-900">
                         {tile.name}
                       </Text>
                     </Pressable>

@@ -69,7 +69,7 @@ export function StayRowCard({
         onPress={handleOpenDetails}
         className={`gap-2.5 rounded-2xl border p-3.5 shadow-2xs active:opacity-95 ${
           isSelected
-            ? "border-navy-900 bg-orange-50/40"
+            ? "border-navy-900 bg-action-surface/40"
             : "border-line bg-surface"
         }`}
       >
@@ -91,8 +91,7 @@ export function StayRowCard({
           <View className="min-w-0 flex-1 gap-1">
             <View className="flex-row items-start justify-between gap-2">
               <Text
-                className="flex-1 text-[15px] font-bold leading-snug text-navy-900"
-                numberOfLines={2}
+                className="flex-1 text-sm font-bold leading-snug text-navy-900"
               >
                 {property.title}
               </Text>
@@ -118,7 +117,7 @@ export function StayRowCard({
             </View>
 
             {property.location_text || occupancy ? (
-              <Text className="text-[11px] text-text-secondary" numberOfLines={1}>
+              <Text className="text-xs text-text-secondary">
                 {[property.location_text, occupancy].filter(Boolean).join(" · ")}
               </Text>
             ) : null}
@@ -127,14 +126,14 @@ export function StayRowCard({
 
         <View className="flex-row items-center justify-between gap-2 border-t border-line/60 pt-2.5">
           <View className="min-w-0 flex-1">
-            <Text className="text-[10px] font-medium text-text-secondary">
+            <Text className="text-xs font-medium text-text-secondary">
               Starts at
             </Text>
             <View className="flex-row items-baseline gap-1">
-              <Text className="text-[15px] font-bold text-navy-900" numberOfLines={1}>
+              <Text className="text-sm font-bold text-navy-900">
                 {formatPaise(minRate)}
               </Text>
-              <Text className="text-[11px] text-text-secondary">
+              <Text className="text-xs text-text-secondary">
                 /{period === "NIGHT" ? "night" : "mo"}
               </Text>
             </View>
@@ -162,8 +161,8 @@ export function StayRowCard({
       onPress={handleOpenDetails}
       className={`flex-row items-center gap-4 rounded-2xl border p-4 shadow-2xs transition-colors active:opacity-95 ${
         isSelected
-          ? "border-navy-900/60 bg-orange-50/40"
-          : "border-[#e7e2da] bg-white hover:border-line-strong"
+          ? "border-navy-900/60 bg-action-surface/40"
+          : "border-warm-200 bg-white hover:border-line-strong"
       }`}
     >
       {/* Thumbnail */}
@@ -186,14 +185,13 @@ export function StayRowCard({
         <View className="flex-row items-center gap-2">
           <Text
             className="shrink text-base font-bold text-navy-900"
-            numberOfLines={1}
           >
             {property.title}
           </Text>
           {property.average_rating ? (
-            <View className="flex-row items-center gap-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5">
+            <View className="flex-row items-center gap-1 rounded border border-warning-line bg-warning-surface px-1.5 py-0.5">
               <Star size={10} color={THEME_COLORS.amber} fill={THEME_COLORS.amber} />
-              <Text className="text-[10px] font-bold text-amber-800">
+              <Text className="text-xs font-bold text-warning-text">
                 {property.average_rating.toFixed(1)}
               </Text>
             </View>
@@ -219,7 +217,7 @@ export function StayRowCard({
         </View>
 
         {hostName ? (
-          <Text className="text-xs text-text-secondary" numberOfLines={1}>
+          <Text className="text-xs text-text-secondary">
             Hosted by{" "}
             <Text className="font-semibold text-navy-900">{hostName}</Text>
           </Text>
@@ -228,7 +226,7 @@ export function StayRowCard({
         {property.location_text ? (
           <View className="flex-row items-center gap-1">
             <MapPin size={12} color={COLOR_TOKENS.textMuted} />
-            <Text className="text-xs text-text-secondary" numberOfLines={1}>
+            <Text className="text-xs text-text-secondary">
               {property.location_text}
             </Text>
           </View>
@@ -239,7 +237,7 @@ export function StayRowCard({
             {occupancy ? (
               <View className="flex-row items-center gap-1 rounded-md border border-line bg-surface-sunken px-2 py-0.5">
                 <Users size={11} color={COLOR_TOKENS.textSecondary} />
-                <Text className="text-[11px] font-medium text-text-secondary">
+                <Text className="text-xs font-medium text-text-secondary">
                   {occupancy}
                 </Text>
               </View>
@@ -252,7 +250,7 @@ export function StayRowCard({
                   className="flex-row items-center gap-1 rounded-md border border-line bg-surface-sunken px-2 py-0.5"
                 >
                   <IconComp size={11} color={COLOR_TOKENS.textSecondary} />
-                  <Text className="text-[11px] font-medium text-text-secondary">
+                  <Text className="text-xs font-medium text-text-secondary">
                     {amenity.label}
                   </Text>
                 </View>
@@ -265,7 +263,7 @@ export function StayRowCard({
       {/* Right Price + Dual Actions */}
       <View className="w-[215px] shrink-0 items-end justify-between self-stretch gap-3">
         <View className="items-end">
-          <Text className="text-[11px] font-medium text-text-secondary">
+          <Text className="text-xs font-medium text-text-secondary">
             Starts at
           </Text>
           <View className="flex-row items-baseline gap-1">

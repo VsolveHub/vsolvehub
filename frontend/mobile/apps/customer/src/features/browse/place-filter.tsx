@@ -3,7 +3,7 @@ import { LocateFixed, MapPin, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 
-import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { EMPTY_PLACE, type PlaceFilterValue } from "./nearby";
 
 export interface PlaceFilterProps {
@@ -187,6 +187,7 @@ export function PlaceFilter({
       <View className="flex-row items-center rounded-xl border border-line bg-surface-sunken px-3 py-1.5 focus:border-line-strong">
         <MapPin size={16} color={COLOR_TOKENS.textMuted} />
         <TextInput
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           accessibilityLabel="City or area"
           placeholder={placeholder}
           placeholderTextColor={COLOR_TOKENS.placeholderText}
@@ -227,7 +228,7 @@ export function PlaceFilter({
           ) : (
             <LocateFixed size={13} color={COLOR_TOKENS.action} />
           )}
-          <Text className="text-[11px] font-bold text-action">Near me</Text>
+          <Text className="text-xs font-bold text-action">Near me</Text>
         </Pressable>
       </View>
 
@@ -244,7 +245,7 @@ export function PlaceFilter({
               <View className="flex-1">
                 <Text className="text-xs font-bold text-navy-900">{item.main}</Text>
                 {item.secondary ? (
-                  <Text className="text-[11px] text-text-muted" numberOfLines={1}>
+                  <Text className="text-xs text-text-muted">
                     {item.secondary}
                   </Text>
                 ) : null}
@@ -255,7 +256,7 @@ export function PlaceFilter({
       ) : null}
 
       {errorMsg ? (
-        <Text className="mt-1 text-[11px] font-medium text-rose-600">{errorMsg}</Text>
+        <Text className="mt-1 text-xs font-medium text-danger-text">{errorMsg}</Text>
       ) : null}
     </View>
   );

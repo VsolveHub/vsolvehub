@@ -59,7 +59,7 @@ export function MatchingScreen({
       </View>
 
       {cascade !== null && cascade.hasOffersOut ? (
-        <Text className="text-center text-[15px] leading-6 text-text">
+        <Text className="text-center text-sm leading-6 text-text">
           {`${cascade.offersOut} ${cascade.offersOut === 1 ? "supervisor" : "supervisors"} nearby ${
             cascade.offersOut === 1 ? "has" : "have"
           } this. First to accept gets it.`}

@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/engagement/view/problem-sheet.tsx
-import { ConfirmAction, Sheet, Text, formatMoney } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ConfirmAction, Sheet, Text, formatMoney } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
@@ -167,7 +167,7 @@ function TileButton({ label, onPress }: { label: string; onPress: () => void }) 
     >
       <Text className="text-sm font-semibold text-text">{label}</Text>
       <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-        <Path d="m9 18 6-6-6-6" stroke="#756c5e" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        <Path d="m9 18 6-6-6-6" stroke={COLOR_TOKENS.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
     </Pressable>
   );

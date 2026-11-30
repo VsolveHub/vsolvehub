@@ -34,7 +34,7 @@ export function ChipGroup({ label, options, value, onChange, disabled = false }:
             accessibilityState={{ checked, disabled }}
             disabled={disabled}
             onPress={() => onChange(option.value)}
-            className={`h-10 flex-row items-center rounded-full border px-[15px] ${
+            className={`min-h-10 flex-row items-center rounded-full border px-[15px] ${
               checked ? "border-navy-900 bg-navy-900" : "border-warm-300 bg-surface"
             } ${disabled ? "opacity-60" : ""}`}
           >

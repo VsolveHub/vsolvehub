@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/session/view/mobile-bottom-nav.tsx
 // and site-header.tsx at phone width.
 import { useAuthStore, useMobileLogout } from "@vsolve/mobile-core";
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useGlobalSearchParams, usePathname, useRouter, useSegments, Slot } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -294,7 +294,7 @@ export default function TabsLayout() {
                       router.push(link.href as never);
                     }}
                     className={`rounded-lg px-3.5 py-1.5 cursor-pointer border ${active
-                        ? "bg-[#FAF8F5] border-[#E5E1DC] shadow-xs"
+                        ? "bg-warm-50 border-[#E5E1DC] shadow-xs"
                         : "border-transparent hover:bg-slate-50"
                       }`}
                   >
@@ -326,7 +326,7 @@ export default function TabsLayout() {
                 }}
                 className="size-10 items-center justify-center rounded-full hover:bg-slate-100 cursor-pointer"
               >
-                <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="#1E293B" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={COLOR_TOKENS.text} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
                   <Circle cx={11} cy={11} r={7} />
                   <Path d="m20 20-3.5-3.5" />
                 </Svg>
@@ -338,7 +338,7 @@ export default function TabsLayout() {
                 onPress={() => router.push("/cart")}
                 className="relative size-10 items-center justify-center rounded-full hover:bg-slate-100 cursor-pointer"
               >
-                <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="#1E293B" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={COLOR_TOKENS.text} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
                   <Circle cx={8} cy={21} r={1} />
                   <Circle cx={19} cy={21} r={1} />
                   <Path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
@@ -359,7 +359,7 @@ export default function TabsLayout() {
                     onPress={() => setAlertsOpen(true)}
                     className="relative size-10 items-center justify-center rounded-full hover:bg-slate-100 cursor-pointer"
                   >
-                    <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="#1E293B" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                    <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={COLOR_TOKENS.text} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
                       <Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
                       <Path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
                     </Svg>
@@ -379,7 +379,7 @@ export default function TabsLayout() {
                     onPress={() => router.push("/account")}
                     className="size-9 items-center justify-center rounded-full bg-[#EEF2F8] border border-[#EA580C] cursor-pointer hover:opacity-90"
                   >
-                    <Text className="text-sm font-extrabold text-[#0B1B3D]">{userInitial}</Text>
+                    <Text className="text-sm font-extrabold text-navy-900">{userInitial}</Text>
                   </Pressable>
 
                   <Pressable
@@ -402,7 +402,7 @@ export default function TabsLayout() {
                     setPendingRedirect("/account");
                     setLoginOpen(true);
                   }}
-                  className="rounded-full bg-[#EA580C] px-5 py-2 shadow-xs hover:bg-[#d65e00] cursor-pointer"
+                  className="rounded-full bg-[#EA580C] px-5 py-2 shadow-xs hover:bg-signal-600 cursor-pointer"
                 >
                   <Text className="text-sm font-bold text-white">Log in</Text>
                 </Pressable>
@@ -413,24 +413,24 @@ export default function TabsLayout() {
       ) : !hideHeader ? (
         <View
           style={{ paddingTop: Math.max(insets.top, 24) + 10 }}
-          className="min-h-[76px] flex-row items-center justify-between gap-1.5 border-b border-line bg-[#FAF9F7] px-3 pb-3.5"
+          className="min-h-[76px] flex-row items-center justify-between gap-1.5 border-b border-line bg-warm-50 px-3 pb-3.5"
         >
           <Pressable accessibilityRole="link" accessibilityLabel="V Solve Hub home" onPress={() => router.push("/")} className="flex-row items-center gap-1.5 shrink-1 min-w-0">
             <Image source={require("../../assets/logo-mark.png")} style={{ width: 28, height: 28 }} contentFit="contain" />
-            <Text numberOfLines={1} className="text-[1.15rem] font-extrabold tracking-tight text-navy-900">
-              V Solve <Text className="text-[1.15rem] font-extrabold text-[#EA580C]">Hub</Text>
+            <Text className="text-lg font-extrabold tracking-tight text-navy-900">
+              V Solve <Text className="text-lg font-extrabold text-action-strong">Hub</Text>
             </Text>
           </Pressable>
           <View className="flex-row items-center gap-1.5 shrink-0">
-            <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel="View basket" onPress={() => router.push("/cart")} className="h-8 w-8 items-center justify-center">
-              <Svg viewBox="0 0 24 24" width={19} height={19} fill="none" stroke="#6B6560" strokeWidth={1.9}>
+            <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel="View basket" onPress={() => router.push("/cart")} className="min-h-8 w-8 items-center justify-center">
+              <Svg viewBox="0 0 24 24" width={19} height={19} fill="none" stroke={COLOR_TOKENS.textMuted} strokeWidth={1.9}>
                 <Circle cx={8} cy={21} r={1} />
                 <Circle cx={19} cy={21} r={1} />
                 <Path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
               </Svg>
               {cartCount > 0 ? (
-                <View className="absolute -right-0.5 -top-0.5 min-h-4 min-w-4 items-center justify-center rounded-full bg-[#EA580C] px-1">
-                  <Text className="text-[8px] font-extrabold text-white">{cartCount}</Text>
+                <View className="absolute -right-0.5 -top-0.5 min-h-5 min-w-5 items-center justify-center rounded-full bg-action-strong px-1">
+                  <Text className="text-xs font-extrabold text-white">{cartCount}</Text>
                 </View>
               ) : null}
             </Pressable>
@@ -441,21 +441,21 @@ export default function TabsLayout() {
                   accessibilityRole="button"
                   accessibilityLabel={unreadBadgeLabel(unreadTotal)}
                   onPress={() => setAlertsOpen(true)}
-                  className="h-8 w-8 items-center justify-center"
+                  className="min-h-8 w-8 items-center justify-center"
                 >
-                  <Svg viewBox="0 0 24 24" width={19} height={19} fill="none" stroke="#6B6560" strokeWidth={1.9}>
+                  <Svg viewBox="0 0 24 24" width={19} height={19} fill="none" stroke={COLOR_TOKENS.textMuted} strokeWidth={1.9}>
                     <Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
                     <Path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
                   </Svg>
                   {unreadTotal > 0 ? (
-                    <View className="absolute -right-0.5 -top-0.5 min-h-4 min-w-4 items-center justify-center rounded-full bg-[#EA580C] px-1">
-                      <Text className="text-[8px] font-extrabold text-white">
+                    <View className="absolute -right-0.5 -top-0.5 min-h-5 min-w-5 items-center justify-center rounded-full bg-action-strong px-1">
+                      <Text className="text-xs font-extrabold text-white">
                         {unreadTotal > 99 ? "99+" : unreadTotal}
                       </Text>
                     </View>
                   ) : null}
                 </Pressable>
-                <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel="Open profile" onPress={() => router.push("/account")} className="h-8 w-8 items-center justify-center rounded-full bg-navy-900">
+                <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel="Open profile" onPress={() => router.push("/account")} className="min-h-8 w-8 items-center justify-center rounded-full bg-navy-900">
                   <Text className="text-xs font-bold text-white">{initials}</Text>
                 </Pressable>
               </>
@@ -467,9 +467,9 @@ export default function TabsLayout() {
                   setPendingRedirect("/account");
                   setLoginOpen(true);
                 }}
-                className="rounded-full bg-orange-50 px-3 py-1"
+                className="min-h-9 justify-center rounded-full bg-action-surface px-3 py-1"
               >
-                <Text className="text-xs font-bold text-[#EA580C]">Log in</Text>
+                <Text className="text-xs font-bold text-action-strong">Log in</Text>
               </Pressable>
             )}
           </View>
@@ -511,7 +511,7 @@ export default function TabsLayout() {
       {/* Bottom Tab Bar (Mobile Only) */}
       {!isDesktop && !chrome.hideMobileFooter ? (
         <View
-          className="select-none flex-row items-center overflow-visible border-t border-[#EAE8E4] bg-[#FAF9F7] px-1 pt-2"
+          className="select-none flex-row items-center overflow-visible border-t border-line bg-warm-50 px-1 pt-2"
           style={{ paddingBottom: Math.max(8, insets.bottom), overflow: "visible" }}
         >
           {tabs.map((tab) => {
@@ -527,7 +527,7 @@ export default function TabsLayout() {
                 />
               );
             }
-            const iconColor = active ? "#EA580C" : "#6B6560";
+            const iconColor = active ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted;
             return (
               <Pressable
                 key={tab.name}
@@ -539,11 +539,14 @@ export default function TabsLayout() {
                 <View className="h-7 w-7 items-center justify-center">
                   <TabIcon type={tab.icon} color={iconColor} />
                 </View>
+                {/* A tighter text-size limit than the app's 1.3x: five tabs share a 360dp phone, and
+                    a larger label would break "Bookings" in the middle of the word. */}
                 <Text
+                  maxFontSizeMultiplier={1.15}
                   className={
                     active
-                      ? "text-[11px] font-bold text-[#EA580C]"
-                      : "text-[11px] font-medium text-[#6B6560]"
+                      ? "text-center text-xs font-bold text-action-strong"
+                      : "text-center text-xs font-medium text-text-muted"
                   }
                 >
                   {tab.name}

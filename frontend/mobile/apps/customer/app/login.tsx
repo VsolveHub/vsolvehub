@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { safeNextPath } from "@vsolve/query/native";
 import { useAuthStore, useMobileOtpFlow } from "@vsolve/mobile-core";
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   KeyboardAvoidingView,
@@ -18,7 +18,7 @@ import { readPendingReferral } from "@/features/referral/pending-referral";
 
 function BackArrowIcon() {
   return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#00112e" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={COLOR_TOKENS.text} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
       <Path d="m15 18-6-6 6-6" />
     </Svg>
   );
@@ -38,7 +38,7 @@ export default function LoginScreen() {
 
   if (status === "loading" || status === "signedIn") {
     return (
-      <View className="flex-1 items-center justify-center bg-[#FAF9F7] px-4">
+      <View className="flex-1 items-center justify-center bg-warm-50 px-4">
         <Text className="text-text-secondary">
           {status === "signedIn" ? "Taking you to V Solve Hub…" : "Checking your session…"}
         </Text>
@@ -47,11 +47,11 @@ export default function LoginScreen() {
   }
 
   return (
-    <View className="flex-1 bg-[#FAF9F7]">
+    <View className="flex-1 bg-warm-50">
       {/* Top Navigation Bar with Back to Home */}
       <View
         style={{ paddingTop: Math.max(insets.top, 24) + 8 }}
-        className="flex-row items-center justify-between border-b border-line/60 bg-[#FAF9F7] px-4 pb-3"
+        className="flex-row items-center justify-between border-b border-line/60 bg-warm-50 px-4 pb-3"
       >
         <Pressable
           accessibilityRole="button"

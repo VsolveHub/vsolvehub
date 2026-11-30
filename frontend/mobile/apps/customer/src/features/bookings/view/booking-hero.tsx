@@ -1,5 +1,5 @@
 import { useServerCountdown } from "@vsolve/query/native";
-import { Text, cn } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, cn } from "@vsolve/mobile-ui";
 import { Link } from "expo-router";
 import LottieView from "lottie-react-native";
 import { CalendarClock, CheckCircle2, MapPin, RotateCcw, Wrench, X } from "lucide-react-native";
@@ -18,17 +18,17 @@ import searchAnimationData from "./search-lottie.json";
 type Tone = "success" | "progress" | "warning" | "neutral";
 
 const TONE_SURFACE: Record<Tone, string> = {
-  success: "bg-emerald-50",
-  progress: "bg-orange-50",
-  warning: "bg-amber-50",
+  success: "bg-success-surface",
+  progress: "bg-action-surface",
+  warning: "bg-warning-surface",
   neutral: "bg-surface-sunken",
 };
 
 const TONE_INK: Record<Tone, string> = {
-  success: "#047857",
-  progress: "#EA580C",
-  warning: "#B45309",
-  neutral: "#64748B",
+  success: COLOR_TOKENS.successText,
+  progress: COLOR_TOKENS.actionStrong,
+  warning: COLOR_TOKENS.warningText,
+  neutral: COLOR_TOKENS.textMuted,
 };
 
 function HeroFrame({
@@ -51,7 +51,7 @@ function HeroFrame({
           {icon(TONE_INK[tone])}
         </View>
         <View className="min-w-0 flex-1">
-          <Text accessibilityRole="header" className="text-lg font-bold leading-snug text-navy-950">
+          <Text accessibilityRole="header" className="text-lg font-bold leading-snug text-navy-900">
             {title}
           </Text>
           {children}
@@ -71,9 +71,9 @@ function HeroAction({ href, label }: { href: string; label: string }) {
     <Link href={href as never} asChild>
       <Pressable
         accessibilityRole="button"
-        className="min-h-12 items-center justify-center rounded-xl bg-[#EA580C] px-5 active:bg-[#C2410C]"
+        className="min-h-12 items-center justify-center rounded-xl bg-action px-5 active:bg-action-active"
       >
-        <Text className="text-base font-bold text-white">{label}</Text>
+        <Text className="text-base font-bold text-action-text">{label}</Text>
       </Pressable>
     </Link>
   );
@@ -84,7 +84,7 @@ function TimeLeftBar({ fraction }: { fraction: number }) {
   const width = `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%`;
   return (
     <View className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
-      <View className="h-full rounded-full bg-[#EA580C]" style={{ width: width as `${number}%` }} />
+      <View className="h-full rounded-full bg-action" style={{ width: width as `${number}%` }} />
     </View>
   );
 }
@@ -98,7 +98,7 @@ function SearchingHero({ group }: { group: BookingGroup }) {
   return (
     <View className="items-center rounded-2xl border border-line bg-surface px-5 pb-5 pt-2 shadow-xs">
       <LottieView source={searchAnimationData} autoPlay loop style={{ width: 120, height: 120 }} />
-      <Text accessibilityRole="header" className="text-lg font-bold text-navy-950">
+      <Text accessibilityRole="header" className="text-lg font-bold text-navy-900">
         {group.status === "PARTIALLY_HELD"
           ? "Still finding professionals"
           : total > 1
@@ -144,7 +144,7 @@ function PayHero({ group }: { group: BookingGroup }) {
             : GROUP_STATUS_MEANING[group.status]}
       </Body>
       {canPay(group) && deadline !== null && countdown && !countdown.isExpired ? (
-        <Text className="mt-2 text-sm font-semibold text-[#B45309]" accessibilityLabel={countdown.announce}>
+        <Text className="mt-2 text-sm font-semibold text-warning-text" accessibilityLabel={countdown.announce}>
           Held for you for {countdown.display} (until {formatBookingTime(deadline)})
         </Text>
       ) : null}
@@ -289,27 +289,27 @@ export function ProgressTracker({ step }: { step: number }) {
         return (
           <View key={label} className="flex-1 items-center">
             <View className="w-full flex-row items-center">
-              <View className={cn("h-0.5 flex-1", index === 0 ? "bg-transparent" : index <= step ? "bg-[#EA580C]" : "bg-line")} />
+              <View className={cn("h-0.5 flex-1", index === 0 ? "bg-transparent" : index <= step ? "bg-action" : "bg-line")} />
               <View
                 className={cn(
                   "size-5 items-center justify-center rounded-full border-2",
-                  isDone ? "border-[#EA580C] bg-[#EA580C]" : isCurrent ? "border-[#EA580C] bg-surface" : "border-line bg-surface",
+                  isDone ? "border-action bg-action" : isCurrent ? "border-action bg-surface" : "border-line bg-surface",
                 )}
               >
-                {isDone ? <Text className="text-[10px] font-bold text-white">✓</Text> : null}
-                {isCurrent ? <View className="size-2 rounded-full bg-[#EA580C]" /> : null}
+                {isDone ? <Text className="text-xs font-bold text-white">✓</Text> : null}
+                {isCurrent ? <View className="size-2 rounded-full bg-action" /> : null}
               </View>
               <View
                 className={cn(
                   "h-0.5 flex-1",
-                  index === TRACKER_STEPS.length - 1 ? "bg-transparent" : index < step ? "bg-[#EA580C]" : "bg-line",
+                  index === TRACKER_STEPS.length - 1 ? "bg-transparent" : index < step ? "bg-action" : "bg-line",
                 )}
               />
             </View>
             <Text
               className={cn(
-                "mt-1.5 text-center text-[11px]",
-                isDone || isCurrent ? "font-semibold text-navy-950" : "text-text-muted",
+                "mt-1.5 text-center text-xs",
+                isDone || isCurrent ? "font-semibold text-navy-900" : "text-text-muted",
               )}
             >
               {label}

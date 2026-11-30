@@ -1,11 +1,24 @@
 // Ported from frontend/apps/customer/features/activity/view/activity-screen.tsx
 import { describeError, usePagedList, useServerCountdown } from "@vsolve/query/native";
-import { Badge, Button, COLOR_TOKENS, EmptyState, ErrorState, Input, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import {
+  AppHeader,
+  Badge,
+  Button,
+  COLOR_TOKENS,
+  EmptyState,
+  ErrorState,
+  Input,
+  ListCard,
+  Screen,
+  Skeleton,
+  Tabs,
+  Text,
+  buttonStyles,
+} from "@vsolve/mobile-ui";
 import { type Href, Link, useLocalSearchParams, useRouter } from "expo-router";
-import { ArrowLeft, Search, X } from "lucide-react-native";
-import { useState } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Search, X } from "lucide-react-native";
+import { useState, type ReactNode } from "react";
+import { Pressable, View } from "react-native";
 
 import { useIsDesktop } from "@/lib/responsive";
 
@@ -53,8 +66,8 @@ import {
 } from "@/features/stays/queries";
 import { StayEnquiryCard, StayReservationCard, StayVisitCard } from "@/features/stays/view";
 import { requestHref } from "@/lib/routes";
-import { CatalogServiceThumbRow } from "@/features/catalog/view/catalog-service-thumb";
-import { serviceSlugFromLineCode } from "@/features/catalog/service-cover";
+import { CatalogServiceThumb } from "@/features/catalog/view/catalog-service-thumb";
+import { serviceSlugFromLineCode, type CatalogServiceHint } from "@/features/catalog/service-cover";
 
 export function requestBelongsInBookings(requirement: RequirementSummary): boolean {
   return requirement.engagement_id === null;
@@ -207,7 +220,6 @@ const MARKETPLACE_LABEL: Partial<Record<BookingItem["kind"], string>> = {
 export function ActivityScreen() {
   const router = useRouter();
   const isDesktop = useIsDesktop();
-  const insets = useSafeAreaInsets();
   const requirementsQuery = useMyRequests();
   const engagementsQuery = useEngagements();
   const groupsQuery = useBookingGroups();
@@ -297,40 +309,26 @@ export function ActivityScreen() {
   };
 
   return (
-    <ScrollView
-      className="flex-1"
-      style={{ paddingTop: Math.max(insets.top, 20) }}
-      contentContainerClassName="mx-auto w-full max-w-4xl px-4 pb-16 pt-2"
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
-      }
-    >
-      {/* Back button with text matching user request */}
-      <View className="mb-2.5">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={isDesktop ? "Back to Home" : "Back"}
-          hitSlop={8}
-          onPress={() => {
+    <Screen
+      scroll
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      contentClassName="mx-auto w-full max-w-4xl px-4 pb-16 pt-2"
+      header={
+        <AppHeader
+          title="Your bookings"
+          backLabel={isDesktop ? "Back to Home" : "Back"}
+          onBack={() => {
             if (!isDesktop && router.canGoBack()) {
               router.back();
             } else {
               router.replace("/" as never);
             }
           }}
-          className="flex-row items-center gap-1.5 self-start py-1 -ml-1 cursor-pointer active:opacity-70 group"
-        >
-          <ArrowLeft size={18} color="#0F172A" strokeWidth={2.4} />
-          <Text className="text-sm font-bold text-navy-900 group-hover:text-action">
-            {isDesktop ? "Back to Home" : "Back"}
-          </Text>
-        </Pressable>
-      </View>
-
-      <View className="gap-3">
-        <Text className="shrink-0 text-2xl font-extrabold tracking-tight text-navy-900">Your Bookings</Text>
-        <BookingsSearchField value={searchQuery} onChange={setSearchQuery} />
-      </View>
+        />
+      }
+    >
+      <BookingsSearchField value={searchQuery} onChange={setSearchQuery} />
 
       {hasDirectPay ? (
         <View className="mt-4 rounded-control border border-line bg-surface px-4 py-3 shadow-sm">
@@ -427,7 +425,7 @@ export function ActivityScreen() {
           </Button>
         </View>
       ) : null}
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -445,8 +443,8 @@ function BookingTypeFilter({
     ...present.map((type) => ({ type, label: BOOKING_TYPE_LABELS[type] })),
   ];
   return (
-    <View accessibilityRole="tablist" accessibilityLabel="Booking type" className="mt-4">
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="flex-row gap-2">
+    // Wraps to a second line instead of scrolling sideways, so no type is hidden off the edge.
+    <View accessibilityRole="tablist" accessibilityLabel="Booking type" className="mt-4 flex-row flex-wrap gap-2">
         {options.map(({ type, label }) => {
           const active = selected === type;
           return (
@@ -467,7 +465,6 @@ function BookingTypeFilter({
             </Link>
           );
         })}
-      </ScrollView>
     </View>
   );
 }
@@ -481,34 +478,16 @@ function BookingStatusTabs({
   counts: Record<BookingStatusTab, number>;
   type: BookingType | null;
 }) {
+  const router = useRouter();
   return (
-    <View className="mt-5 border-b border-line/80">
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="-mx-4 flex-row gap-1 px-4">
-        {BOOKING_STATUS_TABS.map((tab) => {
-          const isSelected = tab === selected;
-          const tabCopy = BOOKING_STATUS_COPY[tab];
-          return (
-            <Link key={tab} href={bookingStatusHref(tab, type) as Href} asChild>
-              <Pressable
-                accessibilityRole="tab"
-                accessibilityState={{ selected: isSelected }}
-                accessibilityLabel={`${tabCopy.label} ${counts[tab]}`}
-                className={`min-h-11 flex-row items-center gap-2 border-b-2 px-2.5 pb-2.5 pt-1 ${
-                  isSelected ? "border-action" : "border-transparent"
-                }`}
-              >
-                <Text className={isSelected ? "text-sm font-extrabold text-navy-900" : "text-sm font-semibold text-text-secondary"}>
-                  {tabCopy.label}
-                </Text>
-                <Text className={isSelected ? "text-sm font-extrabold tabular-nums text-navy-900" : "text-sm font-bold tabular-nums text-text-secondary"}>
-                  {counts[tab]}
-                </Text>
-              </Pressable>
-            </Link>
-          );
-        })}
-      </ScrollView>
-    </View>
+    <Tabs
+      label="Booking status"
+      className="mt-5"
+      selected={selected}
+      // Replace, not push: Back leaves Bookings instead of stepping back through the tabs.
+      onSelect={(tab) => router.replace(bookingStatusHref(tab, type) as Href)}
+      items={BOOKING_STATUS_TABS.map((tab) => ({ key: tab, label: BOOKING_STATUS_COPY[tab].label, count: counts[tab] }))}
+    />
   );
 }
 
@@ -523,7 +502,9 @@ function BookingsSearchField({ value, onChange }: { value: string; onChange: (va
         <Input
           value={value}
           onChangeText={onChange}
-          placeholder="Search by service name, booking ID or keyword…"
+          // Short enough to show whole in one line on a 360dp phone with large text; a longer
+          // hint ("by service name, booking ID or keyword") was cut off there.
+          placeholder="Search bookings"
           autoComplete="off"
           enterKeyHint="search"
           accessibilityLabel="Search bookings"
@@ -562,7 +543,7 @@ function BookingTimelineRow({ item }: { item: BookingItem }) {
     default:
       return (
         <View className="gap-1.5" testID={`booking-${item.kind}`}>
-          <Text className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+          <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
             {MARKETPLACE_LABEL[item.kind]}
           </Text>
           {item.kind === "rental" ? <RentalBookingCard booking={item.booking} /> : null}
@@ -574,6 +555,35 @@ function BookingTimelineRow({ item }: { item: BookingItem }) {
         </View>
       );
   }
+}
+
+/** One booking: the kit's ListCard, which shows the status above the full title. */
+function BookingCard({
+  href,
+  hint,
+  status,
+  title,
+  detail,
+  amount,
+}: {
+  href: string;
+  hint: CatalogServiceHint;
+  status: ReactNode;
+  title: string;
+  detail: string | null;
+  amount?: ReactNode;
+}) {
+  return (
+    <Link href={href as Href} asChild>
+      <ListCard
+        media={<CatalogServiceThumb hint={hint} />}
+        status={status}
+        title={title}
+        detail={detail}
+        amount={amount}
+      />
+    </Link>
+  );
 }
 
 function BookingGroupRow({ group }: { group: BookingGroup }) {
@@ -596,33 +606,18 @@ function BookingGroupRow({ group }: { group: BookingGroup }) {
   const serviceSlug = serviceLine ? serviceSlugFromLineCode(serviceLine.code) : null;
 
   return (
-    <Link href={`/bookings/${group.id}`} asChild>
-      <Pressable className="overflow-hidden rounded-2xl border border-line bg-surface p-3.5 shadow-2xs active:bg-surface-sunken">
-        <CatalogServiceThumbRow hint={{ slug: serviceSlug, name: baseName }}>
-          <View className="gap-1.5">
-            <View className="flex-row items-start justify-between gap-2">
-              <Text numberOfLines={2} className="min-w-0 flex-1 text-base font-extrabold leading-snug text-navy-900">
-                {displayName}
-              </Text>
-              <GroupStatusBadge group={group} />
-            </View>
-
-            <View className="flex-row items-baseline justify-between gap-2 pt-0.5">
-              {detail ? (
-                <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-text-secondary">
-                  {detail}
-                </Text>
-              ) : (
-                <View />
-              )}
-              {showPrice && first ? (
-                <Money value={first.total} className="shrink-0 text-base font-extrabold tabular-nums text-navy-900" />
-              ) : null}
-            </View>
-          </View>
-        </CatalogServiceThumbRow>
-      </Pressable>
-    </Link>
+    <BookingCard
+      href={`/bookings/${group.id}`}
+      hint={{ slug: serviceSlug, name: baseName }}
+      status={<GroupStatusBadge group={group} />}
+      title={displayName}
+      detail={detail}
+      amount={
+        showPrice && first ? (
+          <Money value={first.total} className="shrink-0 text-base font-extrabold tabular-nums text-navy-900" />
+        ) : null
+      }
+    />
   );
 }
 
@@ -631,29 +626,23 @@ function EngagementListRow({ row }: { row: EngagementRowView }) {
   const title = row.serviceName ?? row.activeStageLabel ?? nouns.engagementTitle;
   const line = engagementListLine(row, nouns);
   return (
-    <Link href={`/jobs/${row.engagementId}`} asChild>
-      <Pressable className="overflow-hidden rounded-2xl border border-line bg-surface p-3.5 shadow-2xs active:bg-surface-sunken">
-        <CatalogServiceThumbRow hint={{ slug: row.serviceSlug, name: row.serviceName }}>
-          <View className="gap-1.5">
-            <View className="flex-row items-start justify-between gap-2">
-              <Text numberOfLines={2} className="min-w-0 flex-1 text-base font-extrabold leading-snug text-navy-900">
-                {title}
-              </Text>
-              <View className="flex-row flex-wrap items-center gap-1.5">
-                {row.isDisputed ? <Badge tone="danger">Problem raised</Badge> : null}
-                <EngagementStatusBadge status={row.status} />
-              </View>
-            </View>
-            <View className="flex-row items-baseline justify-between gap-2 pt-0.5">
-              {line ? <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-text-secondary">{line}</Text> : <View />}
-              {row.stagedTotalPaise > 0 ? (
-                <Text className="shrink-0 text-base font-extrabold tabular-nums text-navy-900">{row.stagedTotalLabel}</Text>
-              ) : null}
-            </View>
-          </View>
-        </CatalogServiceThumbRow>
-      </Pressable>
-    </Link>
+    <BookingCard
+      href={`/jobs/${row.engagementId}`}
+      hint={{ slug: row.serviceSlug, name: row.serviceName }}
+      status={
+        <>
+          {row.isDisputed ? <Badge tone="danger">Problem raised</Badge> : null}
+          <EngagementStatusBadge status={row.status} />
+        </>
+      }
+      title={title}
+      detail={line}
+      amount={
+        row.stagedTotalPaise > 0 ? (
+          <Text className="shrink-0 text-base font-extrabold tabular-nums text-navy-900">{row.stagedTotalLabel}</Text>
+        ) : null
+      }
+    />
   );
 }
 
@@ -695,24 +684,12 @@ function RequestRow({ request, href, isClosed }: { request: RequestRowView; href
               ? "Closed"
               : request.serviceBy;
   return (
-    <Link href={href} asChild>
-      <Pressable className="overflow-hidden rounded-2xl border border-line bg-surface p-3.5 shadow-2xs active:bg-surface-sunken">
-        <CatalogServiceThumbRow hint={{ name: request.title, categorySlug: request.categorySlug }}>
-          <View className="gap-1.5">
-            <View className="flex-row items-start justify-between gap-2">
-              <Text numberOfLines={2} className="min-w-0 flex-1 text-base font-extrabold leading-snug text-navy-900">
-                {request.title}
-              </Text>
-              <RequestStateBadge state={state} />
-            </View>
-            <View className="flex-row items-baseline justify-between gap-2 pt-0.5">
-              <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-text-secondary">
-                {line}
-              </Text>
-            </View>
-          </View>
-        </CatalogServiceThumbRow>
-      </Pressable>
-    </Link>
+    <BookingCard
+      href={href}
+      hint={{ name: request.title, categorySlug: request.categorySlug }}
+      status={<RequestStateBadge state={state} />}
+      title={request.title}
+      detail={line}
+    />
   );
 }

@@ -3,7 +3,7 @@
 // The native module is missing in Expo Go and older dev builds, so it is loaded lazily and
 // the mic button reports "unavailable" there instead of crashing the screen.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
+import { useToast } from "@vsolve/mobile-ui";
 
 type SpeechModule = typeof import("expo-speech-recognition");
 
@@ -35,6 +35,7 @@ interface Options {
 
 export function useVoiceSearch({ onPartial, onFinal, onUnavailable }: Options) {
   const [listening, setListening] = useState(false);
+  const toast = useToast();
   const handlers = useRef({ onPartial, onFinal });
   useEffect(() => {
     handlers.current = { onPartial, onFinal };
@@ -69,10 +70,10 @@ export function useVoiceSearch({ onPartial, onFinal, onUnavailable }: Options) {
         setListening(false);
         if (event.error === "no-speech" || event.error === "aborted" || event.error === "speech-timeout") return;
         if (event.error === "not-allowed") {
-          Alert.alert("Microphone blocked", "Allow microphone access in your settings to search by voice.");
+          toast.notify("Allow microphone access in your settings to search by voice.", "info");
           return;
         }
-        Alert.alert("Voice search", "We couldn't hear that. Please try again.");
+        toast.notify("We couldn't hear that. Please try again.", "info");
       }),
     ];
     return () => {
@@ -83,7 +84,7 @@ export function useVoiceSearch({ onPartial, onFinal, onUnavailable }: Options) {
         // not running
       }
     };
-  }, []);
+  }, [toast]);
 
   const start = useCallback(async () => {
     if (!speech || !isAvailable()) {
@@ -91,13 +92,13 @@ export function useVoiceSearch({ onPartial, onFinal, onUnavailable }: Options) {
         onUnavailable();
         return;
       }
-      Alert.alert("Voice search unavailable", "Speech recognition isn't supported on this device or browser.");
+      toast.notify("Voice search isn't supported on this device.", "info");
       return;
     }
     const mod = speech.ExpoSpeechRecognitionModule;
     const permission = await mod.requestPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert("Microphone permission needed", "Allow microphone access to search by voice.");
+      toast.notify("Allow microphone access to search by voice.", "info");
       return;
     }
     finalSent.current = false;
@@ -107,9 +108,9 @@ export function useVoiceSearch({ onPartial, onFinal, onUnavailable }: Options) {
       mod.start({ lang: "en-IN", interimResults: true, continuous: false, maxAlternatives: 1 });
     } catch {
       setListening(false);
-      Alert.alert("Voice search", "Couldn't start listening. Please try again.");
+      toast.notify("Couldn't start listening. Please try again.", "danger");
     }
-  }, [onUnavailable]);
+  }, [onUnavailable, toast]);
 
   const stop = useCallback(() => {
     try {

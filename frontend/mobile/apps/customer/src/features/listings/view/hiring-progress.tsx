@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Alert, Linking, TextInput, View } from "react-native";
+import { Linking, TextInput, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Button, Text, useToast, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import {
   Award,
   Calendar,
@@ -22,6 +22,7 @@ function stepIndex(status: string): number {
 }
 
 export function HiringProgress({ app }: { app: ListingApplication }) {
+  const toast = useToast();
   const qc = useQueryClient();
   const [asking, setAsking] = useState<null | "reschedule" | "decline">(null);
   const [note, setNote] = useState("");
@@ -35,17 +36,14 @@ export function HiringProgress({ app }: { app: ListingApplication }) {
       setAsking(null);
       setNote("");
       void qc.invalidateQueries({ queryKey: ["my-listing-applications"] });
-      Alert.alert(
-        "Response Sent",
-        action === "accept"
+      toast.notify(action === "accept"
           ? "You accepted the interview invitation."
           : action === "reschedule"
             ? "Your reschedule request has been sent to the employer."
-            : "Interview declined.",
-      );
+            : "Interview declined.", "success");
     },
     onError: (err: any) => {
-      Alert.alert("Error", err?.message || "Failed to update interview.");
+      toast.notify(err?.message || "Failed to update interview.", "danger");
     },
   });
 
@@ -65,12 +63,12 @@ export function HiringProgress({ app }: { app: ListingApplication }) {
               <View
                 key={name}
                 className={`flex-1 rounded-full py-1.5 items-center justify-center ${
-                  on ? "bg-[#ea580c]" : "bg-[#f4f1ec]"
+                  on ? "bg-action" : "bg-warm-100"
                 }`}
               >
                 <Text
                   className={`text-xs ${
-                    on ? "font-bold text-white" : "font-medium text-text-secondary"
+                    on ? "font-bold text-action-text" : "font-medium text-text-secondary"
                   }`}
                 >
                   {name}
@@ -83,9 +81,9 @@ export function HiringProgress({ app }: { app: ListingApplication }) {
 
       {/* Interview Invitation / Status Card */}
       {interview && interview.status !== "CANCELLED" && !connected && !hired ? (
-        <View className="rounded-2xl border border-sky-300 bg-sky-50/70 p-3.5 gap-2">
+        <View className="rounded-2xl border border-info-line bg-info-surface/70 p-3.5 gap-2">
           <View className="flex-row items-center justify-between">
-            <Text className="text-sm font-extrabold text-sky-950">
+            <Text className="text-sm font-extrabold text-info-text">
               {interview.status === "PROPOSED"
                 ? "Interview Invitation"
                 : `Interview · ${interview.status_label || interview.status}`}
@@ -97,7 +95,7 @@ export function HiringProgress({ app }: { app: ListingApplication }) {
 
           <View className="flex-row items-center gap-1.5">
             <Calendar size={13} color="#0284c7" />
-            <Text className="text-xs font-semibold text-sky-900">
+            <Text className="text-xs font-semibold text-info-text">
               {interview.scheduled_date} at {interview.start_time.slice(0, 5)}
             </Text>
           </View>
@@ -105,19 +103,20 @@ export function HiringProgress({ app }: { app: ListingApplication }) {
           {interview.location_text ? (
             <View className="flex-row items-center gap-1.5">
               <MapPin size={13} color="#0284c7" />
-              <Text className="text-xs text-sky-800">{interview.location_text}</Text>
+              <Text className="text-xs text-info-text">{interview.location_text}</Text>
             </View>
           ) : null}
 
           {interview.note ? (
-            <Text className="text-xs italic text-sky-700">“{interview.note}”</Text>
+            <Text className="text-xs italic text-info-text">“{interview.note}”</Text>
           ) : null}
 
           {/* Actions for Candidate */}
           {interview.status === "PROPOSED" ? (
             asking ? (
-              <View className="mt-2 gap-2 border-t border-sky-200/80 pt-2.5">
+              <View className="mt-2 gap-2 border-t border-info-line/80 pt-2.5">
                 <TextInput
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
                   multiline
                   numberOfLines={2}
                   maxLength={480}
@@ -127,9 +126,9 @@ export function HiringProgress({ app }: { app: ListingApplication }) {
                       ? "e.g. Any day after 4 PM works for me."
                       : "Optional reason"
                   }
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={COLOR_TOKENS.textMuted}
                   onChangeText={setNote}
-                  className="rounded-xl border border-sky-200 bg-white p-2.5 text-xs text-text"
+                  className="rounded-xl border border-info-line bg-white p-2.5 text-xs text-text"
                 />
                 <View className="flex-row gap-2">
                   <Button
@@ -150,7 +149,7 @@ export function HiringProgress({ app }: { app: ListingApplication }) {
                 </View>
               </View>
             ) : (
-              <View className="mt-2 flex-row flex-wrap gap-2 border-t border-sky-200/80 pt-2.5">
+              <View className="mt-2 flex-row flex-wrap gap-2 border-t border-info-line/80 pt-2.5">
                 <Button
                   size="sm"
                   variant="primary"
@@ -184,18 +183,18 @@ export function HiringProgress({ app }: { app: ListingApplication }) {
 
       {/* Connected Confirmation Banner */}
       {hired ? (
-        <View className="flex-row items-start gap-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3">
-          <Award size={16} color="#059669" />
-          <Text className="flex-1 text-xs font-semibold leading-relaxed text-emerald-950">
+        <View className="flex-row items-start gap-2 rounded-xl border border-success-line bg-success-surface p-3">
+          <Award size={16} color={COLOR_TOKENS.successText} />
+          <Text className="flex-1 text-xs font-semibold leading-relaxed text-success-text">
             Congratulations! The employer has hired you. Continue directly with them for joining details.
           </Text>
         </View>
       ) : null}
 
       {connected ? (
-        <View className="flex-row items-start gap-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3">
-          <CheckCircle2 size={16} color="#059669" className="mt-0.5" />
-          <Text className="flex-1 text-xs font-semibold leading-relaxed text-emerald-950">
+        <View className="flex-row items-start gap-2 rounded-xl border border-success-line bg-success-surface p-3">
+          <CheckCircle2 size={16} color={COLOR_TOKENS.successText} className="mt-0.5" />
+          <Text className="flex-1 text-xs font-semibold leading-relaxed text-success-text">
             V Solve Hub has completed the connection. You can now contact the employer directly.
           </Text>
         </View>
@@ -209,7 +208,7 @@ export function HiringProgress({ app }: { app: ListingApplication }) {
           onPress={() => void Linking.openURL(`tel:${app.employer_phone}`)}
           className="flex-row items-center justify-center gap-2 self-start px-4"
         >
-          <Phone size={14} color="#ffffff" />
+          <Phone size={14} color={COLOR_TOKENS.white} />
           <Text className="text-xs font-bold text-white">
             Call {app.employer_name || "Employer"} · {app.employer_phone}
           </Text>

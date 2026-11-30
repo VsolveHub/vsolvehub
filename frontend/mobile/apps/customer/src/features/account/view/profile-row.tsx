@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import Svg, { Path } from "react-native-svg";
 
 export interface ProfileRowProps {
@@ -38,13 +38,13 @@ export function ProfileRow({
         <View className="min-w-0 flex-1">
           <Text
             className={`text-sm font-bold ${
-              destructive ? "text-red-600" : "text-navy-900"
+              destructive ? "text-danger-text" : "text-navy-900"
             }`}
           >
             {title}
           </Text>
           {subtitle ? (
-            <Text className="mt-0.5 text-xs text-text-muted" numberOfLines={1}>
+            <Text className="mt-0.5 text-xs text-text-muted">
               {subtitle}
             </Text>
           ) : null}
@@ -57,7 +57,7 @@ export function ProfileRow({
           width={18}
           height={18}
           fill="none"
-          stroke="#6B6560"
+          stroke={COLOR_TOKENS.textMuted}
           strokeWidth={2}
         >
           <Path d="m9 18 6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />

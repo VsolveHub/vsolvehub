@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { EmptyState, ErrorState, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, EmptyState, ErrorState, Text } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   FileCheck2,
@@ -192,7 +192,7 @@ export function RentalsBrowseScreen() {
           className="flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1.5 shadow-2xs active:bg-surface-sunken"
         >
           <FileCheck2 size={13} color="#D97706" />
-          <Text className="text-[11px] font-bold text-navy-900">
+          <Text className="text-xs font-bold text-navy-900">
             {isNarrow ? "Bookings" : "My bookings"}
           </Text>
         </Pressable>
@@ -246,7 +246,7 @@ export function RentalsBrowseScreen() {
       centerContent={
         rentalsQuery.isLoading ? (
           <View className="items-center justify-center py-12">
-            <ActivityIndicator size="large" color="#0B1B3D" />
+            <ActivityIndicator size="large" color={COLOR_TOKENS.text} />
           </View>
         ) : rentalsQuery.error ? (
           <ErrorState
@@ -257,7 +257,7 @@ export function RentalsBrowseScreen() {
           />
         ) : rentals.length === 0 ? (
           <EmptyState
-            icon={<Wrench size={28} color="#94A3B8" />}
+            icon={<Wrench size={28} color={COLOR_TOKENS.textMuted} />}
             title="No rental equipment found"
             description="Try adjusting your category or search filters to see more equipment."
             action={

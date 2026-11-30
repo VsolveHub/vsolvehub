@@ -98,7 +98,7 @@
     "start": "expo start",
     "android": "expo start --android",
     "web": "expo start --web",
-    "lint": "expo lint",
+    "lint": "node ../../scripts/ui-guard.mjs customer && expo lint",
     "check:fonts": "node ../../scripts/check-fonts.mjs",
     "typecheck": "tsc --noEmit",
     "test": "jest"

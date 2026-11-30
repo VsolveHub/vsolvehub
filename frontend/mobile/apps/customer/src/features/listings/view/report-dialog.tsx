@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Button, ChoiceChips, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, ChoiceChips, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { Flag, X } from "lucide-react-native";
 
 export interface ReportDialogProps {
@@ -51,11 +51,11 @@ export function ReportDialog({
         <View className="max-h-[90%] rounded-t-3xl border-t border-line bg-surface p-5 pb-8 shadow-2xl">
           <View className="flex-row items-center justify-between border-b border-line pb-3">
             <View className="flex-row items-center gap-2">
-              <Flag size={18} color="#f87000" />
+              <Flag size={18} color={COLOR_TOKENS.action} />
               <Text className="text-base font-bold text-text">Report Listing</Text>
             </View>
             <Pressable hitSlop={12} accessibilityRole="button" accessibilityLabel="Close report dialog" onPress={onClose} className="p-1">
-              <X size={18} color="#6B6560" />
+              <X size={18} color={COLOR_TOKENS.textMuted} />
             </Pressable>
           </View>
 
@@ -81,6 +81,7 @@ export function ReportDialog({
               <View>
                 <Text className="mb-1 text-xs font-semibold text-text">Additional Details</Text>
                 <TextInput
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
                   value={detail}
                   onChangeText={onDetailChange}
                   multiline

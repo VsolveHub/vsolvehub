@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Skeleton, Text } from "@vsolve/mobile-ui";
+import { Skeleton, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
@@ -124,7 +124,7 @@ function DesktopListingCard({ listing }: { listing: Listing }) {
   };
 
   return (
-    <View className="group relative flex-col md:flex-row w-full min-h-[220px] md:h-[230px] rounded-[24px] border border-[#E8E3DE] bg-[#FFFFFF] shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_6px_20px_rgba(0,0,0,0.07)] hover:border-[#ded8d2] transition-all duration-300 overflow-hidden">
+    <View className="group relative flex-col md:flex-row w-full min-h-[220px] md:h-[230px] rounded-[24px] border border-[#E8E3DE] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_6px_20px_rgba(0,0,0,0.07)] hover:border-[#ded8d2] transition-all duration-300 overflow-hidden">
       {/* Left Section: Image (~21% width, 100% height, full cover, no overflow) */}
       <Pressable
         accessibilityRole="button"
@@ -155,7 +155,6 @@ function DesktopListingCard({ listing }: { listing: Listing }) {
             >
               <Text
                 className="text-[24px] md:text-[27px] font-bold text-[#15264D] tracking-tight leading-tight hover:text-[#FF7900] transition-colors"
-                numberOfLines={1}
               >
                 {listing.title}
               </Text>
@@ -164,7 +163,6 @@ function DesktopListingCard({ listing }: { listing: Listing }) {
               <View className="mt-1.5 flex-row items-center gap-2 flex-wrap">
                 <Text
                   className="text-[15px] md:text-[16px] font-semibold text-[#15264D]/90"
-                  numberOfLines={1}
                 >
                   {employerName(employer)}
                 </Text>
@@ -180,7 +178,7 @@ function DesktopListingCard({ listing }: { listing: Listing }) {
                 ) : null}
               </View>
               {employerDetail ? (
-                <Text className="mt-1 text-[13px] text-[#5F6B7E] font-normal" numberOfLines={1}>
+                <Text className="mt-1 text-[13px] text-[#5F6B7E] font-normal">
                   {employerDetail}
                 </Text>
               ) : null}
@@ -369,7 +367,7 @@ export function DesktopListingsBrowse() {
 
   return (
     <ScrollView
-      className="flex-1 bg-[#FAF9F7]"
+      className="flex-1 bg-warm-50"
       contentContainerClassName="min-h-screen justify-between"
       showsVerticalScrollIndicator
     >
@@ -393,7 +391,7 @@ export function DesktopListingsBrowse() {
         <View className="relative overflow-hidden rounded-[24px] border border-[#E8E3DE] bg-white p-6 sm:p-10 shadow-xs">
           <View className="flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <View className="max-w-2xl gap-2">
-              <Text className="text-3xl font-extrabold tracking-tight text-[#0B1B3D] sm:text-4xl">
+              <Text className="text-3xl font-extrabold tracking-tight text-navy-900 sm:text-4xl">
                 Find Your Next Opportunity
               </Text>
               <Text className="text-sm text-slate-500 sm:text-base">
@@ -408,7 +406,7 @@ export function DesktopListingsBrowse() {
               className="flex-row items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs cursor-pointer hover:bg-slate-50"
             >
               <FileCheck2 size={16} color="#0B1B3D" />
-              <Text className="text-sm font-semibold text-[#0B1B3D]">
+              <Text className="text-sm font-semibold text-navy-900">
                 My Applications
               </Text>
             </Pressable>
@@ -420,6 +418,7 @@ export function DesktopListingsBrowse() {
             <View className="flex-1 w-full flex-row items-center gap-3 rounded-xl border border-[#E5E1DC] bg-white px-3.5 py-2.5">
               <Search size={16} color="#94A3B8" />
               <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 value={draftQuery}
                 onChangeText={setDraftQuery}
                 onSubmitEditing={handleSearchSubmit}
@@ -433,6 +432,7 @@ export function DesktopListingsBrowse() {
             <View className="w-full md:w-[260px] flex-row items-center gap-3 rounded-xl border border-[#E5E1DC] bg-white px-3.5 py-2.5">
               <MapPin size={16} color="#94A3B8" />
               <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 value={draftLocation}
                 onChangeText={setDraftLocation}
                 onSubmitEditing={handleSearchSubmit}
@@ -461,7 +461,7 @@ export function DesktopListingsBrowse() {
               <UserCheck size={20} color="#EA580C" />
             </View>
             <View className="flex-1 min-w-0">
-              <Text className="text-base font-bold text-[#0B1B3D]">
+              <Text className="text-base font-bold text-navy-900">
                 For job seekers & candidates
               </Text>
               <Text className="text-xs sm:text-sm text-slate-600 mt-0.5">
@@ -612,7 +612,7 @@ export function DesktopListingsBrowse() {
 
               {selectedCategory ? (
                 <View className="flex-row items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 border border-slate-300">
-                  <Text className="text-[11px] font-bold text-[#0B1B3D]">
+                  <Text className="text-[11px] font-bold text-navy-900">
                     Active:{" "}
                     {categories.find(
                       (c: { value: string; label: string }) =>
@@ -630,6 +630,7 @@ export function DesktopListingsBrowse() {
             <View className="flex-row items-center rounded-full border border-slate-200 bg-[#F8F7F5] px-3 py-1.5 w-44">
               <Search size={13} color="#94A3B8" />
               <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 value={roleSearch}
                 onChangeText={setRoleSearch}
                 placeholder="Filter roles..."
@@ -654,8 +655,8 @@ export function DesktopListingsBrowse() {
                   onPress={() => setSelectedCategory(isSelected ? "" : cat.value)}
                   className={`rounded-full px-3.5 py-1.5 cursor-pointer transition ${
                     isSelected
-                      ? "bg-[#0B1B3D] shadow-xs"
-                      : "border border-slate-200 bg-[#FAF9F7] hover:border-slate-300 hover:bg-white"
+                      ? "bg-navy-900 shadow-xs"
+                      : "border border-slate-200 bg-warm-50 hover:border-slate-300 hover:bg-white"
                   }`}
                 >
                   <Text
@@ -704,7 +705,7 @@ export function DesktopListingsBrowse() {
           </View>
         ) : displayListings.length === 0 ? (
           <View className="items-center justify-center rounded-[24px] border border-slate-200 bg-white p-12">
-            <Text className="text-lg font-bold text-[#0B1B3D]">
+            <Text className="text-lg font-bold text-navy-900">
               No career listings found
             </Text>
             <Text className="text-sm text-slate-500 mt-1 text-center max-w-md">
@@ -712,7 +713,7 @@ export function DesktopListingsBrowse() {
             </Text>
             <Pressable
               onPress={clearAllFilters}
-              className="mt-4 rounded-xl bg-[#0B1B3D] px-5 py-2.5 cursor-pointer"
+              className="mt-4 rounded-xl bg-navy-900 px-5 py-2.5 cursor-pointer"
             >
               <Text className="text-sm font-bold text-white">Reset Filters</Text>
             </Pressable>

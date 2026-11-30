@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/engagement/view/engagement-screen.tsx
 import { describeError, isStageNotFundable, type StageKind } from "@vsolve/query/native";
 import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
-import { Badge, Button, Dialog, EmptyState, ErrorState, Readout, Sheet, Skeleton, Text, Timeline, TimelineEvent, buttonStyles } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Button, Dialog, EmptyState, ErrorState, Readout, Sheet, Skeleton, Text, Timeline, TimelineEvent, buttonStyles } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import { useRef, useState, type ComponentRef, type ReactNode } from "react";
@@ -63,7 +63,7 @@ function BackToBookingsButton() {
       }}
       className="mb-4 flex-row items-center gap-1.5 self-start rounded-full border border-line bg-surface px-3 py-1.5 shadow-2xs active:bg-surface-hover"
     >
-      <ChevronLeft size={16} color="#00112e" />
+      <ChevronLeft size={16} color={COLOR_TOKENS.text} />
       <Text className="text-xs font-bold text-navy-900">Back to Bookings</Text>
     </Pressable>
   );
@@ -137,7 +137,7 @@ export function EngagementScreen({ engagementId }: { engagementId: string }) {
         className="flex-1"
         contentContainerClassName="gap-4 px-4 pb-16 pt-6"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refetchAll} colors={["#f87000"]} tintColor="#f87000" />
+          <RefreshControl refreshing={refreshing} onRefresh={refetchAll} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
         }
       >
         <BackToBookingsButton />
@@ -152,7 +152,7 @@ export function EngagementScreen({ engagementId }: { engagementId: string }) {
       className="flex-1"
       contentContainerClassName="px-4 pb-16 pt-6"
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refetchAll} colors={["#f87000"]} tintColor="#f87000" />
+        <RefreshControl refreshing={refreshing} onRefresh={refetchAll} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
       }
     >
       <BackToBookingsButton />
@@ -380,7 +380,7 @@ function RecordDisclosure({
           fill="none"
           style={open ? { transform: [{ rotate: "180deg" }] } : undefined}
         >
-          <Path d="m6 9 6 6 6-6" stroke="#756c5e" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="m6 9 6 6 6-6" stroke={COLOR_TOKENS.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       </Pressable>
       {open ? <View className="border-t border-line bg-canvas px-4 pb-4">{children}</View> : null}
@@ -391,7 +391,7 @@ function RecordDisclosure({
 function ForwardChevron() {
   return (
     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-      <Path d="m9 18 6-6-6-6" stroke="#00112e" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="m9 18 6-6-6-6" stroke={COLOR_TOKENS.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -402,7 +402,7 @@ function RecordIcon({ kind }: { kind: "agreement" | "folder" }) {
   return (
     <View className="size-9 shrink-0 items-center justify-center rounded-full bg-surface-sunken">
       <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-        <Path d={path} stroke="#d65e00" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+        <Path d={path} stroke={COLOR_TOKENS.actionActive} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
     </View>
   );
@@ -855,12 +855,12 @@ function ProjectHero({
 /** Stage circle colours, from the web's border / background / text classes per status. */
 const MAP_STAGE_CLASS: Record<string, { circle: string; ink: string }> = {
   PENDING: { circle: "border-navy-500 bg-navy-800", ink: "#b0c2e8" },
-  IN_PROGRESS: { circle: "border-action-line bg-action", ink: "#00112e" },
-  CORRECTION_REQUESTED: { circle: "border-action-line bg-action", ink: "#00112e" },
-  AWAITING_REVIEW: { circle: "border-white bg-white", ink: "#00112e" },
-  APPROVED: { circle: "border-success-line bg-success-surface", ink: "#0e7c3a" },
-  RELEASED: { circle: "border-success-line bg-success-surface", ink: "#0e7c3a" },
-  DISPUTED: { circle: "border-danger-line bg-danger-surface", ink: "#b3261e" },
+  IN_PROGRESS: { circle: "border-action-line bg-action", ink: COLOR_TOKENS.text },
+  CORRECTION_REQUESTED: { circle: "border-action-line bg-action", ink: COLOR_TOKENS.text },
+  AWAITING_REVIEW: { circle: "border-white bg-white", ink: COLOR_TOKENS.text },
+  APPROVED: { circle: "border-success-line bg-success-surface", ink: COLOR_TOKENS.success },
+  RELEASED: { circle: "border-success-line bg-success-surface", ink: COLOR_TOKENS.success },
+  DISPUTED: { circle: "border-danger-line bg-danger-surface", ink: COLOR_TOKENS.danger },
   CANCELLED: { circle: "border-navy-600 bg-navy-800", ink: "#7d9ad6" },
 };
 
@@ -883,7 +883,7 @@ function ProjectStageMap({ view }: { view: EngagementView }) {
                 <StageGlyph status={stage.status} color={tone.ink} />
               </View>
             </View>
-            <Text numberOfLines={2} className="mt-2 text-center text-xs font-bold leading-4 text-white">
+            <Text className="mt-2 text-center text-xs font-bold leading-4 text-white">
               {stage.label}
             </Text>
           </>
@@ -943,7 +943,7 @@ function StageGlyph({ status, color }: { status: StageView["status"]; color: str
 }
 
 function ActionGlyph({ action }: { action: EngagementView["nextAction"] }) {
-  const ink = "#d65e00";
+  const ink = COLOR_TOKENS.actionActive;
   if (action === "review_stage" || action === "accept_completion") {
     return (
       <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
@@ -1121,7 +1121,7 @@ function MoneyGlyph({ kind }: { kind: "wallet" | "work" | "check" | "lock" | "pa
   }[kind];
   return (
     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-      <Path d={path} stroke="#d65e00" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={path} stroke={COLOR_TOKENS.actionActive} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -1135,7 +1135,7 @@ function Chevron({ open }: { open: boolean }) {
       fill="none"
       style={open ? { transform: [{ rotate: "180deg" }] } : undefined}
     >
-      <Path d="m6 9 6 6 6-6" stroke="#756c5e" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="m6 9 6 6 6-6" stroke={COLOR_TOKENS.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -1182,14 +1182,14 @@ function StageList({
 }
 
 const ROW_STAGE_CLASS: Record<string, { circle: string; ink: string }> = {
-  PENDING: { circle: "border-line bg-surface", ink: "#756c5e" },
-  IN_PROGRESS: { circle: "border-action-line bg-action-surface", ink: "#d65e00" },
-  CORRECTION_REQUESTED: { circle: "border-action-line bg-action-surface", ink: "#d65e00" },
-  AWAITING_REVIEW: { circle: "border-warning-line bg-warning-surface", ink: "#8a5200" },
-  APPROVED: { circle: "border-success-line bg-success-surface", ink: "#0e7c3a" },
-  RELEASED: { circle: "border-success-line bg-success-surface", ink: "#0e7c3a" },
-  DISPUTED: { circle: "border-danger-line bg-danger-surface", ink: "#b3261e" },
-  CANCELLED: { circle: "border-line bg-surface-sunken", ink: "#756c5e" },
+  PENDING: { circle: "border-line bg-surface", ink: COLOR_TOKENS.textMuted },
+  IN_PROGRESS: { circle: "border-action-line bg-action-surface", ink: COLOR_TOKENS.actionActive },
+  CORRECTION_REQUESTED: { circle: "border-action-line bg-action-surface", ink: COLOR_TOKENS.actionActive },
+  AWAITING_REVIEW: { circle: "border-warning-line bg-warning-surface", ink: COLOR_TOKENS.warningText },
+  APPROVED: { circle: "border-success-line bg-success-surface", ink: COLOR_TOKENS.success },
+  RELEASED: { circle: "border-success-line bg-success-surface", ink: COLOR_TOKENS.success },
+  DISPUTED: { circle: "border-danger-line bg-danger-surface", ink: COLOR_TOKENS.danger },
+  CANCELLED: { circle: "border-line bg-surface-sunken", ink: COLOR_TOKENS.textMuted },
 };
 
 function StageRow({

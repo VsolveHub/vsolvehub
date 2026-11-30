@@ -89,7 +89,7 @@ export function MapCanvas({ start, target, onDragStart, onSettle, onTouchingChan
       {/* The tip of the pin sits on the map's centre, which is the coordinate sent. */}
       <View pointerEvents="none" style={styles.pin}>
         <Svg width={32} height={40} viewBox="0 0 24 32">
-          <Path d="M12 31s10-9.2 10-18A10 10 0 0 0 2 13c0 8.8 10 18 10 18Z" fill="#EA580C" stroke="white" strokeWidth={1.5} />
+          <Path d="M12 31s10-9.2 10-18A10 10 0 0 0 2 13c0 8.8 10 18 10 18Z" fill={COLOR_TOKENS.actionStrong} stroke="white" strokeWidth={1.5} />
           <Circle cx={12} cy={13} r={3.6} fill="white" />
         </Svg>
       </View>

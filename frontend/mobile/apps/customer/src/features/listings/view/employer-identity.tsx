@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/listings/view/employer-identity.tsx
 import type { Schemas } from "@vsolve/api-client";
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { ShieldCheck } from "lucide-react-native";
 import { View } from "react-native";
@@ -68,7 +68,7 @@ const BADGE_LABEL: Record<string, string> = {
 export function VerifiedBadge({
   employer,
   textClassName = "text-xs font-semibold text-success-text",
-  color = "#047857",
+  color = COLOR_TOKENS.successText,
 }: {
   employer: EmployerIdentity;
   textClassName?: string;

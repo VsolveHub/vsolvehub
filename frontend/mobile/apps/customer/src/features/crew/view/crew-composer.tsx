@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/crew/view/crew-composer.tsx (its phone layout)
-import { Button, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, Text } from "@vsolve/mobile-ui";
 import { Pressable, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
@@ -32,9 +32,9 @@ export interface CrewComposerProps {
 
 /** Token and web values: `info-text`, `signal-300`, `navy-700`, and the web's own
  *  `sky-600`/`orange-500`/`orange-400`/`orange-300` on the gender marks and totals. */
-const INFO_TEXT = "#00246b";
+const INFO_TEXT = COLOR_TOKENS.textLink;
 const SIGNAL_300 = "#ff9e63";
-const NAVY_700 = "#00246b";
+const NAVY_700 = COLOR_TOKENS.textLink;
 const SKY_600 = "#0284c7";
 const ORANGE_500 = "#f97316";
 
@@ -67,7 +67,7 @@ export function CrewComposer({
               />
             </Svg>
           </View>
-          <Text className="min-w-0 flex-1 text-[13px] leading-5 text-text">
+          <Text className="min-w-0 flex-1 text-sm leading-5 text-text">
             {suggestionBasis === null
               ? "We have started you with"
               : `For ${suggestionBasis} we have started you with`}{" "}
@@ -110,7 +110,7 @@ export function CrewComposer({
           <Text className="text-xs font-bold uppercase tracking-[1.2px] text-signal-300">
             Your crew summary
           </Text>
-          <Text className="mt-0.5 text-[13px] leading-5 text-white/70">
+          <Text className="mt-0.5 text-sm leading-5 text-white/70">
             A supervisor on duty is included.
           </Text>
         </View>

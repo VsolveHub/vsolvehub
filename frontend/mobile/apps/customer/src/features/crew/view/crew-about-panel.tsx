@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/crew/view/crew-about-panel.tsx
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
@@ -18,8 +18,8 @@ function lines(service: RequirementService, kind: string): string[] {
 }
 
 /** `success-text`, `text-muted`. */
-const SUCCESS_TEXT = "#0e7c3a";
-const MUTED = "#756c5e";
+const SUCCESS_TEXT = COLOR_TOKENS.success;
+const MUTED = COLOR_TOKENS.textMuted;
 
 function PolicyLines({
   title,

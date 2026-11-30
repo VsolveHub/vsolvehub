@@ -56,14 +56,14 @@ export function QuoteComparison(props: QuoteComparisonProps) {
             {rows.map((row) => (
               <Text
                 key={row.label}
-                className="border-b border-line px-4 py-3 text-[0.6875rem] font-extrabold uppercase tracking-[0.12em] text-text-muted"
+                className="border-b border-line px-4 py-3 text-xs font-extrabold uppercase tracking-[0.12em] text-text-muted"
               >
                 {row.label}
               </Text>
             ))}
             {differences.length > 0 || shared.length > 0 ? (
               <View className="border-b border-line bg-surface-sunken px-4 py-2.5">
-                <Text className="text-[0.6875rem] font-extrabold uppercase tracking-[0.12em] text-text-muted">
+                <Text className="text-xs font-extrabold uppercase tracking-[0.12em] text-text-muted">
                   {differences.length > 0 ? "Where they differ" : "Scope"}
                 </Text>
               </View>
@@ -107,13 +107,13 @@ export function QuoteComparison(props: QuoteComparisonProps) {
                     {chosen ? <Badge tone="success">Chosen</Badge> : card.isVerified ? <Badge tone="success">Verified</Badge> : null}
                   </View>
                   <VendorTrustLine trust={card.trust} />
-                  <Text className="mt-2 text-[22px] font-extrabold leading-none text-text">{card.payableLabel}</Text>
+                  <Text className="mt-2 text-2xl font-extrabold leading-none text-text">{card.payableLabel}</Text>
                   {superlative !== null ? (
-                    <Text className="mt-1 self-start rounded-full bg-success-surface px-2 py-0.5 text-[11px] font-extrabold text-success-text">
+                    <Text className="mt-1 self-start rounded-full bg-success-surface px-2 py-0.5 text-xs font-extrabold text-success-text">
                       {superlative.label}
                     </Text>
                   ) : card.isOutOfBudget ? (
-                    <Text className="mt-1 self-start rounded-full bg-warning-surface px-2 py-0.5 text-[11px] font-extrabold text-warning-text">
+                    <Text className="mt-1 self-start rounded-full bg-warning-surface px-2 py-0.5 text-xs font-extrabold text-warning-text">
                       Over your budget
                     </Text>
                   ) : null}
@@ -131,7 +131,7 @@ export function QuoteComparison(props: QuoteComparisonProps) {
                   <View key={row.label} className="border-b border-line px-4 py-3">
                     <Text
                       className={cn(
-                        "text-[0.9375rem] font-semibold leading-6 text-text",
+                        "text-sm font-semibold leading-6 text-text",
                         row.label === "Total" && cheapest === index ? "text-success-text" : null,
                       )}
                     >

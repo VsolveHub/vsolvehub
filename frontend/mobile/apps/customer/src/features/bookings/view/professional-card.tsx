@@ -24,11 +24,11 @@ export function ProfessionalCard({
         {initial}
       </Text>
       <View className="min-w-0 flex-1">
-        <Text className="font-semibold text-text" numberOfLines={1}>
+        <Text className="font-semibold text-text">
           {professional.display_name}
         </Text>
         {professional.headline ? (
-          <Text className="text-sm text-text-secondary" numberOfLines={1}>
+          <Text className="text-sm text-text-secondary">
             {professional.headline}
           </Text>
         ) : null}

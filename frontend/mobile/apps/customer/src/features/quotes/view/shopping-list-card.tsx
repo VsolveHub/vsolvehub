@@ -60,7 +60,7 @@ export function ShoppingListCard({
             <Text className="text-lg text-signal-700">▣</Text>
           </View>
           <View className="min-w-0 flex-1">
-            <Text className="text-[0.6875rem] font-extrabold uppercase tracking-[0.14em] text-text-muted">
+            <Text className="text-xs font-extrabold uppercase tracking-[0.14em] text-text-muted">
               Materials you buy
             </Text>
             <Text className="mt-0.5 text-base font-extrabold leading-tight text-text">What you need to buy</Text>

@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/project-request/view/parts/customer-visit-slot-chooser.tsx
-import { Button, EmptyState, ErrorState, Sheet, Skeleton, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, EmptyState, ErrorState, Sheet, Skeleton, Text } from "@vsolve/mobile-ui";
 import { CalendarClock, CheckCircle2 } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
@@ -37,8 +37,8 @@ export interface CustomerVisitSlotChooserProps {
 }
 
 /** `text-action-active`, `text-success-text`. */
-const ACTION_ACTIVE = "#d65e00";
-const SUCCESS_TEXT = "#0e7c3a";
+const ACTION_ACTIVE = COLOR_TOKENS.actionActive;
+const SUCCESS_TEXT = COLOR_TOKENS.success;
 
 export function CustomerVisitSlotChooser({
   planSize,
@@ -162,11 +162,10 @@ export function CustomerVisitSlotChooser({
                     )}
                   </View>
                   <View className="min-w-0 flex-1">
-                    <Text className="text-[11px] font-semibold text-text-muted">
+                    <Text className="text-xs font-semibold text-text-muted">
                       {`Visit ${visitNumber(visitIndex)}`}
                     </Text>
                     <Text
-                      numberOfLines={1}
                       className={`text-sm font-semibold ${complete ? "text-text" : "text-warning-text"}`}
                     >
                       {complete
@@ -310,7 +309,7 @@ function VisitTimeSheet({
                   }`}
                 >
                   <Text className="text-sm font-bold text-text">{candidate.label}</Text>
-                  <Text className="text-[11px] text-text-muted">{`${candidate.openCount} open`}</Text>
+                  <Text className="text-xs text-text-muted">{`${candidate.openCount} open`}</Text>
                 </Pressable>
               );
             })}
@@ -357,7 +356,7 @@ function VisitTimeSheet({
                         }`}
                       >
                         <Text className="text-sm font-bold tabular-nums text-text">{slot.label}</Text>
-                        <Text className="mt-0.5 text-[11px] font-medium text-text-muted">
+                        <Text className="mt-0.5 text-xs font-medium text-text-muted">
                           {helper}
                         </Text>
                       </Pressable>

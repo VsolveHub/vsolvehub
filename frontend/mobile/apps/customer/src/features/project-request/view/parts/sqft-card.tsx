@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/project-request/view/parts/sqft-card.tsx
-import { Button, Sheet, Text } from "@vsolve/mobile-ui";
+import { Button, Sheet, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 
@@ -77,12 +77,13 @@ export function SqftCard({ label, value, onChange, hint, unit }: SqftCardProps) 
       >
         <View className="flex-row items-baseline gap-2 py-2">
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             autoFocus
             keyboardType="number-pad"
             value={draft}
             onChangeText={(text) => setDraft(text.replace(/[^0-9]/g, ""))}
             accessibilityLabel={unit === undefined ? label : `${label}, in ${unit}`}
-            className="min-w-0 flex-1 border-b-2 border-line-strong pb-1 text-[32px] text-text"
+            className="min-w-0 flex-1 border-b-2 border-line-strong pb-1 text-3xl text-text"
             style={{ fontFamily: "PlusJakartaSans_700Bold", fontVariant: ["tabular-nums"] }}
           />
           {unit === undefined ? null : (

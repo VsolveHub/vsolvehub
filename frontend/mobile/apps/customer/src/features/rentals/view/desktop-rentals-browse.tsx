@@ -1,6 +1,6 @@
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useQuery } from "@tanstack/react-query";
-import { Text } from "@vsolve/mobile-ui";
+import { Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowLeft, ArrowRight, FileCheck2, Heart, IndianRupee, Layers, MapPin, Search, Wrench } from "lucide-react-native";
@@ -131,7 +131,7 @@ export function DesktopRentalsBrowse() {
 
   return (
     <ScrollView
-      className="flex-1 bg-[#FAF9F7]"
+      className="flex-1 bg-warm-50"
       contentContainerClassName="min-h-screen justify-between"
       showsVerticalScrollIndicator
     >
@@ -205,9 +205,10 @@ export function DesktopRentalsBrowse() {
           {/* Search Bar Container inside dark banner */}
           <View className="relative z-10 mt-8 flex-col gap-3 rounded-2xl bg-white p-2.5 shadow-2xl md:flex-row md:items-center border border-slate-100">
             {/* Input 1: Tools Query */}
-            <View className="flex-1 flex-row items-center gap-3 rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] px-3.5 py-2.5 focus-within:border-navy-900">
+            <View className="flex-1 flex-row items-center gap-3 rounded-xl border border-[#E5E1DC] bg-warm-50 px-3.5 py-2.5 focus-within:border-navy-900">
               <Search size={16} color="#6B6560" />
               <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 value={draftQuery}
                 onChangeText={setDraftQuery}
                 onSubmitEditing={handleSearchSubmit}
@@ -378,7 +379,7 @@ export function DesktopRentalsBrowse() {
                         className={`rounded-full px-3 py-1.5 transition cursor-pointer ${
                           isPresetSelected
                             ? "bg-navy-900 text-white"
-                            : "bg-[#FAF8F5] border border-[#EAE8E4] hover:border-slate-400"
+                            : "bg-warm-50 border border-[#EAE8E4] hover:border-slate-400"
                         }`}
                       >
                         <Text
@@ -410,7 +411,7 @@ export function DesktopRentalsBrowse() {
                       className={`flex-row items-center gap-2 rounded-full px-3 py-1.5 transition cursor-pointer ${
                         isSelected
                           ? "bg-navy-900 shadow-xs"
-                          : "bg-[#FAF8F5] border border-[#EAE8E4] hover:border-slate-400"
+                          : "bg-warm-50 border border-[#EAE8E4] hover:border-slate-400"
                       }`}
                     >
                       <Text
@@ -493,7 +494,7 @@ export function DesktopRentalsBrowse() {
             <Pressable
               accessibilityRole="button"
               onPress={clearFilters}
-              className="mt-2 rounded-xl bg-[#FAF8F5] border border-[#EAE8E4] px-5 py-2.5 hover:border-slate-400 cursor-pointer"
+              className="mt-2 rounded-xl bg-warm-50 border border-[#EAE8E4] px-5 py-2.5 hover:border-slate-400 cursor-pointer"
             >
               <Text className="text-xs font-bold text-navy-900">Reset Filters</Text>
             </Pressable>
@@ -623,12 +624,11 @@ function DesktopRentalCard({ asset }: { asset: RentalAsset }) {
         >
           <Text
             className="text-base sm:text-lg font-bold text-navy-900 group-hover:text-[#EA580C]"
-            numberOfLines={2}
           >
             {asset.title}
           </Text>
           {partnerDisplay ? (
-            <Text className="mt-0.5 text-xs font-medium text-slate-500" numberOfLines={1}>
+            <Text className="mt-0.5 text-xs font-medium text-slate-500">
               Offered by <Text className="font-semibold text-navy-900">{partnerDisplay}</Text>
             </Text>
           ) : null}
@@ -636,7 +636,7 @@ function DesktopRentalCard({ asset }: { asset: RentalAsset }) {
 
         {/* Description */}
         {asset.description ? (
-          <Text className="text-xs leading-relaxed text-slate-500" numberOfLines={2}>
+          <Text className="text-xs leading-relaxed text-slate-500">
             {asset.description}
           </Text>
         ) : null}
@@ -645,7 +645,7 @@ function DesktopRentalCard({ asset }: { asset: RentalAsset }) {
         {asset.location_text ? (
           <View className="flex-row items-center gap-1.5 text-xs text-slate-500">
             <MapPin size={14} color="#94A3B8" />
-            <Text className="text-xs text-slate-500 shrink truncate" numberOfLines={1}>
+            <Text className="text-xs text-slate-500 shrink truncate">
               {asset.location_text}
             </Text>
             {asset.distance_km != null ? (

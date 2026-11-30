@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/quotes/view/estimate-detail-screen.tsx
 import { blocksNewSelection } from "@vsolve/query/native";
-import { Badge, Button, Disclosure, ErrorState, Skeleton, Text, buttonStyles, cn } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Button, Disclosure, ErrorState, Skeleton, Text, buttonStyles, cn } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Pressable, RefreshControl, ScrollView, Share, View } from "react-native";
@@ -151,7 +151,7 @@ export function EstimateDetail({
         className="flex-1"
         contentContainerClassName="mx-auto w-full max-w-3xl gap-5 px-4 pb-8 pt-5"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
         }
       >
         <View className="mb-4 flex-row items-center justify-between gap-3">
@@ -202,7 +202,7 @@ export function EstimateDetail({
             <Text className="text-xs font-bold uppercase tracking-[0.12em] text-signal-300">
               {card.discountPaise > 0 ? "Discounted estimate" : "Their estimate"}
             </Text>
-            <Text className="mt-2 text-[34px] font-extrabold leading-none text-white">{card.payableLabel}</Text>
+            <Text className="mt-2 text-4xl font-extrabold leading-none text-white">{card.payableLabel}</Text>
             {card.discountPaise > 0 ? (
               <View className="mt-2 flex-row flex-wrap items-center gap-x-3 gap-y-1">
                 <Text className="text-sm text-white/60 line-through">{card.discountBaseLabel}</Text>
@@ -218,11 +218,11 @@ export function EstimateDetail({
             </Text>
             <View className="mt-4 flex-row gap-3 border-t border-white/10 pt-4">
               <View className="flex-1">
-                <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-white/60">To start</Text>
+                <Text className="text-xs font-bold uppercase tracking-[0.08em] text-white/60">To start</Text>
                 <Text className="mt-0.5 text-lg font-extrabold text-white">{firstStage?.amountLabel ?? "Not stated"}</Text>
               </View>
               <View className="flex-1">
-                <Text className="text-[11px] font-bold uppercase tracking-[0.08em] text-white/60">Takes</Text>
+                <Text className="text-xs font-bold uppercase tracking-[0.08em] text-white/60">Takes</Text>
                 <Text className="mt-0.5 text-lg font-extrabold text-white">{timeline ?? "Not stated"}</Text>
               </View>
             </View>
@@ -246,7 +246,7 @@ export function EstimateDetail({
 
           {prose !== null ? (
             <Section title="In their words">
-              <Text className="text-[15px] leading-7 text-text">“{prose}”</Text>
+              <Text className="text-sm leading-7 text-text">“{prose}”</Text>
             </Section>
           ) : null}
 
@@ -277,8 +277,8 @@ export function EstimateDetail({
               </View>
             )}
             {gaps.length > 0 ? (
-              <Text className="mt-3 rounded-[10px] border border-warning-line bg-warning-surface px-3 py-2 text-[13px] leading-5 text-text">
-                <Text className="text-[13px] font-bold text-text">Other estimates include:</Text> {gaps.join(", ")}. Not listed here — it may be priced elsewhere or left out. Worth asking.
+              <Text className="mt-3 rounded-[10px] border border-warning-line bg-warning-surface px-3 py-2 text-sm leading-5 text-text">
+                <Text className="text-sm font-bold text-text">Other estimates include:</Text> {gaps.join(", ")}. Not listed here — it may be priced elsewhere or left out. Worth asking.
               </Text>
             ) : null}
           </Section>
@@ -304,8 +304,8 @@ export function EstimateDetail({
                 You fund one stage at a time. Work money reaches the professional after each stage is done.
               </Text>
               {card.completionDays !== null ? (
-                <Text className="mt-2 rounded-[10px] border border-success-line bg-success-surface px-3 py-2 text-[13px] leading-5 text-text">
-                  <Text className="text-[13px] font-bold text-text">
+                <Text className="mt-2 rounded-[10px] border border-success-line bg-success-surface px-3 py-2 text-sm leading-5 text-text">
+                  <Text className="text-sm font-bold text-text">
                     {card.completionDays} working {card.completionDays === 1 ? "day" : "days"}, at this price.
                   </Text>{" "}
                   If the work runs longer, you pay nothing extra — the price above is fixed from the moment you choose them.
@@ -404,7 +404,7 @@ export function EstimateDetail({
         <View className="border-t border-line bg-surface px-4 py-3 shadow-lg">
           <View className="mx-auto w-full max-w-3xl flex-row items-center gap-3">
             <View className="min-w-0 flex-1">
-              <Text numberOfLines={1} className="text-sm font-extrabold text-text">
+              <Text className="text-sm font-extrabold text-text">
                 {card.payableLabel}
               </Text>
               <Text className="text-xs text-text-secondary">Nothing is charged now.</Text>
@@ -544,7 +544,7 @@ export function RevisionRequestNotice({
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View className="rounded-[18px] border border-line bg-surface p-4 shadow-sm">
-      <Text className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-text-muted">{title}</Text>
+      <Text className="text-xs font-extrabold uppercase tracking-[0.12em] text-text-muted">{title}</Text>
       <View className="mt-3">{children}</View>
     </View>
   );

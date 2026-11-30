@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/account/view/communication-preferences.tsx
 // Exact match with Image 1 (Messages tab)
 import { describeError } from "@vsolve/query/native";
-import { Badge, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Switch, View } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
@@ -81,33 +81,33 @@ export function MessagesScreen({ embedded = false }: { embedded?: boolean } = {}
   const rows = preferences.data ?? [];
 
   const content = (
-    <View className="overflow-hidden rounded-3xl border border-[#e7e2da]/80 bg-white p-6 shadow-xs">
+    <View className="overflow-hidden rounded-3xl border border-warm-200/80 bg-white p-6 shadow-xs">
         {/* Section Header */}
-        <Text className="text-xl font-bold tracking-tight text-navy-950">Messages</Text>
+        <Text className="text-xl font-bold tracking-tight text-navy-900">Messages</Text>
         <Text className="mt-1 text-sm text-text-secondary">
           Choose what we send you, and where it goes.
         </Text>
 
         {rows.length === 0 ? (
           /* Empty State matching Image exactly */
-          <View className="mt-6 items-center justify-center rounded-2xl border border-dashed border-[#d3ccc0] bg-white px-6 py-10">
+          <View className="mt-6 items-center justify-center rounded-2xl border border-dashed border-warm-300 bg-white px-6 py-10">
             <Svg width={52} height={52} viewBox="0 0 48 48" fill="none">
               {/* Rays radiating upwards */}
               <Path
                 d="M24 4V8"
-                stroke="#475569"
+                stroke={COLOR_TOKENS.textSecondary}
                 strokeWidth={2}
                 strokeLinecap="round"
               />
               <Path
                 d="M16.5 6L18.5 9.5"
-                stroke="#475569"
+                stroke={COLOR_TOKENS.textSecondary}
                 strokeWidth={2}
                 strokeLinecap="round"
               />
               <Path
                 d="M31.5 6L29.5 9.5"
-                stroke="#475569"
+                stroke={COLOR_TOKENS.textSecondary}
                 strokeWidth={2}
                 strokeLinecap="round"
               />
@@ -118,34 +118,34 @@ export function MessagesScreen({ embedded = false }: { embedded?: boolean } = {}
                 width={18}
                 height={15}
                 rx={1.5}
-                stroke="#475569"
+                stroke={COLOR_TOKENS.textSecondary}
                 strokeWidth={2}
               />
               <Path
                 d="M19 18H29"
-                stroke="#475569"
+                stroke={COLOR_TOKENS.textSecondary}
                 strokeWidth={1.8}
                 strokeLinecap="round"
               />
               <Path
                 d="M19 22H26"
-                stroke="#475569"
+                stroke={COLOR_TOKENS.textSecondary}
                 strokeWidth={1.8}
                 strokeLinecap="round"
               />
               {/* Inbox Tray */}
               <Path
                 d="M11 23V33C11 35 12.5 36.5 14.5 36.5H33.5C35.5 36.5 37 35 37 33V23H31L28.5 27.5H19.5L17 23H11Z"
-                stroke="#475569"
+                stroke={COLOR_TOKENS.textSecondary}
                 strokeWidth={2}
                 strokeLinejoin="round"
               />
             </Svg>
 
-            <Text className="mt-4 text-center text-[17px] font-bold text-navy-900">
+            <Text className="mt-4 text-center text-lg font-bold text-navy-900">
               No message settings yet
             </Text>
-            <Text className="mt-2.5 max-w-[290px] text-center text-[13.5px] leading-[21px] text-[#64748B]">
+            <Text className="mt-2.5 max-w-[290px] text-center text-sm leading-[21px] text-text-muted">
               Nothing has been set for this account.{"\n"}
               Messages about a booking in progress —{"\n"}
               confirmation, who is coming, when they arrive —{"\n"}

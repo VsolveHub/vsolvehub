@@ -44,14 +44,13 @@ export function VendorIdentity({ vendor, size = "sm", className = "" }: VendorId
       <View className="min-w-0 flex-1">
         <View className="min-w-0 flex-row items-center gap-1.5">
           <Text
-            numberOfLines={1}
             className={`shrink font-semibold text-text ${size === "lg" ? "text-base" : "text-sm"}`}
           >
             {vendor.displayName}
           </Text>
           {vendor.isVerified ? <Badge tone="success">Verified</Badge> : null}
         </View>
-        <Text numberOfLines={1} className="text-sm text-text-secondary">
+        <Text className="text-sm text-text-secondary">
           {vendorMeta(vendor)}
         </Text>
       </View>

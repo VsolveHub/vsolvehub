@@ -8,7 +8,7 @@ import {
   useServerCountdown,
   type RejectionReason,
 } from "@vsolve/query/native";
-import { Button, EmptyState, ErrorState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, EmptyState, ErrorState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -170,95 +170,97 @@ export function QuotesScreen({ requirementId, requestHref: requestHrefProp }: Qu
 
   return (
     <View className="flex-1 bg-canvas">
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{
-          paddingTop: Math.max(insets.top + 16, 32),
-          paddingBottom: Math.max(insets.bottom + 24, 40),
-          paddingHorizontal: 16,
-        }}
-        contentContainerClassName="mx-auto w-full max-w-[1180px] gap-4"
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
-        }
-      >
-        <QuoteBreadcrumb requestLabel={requestLabel} requestHref={backHref} />
-
-        <View>
-          <Text className="text-[1.75rem] font-extrabold leading-tight text-text">
-            {arrived === 0
-              ? `No ${noun}s yet.`
-              : `${countWord(arrived)} ${arrived === 1 ? noun : `${noun}s`} in.`}
-          </Text>
-          {spread !== null ? (
-            <Text className="mt-1 text-[15px] font-bold text-text-secondary">
-              {spread.lowLabel} — {spread.highLabel}
-              <Text className="text-[15px] font-semibold text-text-muted"> · spread {spread.spreadPercent}%</Text>
+      <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{
+            paddingTop: 16,
+            paddingBottom: Math.max(insets.bottom + 24, 40),
+            paddingHorizontal: 16,
+          }}
+          contentContainerClassName="mx-auto w-full max-w-[1180px] gap-4"
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
+          }
+        >
+          <QuoteBreadcrumb requestLabel={requestLabel} requestHref={backHref} />
+  
+          <View>
+            <Text className="text-3xl font-extrabold leading-tight text-text">
+              {arrived === 0
+                ? `No ${noun}s yet.`
+                : `${countWord(arrived)} ${arrived === 1 ? noun : `${noun}s`} in.`}
             </Text>
-          ) : null}
-          {expected !== null && expected > 0 ? <VisitProgress arrived={arrived} expected={expected} /> : null}
-        </View>
-
-        {selection !== null ? (
-          <SelectionStatus
-            selection={selection}
-            vendorName={selectedCard?.vendorName ?? null}
-            reconfirmRemaining={countdown?.isExpired === false ? countdown.announce : null}
-            supportAction={supportAction}
-          />
-        ) : null}
-
-        {waiting.length > 0 ? (
-          <View className="rounded-[14px] border border-warning-line bg-warning-surface px-4 py-3">
-            <Text className="text-sm font-bold text-text">
-              {waiting.length === 1
-                ? `${waiting[0]!.card.vendorName ?? "A professional"} asked you a question`
-                : `${waiting.length} questions are waiting on you`}
-            </Text>
-            <Text className="mt-0.5 text-sm leading-6 text-text-secondary">“{waiting[0]!.question.question}”</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setChatOpen(true)}
-              className={buttonStyles({ variant: "primary", size: "sm", className: "mt-2" })}
-            >
-              <Text className="text-xs font-semibold text-action-text">Answer</Text>
-            </Pressable>
+            {spread !== null ? (
+              <Text className="mt-1 text-sm font-bold text-text-secondary">
+                {spread.lowLabel} — {spread.highLabel}
+                <Text className="text-sm font-semibold text-text-muted"> · spread {spread.spreadPercent}%</Text>
+              </Text>
+            ) : null}
+            {expected !== null && expected > 0 ? <VisitProgress arrived={arrived} expected={expected} /> : null}
           </View>
-        ) : null}
-
-        <AccessRefusal error={reject.error} attempting="turn this estimate down" supportAction={supportAction} />
-        <AccessRefusal error={revalidate.error} attempting="ask for a fresh price" supportAction={supportAction} />
-        <AccessRefusal error={revision.error} attempting="ask about this estimate" supportAction={supportAction} />
-
-        <QuoteBody
-          requirementId={requirementId}
-          accessPending={access.isPending}
-          entitled={access.entitled}
-          isA5={isA5}
-          serviceName={requestLabel}
-          quotesError={access.error}
-          onRetryQuotes={access.refetch}
-          list={list}
-          canChoose={canChoose}
-          picked={pickedId}
-          chosenId={selection?.proposalId ?? null}
-          onPick={setPicked}
-          isRevalidating={revalidate.isPending}
-          onReject={setRejecting}
-          onAskAboutPrice={setAsking}
-          onRevalidate={(proposalId) => revalidate.mutate({ requirementId, proposalId })}
-          requestHref={backHref}
-        />
-
-        {isSelectionConflict(selectionQuery.error) ? (
-          <ErrorState
-            title="Somebody chose first"
-            message="Another session picked a professional a moment ago. This page shows what actually happened."
-            severity="warning"
-            inline
+  
+          {selection !== null ? (
+            <SelectionStatus
+              selection={selection}
+              vendorName={selectedCard?.vendorName ?? null}
+              reconfirmRemaining={countdown?.isExpired === false ? countdown.announce : null}
+              supportAction={supportAction}
+            />
+          ) : null}
+  
+          {waiting.length > 0 ? (
+            <View className="rounded-[14px] border border-warning-line bg-warning-surface px-4 py-3">
+              <Text className="text-sm font-bold text-text">
+                {waiting.length === 1
+                  ? `${waiting[0]!.card.vendorName ?? "A professional"} asked you a question`
+                  : `${waiting.length} questions are waiting on you`}
+              </Text>
+              <Text className="mt-0.5 text-sm leading-6 text-text-secondary">“{waiting[0]!.question.question}”</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setChatOpen(true)}
+                className={buttonStyles({ variant: "primary", size: "sm", className: "mt-2" })}
+              >
+                <Text className="text-xs font-semibold text-action-text">Answer</Text>
+              </Pressable>
+            </View>
+          ) : null}
+  
+          <AccessRefusal error={reject.error} attempting="turn this estimate down" supportAction={supportAction} />
+          <AccessRefusal error={revalidate.error} attempting="ask for a fresh price" supportAction={supportAction} />
+          <AccessRefusal error={revision.error} attempting="ask about this estimate" supportAction={supportAction} />
+  
+          <QuoteBody
+            requirementId={requirementId}
+            accessPending={access.isPending}
+            entitled={access.entitled}
+            isA5={isA5}
+            serviceName={requestLabel}
+            quotesError={access.error}
+            onRetryQuotes={access.refetch}
+            list={list}
+            canChoose={canChoose}
+            picked={pickedId}
+            chosenId={selection?.proposalId ?? null}
+            onPick={setPicked}
+            isRevalidating={revalidate.isPending}
+            onReject={setRejecting}
+            onAskAboutPrice={setAsking}
+            onRevalidate={(proposalId) => revalidate.mutate({ requirementId, proposalId })}
+            requestHref={backHref}
           />
-        ) : null}
-      </ScrollView>
+  
+          {isSelectionConflict(selectionQuery.error) ? (
+            <ErrorState
+              title="Somebody chose first"
+              message="Another session picked a professional a moment ago. This page shows what actually happened."
+              severity="warning"
+              inline
+            />
+          ) : null}
+        </ScrollView>
+      </View>
 
       {pickedCard !== null && canChoose ? (
         <View className="gap-3 border-t border-line bg-surface px-4 py-3 shadow-lg">
@@ -472,7 +474,7 @@ function QuoteBody({
             />
           ) : null}
           <View className="rounded-[14px] border border-line bg-surface p-5 shadow-sm">
-            <Text className="text-[0.6875rem] font-extrabold uppercase tracking-[0.14em] text-text-muted">
+            <Text className="text-xs font-extrabold uppercase tracking-[0.14em] text-text-muted">
               Before you decide
             </Text>
             <Text className="mt-2 text-lg font-extrabold leading-tight text-text">Nothing to compare it against yet.</Text>
