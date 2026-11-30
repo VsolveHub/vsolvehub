@@ -288,7 +288,7 @@ class ServicePolicySerializer(serializers.ModelSerializer[ServicePolicy]):
         # `display_order` is published because PROCESS steps are numbered on screen, and a
         # client re-deriving that from array position would renumber the list the first time
         # one step was switched off.
-        fields = ("id", "kind", "title", "text", "display_order")
+        fields = ("id", "kind", "title", "text", "display_order", "image_url")
         read_only_fields = fields
 
 

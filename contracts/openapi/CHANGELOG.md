@@ -1,5 +1,18 @@
 # API Contract Changelog
 
+## 1.121.0 - Each "How it works" step has its own photo
+
+Additive for clients. A service page's "How it works" steps all showed the same default photos;
+each sub-service now has five photos of its own, one per step.
+
+- **Added** `image_url` (string) on `ServicePolicy` (the `policies` of `GET /services/{slug}/`):
+  the photo for a `PROCESS` step, in the public catalogue bucket at
+  `/catalog/process-steps/<category>/<sub-service>/step-<n>.webp`. Empty for every other kind,
+  and for a step with no photo yet; the website and the app then show their default photo, as
+  before.
+- Filled by `manage.py seed_process_step_images` (`--dry-run` to preview; safe to run again).
+- Migration: `catalog.0026_service_policy_image_url` (one blank-default column).
+
 ## 1.120.0 - Why a booking was cancelled is kept
 
 Additive for clients. The apps asked "Why do you want to cancel?" before cancelling a booking that
