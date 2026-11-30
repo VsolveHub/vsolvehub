@@ -50,7 +50,7 @@ from apps.rides.models import (
 
 AREA_SLUG = "hyderabad-500032"
 
-#: Three approved test captains, one per vehicle, on their own reserved number block
+#: Eight approved test captains, one per vehicle type, on their own reserved number block
 #: (+91 90000 777 0x). Phone, name, vehicle, plate. Not put on duty: tests do that.
 TEST_CAPTAINS: tuple[tuple[str, str, str, str], ...] = (
     ("+919000077701", "Test Captain Bike", VehicleType.BIKE, "TS09TC0001"),
