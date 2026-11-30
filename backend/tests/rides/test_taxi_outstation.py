@@ -152,6 +152,7 @@ def test_a_one_way_quote_is_a_fixed_price_from_the_road(monkeypatch: pytest.Monk
         None,
     )
     assert quotes[0]["included_km"] is None
+    assert quotes[0]["min_km_per_day"] is None  # one way has no daily minimum
 
 
 @pytest.mark.django_db
@@ -169,6 +170,24 @@ def test_a_round_trip_quote_counts_the_days(monkeypatch: pytest.MonkeyPatch) -> 
     billed = max(2 * ((road_metres() + 500) // 1000), 2 * 250)
     assert quote["billed_km"] == billed
     assert quote["fare_paise"] == billed * 1200
+    assert quote["min_km_per_day"] == 250
+
+
+@pytest.mark.django_db
+@freeze_time(NOW)
+def test_a_round_trip_quote_says_the_cards_own_daily_minimum(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pickup_in(monkeypatch)
+    outstation_card(served_area(), round_trip_min_km_per_day=300)
+    back = NOW + timedelta(days=1, hours=8)
+
+    response = post(outstation_body(round_trip=True, return_at=back.isoformat()))
+
+    assert response.status_code == 201
+    quote = response.json()["quotes"][0]
+    assert quote["min_km_per_day"] == 300
+    assert quote["billed_km"] == max(2 * ((road_metres() + 500) // 1000), 2 * 300)
 
 
 @pytest.mark.django_db

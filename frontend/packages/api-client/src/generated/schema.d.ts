@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.120.0)
- * Checksum: 8016ff8214934fd0
+ * Checksum: 71e86a6b97b21f14
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -13830,6 +13830,8 @@ export interface components {
             readonly billed_km: number | null;
             /** @description Outstation round trips only: calendar days, both ends counted. */
             readonly days: number | null;
+            /** @description Outstation round trips only: the fewest km a day the price counts. */
+            readonly min_km_per_day: number | null;
             /** Format: date-time */
             readonly expires_at: string;
         };

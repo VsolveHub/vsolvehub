@@ -244,7 +244,10 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
               <Text className="text-center text-xs text-slate-500">
                 Fixed price. Driver allowance included. Tolls, parking and permit paid by you on the way.
               </Text>
-              {roundTrip ? <Text className="text-center text-xs text-slate-500">At least 250 km a day.</Text> : null}
+              {selected?.min_km_per_day != null ? (
+                // The card's own daily minimum (Taxi brief §5), sent with each round-trip quote.
+                <Text className="text-center text-xs text-slate-500">At least {selected.min_km_per_day} km a day.</Text>
+              ) : null}
             </View>
           ) : null}
           {!parcel && !rental && !outstation ? (

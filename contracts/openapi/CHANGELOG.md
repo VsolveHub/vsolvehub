@@ -21,8 +21,9 @@ Customer:
   trip). A wrong shape is `400`. Errors: `422 rental_package_unavailable` (no vehicle here offers
   the package), `422 outstation_too_short` (under 40 km by road), `422 invalid_return_time` (not
   after pickup, or more than 7 days after it). A quote adds `rental_hours`, `included_km`,
-  `extra_km_paise` and `extra_minute_paise` (rentals), `round_trip`, `return_at`, `billed_km` and
-  `days` (outstation); each is null where it does not apply.
+  `extra_km_paise` and `extra_minute_paise` (rentals), `round_trip`, `return_at`, `billed_km`, `days` and
+  `min_km_per_day` (outstation; the daily minimum on round trips only); each is null where it
+  does not apply.
 - **Changed** `POST /rides/quotes/`: optional `pickup_at` for `RIDE`, `RENTAL` and `OUTSTATION`
   (book for later). Errors: `422 book_ahead_not_allowed` (Pick up & Drop), `422 invalid_pickup_time`
   (not 60 minutes to 7 days ahead in 15-minute steps).

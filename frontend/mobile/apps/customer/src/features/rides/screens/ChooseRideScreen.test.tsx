@@ -258,7 +258,11 @@ describe("an outstation trip", () => {
     const base = quotes("");
     mockQuotes = {
       ...base,
-      data: { quotes: [{ ...base.data.quotes[0], vehicle_type: "CAB", billed_km: 500, days: 2, round_trip: true }] },
+      data: {
+        quotes: [
+          { ...base.data.quotes[0], vehicle_type: "CAB", billed_km: 500, days: 2, round_trip: true, min_km_per_day: 250 },
+        ],
+      },
     };
 
     const view = await render(<ChooseRideScreen />);
@@ -272,6 +276,24 @@ describe("an outstation trip", () => {
     ).toBeTruthy();
     expect(view.getByText("At least 250 km a day.")).toBeTruthy();
     expect(view.queryByText("Tolls, parking and airport entry are paid by you.")).toBeNull();
+  });
+
+  it("says the card's own daily minimum on a round trip", async () => {
+    mockOutstation = { outstation: "1", roundTrip: "1", returnAt: new Date(2026, 10, 30, 20, 0).toISOString() };
+    const base = quotes("");
+    mockQuotes = {
+      ...base,
+      data: {
+        quotes: [
+          { ...base.data.quotes[0], vehicle_type: "CAB", billed_km: 600, days: 2, round_trip: true, min_km_per_day: 300 },
+        ],
+      },
+    };
+
+    const view = await render(<ChooseRideScreen />);
+
+    expect(view.getByText("At least 300 km a day.")).toBeTruthy();
+    expect(view.queryByText("At least 250 km a day.")).toBeNull();
   });
 
   it("sends a short trip back to Ride", async () => {

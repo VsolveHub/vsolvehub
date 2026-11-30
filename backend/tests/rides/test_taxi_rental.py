@@ -145,6 +145,7 @@ def test_one_rental_quote_per_vehicle_priced_as_the_package(
     assert cab["kind"] == "RENTAL"
     assert cab["rental_hours"] == 4
     assert cab["included_km"] == 40
+    assert cab["min_km_per_day"] is None
     assert (cab["extra_km_paise"], cab["extra_minute_paise"]) == (1200, 200)
     assert (suv["extra_km_paise"], suv["extra_minute_paise"]) == (1500, 300)
     assert (cab["distance_m"], cab["duration_s"], cab["route_polyline"]) == (40_000, 14_400, "")

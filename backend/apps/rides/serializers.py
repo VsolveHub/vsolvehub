@@ -416,6 +416,9 @@ class FareQuoteSerializer(serializers.ModelSerializer[FareQuote]):
     days = serializers.SerializerMethodField(
         help_text="Outstation round trips only: calendar days, both ends counted."
     )
+    min_km_per_day = serializers.SerializerMethodField(
+        help_text="Outstation round trips only: the fewest km a day the price counts."
+    )
 
     class Meta:
         model = FareQuote
@@ -437,6 +440,7 @@ class FareQuoteSerializer(serializers.ModelSerializer[FareQuote]):
             "return_at",
             "billed_km",
             "days",
+            "min_km_per_day",
             "expires_at",
         )
         read_only_fields = fields
@@ -452,6 +456,12 @@ class FareQuoteSerializer(serializers.ModelSerializer[FareQuote]):
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_extra_minute_paise(self, obj: FareQuote) -> int | None:
         return obj.rate_card.per_minute_paise if obj.kind == RideKind.RENTAL else None
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_min_km_per_day(self, obj: FareQuote) -> int | None:
+        if obj.kind != RideKind.OUTSTATION or not obj.round_trip:
+            return None
+        return obj.rate_card.round_trip_min_km_per_day
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_billed_km(self, obj: FareQuote) -> int | None:

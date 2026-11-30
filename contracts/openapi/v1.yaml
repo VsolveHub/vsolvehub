@@ -33462,6 +33462,12 @@ components:
           nullable: true
           readOnly: true
           description: 'Outstation round trips only: calendar days, both ends counted.'
+        min_km_per_day:
+          type: integer
+          nullable: true
+          readOnly: true
+          description: 'Outstation round trips only: the fewest km a day the price
+            counts.'
         expires_at:
           type: string
           format: date-time
@@ -33479,6 +33485,7 @@ components:
       - included_km
       - kind
       - max_weight_grams
+      - min_km_per_day
       - rental_hours
       - return_at
       - round_trip
