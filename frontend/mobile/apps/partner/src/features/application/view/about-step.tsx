@@ -1,21 +1,17 @@
 // Ported from frontend/apps/partner/features/application/view/about-step.tsx
-import { Text } from "@vsolve/mobile-ui";
+import { Text, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
 import { useQuery } from "@tanstack/react-query";
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
 import { useEffect } from "react";
-import {
-  Platform,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
+import { StyleSheet, TextInput, View } from "react-native";
 
 import { useApplyDock } from "../model/dock-context";
 import { isListingTrack } from "../model/steps";
 import { useApplicationEditor, useProceedDisabled } from "./application-editor";
 
 export function AboutStep() {
+  const t = useT();
   const { draft, update, isReadOnly, application } = useApplicationEditor();
   const { scrollFieldIntoView } = useApplyDock();
   const isStayHost = application?.track === "STAY_HOST";
@@ -65,13 +61,14 @@ export function AboutStep() {
       {/* Full Name Field */}
       <View style={styles.fieldGroup}>
         <Text style={styles.label}>
-          Full Name <Text style={styles.requiredAsterisk}>*</Text>
+          {t("apply.about.fullName.label")}{" "}<Text style={styles.requiredAsterisk}>*</Text>
         </Text>
         <TextInput
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           onFocus={scrollFieldIntoView}
           autoComplete="name"
           maxLength={120}
-          placeholder="e.g. Ramesh Kumar"
+          placeholder={t("apply.about.fullName.placeholder")}
           placeholderTextColor="#78716c"
           value={draft.displayName}
           editable={!isReadOnly}
@@ -79,7 +76,7 @@ export function AboutStep() {
           style={[styles.input, isNameInvalid ? styles.inputError : null]}
         />
         {isNameInvalid ? (
-          <Text style={styles.errorText}>Enter at least 2 characters.</Text>
+          <Text style={styles.errorText}>{t("apply.about.fullName.error")}</Text>
         ) : null}
       </View>
 
@@ -87,9 +84,10 @@ export function AboutStep() {
       {!isListing ? (
         <View style={[styles.fieldGroup, { marginTop: 18 }]}>
           <Text style={styles.label}>
-            Years of Experience <Text style={styles.requiredAsterisk}>*</Text>
+            {t("apply.about.experience.label")}{" "}<Text style={styles.requiredAsterisk}>*</Text>
           </Text>
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             onFocus={scrollFieldIntoView}
             keyboardType="number-pad"
             maxLength={2}
@@ -107,9 +105,10 @@ export function AboutStep() {
       <View style={[styles.fieldGroup, { marginTop: 18 }]}>
         <Text style={styles.label}>
           {isListing ? "About you (optional)" : "About Your Work (Bio)"}{" "}
-          <Text style={styles.optionalText}>(optional)</Text>
+          <Text style={styles.optionalText}>{t("ui.serviceRating.optional")}</Text>
         </Text>
         <TextInput
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           onFocus={scrollFieldIntoView}
           multiline
           numberOfLines={4}

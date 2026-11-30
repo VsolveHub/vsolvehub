@@ -1,4 +1,4 @@
-import { Text, cn } from "@vsolve/mobile-ui";
+import { Text, cn, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, Pressable, TextInput, View } from "react-native";
 
@@ -22,6 +22,7 @@ export function CodeBoxes({
   readonly error: boolean;
   readonly autoFocus?: boolean;
 }) {
+  const t = useT();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [shake] = useState(() => new Animated.Value(0));
 
@@ -35,7 +36,7 @@ export function CodeBoxes({
   const boxes = Math.max(MIN_BOXES, value.length);
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Start code. Tap to type it." onPress={() => input.current?.focus()}>
+    <Pressable accessibilityRole="button" accessibilityLabel={t("screens.startCodeTapToTypeIt")} onPress={() => input.current?.focus()}>
       <Animated.View className="flex-row justify-center gap-2.5" style={{ transform: [{ translateX: shake }] }}>
         {Array.from({ length: boxes }, (_, index) => {
           const digit = value[index];
@@ -54,6 +55,7 @@ export function CodeBoxes({
         })}
       </Animated.View>
       <TextInput
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
         ref={input}
         value={value}
         onChangeText={(next) => onChange(next.replace(/\D/g, "").slice(0, MAX_DIGITS))}
@@ -62,7 +64,7 @@ export function CodeBoxes({
         autoComplete="sms-otp"
         autoFocus={autoFocus}
         maxLength={MAX_DIGITS}
-        accessibilityLabel="Start code"
+        accessibilityLabel={t("work.visitJob.startCode")}
         caretHidden
         className="absolute h-0 w-0 opacity-0"
       />

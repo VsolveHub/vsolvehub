@@ -65,8 +65,8 @@ export function NoCrewScreen({
       </div>
 
       <Disclosure summary="What &ldquo;quotes instead&rdquo; means">
-        Professionals send their own price instead of the published {dayRateLabel} day
-        rate. It is slower, and nothing is charged to ask for one.
+        Professionals send their own price instead of the published {dayRateLabel} per
+        person per day. It is slower, and nothing is charged to ask for one.
       </Disclosure>
     </MobileScreen>
   );

@@ -1,4 +1,4 @@
-import { Text, type Locale } from "@vsolve/mobile-ui";
+import { Text, type Locale, useT } from "@vsolve/mobile-ui";
 import { Check, Globe } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -38,6 +38,7 @@ const OPTIONS: readonly LanguageOption[] = [
 ];
 
 export function LanguagePicker() {
+  const t = useT();
   const currentLocale = useLocaleStore((s) => s.locale);
   const setLocale = useLocaleStore((s) => s.setLocale);
   const [selected, setSelected] = useState<Locale>(currentLocale);
@@ -82,7 +83,7 @@ export function LanguagePicker() {
               letterSpacing: -0.3,
             }}
           >
-            App Language
+            {t("me.language.title")}
           </Text>
         </View>
         <Text
@@ -93,7 +94,7 @@ export function LanguagePicker() {
             paddingLeft: 2,
           }}
         >
-          Select your preferred language. All screens, job details, and notifications will display in this language.
+          {t("me.language.subtitle")}
         </Text>
       </View>
 
@@ -179,12 +180,12 @@ export function LanguagePicker() {
                       >
                         <Text
                           style={{
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: "700",
                             color: "#059669",
                           }}
                         >
-                          Active
+                          {t("me.language.activeBadge")}
                         </Text>
                       </View>
                     ) : null}

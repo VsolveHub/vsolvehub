@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
-import { Badge, Button, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, Text, useT } from "@vsolve/mobile-ui";
 import { Check, Crown, X } from "lucide-react-native";
 
 import type { VendorSubscriptionPlan } from "../model";
@@ -40,6 +40,7 @@ export function SubscriptionDialog({
   isPending = false,
   error,
 }: SubscriptionDialogProps) {
+  const t = useT();
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -61,16 +62,16 @@ export function SubscriptionDialog({
               </View>
               <View>
                 <Text className="text-base font-bold text-navy-900">
-                  Hiring Subscription Plans
+                  {t("listings.subscription.title")}
                 </Text>
                 <Text className="text-xs text-text-muted">
-                  Upgrade your listing capacity and unlock candidate matches
+                  {t("screens.upgradeYourListingCapacityAndUnlock")}
                 </Text>
               </View>
             </View>
             <Pressable
               onPress={onClose}
-              accessibilityLabel="Close"
+              accessibilityLabel={t("common.close")}
               hitSlop={8}
               className="size-8 items-center justify-center rounded-full bg-surface-muted"
             >
@@ -115,7 +116,7 @@ export function SubscriptionDialog({
                         {plan.name}
                       </Text>
                       {isCurrent ? (
-                        <Badge tone="warning">Current plan</Badge>
+                        <Badge tone="warning">{t("screens.currentPlan")}</Badge>
                       ) : null}
                     </View>
                     <Text className="text-lg font-bold text-navy-900">
@@ -124,7 +125,7 @@ export function SubscriptionDialog({
                   </View>
 
                   <Text className="mt-1 text-xs text-text-muted">
-                    {plan.max_active_listings} active job {plan.max_active_listings === 1 ? "opening" : "openings"} · {plan.duration_days} days validity
+                    {plan.max_active_listings} {t("screens.activeJob")}{" "}{plan.max_active_listings === 1 ? "opening" : "openings"} · {plan.duration_days} {t("screens.daysValidity")}
                   </Text>
 
                   {/* Capabilities List */}

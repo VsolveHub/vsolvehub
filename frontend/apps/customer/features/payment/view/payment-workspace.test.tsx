@@ -231,7 +231,9 @@ describe("PaymentWorkspace payment", () => {
 
     expect(await screen.findByText("Pay for your booking")).toBeInTheDocument();
     expect(screen.getByText("Service")).toBeInTheDocument();
-    expect(screen.getByText("Tax")).toBeInTheDocument();
+    // A minimum-visit top-up, not tax (it was mislabelled "Tax").
+    expect(screen.getByText("Minimum visit charge")).toBeInTheDocument();
+    expect(screen.queryByText("Tax")).not.toBeInTheDocument();
     expect(screen.getByText("Platform fee")).toBeInTheDocument();
     expect(screen.queryByText("Visit 2")).not.toBeInTheDocument();
     expect(screen.queryByText("Visit 3")).not.toBeInTheDocument();

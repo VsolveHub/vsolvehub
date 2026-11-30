@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Text, formatMoney } from "@vsolve/mobile-ui";
+import { Text, formatMoney, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   BedDouble,
@@ -23,12 +23,7 @@ import Svg, { Defs, Pattern, Path, Rect } from "react-native-svg";
 
 import { usePartnerPerformance } from "../../earnings/queries";
 
-import {
-  type PartnerStayVisit,
-  type StayEnquiry,
-  clockWindow,
-  dayLabel,
-} from "../model";
+import { clockWindow, dayLabel } from "../model";
 import {
   fetchPartnerStayEnquiries,
   fetchPartnerStayProperties,
@@ -48,6 +43,7 @@ function dayOf(value: string | null | undefined): string {
 }
 
 export function StayHome() {
+  const t = useT();
   const router = useRouter();
   const [now] = useState(() => new Date());
   const today = isoToday(now);
@@ -131,7 +127,7 @@ export function StayHome() {
 
   // 4. Arriving today: check_in === today
   const arriving = useMemo(() => {
-    const list: Array<{ id: string; title: string; who: string; phone?: string }> = [];
+    const list: { id: string; title: string; who: string; phone?: string }[] = [];
     for (const e of enquiries) {
       if (e.status === "CONFIRMED" && dayOf(e.check_in) === today) {
         list.push({
@@ -157,7 +153,7 @@ export function StayHome() {
 
   // 5. Leaving today: check_out <= today
   const leaving = useMemo(() => {
-    const list: Array<{ id: string; title: string; who: string; phone?: string }> = [];
+    const list: { id: string; title: string; who: string; phone?: string }[] = [];
     for (const e of enquiries) {
       if (e.status === "CONFIRMED" && dayOf(e.check_out) === today) {
         list.push({
@@ -228,7 +224,7 @@ export function StayHome() {
 
         <View style={styles.heroTopRow}>
           <View>
-            <Text style={styles.earnedTodayLabel}>EARNED TODAY</Text>
+            <Text style={styles.earnedTodayLabel}>{t("screens.earnedToday")}</Text>
             <Text style={styles.earnedTodayValue}>
               {formatMoney(todayNetPaise)}
             </Text>
@@ -241,15 +237,15 @@ export function StayHome() {
         <View style={styles.metricsRow}>
           <View style={styles.metricCard}>
             <Text style={styles.metricValue}>{formatMoney(monthNetPaise)}</Text>
-            <Text style={styles.metricLabel}>This month</Text>
+            <Text style={styles.metricLabel}>{t("home.workHome.monthStrip.thisMonth")}</Text>
           </View>
           <View style={styles.metricCard}>
             <Text style={styles.metricValue}>{monthJobs}</Text>
-            <Text style={styles.metricLabel}>Jobs done</Text>
+            <Text style={styles.metricLabel}>{t("screens.jobsDone")}</Text>
           </View>
           <View style={styles.metricCard}>
             <Text style={styles.metricValue}>{formatMoney(averageNetPaise)}</Text>
-            <Text style={styles.metricLabel}>Usual month</Text>
+            <Text style={styles.metricLabel}>{t("home.workHome.monthStrip.usualMonth")}</Text>
           </View>
         </View>
       </View>
@@ -264,11 +260,11 @@ export function StayHome() {
           {/* Row 1 */}
           <View style={styles.statsRow}>
             <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Rooms free</Text>
+              <Text style={styles.statLabel}>{t("stays.home.roomsFree")}</Text>
               <Text style={styles.statNumberGreen}>{roomsFree}</Text>
             </View>
             <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Rooms booked</Text>
+              <Text style={styles.statLabel}>{t("stays.home.roomsBooked")}</Text>
               <Text style={styles.statNumberAmber}>{roomsBooked}</Text>
             </View>
           </View>
@@ -276,16 +272,15 @@ export function StayHome() {
           {/* Row 2 */}
           <View style={styles.statsRow}>
             <View style={styles.statCard}>
-              <Text style={styles.statLabel}>Total rooms</Text>
+              <Text style={styles.statLabel}>{t("stays.summary.totalRooms")}</Text>
               <Text style={styles.statNumberNavy}>{totalRooms}</Text>
               <Text style={styles.statSubtext}>
-                {liveProperties} of {totalProperties} properties live
-              </Text>
+                {t("screens.ofPropertiesLive", { liveProperties, totalProperties })}</Text>
             </View>
             <View style={styles.statCard}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
                 <Star size={13} color="#64748b" />
-                <Text style={styles.statLabel}>Reviews</Text>
+                <Text style={styles.statLabel}>{t("stays.summary.reviews")}</Text>
               </View>
               <Text style={styles.statNumberNavy}>{reviewCount}</Text>
               <Text style={styles.statSubtext}>★ {averageRating} average</Text>
@@ -296,7 +291,7 @@ export function StayHome() {
         {/* Section: CALL BACK */}
         <View style={styles.sectionHeader}>
           <MessageSquare size={16} color="#64748b" />
-          <Text style={styles.sectionTitle}>CALL BACK</Text>
+          <Text style={styles.sectionTitle}>{t("screens.callBack")}</Text>
           {toCall.length > 0 ? (
             <View style={styles.orangeBadge}>
               <Text style={styles.orangeBadgeText}>{toCall.length}</Text>
@@ -320,12 +315,11 @@ export function StayHome() {
               <View key={item.id} style={styles.callBackCard}>
                 <View style={styles.callBackInfo}>
                   <Text style={styles.callBackName}>{customerName}</Text>
-                  <Text style={styles.callBackProperty} numberOfLines={1}>
+                  <Text style={styles.callBackProperty}>
                     {propertyUnit}
                   </Text>
                   <Text style={styles.callBackMeta}>
-                    Wants {checkInDay} · {guestText}
-                  </Text>
+                    {t("screens.wants", { checkInDay, guestText })}</Text>
                 </View>
 
                 <Pressable cssInterop={false}
@@ -342,21 +336,21 @@ export function StayHome() {
                   ]}
                 >
                   <Phone size={14} color="#00112e" />
-                  <Text style={styles.callButtonText}>Call</Text>
+                  <Text style={styles.callButtonText}>{t("rentals.home.call")}</Text>
                 </Pressable>
               </View>
             );
           })
         ) : (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyCardText}>No calls waiting.</Text>
+            <Text style={styles.emptyCardText}>{t("screens.noCallsWaiting")}</Text>
           </View>
         )}
 
         {/* Section: VISIT REQUESTS TO ANSWER */}
         <View style={styles.sectionHeader}>
           <CalendarClock size={16} color="#64748b" />
-          <Text style={styles.sectionTitle}>VISIT REQUESTS TO ANSWER</Text>
+          <Text style={styles.sectionTitle}>{t("screens.visitRequestsToAnswer")}</Text>
         </View>
 
         {visitRequests.length > 0 ? (
@@ -366,7 +360,7 @@ export function StayHome() {
                 <Text style={styles.callBackName}>
                   {v.customer_name || "Visitor"}
                 </Text>
-                <Text style={styles.callBackProperty} numberOfLines={1}>
+                <Text style={styles.callBackProperty}>
                   {v.property_title}
                 </Text>
                 <Text style={styles.callBackMeta}>
@@ -379,20 +373,20 @@ export function StayHome() {
                 onPress={() => router.push("/stays/visits" as any)}
                 style={styles.callButton}
               >
-                <Text style={styles.callButtonText}>Answer</Text>
+                <Text style={styles.callButtonText}>{t("screens.answer")}</Text>
               </Pressable>
             </View>
           ))
         ) : (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyCardText}>No visit requests waiting.</Text>
+            <Text style={styles.emptyCardText}>{t("stays.home.visitRequestsEmpty")}</Text>
           </View>
         )}
 
         {/* Section: VISITS TODAY */}
         <View style={styles.sectionHeader}>
           <CalendarClock size={16} color="#64748b" />
-          <Text style={styles.sectionTitle}>VISITS TODAY</Text>
+          <Text style={styles.sectionTitle}>{t("screens.visitsToday")}</Text>
         </View>
 
         {visitsToday.length > 0 ? (
@@ -402,7 +396,7 @@ export function StayHome() {
                 <Text style={styles.callBackName}>
                   {v.customer_name || "Visitor"}
                 </Text>
-                <Text style={styles.callBackProperty} numberOfLines={1}>
+                <Text style={styles.callBackProperty}>
                   {v.property_title}
                 </Text>
                 <Text style={styles.callBackMeta}>
@@ -416,21 +410,21 @@ export function StayHome() {
                   style={styles.callButton}
                 >
                   <Phone size={14} color="#00112e" />
-                  <Text style={styles.callButtonText}>Call</Text>
+                  <Text style={styles.callButtonText}>{t("rentals.home.call")}</Text>
                 </Pressable>
               ) : null}
             </View>
           ))
         ) : (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyCardText}>No visits today.</Text>
+            <Text style={styles.emptyCardText}>{t("stays.home.visitsTodayEmpty")}</Text>
           </View>
         )}
 
         {/* Section: ARRIVING TODAY */}
         <View style={styles.sectionHeader}>
           <LogIn size={16} color="#64748b" />
-          <Text style={styles.sectionTitle}>ARRIVING TODAY</Text>
+          <Text style={styles.sectionTitle}>{t("screens.arrivingToday")}</Text>
         </View>
 
         {arriving.length > 0 ? (
@@ -438,10 +432,10 @@ export function StayHome() {
             <View key={item.id} style={styles.callBackCard}>
               <View style={styles.callBackInfo}>
                 <Text style={styles.callBackName}>{item.who}</Text>
-                <Text style={styles.callBackProperty} numberOfLines={1}>
+                <Text style={styles.callBackProperty}>
                   {item.title}
                 </Text>
-                <Text style={styles.callBackMeta}>Checking in today</Text>
+                <Text style={styles.callBackMeta}>{t("stays.home.checkingIn")}</Text>
               </View>
               {item.phone ? (
                 <Pressable
@@ -450,21 +444,21 @@ export function StayHome() {
                   style={styles.callButton}
                 >
                   <Phone size={14} color="#00112e" />
-                  <Text style={styles.callButtonText}>Call</Text>
+                  <Text style={styles.callButtonText}>{t("rentals.home.call")}</Text>
                 </Pressable>
               ) : null}
             </View>
           ))
         ) : (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyCardText}>No one moves in today.</Text>
+            <Text style={styles.emptyCardText}>{t("stays.home.arrivingTodayEmpty")}</Text>
           </View>
         )}
 
         {/* Section: LEAVING TODAY */}
         <View style={styles.sectionHeader}>
           <LogOut size={16} color="#64748b" />
-          <Text style={styles.sectionTitle}>LEAVING TODAY</Text>
+          <Text style={styles.sectionTitle}>{t("screens.leavingToday")}</Text>
         </View>
 
         {leaving.length > 0 ? (
@@ -472,10 +466,10 @@ export function StayHome() {
             <View key={item.id} style={styles.callBackCard}>
               <View style={styles.callBackInfo}>
                 <Text style={styles.callBackName}>{item.who}</Text>
-                <Text style={styles.callBackProperty} numberOfLines={1}>
+                <Text style={styles.callBackProperty}>
                   {item.title}
                 </Text>
-                <Text style={styles.callBackMeta}>Checking out today</Text>
+                <Text style={styles.callBackMeta}>{t("stays.home.checkingOut")}</Text>
               </View>
               {item.phone ? (
                 <Pressable
@@ -484,14 +478,14 @@ export function StayHome() {
                   style={styles.callButton}
                 >
                   <Phone size={14} color="#00112e" />
-                  <Text style={styles.callButtonText}>Call</Text>
+                  <Text style={styles.callButtonText}>{t("rentals.home.call")}</Text>
                 </Pressable>
               ) : null}
             </View>
           ))
         ) : (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyCardText}>No one leaves today.</Text>
+            <Text style={styles.emptyCardText}>{t("stays.home.leavingTodayEmpty")}</Text>
           </View>
         )}
 
@@ -499,9 +493,9 @@ export function StayHome() {
         <View className="mt-6 flex-row flex-wrap items-center gap-3">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Manage rooms"
+            accessibilityLabel={t("stays.home.manageRooms")}
             onPress={() => router.push("/stays" as any)}
-            className="flex-row items-center gap-2 rounded-2xl bg-[#f87000] px-5 py-3.5 shadow-sm active:opacity-90"
+            className="flex-row items-center gap-2 rounded-2xl bg-signal-500 px-5 py-3.5 shadow-sm active:opacity-90"
             style={{
               backgroundColor: "#f87000",
               borderRadius: 14,
@@ -517,13 +511,13 @@ export function StayHome() {
               className="text-sm font-bold text-white"
               style={{ color: "#ffffff", fontSize: 14, fontWeight: "700" }}
             >
-              Manage rooms
+              {t("stays.home.manageRooms")}
             </Text>
           </Pressable>
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="View enquiries"
+            accessibilityLabel={t("screens.viewEnquiries")}
             onPress={() => router.push("/stays/enquiries" as any)}
             className="flex-row items-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-5 py-3.5 shadow-sm active:bg-slate-50"
             style={{
@@ -542,7 +536,7 @@ export function StayHome() {
               className="text-sm font-bold text-navy-900"
               style={{ color: "#00112e", fontSize: 14, fontWeight: "700" }}
             >
-              Enquiries →
+              {t("screens.enquiries")}
             </Text>
           </Pressable>
         </View>
@@ -550,7 +544,7 @@ export function StayHome() {
         <View className="mt-3 self-start">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="View visits"
+            accessibilityLabel={t("screens.viewVisits")}
             onPress={() => router.push("/stays/visits" as any)}
             className="flex-row items-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-5 py-3.5 shadow-sm active:bg-slate-50"
             style={{
@@ -569,7 +563,7 @@ export function StayHome() {
               className="text-sm font-bold text-navy-900"
               style={{ color: "#00112e", fontSize: 14, fontWeight: "700" }}
             >
-              Visits →
+              {t("screens.visits")}
             </Text>
           </Pressable>
         </View>
@@ -600,7 +594,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   earnedTodayLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: "#94a3b8",
     letterSpacing: 0.9,
@@ -642,7 +636,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   metricLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "500",
     color: "#94a3b8",
     marginTop: 3,
@@ -706,7 +700,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   statSubtext: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "500",
     color: "#64748b",
     marginTop: 2,
@@ -736,7 +730,7 @@ const styles = StyleSheet.create({
   },
   orangeBadgeText: {
     color: "#ffffff",
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: "800",
   },
   callBackCard: {

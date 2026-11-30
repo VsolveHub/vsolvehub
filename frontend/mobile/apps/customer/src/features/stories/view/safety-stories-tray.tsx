@@ -1,6 +1,6 @@
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useQuery } from "@tanstack/react-query";
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { Play, ShieldCheck } from "lucide-react-native";
 import { useCallback, useState } from "react";
@@ -46,14 +46,14 @@ export function SafetyStoriesTray({
       {/* Header */}
       <View className="flex-row items-center justify-between mb-2.5 px-0.5">
         <View className="flex-1 min-w-0 flex-row items-center gap-2 mr-2">
-          <View className="size-7 shrink-0 items-center justify-center rounded-full bg-[#fdf3ec] border border-[#ffc4a0]/40">
-            <ShieldCheck size={16} color="#f87000" />
+          <View className="size-7 shrink-0 items-center justify-center rounded-full bg-action-surface border border-signal-200/40">
+            <ShieldCheck size={16} color={COLOR_TOKENS.action} />
           </View>
-          <Text numberOfLines={1} ellipsizeMode="tail" className="shrink-1 text-base font-extrabold text-navy-900 tracking-tight">
+          <Text className="shrink-1 text-base font-extrabold text-navy-900 tracking-tight">
             Safety Stories
           </Text>
-          <View className="shrink-0 rounded-full bg-[#fdf3ec] px-2 py-0.5 border border-[#ffc4a0]/50">
-            <Text maxFontSizeMultiplier={1.25} className="text-[10px] font-extrabold uppercase tracking-wide text-[#a94900]">
+          <View className="shrink-0 rounded-full bg-action-surface px-2 py-0.5 border border-signal-200/50">
+            <Text maxFontSizeMultiplier={1.25} className="text-xs font-extrabold uppercase tracking-wide text-signal-700">
               24h Updates
             </Text>
           </View>
@@ -64,7 +64,7 @@ export function SafetyStoriesTray({
           onPress={() => handleOpenStory(0)}
           className="shrink-0"
         >
-          <Text maxFontSizeMultiplier={1.25} className="text-xs font-bold text-[#f87000]">
+          <Text maxFontSizeMultiplier={1.25} className="text-xs font-bold text-signal-500">
             Watch all →
           </Text>
         </Pressable>
@@ -91,8 +91,8 @@ export function SafetyStoriesTray({
               <View
                 className={`p-[2.5px] rounded-full ${
                   isViewed
-                    ? "bg-[#d3ccc0]"
-                    : "bg-[#f87000]"
+                    ? "bg-warm-300"
+                    : "bg-signal-500"
                 }`}
               >
                 <View className="p-[2px] rounded-full bg-white">
@@ -104,7 +104,7 @@ export function SafetyStoriesTray({
                     />
                     {story.media_type === "VIDEO" ? (
                       <View className="absolute inset-0 bg-black/25 items-center justify-center">
-                        <Play size={16} color="#fff" fill="#fff" />
+                        <Play size={16} color={COLOR_TOKENS.white} fill={COLOR_TOKENS.white} />
                       </View>
                     ) : null}
                   </View>
@@ -113,10 +113,9 @@ export function SafetyStoriesTray({
 
               {/* Title Under Avatar */}
               <Text
-                className={`w-16 text-[11px] text-center font-extrabold tracking-tight mt-1 ${
+                className={`w-16 text-xs text-center font-extrabold tracking-tight mt-1 ${
                   isViewed ? "text-text-secondary" : "text-navy-900"
                 }`}
-                numberOfLines={1}
               >
                 {story.title || "Safety"}
               </Text>

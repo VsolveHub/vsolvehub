@@ -1,6 +1,6 @@
-﻿// Ported from frontend/apps/partner/app/(marketing)/page.tsx, partner-hero.tsx & layout.tsx
+// Ported from frontend/apps/partner/app/(marketing)/page.tsx, partner-hero.tsx & layout.tsx
 import { useAuthStore } from "@vsolve/mobile-core";
-import { Text } from "@vsolve/mobile-ui";
+import { Text, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
 import * as WebBrowser from "expo-web-browser";
 import { Redirect, useRouter } from "expo-router";
 import {
@@ -35,7 +35,7 @@ import {
   Wind,
   Wrench,
   Zap,
-} from "lucide-react-native";
+ Banknote, CalendarClock } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -289,9 +289,10 @@ const DEMO_OFFERS = [
   },
 ];
 
-import { Banknote, CalendarClock } from "lucide-react-native";
+
 
 export default function Index() {
+  const t = useT();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -381,7 +382,7 @@ export default function Index() {
       {/* ========================================================================= */}
       {/* 1 & 2. HERO + FLOATING DYNAMIC-ISLAND NAVIGATION BAR                        */}
       {/* ========================================================================= */}
-      <View className="relative overflow-hidden bg-[#00112e] text-white">
+      <View className="relative overflow-hidden bg-navy-900 text-white">
         {/* Subtle Ambient Radial Glow matching Web partner-hero aurora */}
         <View
           pointerEvents="none"
@@ -433,7 +434,7 @@ export default function Index() {
                   color: "#fb8130",
                 }}
               >
-                Free to join
+                {t("screens.freeToJoin")}
               </Text>
 
               {/* Main Headline */}
@@ -447,7 +448,7 @@ export default function Index() {
                     color: "#ffffff",
                   }}
                 >
-                  Your skill. Their doorstep.
+                  {t("screens.yourSkillTheirDoorstep")}
                 </Text>
                 <Text
                   style={{
@@ -458,7 +459,7 @@ export default function Index() {
                     color: "#f87000",
                   }}
                 >
-                  Paid instantly.
+                  {t("screens.paidInstantly")}
                 </Text>
               </View>
 
@@ -470,7 +471,7 @@ export default function Index() {
                   color: "rgba(255, 255, 255, 0.75)",
                 }}
               >
-                Now onboarding service professionals in Hyderabad. Get local jobs and weekly bank payouts.
+                {t("screens.nowOnboardingServiceProfessionalsInHyderabad")}
               </Text>
 
               {/* Phone Apply Input Form */}
@@ -495,8 +496,9 @@ export default function Index() {
                       <Text style={{ fontSize: 14, fontWeight: "700", color: "#6b7280" }}>+91</Text>
                     </View>
                     <TextInput
+                      maxFontSizeMultiplier={MAX_FONT_SCALE}
                       keyboardType="phone-pad"
-                      placeholder="Enter 10-digit number"
+                      placeholder={t("screens.enter10DigitNumber")}
                       placeholderTextColor="#9ca3af"
                       value={phone}
                       onChangeText={(val) => setPhone(val.replace(/\D/g, "").slice(0, 10))}
@@ -542,7 +544,7 @@ export default function Index() {
                         color: "#ffffff",
                       }}
                     >
-                      Apply Now
+                      {t("screens.applyNow")}
                     </Text>
                   </Pressable>
                 </View>
@@ -556,7 +558,7 @@ export default function Index() {
                       color: "rgba(255, 255, 255, 0.7)",
                     }}
                   >
-                    We&apos;ll send an OTP. Signup takes only 5 minutes.
+                    {t("screens.weLlSendAnOtpSignup")}
                   </Text>
                 </View>
 
@@ -583,7 +585,7 @@ export default function Index() {
                       color: "rgba(255, 255, 255, 0.85)",
                     }}
                   >
-                    Already registered as a Partner?
+                    {t("screens.alreadyRegisteredAsAPartner")}
                   </Text>
                   <Pressable
                     accessibilityRole="button"
@@ -609,7 +611,7 @@ export default function Index() {
                         color: "#00112e",
                       }}
                     >
-                      Sign In
+                      {t("screens.signIn")}
                     </Text>
                   </Pressable>
                 </View>
@@ -661,13 +663,13 @@ export default function Index() {
                           <Text className="text-[10px] font-bold text-white">S</Text>
                         </View>
                         <View>
-                          <Text className="text-[8px] font-semibold text-slate-500">Partner</Text>
-                          <Text className="text-[10px] font-extrabold text-navy-900">Suresh V.</Text>
+                          <Text className="text-[8px] font-semibold text-slate-500">{t("common.notFound.eyebrow")}</Text>
+                          <Text className="text-[10px] font-extrabold text-navy-900">{t("screens.sureshV")}</Text>
                         </View>
                       </View>
                       <View className="flex-row items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 border border-emerald-200">
                         <View className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                        <Text className="text-[8px] font-extrabold text-emerald-700">ON DUTY</Text>
+                        <Text className="text-[8px] font-extrabold text-emerald-700">{t("screens.onDuty")}</Text>
                       </View>
                       <View className="flex-row items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 border border-amber-200">
                         <Star size={9} fill="#f59e0b" color="#f59e0b" />
@@ -676,19 +678,19 @@ export default function Index() {
                     </View>
 
                     {/* Today's Earnings Card */}
-                    <View className="mt-2 rounded-xl bg-[#00112e] p-2.5 text-white shadow-xs">
+                    <View className="mt-2 rounded-xl bg-navy-900 p-2.5 text-white shadow-xs">
                       <View className="flex-row items-center justify-between">
                         <View>
                           <Text className="text-[8px] font-bold uppercase tracking-wider text-slate-400">
-                            Today&apos;s Earnings
+                            {t("screens.todaySEarnings")}
                           </Text>
                           <Text className="text-base font-black text-white">₹3,450</Text>
                         </View>
                         <View className="items-end">
                           <View className="rounded-full bg-white/10 px-2 py-0.5 border border-white/10">
-                            <Text className="text-[8px] font-bold text-emerald-400">4 Jobs Done</Text>
+                            <Text className="text-[8px] font-bold text-emerald-400">{t("screens.4JobsDone")}</Text>
                           </View>
-                          <Text className="mt-0.5 text-[7px] text-slate-400">Weekly settlement</Text>
+                          <Text className="mt-0.5 text-[7px] text-slate-400">{t("screens.weeklySettlement")}</Text>
                         </View>
                       </View>
                     </View>
@@ -698,11 +700,11 @@ export default function Index() {
                       <View className="flex-row items-center justify-between pb-1.5 border-b border-slate-100">
                         <View className="flex-row items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5">
                           <View className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                          <Text className="text-[8px] font-bold text-emerald-800">LIVE OFFER</Text>
+                          <Text className="text-[8px] font-bold text-emerald-800">{t("screens.liveOffer")}</Text>
                         </View>
                         <View className="flex-row items-center gap-1">
                           <Clock size={10} color="#ea580c" />
-                          <Text className="text-[9px] font-extrabold text-slate-800">{timerLeft}s left</Text>
+                          <Text className="text-[9px] font-extrabold text-slate-800">{t("screens.sLeft", { timerLeft })}</Text>
                         </View>
                       </View>
 
@@ -711,10 +713,10 @@ export default function Index() {
                           <ActiveIcon size={14} color="#ea580c" />
                         </View>
                         <View className="flex-1">
-                          <Text className="text-[10px] font-bold text-slate-900" numberOfLines={1}>
+                          <Text className="text-[10px] font-bold text-slate-900">
                             {activeOffer.title}
                           </Text>
-                          <Text className="text-[8px] text-slate-500" numberOfLines={1}>
+                          <Text className="text-[8px] text-slate-500">
                             {activeOffer.area}
                           </Text>
                         </View>
@@ -737,17 +739,17 @@ export default function Index() {
 
                       <View className="mt-1.5 flex-row items-center gap-1 rounded-md bg-slate-50 p-1 border border-slate-100">
                         <MapPin size={9} color="#ea580c" />
-                        <Text className="text-[7.5px] text-slate-600 flex-1" numberOfLines={1}>
+                        <Text className="text-[7.5px] text-slate-600 flex-1">
                           {activeOffer.drop}
                         </Text>
                       </View>
 
                       <View className="mt-2 flex-row gap-1.5">
                         <View className="flex-1 items-center justify-center rounded-lg border border-slate-200 py-1 bg-white">
-                          <Text className="text-[9px] font-bold text-slate-600">Decline</Text>
+                          <Text className="text-[9px] font-bold text-slate-600">{t("notifications.liveBooking.decline")}</Text>
                         </View>
                         <View className="flex-2 items-center justify-center rounded-lg bg-emerald-600 py-1 shadow-xs">
-                          <Text className="text-[9px] font-extrabold text-white">Accept · {activeOffer.fare}</Text>
+                          <Text className="text-[9px] font-extrabold text-white">{t("screens.accept", { fare: activeOffer.fare })}</Text>
                         </View>
                       </View>
                     </View>
@@ -756,22 +758,22 @@ export default function Index() {
                     <View className="mt-2 flex-row items-center justify-around border-t border-slate-200 bg-white pt-1.5 pb-0.5">
                       <View className="items-center">
                         <Briefcase size={12} color="#ea580c" />
-                        <Text className="text-[7px] font-bold text-signal-500">Work</Text>
+                        <Text className="text-[7px] font-bold text-signal-500">{t("work.crewOfferDetail.workLink")}</Text>
                       </View>
                       <View className="items-center">
                         <Wallet size={12} color="#94a3b8" />
-                        <Text className="text-[7px] text-slate-400">Money</Text>
+                        <Text className="text-[7px] text-slate-400">{t("money.page.heading")}</Text>
                       </View>
                       <View className="-mt-3 h-7 w-7 items-center justify-center rounded-full bg-signal-500 shadow-sm">
                         <HomeIcon size={12} color="#00112e" />
                       </View>
                       <View className="items-center">
                         <Bell size={12} color="#94a3b8" />
-                        <Text className="text-[7px] text-slate-400">Alerts</Text>
+                        <Text className="text-[7px] text-slate-400">{t("workspaces.nav.alerts")}</Text>
                       </View>
                       <View className="items-center">
                         <User size={12} color="#94a3b8" />
-                        <Text className="text-[7px] text-slate-400">Me</Text>
+                        <Text className="text-[7px] text-slate-400">{t("workspaces.nav.me")}</Text>
                       </View>
                     </View>
                   </View>
@@ -813,7 +815,6 @@ export default function Index() {
                         ? "text-2xl font-black text-slate-900 tracking-tight"
                         : "text-base font-extrabold text-slate-900"
                     }
-                    numberOfLines={1}
                   >
                     {s.value}
                   </Text>
@@ -823,7 +824,6 @@ export default function Index() {
                         ? "text-xs font-semibold text-slate-500 mt-0.5"
                         : "text-xs font-medium text-slate-500 mt-0.5"
                     }
-                    numberOfLines={1}
                   >
                     {s.label}
                   </Text>
@@ -844,7 +844,7 @@ export default function Index() {
             <View className="flex-row items-center gap-1.5 rounded-full bg-orange-50 px-3.5 py-1 border border-orange-200 shadow-xs">
               <Sparkles size={14} color="#ea580c" />
               <Text className="text-xs font-extrabold text-[#ea580c]">
-                Simple 4-Step Journey
+                {t("screens.simple4StepJourney")}
               </Text>
             </View>
             <Text
@@ -858,7 +858,7 @@ export default function Index() {
               }}
               className="text-center"
             >
-              How Becoming a Partner Works
+              {t("screens.howBecomingAPartnerWorks")}
             </Text>
             <Text
               style={{
@@ -870,7 +870,7 @@ export default function Index() {
               }}
               className="text-center"
             >
-              From registration to your first payout in four quick steps. Zero joining fees and no complicated paperwork.
+              {t("screens.fromRegistrationToYourFirstPayout")}
             </Text>
           </View>
 
@@ -923,11 +923,11 @@ export default function Index() {
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push("/apply")}
-              className={`flex-row items-center justify-center gap-2 rounded-full bg-[#f87000] active:bg-[#ea580c] shadow-lg shadow-orange-500/25 ${
+              className={`flex-row items-center justify-center gap-2 rounded-full bg-signal-500 active:bg-[#ea580c] shadow-lg shadow-orange-500/25 ${
                 isDesktop ? "px-8 py-3.5 self-center" : "h-13 w-full"
               }`}
             >
-              <Text className="text-sm font-extrabold text-white">Start Your Partner Application</Text>
+              <Text className="text-sm font-extrabold text-white">{t("screens.startYourPartnerApplication")}</Text>
               <ArrowRight size={16} color="#ffffff" />
             </Pressable>
           </View>
@@ -944,7 +944,7 @@ export default function Index() {
             <View className="flex-row items-center gap-1.5 rounded-full bg-slate-200/70 px-3.5 py-1 border border-slate-300 shadow-xs">
               <Award size={14} color="#00112e" />
               <Text className="text-xs font-extrabold text-navy-900">
-                Platform Advantages
+                {t("screens.platformAdvantages")}
               </Text>
             </View>
             <Text
@@ -958,7 +958,7 @@ export default function Index() {
               }}
               className="text-center"
             >
-              Built for Your Independence & Growth
+              {t("screens.builtForYourIndependenceGrowth")}
             </Text>
             <Text
               style={{
@@ -970,7 +970,7 @@ export default function Index() {
               }}
               className="text-center"
             >
-              Everything you need to run and scale your service trade with dignity, security, and top earnings.
+              {t("screens.everythingYouNeedToRunAnd")}
             </Text>
           </View>
 
@@ -1020,7 +1020,7 @@ export default function Index() {
             <View className="flex-row items-center gap-1.5 rounded-full bg-orange-50 px-3.5 py-1 border border-orange-200 shadow-xs">
               <Sparkles size={14} color="#ea580c" />
               <Text className="text-xs font-extrabold text-[#ea580c]">
-                High Demand Trades
+                {t("screens.highDemandTrades")}
               </Text>
             </View>
             <Text
@@ -1034,7 +1034,7 @@ export default function Index() {
               }}
               className="text-center"
             >
-              Choose Your Trade to Start Earning
+              {t("screens.chooseYourTradeToStartEarning")}
             </Text>
             <Text
               style={{
@@ -1046,7 +1046,7 @@ export default function Index() {
               }}
               className="text-center"
             >
-              Active customer demand across Telangana guarantees regular jobs and reliable weekly earnings.
+              {t("screens.activeCustomerDemandAcrossTelanganaGuarantees")}
             </Text>
           </View>
 
@@ -1108,7 +1108,7 @@ export default function Index() {
 
                   {/* 1-Click Action Row */}
                   <View className="mt-6 pt-3.5 border-t border-slate-100 flex-row items-center justify-between">
-                    <Text className="text-xs font-bold text-navy-900">Apply for {trade.name}</Text>
+                    <Text className="text-xs font-bold text-navy-900">{t("screens.applyFor", { name: trade.name })}</Text>
                     <ArrowRight size={14} color="#00112e" />
                   </View>
                 </Pressable>
@@ -1118,21 +1118,21 @@ export default function Index() {
 
           {/* Specialist Contractor Banner */}
           <View
-            className={`mt-12 rounded-3xl bg-[#00112e] p-8 shadow-2xl border border-white/10 ${
+            className={`mt-12 rounded-3xl bg-navy-900 p-8 shadow-2xl border border-white/10 ${
               isDesktop ? "flex-row items-center justify-between gap-8" : "gap-4 w-full"
             }`}
           >
             <View className={isDesktop ? "flex-1 max-w-2xl" : "w-full"}>
               <View className="self-start rounded-full bg-white/10 px-2.5 py-0.5 border border-white/20">
                 <Text className="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">
-                  Contractors & Fleet Owners
+                  {t("screens.contractorsFleetOwners")}
                 </Text>
               </View>
               <Text className="mt-2.5 text-xl font-bold text-white">
-                Supply Multi-Person Crews & Quote Custom Projects
+                {t("screens.supplyMultiPersonCrewsQuoteCustom")}
               </Text>
               <Text className="mt-1 text-xs text-slate-300 leading-relaxed">
-                Register complete work teams for daily workforce dispatch, commercial renovations, and high-volume corporate contracts.
+                {t("screens.registerCompleteWorkTeamsForDaily")}
               </Text>
             </View>
             <Pressable
@@ -1142,7 +1142,7 @@ export default function Index() {
                 isDesktop ? "self-center" : "self-start mt-2"
               }`}
             >
-              <Text className="text-xs font-bold text-[#00112e]">Apply for Specialist Work →</Text>
+              <Text className="text-xs font-bold text-navy-900">{t("screens.applyForSpecialistWork")}</Text>
             </Pressable>
           </View>
         </View>
@@ -1157,7 +1157,7 @@ export default function Index() {
           <View className="items-center text-center">
             <View className="rounded-full bg-slate-100 px-3.5 py-1 border border-slate-200">
               <Text className="text-xs font-extrabold text-navy-900">
-                Got Questions?
+                {t("screens.gotQuestions")}
               </Text>
             </View>
             <Text
@@ -1171,7 +1171,7 @@ export default function Index() {
               }}
               className="text-center"
             >
-              Frequently Asked Questions
+              {t("screens.frequentlyAskedQuestions")}
             </Text>
             <Text
               style={{
@@ -1182,7 +1182,7 @@ export default function Index() {
               }}
               className="text-center"
             >
-              Everything you need to know about registering, verification, and getting paid.
+              {t("screens.everythingYouNeedToKnowAbout")}
             </Text>
           </View>
 
@@ -1216,17 +1216,17 @@ export default function Index() {
 
           {/* Helpdesk Callout Card */}
           <View className="mt-10 rounded-2xl border border-slate-200 bg-slate-50 p-6 items-center text-center w-full">
-            <Text className="text-sm font-bold text-navy-900">Have a specific question not covered here?</Text>
+            <Text className="text-sm font-bold text-navy-900">{t("screens.haveASpecificQuestionNotCovered")}</Text>
             <Text className="mt-1.5 text-xs text-slate-600 text-center leading-relaxed max-w-lg">
-              Our partner helpdesk is available 9am–9pm every day (+91 879 056 4634) to guide you through registration and verification.
+              {t("screens.ourPartnerHelpdeskIsAvailable9am")}
             </Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push("/contact")}
               className="mt-3.5"
             >
-              <Text className="text-xs font-bold text-[#f87000] underline">
-                Contact Partner Support →
+              <Text className="text-xs font-bold text-signal-500 underline">
+                {t("screens.contactPartnerSupport")}
               </Text>
             </Pressable>
           </View>
@@ -1260,7 +1260,7 @@ export default function Index() {
           <View className="flex-row items-center gap-1.5 rounded-full bg-orange-500/20 border border-orange-500/30 px-3.5 py-1">
             <Sparkles size={14} color="#fcd34d" />
             <Text className="text-xs font-extrabold text-amber-300">
-              Start Earning This Week
+              {t("screens.startEarningThisWeek")}
             </Text>
           </View>
 
@@ -1275,7 +1275,7 @@ export default function Index() {
             }}
             className="text-center"
           >
-            Ready to Build a High-Earning Service Business?
+            {t("screens.readyToBuildAHighEarning")}
           </Text>
 
           <Text
@@ -1288,7 +1288,7 @@ export default function Index() {
             }}
             className="text-center"
           >
-            Start earning as a verified partner in Hyderabad. Zero upfront cost, weekly bank payouts, and upfront job pricing.
+            {t("screens.startEarningAsAVerifiedPartner")}
           </Text>
 
           <View
@@ -1301,11 +1301,11 @@ export default function Index() {
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push("/apply")}
-              className={`flex-row items-center justify-center gap-2 rounded-full bg-[#f87000] active:bg-[#ea580c] shadow-xl shadow-orange-600/30 ${
-                isDesktop ? "px-8 py-3.5" : "h-12 w-full"
+              className={`flex-row items-center justify-center gap-2 rounded-full bg-signal-500 active:bg-[#ea580c] shadow-xl shadow-orange-600/30 ${
+                isDesktop ? "px-8 py-3.5" : "min-h-12 w-full"
               }`}
             >
-              <Text className="text-sm font-extrabold text-white">Register as a Partner Now</Text>
+              <Text className="text-sm font-extrabold text-white">{t("screens.registerAsAPartnerNow")}</Text>
               <ArrowRight size={16} color="#ffffff" />
             </Pressable>
 
@@ -1313,10 +1313,10 @@ export default function Index() {
               accessibilityRole="button"
               onPress={() => router.push("/contact")}
               className={`items-center justify-center rounded-full border border-white/25 bg-white/10 active:bg-white/20 ${
-                isDesktop ? "px-7 py-3.5" : "h-12 w-full"
+                isDesktop ? "px-7 py-3.5" : "min-h-12 w-full"
               }`}
             >
-              <Text className="text-sm font-bold text-white">Contact Support</Text>
+              <Text className="text-sm font-bold text-white">{t("screens.contactSupport")}</Text>
             </Pressable>
           </View>
         </LinearGradient>

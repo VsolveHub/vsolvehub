@@ -2,16 +2,11 @@
 import { ErrorState, Sheet, Text, useT } from "@vsolve/mobile-ui";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
-import { CloudUpload, Upload as UploadIcon } from "lucide-react-native";
+import { CloudUpload } from "lucide-react-native";
 import { useState } from "react";
-import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
 
-import {
-  formatBytes,
-  isRetryableUploadFailure,
-  rejectFile,
-  type UploadProgress,
-} from "../model/upload";
+import { isRetryableUploadFailure, rejectFile, type UploadProgress } from "../model/upload";
 import {
   UploadFailure,
   useUploadDocument,
@@ -192,14 +187,14 @@ export function DocumentUpload({
           onPress={() => void takePhoto()}
           style={styles.sheetOption}
         >
-          <Text style={styles.sheetOptionText}>Take photo with camera</Text>
+          <Text style={styles.sheetOptionText}>{t("screens.takePhotoWithCamera")}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           onPress={() => void choosePhoto()}
           style={styles.sheetOption}
         >
-          <Text style={styles.sheetOptionText}>Choose from photo library</Text>
+          <Text style={styles.sheetOptionText}>{t("screens.chooseFromPhotoLibrary")}</Text>
         </Pressable>
         {isSelfie ? null : (
           <Pressable
@@ -207,7 +202,7 @@ export function DocumentUpload({
             onPress={() => void choosePdf()}
             style={styles.sheetOption}
           >
-            <Text style={styles.sheetOptionText}>Choose document (PDF / Image)</Text>
+            <Text style={styles.sheetOptionText}>{t("screens.chooseDocumentPdfImage")}</Text>
           </Pressable>
         )}
       </Sheet>
@@ -216,9 +211,9 @@ export function DocumentUpload({
         <ErrorState
           inline
           className="mt-3"
-          title="Permission denied"
-          message="Camera or photo access is off. Allow it in settings, then try again."
-          actionLabel="Open settings"
+          title={t("screens.permissionDenied")}
+          message={t("screens.cameraOrPhotoAccessIsOff")}
+          actionLabel={t("screens.openSettings")}
           onAction={() => void Linking.openSettings()}
         />
       ) : null}
@@ -253,7 +248,7 @@ export function DocumentUpload({
         <ErrorState
           inline
           className="mt-3"
-          title="Could not upload document"
+          title={t("screens.couldNotUploadDocument")}
           message={failure.message}
           actionLabel={isRetryableUploadFailure(failure.reason) && pendingFile ? "Try again" : undefined}
           onAction={pendingFile ? () => void send(pendingFile) : undefined}

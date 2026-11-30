@@ -41,11 +41,11 @@ function BalanceTile({
     <View className={cn("w-[48%] rounded-plate border p-2.5 sm:p-3", BALANCE_TONE[tone])}>
       <View className="flex-row items-center gap-1">
         <Pictogram name={icon} size="xs" />
-        <Text numberOfLines={1} className={cn("text-[0.625rem] font-semibold uppercase tracking-wide", BALANCE_TONE[tone])}>
+        <Text className={cn("text-xs font-semibold uppercase tracking-wide", BALANCE_TONE[tone])}>
           {label}
         </Text>
       </View>
-      <Text numberOfLines={1} className={cn("mt-1 text-base font-bold sm:text-lg", BALANCE_TONE[tone])}>
+      <Text className={cn("mt-1 text-base font-bold sm:text-lg", BALANCE_TONE[tone])}>
         {formatMoney(amountPaise)}
       </Text>
     </View>
@@ -272,10 +272,10 @@ export function EarningsPanel() {
           <View className="overflow-hidden rounded-card border border-line">
             {/* Table header */}
             <View className="flex-row items-center justify-between bg-surface-sunken px-4 py-2">
-              <Text className="text-[0.6875rem] font-semibold uppercase tracking-wide text-text-muted">
+              <Text className="text-xs font-semibold uppercase tracking-wide text-text-muted">
                 {t("money.earnings.table.status")}
               </Text>
-              <Text className="text-[0.6875rem] font-semibold uppercase tracking-wide text-text-muted">
+              <Text className="text-xs font-semibold uppercase tracking-wide text-text-muted">
                 {t("money.earnings.table.amount")}
               </Text>
             </View>

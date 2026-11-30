@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/presence/view/partner-presence.tsx
-import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 
 import { usePartnerApplication } from "@/features/application/queries";
 import { useApplicationReference } from "@/features/application/reference-queries";
@@ -7,11 +7,12 @@ import { useApplicationReference } from "@/features/application/reference-querie
 import { PresencePanel } from "./presence-panel";
 
 export function PartnerPresence({ variant = "default" }: { variant?: "default" | "driver" }) {
+  const t = useT();
   const application = usePartnerApplication();
   const reference = useApplicationReference();
 
   if (application.isPending) {
-    return <Text className="text-text-secondary">Loading your account…</Text>;
+    return <Text className="text-text-secondary">{t("presence.account.loading")}</Text>;
   }
 
   const accepted =

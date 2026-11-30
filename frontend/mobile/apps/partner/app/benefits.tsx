@@ -1,4 +1,4 @@
-﻿import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   ArrowRight,
@@ -10,10 +10,10 @@ import {
   TrendingUp,
   Wallet,
 } from "lucide-react-native";
-import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View , Platform, StatusBar } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Platform, StatusBar } from "react-native";
+
 import { MarketingHeader } from "../src/components/marketing-header";
 import { MarketingFooter } from "../src/components/marketing-footer";
 
@@ -78,6 +78,7 @@ const EARNINGS_BREAKDOWN = [
 ];
 
 export default function BenefitsScreen() {
+  const t = useT();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -95,7 +96,7 @@ export default function BenefitsScreen() {
           <View className="flex-row items-center gap-1.5 rounded-full bg-emerald-50 px-3.5 py-1 border border-emerald-200 shadow-xs">
             <Award size={14} color="#059669" />
             <Text className="text-xs font-extrabold text-emerald-800">
-              Platform Advantages
+              {t("screens.platformAdvantages")}
             </Text>
           </View>
 
@@ -110,7 +111,7 @@ export default function BenefitsScreen() {
             }}
             className="text-center"
           >
-            Built for Your Independence & Maximum Earnings
+            {t("screens.builtForYourIndependenceMaximumEarnings")}
           </Text>
 
           <Text
@@ -123,7 +124,7 @@ export default function BenefitsScreen() {
             }}
             className="text-center"
           >
-            Partner with V Solve Hub for steady local jobs, direct bank payouts, and complete schedule freedom in Hyderabad.
+            {t("screens.partnerWithVSolveHubFor")}
           </Text>
 
           {/* Action Buttons */}
@@ -137,11 +138,11 @@ export default function BenefitsScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push("/apply")}
-              className={`flex-row items-center justify-center gap-2 rounded-full bg-[#f87000] active:bg-[#ea580c] shadow-lg shadow-orange-500/25 ${
-                isDesktop ? "px-8 py-3.5" : "h-12 w-full"
+              className={`flex-row items-center justify-center gap-2 rounded-full bg-signal-500 active:bg-[#ea580c] shadow-lg shadow-orange-500/25 ${
+                isDesktop ? "px-8 py-3.5" : "min-h-12 w-full"
               }`}
             >
-              <Text className="text-sm font-extrabold text-white">Join as a Partner</Text>
+              <Text className="text-sm font-extrabold text-white">{t("screens.joinAsAPartner")}</Text>
               <ArrowRight size={16} color="#ffffff" />
             </Pressable>
 
@@ -149,10 +150,10 @@ export default function BenefitsScreen() {
               accessibilityRole="button"
               onPress={() => router.push("/how-it-works")}
               className={`items-center justify-center rounded-full border border-slate-300 bg-white active:bg-slate-50 shadow-xs ${
-                isDesktop ? "px-7 py-3.5" : "h-12 w-full"
+                isDesktop ? "px-7 py-3.5" : "min-h-12 w-full"
               }`}
             >
-              <Text className="text-sm font-bold text-navy-900">How Onboarding Works</Text>
+              <Text className="text-sm font-bold text-navy-900">{t("screens.howOnboardingWorks")}</Text>
             </Pressable>
           </View>
         </View>
@@ -210,7 +211,7 @@ export default function BenefitsScreen() {
           <View className="items-center text-center max-w-xl mx-auto">
             <View className="flex-row items-center gap-1.5 rounded-full bg-orange-50 px-3.5 py-1 border border-orange-200">
               <TrendingUp size={14} color="#ea580c" />
-              <Text className="text-xs font-extrabold text-[#ea580c]">Market Estimates</Text>
+              <Text className="text-xs font-extrabold text-[#ea580c]">{t("screens.marketEstimates")}</Text>
             </View>
             <Text
               style={{
@@ -223,10 +224,10 @@ export default function BenefitsScreen() {
               }}
               className="text-center"
             >
-              Estimated Monthly Rates by Trade
+              {t("screens.estimatedMonthlyRatesByTrade")}
             </Text>
             <Text className="mt-2 text-sm text-slate-600 text-center">
-              Estimates of typical Hyderabad rates; your earnings depend on the jobs you accept.
+              {t("screens.estimatesOfTypicalHyderabadRatesYour")}
             </Text>
           </View>
 
@@ -236,16 +237,16 @@ export default function BenefitsScreen() {
               {/* Table Header */}
               <View className="flex-row border-b border-slate-200 bg-slate-50 px-6 py-4">
                 <Text className="w-44 text-xs font-black uppercase tracking-wider text-slate-500">
-                  Trade Specialty
+                  {t("screens.tradeSpecialty")}
                 </Text>
                 <Text className="w-48 text-xs font-black uppercase tracking-wider text-slate-500">
-                  Full-Time (8h / day)
+                  {t("screens.fullTime8hDay")}
                 </Text>
                 <Text className="w-48 text-xs font-black uppercase tracking-wider text-slate-500">
-                  Part-Time (4h / day)
+                  {t("screens.partTime4hDay")}
                 </Text>
                 <Text className="flex-1 text-xs font-black uppercase tracking-wider text-slate-500">
-                  Top Performers
+                  {t("screens.topPerformers")}
                 </Text>
               </View>
 
@@ -300,7 +301,7 @@ export default function BenefitsScreen() {
             }}
             className="text-center"
           >
-            Start Earning What You Deserve
+            {t("screens.startEarningWhatYouDeserve")}
           </Text>
           <Text
             style={{
@@ -312,14 +313,14 @@ export default function BenefitsScreen() {
             }}
             className="text-center"
           >
-            Apply today in under 5 minutes. No upfront costs, guaranteed weekly bank payouts.
+            {t("screens.applyTodayInUnder5Minutes")}
           </Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push("/apply")}
-            className="mt-8 flex-row items-center justify-center gap-2 rounded-full bg-[#f87000] active:bg-[#ea580c] px-8 py-3.5 shadow-xl shadow-orange-600/30"
+            className="mt-8 flex-row items-center justify-center gap-2 rounded-full bg-signal-500 active:bg-[#ea580c] px-8 py-3.5 shadow-xl shadow-orange-600/30"
           >
-            <Text className="text-sm font-extrabold text-white">Become a Partner Now</Text>
+            <Text className="text-sm font-extrabold text-white">{t("screens.becomeAPartnerNow")}</Text>
             <ArrowRight size={16} color="#ffffff" />
           </Pressable>
         </LinearGradient>

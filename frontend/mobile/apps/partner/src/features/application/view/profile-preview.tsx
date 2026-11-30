@@ -61,6 +61,7 @@ const SECTIONS: Record<string, (props: SectionProps) => ReactNode> = {
 };
 
 export function ProfilePreview() {
+  const t = useT();
   const router = useRouter();
   const query = usePartnerApplication();
   const reference = useApplicationReference();
@@ -73,7 +74,7 @@ export function ProfilePreview() {
     return (
       <View style={styles.center}>
         <Spinner size="sm" />
-        <Text style={styles.muted}>Loading your profile…</Text>
+        <Text style={styles.muted}>{t("screens.loadingYourProfile")}</Text>
       </View>
     );
   }
@@ -81,9 +82,9 @@ export function ProfilePreview() {
   if ((query.isError && !missing) || reference.isError) {
     return (
       <ErrorState
-        title="We could not load your profile"
-        message="Nothing you have saved is lost. Check your connection and try again."
-        actionLabel="Try again"
+        title={t("me.profile.loadErrorTitle")}
+        message={t("apply.editor.loadError.message")}
+        actionLabel={t("common.tryAgain")}
         onAction={() => {
           void query.refetch();
           reference.refetch();
@@ -96,9 +97,9 @@ export function ProfilePreview() {
   if (!application) {
     return (
       <View style={styles.center}>
-        <Text style={styles.muted}>You have not started your application yet.</Text>
+        <Text style={styles.muted}>{t("apply.review.notStarted.body")}</Text>
         <Pressable accessibilityRole="button" onPress={() => router.push("/apply")} style={styles.startButton}>
-          <Text style={styles.startButtonText}>Start your application</Text>
+          <Text style={styles.startButtonText}>{t("apply.overview.notStarted.title")}</Text>
         </Pressable>
       </View>
     );
@@ -126,7 +127,7 @@ export function ProfilePreview() {
               )}
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.name} numberOfLines={1}>
+              <Text style={styles.name}>
                 {name || "Your profile"}
               </Text>
               <Text style={styles.muted}>{[phone, trackLabel(application.track)].filter(Boolean).join(" · ")}</Text>
@@ -160,7 +161,7 @@ export function ProfilePreview() {
                   style={({ pressed }) => [styles.editButton, pressed ? styles.editButtonPressed : null]}
                 >
                   <Pencil size={13} color="#c2410c" strokeWidth={2.2} />
-                  <Text style={styles.editLink}>Edit</Text>
+                  <Text style={styles.editLink}>{t("common.edit")}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -249,7 +250,8 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 function NotSet() {
-  return <Text style={styles.muted}>Not set</Text>;
+  const t = useT();
+  return <Text style={styles.muted}>{t("apply.review.notSet")}</Text>;
 }
 
 /** A row of the employer's answers; a blank one says it is not set. */
@@ -365,9 +367,10 @@ function ContactSection({ application }: SectionProps) {
 }
 
 function AboutSection({ application }: SectionProps) {
+  const t = useT();
   return (
     <>
-      <Row label="Full Name" value={application.display_name || "Not set"} />
+      <Row label={t("apply.about.fullName.label")} value={application.display_name || "Not set"} />
       <Row
         label={isListingTrack(application.track) ? "About you (optional)" : "About Your Work (Bio)"}
         value={application.biography || "Not set"}
@@ -377,6 +380,7 @@ function AboutSection({ application }: SectionProps) {
 }
 
 function WorkSection({ application, reference }: SectionProps) {
+  const t = useT();
   const catalog = useWorkCatalog();
   const trades = application.skill_codes.map(
     (code) => reference.skills.find((skill) => skill.code === code)?.name ?? code,
@@ -389,9 +393,9 @@ function WorkSection({ application, reference }: SectionProps) {
 
   return (
     <>
-      <Row label="Trades" value={trades.length > 0 ? trades.join(", ") : "Not set"} />
+      <Row label={t("screens.trades")} value={trades.length > 0 ? trades.join(", ") : "Not set"} />
       <View style={styles.row}>
-        <Text style={styles.label}>Job types</Text>
+        <Text style={styles.label}>{t("apply.work.jobTypes")}</Text>
         {catalog.isPending ? (
           <Spinner size="sm" />
         ) : catalog.isError ? (
@@ -431,10 +435,11 @@ function AreasSection({ application, reference }: SectionProps) {
 }
 
 function HoursSection({ application, reference }: SectionProps) {
+  const t = useT();
   const availability = usePartnerAvailability();
   if (availability.isPending) return <Spinner size="sm" />;
   if (availability.isError) {
-    return <Text style={styles.muted}>We could not load your hours. Open the step to see them.</Text>;
+    return <Text style={styles.muted}>{t("screens.weCouldNotLoadYourHours")}</Text>;
   }
 
   const rules = availability.data.rules.filter((rule) => rule.is_active);
@@ -493,8 +498,9 @@ function DocumentsSection({ application }: SectionProps) {
 const ACCEPTED_ON = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 
 function AgreementsSection({ application, reference }: SectionProps) {
+  const t = useT();
   const accepted = application.consents.filter((consent) => consent.withdrawn_at === null);
-  if (accepted.length === 0) return <Text style={styles.muted}>Not accepted yet</Text>;
+  if (accepted.length === 0) return <Text style={styles.muted}>{t("screens.notAcceptedYet")}</Text>;
   return (
     <>
       {accepted.map((consent) => (

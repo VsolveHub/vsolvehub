@@ -1,23 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, COLOR_TOKENS, QuantityStepper, Text, TouchDatePicker } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, QuantityStepper, Text, TouchDatePicker, useToast, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
-import {
-  AlertCircle,
-  Calendar,
-  CheckCircle2,
-  Info,
-  MapPin,
-  ShieldCheck,
-  Store,
-  Truck,
-} from "lucide-react-native";
+import { AlertCircle, Calendar, CheckCircle2, ShieldCheck, Store, Truck } from "lucide-react-native";
 import { type MutableRefObject, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 
 import { isApiRequestError } from "@vsolve/api-client";
 import { useAuthStore, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
 import { useCustomerProfile } from "@/features/account/queries";
-import { preferredAddressId, useAddresses, type Address } from "@/features/addresses/queries";
+import { preferredAddressId, useAddresses } from "@/features/addresses/queries";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
 import { calculateRentalDays, formatPaise, type RentalAsset, type RentalBooking } from "../model";
 import { addDaysIso, todayIso } from "../pickup-time";
@@ -32,7 +23,7 @@ function formatDmy(iso: string): string {
 
 function getInitialAvailableDates(
   minIso: string,
-  reservedRanges?: Array<{ start_date: string; end_date: string }>,
+  reservedRanges?: { start_date: string; end_date: string }[],
   defaultDuration = 2,
 ): { start: string; end: string } {
   let candidateStart = addDaysIso(minIso, 1);
@@ -65,7 +56,7 @@ function getInitialAvailableDates(
 function checkDateOverlap(
   start: string,
   end: string,
-  reservedRanges?: Array<{ start_date: string; end_date: string }>,
+  reservedRanges?: { start_date: string; end_date: string }[],
 ): { start_date: string; end_date: string } | null {
   if (!reservedRanges || reservedRanges.length === 0) return null;
   for (const range of reservedRanges) {
@@ -93,6 +84,7 @@ export function RentalBookPanel({
   }) => void;
   embedded?: boolean;
 }) {
+  const toast = useToast();
   const router = useRouter();
   const queryClient = useQueryClient();
   const authStatus = useAuthStore((state) => state.status);
@@ -123,11 +115,14 @@ export function RentalBookPanel({
   const effectiveAddressId = preferredAddressId(addresses, selectedAddressId);
   const selectedAddress = addresses.find((a) => a.id === effectiveAddressId) ?? null;
 
-  useEffect(() => {
-    if (profileQuery.data?.phone_number && !contactPhone) {
-      setContactPhone(extractPhoneDigits(profileQuery.data.phone_number));
-    }
-  }, [profileQuery.data?.phone_number, contactPhone]);
+  // Prefill the contact number from the profile once. After that the field is the customer's:
+  // clearing it to type another number must not bring the profile number back.
+  const profilePhone = profileQuery.data?.phone_number;
+  const [phonePrefilled, setPhonePrefilled] = useState(false);
+  if (!phonePrefilled && profilePhone) {
+    setPhonePrefilled(true);
+    if (!contactPhone) setContactPhone(extractPhoneDigits(profilePhone));
+  }
 
   // Check if current user already has an active or pending booking for this asset
   const myRentalsQuery = useQuery({
@@ -151,13 +146,13 @@ export function RentalBookPanel({
   );
 
   // Keep dates synchronized with latest reservations if current selection becomes reserved
-  useEffect(() => {
-    if (checkDateOverlap(startDate, endDate, asset.reserved_ranges)) {
-      const fresh = getInitialAvailableDates(minStart, asset.reserved_ranges, 2);
+  if (checkDateOverlap(startDate, endDate, asset.reserved_ranges)) {
+    const fresh = getInitialAvailableDates(minStart, asset.reserved_ranges, 2);
+    if (fresh.start !== startDate || fresh.end !== endDate) {
       setStartDate(fresh.start);
       setEndDate(fresh.end);
     }
-  }, [asset.reserved_ranges, minStart, startDate, endDate]);
+  }
 
   const permanentlyOutOfStock = asset.quantity_available === 0;
   const maxQty = Math.max(1, asset.quantity_available ?? 1);
@@ -204,18 +199,12 @@ export function RentalBookPanel({
         if (attemptId) {
           const result = await completeOrOpenCheckout(String(attemptId));
           if (result.mode === "pending") {
-            Alert.alert(
-              "Pending Payment",
-              "Booking created and unpaid (Pending). Payment is still preparing — open My Rentals shortly to pay.",
-            );
+            toast.notify("Booking created and unpaid (Pending). Payment is still preparing — open My Rentals shortly to pay.", "info");
           } else {
-            Alert.alert(
-              "Payment Submitted",
-              "Payment submitted. Waiting for Razorpay capture — booking stays Pending until then.",
-            );
+            toast.notify("Payment submitted. Waiting for Razorpay capture — booking stays Pending until then.", "success");
           }
         } else {
-          Alert.alert("Booking Confirmed", "Rental booking confirmed.");
+          toast.notify("Rental booking confirmed.", "success");
         }
         router.push("/activity?type=rentals" as never);
       } catch (err: unknown) {
@@ -350,7 +339,7 @@ export function RentalBookPanel({
                 : "Active booking on this tool"}
             </Text>
           </View>
-          <Text className="text-[11px] text-text-secondary leading-snug">
+          <Text className="text-xs text-text-secondary leading-snug">
             Reserved: {formatDmy(existingBooking.start_date)} – {formatDmy(existingBooking.end_date)}.
             {existingBooking.status === "PENDING_PAYMENT"
               ? " Open My Rentals to complete checkout."
@@ -410,11 +399,11 @@ export function RentalBookPanel({
             accessibilityLabel="Select pickup date"
             onPress={() => setPickupPickerOpen(true)}
             disabled={permanentlyOutOfStock}
-            className="flex-1 rounded-xl border border-[#e7e2da] bg-[#FAF9F7] p-3 active:bg-[#F3F4F6]"
+            className="flex-1 rounded-xl border border-warm-200 bg-warm-50 p-3 active:bg-surface-sunken"
           >
-            <Text className="text-[10px] uppercase tracking-wider text-text-muted">Pickup Date</Text>
+            <Text className="text-xs uppercase tracking-wider text-text-muted">Pickup Date</Text>
             <View className="mt-1 flex-row items-center gap-1.5">
-              <Calendar size={14} color="#EA580C" />
+              <Calendar size={14} color={COLOR_TOKENS.actionStrong} />
               <Text className="text-xs font-bold text-navy-900">{formatDmy(startDate)}</Text>
             </View>
           </Pressable>
@@ -424,11 +413,11 @@ export function RentalBookPanel({
             accessibilityLabel="Select return date"
             onPress={() => setReturnPickerOpen(true)}
             disabled={permanentlyOutOfStock}
-            className="flex-1 rounded-xl border border-[#e7e2da] bg-[#FAF9F7] p-3 active:bg-[#F3F4F6]"
+            className="flex-1 rounded-xl border border-warm-200 bg-warm-50 p-3 active:bg-surface-sunken"
           >
-            <Text className="text-[10px] uppercase tracking-wider text-text-muted">Return Date</Text>
+            <Text className="text-xs uppercase tracking-wider text-text-muted">Return Date</Text>
             <View className="mt-1 flex-row items-center gap-1.5">
-              <Calendar size={14} color="#EA580C" />
+              <Calendar size={14} color={COLOR_TOKENS.actionStrong} />
               <Text className="text-xs font-bold text-navy-900">{formatDmy(endDate)}</Text>
             </View>
           </Pressable>
@@ -579,7 +568,7 @@ export function RentalBookPanel({
                   : "border-line bg-surface active:bg-canvas"
               }`}
             >
-              <Store size={16} color={mode === "PICKUP" ? "#EA580C" : "#64748B"} />
+              <Store size={16} color={mode === "PICKUP" ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted} />
               <Text
                 className={`text-xs font-bold ${
                   mode === "PICKUP" ? "text-primary" : "text-text-secondary"
@@ -602,7 +591,7 @@ export function RentalBookPanel({
                   : "border-line bg-surface active:bg-canvas"
               }`}
             >
-              <Truck size={16} color={mode === "DELIVERY" ? "#EA580C" : "#64748B"} />
+              <Truck size={16} color={mode === "DELIVERY" ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted} />
               <Text
                 className={`text-xs font-bold ${
                   mode === "DELIVERY" ? "text-primary" : "text-text-secondary"
@@ -643,7 +632,7 @@ export function RentalBookPanel({
                       >
                         <View className="mt-0.5">
                           {isSelected ? (
-                            <CheckCircle2 size={16} color="#EA580C" />
+                            <CheckCircle2 size={16} color={COLOR_TOKENS.actionStrong} />
                           ) : (
                             <View className="size-4 rounded-full border border-line-strong" />
                           )}
@@ -653,7 +642,7 @@ export function RentalBookPanel({
                             {address.label || "Address"}
                             {address.is_default ? " (Default)" : ""}
                           </Text>
-                          <Text className="mt-0.5 text-[11px] text-text-secondary leading-snug">
+                          <Text className="mt-0.5 text-xs text-text-secondary leading-snug">
                             {[address.line1, address.line2, address.locality, address.city, address.postal_code]
                               .filter(Boolean)
                               .join(", ")}
@@ -670,6 +659,7 @@ export function RentalBookPanel({
                   Contact Phone for Delivery
                 </Text>
                 <TextInput
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
                   placeholder="10-digit mobile number"
                   placeholderTextColor={COLOR_TOKENS.placeholderText}
                   value={contactPhone}
@@ -682,7 +672,7 @@ export function RentalBookPanel({
             </View>
           ) : (
             <View className="rounded-xl border border-line bg-surface p-3">
-              <Text className="text-[11px] text-text-secondary">
+              <Text className="text-xs text-text-secondary">
                 Collect and return at the partner location. Full address and contact info released upon booking.
               </Text>
             </View>
@@ -693,7 +683,7 @@ export function RentalBookPanel({
           <Store size={18} color={COLOR_TOKENS.action} />
           <View className="flex-1">
             <Text className="text-xs font-bold text-navy-900">Self pickup</Text>
-            <Text className="text-[11px] text-text-secondary leading-snug">
+            <Text className="text-xs text-text-secondary leading-snug">
               Collect and return at the partner location. Doorstep delivery is not offered.
             </Text>
           </View>
@@ -705,7 +695,7 @@ export function RentalBookPanel({
         <View className="flex-row items-center justify-between rounded-xl border border-line bg-surface-muted p-3">
           <View className="flex-1 mr-2 min-w-0">
             <Text className="text-xs font-bold text-navy-900">Quantity</Text>
-            <Text className="text-[10px] text-text-muted">Up to {maxQty} units available</Text>
+            <Text className="text-xs text-text-muted">Up to {maxQty} units available</Text>
           </View>
           <QuantityStepper
             hideLabel
@@ -731,18 +721,19 @@ export function RentalBookPanel({
           Notes / Special Instructions (Optional)
         </Text>
         <TextInput
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           placeholder="e.g. Need masonry drill bits, planning concrete anchor installation"
           placeholderTextColor={COLOR_TOKENS.placeholderText}
           value={notes}
           onChangeText={setNotes}
           multiline
           numberOfLines={2}
-          className="rounded-xl border border-[#e7e2da] bg-[#FAF9F7] p-3 text-xs text-navy-900"
+          className="rounded-xl border border-warm-200 bg-warm-50 p-3 text-xs text-navy-900"
         />
       </View>
 
       {/* Pricing breakdown */}
-      <View className="gap-2 rounded-xl border border-[#e7e2da] bg-[#FAF9F7] p-4">
+      <View className="gap-2 rounded-xl border border-warm-200 bg-warm-50 p-4">
         <View className="flex-row justify-between">
           <Text className="text-xs text-text-secondary">
             Rental ({days}d × {formatPaise(asset.daily_rate_paise)}
@@ -765,21 +756,21 @@ export function RentalBookPanel({
         <View className="flex-row justify-between">
           <View className="flex-row items-center gap-1">
             <Text className="text-xs text-text-secondary">Refundable Deposit</Text>
-            <ShieldCheck size={12} color="#047857" />
+            <ShieldCheck size={12} color={COLOR_TOKENS.successText} />
           </View>
           <Text className="text-xs font-bold text-navy-900 tabular-nums">
             {formatPaise(depositPaise)}
           </Text>
         </View>
 
-        <View className="border-t border-[#e7e2da] pt-2 flex-row justify-between items-center">
+        <View className="border-t border-warm-200 pt-2 flex-row justify-between items-center">
           <Text className="text-sm font-extrabold text-navy-900">Total Payable</Text>
-          <Text className="text-base font-extrabold text-[#EA580C] tabular-nums">
+          <Text className="text-base font-extrabold text-action-strong tabular-nums">
             {formatPaise(totalDuePaise)}
           </Text>
         </View>
 
-        <Text className="mt-1 text-[11px] text-text-secondary leading-snug">
+        <Text className="mt-1 text-xs text-text-secondary leading-snug">
           The security deposit is 100% refundable upon return after condition check.
         </Text>
       </View>

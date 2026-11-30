@@ -61,6 +61,11 @@ vi.mock("@/features/notifications/view/notification-bell", () => ({
   NotificationBell: () => <div data-testid="notification-bell" />,
 }));
 
+import {
+  subscribeOpenAssistant,
+  updateAssistantLauncherState,
+} from "@/features/assistant/launcher-bridge";
+
 const { BottomNav, SiteHeader } = await import("./site-header");
 
 let queryClient: QueryClient;
@@ -86,6 +91,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
+  updateAssistantLauncherState({ open: false, unreadCount: 0, mode: null });
   vi.clearAllMocks();
   queryClient.clear();
 });
@@ -277,5 +284,48 @@ describe("BottomNav", () => {
     for (const destination of destinations) {
       expect(destination).toHaveClass("min-w-0", "flex-1");
     }
+  });
+
+  it("places the chat's elevated orb in the center slot instead of Cart, with no build switch", () => {
+    route.pathname = "/";
+    const onOpen = vi.fn();
+    const unsubscribe = subscribeOpenAssistant(onOpen);
+
+    render(<BottomNav />, { wrapper });
+
+    const navigation = screen.getByRole("navigation", { name: "Main" });
+    const destinations = [
+      ...navigation.querySelectorAll<HTMLAnchorElement | HTMLButtonElement>("a, button"),
+    ];
+    expect(destinations).toHaveLength(5);
+    for (const destination of destinations) {
+      expect(destination).toHaveClass("min-w-0", "flex-1");
+    }
+    expect(screen.queryByRole("link", { name: "Cart" })).toBeNull();
+    // Until the server has said the AI answers, nothing claims to be AI.
+    const chat = screen.getByRole("button", { name: "Chat" });
+    expect(chat.querySelector("svg")).not.toBeNull();
+    fireEvent.click(chat);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it("says Ask AI only when the server reports that the AI answers", () => {
+    route.pathname = "/";
+    updateAssistantLauncherState({ open: false, unreadCount: 0, mode: "ai" });
+
+    render(<BottomNav />, { wrapper });
+
+    expect(screen.getByRole("button", { name: "Ask AI" })).toBeInTheDocument();
+    updateAssistantLauncherState({ open: false, unreadCount: 0, mode: null });
+  });
+
+  it("keeps Cart in BottomNav on hidden assistant routes like /bookings/123", () => {
+    route.pathname = "/bookings/123";
+
+    render(<BottomNav />, { wrapper });
+
+    expect(screen.getByRole("link", { name: "Cart" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Chat|Ask AI/ })).toBeNull();
   });
 });

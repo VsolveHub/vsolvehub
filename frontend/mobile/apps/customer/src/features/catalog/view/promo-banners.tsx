@@ -39,22 +39,22 @@ export function PromoBanners({ banners, fallbackImageUrl = "" }: PromoBannersPro
             <View
               key={banner.id}
               style={cardWidth ? { width: cardWidth } : { width: "100%" }}
-              className="flex-row items-center justify-between gap-4 overflow-hidden rounded-2xl bg-[#F5F5F5] p-5 shadow-2xs"
+              className="flex-row items-center justify-between gap-4 overflow-hidden rounded-2xl bg-surface-sunken p-5 shadow-2xs"
             >
               <View className="flex-1 min-w-0 pr-2">
                 <Text
                   accessibilityRole="header"
-                  className="text-lg font-extrabold leading-tight tracking-tight text-[#0F0F0F]"
+                  className="text-lg font-extrabold leading-tight tracking-tight text-navy-900"
                 >
                   {banner.title}
                 </Text>
                 {banner.subtitle ? (
-                  <Text className="mt-1.5 text-xs leading-snug text-[#0F0F0F]">
+                  <Text className="mt-1.5 text-xs leading-snug text-navy-900">
                     {banner.subtitle}
                   </Text>
                 ) : null}
                 {banner.terms ? (
-                  <Text className="mt-3 text-[11px] text-[#545454]">{banner.terms}</Text>
+                  <Text className="mt-3 text-xs text-text-secondary">{banner.terms}</Text>
                 ) : null}
               </View>
               {imageUrl !== "" ? (
@@ -72,7 +72,7 @@ export function PromoBanners({ banners, fallbackImageUrl = "" }: PromoBannersPro
       {several ? (
         <View className="mt-3 flex-row justify-center gap-1.5">
           {banners.map((banner) => (
-            <View key={banner.id} className="h-1 w-6 rounded-full bg-[#D1D5DB]" />
+            <View key={banner.id} className="h-1 w-6 rounded-full bg-warm-300" />
           ))}
         </View>
       ) : null}

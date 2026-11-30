@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 
 const logoMark = require("@vsolve/mobile-ui/src/logo-mark.png");
 
@@ -28,6 +28,7 @@ export function NavyHeaderLayout({
   onBack,
   children,
 }: NavyHeaderLayoutProps) {
+  const t = useT();
   const insets = useSafeAreaInsets();
   const topInset = Math.max(insets.top, Platform.OS === "ios" ? 48 : 24);
   const bottomInset = Math.max(insets.bottom, Platform.OS === "ios" ? 34 : 16);
@@ -44,7 +45,7 @@ export function NavyHeaderLayout({
             {onBack ? (
               <Pressable cssInterop={false}
                 accessibilityRole="button"
-                accessibilityLabel="Go back"
+                accessibilityLabel={t("common.goBack")}
                 onPress={onBack}
                 hitSlop={12}
                 style={({ pressed }) => [styles.backButton, pressed ? { opacity: 0.7 } : null]}
@@ -60,10 +61,10 @@ export function NavyHeaderLayout({
                 source={logoMark}
                 style={styles.logoImage}
                 resizeMode="contain"
-                accessibilityLabel="VSolve Hub"
+                accessibilityLabel={t("screens.vsolveHub")}
               />
               <Text style={styles.logoTextWhite}>
-                VSolve <Text style={styles.logoTextOrange}>Hub</Text>
+                {t("screens.vsolve")}{" "}<Text style={styles.logoTextOrange}>{t("screens.hub")}</Text>
               </Text>
             </View>
 

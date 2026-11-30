@@ -227,10 +227,10 @@ export function AddRoomSheet({
                       )}
                     </View>
                     <View className="p-2 gap-0.5">
-                      <Text className="text-xs font-bold text-navy-900" numberOfLines={1}>
+                      <Text className="text-xs font-bold text-navy-900">
                         {option.title}
                       </Text>
-                      <Text className="text-[11px] text-text-muted" numberOfLines={1}>
+                      <Text className="text-xs text-text-muted">
                         {option.caption}
                       </Text>
                     </View>
@@ -247,7 +247,7 @@ export function AddRoomSheet({
                 <Text className="text-xs font-bold text-navy-900">
                   {t("stays.addRoom.lookNameLabel")} *
                 </Text>
-                <Text className="text-[11px] text-text-muted">
+                <Text className="text-xs text-text-muted">
                   {t("stays.addRoom.lookNameDescription")}
                 </Text>
                 <Input
@@ -290,7 +290,7 @@ export function AddRoomSheet({
                     ) : (
                       <>
                         <Camera size={18} color={THEME_COLORS.zinc500} />
-                        <Text className="mt-0.5 text-[9px] font-semibold text-text-muted">
+                        <Text className="mt-0.5 text-xs font-semibold text-text-muted">
                           {t("stays.photos.add")}
                         </Text>
                       </>
@@ -303,7 +303,7 @@ export function AddRoomSheet({
 
           {/* Outcome Banner */}
           <View className="rounded-xl bg-navy-50 p-3">
-            <Text className="text-[10px] font-bold uppercase tracking-wider text-navy-700">
+            <Text className="text-xs font-bold uppercase tracking-wider text-navy-700">
               {t("stays.addRoom.outcomeHeading")}
             </Text>
             <Text className="mt-1 text-xs font-semibold text-navy-900">

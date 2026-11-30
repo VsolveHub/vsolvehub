@@ -2,12 +2,11 @@
 // Exact match with Image 1 (previous customer portal) and web specification
 import { describeError } from "@vsolve/query/native";
 import { useAuthStore } from "@vsolve/mobile-core";
-import { Button, COLOR_TOKENS, Spinner, Text, cn, formatMoney } from "@vsolve/mobile-ui";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { ActionBar, AppHeader, Button, COLOR_TOKENS, Screen, Spinner, Text, cn, formatMoney } from "@vsolve/mobile-ui";
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle, Path, Rect } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 
 import { useAddresses } from "@/features/addresses/queries";
 import { useCustomerProfile } from "@/features/account/queries";
@@ -30,10 +29,9 @@ import { Image } from "expo-image";
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useServiceDetail } from "@/features/catalog/client-queries";
 import { AddressSheet } from "./address-sheet";
-import { ChevronLeftIcon, ClockIcon, DetailRow, PhoneIcon, PinIcon } from "./detail-row";
+import { BoltIcon, ClockIcon, DetailRow, PhoneIcon, PinIcon } from "./detail-row";
 import { OrderSummary } from "./order-summary";
 import { SlotsSheet } from "./slots-sheet";
-import { deriveSchedulingGroups } from "./scheduling-groups";
 import { useIsDesktop } from "@/lib/responsive";
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 
@@ -91,9 +89,7 @@ function OrangeShieldIcon() {
 
 export function CheckoutScreen() {
   const isDesktop = useIsDesktop();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ slots?: string }>();
   const status = useAuthStore((state) => state.status);
   const [loginOpen, setLoginOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -104,33 +100,28 @@ export function CheckoutScreen() {
 
   const [addressId, setAddressId] = useState<string | null>(null);
   const [addressSheetOpen, setAddressSheetOpen] = useState(false);
-  const [slotsSheetOpen, setSlotsSheetOpen] = useState(false);
-  const [starts, setStarts] = useState<Record<string, string>>(() => {
-    if (params.slots) {
-      try {
-        const parsed = JSON.parse(params.slots);
-        if (parsed && typeof parsed === "object") return parsed;
-      } catch {}
-    }
-    return {};
-  });
+  /**
+   * Ported from the web checkout's `slotsOverride`: `null` means nobody has decided, and the
+   * picker then opens by itself once there are visits to schedule and none has a time. `true`
+   * or `false` is the customer opening or closing it, and wins until the schedule is reset.
+   */
+  const [slotsOverride, setSlotsOverride] = useState<boolean | null>(null);
+  const [starts, setStarts] = useState<Record<string, string>>({});
   const [bookingMode, setBookingMode] = useState<BookingMode>("SCHEDULED");
-
-  useEffect(() => {
-    if (params.slots) {
-      try {
-        const parsed = JSON.parse(params.slots);
-        if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) {
-          setStarts(parsed);
-        }
-      } catch {}
-    }
-  }, [params.slots]);
 
   const [planSetId, setPlanSetId] = useState<string | null>(null);
   const [quoteId, setQuoteId] = useState<string | null>(null);
 
   const cart = cartQuery.data;
+
+  // Logging in from the cart lands here. When Django could not fold the cart kept from before
+  // logging in into the account's own on its own (`cart_merge_conflict`), the choice of what to
+  // keep is made on the cart screen, so the customer is taken there.
+  const cartNeedsMerge = cartMergeConflict(cartQuery.error) !== null;
+  useEffect(() => {
+    if (cartNeedsMerge) router.replace("/cart" as never);
+  }, [cartNeedsMerge, router]);
+
   const addresses = addressesQuery.data ?? [];
   const effectiveAddressId = addressId ?? addresses[0]?.id ?? null;
   const selectedAddress = addresses.find((a) => a.id === effectiveAddressId) ?? addresses[0] ?? null;
@@ -151,11 +142,9 @@ export function CheckoutScreen() {
       ? { cartVersion: cart!.version, addressId: effectiveAddressId }
       : null,
   );
-  const derivedGroups = useMemo(
-    () => deriveSchedulingGroups(cart?.items ?? [], groupsQuery.data),
-    [cart?.items, groupsQuery.data],
-  );
-  const groups = groupsQuery.data && groupsQuery.data.length > 0 ? groupsQuery.data : derivedGroups;
+  // The visits are Django's answer, verbatim, as on the web. A grouping guessed on the phone
+  // publishes group keys the planner refuses, so nothing is shown until the server has answered.
+  const groups = groupsQuery.data ?? [];
 
   const firstGroupKey = groupsQuery.data && groupsQuery.data.length > 0 ? groupsQuery.data[0].key : null;
   const windowsQuery = useCandidateStarts(
@@ -169,11 +158,9 @@ export function CheckoutScreen() {
   );
   const instant = windowsQuery.data?.instant;
 
-  useEffect(() => {
-    if (bookingMode === "INSTANT" && windowsQuery.data && !instant?.isAvailable) {
-      setBookingMode("SCHEDULED");
-    }
-  }, [bookingMode, windowsQuery.data, instant?.isAvailable]);
+  if (bookingMode === "INSTANT" && windowsQuery.data && !instant?.isAvailable) {
+    setBookingMode("SCHEDULED");
+  }
 
   const createPlanSet = useCreatePlanSet();
   const createQuote = useCreatePlanQuote();
@@ -190,10 +177,16 @@ export function CheckoutScreen() {
       : groups.length > 0 && groups.every((g) => starts[g.key] && starts[g.key].trim().length > 0);
   const isServiceable = serviceabilityQuery.data ? serviceabilityQuery.data.is_serviceable : true;
 
+  const slotsSheetOpen =
+    bookingMode === "SCHEDULED" &&
+    effectiveAddressId !== null &&
+    (slotsOverride ?? (groups.length > 0 && Object.keys(starts).length === 0));
+
   function rescheduleFromScratch() {
     setPlanSetId(null);
     setQuoteId(null);
     setStarts({});
+    setSlotsOverride(null);
     createPlanSet.reset();
     createQuote.reset();
     createCheckout.reset();
@@ -209,6 +202,8 @@ export function CheckoutScreen() {
     createPlanSet.reset();
     createQuote.reset();
     createCheckout.reset();
+    // As on the web: instant needs no picker, and switching back to scheduled opens it.
+    setSlotsOverride(nextMode === "SCHEDULED");
 
     if (nextMode === "INSTANT") {
       if (instant?.isAvailable && instant.earliestStartsAt && cart && effectiveAddressId) {
@@ -258,6 +253,7 @@ export function CheckoutScreen() {
 
   function handleSchedule(chosen: Record<string, string>) {
     setStarts(chosen);
+    setSlotsOverride(false);
     if (!cart || !effectiveAddressId) return;
 
     const preferredStarts = Object.entries(chosen).map(([groupKey, startsAt]) => ({
@@ -358,23 +354,19 @@ export function CheckoutScreen() {
     );
   }
 
+  const backToCart = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/cart" as never);
+    }
+  };
+  const checkoutHeader = <AppHeader title="Checkout" onBack={backToCart} backLabel="Back to cart" />;
+
   if (status === "signedOut") {
     return (
-      <View className="flex-1 items-center justify-center gap-4 bg-canvas px-6 py-12">
+      <Screen header={checkoutHeader} contentClassName="items-center justify-center gap-4 px-6 py-12">
         <View className="w-full max-w-sm rounded-[1.5rem] border border-line bg-surface p-6 shadow-sm">
-          <Pressable
-            onPress={() => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace("/cart" as never);
-              }
-            }}
-            accessibilityLabel="Back to cart"
-            className="mb-4 size-10 items-center justify-center rounded-full border border-line bg-surface shadow-xs active:bg-surface-sunken"
-          >
-            <ChevronLeftIcon />
-          </Pressable>
           <Text className="text-xl font-bold text-text">Sign in to checkout</Text>
           <Text className="mt-2 text-sm leading-relaxed text-text-secondary">
             Keep your saved cart, addresses, and track real-time technician assignments.
@@ -383,23 +375,13 @@ export function CheckoutScreen() {
             <Button size="lg" onPress={() => setLoginOpen(true)}>
               Log in / Sign up
             </Button>
-            <Button
-              variant="outline"
-              size="lg"
-              onPress={() => {
-                if (router.canGoBack()) {
-                  router.back();
-                } else {
-                  router.replace("/cart" as never);
-                }
-              }}
-            >
+            <Button variant="outline" size="lg" onPress={backToCart}>
               Return to cart
             </Button>
           </View>
         </View>
         <CustomerLoginSheet open={loginOpen} onOpenChange={setLoginOpen} />
-      </View>
+      </Screen>
     );
   }
 
@@ -408,11 +390,11 @@ export function CheckoutScreen() {
       return (
         <ScrollView className="flex-1 bg-canvas" contentContainerClassName="pb-0">
           <View className="mx-auto w-full max-w-[1216px] px-6 lg:px-8 pt-8 pb-16 min-h-[calc(100vh-180px)]">
-            <Text className="text-[2.5rem] font-extrabold leading-[1.15] tracking-tight text-navy-950">
+            <Text className="text-4xl font-extrabold leading-[1.15] tracking-tight text-navy-900">
               Checkout
             </Text>
             <View className="mt-8 rounded-2xl border border-line bg-white p-12 items-center justify-center shadow-xs">
-              <Text className="text-xl font-bold text-navy-950">Your cart is empty</Text>
+              <Text className="text-xl font-bold text-navy-900">Your cart is empty</Text>
               <Text className="mt-2 text-sm leading-relaxed text-text-secondary">
                 There is nothing to check out. Nothing has been booked or charged.
               </Text>
@@ -429,21 +411,8 @@ export function CheckoutScreen() {
     }
 
     return (
-      <View className="flex-1 items-center justify-center bg-canvas px-6 py-12">
-        <View className="w-full max-w-sm rounded-[1.5rem] border border-line bg-surface p-6 text-center">
-          <Pressable
-            onPress={() => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace("/cart" as never);
-              }
-            }}
-            accessibilityLabel="Back to cart"
-            className="mb-4 size-10 items-center justify-center rounded-full border border-line bg-surface shadow-xs active:bg-surface-sunken"
-          >
-            <ChevronLeftIcon />
-          </Pressable>
+      <Screen header={checkoutHeader} contentClassName="items-center justify-center px-6 py-12">
+        <View className="w-full max-w-sm rounded-[1.5rem] border border-line bg-surface p-6">
           <Text className="text-xl font-bold text-text">Your cart is empty</Text>
           <Text className="mt-2 text-sm leading-relaxed text-text-secondary">
             There is nothing to check out. Nothing has been booked or charged.
@@ -454,7 +423,7 @@ export function CheckoutScreen() {
             </Button>
           </View>
         </View>
-      </View>
+      </Screen>
     );
   }
 
@@ -481,7 +450,7 @@ export function CheckoutScreen() {
         >
           <View className="mx-auto w-full max-w-[1216px] px-6 lg:px-8 pt-8 pb-16 min-h-[calc(100vh-180px)]">
             {/* Title matching Image 3 */}
-            <Text className="text-[2.5rem] font-extrabold leading-[1.15] tracking-tight text-navy-950">
+            <Text className="text-4xl font-extrabold leading-[1.15] tracking-tight text-navy-900">
               Checkout
             </Text>
 
@@ -500,7 +469,7 @@ export function CheckoutScreen() {
                           <Text className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                             Send booking details to
                           </Text>
-                          <Text className="mt-1 text-sm font-bold text-navy-950">{phoneNumber}</Text>
+                          <Text className="mt-1 text-sm font-bold text-navy-900">{phoneNumber}</Text>
                         </View>
                       </View>
                     </View>
@@ -513,7 +482,7 @@ export function CheckoutScreen() {
                       <View className="min-w-0 flex-1">
                         <Text className="text-xs font-semibold uppercase tracking-wider text-text-secondary">Address</Text>
                         {selectedAddress ? (
-                          <Text className="mt-1 text-sm font-semibold text-navy-950">
+                          <Text className="mt-1 text-sm font-semibold text-navy-900">
                             {selectedAddress.label}
                             <Text className="font-normal text-text-secondary">
                               {" — "}
@@ -535,7 +504,7 @@ export function CheckoutScreen() {
                       onPress={() => setAddressSheetOpen(true)}
                       className="rounded-lg border border-line bg-white px-3.5 py-1.5 active:bg-surface-sunken hover:bg-surface-sunken"
                     >
-                      <Text className="text-xs font-bold text-navy-950">{selectedAddress ? "Edit" : "Add address"}</Text>
+                      <Text className="text-xs font-bold text-navy-900">{selectedAddress ? "Edit" : "Add address"}</Text>
                     </Pressable>
                   </View>
 
@@ -564,11 +533,11 @@ export function CheckoutScreen() {
                             Arrival time
                           </Text>
                           <View className="mt-1 flex-row items-center gap-2">
-                            <Text className="text-sm font-bold text-navy-950">
+                            <Text className="text-sm font-bold text-navy-900">
                               {instant?.etaMinutes ? `~${instant.etaMinutes} mins` : "30–45 mins"}
                             </Text>
-                            <View className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5">
-                              <Text className="text-[11px] font-semibold text-emerald-700">Instant</Text>
+                            <View className="rounded-full border border-success-line bg-success-surface px-2 py-0.5">
+                              <Text className="text-xs font-semibold text-success-text">Instant</Text>
                             </View>
                           </View>
                           {instant?.earliestStartsAt ? (
@@ -598,15 +567,15 @@ export function CheckoutScreen() {
                               return (
                                 <Text key={group.key} className="text-sm leading-snug">
                                   {groups.length > 1 ? (
-                                    <Text className="font-semibold text-[#0B1B3D]">
+                                    <Text className="font-semibold text-navy-900">
                                       {group.label}:{" "}
                                     </Text>
                                   ) : null}
                                   <Text
                                     className={
                                       startsAt
-                                        ? "font-medium text-[#0B1B3D]"
-                                        : "text-[#4A453E]"
+                                        ? "font-medium text-navy-900"
+                                        : "text-text-secondary"
                                     }
                                   >
                                     {startsAt ? formatChosen(startsAt) : "No time chosen"}
@@ -622,12 +591,12 @@ export function CheckoutScreen() {
                         disabled={!effectiveAddressId || groups.length === 0}
                         onPress={() => {
                           if (effectiveAddressId && groups.length > 0) {
-                            setSlotsSheetOpen(true);
+                            setSlotsOverride(true);
                           }
                         }}
-                        className="rounded-xl border border-[#D1D5DB] bg-white px-4 py-2 active:bg-surface-sunken hover:bg-surface-sunken disabled:opacity-40"
+                        className="rounded-xl border border-warm-300 bg-white px-4 py-2 active:bg-surface-sunken hover:bg-surface-sunken disabled:opacity-40"
                       >
-                        <Text className="text-xs font-bold text-[#0B1B3D]">
+                        <Text className="text-xs font-bold text-navy-900">
                           {!effectiveAddressId || groups.length === 0
                             ? "Select slot"
                             : isScheduled
@@ -650,7 +619,7 @@ export function CheckoutScreen() {
                         }
                       }}
                     >
-                      <Text className="text-sm font-semibold text-navy-950 hover:underline">
+                      <Text className="text-sm font-semibold text-navy-900 hover:underline">
                         Back to cart
                       </Text>
                     </Pressable>
@@ -659,11 +628,11 @@ export function CheckoutScreen() {
 
                 {/* Cancellation policy card matching Image 3 */}
                 <View className="mt-6 flex-row items-start gap-3 rounded-2xl border border-warning-line bg-warning-surface p-5">
-                  <View className="mt-0.5 size-9 items-center justify-center rounded-full bg-amber-100">
+                  <View className="mt-0.5 size-9 items-center justify-center rounded-full bg-warning-surface">
                     <OrangeShieldIcon />
                   </View>
                   <View className="min-w-0 flex-1">
-                    <Text className="text-sm font-bold text-navy-950">Cancellation policy</Text>
+                    <Text className="text-sm font-bold text-navy-900">Cancellation policy</Text>
                     <Text className="mt-1 text-sm leading-relaxed text-text-secondary">
                       Free cancellation before a professional is assigned. After that a fee may apply,
                       depending on how close the visit is.
@@ -690,7 +659,7 @@ export function CheckoutScreen() {
                 {cart ? (
                   <View className="rounded-2xl border border-line bg-white p-5 shadow-xs">
                     <View className="flex-row items-center justify-between pb-3 border-b border-line">
-                      <Text className="text-base font-bold text-navy-950">
+                      <Text className="text-base font-bold text-navy-900">
                         {groups[0]?.label || cart.items[0]?.service_name || "Your booking"}
                       </Text>
                       <Text className="text-xs text-text-secondary">
@@ -705,9 +674,9 @@ export function CheckoutScreen() {
                             <CheckoutItemCover slug={item.service_slug} />
                           </View>
                           <View className="min-w-0 flex-1">
-                            <Text className="text-sm font-bold text-navy-950" numberOfLines={1}>{item.service_name}</Text>
+                            <Text className="text-sm font-bold text-navy-900">{item.service_name}</Text>
                             {item.variant_name ? (
-                              <Text className="mt-0.5 text-xs text-text-secondary" numberOfLines={1}>{item.variant_name}</Text>
+                              <Text className="mt-0.5 text-xs text-text-secondary">{item.variant_name}</Text>
                             ) : null}
                           </View>
                         </View>
@@ -765,12 +734,12 @@ export function CheckoutScreen() {
 
                   {/* Secure booking badge */}
                   <View className="mt-4 flex-row items-start gap-2.5 pt-3 border-t border-line">
-                    <View className="mt-0.5 size-8 items-center justify-center rounded-full bg-amber-50">
+                    <View className="mt-0.5 size-8 items-center justify-center rounded-full bg-warning-surface">
                       <OrangeShieldIcon />
                     </View>
                     <View className="min-w-0 flex-1">
-                      <Text className="text-xs font-bold text-navy-950">Secure booking</Text>
-                      <Text className="text-[11px] text-text-secondary">Your data is safe with us.</Text>
+                      <Text className="text-xs font-bold text-navy-900">Secure booking</Text>
+                      <Text className="text-xs text-text-secondary">Your data is safe with us.</Text>
                     </View>
                   </View>
                 </View>
@@ -781,14 +750,14 @@ export function CheckoutScreen() {
           <DesktopSiteFooter />
         </ScrollView>
 
-        {/* Slots Sheet */}
-        {cart ? (
+        {/* Slots Sheet: only once there is an address, because the times depend on it */}
+        {cart && effectiveAddressId ? (
           <SlotsSheet
             open={slotsSheetOpen}
-            onOpenChange={setSlotsSheetOpen}
-            groups={groups.length > 0 ? groups : deriveSchedulingGroups(cart.items)}
+            onOpenChange={setSlotsOverride}
+            groups={groups}
             cartVersion={cart.version}
-            addressId={effectiveAddressId ?? ""}
+            addressId={effectiveAddressId}
             initialStarts={starts}
             onConfirm={handleSchedule}
           />
@@ -814,37 +783,46 @@ export function CheckoutScreen() {
     );
   }
 
+  // One confirm action, pinned to the bottom with the amount beside it. It is enabled exactly when
+  // the old inline button was: a live quote, or every visit timed and nothing still pricing.
+  const hasActiveQuote = quote !== null && quote.status === "ACTIVE";
+  const canConfirm = hasActiveQuote ? !isConfirming : isScheduled && !isPricing && !groupsQuery.isError;
+
   return (
-    <View className="flex-1 bg-canvas">
-      <ScrollView
-        className="flex-1"
-        contentContainerClassName="gap-4 px-4 py-4 pb-20"
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
-        }
-      >
-        {/* Top: Circular Back Button matching Image 1 */}
-        <View style={{ paddingTop: Math.max(insets.top, 24) + 6 }}>
-          <Pressable
-            onPress={() => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace("/cart" as never);
-              }
-            }}
-            accessibilityLabel="Back to cart"
-            className="size-10 items-center justify-center rounded-full border border-line bg-surface shadow-xs active:bg-surface-sunken"
+    <Screen
+      scroll
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      contentClassName="gap-3 px-4 pb-6 pt-3"
+      header={checkoutHeader}
+      footer={
+        // The one confirm action: the amount beside it once priced, otherwise what is still needed.
+        <ActionBar
+          label={hasActiveQuote && quote ? "Amount to pay" : undefined}
+          amount={hasActiveQuote && quote ? formatMoney(quote.total.amount_paise) : undefined}
+          caption={
+            hasActiveQuote && quote
+              ? undefined
+              : isPricing
+                ? "Working out your price…"
+                : "Pick an address and a time for every visit to continue."
+          }
+        >
+          <Button
+            size="lg"
+            block
+            accessibilityLabel="Confirm booking"
+            disabled={!canConfirm}
+            loading={isConfirming}
+            loadingLabel="Confirming your booking"
+            onPress={handleConfirmBooking}
           >
-            <ChevronLeftIcon />
-          </Pressable>
-        </View>
-
-        {/* Page Title: "Checkout" (No subtitle in Image 1) */}
-        <Text className="text-2xl font-bold tracking-tight text-navy-950">Checkout</Text>
-
-        {/* Card 1: Details Card (Send booking details to, Address, Slot) */}
+            Confirm booking
+          </Button>
+        </ActionBar>
+      }
+    >
+        {/* Card 1: where, when and how */}
         <View className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xs">
           {/* Phone */}
           {phoneNumber ? (
@@ -887,19 +865,16 @@ export function CheckoutScreen() {
           </DetailRow>
 
           {/* Booking Mode */}
-          <View className="border-t border-line px-4 py-3 bg-surface-muted/30">
-            <View className="mb-2">
-              <Text className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-                Booking Mode
-              </Text>
+          <DetailRow icon={<BoltIcon />} label="Booking mode">
+            <View className="mt-1">
+              <BookingModeToggle
+                value={bookingMode}
+                onChange={handleBookingModeChange}
+                instant={instant}
+                disabled={effectiveAddressId === null || groups.length === 0}
+              />
             </View>
-            <BookingModeToggle
-              value={bookingMode}
-              onChange={handleBookingModeChange}
-              instant={instant}
-              disabled={effectiveAddressId === null || groups.length === 0}
-            />
-          </View>
+          </DetailRow>
 
           {/* Slot or Arrival time */}
           {bookingMode === "INSTANT" ? (
@@ -909,8 +884,8 @@ export function CheckoutScreen() {
                   <Text className="text-sm font-semibold text-text">
                     {instant?.etaMinutes ? `~${instant.etaMinutes} mins` : "30–45 mins"}
                   </Text>
-                  <View className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5">
-                    <Text className="text-[11px] font-medium text-emerald-700">Instant</Text>
+                  <View className="rounded-full border border-success-line bg-success-surface px-2 py-0.5">
+                    <Text className="text-xs font-medium text-success-text">Instant</Text>
                   </View>
                 </View>
                 {instant?.earliestStartsAt ? (
@@ -934,10 +909,10 @@ export function CheckoutScreen() {
                     ? "Edit"
                     : "Select slot"
               }
-              actionVariant="outline"
+              actionVariant={isScheduled ? "outline" : "primary"}
               onAction={() => {
                 if (effectiveAddressId && groups.length > 0 && !groupsQuery.isError) {
-                  setSlotsSheetOpen(true);
+                  setSlotsOverride(true);
                 }
               }}
             >
@@ -986,26 +961,24 @@ export function CheckoutScreen() {
                   )}
                 </View>
               ) : (
-                <View className="gap-4 mt-3">
+                <View className="gap-2">
                   {groups.map((group) => {
                     const startsAt = starts[group.key];
                     return (
-                      <Text key={group.key} className="text-sm leading-snug">
+                      <View key={group.key}>
                         {groups.length > 1 ? (
-                          <Text className="font-semibold text-[#0B1B3D]">
-                            {group.label}:{" "}
-                          </Text>
+                          <Text className="text-xs text-text-secondary">{group.label}</Text>
                         ) : null}
                         <Text
                           className={
                             startsAt
-                              ? "font-medium text-[#0B1B3D]"
-                              : "text-[#4A453E]"
+                              ? "text-sm font-semibold text-navy-900"
+                              : "text-sm text-text-secondary"
                           }
                         >
                           {startsAt ? formatChosen(startsAt) : "No time chosen"}
                         </Text>
-                      </Text>
+                      </View>
                     );
                   })}
                 </View>
@@ -1014,69 +987,7 @@ export function CheckoutScreen() {
           )}
         </View>
 
-        {/* Card 2: Confirm Booking Action Card matching Image 1 */}
-        <View className="rounded-2xl border border-line bg-surface p-5 shadow-xs">
-          {quote !== null && quote.status === "ACTIVE" ? (
-            <Button
-              size="lg"
-              loading={isConfirming}
-              loadingLabel={isPricing ? "Working out your price" : "Confirming"}
-              onPress={handleConfirmBooking}
-            >
-              Confirm booking
-            </Button>
-          ) : (
-            <Pressable
-              disabled={!isScheduled || isPricing || groupsQuery.isError}
-              onPress={handleConfirmBooking}
-              className="w-full items-center justify-center rounded-xl bg-surface-sunken py-3.5"
-            >
-              <Text className="text-base font-semibold text-text-secondary">
-                {isPricing ? "Working out your price…" : "Confirm booking"}
-              </Text>
-            </Pressable>
-          )}
-
-          <Text className="mt-3 text-center text-sm text-text-secondary">
-            You will pay after we have assigned your professionals.
-          </Text>
-
-          {quote === null && !isPricing ? (
-            <Text className="mt-1.5 text-center text-sm text-text-secondary">
-              Pick an address and a time for every visit to continue.
-            </Text>
-          ) : null}
-
-          {/* Secure booking badge */}
-          <View className="mt-4 flex-row items-start gap-2.5 pt-1">
-            <View className="mt-0.5 size-9 items-center justify-center rounded-full bg-amber-50">
-              <OrangeShieldIcon />
-            </View>
-            <View className="min-w-0 flex-1">
-              <Text className="text-sm font-bold text-text">Secure booking</Text>
-              <Text className="text-xs text-text-secondary">Your data is safe with us.</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Card 3: Cancellation policy matching Image 1 */}
-        <View className="flex-row items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4.5">
-          <View className="mt-0.5 size-9 items-center justify-center rounded-full bg-amber-100">
-            <OrangeShieldIcon />
-          </View>
-          <View className="min-w-0 flex-1">
-            <Text className="text-sm font-bold text-text">Cancellation policy</Text>
-            <Text className="mt-1 text-sm leading-relaxed text-text-secondary">
-              Free cancellation before a professional is assigned. After that a fee may apply,
-              depending on how close the visit is.
-            </Text>
-          </View>
-        </View>
-
-        {/* Card 4 & 5: Service item cards & Pricing Note in OrderSummary */}
-        {cart ? <OrderSummary cart={cart} groups={groups} quote={quote} /> : null}
-
-        {/* Errors display */}
+        {/* A failed schedule or price, next to the slot it is about */}
         {createPlanSet.isError || createQuote.isError || createCheckout.isError ? (
           <View className="rounded-xl border border-danger-line bg-critical-50 p-3.5">
             <Text className="text-xs font-semibold text-danger-text">
@@ -1087,34 +998,35 @@ export function CheckoutScreen() {
             </Pressable>
           </View>
         ) : null}
-      </ScrollView>
 
-      {/* Floating Bottom Bar ONLY when quote is active (Priced state) matching web mobile bottom bar */}
-      {quote !== null && quote.status === "ACTIVE" ? (
-        <View className="absolute bottom-0 left-0 right-0 border-t border-line bg-surface px-4 py-3.5 shadow-lg">
-          <View className="flex-row items-baseline justify-between gap-3">
-            <Text className="text-sm font-bold text-text">Amount to pay</Text>
-            <Text className="text-xl font-bold tabular-nums text-text">
-              {formatMoney(quote.total.amount_paise)}
+        {/* Card 2: what is booked and, once timed, what it costs */}
+        {cart ? <OrderSummary cart={cart} groups={groups} quote={quote} /> : null}
+
+        {/* Card 3: cancellation policy */}
+        <View className="flex-row items-start gap-3 rounded-2xl border border-line bg-surface p-4">
+          <View className="mt-0.5 shrink-0">
+            <OrangeShieldIcon />
+          </View>
+          <View className="min-w-0 flex-1">
+            <Text className="text-sm font-bold text-text">Cancellation policy</Text>
+            <Text className="mt-1 text-xs leading-relaxed text-text-secondary">
+              Free cancellation before a professional is assigned. After that a fee may apply,
+              depending on how close the visit is.
             </Text>
           </View>
-          <View className="mt-1 flex-row items-center justify-between">
-            <Text className="text-xs text-text-secondary">Pay on completion</Text>
-            <Button size="sm" loading={isConfirming} onPress={handleConfirmBooking}>
-              Confirm booking
-            </Button>
-          </View>
         </View>
-      ) : null}
 
-      {/* Slots Sheet */}
-      {cart ? (
+        <Text className="text-center text-xs text-text-muted">
+          Secure booking · Your data is safe with us.
+        </Text>
+      {/* Slots Sheet: only once there is an address, because the times depend on it */}
+      {cart && effectiveAddressId ? (
         <SlotsSheet
           open={slotsSheetOpen}
-          onOpenChange={setSlotsSheetOpen}
-          groups={groups.length > 0 ? groups : deriveSchedulingGroups(cart.items)}
+          onOpenChange={setSlotsOverride}
+          groups={groups}
           cartVersion={cart.version}
-          addressId={effectiveAddressId ?? ""}
+          addressId={effectiveAddressId}
           initialStarts={starts}
           onConfirm={handleSchedule}
         />
@@ -1136,6 +1048,6 @@ export function CheckoutScreen() {
 
       {/* Auth Login Sheet */}
       <CustomerLoginSheet open={loginOpen} onOpenChange={setLoginOpen} />
-    </View>
+    </Screen>
   );
 }

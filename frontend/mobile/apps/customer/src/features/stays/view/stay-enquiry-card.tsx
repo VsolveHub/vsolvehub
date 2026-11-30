@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Button, Text } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   Calendar,
@@ -74,7 +74,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
       <View className="flex-row items-start justify-between gap-3">
         <View className="flex-1 gap-1">
           <Badge tone={statusInfo.tone} className="self-start">
-            <Text className="text-[10px] font-bold">{statusInfo.label}</Text>
+            <Text className="text-xs font-bold">{statusInfo.label}</Text>
           </Badge>
 
           <Pressable
@@ -97,18 +97,18 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
 
         {/* Estimate Box */}
         <View className="items-end rounded-xl border border-line/60 bg-surface-sunken p-2.5 min-w-[90px]">
-          <Text className="text-[10px] text-text-secondary">Estimate</Text>
+          <Text className="text-xs text-text-secondary">Estimate</Text>
           <Text className="text-sm font-black text-brand">
             {formatPaise(enquiry.total_quote_paise ?? 0)}
           </Text>
-          <Text className="text-[10px] text-text-muted">{durationStr}</Text>
+          <Text className="text-xs text-text-muted">{durationStr}</Text>
         </View>
       </View>
 
       {/* Dates Section */}
       <View className="mt-3 flex-row flex-wrap items-center justify-between border-t border-line/60 pt-3 gap-2">
         <View className="flex-row items-center gap-1.5">
-          <Calendar size={13} color="#ea580c" />
+          <Calendar size={13} color={COLOR_TOKENS.actionStrong} />
           <Text className="text-xs text-text-secondary">
             Stay:{" "}
             <Text className="font-bold text-navy-900">
@@ -126,7 +126,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
         </View>
 
         <View className="flex-row items-center gap-1.5">
-          <Clock size={13} color="#6B6560" />
+          <Clock size={13} color={COLOR_TOKENS.textMuted} />
           <Text className="text-xs text-text-muted">
             Submitted:{" "}
             <Text className="font-medium text-navy-900">
@@ -139,7 +139,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
       {/* Guest Note */}
       {enquiry.message ? (
         <View className="mt-3 rounded-xl bg-surface-sunken p-2.5">
-          <Text className="text-[11px] text-text-secondary">
+          <Text className="text-xs text-text-secondary">
             <Text className="font-semibold text-navy-900">Your note: </Text>
             {enquiry.message}
           </Text>
@@ -148,10 +148,10 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
 
       {/* Host Response Message Banner */}
       {enquiry.host_response ? (
-        <View className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/90 p-3">
+        <View className="mt-3 rounded-xl border border-success-line bg-success-surface/90 p-3">
           <View className="flex-row items-center gap-1.5">
-            <MessageSquare size={13} color="#059669" />
-            <Text className="text-xs font-bold text-emerald-950">
+            <MessageSquare size={13} color={COLOR_TOKENS.successText} />
+            <Text className="text-xs font-bold text-success-text">
               Host Message (
               {enquiry.responded_at
                 ? formatReadableDate(enquiry.responded_at)
@@ -159,14 +159,14 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
               ):
             </Text>
           </View>
-          <Text className="mt-1 text-xs leading-relaxed text-emerald-900">
+          <Text className="mt-1 text-xs leading-relaxed text-success-text">
             {enquiry.host_response}
           </Text>
         </View>
       ) : enquiry.status === "SUBMITTED" && !hostPhone ? (
         <View className="mt-3 flex-row items-center gap-1.5 rounded-xl bg-surface-sunken p-2.5">
-          <Clock size={13} color="#6B6560" />
-          <Text className="text-[11px] text-text-secondary">
+          <Clock size={13} color={COLOR_TOKENS.textMuted} />
+          <Text className="text-xs text-text-secondary">
             The owner will call you shortly to discuss availability.
           </Text>
         </View>
@@ -178,19 +178,19 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
           <View className="flex-row items-center justify-between">
             <View>
               <Text className="text-xs font-bold text-navy-900">{hostName}</Text>
-              <Text className="text-[10px] text-text-secondary">Property Host</Text>
+              <Text className="text-xs text-text-secondary">Property Host</Text>
             </View>
             <Pressable
               onPress={() => Linking.openURL(`tel:${hostPhone}`)}
-              className="flex-row items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1.5 active:bg-emerald-700"
+              className="flex-row items-center gap-1.5 rounded-full bg-success px-3 py-1.5 active:bg-success"
             >
-              <Phone size={12} color="#ffffff" />
+              <Phone size={12} color={COLOR_TOKENS.white} />
               <Text className="text-xs font-bold text-white">
                 Call {formatPhone(hostPhone)}
               </Text>
             </Pressable>
           </View>
-          <Text className="mt-2 text-[10px] text-text-muted">
+          <Text className="mt-2 text-xs text-text-muted">
             Direct owner contact · Discuss room, move-in, and deposits directly.
           </Text>
         </View>
@@ -204,7 +204,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
               <Text className="text-xs font-bold text-danger">
                 Withdraw this enquiry?
               </Text>
-              <Text className="text-[11px] text-text-secondary">
+              <Text className="text-xs text-text-secondary">
                 The host will be notified that you are no longer seeking this stay.
               </Text>
               <View className="flex-row gap-2 pt-1">

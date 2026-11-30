@@ -36,6 +36,7 @@ from apps.carts.exceptions import (
     SchedulingGroupsChangedApiError,
 )
 from apps.carts.item_inputs import assert_window_time_is_current
+from apps.carts.line_labels import service_line_label
 from apps.carts.models import (
     Cart,
     FulfilmentPlan,
@@ -495,45 +496,7 @@ def create_plan_quote(*, customer: User, plan: FulfilmentPlan) -> Quote:
             currency=unit.currency,
             cancellation_policy_snapshot=cancellation_data,
         )
-        line_position = 1
-        for item in unit.items.order_by("position"):
-            variant = cast(dict[str, Any], item.variant_snapshot)
-            QuoteLine.objects.create(
-                quote_unit=quote_unit,
-                plan_unit_item=item,
-                position=line_position,
-                kind=QuoteLine.Kind.SERVICE,
-                code=f"task.{item.rate_snapshot['task_code']}",
-                label=f"{variant['service_name']} x {item.quantity}",
-                quantity=item.quantity,
-                amount_paise=item.task_subtotal_paise,
-                currency=unit.currency,
-                snapshot={
-                    "variant": item.variant_snapshot,
-                    "scope": item.scope_snapshot,
-                    "configuration": item.configuration_snapshot,
-                    "rate": item.rate_snapshot,
-                },
-            )
-            line_position += 1
-        QuoteLine.objects.create(
-            quote_unit=quote_unit,
-            position=line_position,
-            kind=QuoteLine.Kind.MINIMUM_VISIT_ADJUSTMENT,
-            code="minimum_visit_topup",
-            label="Minimum visit charge top-up",
-            amount_paise=unit.minimum_visit_adjustment_paise,
-            currency=unit.currency,
-        )
-        QuoteLine.objects.create(
-            quote_unit=quote_unit,
-            position=line_position + 1,
-            kind=QuoteLine.Kind.PLATFORM_FEE_ALLOCATION,
-            code="platform_fee_allocation",
-            label="Allocated platform fee",
-            amount_paise=unit.platform_fee_allocation_paise,
-            currency=unit.currency,
-        )
+        _create_quote_lines(quote_unit, unit)
     plan_set.status = FulfilmentPlanSet.Status.SELECTED
     plan_set.save(update_fields=("status",))
     FulfilmentPlanSet.objects.filter(
@@ -541,3 +504,62 @@ def create_plan_quote(*, customer: User, plan: FulfilmentPlan) -> Quote:
         status=FulfilmentPlanSet.Status.ACTIVE,
     ).exclude(id=plan_set.id).update(status=FulfilmentPlanSet.Status.INVALIDATED)
     return quote
+
+
+def _create_quote_lines(quote_unit: QuoteUnit, unit: PlanUnit) -> None:
+    """The billed rows of one visit: each service, then the charges that apply to it.
+
+    A charge row is written only when it charges something. A ₹0 row used to be written on every
+    visit: nothing is priced under the ₹49 minimum visit charge, so every bill and receipt carried
+    a "Minimum visit charge top-up ₹0" row the Customer had to work out meant nothing (the
+    single-visit quote already leaves it out; see `QuoteSerializer.get_lines`). The unit's own
+    `*_paise` fields still record the zero, so nothing is lost.
+    """
+    line_position = 1
+    for item in unit.items.order_by("position"):
+        variant = cast(dict[str, Any], item.variant_snapshot)
+        QuoteLine.objects.create(
+            quote_unit=quote_unit,
+            plan_unit_item=item,
+            position=line_position,
+            kind=QuoteLine.Kind.SERVICE,
+            code=f"task.{item.rate_snapshot['task_code']}",
+            label=service_line_label(str(variant["service_name"]), item.quantity),
+            quantity=item.quantity,
+            amount_paise=item.task_subtotal_paise,
+            currency=unit.currency,
+            snapshot={
+                "variant": item.variant_snapshot,
+                "scope": item.scope_snapshot,
+                "configuration": item.configuration_snapshot,
+                "rate": item.rate_snapshot,
+            },
+        )
+        line_position += 1
+    charges = (
+        (
+            QuoteLine.Kind.MINIMUM_VISIT_ADJUSTMENT,
+            "minimum_visit_topup",
+            "Minimum visit charge top-up",
+            unit.minimum_visit_adjustment_paise,
+        ),
+        (
+            QuoteLine.Kind.PLATFORM_FEE_ALLOCATION,
+            "platform_fee_allocation",
+            "Platform fee",
+            unit.platform_fee_allocation_paise,
+        ),
+    )
+    for kind, code, label, amount_paise in charges:
+        if amount_paise == 0:
+            continue
+        QuoteLine.objects.create(
+            quote_unit=quote_unit,
+            position=line_position,
+            kind=kind,
+            code=code,
+            label=label,
+            amount_paise=amount_paise,
+            currency=unit.currency,
+        )
+        line_position += 1

@@ -6,7 +6,7 @@ import {
   ScrollView,
   View,
 } from "react-native";
-import { EmptyState, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
+import { EmptyState, ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
@@ -39,6 +39,7 @@ const FILTER_TABS = [
 ] as const;
 
 export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const router = useRouter();
   const [section, setSection] = useState<"APPLICATIONS" | "MATCHES">("APPLICATIONS");
@@ -72,10 +73,10 @@ export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey });
       void queryClient.invalidateQueries({ queryKey: ["partner-listing", listingId] });
-      Alert.alert("Updated", "Applicant stage updated.");
+      Alert.alert(t("screens.updated"), t("screens.applicantStageUpdated"));
     },
     onError: (err: any) => {
-      Alert.alert("Error", err?.message || "Failed to update stage.");
+      Alert.alert(t("screens.error"), err?.message || "Failed to update stage.");
     },
   });
 
@@ -83,10 +84,10 @@ export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
     mutationFn: (appId: string) => revealApplicationContact(appId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey });
-      Alert.alert("Revealed", "Contact details are now visible.");
+      Alert.alert(t("screens.revealed"), t("screens.contactDetailsAreNowVisible"));
     },
     onError: (err: any) => {
-      Alert.alert("Error", err?.message || "Failed to reveal contact.");
+      Alert.alert(t("screens.error"), err?.message || "Failed to reveal contact.");
     },
   });
 
@@ -98,10 +99,10 @@ export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
     onSuccess: () => {
       setInterviewing(null);
       void queryClient.invalidateQueries({ queryKey });
-      Alert.alert("Success", "Interview invitation sent to candidate.");
+      Alert.alert(t("screens.success"), t("screens.interviewInvitationSentToCandidate"));
     },
     onError: (err: any) => {
-      Alert.alert("Interview Error", err?.message || "Failed to send interview invitation.");
+      Alert.alert(t("screens.interviewError"), err?.message || "Failed to send interview invitation.");
     },
   });
 
@@ -113,11 +114,11 @@ export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
     onSuccess: () => {
       setReportingApp(null);
       setReportDetail("");
-      Alert.alert("Report Submitted", "Your report has been received and will be reviewed.");
+      Alert.alert(t("screens.reportSubmitted"), t("screens.yourReportHasBeenReceivedAnd"));
       void queryClient.invalidateQueries({ queryKey });
     },
     onError: (err: any) => {
-      Alert.alert("Report Error", err?.message || "Failed to submit report.");
+      Alert.alert(t("screens.reportError"), err?.message || "Failed to submit report.");
     },
   });
 
@@ -184,10 +185,10 @@ export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
       void queryClient.invalidateQueries({ queryKey });
       void queryClient.invalidateQueries({ queryKey: ["partner-listings"] });
       void queryClient.invalidateQueries({ queryKey: ["partner-listing-home"] });
-      Alert.alert("Job closed", "Job closed as filled.");
+      Alert.alert(t("screens.jobClosed"), t("screens.jobClosedAsFilled"));
     },
     onError: (err: any) => {
-      Alert.alert("Error", err?.message || "Could not close the job.");
+      Alert.alert(t("screens.error"), err?.message || "Could not close the job.");
     },
   });
 
@@ -203,13 +204,13 @@ export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
         {/* One back control: a small link above the summary, not a bar */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back to Listings Workspace"
+          accessibilityLabel={t("listings.detail.backToWorkspace")}
           onPress={() => router.back()}
           hitSlop={8}
           className="mb-3 min-h-10 flex-row items-center gap-1.5 self-start rounded-full pr-3 active:opacity-70"
         >
           <ArrowLeft size={18} color="#071328" />
-          <Text className="text-sm font-medium text-text">Back</Text>
+          <Text className="text-sm font-medium text-text">{t("common.back")}</Text>
         </Pressable>
 
         {/* Job summary: title, status, and the counts that matter */}
@@ -221,7 +222,7 @@ export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
               {isLive ? (
                 <View className="flex-row items-center gap-1.5 rounded-full bg-success-surface px-2.5 py-1">
                   <View className="size-1.5 rounded-full bg-success" />
-                  <Text className="text-xs font-semibold text-success-text">Live</Text>
+                  <Text className="text-xs font-semibold text-success-text">{t("rentals.assetCard.live")}</Text>
                 </View>
               ) : null}
             </View>
@@ -238,7 +239,7 @@ export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
                 className={`flex-1 items-center py-3 ${i > 0 ? "border-l border-line" : ""}`}
               >
                 <Text className="text-lg font-bold text-text">{stat.value}</Text>
-                <Text className="text-[11px] text-text-muted">{stat.label}</Text>
+                <Text className="text-xs text-text-muted">{stat.label}</Text>
               </View>
             ))}
           </View>
@@ -247,9 +248,9 @@ export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
         {offerFill ? (
           <View className="mt-5 gap-3 rounded-2xl border border-success-line bg-success-surface p-4">
             <View className="gap-1">
-              <Text className="text-sm font-semibold text-text">You have hired for this job</Text>
+              <Text className="text-sm font-semibold text-text">{t("screens.youHaveHiredForThisJob")}</Text>
               <Text className="text-xs text-text-secondary">
-                Close it as filled? Everyone still waiting will be told the position is filled.
+                {t("screens.closeItAsFilledEveryoneStill")}
               </Text>
             </View>
             <Pressable
@@ -260,7 +261,7 @@ export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
                 fillMutation.isPending ? "opacity-60" : ""
               }`}
             >
-              <Text className="text-sm font-semibold text-white">Close job as filled</Text>
+              <Text className="text-sm font-semibold text-white">{t("screens.closeJobAsFilled")}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -278,8 +279,7 @@ export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
                 section === "APPLICATIONS" ? "text-text" : "text-text-secondary"
               }`}
             >
-              Applications ({applications.length})
-            </Text>
+              {t("screens.applications", { length: applications.length })}</Text>
           </Pressable>
 
           <Pressable
@@ -293,7 +293,7 @@ export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
                 section === "MATCHES" ? "text-text" : "text-text-secondary"
               }`}
             >
-              Matching candidates
+              {t("listings.detail.matchingCandidatesTab")}
             </Text>
           </Pressable>
         </View>
@@ -333,7 +333,7 @@ export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
                       }`}
                     >
                       <Text
-                        className={`text-[11px] font-bold ${
+                        className={`text-xs font-bold ${
                           isSelected ? "text-white" : "text-text-muted"
                         }`}
                       >
@@ -350,13 +350,13 @@ export function ListingApplicantsScreen({ listingId }: { listingId: string }) {
               {applicantsQuery.isPending ? (
                 <View className="items-center py-16">
                   <Spinner size="lg" />
-                  <Text className="mt-2 text-xs text-text-muted">Loading applicants...</Text>
+                  <Text className="mt-2 text-xs text-text-muted">{t("listings.detail.loadingApplicants")}</Text>
                 </View>
               ) : applicantsQuery.isError ? (
                 <ErrorState
-                  title="Failed to load candidates"
-                  message="Check connection and try again."
-                  actionLabel="Retry"
+                  title={t("screens.failedToLoadCandidates")}
+                  message={t("screens.checkConnectionAndTryAgain")}
+                  actionLabel={t("common.retry")}
                   onAction={() => void applicantsQuery.refetch()}
                 />
               ) : filteredApps.length === 0 ? (

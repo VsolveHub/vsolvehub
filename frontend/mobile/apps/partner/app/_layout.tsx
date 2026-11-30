@@ -34,7 +34,7 @@ import {
   useAuthStore,
   VersionGate,
 } from "@vsolve/mobile-core";
-import { ErrorState, I18nProvider, ToastProvider } from "@vsolve/mobile-ui";
+import { ConfirmProvider, ErrorState, I18nProvider, ToastProvider, useT } from "@vsolve/mobile-ui";
 import { queryKeys } from "@vsolve/query/native";
 import { useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter, type ErrorBoundaryProps } from "expo-router";
@@ -72,15 +72,16 @@ SplashScreen.preventAutoHideAsync();
  * It renders outside the app's providers, so it uses nothing that needs one.
  */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const t = useT();
   useEffect(() => {
     reportError(error, "root error boundary");
   }, [error]);
   return (
     <View style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: "#FAF9F7" }}>
       <ErrorState
-        title="Something went wrong"
-        message="The page ran into an unexpected error. Nothing was charged or changed."
-        actionLabel="Try again"
+        title={t("common.somethingWentWrong")}
+        message={t("screens.thePageRanIntoAnUnexpected")}
+        actionLabel={t("common.tryAgain")}
         onAction={() => void retry()}
       />
     </View>
@@ -129,14 +130,16 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <MobileQueryProvider>
-        <I18nProvider locale={locale} catalog={catalogs[locale] ?? catalogs["en-IN"]}>
+        <I18nProvider locale={locale} catalog={catalogs[locale] ?? catalogs["en-IN"]} source={catalogs["en-IN"]}>
           <ToastProvider>
-            <VersionGate>
-              <PushRouting />
-              <ProviderCheckoutHost>
-                <Stack screenOptions={{ headerShown: false }} />
-              </ProviderCheckoutHost>
-            </VersionGate>
+            <ConfirmProvider>
+              <VersionGate>
+                <PushRouting />
+                <ProviderCheckoutHost>
+                  <Stack screenOptions={{ headerShown: false }} />
+                </ProviderCheckoutHost>
+              </VersionGate>
+            </ConfirmProvider>
           </ToastProvider>
         </I18nProvider>
       </MobileQueryProvider>

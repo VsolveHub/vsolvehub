@@ -2,18 +2,12 @@ import { useState } from "react";
 import { Alert, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import {
-  EmptyState,
+import { EmptyState,
   ErrorState,
   ListingCardSkeleton,
   Text,
-} from "@vsolve/mobile-ui";
-import {
-  Briefcase,
-  Crown,
-  Plus,
-  Sparkles,
-} from "lucide-react-native";
+  useT } from "@vsolve/mobile-ui";
+import { Crown, Plus } from "lucide-react-native";
 
 import { type PartnerListing } from "../model";
 import {
@@ -35,6 +29,7 @@ const WORKSPACE_TABS = [
 ];
 
 export function PartnerListingsScreen() {
+  const t = useT();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("ALL");
@@ -64,7 +59,7 @@ export function PartnerListingsScreen() {
     mutationFn: (listingId: string) => publishJob(listingId),
     onSuccess: () => {
       refreshWorkspace();
-      Alert.alert("Success", "Job opening is now live and published.");
+      Alert.alert(t("screens.success"), t("screens.jobOpeningIsNowLiveAnd"));
     },
     onError: (err: any) => {
       const code = err?.code || "";
@@ -72,7 +67,7 @@ export function PartnerListingsScreen() {
       if (code === "listing_plan_cap" || msg.toLowerCase().includes("plan cap") || msg.toLowerCase().includes("limit")) {
         setShowSubscription(true);
       } else {
-        Alert.alert("Publish Error", msg || "Could not publish job.");
+        Alert.alert(t("screens.publishError"), msg || "Could not publish job.");
       }
     },
   });
@@ -81,7 +76,7 @@ export function PartnerListingsScreen() {
     mutationFn: (listingId: string) => runListingAction(listingId, "republish"),
     onSuccess: () => {
       refreshWorkspace();
-      Alert.alert("Success", "Job opening republished.");
+      Alert.alert(t("screens.success"), t("screens.jobOpeningRepublished"));
     },
     onError: (err: any) => {
       const code = err?.code || "";
@@ -89,7 +84,7 @@ export function PartnerListingsScreen() {
       if (code === "listing_plan_cap" || msg.toLowerCase().includes("plan cap")) {
         setShowSubscription(true);
       } else {
-        Alert.alert("Republish Error", msg || "Could not republish job opening.");
+        Alert.alert(t("screens.republishError"), msg || "Could not republish job opening.");
       }
     },
   });
@@ -98,7 +93,7 @@ export function PartnerListingsScreen() {
     mutationFn: (listingId: string) => duplicateJob(listingId),
     onSuccess: (newJob) => {
       refreshWorkspace();
-      Alert.alert("Job Duplicated", "Opening copied to a new draft. Opening editor...", [
+      Alert.alert(t("screens.jobDuplicated"), t("screens.openingCopiedToANewDraft"), [
         {
           text: "Edit Draft",
           onPress: () => router.push(`/listings/post?edit=${newJob.id}` as never),
@@ -106,7 +101,7 @@ export function PartnerListingsScreen() {
       ]);
     },
     onError: (err: any) => {
-      Alert.alert("Duplicate Error", err?.message || "Failed to duplicate job.");
+      Alert.alert(t("screens.duplicateError"), err?.message || "Failed to duplicate job.");
     },
   });
 
@@ -114,10 +109,10 @@ export function PartnerListingsScreen() {
     mutationFn: (listingId: string) => runListingAction(listingId, "close"),
     onSuccess: () => {
       refreshWorkspace();
-      Alert.alert("Success", "Job posting closed.");
+      Alert.alert(t("screens.success"), t("screens.jobPostingClosed"));
     },
     onError: (err: any) => {
-      Alert.alert("Error", err?.message || "Failed to close job posting.");
+      Alert.alert(t("screens.error"), err?.message || "Failed to close job posting.");
     },
   });
 
@@ -130,7 +125,7 @@ export function PartnerListingsScreen() {
   });
 
   const handleClose = (listing: PartnerListing) => {
-    Alert.alert("Close Job", `Are you sure you want to close "${listing.title}"?`, [
+    Alert.alert(t("screens.closeJob"), `Are you sure you want to close "${listing.title}"?`, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Close Job",
@@ -189,12 +184,12 @@ export function PartnerListingsScreen() {
     >
       {/* 1. Header Section */}
       <View className="gap-1.5">
-        <Text className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-          GROWING TEAM IN HYDERABAD
+        <Text className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+          {t("screens.growingTeamInHyderabad")}
         </Text>
-        <Text className="text-xl font-bold tracking-tight text-text">Jobs & applicants</Text>
-        <Text className="text-xs text-[#756c5e] leading-relaxed">
-          Post a role, see who applied, download resumes and hire. Applicants confirm their interview times.
+        <Text className="text-xl font-bold tracking-tight text-text">{t("listings.header.title")}</Text>
+        <Text className="text-xs text-warm-500 leading-relaxed">
+          {t("screens.postARoleSeeWhoApplied")}
         </Text>
 
         {/* 2 Top Action Buttons */}
@@ -212,7 +207,7 @@ export function PartnerListingsScreen() {
             className="flex-1 flex-row items-center justify-center gap-1.5 py-3 px-3 active:bg-surface-hover"
           >
             <Crown size={15} color="#f87000" />
-            <Text className="text-xs font-bold text-text">Choose plan</Text>
+            <Text className="text-xs font-bold text-text">{t("screens.choosePlan")}</Text>
           </Pressable>
 
           {/* Post a Job Button */}
@@ -226,7 +221,7 @@ export function PartnerListingsScreen() {
             className="flex-1 flex-row items-center justify-center gap-1.5 py-3 px-3 active:opacity-90"
           >
             <Plus size={16} color="#ffffff" strokeWidth={2.5} />
-            <Text className="text-xs font-bold text-white">Post a job</Text>
+            <Text className="text-xs font-bold text-white">{t("listings.header.postJob")}</Text>
           </Pressable>
         </View>
       </View>
@@ -244,10 +239,10 @@ export function PartnerListingsScreen() {
             }}
             className="flex-1 p-3.5 justify-between min-h-[96px]"
           >
-            <Text className="text-[11px] font-medium text-[#756c5e]">Verified listings</Text>
+            <Text className="text-xs font-medium text-warm-500">{t("screens.verifiedListings")}</Text>
             <Text className="text-xl font-bold tracking-tight text-text mt-1">{activeCount || 6}</Text>
-            <Text className="text-[11px] text-[#756c5e] mt-0.5">1 hiring package</Text>
-            <Text className="text-[11px] font-bold text-success-text mt-1">Live on platform</Text>
+            <Text className="text-xs text-warm-500 mt-0.5">{t("screens.1HiringPackage")}</Text>
+            <Text className="text-xs font-bold text-success-text mt-1">{t("listings.stats.livePlatform")}</Text>
           </View>
 
           {/* Card 2: Applicant pool */}
@@ -260,9 +255,9 @@ export function PartnerListingsScreen() {
             }}
             className="flex-1 p-3.5 justify-between min-h-[96px]"
           >
-            <Text className="text-[11px] font-medium text-[#756c5e]">Applicant pool</Text>
+            <Text className="text-xs font-medium text-warm-500">{t("screens.applicantPool")}</Text>
             <Text className="text-xl font-bold tracking-tight text-text mt-1">{applicantsCount || 2}</Text>
-            <Text className="text-[11px] text-[#756c5e] mt-0.5">12 all-time profiles</Text>
+            <Text className="text-xs text-warm-500 mt-0.5">{t("screens.12AllTimeProfiles")}</Text>
             <View className="h-4" />
           </View>
         </View>
@@ -277,10 +272,10 @@ export function PartnerListingsScreen() {
           }}
           className="p-3.5"
         >
-          <Text className="text-[11px] font-medium text-[#756c5e]">Active placement plan</Text>
+          <Text className="text-xs font-medium text-warm-500">{t("screens.activePlacementPlan")}</Text>
           <Text className="text-sm font-bold text-text mt-1">{planName}</Text>
           {planEndsAt ? (
-            <Text className="text-[11px] text-[#756c5e] mt-0.5">Valid until {planEndsAt}</Text>
+            <Text className="text-xs text-warm-500 mt-0.5">{t("screens.validUntil", { planEndsAt })}</Text>
           ) : null}
         </View>
       </View>
@@ -318,9 +313,8 @@ export function PartnerListingsScreen() {
             );
           })}
         </ScrollView>
-        <Text className="text-xs text-[#756c5e] px-0.5">
-          Showing {filteredListings.length} roles
-        </Text>
+        <Text className="text-xs text-warm-500 px-0.5">
+          {t("screens.showingRoles", { length: filteredListings.length })}</Text>
       </View>
 
       {/* 4. Job Listings List */}
@@ -332,15 +326,15 @@ export function PartnerListingsScreen() {
         </View>
       ) : listingsQuery.isError ? (
         <ErrorState
-          title="Failed to load job postings"
-          message="Check connection and try again."
-          actionLabel="Try again"
+          title={t("screens.failedToLoadJobPostings")}
+          message={t("screens.checkConnectionAndTryAgain")}
+          actionLabel={t("common.tryAgain")}
           onAction={onRefresh}
         />
       ) : filteredListings.length === 0 ? (
         <EmptyState
           title={activeTab === "ALL" ? "No job openings posted" : `No ${activeTab.toLowerCase()} openings`}
-          description="Post full-time, part-time, or contract roles to recruit verified professionals and technicians."
+          description={t("screens.postFullTimePartTimeOr")}
         />
       ) : (
         <View className="gap-1">

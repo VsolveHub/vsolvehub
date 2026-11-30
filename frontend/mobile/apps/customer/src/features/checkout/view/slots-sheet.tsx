@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/checkout/view/slots-modal.tsx
 // Accurately matches Image 2, Image 3, and Image 4 100%
-import { Dialog, Spinner, Text } from "@vsolve/mobile-ui";
-import { useEffect, useMemo, useState } from "react";
+import { Dialog, EmptyState, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
 import { useCandidateStarts, type SchedulingGroup } from "../queries";
@@ -17,13 +17,17 @@ export interface SlotsSheetProps {
   onConfirm: (starts: Record<string, string>) => void;
 }
 
+// One shared empty default: a fresh `{}` per render would never equal `prevInitial` below, and
+// the render-time sync would set state on every render, forever.
+const NO_STARTS: Record<string, string> = {};
+
 export function SlotsSheet({
   open,
   onOpenChange,
   groups,
   cartVersion = 0,
   addressId = "",
-  initialStarts = {},
+  initialStarts = NO_STARTS,
   onConfirm,
 }: SlotsSheetProps) {
   const { height: windowHeight } = useWindowDimensions();
@@ -35,12 +39,16 @@ export function SlotsSheet({
   const [editingKey, setEditingKey] = useState<string | null>(null);
 
   // Synchronize when opened
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevInitial, setPrevInitial] = useState(initialStarts);
+  if (open !== prevOpen || initialStarts !== prevInitial) {
+    setPrevOpen(open);
+    setPrevInitial(initialStarts);
     if (open) {
       setChosen(initialStarts);
       setEditingKey(null);
     }
-  }, [open, initialStarts]);
+  }
 
   const editingGroup = useMemo(
     () => groups.find((g) => g.key === editingKey) ?? null,
@@ -60,14 +68,16 @@ export function SlotsSheet({
   );
   const windows = startsQuery.data;
 
-  // Fallback days match Image 3 exactly
-  const fallbackDays = useMemo(
-    () => generateFallbackDays(editingGroup?.estimated_duration_minutes ?? 45),
-    [editingGroup?.estimated_duration_minutes]
-  );
-  const rawDays = windows?.days?.filter((d) => d.hasAvailability) ?? [];
-  const days = rawDays.length > 0 ? rawDays : fallbackDays;
+  // Only the days and times the server offers, as on the web. A query that is not running (no
+  // address yet) is not "loading": TanStack keeps a disabled query pending forever, which is
+  // what left the picker spinning, so the spinner follows `isLoading` (pending AND fetching).
+  const days = windows?.days?.filter((d) => d.hasAvailability) ?? [];
   const currentDay = days[activeDayIndex] ?? days[0];
+
+  function editGroup(groupKey: string) {
+    setActiveDayIndex(0);
+    setEditingKey(groupKey);
+  }
 
   function handleSelectSlot(groupKey: string, startsAt: string) {
     const next = { ...chosen, [groupKey]: startsAt };
@@ -104,21 +114,21 @@ export function SlotsSheet({
         editingGroup ? (
           /* Image 3 Footer: Divider line + Back button on the right */
           <View className="w-full">
-            <View className="h-[1px] bg-[#E5E7EB] w-full mb-3" />
+            <View className="h-[1px] bg-warm-200 w-full mb-3" />
             <View className="w-full flex-row justify-end">
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setEditingKey(null)}
                 className="px-3 py-1.5 active:opacity-70"
               >
-                <Text className="text-sm font-bold text-[#0B1B3D]">Back</Text>
+                <Text className="text-sm font-bold text-navy-900">Back</Text>
               </Pressable>
             </View>
           </View>
         ) : (
           /* Image 2 & 4 Footer: Divider line + Confirm button on the right */
           <View className="w-full">
-            <View className="h-[1px] bg-[#E5E7EB] w-full mb-4" />
+            <View className="h-[1px] bg-warm-200 w-full mb-4" />
             <View className="w-full flex-row justify-end">
               <Pressable
                 accessibilityRole="button"
@@ -126,15 +136,15 @@ export function SlotsSheet({
                 onPress={handleConfirmAll}
                 className={
                   isComplete
-                    ? "rounded-xl bg-[#EA580C] px-7 py-3 items-center justify-center active:bg-[#C2410C] shadow-xs"
-                    : "rounded-xl bg-[#EDE8E3] px-7 py-3 items-center justify-center"
+                    ? "rounded-xl bg-action px-7 py-3 items-center justify-center active:bg-action-active shadow-xs"
+                    : "rounded-xl bg-surface-sunken px-7 py-3 items-center justify-center"
                 }
               >
                 <Text
                   className={
                     isComplete
-                      ? "text-sm font-bold text-white"
-                      : "text-sm font-bold text-[#8A8780]"
+                      ? "text-sm font-bold text-action-text"
+                      : "text-sm font-bold text-text-muted"
                   }
                 >
                   Confirm
@@ -154,16 +164,28 @@ export function SlotsSheet({
           /* =======================================================
              VIEW 2 (IMAGE 3): Select time for [Service]
              ======================================================= */
-          startsQuery.isPending && rawDays.length === 0 ? (
+          startsQuery.isLoading ? (
             <View className="items-center justify-center py-12">
               <Spinner size="sm" />
               <Text className="mt-2 text-xs text-text-muted">Loading available start times…</Text>
             </View>
+          ) : startsQuery.isError ? (
+            <ErrorState
+              title="We could not load start times"
+              message="Nothing has been booked. This is a problem on our side — try again in a moment."
+              actionLabel="Try again"
+              onAction={() => void startsQuery.refetch()}
+            />
+          ) : days.length === 0 ? (
+            <EmptyState
+              title="No start times are open right now"
+              description="Every slot in the next few days is either past or outside working hours for this area. Nothing has been booked."
+            />
           ) : (
             <View className="gap-5 pb-2">
               {/* Pick a day */}
               <View className="gap-2.5">
-                <Text className="text-sm font-bold text-[#0B1B3D]">Pick a day</Text>
+                <Text className="text-sm font-bold text-navy-900">Pick a day</Text>
                 {/* 3-column grid matching Image 3 */}
                 <View className="flex-row flex-wrap justify-between gap-y-2.5">
                   {days.slice(0, 7).map((day, idx) => {
@@ -175,17 +197,16 @@ export function SlotsSheet({
                         style={{ width: "31.5%" }}
                         className={
                           active
-                            ? "h-10 items-center justify-center rounded-xl bg-[#EA580C] border border-[#EA580C] shadow-2xs"
-                            : "h-10 items-center justify-center rounded-xl border border-[#D1D5DB] bg-white active:bg-[#F2EFE9]"
+                            ? "min-h-10 items-center justify-center rounded-xl bg-action border border-action px-1 py-1.5"
+                            : "min-h-10 items-center justify-center rounded-xl border border-warm-300 bg-white px-1 py-1.5 active:bg-surface-sunken"
                         }
                       >
                         <Text
                           className={
                             active
-                              ? "text-xs font-bold text-[#0B1B3D]"
-                              : "text-xs font-semibold text-[#0B1B3D]"
+                              ? "text-center text-xs font-bold text-navy-900"
+                              : "text-center text-xs font-semibold text-navy-900"
                           }
-                          numberOfLines={1}
                         >
                           {day.label}
                         </Text>
@@ -197,8 +218,8 @@ export function SlotsSheet({
 
               {/* Pick a start time on [Day] */}
               <View className="gap-2.5">
-                <Text className="text-sm font-bold text-[#0B1B3D]">
-                  Pick a start time on {currentDay?.label ?? "Tomorrow"}
+                <Text className="text-sm font-bold text-navy-900">
+                  Pick a start time on {currentDay?.label}
                 </Text>
 
                 {(!currentDay || currentDay.windows.length === 0) ? (
@@ -221,31 +242,31 @@ export function SlotsSheet({
                           onPress={() => handleSelectSlot(editingGroup.key, window.startsAt)}
                           className={
                             isPicked
-                              ? "flex-row items-center gap-3.5 rounded-xl border-2 border-[#EA580C] bg-[#FFF8F3] p-4"
+                              ? "flex-row items-center gap-3.5 rounded-xl border-2 border-action bg-action-surface p-4"
                               : disabled
-                                ? "flex-row items-center gap-3.5 rounded-xl border border-line bg-gray-50 opacity-40 p-4"
-                                : "flex-row items-center gap-3.5 rounded-xl border border-[#D1D5DB] bg-white p-4 active:bg-[#F9F8F6]"
+                                ? "flex-row items-center gap-3.5 rounded-xl border border-line bg-canvas opacity-40 p-4"
+                                : "flex-row items-center gap-3.5 rounded-xl border border-warm-300 bg-white p-4 active:bg-canvas"
                           }
                         >
                           {/* Radio Selection Circle */}
                           <View
                             className={
                               isPicked
-                                ? "size-5 items-center justify-center rounded-full border-2 border-[#EA580C]"
-                                : "size-5 items-center justify-center rounded-full border border-[#9CA3AF] bg-white"
+                                ? "size-5 items-center justify-center rounded-full border-2 border-action"
+                                : "size-5 items-center justify-center rounded-full border border-warm-400 bg-white"
                             }
                           >
                             {isPicked ? (
-                              <View className="size-2.5 rounded-full bg-[#EA580C]" />
+                              <View className="size-2.5 rounded-full bg-action" />
                             ) : null}
                           </View>
 
                           {/* Slot Title & Duration Subtitle */}
                           <View className="flex-1 min-w-0">
-                            <Text className="text-sm font-bold text-[#0B1B3D]">
+                            <Text className="text-sm font-bold text-navy-900">
                               {window.label}
                             </Text>
-                            <Text className="mt-0.5 text-xs text-[#64748B]">
+                            <Text className="mt-0.5 text-xs text-text-muted">
                               {durationStr}
                             </Text>
                           </View>
@@ -264,8 +285,8 @@ export function SlotsSheet({
           <View className="gap-3 pb-1">
             {groups.length === 0 ? (
               <View className="items-center justify-center py-8">
-                <Text className="text-sm font-semibold text-[#0B1B3D]">No services to schedule</Text>
-                <Text className="mt-1 text-xs text-[#64748B] text-center">
+                <Text className="text-sm font-semibold text-navy-900">No services to schedule</Text>
+                <Text className="mt-1 text-xs text-text-muted text-center">
                   Your cart is empty. Add services to pick arrival slots.
                 </Text>
               </View>
@@ -277,18 +298,18 @@ export function SlotsSheet({
                 return (
                   <View
                     key={group.key}
-                    className="flex-row items-center justify-between rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-2xs"
+                    className="flex-row items-center justify-between rounded-2xl border border-line bg-white p-4 shadow-2xs"
                   >
                     {/* Left Info: Name, duration, and green chosen slot timestamp */}
                     <View className="flex-1 min-w-0 pr-3">
-                      <Text className="text-sm font-bold text-[#0B1B3D] leading-snug">
+                      <Text className="text-sm font-bold text-navy-900 leading-snug">
                         {group.label}
                       </Text>
-                      <Text className="mt-0.5 text-xs text-[#64748B]">
+                      <Text className="mt-0.5 text-xs text-text-muted">
                         Est. duration: {formatServiceDuration(group.estimated_duration_minutes)}
                       </Text>
                       {hasChosen ? (
-                        <Text className="mt-1 text-xs font-semibold text-[#00A76F]">
+                        <Text className="mt-1 text-xs font-semibold text-success-text">
                           ✓ {formatChosen(startsAt)}
                         </Text>
                       ) : null}
@@ -298,18 +319,20 @@ export function SlotsSheet({
                     {hasChosen ? (
                       <Pressable
                         accessibilityRole="button"
-                        onPress={() => setEditingKey(group.key)}
-                        className="rounded-xl border border-[#4A453E]/40 bg-white px-4 py-2 active:bg-[#F2EFE9]"
+                        accessibilityLabel={`Change ${group.label}`}
+                        onPress={() => editGroup(group.key)}
+                        className="rounded-xl border border-line-strong/40 bg-white px-4 py-2 active:bg-surface-sunken"
                       >
-                        <Text className="text-xs font-bold text-[#0B1B3D]">Change slot</Text>
+                        <Text className="text-xs font-bold text-navy-900">Change slot</Text>
                       </Pressable>
                     ) : (
                       <Pressable
                         accessibilityRole="button"
-                        onPress={() => setEditingKey(group.key)}
-                        className="rounded-xl bg-[#EA580C] px-5 py-2.5 active:bg-[#C2410C]"
+                        accessibilityLabel={`Select ${group.label}`}
+                        onPress={() => editGroup(group.key)}
+                        className="rounded-xl bg-action px-5 py-2.5 active:bg-action-active"
                       >
-                        <Text className="text-xs font-bold text-white">Select slot</Text>
+                        <Text className="text-xs font-bold text-action-text">Select slot</Text>
                       </Pressable>
                     )}
                   </View>
@@ -320,7 +343,7 @@ export function SlotsSheet({
             {/* Explanatory text before divider if slots are incomplete (Image 2) */}
             {!isComplete && groups.length > 0 ? (
               <View className="pt-2">
-                <Text className="text-xs text-[#64748B]">
+                <Text className="text-xs text-text-muted">
                   Pick a time for every visit to continue.
                 </Text>
               </View>
@@ -363,105 +386,4 @@ function formatChosen(startsAt: string): string {
   } catch {
     return startsAt;
   }
-}
-
-/**
- * Generates realistic fallback slot days matching Image 3 (Tomorrow, Tue, 3 Nov, etc.)
- */
-function generateFallbackDays(estimatedDurationMinutes = 45) {
-  const result = [];
-  const now = new Date();
-  const durationLabel = formatAboutDuration(estimatedDurationMinutes);
-
-  for (let i = 1; i <= 7; i++) {
-    const d = new Date(now.getTime() + i * 86_400_000);
-    const dateStr = d.toISOString().split("T")[0];
-    const weekday = d.toLocaleDateString("en-IN", { weekday: "short" });
-    const dayNum = d.getDate();
-    const month = d.toLocaleDateString("en-IN", { month: "short" });
-    const dayLabel = i === 1 ? "Tomorrow" : `${weekday}, ${dayNum} ${month}`;
-
-    const windows = [
-      {
-        id: `w-${dateStr}-0800`,
-        startsAt: `${dateStr}T08:00:00+05:30`,
-        label: "8:00 am – 8:30 am",
-        startLabel: "8:00 am",
-        isAvailable: true,
-        durationLabel,
-      },
-      {
-        id: `w-${dateStr}-0830`,
-        startsAt: `${dateStr}T08:30:00+05:30`,
-        label: "8:30 am – 9:00 am",
-        startLabel: "8:30 am",
-        isAvailable: true,
-        durationLabel,
-      },
-      {
-        id: `w-${dateStr}-0900`,
-        startsAt: `${dateStr}T09:00:00+05:30`,
-        label: "9:00 am – 9:30 am",
-        startLabel: "9:00 am",
-        isAvailable: true,
-        durationLabel,
-      },
-      {
-        id: `w-${dateStr}-0930`,
-        startsAt: `${dateStr}T09:30:00+05:30`,
-        label: "9:30 am – 10:00 am",
-        startLabel: "9:30 am",
-        isAvailable: true,
-        durationLabel,
-      },
-      {
-        id: `w-${dateStr}-1000`,
-        startsAt: `${dateStr}T10:00:00+05:30`,
-        label: "10:00 am – 10:30 am",
-        startLabel: "10:00 am",
-        isAvailable: true,
-        durationLabel,
-      },
-      {
-        id: `w-${dateStr}-1030`,
-        startsAt: `${dateStr}T10:30:00+05:30`,
-        label: "10:30 am – 11:00 am",
-        startLabel: "10:30 am",
-        isAvailable: true,
-        durationLabel,
-      },
-      {
-        id: `w-${dateStr}-1100`,
-        startsAt: `${dateStr}T11:00:00+05:30`,
-        label: "11:00 am – 11:30 am",
-        startLabel: "11:00 am",
-        isAvailable: true,
-        durationLabel,
-      },
-      {
-        id: `w-${dateStr}-1400`,
-        startsAt: `${dateStr}T14:00:00+05:30`,
-        label: "2:00 pm – 2:30 pm",
-        startLabel: "2:00 pm",
-        isAvailable: true,
-        durationLabel,
-      },
-      {
-        id: `w-${dateStr}-1600`,
-        startsAt: `${dateStr}T16:00:00+05:30`,
-        label: "4:00 pm – 4:30 pm",
-        startLabel: "4:00 pm",
-        isAvailable: true,
-        durationLabel,
-      },
-    ];
-
-    result.push({
-      date: dateStr,
-      label: dayLabel,
-      hasAvailability: true,
-      windows,
-    });
-  }
-  return result;
 }

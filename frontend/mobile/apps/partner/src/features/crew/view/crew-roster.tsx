@@ -1,8 +1,8 @@
 // Ported from frontend/apps/partner/features/crew/view/crew-roster.tsx
-import { Badge, Button, Card, ConfirmAction, Disclosure, EmptyState, ErrorState, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, Card, ConfirmAction, Disclosure, EmptyState, ErrorState, Text, useT } from "@vsolve/mobile-ui";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import { outstandingDocumentKinds, type CrewRow, type RosterView } from "../adapters/roster";
 import { crewGenderLabel } from "./crew-gender";
@@ -28,8 +28,9 @@ export function CrewRoster({
   readonly archiveError?: { readonly membershipId: string; readonly message: string } | null;
   readonly onRetry?: () => void;
 }) {
+  const t = useT();
   if (loading) {
-    return <Text className="text-sm text-text-secondary">Loading your crew</Text>;
+    return <Text className="text-sm text-text-secondary">{t("crew.roster.loading")}</Text>;
   }
   if (failed) {
     return (
@@ -44,9 +45,9 @@ export function CrewRoster({
   if (!view || view.isEmpty) {
     return (
       <EmptyState
-        title="No one on your roster yet"
-        description="Add the people you send to work. We check nobody is double-booked on a day, including through another agency."
-        action={<Button onPress={onAdd}>Add someone</Button>}
+        title={t("crew.roster.emptyTitle")}
+        description={t("crew.roster.emptyDescription")}
+        action={<Button onPress={onAdd}>{t("crew.roster.addSomeone")}</Button>}
       />
     );
   }
@@ -56,17 +57,17 @@ export function CrewRoster({
       {view.canReportAttendance ? null : (
         <Card className="border-warning-line bg-warning-surface p-4">
           <Text className="text-sm leading-6 text-text-secondary">
-            <Text className="font-semibold text-warning-text">Nobody can report attendance. </Text>
-            Mark at least one person as a supervisor — they are who confirms how many of your crew turned up each day.
+            <Text className="font-semibold text-warning-text">{t("crew.roster.noSupervisorBold")}{" "}</Text>
+            {t("crew.roster.noSupervisorBody")}
           </Text>
         </Card>
       )}
 
       <View className="flex-row items-center justify-between gap-3">
         <Text className="text-base font-semibold text-text">
-          Your crew <Text className="font-normal text-text-muted">({view.active.length})</Text>
+          {t("crew.screen.title")}{" "}<Text className="font-normal text-text-muted">({view.active.length})</Text>
         </Text>
-        <Button onPress={onAdd}>Add someone</Button>
+        <Button onPress={onAdd}>{t("crew.roster.addSomeone")}</Button>
       </View>
 
       <GenderGapNotice count={view.genderUnrecordedCount} />
@@ -88,7 +89,7 @@ export function CrewRoster({
       {view.archived.length > 0 ? (
         <Disclosure summary={`People you have archived (${view.archived.length})`} className="rounded-card border border-line bg-surface p-4">
           <Text className="mt-2 text-sm leading-6 text-text-secondary">
-            Adding an archived person again puts them back on your roster — you do not need to re-enter their details.
+            {t("crew.roster.archivedHint")}
           </Text>
           <View className="mt-3 gap-2.5">
             {view.archived.map((row) => (
@@ -156,6 +157,7 @@ function CrewCard({
   onArchive: () => void;
   onEdit: () => void;
 }) {
+  const t = useT();
   const [confirming, setConfirming] = useState(false);
   return (
     <Card className="items-center gap-2.5 p-4">
@@ -163,7 +165,7 @@ function CrewCard({
       <Text className="text-center text-sm font-semibold text-text">{row.name}</Text>
       <Text className="text-center text-xs text-text-muted">{row.phoneMasked}</Text>
       <View className="flex-row flex-wrap justify-center gap-1.5">
-        {row.isSupervisor ? <Badge tone="info">Supervisor</Badge> : null}
+        {row.isSupervisor ? <Badge tone="info">{t("crew.roster.supervisorBadge")}</Badge> : null}
         <Badge tone={row.documentsVerified ? "success" : "neutral"}>
           {row.documentsVerified ? "Documents checked" : "Documents not checked"}
         </Badge>
@@ -184,16 +186,16 @@ function CrewCard({
         <Button variant="outline" onPress={onEdit}>
           {row.gender === "" ? "Edit details" : "Edit"}
         </Button>
-        <Button variant="ghost" loading={pending} loadingLabel="Archiving" onPress={() => setConfirming(true)}>
-          Archive
+        <Button variant="ghost" loading={pending} loadingLabel={t("crew.roster.archiving")} onPress={() => setConfirming(true)}>
+          {t("crew.roster.archive")}
         </Button>
       </View>
       <ConfirmAction
         open={confirming}
         onOpenChange={setConfirming}
         title={`Archive ${row.name}?`}
-        consequence="They stop appearing when you assign crew. Nothing they have already worked is affected, and you can put them back at any time."
-        confirmLabel="Archive"
+        consequence={t("crew.roster.archiveConsequence")}
+        confirmLabel={t("crew.roster.archive")}
         pending={pending}
         onConfirm={() => {
           setConfirming(false);
@@ -205,13 +207,14 @@ function CrewCard({
 }
 
 function GenderGapNotice({ count }: { readonly count: number }) {
+  const t = useT();
   if (count === 0) return null;
   return (
     <Text className="rounded-card border border-warning-line bg-warning-surface px-3.5 py-3 text-sm leading-6 text-warning-text">
       <Text className="font-bold text-warning-text">
         {count === 1 ? "One person has no man/woman recorded." : `${count} people have no man/woman recorded.`}
       </Text>{" "}
-      Customers booking event staff ask for a number of men and a number of women, and Vsolve can only count someone toward that once it is set. Open anyone below to add it.
+      {t("crew.roster.genderGapBody")}
     </Text>
   );
 }

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 import {
   BedDouble,
   Building2,
@@ -17,6 +17,7 @@ export function StaySummaryCards({
 }: {
   onSelectTab?: (tab: "enquiries" | "visits" | "bookings") => void;
 }) {
+  const t = useT();
   const summary = useQuery({
     queryKey: ["partner-stays", "summary"],
     queryFn: fetchPartnerStaySummary,
@@ -35,8 +36,8 @@ export function StaySummaryCards({
         {/* Properties */}
         <View className="w-[48%] flex-col justify-between rounded-2xl border border-line bg-surface p-4 shadow-xs">
           <View className="flex-row items-center justify-between">
-            <Text className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-              Properties
+            <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+              {t("stays.sections.properties")}
             </Text>
             <View className="size-8 items-center justify-center rounded-xl bg-navy-50">
               <Building2 size={16} color="#001a4e" />
@@ -50,8 +51,8 @@ export function StaySummaryCards({
         {/* Total Rooms */}
         <View className="w-[48%] flex-col justify-between rounded-2xl border border-line bg-surface p-4 shadow-xs">
           <View className="flex-row items-center justify-between">
-            <Text className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-              Total rooms
+            <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+              {t("stays.summary.totalRooms")}
             </Text>
             <View className="size-8 items-center justify-center rounded-xl bg-navy-50">
               <BedDouble size={16} color="#001a4e" />
@@ -67,8 +68,8 @@ export function StaySummaryCards({
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-1.5">
               <View className="size-2 rounded-full bg-emerald-500" />
-              <Text className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                Available
+              <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                {t("rentals.home.available")}
               </Text>
             </View>
             <View className="size-8 items-center justify-center rounded-xl bg-navy-50">
@@ -88,8 +89,8 @@ export function StaySummaryCards({
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-1.5">
               <View className="size-2 rounded-full bg-rose-500" />
-              <Text className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                Booked
+              <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                {t("stays.reservation.event.booked")}
               </Text>
             </View>
             <View className="size-8 items-center justify-center rounded-xl bg-navy-50">
@@ -104,8 +105,8 @@ export function StaySummaryCards({
         {/* Reviews */}
         <View className="w-[48%] flex-col justify-between rounded-2xl border border-line bg-surface p-4 shadow-xs">
           <View className="flex-row items-center justify-between">
-            <Text className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-              Reviews
+            <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+              {t("stays.summary.reviews")}
             </Text>
             <View className="size-8 items-center justify-center rounded-xl bg-navy-50">
               <Star size={16} color="#001a4e" />
@@ -122,10 +123,10 @@ export function StaySummaryCards({
       {data.new_enquiries > 0 ? (
         <Pressable
           onPress={() => onSelectTab?.("enquiries")}
-          className="mt-1 self-start rounded-full bg-[#f87000] px-4 py-2 shadow-xs active:opacity-90"
+          className="mt-1 self-start rounded-full bg-signal-500 px-4 py-2 shadow-xs active:opacity-90"
         >
           <Text className="text-xs font-bold text-white">
-            {data.new_enquiries} new enquir{data.new_enquiries === 1 ? "y" : "ies"} to call
+            {t("screens.newEnquiriesToCall", { count: data.new_enquiries })}
           </Text>
         </Pressable>
       ) : null}
@@ -133,11 +134,11 @@ export function StaySummaryCards({
       {data.pending_visits > 0 ? (
         <Pressable
           onPress={() => onSelectTab?.("visits")}
-          className="mt-1 flex-row items-center gap-1.5 self-start rounded-full border border-[#f87000] bg-surface px-4 py-2 shadow-xs active:bg-[#f87000]/10"
+          className="mt-1 flex-row items-center gap-1.5 self-start rounded-full border border-signal-500 bg-surface px-4 py-2 shadow-xs active:bg-signal-500/10"
         >
           <CalendarClock size={14} color="#f87000" />
-          <Text className="text-xs font-bold text-[#f87000]">
-            {data.pending_visits} visit request{data.pending_visits === 1 ? "" : "s"} to answer
+          <Text className="text-xs font-bold text-signal-500">
+            {t("screens.visitRequestsToAnswerCount", { count: data.pending_visits })}
           </Text>
         </Pressable>
       ) : null}

@@ -1,4 +1,4 @@
-import { Logo, Text } from "@vsolve/mobile-ui";
+import { Logo, Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Lock, PhoneCall, ShieldCheck, Zap } from "lucide-react-native";
@@ -50,6 +50,7 @@ const FOOTER_SECTIONS: FooterSection[] = [
 ];
 
 export function MarketingFooter() {
+  const t = useT();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -71,7 +72,7 @@ export function MarketingFooter() {
             <View>
               <Logo dark />
               <Text className="mt-4 text-xs leading-relaxed text-slate-300">
-                Empowering skilled technicians, electricians, plumbers, drivers, and service entrepreneurs across Telangana with steady local jobs, direct weekly payouts, and modern digital tools.
+                {t("screens.empoweringSkilledTechniciansElectriciansPlumbersDrivers")}
               </Text>
             </View>
 
@@ -79,15 +80,15 @@ export function MarketingFooter() {
             <View className="mt-6 flex-row flex-wrap gap-2">
               <View className="flex-row items-center gap-1.5 rounded-full bg-white/5 border border-white/10 px-3 py-1">
                 <ShieldCheck size={12} color="#fb923c" />
-                <Text className="text-[11px] font-semibold text-slate-200">Verified Platform</Text>
+                <Text className="text-xs font-semibold text-slate-200">{t("screens.verifiedPlatform")}</Text>
               </View>
               <View className="flex-row items-center gap-1.5 rounded-full bg-white/5 border border-white/10 px-3 py-1">
                 <Zap size={12} color="#f59e0b" />
-                <Text className="text-[11px] font-semibold text-slate-200">Weekly Payouts</Text>
+                <Text className="text-xs font-semibold text-slate-200">{t("screens.weeklyPayouts")}</Text>
               </View>
               <View className="flex-row items-center gap-1.5 rounded-full bg-white/5 border border-white/10 px-3 py-1">
                 <Lock size={12} color="#34d399" />
-                <Text className="text-[11px] font-semibold text-slate-200">Bank-Grade Security</Text>
+                <Text className="text-xs font-semibold text-slate-200">{t("screens.bankGradeSecurity")}</Text>
               </View>
             </View>
           </View>
@@ -126,11 +127,11 @@ export function MarketingFooter() {
 
         {/* Operational Hubs in Telangana */}
         <View className="mt-8 border-t border-navy-800/80 pt-6 gap-3">
-          <Text className="text-xs font-bold text-slate-200">Operational Hubs in Telangana:</Text>
+          <Text className="text-xs font-bold text-slate-200">{t("screens.operationalHubsInTelangana")}</Text>
           <View className="flex-row flex-wrap gap-2">
             {["Hyderabad", "Warangal", "Nizamabad", "Karimnagar", "Khammam"].map((city) => (
               <View key={city} className="rounded-full bg-white/5 border border-white/10 px-3 py-1">
-                <Text className="text-[11px] text-slate-300">{city}</Text>
+                <Text className="text-xs text-slate-300">{city}</Text>
               </View>
             ))}
           </View>
@@ -142,8 +143,7 @@ export function MarketingFooter() {
           >
             <PhoneCall size={14} color="#f59e0b" />
             <Text className="text-xs font-bold text-amber-400">
-              Partner Helpline: {PARTNER_SUPPORT_PHONE_DISPLAY} ({PARTNER_SUPPORT_HOURS})
-            </Text>
+              {t("screens.partnerHelpline", { PARTNERSUPPORTPHONEDISPLAY: PARTNER_SUPPORT_PHONE_DISPLAY, PARTNERSUPPORTHOURS: PARTNER_SUPPORT_HOURS })}</Text>
           </Pressable>
         </View>
 
@@ -153,20 +153,19 @@ export function MarketingFooter() {
             isDesktop ? "flex-row items-center justify-between" : "gap-3"
           }`}
         >
-          <Text className="text-[11px] text-slate-400">
-            © {new Date().getFullYear()} V Solve Hub Technologies Pvt. Ltd. All rights reserved.
-          </Text>
+          <Text className="text-xs text-slate-400">
+            {t("screens.vSolveHubTechnologiesPvtLtd", { value: new Date().getFullYear() })}</Text>
           <View className="flex-row flex-wrap items-center gap-3">
             <Pressable onPress={() => void WebBrowser.openBrowserAsync(`${WEB_BASE}/privacy`)}>
-              <Text className="text-[11px] text-slate-400 underline">Privacy Policy</Text>
+              <Text className="text-xs text-slate-400 underline">{t("screens.privacyPolicy")}</Text>
             </Pressable>
             <Text className="text-slate-500">•</Text>
             <Pressable onPress={() => void WebBrowser.openBrowserAsync(`${WEB_BASE}/terms`)}>
-              <Text className="text-[11px] text-slate-400 underline">Terms of Service</Text>
+              <Text className="text-xs text-slate-400 underline">{t("screens.termsOfService")}</Text>
             </Pressable>
             <Text className="text-slate-500">•</Text>
             <Pressable onPress={() => void WebBrowser.openBrowserAsync(`${WEB_BASE}/pricing`)}>
-              <Text className="text-[11px] text-slate-400 underline">Payout Policy</Text>
+              <Text className="text-xs text-slate-400 underline">{t("screens.payoutPolicy")}</Text>
             </Pressable>
           </View>
         </View>

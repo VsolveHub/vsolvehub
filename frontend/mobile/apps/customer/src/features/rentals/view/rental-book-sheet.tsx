@@ -1,24 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, COLOR_TOKENS, Dialog, QuantityStepper, Text, TouchDatePicker } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, Dialog, QuantityStepper, Text, TouchDatePicker, useToast, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
-import {
-  AlertCircle,
-  Calendar,
-  Check,
-  CheckCircle2,
-  Clock,
-  MapPin,
-  ShieldCheck,
-  Store,
-  Truck,
-} from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View } from "react-native";
+import { AlertCircle, Calendar, CheckCircle2, ShieldCheck, Store, Truck } from "lucide-react-native";
+import { useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { isApiRequestError } from "@vsolve/api-client";
 import { useAuthStore, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
 import { useCustomerProfile } from "@/features/account/queries";
-import { preferredAddressId, useAddresses, type Address } from "@/features/addresses/queries";
+import { preferredAddressId, useAddresses } from "@/features/addresses/queries";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
 import { calculateRentalDays, formatPaise, type RentalAsset, type RentalBooking } from "../model";
 import { AddressSheet } from "@/features/checkout/view/address-sheet";
@@ -28,7 +18,7 @@ import { deliveryAddressFrom, deliveryProblem, extractPhoneDigits } from "./deli
 
 function getInitialAvailableDates(
   minIso: string,
-  reservedRanges?: Array<{ start_date: string; end_date: string }>,
+  reservedRanges?: { start_date: string; end_date: string }[],
   defaultDuration = 2,
 ): { start: string; end: string } {
   let candidateStart = addDaysIso(minIso, 1);
@@ -61,7 +51,7 @@ function getInitialAvailableDates(
 function checkDateOverlap(
   start: string,
   end: string,
-  reservedRanges?: Array<{ start_date: string; end_date: string }>,
+  reservedRanges?: { start_date: string; end_date: string }[],
 ): { start_date: string; end_date: string } | null {
   if (!reservedRanges || reservedRanges.length === 0) return null;
   for (const range of reservedRanges) {
@@ -81,6 +71,7 @@ export function RentalBookSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const toast = useToast();
   const router = useRouter();
   const queryClient = useQueryClient();
   const authStatus = useAuthStore((state) => state.status);
@@ -113,11 +104,14 @@ export function RentalBookSheet({
   const effectiveAddressId = preferredAddressId(addresses, selectedAddressId);
   const selectedAddress = addresses.find((a) => a.id === effectiveAddressId) ?? null;
 
-  useEffect(() => {
-    if (profileQuery.data?.phone_number && !contactPhone) {
-      setContactPhone(extractPhoneDigits(profileQuery.data.phone_number));
-    }
-  }, [profileQuery.data?.phone_number, contactPhone]);
+  // Prefill the contact number from the profile once. After that the field is the customer's:
+  // clearing it to type another number must not bring the profile number back.
+  const profilePhone = profileQuery.data?.phone_number;
+  const [phonePrefilled, setPhonePrefilled] = useState(false);
+  if (!phonePrefilled && profilePhone) {
+    setPhonePrefilled(true);
+    if (!contactPhone) setContactPhone(extractPhoneDigits(profilePhone));
+  }
 
   // Check if current user already has an active or pending booking for this asset
   const myRentalsQuery = useQuery({
@@ -141,13 +135,13 @@ export function RentalBookSheet({
   );
 
   // Keep dates synchronized with latest reservations if current selection becomes reserved
-  useEffect(() => {
-    if (checkDateOverlap(startDate, endDate, asset.reserved_ranges)) {
-      const fresh = getInitialAvailableDates(minStart, asset.reserved_ranges, 2);
+  if (checkDateOverlap(startDate, endDate, asset.reserved_ranges)) {
+    const fresh = getInitialAvailableDates(minStart, asset.reserved_ranges, 2);
+    if (fresh.start !== startDate || fresh.end !== endDate) {
       setStartDate(fresh.start);
       setEndDate(fresh.end);
     }
-  }, [asset.reserved_ranges, minStart, startDate, endDate]);
+  }
 
   const permanentlyOutOfStock = asset.quantity_available === 0;
   const maxQty = Math.max(1, asset.quantity_available ?? 1);
@@ -192,16 +186,11 @@ export function RentalBookSheet({
         if (isDelivery || booking.status === "AWAITING_TRANSPORT_QUOTE") {
           setIsProcessing(false);
           onOpenChange(false);
-          Alert.alert(
-            "Delivery Request Sent",
-            "The owner will review your delivery requirement and quote a transport price. Check My Rentals for updates.",
-            [
-              {
-                text: "View My Rentals",
-                onPress: () => router.push("/activity?type=rentals" as never),
-              },
-            ],
+          toast.notify(
+            "Delivery request sent. The owner will review it and quote a transport price.",
+            "success",
           );
+          router.push("/activity?type=rentals" as never);
           return;
         }
 
@@ -213,18 +202,12 @@ export function RentalBookSheet({
           onOpenChange(false);
           const result = await completeOrOpenCheckout(String(attemptId));
           if (result.mode === "pending") {
-            Alert.alert(
-              "Pending Payment",
-              "Booking created and unpaid (Pending). Payment is still preparing — open My Rentals shortly to pay.",
-            );
+            toast.notify("Booking created and unpaid (Pending). Payment is still preparing — open My Rentals shortly to pay.", "info");
           } else {
-            Alert.alert(
-              "Payment Submitted",
-              "Payment submitted. Waiting for Razorpay capture — booking stays Pending until then.",
-            );
+            toast.notify("Payment submitted. Waiting for Razorpay capture — booking stays Pending until then.", "success");
           }
         } else {
-          Alert.alert("Booking Confirmed", "Rental booking confirmed.");
+          toast.notify("Rental booking confirmed.", "success");
         }
         onOpenChange(false);
         router.push("/activity?type=rentals" as never);
@@ -328,7 +311,7 @@ export function RentalBookSheet({
       title="Book Rental Equipment"
       description={`Reserve ${asset.title} with verified partner`}
     >
-      <ScrollView className="max-h-[80vh] gap-4 py-2" showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets className="max-h-[80vh] gap-4 py-2" showsVerticalScrollIndicator={false}>
         {/* Existing active booking banner */}
         {existingBooking ? (
           <View className="rounded-xl border border-warning-line bg-warning-surface p-3 gap-2">
@@ -340,7 +323,7 @@ export function RentalBookSheet({
                   : "Active booking on this tool"}
               </Text>
             </View>
-            <Text className="text-[11px] text-text-secondary leading-snug">
+            <Text className="text-xs text-text-secondary leading-snug">
               Reserved: {formatReadableDate(existingBooking.start_date)} – {formatReadableDate(existingBooking.end_date)}.
               {existingBooking.status === "PENDING_PAYMENT"
                 ? " Open My Rentals to complete checkout."
@@ -405,7 +388,7 @@ export function RentalBookSheet({
               disabled={permanentlyOutOfStock}
               className="flex-1 rounded-xl border border-line bg-surface p-3 active:bg-canvas"
             >
-              <Text className="text-[10px] uppercase tracking-wider text-text-muted">
+              <Text className="text-xs uppercase tracking-wider text-text-muted">
                 Pickup Date
               </Text>
               <View className="mt-1 flex-row items-center gap-1.5">
@@ -423,7 +406,7 @@ export function RentalBookSheet({
               disabled={permanentlyOutOfStock}
               className="flex-1 rounded-xl border border-line bg-surface p-3 active:bg-canvas"
             >
-              <Text className="text-[10px] uppercase tracking-wider text-text-muted">
+              <Text className="text-xs uppercase tracking-wider text-text-muted">
                 Return Date
               </Text>
               <View className="mt-1 flex-row items-center gap-1.5">
@@ -578,7 +561,7 @@ export function RentalBookSheet({
                     : "border-line bg-canvas active:bg-surface"
                 }`}
               >
-                <Store size={16} color={mode === "PICKUP" ? "#EA580C" : "#64748B"} />
+                <Store size={16} color={mode === "PICKUP" ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted} />
                 <Text
                   className={`text-xs font-bold ${
                     mode === "PICKUP" ? "text-primary" : "text-text-secondary"
@@ -601,7 +584,7 @@ export function RentalBookSheet({
                     : "border-line bg-canvas active:bg-surface"
                 }`}
               >
-                <Truck size={16} color={mode === "DELIVERY" ? "#EA580C" : "#64748B"} />
+                <Truck size={16} color={mode === "DELIVERY" ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted} />
                 <Text
                   className={`text-xs font-bold ${
                     mode === "DELIVERY" ? "text-primary" : "text-text-secondary"
@@ -652,7 +635,7 @@ export function RentalBookSheet({
                         >
                           <View className="mt-0.5">
                             {isSelected ? (
-                              <CheckCircle2 size={16} color="#EA580C" />
+                              <CheckCircle2 size={16} color={COLOR_TOKENS.actionStrong} />
                             ) : (
                               <View className="size-4 rounded-full border border-line-strong" />
                             )}
@@ -662,7 +645,7 @@ export function RentalBookSheet({
                               {address.label || "Address"}
                               {address.is_default ? " (Default)" : ""}
                             </Text>
-                            <Text className="mt-0.5 text-[11px] text-text-secondary leading-snug">
+                            <Text className="mt-0.5 text-xs text-text-secondary leading-snug">
                               {[address.line1, address.line2, address.locality, address.city, address.postal_code]
                                 .filter(Boolean)
                                 .join(", ")}
@@ -679,6 +662,7 @@ export function RentalBookSheet({
                     Contact Phone for Delivery
                   </Text>
                   <TextInput
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
                     placeholder="10-digit mobile number"
                     placeholderTextColor={COLOR_TOKENS.placeholderText}
                     value={contactPhone}
@@ -691,7 +675,7 @@ export function RentalBookSheet({
               </View>
             ) : (
               <View className="rounded-xl border border-line bg-canvas p-3">
-                <Text className="text-[11px] text-text-secondary">
+                <Text className="text-xs text-text-secondary">
                   Collect and return at the partner location. Full address and contact info released upon booking.
                 </Text>
               </View>
@@ -702,7 +686,7 @@ export function RentalBookSheet({
             <Store size={18} color={COLOR_TOKENS.action} />
             <View className="flex-1">
               <Text className="text-xs font-bold text-navy-900">Self Pickup</Text>
-              <Text className="text-[11px] text-text-secondary">
+              <Text className="text-xs text-text-secondary">
                 Collect and return at the partner location. Doorstep delivery is not offered for this item.
               </Text>
             </View>
@@ -714,7 +698,7 @@ export function RentalBookSheet({
           <View className="flex-row items-center justify-between rounded-2xl border border-line bg-surface p-3.5">
             <View className="flex-1 mr-2 min-w-0">
               <Text className="text-xs font-bold text-navy-900">Quantity Needed</Text>
-              <Text className="text-[10px] text-text-muted">Up to {maxQty} units available</Text>
+              <Text className="text-xs text-text-muted">Up to {maxQty} units available</Text>
             </View>
             <QuantityStepper
               hideLabel
@@ -737,6 +721,7 @@ export function RentalBookSheet({
             Notes / Special Instructions (Optional)
           </Text>
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             placeholder="e.g. Need masonry drill bits, planning concrete anchor installation"
             placeholderTextColor={COLOR_TOKENS.placeholderText}
             value={notes}
@@ -785,7 +770,7 @@ export function RentalBookSheet({
             </Text>
           </View>
 
-          <Text className="mt-1 text-[10px] text-text-muted">
+          <Text className="mt-1 text-xs text-text-muted">
             The security deposit is 100% refundable upon return after condition check.
           </Text>
         </View>

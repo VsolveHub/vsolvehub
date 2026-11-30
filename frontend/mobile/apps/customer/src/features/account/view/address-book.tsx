@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/addresses/view/address-book.tsx
 // Exact match with Image 2 (Saved addresses tab)
 import { describeError } from "@vsolve/query/native";
-import { Badge, Button, ConfirmAction, Dialog, ErrorState, Field, Input, Spinner, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, ConfirmAction, Dialog, ErrorState, Field, Input, Spinner, Text } from "@vsolve/mobile-ui";
 import * as Location from "expo-location";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -113,13 +113,13 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
         <View className="mb-4 flex-row items-start justify-between gap-3">
           <View className="min-w-0 flex-1">
             <View className="flex-row items-center gap-2.5">
-              <View className="size-9 shrink-0 items-center justify-center rounded-full bg-[#FFF4EC]">
+              <View className="size-9 shrink-0 items-center justify-center rounded-full bg-signal-50">
                 <Svg
                   viewBox="0 0 24 24"
                   width={18}
                   height={18}
                   fill="none"
-                  stroke="#EA580C"
+                  stroke={COLOR_TOKENS.actionStrong}
                   strokeWidth={2.2}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -144,12 +144,12 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
               setPostal("");
               setDialogOpen(true);
             }}
-            className="h-10 shrink-0 flex-row items-center gap-1 rounded-full border border-[#EA580C] bg-white px-3.5 shadow-2xs active:bg-[#FFF8F3]"
+            className="min-h-10 shrink-0 flex-row items-center gap-1 rounded-full border border-action bg-white px-3.5 shadow-2xs active:bg-action-surface"
           >
-            <Svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="#EA580C" strokeWidth={2.4}>
+            <Svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke={COLOR_TOKENS.actionStrong} strokeWidth={2.4}>
               <Path d="M5 12h14m-7-7v14" />
             </Svg>
-            <Text className="text-sm font-bold text-[#EA580C]">Add address</Text>
+            <Text className="text-sm font-bold text-action-strong">Add address</Text>
           </Pressable>
         </View>
 
@@ -184,13 +184,13 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
                 >
                   <View className="flex-row items-start gap-3.5 p-4">
                     {/* Peach circle glyph with Orange House icon */}
-                    <View className="mt-0.5 size-11 shrink-0 items-center justify-center rounded-full bg-[#FFF4EC]">
+                    <View className="mt-0.5 size-11 shrink-0 items-center justify-center rounded-full bg-signal-50">
                       <Svg
                         viewBox="0 0 24 24"
                         width={20}
                         height={20}
                         fill="none"
-                        stroke="#EA580C"
+                        stroke={COLOR_TOKENS.actionStrong}
                         strokeWidth={2}
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -214,7 +214,7 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
                         </View>
                         {/* More menu icon */}
                         <Pressable hitSlop={8} className="size-8 items-center justify-center rounded-full">
-                          <Svg viewBox="0 0 24 24" width={18} height={18} fill="#6B6560">
+                          <Svg viewBox="0 0 24 24" width={18} height={18} fill={COLOR_TOKENS.textMuted}>
                             <Circle cx={12} cy={5} r={2} />
                             <Circle cx={12} cy={12} r={2} />
                             <Circle cx={12} cy={19} r={2} />
@@ -240,14 +240,14 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
                         setPostal(address.postal_code);
                         setDialogOpen(true);
                       }}
-                      className="h-11 flex-1 flex-row items-center justify-center gap-1.5 border-r border-[#ece7e0] active:bg-[#FAF9F7]"
+                      className="min-h-11 flex-1 flex-row items-center justify-center gap-1.5 border-r border-[#ece7e0] active:bg-warm-50"
                     >
                       <Svg
                         viewBox="0 0 24 24"
                         width={15}
                         height={15}
                         fill="none"
-                        stroke="#071328"
+                        stroke={COLOR_TOKENS.text}
                         strokeWidth={2.2}
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -260,21 +260,21 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
                     <Pressable
                       accessibilityRole="button"
                       onPress={() => setDeleteCandidate(address)}
-                      className="h-11 flex-1 flex-row items-center justify-center gap-1.5 active:bg-red-50"
+                      className="min-h-11 flex-1 flex-row items-center justify-center gap-1.5 active:bg-danger-surface"
                     >
                       <Svg
                         viewBox="0 0 24 24"
                         width={15}
                         height={15}
                         fill="none"
-                        stroke="#DC2626"
+                        stroke={COLOR_TOKENS.danger}
                         strokeWidth={2.2}
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
                         <Path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
                       </Svg>
-                      <Text className="text-sm font-bold text-red-600">Delete</Text>
+                      <Text className="text-sm font-bold text-danger-text">Delete</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -308,7 +308,7 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
               className="mt-1 flex-row items-center gap-3 rounded-2xl border border-[#fde8d4] bg-[#FFF6EE] p-4 active:bg-[#FFEFDF]"
             >
               <View className="size-10 shrink-0 items-center justify-center rounded-full bg-white shadow-xs">
-                <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="#EA580C" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
+                <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={COLOR_TOKENS.actionStrong} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
                   <Path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
                   <Circle cx={12} cy={10} r={3} />
                 </Svg>
@@ -323,10 +323,10 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
               <Svg viewBox="0 0 88 72" width={68} height={56}>
                 <Rect x={18} y={28} width={48} height={32} rx={4} fill="#FFE8D4" />
                 <Path d="M14 32 42 12l28 20" fill="#FDBA8C" />
-                <Rect x={36} y={42} width={12} height={18} rx={1.5} fill="#EA580C" />
-                <Circle cx={64} cy={18} r={12} fill="#EA580C" />
+                <Rect x={36} y={42} width={12} height={18} rx={1.5} fill={COLOR_TOKENS.actionStrong} />
+                <Circle cx={64} cy={18} r={12} fill={COLOR_TOKENS.actionStrong} />
                 <Path d="M64 11.5c-3.2 0-5.8 2.5-5.8 5.6 0 4.2 5.8 10.4 5.8 10.4s5.8-6.2 5.8-10.4c0-3.1-2.6-5.6-5.8-5.6Z" fill="white" />
-                <Circle cx={64} cy={17.1} r={2.1} fill="#EA580C" />
+                <Circle cx={64} cy={17.1} r={2.1} fill={COLOR_TOKENS.actionStrong} />
               </Svg>
             </Pressable>
           </View>

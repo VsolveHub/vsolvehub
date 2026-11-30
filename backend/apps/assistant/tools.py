@@ -11,6 +11,9 @@
 | `confirm_booking` | `carts.services.create_checkout` |
 | `booking_status` | the live `BookingGroup`, through `progress.describe` |
 
+The guided chat (no model) runs the same tools plus two read-only ones of its own,
+`browse_catalog` and `slot_calendar` (`GUIDED_TOOLS_BY_NAME`), which are never offered to a model.
+
 Nothing here takes money. Payment starts from the booking page's own Pay button, and a booking is
 confirmed only by the provider-verified capture path (see `progress`).
 
@@ -24,7 +27,7 @@ confirmed only by the provider-verified capture path (see `progress`).
 
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import cast
@@ -38,12 +41,14 @@ from rest_framework.exceptions import APIException
 from apps.carts.exceptions import DuplicateCartItemApiError
 from apps.carts.models import BookingGroup, Cart, CartItem, FulfilmentUnit, Quote
 from apps.carts.planning import (
+    SchedulingGroup,
     create_fulfilment_plan_set,
     create_plan_quote,
     resolve_cart_service_area,
     scheduling_groups,
 )
 from apps.carts.services import (
+    BookingWindow,
     add_cart_item,
     create_booking_windows,
     create_checkout,
@@ -56,7 +61,7 @@ from apps.identity.models import User
 from apps.locations.models import Address
 from apps.pricing.selectors import current_task_rate, variants_with_current_rate
 
-from .formatting import format_day, format_inr, format_window, local
+from .formatting import format_clock_range, format_day, format_inr, format_window, local
 from .llm import JsonObject, ToolCall, ToolResult, ToolSpec
 from .models import AssistantBooking, AssistantSession
 from .progress import describe, phase_of
@@ -65,6 +70,8 @@ from .refs import UnknownReferenceError, recall, remember
 logger = logging.getLogger(__name__)
 
 MAX_SEARCH_RESULTS = 6
+#: A category or subcategory longer than this is offered as its subcategories first.
+MAX_BROWSE_SERVICES = 8
 MAX_SLOTS_PER_VISIT = 6
 MAX_SUGGESTED_DAYS = 5
 MAX_QUANTITY = 20
@@ -188,6 +195,31 @@ def _bookable_variants() -> QuerySet[ServiceVariant]:
     )
 
 
+def _lowest_prices(service_ids: list[UUID]) -> dict[UUID, int]:
+    """The cheapest bookable option per service, in paise. A service missing here is not
+    bookable in chat."""
+
+    prices: dict[UUID, int] = {}
+    for service_id, amount in (
+        _bookable_variants()
+        .filter(service_id__in=service_ids)
+        .values_list("service_id", "current_rate_amount_paise")  # type: ignore[misc]
+    ):
+        prices[service_id] = min(amount, prices.get(service_id, amount))
+    return prices
+
+
+def _service_entry(ctx: ToolContext, service: Service, prices: dict[UUID, int]) -> JsonObject:
+    bookable = service.id in prices
+    return {
+        "service_ref": remember(ctx.state, "service", {"id": str(service.id)}),
+        "name": service.name,
+        "category": service.subcategory.category.name,
+        "price_from": format_inr(prices[service.id]) if bookable else None,
+        "bookable_in_chat": bookable,
+    }
+
+
 def _cart(ctx: ToolContext) -> Cart:
     return merge_session_cart(user=ctx.customer(), session_key=ctx.cart_session_key)
 
@@ -242,13 +274,7 @@ def _search_services(ctx: ToolContext, args: JsonObject) -> JsonObject:
         raise ToolError("missing_argument", "Search with one or two English keywords.")
     stems = [{token, token.rstrip("s")} for token in tokens]
     services = list(public_service_index())
-    prices: dict[UUID, int] = {}
-    for service_id, amount in (
-        _bookable_variants()
-        .filter(service_id__in=[service.id for service in services])
-        .values_list("service_id", "current_rate_amount_paise")  # type: ignore[misc]
-    ):
-        prices[service_id] = min(amount, prices.get(service_id, amount))
+    prices = _lowest_prices([service.id for service in services])
     scored: list[tuple[int, int, Service]] = []
     for position, service in enumerate(services):
         name = service.name.lower()
@@ -270,18 +296,10 @@ def _search_services(ctx: ToolContext, args: JsonObject) -> JsonObject:
         if score:
             scored.append((-score, position, service))
     scored.sort(key=lambda row: (row[0], row[1]))
-    results = []
-    for _negative_score, _position, service in scored[:MAX_SEARCH_RESULTS]:
-        bookable = service.id in prices
-        results.append(
-            {
-                "service_ref": remember(ctx.state, "service", {"id": str(service.id)}),
-                "name": service.name,
-                "category": service.subcategory.category.name,
-                "price_from": format_inr(prices[service.id]) if bookable else None,
-                "bookable_in_chat": bookable,
-            }
-        )
+    results = [
+        _service_entry(ctx, service, prices)
+        for _negative_score, _position, service in scored[:MAX_SEARCH_RESULTS]
+    ]
     if not results:
         return {
             "results": [],
@@ -494,50 +512,85 @@ def _requested_date(args: JsonObject) -> date | None:
         raise ToolError("invalid_argument", "`date` must look like 2026-11-07.") from exc
 
 
-def _find_slots(ctx: ToolContext, args: JsonObject) -> JsonObject:
+@dataclass(frozen=True, slots=True)
+class VisitWindows:
+    """One separately-scheduled visit and the arrival windows it can still be booked in."""
+
+    group: SchedulingGroup
+    timezone: str
+    available: list[BookingWindow]
+
+
+def _visit_windows(ctx: ToolContext, address: Address) -> tuple[Cart, list[VisitWindows]]:
+    """The booking grid per visit, as the website's slot picker reads it. Changes nothing."""
+
     user = ctx.customer()
-    address = _address(ctx, args)
-    wanted_day = _requested_date(args)
-    part = _text(args, "part_of_day", required=False, max_length=12).lower()
-    hours = PART_OF_DAY_HOURS.get(part)
     cart = _cart(ctx)
     if not _active_items(cart):
         raise ToolError("empty_booking", "Add a service before looking for times.")
     area = resolve_cart_service_area(cart=cart, address=address)
-    visits: list[JsonObject] = []
-    first_visit_labels: list[str] = []
+    visits: list[VisitWindows] = []
     for group in scheduling_groups(cart=cart, area=area):
         grid = create_booking_windows(
             customer=user, cart=cart, address=address, group_key=group.key
         )
         available = [w for day in grid.days for w in day.windows if w.is_available]
+        visits.append(VisitWindows(group=group, timezone=grid.timezone, available=available))
+    return cart, visits
+
+
+def remember_slot(
+    ctx: ToolContext, *, group_key: str, starts_at: str, address_id: str, cart_version: int
+) -> str:
+    """The slot reference `prepare_booking` accepts. Its payload shape is defined here only."""
+
+    return remember(
+        ctx.state,
+        "slot",
+        {
+            "group_key": group_key,
+            "starts_at": starts_at,
+            "address_id": address_id,
+            "cart_version": cart_version,
+        },
+    )
+
+
+def _find_slots(ctx: ToolContext, args: JsonObject) -> JsonObject:
+    ctx.customer()
+    address = _address(ctx, args)
+    wanted_day = _requested_date(args)
+    part = _text(args, "part_of_day", required=False, max_length=12).lower()
+    hours = PART_OF_DAY_HOURS.get(part)
+    cart, visit_windows = _visit_windows(ctx, address)
+    visits: list[JsonObject] = []
+    first_visit_labels: list[str] = []
+    for visit in visit_windows:
+        group, available = visit.group, visit.available
         matching = [
             w
             for w in available
-            if (wanted_day is None or local(w.starts_at, grid.timezone).date() == wanted_day)
-            and (hours is None or hours[0] <= local(w.starts_at, grid.timezone).hour < hours[1])
+            if (wanted_day is None or local(w.starts_at, visit.timezone).date() == wanted_day)
+            and (hours is None or hours[0] <= local(w.starts_at, visit.timezone).hour < hours[1])
         ]
         slots = []
         for window in matching[:MAX_SLOTS_PER_VISIT]:
-            label = format_window(window.starts_at, window.ends_at, grid.timezone)
+            label = format_window(window.starts_at, window.ends_at, visit.timezone)
             slots.append(
                 {
-                    "slot_ref": remember(
-                        ctx.state,
-                        "slot",
-                        {
-                            "group_key": group.key,
-                            "starts_at": window.starts_at.isoformat(),
-                            "address_id": str(address.id),
-                            "cart_version": cart.version,
-                        },
+                    "slot_ref": remember_slot(
+                        ctx,
+                        group_key=group.key,
+                        starts_at=window.starts_at.isoformat(),
+                        address_id=str(address.id),
+                        cart_version=cart.version,
                     ),
                     "label": label,
                 }
             )
         other_days: list[str] = []
         for window in available:
-            day = format_day(window.starts_at, grid.timezone)
+            day = format_day(window.starts_at, visit.timezone)
             if day not in other_days:
                 other_days.append(day)
             if len(other_days) == MAX_SUGGESTED_DAYS:
@@ -701,6 +754,90 @@ def _booking_status(ctx: ToolContext, _args: JsonObject) -> JsonObject:
     return progress.as_tool_content()
 
 
+# --- guided-chat reads -----------------------------------------------------------------------
+#
+# The guided chat (`apps.assistant.guided`) offers buttons where the model would ask a question,
+# so it needs two reads the model does not: the catalogue as a menu, and the slot grid by day.
+# Both are read-only and are never sent to a model (`GUIDED_TOOLS_BY_NAME`).
+
+
+def _browse_catalog(ctx: ToolContext, args: JsonObject) -> JsonObject:
+    """Categories; or one category's subcategories when it is too long for one menu; or the
+    services under a category or subcategory, in catalogue order."""
+
+    category = _text(args, "category", required=False, max_length=120)
+    subcategory = _text(args, "subcategory", required=False, max_length=64)
+    services = list(public_service_index())
+    if not category and not subcategory:
+        categories: dict[str, str] = {}
+        for service in services:
+            categories.setdefault(
+                service.subcategory.category.slug, service.subcategory.category.name
+            )
+        return {"categories": [{"slug": slug, "name": name} for slug, name in categories.items()]}
+    chosen = [
+        service
+        for service in services
+        if (subcategory and str(service.subcategory_id) == subcategory)
+        or (not subcategory and service.subcategory.category.slug == category)
+    ]
+    if not chosen:
+        raise ToolError("not_available", "Nothing is offered here right now.")
+    title = chosen[0].subcategory.name if subcategory else chosen[0].subcategory.category.name
+    subcategories: dict[str, str] = {}
+    for service in chosen:
+        subcategories.setdefault(str(service.subcategory_id), service.subcategory.name)
+    if len(chosen) > MAX_BROWSE_SERVICES and len(subcategories) > 1:
+        return {
+            "title": title,
+            "subcategories": [{"id": key, "name": name} for key, name in subcategories.items()],
+        }
+    prices = _lowest_prices([service.id for service in chosen])
+    return {
+        "title": title,
+        "services": [_service_entry(ctx, service, prices) for service in chosen],
+    }
+
+
+def _slot_calendar(ctx: ToolContext, args: JsonObject) -> JsonObject:
+    """Every bookable arrival window per visit, grouped by day.
+
+    Start times, not references: a reference is issued (`remember_slot`) only for the window the
+    Customer picks, so a fortnight of windows never crowds out the conversation's other references.
+    """
+
+    address = _address(ctx, args)
+    cart, visit_windows = _visit_windows(ctx, address)
+    visits: list[JsonObject] = []
+    for visit in visit_windows:
+        days: dict[str, list[JsonObject]] = {}
+        labels: dict[str, str] = {}
+        for window in visit.available:
+            starts = local(window.starts_at, visit.timezone)
+            key = starts.date().isoformat()
+            labels.setdefault(key, format_day(window.starts_at, visit.timezone))
+            days.setdefault(key, []).append(
+                {
+                    "starts_at": window.starts_at.isoformat(),
+                    "hour": starts.hour,
+                    "time": format_clock_range(window.starts_at, window.ends_at, visit.timezone),
+                    "when": format_window(window.starts_at, window.ends_at, visit.timezone),
+                }
+            )
+        visits.append(
+            {
+                "group_key": visit.group.key,
+                "visit": visit.group.label,
+                "duration_minutes": visit.group.estimated_duration_minutes,
+                "days": [
+                    {"date": key, "label": labels[key], "slots": slots}
+                    for key, slots in days.items()
+                ],
+            }
+        )
+    return {"address_id": str(address.id), "cart_version": cart.version, "visits": visits}
+
+
 # --- registry --------------------------------------------------------------------------------
 
 _REF = {"type": "string", "description": "A reference returned by an earlier tool, such as V3."}
@@ -838,6 +975,19 @@ TOOLS: tuple[Tool, ...] = (
 TOOLS_BY_NAME = {tool.spec.name: tool for tool in TOOLS}
 TOOL_SPECS = tuple(tool.spec for tool in TOOLS)
 
+_NO_ARGUMENTS: JsonObject = {"type": "object", "properties": {}}
+#: What the guided chat may run: every tool above, plus its two reads. Never offered to a model,
+#: so a model that names `slot_calendar` gets `unknown_tool` like any other invented name.
+GUIDED_TOOLS_BY_NAME: dict[str, Tool] = {
+    **TOOLS_BY_NAME,
+    "browse_catalog": Tool(
+        ToolSpec("browse_catalog", "The catalogue as a menu.", _NO_ARGUMENTS), _browse_catalog
+    ),
+    "slot_calendar": Tool(
+        ToolSpec("slot_calendar", "Bookable windows by day.", _NO_ARGUMENTS), _slot_calendar
+    ),
+}
+
 
 def _api_error_content(exc: APIException) -> JsonObject:
     code = str(getattr(exc, "error_code", "") or exc.default_code)
@@ -845,10 +995,12 @@ def _api_error_content(exc: APIException) -> JsonObject:
     return {"ok": False, "error": code, "message": message[:MAX_ERROR_MESSAGE]}
 
 
-def execute_tool(call: ToolCall, ctx: ToolContext) -> ToolResult:
+def execute_tool(
+    call: ToolCall, ctx: ToolContext, *, registry: Mapping[str, Tool] = TOOLS_BY_NAME
+) -> ToolResult:
     """Run one tool call. Every failure becomes a result the model can explain, never a 500."""
 
-    tool = TOOLS_BY_NAME.get(call.name)
+    tool = registry.get(call.name)
     content: JsonObject
     if tool is None:
         content = {"ok": False, "error": "unknown_tool", "message": f"No tool named {call.name}."}

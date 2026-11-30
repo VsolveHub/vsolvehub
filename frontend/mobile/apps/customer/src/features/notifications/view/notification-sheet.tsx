@@ -1,9 +1,9 @@
 // Ported from frontend/apps/customer/features/notifications/view/notification-panel.tsx
 import { useAuthStore } from "@vsolve/mobile-core";
-import { BlurBackdrop, Button, cn, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, BlurBackdrop, Button, cn, Text } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { Bell, CheckCheck, X } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -37,12 +37,14 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
   const [dismissedAll, setDismissedAll] = useState(false);
 
   // Reset local dismissals when sheet is closed
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (!open) {
       setDismissedIds(new Set());
       setDismissedAll(false);
     }
-  }, [open]);
+  }
 
   const rawRows = (feed.data?.pages ?? []).flatMap((page) => page.results);
   const rows = dismissedAll ? [] : rawRows.filter((item) => !dismissedIds.has(item.id));
@@ -75,8 +77,8 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
     if (!isAuthenticated) {
       return (
         <View className="flex-1 py-12 items-center justify-center px-6">
-          <View className="h-14 w-14 items-center justify-center rounded-2xl bg-[#FFF7ED] mb-3.5">
-            <Bell size={26} color="#EA580C" />
+          <View className="h-14 w-14 items-center justify-center rounded-2xl bg-action-surface mb-3.5">
+            <Bell size={26} color={COLOR_TOKENS.actionStrong} />
           </View>
           <Text className="text-base font-bold text-navy-900">Sign in for notifications</Text>
           <Text className="mt-1.5 text-center text-xs text-text-muted leading-relaxed max-w-[260px]">
@@ -88,7 +90,7 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
               onOpenChange(false);
               onRequireLogin?.();
             }}
-            className="mt-5 rounded-2xl bg-[#FF5500] px-6 py-3 active:bg-[#E04B00] cursor-pointer"
+            className="mt-5 rounded-2xl bg-action px-6 py-3 active:bg-action-strong cursor-pointer"
           >
             <Text className="text-sm font-bold text-white">Log in</Text>
           </Pressable>
@@ -102,15 +104,15 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
           {[1, 2, 3].map((k) => (
             <View
               key={k}
-              className="rounded-2xl border border-[#E5E7EB] bg-[#FAF8F5] p-3.5"
+              className="rounded-2xl border border-line bg-warm-50 p-3.5"
             >
               <View className="flex-row items-center justify-between">
-                <View className="h-4 w-36 rounded bg-gray-200 animate-pulse" />
-                <View className="h-3.5 w-3.5 rounded bg-gray-200 animate-pulse" />
+                <View className="h-4 w-36 rounded bg-warm-200 animate-pulse" />
+                <View className="h-3.5 w-3.5 rounded bg-warm-200 animate-pulse" />
               </View>
-              <View className="mt-2.5 h-3.5 w-full rounded bg-gray-100 animate-pulse" />
-              <View className="mt-1.5 h-3.5 w-4/5 rounded bg-gray-100 animate-pulse" />
-              <View className="mt-2 h-3 w-16 rounded bg-gray-100 animate-pulse" />
+              <View className="mt-2.5 h-3.5 w-full rounded bg-surface-sunken animate-pulse" />
+              <View className="mt-1.5 h-3.5 w-4/5 rounded bg-surface-sunken animate-pulse" />
+              <View className="mt-2 h-3 w-16 rounded bg-surface-sunken animate-pulse" />
             </View>
           ))}
         </View>
@@ -139,8 +141,8 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
     if (rows.length === 0) {
       return (
         <View className="flex-1 py-16 items-center justify-center px-6">
-          <View className="h-14 w-14 items-center justify-center rounded-2xl bg-[#FFF7ED] mb-3.5">
-            <Bell size={26} color="#EA580C" />
+          <View className="h-14 w-14 items-center justify-center rounded-2xl bg-action-surface mb-3.5">
+            <Bell size={26} color={COLOR_TOKENS.actionStrong} />
           </View>
           <Text className="text-base font-bold text-navy-900">Nothing new</Text>
           <Text className="mt-1.5 text-center text-xs text-text-muted leading-relaxed max-w-[260px]">
@@ -160,8 +162,8 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
               className={cn(
                 "rounded-2xl border p-3.5 mb-2.5 transition",
                 unread
-                  ? "border-[#E5E1DC] bg-[#FAF8F5]"
-                  : "border-[#E5E7EB] bg-white",
+                  ? "border-[#E5E1DC] bg-warm-50"
+                  : "border-line bg-white",
               )}
             >
               <View className="flex-row items-start justify-between gap-2">
@@ -172,20 +174,20 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
                   {/* Card Header Row with Orange Bullet */}
                   <View className="flex-row items-center gap-2">
                     {unread ? (
-                      <View className="h-2 w-2 rounded-full bg-[#EA580C] shrink-0" />
+                      <View className="h-2 w-2 rounded-full bg-action shrink-0" />
                     ) : null}
-                    <Text className="flex-1 text-sm font-bold text-navy-950">
+                    <Text className="flex-1 text-sm font-bold text-navy-900">
                       {notice.title}
                     </Text>
                   </View>
 
                   {/* Card Body */}
-                  <Text className="mt-1 text-xs text-[#475569] leading-relaxed">
+                  <Text className="mt-1 text-xs text-text-secondary leading-relaxed">
                     {notice.body}
                   </Text>
 
                   {/* Card Timestamp */}
-                  <Text className="mt-1.5 text-[11px] text-[#94A3B8]">
+                  <Text className="mt-1.5 text-xs text-text-muted">
                     {relativeWhen(notice.created_at)}
                   </Text>
                 </Pressable>
@@ -196,9 +198,9 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
                   accessibilityLabel={`Dismiss notification: ${notice.title}`}
                   onPress={() => handleDismiss(notice.id)}
                   hitSlop={8}
-                  className="p-1 -mr-1 -mt-0.5 rounded-full hover:bg-slate-200 cursor-pointer active:scale-95"
+                  className="p-1 -mr-1 -mt-0.5 rounded-full hover:bg-warm-200 cursor-pointer active:scale-95"
                 >
-                  <X size={14} color="#94A3B8" />
+                  <X size={14} color={COLOR_TOKENS.textMuted} />
                 </Pressable>
               </View>
             </View>
@@ -241,14 +243,14 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
         className="py-1 px-2 flex-row items-center gap-1.5 cursor-pointer hover:opacity-80 active:opacity-60"
       >
         {markRead.isPending ? (
-          <ActivityIndicator size="small" color="#EA580C" />
+          <ActivityIndicator size="small" color={COLOR_TOKENS.actionStrong} />
         ) : (
-          <CheckCheck size={15} color={canMarkAll ? "#EA580C" : "#9CA3AF"} />
+          <CheckCheck size={15} color={canMarkAll ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted} />
         )}
         <Text
           className={cn(
             "text-xs font-semibold",
-            canMarkAll ? "text-[#EA580C]" : "text-[#9CA3AF]"
+            canMarkAll ? "text-action-strong" : "text-warm-400"
           )}
         >
           Mark all read
@@ -301,7 +303,7 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
             {/* Header matching Web Customer Portal 100% */}
             <View className="px-4 pt-3.5 pb-2.5 bg-white border-b border-[#F1F3F5]">
               <View className="flex-row items-center justify-between">
-                <Text className="text-base font-bold text-navy-950">
+                <Text className="text-base font-bold text-navy-900">
                   Notifications
                 </Text>
                 <Pressable
@@ -309,12 +311,12 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
                   accessibilityLabel="Close notifications"
                   onPress={() => onOpenChange(false)}
                   hitSlop={8}
-                  className="p-1 rounded-md hover:bg-slate-100 cursor-pointer active:bg-slate-200"
+                  className="p-1 rounded-md hover:bg-surface-sunken cursor-pointer active:bg-warm-200"
                 >
-                  <X size={16} color="#475569" strokeWidth={2} />
+                  <X size={16} color={COLOR_TOKENS.textSecondary} strokeWidth={2} />
                 </Pressable>
               </View>
-              <Text className="mt-0.5 text-xs text-[#6B7280]" numberOfLines={1}>
+              <Text className="mt-0.5 text-xs text-[#6B7280]">
                 Updates about your requests, bookings and projects.
               </Text>
             </View>
@@ -360,15 +362,15 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
           }}
         >
           {/* Mobile Header with Badge */}
-          <View className="px-5 pt-4 pb-3 bg-white border-b border-[#E5E7EB]">
+          <View className="px-5 pt-4 pb-3 bg-white border-b border-line">
             <View className="flex-row items-center justify-between">
               <View className="flex-row items-center gap-2">
-                <Text className="text-[19px] font-bold text-navy-900 tracking-tight">
+                <Text className="text-xl font-bold text-navy-900 tracking-tight">
                   Notifications
                 </Text>
                 {unreadTotal > 0 ? (
-                  <View className="rounded-full bg-[#FF5500] px-2 py-0.5">
-                    <Text className="text-[11px] font-bold text-white">
+                  <View className="rounded-full bg-action px-2 py-0.5">
+                    <Text className="text-xs font-bold text-white">
                       {unreadTotal > 99 ? "99+" : unreadTotal} new
                     </Text>
                   </View>
@@ -379,12 +381,12 @@ export function NotificationSheet({ open, onOpenChange, onRequireLogin }: Notifi
                 accessibilityLabel="Close notifications"
                 onPress={() => onOpenChange(false)}
                 hitSlop={12}
-                className="h-8 w-8 items-center justify-center rounded-full bg-[#F3F4F6] active:bg-[#E5E7EB]"
+                className="h-8 w-8 items-center justify-center rounded-full bg-surface-sunken active:bg-warm-200"
               >
-                <X size={16} color="#475569" strokeWidth={2.2} />
+                <X size={16} color={COLOR_TOKENS.textSecondary} strokeWidth={2.2} />
               </Pressable>
             </View>
-            <Text className="mt-0.5 text-xs text-[#6B7280]" numberOfLines={1}>
+            <Text className="mt-0.5 text-xs text-[#6B7280]">
               Updates about your requests, bookings and projects.
             </Text>
           </View>

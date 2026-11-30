@@ -1,5 +1,5 @@
 import { View } from "react-native";
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { AlertTriangle } from "lucide-react-native";
 
 import { MATCH_LOOK, type JobMatch } from "../seeker-queries";
@@ -20,19 +20,19 @@ export function MatchCard({ match }: { match: JobMatch }) {
 
       <View className="gap-1.5">
         {(match.matched ?? []).map((m) => (
-          <Text key={m} className="text-xs font-semibold text-emerald-700">
+          <Text key={m} className="text-xs font-semibold text-success-text">
             ✓ {m}
           </Text>
         ))}
         {(match.missing ?? []).map((m) => (
           <View key={m} className="flex-row items-center gap-1">
-            <AlertTriangle size={11} color="#6B6560" />
+            <AlertTriangle size={11} color={COLOR_TOKENS.textMuted} />
             <Text className="text-xs text-text-secondary">{m}</Text>
           </View>
         ))}
       </View>
 
-      <Text className="text-[11px] text-text-muted mt-1">
+      <Text className="text-xs text-text-muted mt-1">
         Based on your profile and this job details. Please read the full job before applying.
       </Text>
     </View>

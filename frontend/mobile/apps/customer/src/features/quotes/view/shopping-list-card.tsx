@@ -1,9 +1,11 @@
 // Ported from frontend/apps/customer/features/quotes/view/shopping-list-card.tsx
-import { apiBaseUrl } from "@vsolve/mobile-core";
+import { request } from "@vsolve/api-client";
+import { getApiClient } from "@vsolve/mobile-core";
 import { Button, Dialog, Text, cn } from "@vsolve/mobile-ui";
-import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import { Share, View } from "react-native";
+
+import { sharePdf } from "@/lib/pdf-document";
 
 import type { QuoteMaterialListRowView } from "../adapters";
 import { MaterialListRows, materialListText } from "./material-list-rows";
@@ -26,11 +28,29 @@ export function ShoppingListCard({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [pdf, setPdf] = useState<"idle" | "loading" | "failed">("idle");
   const count = rows.length;
   if (count === 0) return null;
 
-  const pdfUrl = `${apiBaseUrl()}/api/v1/requirements/${requirementId}/quotes/${proposalId}/shopping-list/download/`;
+  const pdfName = `what-to-buy-${(vendorName ?? "estimate").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.pdf`;
   const shareText = materialListText({ serviceName, rows, brandTierLabel });
+
+  // Fetched on the tap, as the website does: the tap is the moment the Customer asked for it.
+  async function downloadPdf() {
+    setPdf("loading");
+    try {
+      const bytes = await request(() =>
+        getApiClient().GET("/api/v1/requirements/{requirement_id}/quotes/{proposal_id}/shopping-list/download/", {
+          params: { path: { requirement_id: requirementId, proposal_id: proposalId } },
+          parseAs: "arrayBuffer",
+        }),
+      );
+      await sharePdf(bytes, pdfName, "What to buy");
+      setPdf("idle");
+    } catch {
+      setPdf("failed");
+    }
+  }
 
   return (
     <>
@@ -40,7 +60,7 @@ export function ShoppingListCard({
             <Text className="text-lg text-signal-700">▣</Text>
           </View>
           <View className="min-w-0 flex-1">
-            <Text className="text-[0.6875rem] font-extrabold uppercase tracking-[0.14em] text-text-muted">
+            <Text className="text-xs font-extrabold uppercase tracking-[0.14em] text-text-muted">
               Materials you buy
             </Text>
             <Text className="mt-0.5 text-base font-extrabold leading-tight text-text">What you need to buy</Text>
@@ -75,9 +95,9 @@ export function ShoppingListCard({
             </Button>
             <Button
               variant="primary"
-              onPress={() => {
-                void WebBrowser.openBrowserAsync(pdfUrl);
-              }}
+              onPress={() => void downloadPdf()}
+              loading={pdf === "loading"}
+              loadingLabel="Preparing your list…"
             >
               Download
             </Button>
@@ -85,9 +105,11 @@ export function ShoppingListCard({
         }
       >
         <MaterialListRows rows={rows} />
-        <Text className="mt-3 text-xs leading-5 text-text-muted">
-          The branded PDF opens in the browser. This list is the same quantities and specs.
-        </Text>
+        {pdf === "failed" ? (
+          <Text accessibilityRole="alert" className="mt-3 text-sm font-semibold text-text">
+            We could not load the PDF.
+          </Text>
+        ) : null}
       </Dialog>
     </>
   );

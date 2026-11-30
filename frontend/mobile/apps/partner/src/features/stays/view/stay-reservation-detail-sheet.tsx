@@ -1,5 +1,4 @@
-import {
-  Badge,
+import { Badge,
   Button,
   Dialog,
   Field,
@@ -7,7 +6,7 @@ import {
   Textarea,
   Timeline,
   TimelineEvent,
-} from "@vsolve/mobile-ui";
+  useT } from "@vsolve/mobile-ui";
 import { Linking, ScrollView, View } from "react-native";
 import { Phone, User } from "lucide-react-native";
 import { useState } from "react";
@@ -51,6 +50,7 @@ export function StayReservationDetailSheet({
   isPending: boolean;
   actionError?: string | null;
 }) {
+  const t = useT();
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelError, setCancelError] = useState<string | null>(null);
@@ -124,8 +124,7 @@ export function StayReservationDetailSheet({
             {reservation.status === "CONFIRMED" && !stayHasStarted ? (
               <View className="rounded-lg bg-blue-50 p-2.5">
                 <Text className="text-xs text-blue-800">
-                  You can check the guest in from {reservation.check_in}.
-                </Text>
+                  {t("screens.youCanCheckTheGuestIn", { checkin: reservation.check_in })}</Text>
               </View>
             ) : null}
 
@@ -133,19 +132,19 @@ export function StayReservationDetailSheet({
             {cancelling ? (
               <View className="flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50/50 p-3">
                 <Text className="text-xs font-bold uppercase tracking-wider text-rose-800">
-                  Cancel this booking
+                  {t("stays.reservation.cancelTitle")}
                 </Text>
                 <Text className="text-xs text-text-secondary">
-                  The guest is refunded in full and the room opens up again. Tell them why — they will see this message.
+                  {t("stays.reservation.cancelBody")}
                 </Text>
-                <Field label="Reason" required error={cancelError ?? undefined}>
+                <Field label={t("rentals.dispute.reason")} required error={cancelError ?? undefined}>
                   <Textarea
                     value={cancelReason}
                     onChangeText={(val) => {
                       setCancelReason(val);
                       if (cancelError) setCancelError(null);
                     }}
-                    placeholder="e.g. Water damage in the room — we cannot host you on these dates."
+                    placeholder={t("screens.eGWaterDamageInThe")}
                     rows={3}
                   />
                 </Field>
@@ -167,7 +166,7 @@ export function StayReservationDetailSheet({
                     disabled={isPending}
                     onPress={() => setCancelling(false)}
                   >
-                    <Text className="text-xs font-semibold text-text">Keep Booking</Text>
+                    <Text className="text-xs font-semibold text-text">{t("screens.keepBooking")}</Text>
                   </Button>
                 </View>
               </View>
@@ -177,7 +176,7 @@ export function StayReservationDetailSheet({
             <View className="flex-col gap-2 rounded-xl border border-line bg-surface-muted p-3">
               <View className="flex-row items-center justify-between">
                 <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                  Guest
+                  {t("stays.sheet.guest")}
                 </Text>
                 <Badge tone={badgeTone}>{badgeLabel}</Badge>
               </View>
@@ -206,15 +205,15 @@ export function StayReservationDetailSheet({
                       className="h-7 flex-row items-center gap-1.5 px-2.5"
                     >
                       <Phone size={12} color={THEME_COLORS.navy900} />
-                      <Text className="text-xs font-semibold text-navy-900">Call</Text>
+                      <Text className="text-xs font-semibold text-navy-900">{t("rentals.home.call")}</Text>
                     </Button>
                   ) : null}
                 </View>
               ) : (
                 <View className="rounded-lg border border-dashed border-line p-2.5">
-                  <Text className="text-xs font-medium text-text-muted">Not provided</Text>
-                  <Text className="text-[11px] text-text-secondary mt-0.5">
-                    This booking has no guest contact details.
+                  <Text className="text-xs font-medium text-text-muted">{t("rentals.sheet.notProvided")}</Text>
+                  <Text className="text-xs text-text-secondary mt-0.5">
+                    {t("stays.reservation.noContact")}
                   </Text>
                 </View>
               )}
@@ -223,29 +222,29 @@ export function StayReservationDetailSheet({
             {/* Stay Details Section */}
             <View className="flex-col gap-2 rounded-xl border border-line bg-surface p-3">
               <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                Stay Details
+                {t("screens.stayDetails")}
               </Text>
               <View className="flex-col gap-1.5 pt-1">
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-xs text-text-muted">Check in</Text>
+                  <Text className="text-xs text-text-muted">{t("stays.reservation.checkIn")}</Text>
                   <Text className="text-xs font-semibold text-text">{reservation.check_in}</Text>
                 </View>
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-xs text-text-muted">Check out</Text>
+                  <Text className="text-xs text-text-muted">{t("stays.reservation.checkOut")}</Text>
                   <Text className="text-xs font-semibold text-text">{reservation.check_out}</Text>
                 </View>
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-xs text-text-muted">Nights</Text>
+                  <Text className="text-xs text-text-muted">{t("stays.reservation.nights")}</Text>
                   <Text className="text-xs font-semibold text-text">{nights}</Text>
                 </View>
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-xs text-text-muted">Guests</Text>
+                  <Text className="text-xs text-text-muted">{t("stays.sheet.guests")}</Text>
                   <Text className="text-xs font-semibold text-text">
                     {reservation.guest_count ?? 1} guest{(reservation.guest_count ?? 1) === 1 ? "" : "s"}
                   </Text>
                 </View>
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-xs text-text-muted">Room</Text>
+                  <Text className="text-xs text-text-muted">{t("stays.bookings.fallbackRoom")}</Text>
                   <Text className="text-xs font-semibold text-text">
                     {reservation.unit_name ?? "—"}
                   </Text>
@@ -256,33 +255,33 @@ export function StayReservationDetailSheet({
             {/* Amounts Section */}
             <View className="flex-col gap-2 rounded-xl border border-line bg-surface p-3">
               <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                Amounts
+                {t("rentals.sheet.amounts")}
               </Text>
               <View className="flex-row items-baseline justify-between pt-1">
-                <Text className="text-xs text-text-muted">Booking total</Text>
+                <Text className="text-xs text-text-muted">{t("stays.reservation.total")}</Text>
                 <Text className="text-base font-bold text-navy-900">
                   {typeof total === "number" ? formatPaise(total) : "—"}
                 </Text>
               </View>
               {nights > 0 ? (
-                <Text className="text-[11px] text-text-muted">
-                  Across {nights} night{nights === 1 ? "" : "s"}
+                <Text className="text-xs text-text-muted">
+                  {t("screens.across")}{" "}{nights} night{nights === 1 ? "" : "s"}
                 </Text>
               ) : null}
               {perNight !== null ? (
                 <View className="flex-row items-center justify-between border-t border-line/50 pt-2">
-                  <Text className="text-xs text-text-muted">Per night (average)</Text>
+                  <Text className="text-xs text-text-muted">{t("stays.reservation.perNight")}</Text>
                   <Text className="text-xs font-semibold text-text">{formatPaise(perNight)}</Text>
                 </View>
               ) : null}
 
               {/* Invoice Notice */}
               <View className="mt-1 rounded-lg border border-dashed border-line bg-surface-muted p-2.5">
-                <Text className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                  Invoice
+                <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                  {t("workspaces.invoice.title")}
                 </Text>
-                <Text className="mt-0.5 text-[11px] text-text-secondary">
-                  The tax invoice for this booking is not shared with Partner accounts yet. The amounts above are what the customer was charged.
+                <Text className="mt-0.5 text-xs text-text-secondary">
+                  {t("workspaces.invoice.notShared")}
                 </Text>
               </View>
             </View>
@@ -291,9 +290,9 @@ export function StayReservationDetailSheet({
             {timeline.length > 0 ? (
               <View className="flex-col gap-2 rounded-xl border border-line bg-surface p-3">
                 <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                  Reservation History
+                  {t("screens.reservationHistory")}
                 </Text>
-                <Timeline label="History">
+                <Timeline label={t("rentals.sheet.history")}>
                   {timeline.map((event) => (
                     <TimelineEvent
                       key={event.title}
@@ -345,7 +344,7 @@ export function StayReservationDetailSheet({
                   className="w-full"
                 >
                   <Text className="text-sm font-semibold text-rose-700">
-                    Guest didn’t arrive
+                    {t("stays.reservation.noShow")}
                   </Text>
                 </Button>
               ) : null}
@@ -358,7 +357,7 @@ export function StayReservationDetailSheet({
                     disabled={isPending}
                     onPress={() => setCancelling(true)}
                   >
-                    <Text className="text-xs font-semibold text-rose-600">Cancel booking</Text>
+                    <Text className="text-xs font-semibold text-rose-600">{t("rentals.action.cancel")}</Text>
                   </Button>
                 ) : <View />}
 
@@ -367,7 +366,7 @@ export function StayReservationDetailSheet({
                   size="sm"
                   onPress={() => onOpenChange(false)}
                 >
-                  <Text className="text-xs font-semibold text-text">Close</Text>
+                  <Text className="text-xs font-semibold text-text">{t("common.close")}</Text>
                 </Button>
               </View>
             </View>
@@ -379,8 +378,8 @@ export function StayReservationDetailSheet({
       <Dialog
         open={noShowConfirmOpen}
         onOpenChange={setNoShowConfirmOpen}
-        title="Guest didn’t arrive?"
-        description="This will mark the reservation as a no-show. The room will be freed and recorded accordingly."
+        title={t("screens.guestDidnTArrive")}
+        description={t("screens.thisWillMarkTheReservationAs")}
       >
         <View className="flex-row justify-end gap-2 pt-3">
           <Button
@@ -388,7 +387,7 @@ export function StayReservationDetailSheet({
             size="sm"
             onPress={() => setNoShowConfirmOpen(false)}
           >
-            <Text className="text-xs font-semibold text-text">Keep Booking</Text>
+            <Text className="text-xs font-semibold text-text">{t("screens.keepBooking")}</Text>
           </Button>
           <Button
             variant="danger"
@@ -398,7 +397,7 @@ export function StayReservationDetailSheet({
               onNoShow(reservation.id);
             }}
           >
-            <Text className="text-xs font-bold text-white">Yes – Confirm No-Show</Text>
+            <Text className="text-xs font-bold text-white">{t("screens.yesConfirmNoShow")}</Text>
           </Button>
         </View>
       </Dialog>

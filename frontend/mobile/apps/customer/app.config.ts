@@ -1,11 +1,14 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
+import { type ConfigPlugin, withAndroidManifest } from "expo/config-plugins";
 
 const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
 const googleServiceInfoPlist = process.env.GOOGLE_SERVICE_INFO_PLIST;
 
-// The Rides screens draw Google maps on Android, and Android stops the app when a map opens with
-// no key in the manifest. Same EAS secret name as the partner app (GOOGLE_MAPS_ANDROID_API_KEY,
-// restricted to this package and its signing certificate, never committed). iOS uses Apple Maps.
+// The address dialog's map picker, the website's LocationPicker (owner decision, 29 November 2026).
+// Android draws Google maps with a key restricted to this app's package and signing certificate
+// (EAS secret GOOGLE_MAPS_ANDROID_API_KEY, never committed); iOS uses Apple Maps and needs none.
+// Without the key the dialog offers search and "Use my current location" and draws no map.
+// The Rides screens draw maps under the same key.
 const googleMapsAndroidKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim() ?? "";
 
 // Firebase, for Crashlytics crash reports only: sign-in is Django's own code (MSG91) since
@@ -41,13 +44,35 @@ if (process.env.EAS_BUILD === "true" && process.env.EAS_BUILD_PROFILE !== "devel
   }
 }
 
-export default ({ config }: ConfigContext): ExpoConfig => ({
+// Voice search asks for the microphone (RECORD_AUDIO). Google Play reads that permission as "this
+// app needs a microphone" and stops offering the app, and its updates, to devices without one: 6
+// phones and tablets dropped out at the first build that asked (versionCode 7). Declaring the
+// feature optional keeps them. On a device with no microphone the recogniser reports itself
+// unavailable and voice search falls back to the keyboard's own dictation (use-voice-search.ts).
+const withOptionalMicrophone: ConfigPlugin = (expoConfig) =>
+  withAndroidManifest(expoConfig, (modConfig) => {
+    const manifest = modConfig.modResults.manifest;
+    const others = (manifest["uses-feature"] ?? []).filter(
+      (feature) => feature.$["android:name"] !== "android.hardware.microphone",
+    );
+    manifest["uses-feature"] = [
+      ...others,
+      { $: { "android:name": "android.hardware.microphone", "android:required": "false" } },
+    ];
+    return modConfig;
+  });
+
+export default ({ config }: ConfigContext): ExpoConfig =>
+  withOptionalMicrophone({
   ...config,
   name: "V Solve Hub",
   slug: "vsolve-customer",
   owner: "webaura7000s",
   scheme: "vsolvehub",
-  // 1.1.0: Rides, Pick up & Drop and Taxi, which need the maps native module.
+  // 1.1.0: Rides, Pick up & Drop and Taxi, and the address dialog's map (react-native-maps) and the
+  // receipt's Download PDF (expo-file-system + expo-sharing) add native modules. With the
+  // `appVersion` runtime policy this keeps their JS off 1.0.0 binaries, which would crash on it.
+  // 1.0.0 updates are published from the commit before this one.
   version: "1.1.0",
   orientation: "portrait",
   userInterfaceStyle: "light",
@@ -98,7 +123,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "POST_NOTIFICATIONS",
       "VIBRATE",
     ],
-    blockedPermissions: ["ACCESS_BACKGROUND_LOCATION", "RECORD_AUDIO"],
+    // RECORD_AUDIO is no longer blocked: voice search (expo-speech-recognition, below) needs the
+    // microphone, and blocking it made every tap on the mic fail as "permission denied". It is
+    // asked for only when the customer taps the mic. Background location stays blocked.
+    blockedPermissions: ["ACCESS_BACKGROUND_LOCATION"],
     ...(googleServicesFile ? { googleServicesFile } : {}),
     ...(googleMapsAndroidKey ? { config: { googleMaps: { apiKey: googleMapsAndroidKey } } } : {}),
   },
@@ -127,6 +155,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-audio",
     "expo-image",
     "expo-web-browser",
+    "expo-sharing",
+    [
+      "expo-speech-recognition",
+      {
+        microphonePermission: "V Solve Hub uses the microphone so you can search for services by voice.",
+        speechRecognitionPermission: "V Solve Hub turns your voice into text to search for services.",
+      },
+    ],
     [
       "expo-splash-screen",
       {
@@ -149,7 +185,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         photosPermission: "Choose photos of documents and work.",
         cameraPermission: "Take photos of documents and work.",
-        microphonePermission: false,
+        // Not `false`: on Android that makes this plugin strip RECORD_AUDIO, which voice search
+        // needs. The text is the one iOS shows for the microphone, the same as voice search's.
+        microphonePermission: "V Solve Hub uses the microphone so you can search for services by voice.",
       },
     ],
     ...firebasePlugins,
@@ -157,6 +195,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   extra: {
     apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? "",
     webBaseUrl: process.env.EXPO_PUBLIC_WEB_BASE_URL ?? "",
+    // The key is an EAS secret: builds can read it, `eas update` on a PC cannot. An update keeps the
+    // key already inside the installed app, so it says so with this public flag instead.
+    mapsEnabled: googleMapsAndroidKey !== "" || process.env.EXPO_PUBLIC_MAPS_ENABLED === "true",
     eas: {
       projectId: "4c93edc0-6aa8-40a9-a9ea-b3d218b46b22",
     },

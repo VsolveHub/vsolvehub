@@ -71,7 +71,7 @@ function FitOutCard({ option, onOpen }: { option: FitOutServiceOption; onOpen: (
             <Artwork option={option} height={144} />
             <View className="absolute left-3 top-3 overflow-hidden rounded-full">
               <BlurView intensity={24} tint="light">
-                <Text className="bg-surface/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-text">
+                <Text className="bg-surface/90 px-2.5 py-1 text-xs font-bold uppercase tracking-[0.14em] text-text">
                   {option.eyebrow}
                 </Text>
               </BlurView>

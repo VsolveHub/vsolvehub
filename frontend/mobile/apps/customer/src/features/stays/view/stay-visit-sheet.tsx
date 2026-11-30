@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Dialog, Text } from "@vsolve/mobile-ui";
+import { Button, Dialog, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   AlertCircle,
@@ -153,12 +153,12 @@ export function StayVisitSheet({
     >
       {requested ? (
         <View className="gap-5 py-3">
-          <View className="items-center rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center">
+          <View className="items-center rounded-2xl border border-success-line bg-success-surface p-5 text-center">
             <CheckCircle2 size={40} color={THEME_COLORS.emerald600} />
-            <Text className="mt-3 text-base font-extrabold text-emerald-950">
+            <Text className="mt-3 text-base font-extrabold text-success-text">
               Visit Requested
             </Text>
-            <Text className="mt-1 text-center text-xs leading-relaxed text-emerald-900/90">
+            <Text className="mt-1 text-center text-xs leading-relaxed text-success-text/90">
               {visitDayLabel(requested.visit_date)},{" "}
               {visitWindowLabel(
                 requested.start_time ?? (typeof requested.slot === "object" ? requested.slot?.start_time : undefined) ?? "",
@@ -166,14 +166,14 @@ export function StayVisitSheet({
               )}.
             </Text>
 
-            <View className="mt-4 w-full rounded-xl bg-white/80 p-3 border border-emerald-200/60">
+            <View className="mt-4 w-full rounded-xl bg-white/80 p-3 border border-success-line/60">
               <View className="flex-row items-center gap-2">
                 <Phone size={14} color={THEME_COLORS.emerald600} />
-                <Text className="text-xs font-bold text-emerald-950">
+                <Text className="text-xs font-bold text-success-text">
                   Confirmation Details
                 </Text>
               </View>
-              <Text className="mt-1 text-[11px] leading-relaxed text-emerald-900/80">
+              <Text className="mt-1 text-xs leading-relaxed text-success-text/80">
                 The owner will review your visiting slot. Once accepted, you will
                 receive a notification and the owner&apos;s phone number will become
                 available in My Visits.
@@ -194,7 +194,7 @@ export function StayVisitSheet({
           </Button>
         </View>
       ) : (
-        <ScrollView
+        <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
           className="max-h-[80vh] gap-4 py-2"
           showsVerticalScrollIndicator={false}
         >
@@ -277,7 +277,7 @@ export function StayVisitSheet({
                     <CalendarClock size={14} color={THEME_COLORS.muted} />
                     <Text className="text-xs font-bold text-navy-900">Pick a day</Text>
                   </View>
-                  <Text className="text-[11px] font-semibold text-text-muted">
+                  <Text className="text-xs font-semibold text-text-muted">
                     {monthLabel}
                   </Text>
                 </View>
@@ -287,7 +287,7 @@ export function StayVisitSheet({
                   {WEEK.map((w, idx) => (
                     <Text
                       key={idx}
-                      className="w-9 text-center text-[10px] font-bold text-text-muted"
+                      className="w-9 text-center text-xs font-bold text-text-muted"
                     >
                       {w}
                     </Text>
@@ -340,7 +340,7 @@ export function StayVisitSheet({
 
                 <View className="flex-row items-center gap-1.5 pt-1">
                   <View className="size-1.5 rounded-full bg-brand" />
-                  <Text className="text-[10px] text-text-secondary">
+                  <Text className="text-xs text-text-secondary">
                     Host offers visiting times on dotted days
                   </Text>
                 </View>
@@ -395,6 +395,7 @@ export function StayVisitSheet({
                   Message to Host (optional)
                 </Text>
                 <TextInput
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
                   placeholder="e.g. Coming with a colleague around 5 PM."
                   placeholderTextColor="rgba(107,101,96,0.6)"
                   value={message}

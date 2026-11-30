@@ -1,22 +1,11 @@
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useQuery } from "@tanstack/react-query";
-import { Skeleton, Text } from "@vsolve/mobile-ui";
+import { Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import {
-  ArrowLeft,
-  ArrowRight,
-  FileCheck2,
-  Heart,
-  IndianRupee,
-  Layers,
-  MapPin,
-  Search,
-  Wrench,
-  X,
-} from "lucide-react-native";
-import { useCallback, useId, useState } from "react";
-import { Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ArrowLeft, ArrowRight, FileCheck2, Heart, IndianRupee, Layers, MapPin, Search, Wrench } from "lucide-react-native";
+import { useState } from "react";
+import { Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 import { PlaceFilter } from "@/features/browse/place-filter";
@@ -28,30 +17,26 @@ import {
   type PlaceFilterValue,
 } from "@/features/browse/nearby";
 
-import {
-  formatPaise,
-  type RentalAsset,
-  type RentalTaxonomySubcategory,
-} from "../model";
+import { formatPaise, type RentalAsset } from "../model";
 import { fetchRentals, fetchRentalTaxonomy } from "../queries";
 import { useSavedItems } from "../use-saved-items";
 
 const SLIDER_MIN_PAISE = 0;
-const SLIDER_MAX_PAISE = 500_000; // â‚¹5,000 / day
-const SLIDER_STEP_PAISE = 5_000; // â‚¹50 step
+const SLIDER_MAX_PAISE = 500_000; // ₹5,000 / day
+const SLIDER_STEP_PAISE = 5_000; // ₹50 step
 
 function paiseToDisplay(paise: number): string {
   const rupees = Math.round(paise / 100);
-  if (rupees >= 1000) return `â‚¹${(rupees / 1000).toFixed(rupees % 1000 === 0 ? 0 : 1)}k`;
-  return `â‚¹${rupees}`;
+  if (rupees >= 1000) return `₹${(rupees / 1000).toFixed(rupees % 1000 === 0 ? 0 : 1)}k`;
+  return `₹${rupees}`;
 }
 
 const PRICE_PRESETS: { label: string; min?: number; max?: number }[] = [
   { label: "All Rates", min: undefined, max: undefined },
-  { label: "Under â‚¹500", min: undefined, max: 50_000 },
-  { label: "â‚¹500 â€“ â‚¹1.5k", min: 50_000, max: 150_000 },
-  { label: "â‚¹1.5k â€“ â‚¹3k", min: 150_000, max: 300_000 },
-  { label: "â‚¹3k+", min: 300_000, max: undefined },
+  { label: "Under ₹500", min: undefined, max: 50_000 },
+  { label: "₹500 – ₹1.5k", min: 50_000, max: 150_000 },
+  { label: "₹1.5k – ₹3k", min: 150_000, max: 300_000 },
+  { label: "₹3k+", min: 300_000, max: undefined },
 ];
 
 export function DesktopRentalsBrowse() {
@@ -146,7 +131,7 @@ export function DesktopRentalsBrowse() {
 
   return (
     <ScrollView
-      className="flex-1 bg-[#FAF9F7]"
+      className="flex-1 bg-warm-50"
       contentContainerClassName="min-h-screen justify-between"
       showsVerticalScrollIndicator
     >
@@ -220,9 +205,10 @@ export function DesktopRentalsBrowse() {
           {/* Search Bar Container inside dark banner */}
           <View className="relative z-10 mt-8 flex-col gap-3 rounded-2xl bg-white p-2.5 shadow-2xl md:flex-row md:items-center border border-slate-100">
             {/* Input 1: Tools Query */}
-            <View className="flex-1 flex-row items-center gap-3 rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] px-3.5 py-2.5 focus-within:border-navy-900">
+            <View className="flex-1 flex-row items-center gap-3 rounded-xl border border-[#E5E1DC] bg-warm-50 px-3.5 py-2.5 focus-within:border-navy-900">
               <Search size={16} color="#6B6560" />
               <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 value={draftQuery}
                 onChangeText={setDraftQuery}
                 onSubmitEditing={handleSearchSubmit}
@@ -347,7 +333,7 @@ export function DesktopRentalsBrowse() {
                     hasPriceFilter || priceSliderOpen ? "text-white" : "text-[#475569]"
                   }`}
                 >
-                  {hasPriceFilter ? "Daily rate âœ•" : "Daily rate"}
+                  {hasPriceFilter ? "Daily rate ✕" : "Daily rate"}
                 </Text>
               </Pressable>
             </View>
@@ -359,7 +345,7 @@ export function DesktopRentalsBrowse() {
                   <View className="flex-row items-center gap-2">
                     <Text className="text-xs font-bold text-navy-900">Daily rate range</Text>
                     <Text className="text-xs font-extrabold text-[#EA580C] tabular-nums">
-                      {paiseToDisplay(minPrice ?? SLIDER_MIN_PAISE)} â€“{" "}
+                      {paiseToDisplay(minPrice ?? SLIDER_MIN_PAISE)} –{" "}
                       {(maxPrice ?? SLIDER_MAX_PAISE) >= SLIDER_MAX_PAISE
                         ? `${paiseToDisplay(SLIDER_MAX_PAISE)}+`
                         : paiseToDisplay(maxPrice ?? SLIDER_MAX_PAISE)}
@@ -393,7 +379,7 @@ export function DesktopRentalsBrowse() {
                         className={`rounded-full px-3 py-1.5 transition cursor-pointer ${
                           isPresetSelected
                             ? "bg-navy-900 text-white"
-                            : "bg-[#FAF8F5] border border-[#EAE8E4] hover:border-slate-400"
+                            : "bg-warm-50 border border-[#EAE8E4] hover:border-slate-400"
                         }`}
                       >
                         <Text
@@ -425,7 +411,7 @@ export function DesktopRentalsBrowse() {
                       className={`flex-row items-center gap-2 rounded-full px-3 py-1.5 transition cursor-pointer ${
                         isSelected
                           ? "bg-navy-900 shadow-xs"
-                          : "bg-[#FAF8F5] border border-[#EAE8E4] hover:border-slate-400"
+                          : "bg-warm-50 border border-[#EAE8E4] hover:border-slate-400"
                       }`}
                     >
                       <Text
@@ -445,7 +431,7 @@ export function DesktopRentalsBrowse() {
           {/* Summary Row matching Web customer portal */}
           <View className="flex-row items-center justify-between text-xs text-[#6B6560] font-medium px-1">
             {isLoading ? (
-              <Text className="text-xs font-medium text-[#6B6560]">Loading equipmentâ€¦</Text>
+              <Text className="text-xs font-medium text-[#6B6560]">Loading equipment…</Text>
             ) : (
               <Text className="text-xs font-medium text-[#6B6560]">
                 Showing <Text className="font-bold text-navy-900">{rentals.length}</Text> rental item
@@ -508,7 +494,7 @@ export function DesktopRentalsBrowse() {
             <Pressable
               accessibilityRole="button"
               onPress={clearFilters}
-              className="mt-2 rounded-xl bg-[#FAF8F5] border border-[#EAE8E4] px-5 py-2.5 hover:border-slate-400 cursor-pointer"
+              className="mt-2 rounded-xl bg-warm-50 border border-[#EAE8E4] px-5 py-2.5 hover:border-slate-400 cursor-pointer"
             >
               <Text className="text-xs font-bold text-navy-900">Reset Filters</Text>
             </Pressable>
@@ -638,12 +624,11 @@ function DesktopRentalCard({ asset }: { asset: RentalAsset }) {
         >
           <Text
             className="text-base sm:text-lg font-bold text-navy-900 group-hover:text-[#EA580C]"
-            numberOfLines={2}
           >
             {asset.title}
           </Text>
           {partnerDisplay ? (
-            <Text className="mt-0.5 text-xs font-medium text-slate-500" numberOfLines={1}>
+            <Text className="mt-0.5 text-xs font-medium text-slate-500">
               Offered by <Text className="font-semibold text-navy-900">{partnerDisplay}</Text>
             </Text>
           ) : null}
@@ -651,7 +636,7 @@ function DesktopRentalCard({ asset }: { asset: RentalAsset }) {
 
         {/* Description */}
         {asset.description ? (
-          <Text className="text-xs leading-relaxed text-slate-500" numberOfLines={2}>
+          <Text className="text-xs leading-relaxed text-slate-500">
             {asset.description}
           </Text>
         ) : null}
@@ -660,12 +645,12 @@ function DesktopRentalCard({ asset }: { asset: RentalAsset }) {
         {asset.location_text ? (
           <View className="flex-row items-center gap-1.5 text-xs text-slate-500">
             <MapPin size={14} color="#94A3B8" />
-            <Text className="text-xs text-slate-500 shrink truncate" numberOfLines={1}>
+            <Text className="text-xs text-slate-500 shrink truncate">
               {asset.location_text}
             </Text>
             {asset.distance_km != null ? (
               <Text className="shrink-0 text-xs font-semibold text-navy-900">
-                Â· {asset.distance_km} km away
+                · {asset.distance_km} km away
               </Text>
             ) : null}
           </View>

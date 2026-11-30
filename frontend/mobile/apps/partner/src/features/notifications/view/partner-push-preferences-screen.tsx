@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/notifications/view/partner-push-preferences.tsx
 import { useEffect, useState } from "react";
-import { Badge, Button, Dialog, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, Dialog, ErrorState, Skeleton, Text, useT } from "@vsolve/mobile-ui";
 import { enablePush, pushPermission, type PushPermission } from "@vsolve/mobile-core";
 import {
   AlertCircle,
@@ -22,6 +22,7 @@ function screenState(permission: PushPermission): "granted" | "denied" | "defaul
 }
 
 export function PartnerPushPreferencesScreen() {
+  const t = useT();
   const query = usePartnerPushPreferences();
   const updateMutation = useUpdatePartnerPushPreference();
   const [pendingCategory, setPendingCategory] = useState<string | null>(null);
@@ -73,9 +74,9 @@ export function PartnerPushPreferencesScreen() {
     return (
       <View className="flex-1 bg-canvas p-4">
         <ErrorState
-          title="Could not load notification preferences"
+          title={t("screens.couldNotLoadNotificationPreferences")}
           message={query.error instanceof Error ? query.error.message : "Failed to load"}
-          actionLabel="Retry"
+          actionLabel={t("common.retry")}
           onAction={() => void query.refetch()}
         />
       </View>
@@ -90,10 +91,10 @@ export function PartnerPushPreferencesScreen() {
         <View className="border-b border-line p-4">
           <View className="flex-row items-center gap-2">
             <Bell size={20} color="#EA580C" />
-            <Text className="text-base font-bold text-navy-900">Push Notification Settings</Text>
+            <Text className="text-base font-bold text-navy-900">{t("screens.pushNotificationSettings")}</Text>
           </View>
           <Text className="mt-1 text-xs text-text-secondary">
-            Configure real-time alerts for incoming dispatch offers, reminders, and product notices.
+            {t("screens.configureRealTimeAlertsForIncoming")}
           </Text>
         </View>
 
@@ -104,7 +105,7 @@ export function PartnerPushPreferencesScreen() {
               <AlertCircle size={20} color="#64748B" className="shrink-0 mt-0.5" />
               <View className="min-w-0 flex-1">
                 <Text className="text-xs text-text-muted leading-relaxed">
-                  Notifications are not available in Expo Go. They work in the installed app.
+                  {t("screens.notificationsAreNotAvailableInExpo")}
                 </Text>
               </View>
             </View>
@@ -115,11 +116,11 @@ export function PartnerPushPreferencesScreen() {
               <CheckCircle size={20} color="#059669" className="shrink-0 mt-0.5" />
               <View className="min-w-0 flex-1">
                 <View className="flex-row items-center gap-2">
-                  <Text className="text-sm font-bold text-navy-900">Live alerts active</Text>
-                  <Badge tone="success">Live alerts active</Badge>
+                  <Text className="text-sm font-bold text-navy-900">{t("screens.liveAlertsActive")}</Text>
+                  <Badge tone="success">{t("screens.liveAlertsActive")}</Badge>
                 </View>
                 <Text className="mt-1 text-xs text-text-secondary leading-relaxed">
-                  Your device is registered to receive background dispatch offers.
+                  {t("screens.yourDeviceIsRegisteredToReceive")}
                 </Text>
               </View>
             </View>
@@ -129,20 +130,20 @@ export function PartnerPushPreferencesScreen() {
             <View className="gap-3">
               <View className="min-w-0 flex-1">
                 <View className="flex-row items-center gap-2">
-                  <Text className="text-sm font-bold text-navy-900">Device alerts disabled</Text>
-                  <Badge tone="neutral">Off</Badge>
+                  <Text className="text-sm font-bold text-navy-900">{t("screens.deviceAlertsDisabled")}</Text>
+                  <Badge tone="neutral">{t("screens.off")}</Badge>
                 </View>
                 <Text className="mt-1 text-xs text-text-secondary leading-relaxed">
-                  Enable device push notifications to receive real-time alerts for nearby Instant Booking offers.
+                  {t("screens.enableDevicePushNotificationsToReceive")}
                 </Text>
               </View>
               <Button
                 size="sm"
                 loading={isRequesting}
-                loadingLabel="Enabling…"
+                loadingLabel={t("screens.enabling")}
                 onPress={() => void handleManualEnable()}
               >
-                Enable job alerts
+                {t("screens.enableJobAlerts")}
               </Button>
             </View>
           )}
@@ -154,12 +155,12 @@ export function PartnerPushPreferencesScreen() {
                 <View className="min-w-0 flex-1">
                   <View className="flex-row items-center gap-2">
                     <Text className="text-sm font-bold text-navy-900">
-                      Notifications are blocked in your device settings
+                      {t("screens.notificationsAreBlockedInYourDevice")}
                     </Text>
-                    <Badge tone="warning">Blocked in device settings</Badge>
+                    <Badge tone="warning">{t("screens.blockedInDeviceSettings")}</Badge>
                   </View>
                   <Text className="mt-1 text-xs text-amber-900/90 leading-relaxed">
-                    To receive job alerts, go to device settings and set Notifications to Allow.
+                    {t("screens.toReceiveJobAlertsGoTo")}
                   </Text>
                 </View>
               </View>
@@ -168,7 +169,7 @@ export function PartnerPushPreferencesScreen() {
                 size="sm"
                 onPress={() => setShowHowToModal(true)}
               >
-                Show me how
+                {t("screens.showMeHow")}
               </Button>
             </View>
           )}
@@ -178,7 +179,7 @@ export function PartnerPushPreferencesScreen() {
         {permissionState !== "granted" && permissionState !== "unavailable" && (
           <View className="px-4 py-2.5 bg-amber-50/70 border-b border-line flex-row items-center gap-2">
             <AlertTriangle size={14} color="#D97706" className="shrink-0" />
-            <Text className="text-[11px] text-amber-900 flex-1">
+            <Text className="text-xs text-amber-900 flex-1">
               {permissionState === "denied"
                 ? "Notifications are blocked. Unblock notifications in device settings to receive alerts."
                 : "Notifications are not enabled yet. These preferences will take effect once alerts are allowed."}
@@ -198,9 +199,9 @@ export function PartnerPushPreferencesScreen() {
                   <View className="flex-row items-center gap-2">
                     <Text className="text-sm font-bold text-navy-900">{p.label}</Text>
                     {isLocked ? (
-                      <Badge tone="action">Required</Badge>
+                      <Badge tone="action">{t("common.required")}</Badge>
                     ) : (
-                      <Badge tone="neutral">Push</Badge>
+                      <Badge tone="neutral">{t("screens.push")}</Badge>
                     )}
                   </View>
                   <Text className="mt-1 text-xs text-text-secondary leading-relaxed">
@@ -230,27 +231,26 @@ export function PartnerPushPreferencesScreen() {
       <Dialog
         open={warningModalOpen}
         onOpenChange={(open) => setWarningModalOpen(open)}
-        title="Disable Job & Dispatch Alerts?"
+        title={t("screens.disableJobDispatchAlerts")}
       >
         <View className="gap-4">
           <View className="flex-row items-start gap-3 rounded-xl bg-amber-50 p-3 border border-amber-200">
             <AlertTriangle size={18} color="#D97706" className="shrink-0 mt-0.5" />
             <Text className="text-xs text-amber-900 leading-relaxed flex-1">
-              Disabling job alerts means you will not receive sound or banner notifications when nearby
-              Instant Booking jobs become available. You may miss valuable booking opportunities.
+              {t("screens.disablingJobAlertsMeansYouWill")}
             </Text>
           </View>
 
           <View className="flex-row justify-end gap-2 pt-2">
             <Button variant="outline" size="sm" onPress={() => setWarningModalOpen(false)}>
-              Keep Alerts On
+              {t("screens.keepAlertsOn")}
             </Button>
             <Button
               variant="danger"
               size="sm"
               onPress={confirmDisableJobAlerts}
             >
-              Disable Alerts
+              {t("screens.disableAlerts")}
             </Button>
           </View>
         </View>
@@ -260,22 +260,22 @@ export function PartnerPushPreferencesScreen() {
       <Dialog
         open={showHowToModal}
         onOpenChange={(open) => setShowHowToModal(open)}
-        title="Unblock Notifications in Device Settings"
+        title={t("screens.unblockNotificationsInDeviceSettings")}
       >
         <View className="gap-4">
           <Text className="text-xs text-slate-600">
-            Follow these steps to allow notifications for V-Solve Hub:
+            {t("screens.followTheseStepsToAllowNotifications")}
           </Text>
           <View className="gap-2 rounded-xl bg-slate-50 p-3.5 border border-slate-100">
-            <Text className="text-xs font-semibold text-slate-900">On your mobile device:</Text>
-            <Text className="text-xs text-slate-600">1. Open your phone Settings app.</Text>
-            <Text className="text-xs text-slate-600">2. Tap Apps & notifications or Application Manager.</Text>
-            <Text className="text-xs text-slate-600">3. Select V Solve Hub from the app list.</Text>
-            <Text className="text-xs text-slate-600">4. Tap Notifications and toggle Allow notifications to On.</Text>
+            <Text className="text-xs font-semibold text-slate-900">{t("screens.onYourMobileDevice")}</Text>
+            <Text className="text-xs text-slate-600">{t("screens.1OpenYourPhoneSettingsApp")}</Text>
+            <Text className="text-xs text-slate-600">{t("screens.2TapAppsNotificationsOrApplication")}</Text>
+            <Text className="text-xs text-slate-600">{t("screens.3SelectVSolveHubFrom")}</Text>
+            <Text className="text-xs text-slate-600">{t("screens.4TapNotificationsAndToggleAllow")}</Text>
           </View>
           <View className="flex-row justify-end pt-2">
             <Button variant="outline" size="sm" onPress={() => setShowHowToModal(false)}>
-              Got it
+              {t("screens.gotIt")}
             </Button>
           </View>
         </View>

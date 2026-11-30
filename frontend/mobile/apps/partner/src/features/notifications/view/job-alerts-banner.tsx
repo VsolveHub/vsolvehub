@@ -50,7 +50,7 @@ function NativeJobAlertsBanner() {
               </Text>
               <Sparkles size={12} color={COLOR_TOKENS.action} />
             </View>
-            <Text className="text-[11px] leading-relaxed text-text-secondary">
+            <Text className="text-xs leading-relaxed text-text-secondary">
               {t("work.jobAlerts.description")}
             </Text>
 
@@ -61,7 +61,7 @@ function NativeJobAlertsBanner() {
                 onPress={handleRequest}
                 className="h-7 px-3 bg-brand"
               >
-                <Text className="text-[11px] font-bold text-white">{t("work.jobAlerts.enableAction")}</Text>
+                <Text className="text-xs font-bold text-white">{t("work.jobAlerts.enableAction")}</Text>
               </Button>
             </View>
           </View>

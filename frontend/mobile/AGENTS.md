@@ -35,6 +35,16 @@ Forbidden:
 If the web code looks wrong, port it as it is and add a line to `frontend/mobile/WEB-ISSUES.md`
 (create it if it does not exist): route, file, what looks wrong. Do not fix web code.
 
+### Owner directive, 30 November 2026: phone-first look
+
+The owner decided the apps may **look** different from the website, to be responsive and easy to
+use on small Android phones with large text. The website stays the specification for **what** a
+screen does: its flow, steps, wording, data, API calls, states and validation. **How** it looks
+on a phone follows `guide/03-design-system.md` §3 to §5: build screens from the `@vsolve/mobile-ui`
+building blocks (`Screen`, `AppHeader`, `ActionBar`, `ListCard`, `Tabs`, `useToast`,
+`useConfirm`) and keep to its phone-first rules (nothing cut short, theme colours only, the text
+scale, tap sizes). `scripts/ui-guard.mjs` runs with `pnpm lint` and fails if a file gets worse.
+
 ---
 
 ## 1. Ownership: what you may edit
@@ -176,11 +186,11 @@ frontend/mobile/
 - Use `@vsolve/mobile-ui` components. They mirror `@vsolve/ui` one to one (`Button`, `Card`,
   `Badge`, `ErrorState`, `EmptyState`, `Skeleton`, `Dialog`, `Sheet`, `Field`, `Input`, …) with
   the same props and variants.
-- Colours only through NativeWind token classes (`bg-action`, `text-text-muted`,
-  `border-line`), copied from the web class names. Never invent a colour. Where the web itself
-  uses an arbitrary value (`bg-[#FAF9F7]`), copy it exactly.
+- Colours only through the theme (`bg-action`, `text-text-muted`, `border-line`, `bg-canvas`)
+  or `COLOR_TOKENS`; never a `#hex` value, even one the web uses (owner directive above).
 - All text is inside `<Text>` from `@vsolve/mobile-ui`, which applies the font family and weight.
-- Touch targets are at least 44×44 (`min-h-11 min-w-11`).
+- Touch targets are at least 44×44 (`min-h-touch min-w-touch`); 56dp for the main action on
+  screens used on the move (`Button size="xl"`).
 - Screens handle safe areas (`SafeAreaView` / `useSafeAreaInsets`), the keyboard
   (`KeyboardAvoidingView` on forms), pull-to-refresh on lists (`RefreshControl` calling
   `refetch`), and the Android back button (Expo Router handles it; confirm-before-leave where

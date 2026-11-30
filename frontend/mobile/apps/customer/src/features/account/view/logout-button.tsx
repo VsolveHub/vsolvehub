@@ -1,5 +1,5 @@
 import { useMobileLogout } from "@vsolve/mobile-core";
-import { Dialog, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Dialog, Text } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
@@ -34,7 +34,7 @@ export function LogoutButton({ className = "", onLogoutSuccess, variant = "defau
           accessibilityLabel="Sign out of your account"
           accessibilityHint="Opens a confirmation dialog to log out"
           onPress={() => setOpen(true)}
-          className="rounded-lg px-3 py-1.5 active:bg-red-50 hover:bg-red-50"
+          className="rounded-lg px-3 py-1.5 active:bg-danger-surface hover:bg-danger-surface"
         >
           <Text className="text-sm font-semibold text-[#D32F2F]">Sign out</Text>
         </Pressable>
@@ -44,14 +44,14 @@ export function LogoutButton({ className = "", onLogoutSuccess, variant = "defau
           accessibilityLabel="Sign out of your account"
           accessibilityHint="Opens a confirmation dialog to log out"
           onPress={() => setOpen(true)}
-          className="h-11 w-full flex-row items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50/70 active:bg-red-100/70"
+          className="min-h-11 w-full flex-row items-center justify-center gap-2 rounded-xl border border-danger-line bg-danger-surface/70 active:bg-danger-surface/70"
         >
           <Svg
             viewBox="0 0 24 24"
             width={18}
             height={18}
             fill="none"
-            stroke="#DC2626"
+            stroke={COLOR_TOKENS.danger}
             strokeWidth={1.8}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -60,7 +60,7 @@ export function LogoutButton({ className = "", onLogoutSuccess, variant = "defau
             <Path d="M16 17l5-5-5-5" />
             <Path d="M21 12H9" />
           </Svg>
-          <Text className="text-sm font-bold text-red-600">Sign out</Text>
+          <Text className="text-sm font-bold text-danger-text">Sign out</Text>
         </Pressable>
       )}
 
@@ -78,7 +78,7 @@ export function LogoutButton({ className = "", onLogoutSuccess, variant = "defau
               accessibilityLabel="Cancel sign out"
               disabled={pending}
               onPress={() => setOpen(false)}
-              className="h-11 items-center justify-center rounded-xl border border-line px-5 active:bg-surface-sunken"
+              className="min-h-11 items-center justify-center rounded-xl border border-line px-5 active:bg-surface-sunken"
             >
               <Text className="text-sm font-semibold text-navy-900">Cancel</Text>
             </Pressable>
@@ -88,10 +88,10 @@ export function LogoutButton({ className = "", onLogoutSuccess, variant = "defau
               accessibilityLabel="Confirm sign out"
               disabled={pending}
               onPress={() => void handleLogout()}
-              className="h-11 flex-row items-center justify-center gap-2 rounded-xl bg-red-600 px-5 active:bg-red-700"
+              className="min-h-11 flex-row items-center justify-center gap-2 rounded-xl bg-danger px-5 active:bg-danger"
             >
               {pending ? (
-                <ActivityIndicator size="small" color="#ffffff" />
+                <ActivityIndicator size="small" color={COLOR_TOKENS.white} />
               ) : null}
               <Text className="text-sm font-bold text-white">
                 {pending ? "Signing out…" : "Sign out"}

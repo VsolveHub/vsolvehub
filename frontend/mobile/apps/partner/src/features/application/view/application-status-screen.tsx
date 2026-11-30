@@ -1,31 +1,8 @@
 import { Text, useT } from "@vsolve/mobile-ui";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
-  FileText,
-  Headphones,
-  Lock,
-  MessageCircle,
-  Phone,
-  RefreshCw,
-  Send,
-  X,
-  XCircle,
-} from "lucide-react-native";
+import { useRouter } from "expo-router";
+import { AlertTriangle, CheckCircle2, Clock, ExternalLink, FileText, Headphones, Lock, MessageCircle, Phone, RefreshCw, Send, X } from "lucide-react-native";
 import { useState } from "react";
-import {
-  Linking,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { StatusTimeline, type TimelineNode } from "@/features/onboarding/components/status-timeline";
 import {
@@ -36,14 +13,7 @@ import {
   type ApplicationStatusView,
 } from "../model/status-view";
 import { usePartnerApplication } from "../queries";
-import {
-  PARTNER_SUPPORT_EMAIL,
-  PARTNER_SUPPORT_PHONE,
-  PARTNER_SUPPORT_PHONE_DISPLAY,
-  openSupportCall,
-  openSupportEmail,
-  openSupportWhatsApp,
-} from "@/features/support/contact";
+import { PARTNER_SUPPORT_EMAIL, PARTNER_SUPPORT_PHONE_DISPLAY, openSupportCall, openSupportEmail, openSupportWhatsApp } from "@/features/support/contact";
 
 export function ApplicationStatusScreen() {
   const t = useT();
@@ -186,9 +156,9 @@ export function ApplicationStatusScreen() {
               <Clock size={28} color="#1d4ed8" strokeWidth={2.4} />
             </View>
             <View style={styles.bannerInfo}>
-              <Text style={styles.bannerTitle}>Application in review</Text>
+              <Text style={styles.bannerTitle}>{t("screens.applicationInReview")}</Text>
               <Text style={styles.bannerSubtitle}>
-                We usually respond within{"\n"}24-48 hours.
+                {t("screens.weUsuallyRespondWithin")}{"\n"}{t("screens.2448Hours")}
               </Text>
             </View>
           </View>
@@ -198,11 +168,11 @@ export function ApplicationStatusScreen() {
           <View style={styles.nextStepCard}>
             <View style={styles.lockedStrip}>
               <Lock size={16} color="#475569" strokeWidth={2.2} />
-              <Text style={styles.lockedText}>Editing is locked while we review.</Text>
+              <Text style={styles.lockedText}>{t("screens.editingIsLockedWhileWeReview")}</Text>
             </View>
 
             <View style={styles.nextStepBlock}>
-              <Text style={styles.nextStepCaption}>Next step</Text>
+              <Text style={styles.nextStepCaption}>{t("work.visitJob.nextStep")}</Text>
               <Text style={styles.nextStepTitle}>
                 {isAreaPending ? t("apply.status.waitingForArea.headline") : "Wait for our decision."}
               </Text>
@@ -224,9 +194,9 @@ export function ApplicationStatusScreen() {
               <AlertTriangle size={26} color="#f87000" strokeWidth={2.3} />
             </View>
             <View style={styles.bannerInfo}>
-              <Text style={styles.bannerTitle}>1 document needs fixing</Text>
+              <Text style={styles.bannerTitle}>{t("screens.1DocumentNeedsFixing")}</Text>
               <Text style={styles.bannerSubtitle}>
-                Please update the document below to continue.
+                {t("screens.pleaseUpdateTheDocumentBelowTo")}
               </Text>
             </View>
           </View>
@@ -239,14 +209,14 @@ export function ApplicationStatusScreen() {
                 <FileText size={22} color="#f87000" strokeWidth={2} />
               </View>
               <View style={styles.reuploadInfo}>
-                <Text style={styles.reuploadTitle}>Proof of address</Text>
-                <Text style={styles.reuploadWarning}>Expired document</Text>
+                <Text style={styles.reuploadTitle}>{t("apply.requirements.addressProof")}</Text>
+                <Text style={styles.reuploadWarning}>{t("screens.expiredDocument")}</Text>
               </View>
             </View>
 
             <Pressable cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Re-upload proof of address"
+              accessibilityLabel={t("screens.reUploadProofOfAddress")}
               onPress={() => router.push("/apply/documents" as any)}
               style={({ pressed }) => [
                 styles.primaryOrangeButton,
@@ -254,14 +224,14 @@ export function ApplicationStatusScreen() {
               ]}
             >
               <RefreshCw size={16} color="#ffffff" strokeWidth={2.2} style={{ marginRight: 8 }} />
-              <Text style={styles.primaryOrangeButtonText}>Re-upload</Text>
+              <Text style={styles.primaryOrangeButtonText}>{t("screens.reUpload")}</Text>
             </Pressable>
           </View>
 
           <View style={styles.nextStepCard}>
             <View style={styles.nextStepBlock}>
-              <Text style={styles.nextStepCaption}>Next step</Text>
-              <Text style={styles.nextStepTitle}>Re-upload the document.</Text>
+              <Text style={styles.nextStepCaption}>{t("work.visitJob.nextStep")}</Text>
+              <Text style={styles.nextStepTitle}>{t("screens.reUploadTheDocument")}</Text>
             </View>
           </View>
         </View>
@@ -277,9 +247,9 @@ export function ApplicationStatusScreen() {
               <CheckCircle2 size={26} color="#16a34a" strokeWidth={2.3} />
             </View>
             <View style={styles.bannerInfo}>
-              <Text style={styles.bannerTitle}>You're approved!</Text>
+              <Text style={styles.bannerTitle}>{t("screens.youReApproved")}</Text>
               <Text style={styles.bannerSubtitle}>
-                Open the V Solve Partner app to start receiving jobs.
+                {t("screens.openTheVSolvePartnerApp")}
               </Text>
             </View>
           </View>
@@ -288,12 +258,12 @@ export function ApplicationStatusScreen() {
 
           <View style={styles.nextStepCard}>
             <View style={styles.nextStepBlock}>
-              <Text style={styles.nextStepCaption}>Next step</Text>
-              <Text style={styles.nextStepTitle}>Your workspace is ready.</Text>
+              <Text style={styles.nextStepCaption}>{t("work.visitJob.nextStep")}</Text>
+              <Text style={styles.nextStepTitle}>{t("screens.yourWorkspaceIsReady")}</Text>
 
               <Pressable cssInterop={false}
                 accessibilityRole="button"
-                accessibilityLabel="Go to home"
+                accessibilityLabel={t("screens.goToHome")}
                 onPress={handleOpenPartnerApp}
                 style={({ pressed }) => [
                   styles.primaryOrangeButton,
@@ -302,7 +272,7 @@ export function ApplicationStatusScreen() {
                 ]}
               >
                 <ExternalLink size={18} color="#ffffff" strokeWidth={2.2} style={{ marginRight: 8 }} />
-                <Text style={styles.primaryOrangeButtonText}>Go to home</Text>
+                <Text style={styles.primaryOrangeButtonText}>{t("screens.goToHome")}</Text>
               </Pressable>
             </View>
           </View>
@@ -324,11 +294,10 @@ export function ApplicationStatusScreen() {
               <X size={26} color="#ffffff" strokeWidth={2.8} />
             </View>
             <View style={styles.bannerInfo}>
-              <Text style={styles.bannerTitle}>Application not approved</Text>
+              <Text style={styles.bannerTitle}>{t("screens.applicationNotApproved")}</Text>
               {effectiveReason.trim().length > 0 ? (
                 <Text style={styles.bannerSubtitle}>
-                  Reason: {effectiveReason}
-                </Text>
+                  {t("screens.reason", { effectiveReason })}</Text>
               ) : null}
             </View>
           </View>
@@ -340,7 +309,7 @@ export function ApplicationStatusScreen() {
           <View style={styles.rejectedActionStack}>
             <Pressable cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Contact support"
+              accessibilityLabel={t("me.capability.action.contactSupport")}
               onPress={() => setSupportModalOpen(true)}
               style={({ pressed }) => [
                 styles.primaryOrangeButton,
@@ -348,7 +317,7 @@ export function ApplicationStatusScreen() {
               ]}
             >
               <MessageCircle size={19} color="#ffffff" strokeWidth={2.2} style={{ marginRight: 8 }} />
-              <Text style={styles.primaryOrangeButtonText}>Contact support</Text>
+              <Text style={styles.primaryOrangeButtonText}>{t("me.capability.action.contactSupport")}</Text>
             </Pressable>
 
           </View>
@@ -362,7 +331,7 @@ export function ApplicationStatusScreen() {
         <View style={styles.footerHairline} />
         <Pressable cssInterop={false}
           accessibilityRole="link"
-          accessibilityLabel="Need help?"
+          accessibilityLabel={t("apply.help.title")}
           onPress={() => setSupportModalOpen(true)}
           style={({ pressed }) => [
             styles.footerHelpButton,
@@ -370,7 +339,7 @@ export function ApplicationStatusScreen() {
           ]}
         >
           <Headphones size={17} color="#00112e" strokeWidth={2.2} style={{ marginRight: 7 }} />
-          <Text style={styles.footerHelpText}>Need help?</Text>
+          <Text style={styles.footerHelpText}>{t("apply.help.title")}</Text>
         </Pressable>
       </View>
 
@@ -389,7 +358,7 @@ export function ApplicationStatusScreen() {
             <View style={styles.modalHeaderRow}>
               <View style={styles.modalHeaderTitleBox}>
                 <Headphones size={22} color="#ea580c" />
-                <Text style={styles.modalTitle}>Partner Help & Support</Text>
+                <Text style={styles.modalTitle}>{t("screens.partnerHelpSupport")}</Text>
               </View>
               <Pressable onPress={() => setSupportModalOpen(false)} hitSlop={12}>
                 <X size={20} color="#64748b" />
@@ -397,8 +366,7 @@ export function ApplicationStatusScreen() {
             </View>
 
             <Text style={styles.modalBodyText}>
-              Our partner onboarding desk is available {PARTNER_SUPPORT_PHONE_DISPLAY} to answer questions or assist with your application.
-            </Text>
+              {t("screens.ourPartnerOnboardingDeskIsAvailable", { PARTNERSUPPORTPHONEDISPLAY: PARTNER_SUPPORT_PHONE_DISPLAY })}</Text>
 
             <View style={styles.modalActionStack}>
               <Pressable
@@ -410,7 +378,7 @@ export function ApplicationStatusScreen() {
                 style={styles.modalOptionButton}
               >
                 <MessageCircle size={18} color="#059669" />
-                <Text style={styles.modalOptionText}>Chat on WhatsApp</Text>
+                <Text style={styles.modalOptionText}>{t("screens.chatOnWhatsapp")}</Text>
               </Pressable>
 
               <Pressable
@@ -422,7 +390,7 @@ export function ApplicationStatusScreen() {
                 style={styles.modalOptionButton}
               >
                 <Phone size={18} color="#2563eb" />
-                <Text style={styles.modalOptionText}>Call Support ({PARTNER_SUPPORT_PHONE_DISPLAY})</Text>
+                <Text style={styles.modalOptionText}>{t("screens.callSupport", { PARTNERSUPPORTPHONEDISPLAY: PARTNER_SUPPORT_PHONE_DISPLAY })}</Text>
               </Pressable>
 
               <Pressable
@@ -434,7 +402,7 @@ export function ApplicationStatusScreen() {
                 style={styles.modalOptionButton}
               >
                 <Send size={18} color="#475569" />
-                <Text style={styles.modalOptionText}>Email {PARTNER_SUPPORT_EMAIL}</Text>
+                <Text style={styles.modalOptionText}>{t("screens.email", { PARTNERSUPPORTEMAIL: PARTNER_SUPPORT_EMAIL })}</Text>
               </Pressable>
             </View>
           </View>

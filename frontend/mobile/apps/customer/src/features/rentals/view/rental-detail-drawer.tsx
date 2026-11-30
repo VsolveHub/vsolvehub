@@ -47,18 +47,18 @@ export function RentalDetailDrawer({ asset, onClose }: RentalDetailDrawerProps) 
   return (
     <View style={{ flex: 1, minHeight: 0 }} className="bg-white">
       {/* Header */}
-      <View className="flex-row items-start justify-between gap-3 border-b border-[#e7e2da] px-5 pb-3 pt-4">
+      <View className="flex-row items-start justify-between gap-3 border-b border-warm-200 px-5 pb-3 pt-4">
         <View className="flex-1 min-w-0">
           <View className="flex-row flex-wrap items-center gap-1.5 mb-1">
             <View className="flex-row items-center gap-1 rounded-full border border-navy-900/15 bg-navy-900/10 px-2.5 py-0.5">
-              <Wrench size={11} color="#0B1B3D" />
-              <Text className="text-[10px] font-bold text-navy-900">
+              <Wrench size={11} color={COLOR_TOKENS.text} />
+              <Text className="text-xs font-bold text-navy-900">
                 Verified Tool
               </Text>
             </View>
-            <View className="flex-row items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5">
-              <ShieldCheck size={11} color="#047857" />
-              <Text className="text-[10px] font-bold text-emerald-800">
+            <View className="flex-row items-center gap-1 rounded-full border border-success-line bg-success-surface px-2.5 py-0.5">
+              <ShieldCheck size={11} color={COLOR_TOKENS.successText} />
+              <Text className="text-xs font-bold text-success-text">
                 Deposit Protected
               </Text>
             </View>
@@ -69,7 +69,7 @@ export function RentalDetailDrawer({ asset, onClose }: RentalDetailDrawerProps) 
           </Text>
 
           {partnerDisplay ? (
-            <Text className="mt-0.5 text-[12px] text-text-secondary">
+            <Text className="mt-0.5 text-xs text-text-secondary">
               Offered by{" "}
               <Text className="font-semibold text-navy-900">{partnerDisplay}</Text>
             </Text>
@@ -81,9 +81,9 @@ export function RentalDetailDrawer({ asset, onClose }: RentalDetailDrawerProps) 
           accessibilityLabel="Close rental details"
           onPress={onClose}
           hitSlop={8}
-          className="size-8 items-center justify-center rounded-full active:bg-[#FAF9F7]"
+          className="size-8 items-center justify-center rounded-full active:bg-warm-50"
         >
-          <X size={16} color="#64748B" strokeWidth={2.2} />
+          <X size={16} color={COLOR_TOKENS.textMuted} strokeWidth={2.2} />
         </Pressable>
       </View>
 
@@ -95,7 +95,7 @@ export function RentalDetailDrawer({ asset, onClose }: RentalDetailDrawerProps) 
         keyboardShouldPersistTaps="handled"
       >
         {imageUrl ? (
-          <View className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#e7e2da] bg-white p-3">
+          <View className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-warm-200 bg-white p-3">
             <Image
               source={{ uri: imageUrl }}
               contentFit="contain"
@@ -105,9 +105,9 @@ export function RentalDetailDrawer({ asset, onClose }: RentalDetailDrawerProps) 
         ) : null}
 
         {displayAsset.location_text ? (
-          <View className="flex-row items-start gap-2 rounded-xl border border-[#e7e2da] bg-[#FAF9F7] px-3 py-2 text-[12px]">
-            <MapPin size={14} color="#EA580C" style={{ marginTop: 2 }} />
-            <Text className="flex-1 text-[12px] text-text-secondary" numberOfLines={2}>
+          <View className="flex-row items-start gap-2 rounded-xl border border-warm-200 bg-warm-50 px-3 py-2 text-xs">
+            <MapPin size={14} color={COLOR_TOKENS.actionStrong} style={{ marginTop: 2 }} />
+            <Text className="flex-1 text-xs text-text-secondary">
               Pickup from{" "}
               <Text className="font-bold text-navy-900">
                 {displayAsset.location_text}
@@ -119,10 +119,10 @@ export function RentalDetailDrawer({ asset, onClose }: RentalDetailDrawerProps) 
 
         {displayAsset.description ? (
           <View className="gap-1">
-            <Text className="text-[13px] font-extrabold text-navy-900">
+            <Text className="text-sm font-extrabold text-navy-900">
               About this equipment
             </Text>
-            <Text className="text-[12px] leading-relaxed text-text-secondary">
+            <Text className="text-xs leading-relaxed text-text-secondary">
               {displayAsset.description}
             </Text>
           </View>
@@ -140,11 +140,11 @@ export function RentalDetailDrawer({ asset, onClose }: RentalDetailDrawerProps) 
       {/* Sticky Footer */}
       <View
         style={{ paddingBottom: Math.max(insets.bottom, 16) }}
-        className="gap-2.5 border-t border-[#e7e2da] bg-white px-5 py-4"
+        className="gap-2.5 border-t border-warm-200 bg-white px-5 py-4"
       >
         <View className="flex-row items-center justify-between gap-3">
           <View className="min-w-0 flex-1">
-            <Text className="text-[11px] font-semibold text-text-secondary">
+            <Text className="text-xs font-semibold text-text-secondary">
               Daily rate
             </Text>
             <View className="flex-row items-baseline gap-1 mt-0.5">
@@ -180,10 +180,10 @@ export function RentalDetailDrawer({ asset, onClose }: RentalDetailDrawerProps) 
           }}
           className="flex-row items-center gap-1 self-start pt-1 active:opacity-70"
         >
-          <Text className="text-[12px] font-semibold text-navy-900">
+          <Text className="text-xs font-semibold text-navy-900">
             See full equipment details
           </Text>
-          <ArrowRight size={13} color="#0B1B3D" />
+          <ArrowRight size={13} color={COLOR_TOKENS.text} />
         </Pressable>
       </View>
     </View>

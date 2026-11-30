@@ -12,16 +12,8 @@ import {
 } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Button, Text } from "@vsolve/mobile-ui";
-import {
-  AlertCircle,
-  ArrowLeft,
-  CheckCircle2,
-  FileCheck2,
-  FileText,
-  Upload,
-  X,
-} from "lucide-react-native";
+import { COLOR_TOKENS, Button, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { AlertCircle, ArrowLeft, FileText, Upload, X } from "lucide-react-native";
 
 import { isApiRequestError } from "@vsolve/api-client";
 
@@ -225,24 +217,24 @@ export function ApplySheet({
               </Text>
             </View>
             <Pressable accessibilityRole="button" onPress={handleClose} className="p-1">
-              <X size={18} color="#6B6560" />
+              <X size={18} color={COLOR_TOKENS.textMuted} />
             </Pressable>
           </View>
 
           <ScrollView className="my-3" showsVerticalScrollIndicator={false}>
             {isAlreadySubmitted ? (
-              <View className="mb-3 rounded-2xl border border-amber-500/30 bg-amber-50/90 p-4 gap-2">
+              <View className="mb-3 rounded-2xl border border-warning/30 bg-warning-surface/90 p-4 gap-2">
                 <View className="flex-row items-center gap-2">
                   <AlertCircle size={18} color="#d97706" />
-                  <Text className="text-xs font-bold text-amber-950">Application already submitted</Text>
+                  <Text className="text-xs font-bold text-warning-text">Application already submitted</Text>
                 </View>
-                <Text className="text-xs leading-relaxed text-amber-900">
+                <Text className="text-xs leading-relaxed text-warning-text">
                   {serverError || "You have already applied to this listing. Track your progress under My Applications."}
                 </Text>
               </View>
             ) : serverError ? (
               <View className="mb-3 flex-row items-center gap-2 rounded-xl bg-danger/10 p-3">
-                <AlertCircle size={16} color="#dc2626" />
+                <AlertCircle size={16} color={COLOR_TOKENS.danger} />
                 <Text className="flex-1 text-xs font-semibold text-danger">{serverError}</Text>
               </View>
             ) : null}
@@ -253,6 +245,7 @@ export function ApplySheet({
                 <View className="gap-1">
                   <Text className="text-xs font-bold text-navy-900">Full Name *</Text>
                   <TextInput
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
                     placeholder="Your full name"
                     placeholderTextColor="rgba(107,101,96,0.6)"
                     value={form.name}
@@ -265,7 +258,7 @@ export function ApplySheet({
                     }`}
                   />
                   {fieldErrors.name ? (
-                    <Text className="text-[11px] font-semibold text-danger">{fieldErrors.name}</Text>
+                    <Text className="text-xs font-semibold text-danger">{fieldErrors.name}</Text>
                   ) : null}
                 </View>
 
@@ -273,6 +266,7 @@ export function ApplySheet({
                 <View className="gap-1">
                   <Text className="text-xs font-bold text-navy-900">Mobile Number (10 digits) *</Text>
                   <TextInput
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
                     placeholder="10-digit mobile number"
                     placeholderTextColor="rgba(107,101,96,0.6)"
                     keyboardType="phone-pad"
@@ -287,7 +281,7 @@ export function ApplySheet({
                     }`}
                   />
                   {fieldErrors.phone ? (
-                    <Text className="text-[11px] font-semibold text-danger">{fieldErrors.phone}</Text>
+                    <Text className="text-xs font-semibold text-danger">{fieldErrors.phone}</Text>
                   ) : null}
                 </View>
 
@@ -295,6 +289,7 @@ export function ApplySheet({
                 <View className="gap-1">
                   <Text className="text-xs font-bold text-navy-900">Email Address (Optional)</Text>
                   <TextInput
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
                     placeholder="name@example.com"
                     placeholderTextColor="rgba(107,101,96,0.6)"
                     keyboardType="email-address"
@@ -309,7 +304,7 @@ export function ApplySheet({
                     }`}
                   />
                   {fieldErrors.email ? (
-                    <Text className="text-[11px] font-semibold text-danger">{fieldErrors.email}</Text>
+                    <Text className="text-xs font-semibold text-danger">{fieldErrors.email}</Text>
                   ) : null}
                 </View>
 
@@ -320,15 +315,15 @@ export function ApplySheet({
                     {pickedFile || form.resume_url ? (
                       <View className="flex-row items-center justify-between">
                         <View className="flex-row items-center gap-2 flex-1">
-                          <FileText size={16} color="#f87000" />
+                          <FileText size={16} color={COLOR_TOKENS.action} />
                           <View className="flex-1">
-                            <Text className="text-xs font-bold text-navy-900" numberOfLines={1}>
+                            <Text className="text-xs font-bold text-navy-900">
                               {pickedFile?.name || "Uploaded Resume"}
                             </Text>
                             {uploading ? (
-                              <Text className="text-[10px] text-brand">Uploading to cloud...</Text>
+                              <Text className="text-xs text-brand">Uploading to cloud...</Text>
                             ) : (
-                              <Text className="text-[10px] text-emerald-700">✓ Ready to attach</Text>
+                              <Text className="text-xs text-success-text">✓ Ready to attach</Text>
                             )}
                           </View>
                         </View>
@@ -351,10 +346,10 @@ export function ApplySheet({
                         className="flex-row items-center justify-center gap-2 py-2"
                       >
                         {uploading ? (
-                          <ActivityIndicator size="small" color="#f87000" />
+                          <ActivityIndicator size="small" color={COLOR_TOKENS.action} />
                         ) : (
                           <>
-                            <Upload size={16} color="#f87000" />
+                            <Upload size={16} color={COLOR_TOKENS.action} />
                             <Text className="text-xs font-bold text-brand">
                               Attach Resume File (PDF/DOC)
                             </Text>
@@ -364,10 +359,10 @@ export function ApplySheet({
                     )}
                   </View>
                   {pickerError ? (
-                    <Text className="text-[11px] font-semibold text-danger">{pickerError}</Text>
+                    <Text className="text-xs font-semibold text-danger">{pickerError}</Text>
                   ) : null}
                   {fieldErrors.resume_url ? (
-                    <Text className="text-[11px] font-semibold text-danger">{fieldErrors.resume_url}</Text>
+                    <Text className="text-xs font-semibold text-danger">{fieldErrors.resume_url}</Text>
                   ) : null}
                 </View>
 
@@ -375,6 +370,7 @@ export function ApplySheet({
                 <View className="gap-1">
                   <Text className="text-xs font-bold text-navy-900">Experience</Text>
                   <TextInput
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
                     placeholder="e.g. 2 years as industrial electrician, or Fresher"
                     placeholderTextColor="rgba(107,101,96,0.6)"
                     maxLength={120}
@@ -383,7 +379,7 @@ export function ApplySheet({
                     className="rounded-xl border border-line bg-canvas p-3 text-xs text-text"
                   />
                   {fieldErrors.experience ? (
-                    <Text className="text-[11px] font-semibold text-danger">{fieldErrors.experience}</Text>
+                    <Text className="text-xs font-semibold text-danger">{fieldErrors.experience}</Text>
                   ) : null}
                 </View>
 
@@ -391,6 +387,7 @@ export function ApplySheet({
                 <View className="gap-1">
                   <Text className="text-xs font-bold text-navy-900">Your Skills (Comma-separated)</Text>
                   <TextInput
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
                     placeholder="Wiring, Plumbing, Blueprint Reading"
                     placeholderTextColor="rgba(107,101,96,0.6)"
                     value={form.skills}
@@ -403,6 +400,7 @@ export function ApplySheet({
                 <View className="gap-1">
                   <Text className="text-xs font-bold text-navy-900">Cover Note (Optional)</Text>
                   <TextInput
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
                     multiline
                     numberOfLines={3}
                     maxLength={2000}
@@ -424,7 +422,7 @@ export function ApplySheet({
                     <Text className="text-xs font-bold text-navy-900">
                       Let other employers with matching jobs find my profile
                     </Text>
-                    <Text className="mt-0.5 text-[11px] leading-relaxed text-text-muted">
+                    <Text className="mt-0.5 text-xs leading-relaxed text-text-muted">
                       They see your name, area, experience and skills, and can invite you to apply.
                       Your phone number is shared only with employers you apply to.
                     </Text>
@@ -488,7 +486,7 @@ export function ApplySheet({
                 ) : null}
 
                 <View className="rounded-xl bg-brand/10 p-3">
-                  <Text className="text-[11px] leading-relaxed text-brand font-medium">
+                  <Text className="text-xs leading-relaxed text-brand font-medium">
                     Please verify your phone number. The employer will receive your direct
                     profile to schedule interviews.
                   </Text>
@@ -538,7 +536,7 @@ export function ApplySheet({
                   onPress={() => setStep(1)}
                   className="flex-1 flex-row items-center justify-center gap-1"
                 >
-                  <ArrowLeft size={16} color="#00112e" />
+                  <ArrowLeft size={16} color={COLOR_TOKENS.text} />
                   <Text className="text-xs font-bold text-navy-900">Edit</Text>
                 </Button>
                 <Button

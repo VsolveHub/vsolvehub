@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/support/view/booking-support.tsx
-import { Card, Text } from "@vsolve/mobile-ui";
+import { Card, Text, useT } from "@vsolve/mobile-ui";
 import { ChevronDown, Mail, MessageCircle, Phone, type LucideIcon } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { Animated, Linking, Pressable, View } from "react-native";
@@ -11,6 +11,7 @@ import { PARTNER_SUPPORT_PHONE as PHONE } from "@/features/support/contact";
  * rows that belong in the same card (handing the job back), so "need help" is one tidy place.
  */
 export function BookingSupport({ reference, children }: { readonly reference: string; readonly children?: ReactNode }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [turn] = useState(() => new Animated.Value(0));
   const message = encodeURIComponent(`Hi VsolveHub Partner Support, I need help with job ${reference}.`);
@@ -34,8 +35,8 @@ export function BookingSupport({ reference, children }: { readonly reference: st
           <Phone size={20} color="#f87000" />
         </View>
         <View className="min-w-0 flex-1">
-          <Text className="font-semibold text-text">Booking support</Text>
-          <Text className="text-xs text-text-secondary">Schedule, customer, payment or safety</Text>
+          <Text className="font-semibold text-text">{t("workspaces.support.title")}</Text>
+          <Text className="text-xs text-text-secondary">{t("workspaces.support.subtitle")}</Text>
         </View>
         <Animated.View style={{ transform: [{ rotate }] }}>
           <ChevronDown size={20} color="#6b7280" />
@@ -43,9 +44,9 @@ export function BookingSupport({ reference, children }: { readonly reference: st
       </Pressable>
       {open ? (
         <View className="flex-row gap-2 border-t border-line p-3">
-          <ContactTile icon={MessageCircle} label="WhatsApp" onPress={() => void Linking.openURL(`https://wa.me/${PHONE.slice(1)}?text=${message}`)} />
-          <ContactTile icon={Phone} label="Call" onPress={() => void Linking.openURL(`tel:${PHONE}`)} />
-          <ContactTile icon={Mail} label="Email" onPress={() => void Linking.openURL(`mailto:support@vsolvehub.com?subject=${subject}`)} />
+          <ContactTile icon={MessageCircle} label={t("screens.whatsapp")} onPress={() => void Linking.openURL(`https://wa.me/${PHONE.slice(1)}?text=${message}`)} />
+          <ContactTile icon={Phone} label={t("rentals.home.call")} onPress={() => void Linking.openURL(`tel:${PHONE}`)} />
+          <ContactTile icon={Mail} label={t("apply.employer.field.email.label")} onPress={() => void Linking.openURL(`mailto:support@vsolvehub.com?subject=${subject}`)} />
         </View>
       ) : null}
       {children ? <View className="border-t border-line">{children}</View> : null}

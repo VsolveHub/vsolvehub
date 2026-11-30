@@ -196,15 +196,15 @@ export function QuoteCard({
         ) : null}
 
         {scopeGaps.length > 0 ? (
-          <Text className="mt-3 rounded-[10px] border border-warning-line bg-warning-surface px-3 py-2 text-[13px] leading-5 text-text">
-            <Text className="text-[13px] font-bold text-text">Leaves out:</Text> {scopeGaps.slice(0, 3).join(", ")}
+          <Text className="mt-3 rounded-[10px] border border-warning-line bg-warning-surface px-3 py-2 text-sm leading-5 text-text">
+            <Text className="text-sm font-bold text-text">Leaves out:</Text> {scopeGaps.slice(0, 3).join(", ")}
             {scopeGaps.length > 3 ? ` and ${scopeGaps.length - 3} more` : ""}
-            <Text className="text-[13px] text-text-secondary"> — the other estimates include these.</Text>
+            <Text className="text-sm text-text-secondary"> — the other estimates include these.</Text>
           </Text>
         ) : null}
 
         {card.isOutOfBudget ? (
-          <Text className="mt-3 text-[13px] leading-5 text-text-secondary">
+          <Text className="mt-3 text-sm leading-5 text-text-secondary">
             Above the budget you gave. Shown rather than hidden — they may be pricing something the cheaper estimates left out.
           </Text>
         ) : null}
@@ -365,18 +365,18 @@ function Fact({
 }) {
   return (
     <View className="w-[48%] min-w-0">
-      <Text className="text-[11px] font-bold uppercase tracking-[0.07em] text-text-muted">{label}</Text>
+      <Text className="text-xs font-bold uppercase tracking-[0.07em] text-text-muted">{label}</Text>
       <Text
         className={cn(
           "mt-0.5 font-extrabold leading-tight",
-          emphasis ? "text-[22px]" : "text-[15px]",
+          emphasis ? "text-2xl" : "text-sm",
           urgent ? "text-warning-text" : "text-text",
         )}
       >
         {value}
       </Text>
       {hint ? (
-        <Text numberOfLines={1} className="text-xs font-medium text-text-secondary">
+        <Text className="text-xs font-medium text-text-secondary">
           {hint}
         </Text>
       ) : null}
@@ -390,7 +390,7 @@ function ScopeLine({ included, children }: { included: boolean; children: string
       <Text className={cn("mt-0.5 shrink-0 text-sm font-bold", included ? "text-success-text" : "text-warm-400")}>
         {included ? "✓" : "✗"}
       </Text>
-      <Text numberOfLines={1} className="min-w-0 flex-1 text-[13px] leading-5 text-text-secondary">
+      <Text className="min-w-0 flex-1 text-sm leading-5 text-text-secondary">
         {children}
         {included ? " (included)" : " (not included)"}
       </Text>

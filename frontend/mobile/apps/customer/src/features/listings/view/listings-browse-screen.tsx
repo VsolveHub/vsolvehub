@@ -1,11 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import {
+import { COLOR_TOKENS,
   EmptyState,
   ErrorState,
   ListingCardSkeleton,
-  Logo,
   Text,
-} from "@vsolve/mobile-ui";
+  MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   Check,
@@ -28,7 +27,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { fetchListingFilters, fetchListings, type Listing } from "../queries";
+import { fetchListings, type Listing } from "../queries";
 import { JobCard } from "./job-card";
 import { DesktopListingsBrowse } from "./desktop-listings-browse";
 import { useIsDesktop } from "@/lib/responsive";
@@ -167,220 +166,218 @@ function MobileListingsBrowseScreen() {
   }, [employmentType, workMode, minSalary]);
 
   return (
-    <View className="flex-1 bg-[#FAF9F7]">
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{
-          paddingTop: Math.max(insets.top + 16, 38),
-          paddingBottom: Math.max(insets.bottom + 24, 40),
-          paddingHorizontal: 16,
-        }}
-        contentContainerClassName="gap-3.5"
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            refreshing={listingsQuery.isRefetching}
-            onRefresh={() => void listingsQuery.refetch()}
-            colors={["#EA580C"]}
-            tintColor="#EA580C"
-          />
-        }
-      >
-        {/* Row 1: Logo & City Location Selector */}
-        <View className="flex-row items-center justify-between pb-1">
-          <Logo />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Select location"
-            onPress={() => setLocationModalOpen(true)}
-            className="flex-row items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1.5 shadow-2xs active:bg-slate-50"
-          >
-            <MapPin size={14} color="#D97706" />
-            <Text className="text-xs font-bold text-slate-800">
-              {appliedLocation}
-            </Text>
-            <ChevronDown size={13} color="#64748B" />
-          </Pressable>
-        </View>
-
-        {/* Row 2: Top line - Back button */}
-        <View className="flex-row items-center">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            hitSlop={10}
-            onPress={() => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.push("/");
-              }
-            }}
-            className="flex-row items-center gap-1 py-1 pr-2 active:opacity-70"
-          >
-            <ChevronLeft size={18} color="#0B1B3D" strokeWidth={2.4} />
-            <Text className="text-sm font-bold text-[#0B1B3D]">Back</Text>
-          </Pressable>
-        </View>
-
-        {/* Row 3: Second line - Find jobs title & My Applications button */}
-        <View className="flex-row items-center justify-between">
-          <Text className="text-2xl font-black text-[#0B1B3D] tracking-tight">
-            Find jobs
-          </Text>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="My Applications"
-            onPress={() => router.push("/listings/my-applications" as never)}
-            className="flex-row items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 shadow-2xs active:bg-slate-50"
-          >
-            <FileText size={15} color="#0B1B3D" />
-            <Text className="text-xs font-bold text-[#0B1B3D]">
-              My Applications
-            </Text>
-          </Pressable>
-        </View>
-
-        {/* Row 3: Search input */}
-        <View className="flex-row items-center rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-2xs">
-          <Search size={18} color="#94A3B8" />
-          <TextInput
-            placeholder="Job title, skills, or company"
-            placeholderTextColor="#94A3B8"
-            value={draftQuery}
-            onChangeText={setDraftQuery}
-            onSubmitEditing={commitSearch}
-            returnKeyType="search"
-            className="ml-2.5 flex-1 text-sm text-slate-900 p-0"
-          />
-          {draftQuery ? (
+    <View className="flex-1 bg-warm-50">
+      <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{
+            paddingTop: 8,
+            paddingBottom: Math.max(insets.bottom + 24, 40),
+            paddingHorizontal: 16,
+          }}
+          contentContainerClassName="gap-3.5"
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={listingsQuery.isRefetching}
+              onRefresh={() => void listingsQuery.refetch()}
+              colors={[COLOR_TOKENS.action]}
+              tintColor={COLOR_TOKENS.action}
+            />
+          }
+        >
+          {/* Row 1: Back button & City Location Selector */}
+          <View className="min-h-11 flex-row items-center justify-between">
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              hitSlop={10}
               onPress={() => {
-                setDraftQuery("");
-                setAppliedQuery("");
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.push("/");
+                }
               }}
-              hitSlop={8}
+              className="flex-row items-center gap-1 min-h-11 py-1 pr-2 active:opacity-70"
             >
-              <X size={16} color="#94A3B8" />
+              <ChevronLeft size={18} color={COLOR_TOKENS.text} strokeWidth={2.4} />
+              <Text className="text-sm font-bold text-navy-900">Back</Text>
             </Pressable>
-          ) : null}
-        </View>
-
-        {/* Row 4: Filters & Sort Buttons */}
-        <View className="flex-row items-center gap-3">
-          {/* Filters Button */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Filters"
-            onPress={() => setFiltersModalOpen(true)}
-            className="flex-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs active:bg-slate-50"
-          >
-            <View className="flex-row items-center gap-2">
-              <Filter size={15} color="#334155" />
-              <Text className="text-xs font-bold text-slate-800">Filters</Text>
-            </View>
-            <View className="size-5 items-center justify-center rounded-full bg-[#EA580C]">
-              <Text className="text-[10px] font-bold text-white">
-                {activeFiltersCount}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Select location"
+              onPress={() => setLocationModalOpen(true)}
+              className="flex-row items-center gap-1.5 rounded-full border border-line/80 bg-white px-3 py-1.5 shadow-2xs active:bg-canvas"
+            >
+              <MapPin size={14} color="#D97706" />
+              <Text className="text-xs font-bold text-text">
+                {appliedLocation}
               </Text>
-            </View>
-          </Pressable>
-
-          {/* Sort Dropdown Button */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Sort by"
-            onPress={() => setSortModalOpen(true)}
-            className="flex-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs active:bg-slate-50"
-          >
-            <Text className="text-xs font-bold text-slate-800">
-              Sort: {currentSortLabel}
+              <ChevronDown size={13} color={COLOR_TOKENS.textMuted} />
+            </Pressable>
+          </View>
+  
+          {/* Row 2: - Find jobs title & My Applications button */}
+          <View className="flex-row items-center justify-between">
+            <Text className="text-2xl font-black text-navy-900 tracking-tight">
+              Find jobs
             </Text>
-            <ChevronDown size={14} color="#64748B" />
-          </Pressable>
-        </View>
-
-        {/* Row 5: Horizontal Category Roles Carousel */}
-        <View className="-mx-4">
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 16 }}
-            contentContainerClassName="gap-2"
-          >
-            {CATEGORY_PILLS.map((cat) => {
-              const isSelected = selectedCategory === cat.value;
-              return (
-                <Pressable
-                  key={cat.label}
-                  accessibilityRole="button"
-                  accessibilityLabel={cat.label}
-                  onPress={() => setSelectedCategory(cat.value)}
-                  className={`rounded-full px-4 py-2 ${
-                    isSelected
-                      ? "bg-[#0B1B3D]"
-                      : "bg-slate-100 active:bg-slate-200"
-                  }`}
-                >
-                  <Text
-                    className={`text-xs ${
-                      isSelected ? "text-white font-bold" : "text-slate-800 font-semibold"
+  
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="My Applications"
+              onPress={() => router.push("/listings/my-applications" as never)}
+              className="flex-row items-center gap-1.5 rounded-xl border border-line/90 bg-white px-3.5 py-2 shadow-2xs active:bg-canvas"
+            >
+              <FileText size={15} color={COLOR_TOKENS.text} />
+              <Text className="text-xs font-bold text-navy-900">
+                My Applications
+              </Text>
+            </Pressable>
+          </View>
+  
+          {/* Row 3: Search input */}
+          <View className="flex-row items-center rounded-2xl border border-line bg-white px-4 py-3 shadow-2xs">
+            <Search size={18} color={COLOR_TOKENS.textMuted} />
+            <TextInput
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              placeholder="Job title, skills, or company"
+              placeholderTextColor={COLOR_TOKENS.textMuted}
+              value={draftQuery}
+              onChangeText={setDraftQuery}
+              onSubmitEditing={commitSearch}
+              returnKeyType="search"
+              className="ml-2.5 flex-1 text-sm text-text p-0"
+            />
+            {draftQuery ? (
+              <Pressable
+                onPress={() => {
+                  setDraftQuery("");
+                  setAppliedQuery("");
+                }}
+                hitSlop={8}
+              >
+                <X size={16} color={COLOR_TOKENS.textMuted} />
+              </Pressable>
+            ) : null}
+          </View>
+  
+          {/* Row 4: Filters & Sort Buttons */}
+          <View className="flex-row items-center gap-3">
+            {/* Filters Button */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Filters"
+              onPress={() => setFiltersModalOpen(true)}
+              className="flex-1 flex-row items-center justify-between rounded-xl border border-line bg-white px-4 py-2.5 shadow-2xs active:bg-canvas"
+            >
+              <View className="flex-row items-center gap-2">
+                <Filter size={15} color={COLOR_TOKENS.textSecondary} />
+                <Text className="text-xs font-bold text-text">Filters</Text>
+              </View>
+              <View className="size-5 items-center justify-center rounded-full bg-action">
+                <Text className="text-xs font-bold text-action-text">
+                  {activeFiltersCount}
+                </Text>
+              </View>
+            </Pressable>
+  
+            {/* Sort Dropdown Button */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Sort by"
+              onPress={() => setSortModalOpen(true)}
+              className="flex-1 flex-row items-center justify-between rounded-xl border border-line bg-white px-4 py-2.5 shadow-2xs active:bg-canvas"
+            >
+              <Text className="text-xs font-bold text-text">
+                Sort: {currentSortLabel}
+              </Text>
+              <ChevronDown size={14} color={COLOR_TOKENS.textMuted} />
+            </Pressable>
+          </View>
+  
+          {/* Row 5: Horizontal Category Roles Carousel */}
+          <View className="-mx-4">
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 16 }}
+              contentContainerClassName="gap-2"
+            >
+              {CATEGORY_PILLS.map((cat) => {
+                const isSelected = selectedCategory === cat.value;
+                return (
+                  <Pressable
+                    key={cat.label}
+                    accessibilityRole="button"
+                    accessibilityLabel={cat.label}
+                    onPress={() => setSelectedCategory(cat.value)}
+                    className={`rounded-full px-4 py-2 ${
+                      isSelected
+                        ? "bg-navy-900"
+                        : "bg-surface-sunken active:bg-warm-200"
                     }`}
                   >
-                    {cat.label}
-                  </Text>
+                    <Text
+                      className={`text-xs ${
+                        isSelected ? "text-white font-bold" : "text-text font-semibold"
+                      }`}
+                    >
+                      {cat.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+  
+          {/* Row 6: Results Count Indicator */}
+          <View className="pt-0.5">
+            <Text className="text-xs font-semibold text-text-secondary">
+              Showing{" "}
+              <Text className="font-bold text-action-strong">
+                {displayListings.length > 0 ? "1,245" : "0"}
+              </Text>{" "}
+              jobs in {appliedLocation}
+            </Text>
+          </View>
+  
+          {/* Row 7: Job Cards List */}
+          {listingsQuery.isLoading ? (
+            <View className="gap-3">
+              <ListingCardSkeleton />
+              <ListingCardSkeleton />
+              <ListingCardSkeleton />
+            </View>
+          ) : listingsQuery.isError ? (
+            <ErrorState
+              title="Could not load job listings"
+              message="Check your network connection and try again."
+              onAction={() => void listingsQuery.refetch()}
+            />
+          ) : displayListings.length === 0 ? (
+            <EmptyState
+              title="No career listings found"
+              description="We couldn't find any active job listings matching your search criteria. Try modifying your keywords or filters."
+              action={
+                <Pressable
+                  onPress={clearAllFilters}
+                  className="mt-3 rounded-xl bg-action px-5 py-2.5 active:bg-action-active"
+                >
+                  <Text className="text-xs font-bold text-action-text">Reset Filters</Text>
                 </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        {/* Row 6: Results Count Indicator */}
-        <View className="pt-0.5">
-          <Text className="text-xs font-semibold text-slate-700">
-            Showing{" "}
-            <Text className="font-bold text-[#EA580C]">
-              {displayListings.length > 0 ? "1,245" : "0"}
-            </Text>{" "}
-            jobs in {appliedLocation}
-          </Text>
-        </View>
-
-        {/* Row 7: Job Cards List */}
-        {listingsQuery.isLoading ? (
-          <View className="gap-3">
-            <ListingCardSkeleton />
-            <ListingCardSkeleton />
-            <ListingCardSkeleton />
-          </View>
-        ) : listingsQuery.isError ? (
-          <ErrorState
-            title="Could not load job listings"
-            message="Check your network connection and try again."
-            onAction={() => void listingsQuery.refetch()}
-          />
-        ) : displayListings.length === 0 ? (
-          <EmptyState
-            title="No career listings found"
-            description="We couldn't find any active job listings matching your search criteria. Try modifying your keywords or filters."
-            action={
-              <Pressable
-                onPress={clearAllFilters}
-                className="mt-3 rounded-xl bg-[#EA580C] px-5 py-2.5 active:bg-[#C2410C]"
-              >
-                <Text className="text-xs font-bold text-white">Reset Filters</Text>
-              </Pressable>
-            }
-          />
-        ) : (
-          <View className="gap-3 pb-8">
-            {displayListings.map((item) => (
-              <JobCard key={item.id} listing={item} />
-            ))}
-          </View>
-        )}
-      </ScrollView>
+              }
+            />
+          ) : (
+            <View className="gap-3 pb-8">
+              {displayListings.map((item) => (
+                <JobCard key={item.id} listing={item} />
+              ))}
+            </View>
+          )}
+        </ScrollView>
+      </View>
 
       {/* Sort Options Modal */}
       <Modal
@@ -397,10 +394,10 @@ function MobileListingsBrowseScreen() {
             onPress={(e) => e.stopPropagation?.()}
             className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl"
           >
-            <View className="flex-row items-center justify-between pb-3 border-b border-slate-100">
-              <Text className="text-base font-bold text-slate-900">Sort by</Text>
+            <View className="flex-row items-center justify-between pb-3 border-b border-warm-100">
+              <Text className="text-base font-bold text-text">Sort by</Text>
               <Pressable onPress={() => setSortModalOpen(false)} hitSlop={8}>
-                <X size={18} color="#64748B" />
+                <X size={18} color={COLOR_TOKENS.textMuted} />
               </Pressable>
             </View>
 
@@ -415,20 +412,20 @@ function MobileListingsBrowseScreen() {
                       setSortModalOpen(false);
                     }}
                     className={`flex-row items-center justify-between rounded-xl p-3 ${
-                      isSelected ? "bg-slate-50" : "active:bg-slate-50"
+                      isSelected ? "bg-canvas" : "active:bg-canvas"
                     }`}
                   >
                     <Text
                       className={`text-sm ${
                         isSelected
-                          ? "font-bold text-[#EA580C]"
-                          : "font-semibold text-slate-800"
+                          ? "font-bold text-action-strong"
+                          : "font-semibold text-text"
                       }`}
                     >
                       {opt.label}
                     </Text>
                     {isSelected ? (
-                      <Check size={16} color="#EA580C" strokeWidth={2.5} />
+                      <Check size={16} color={COLOR_TOKENS.actionStrong} strokeWidth={2.5} />
                     ) : null}
                   </Pressable>
                 );
@@ -453,12 +450,12 @@ function MobileListingsBrowseScreen() {
             onPress={(e) => e.stopPropagation?.()}
             className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl"
           >
-            <View className="flex-row items-center justify-between pb-3 border-b border-slate-100">
-              <Text className="text-base font-bold text-slate-900">
+            <View className="flex-row items-center justify-between pb-3 border-b border-warm-100">
+              <Text className="text-base font-bold text-text">
                 Choose Location
               </Text>
               <Pressable onPress={() => setLocationModalOpen(false)} hitSlop={8}>
-                <X size={18} color="#64748B" />
+                <X size={18} color={COLOR_TOKENS.textMuted} />
               </Pressable>
             </View>
 
@@ -473,20 +470,20 @@ function MobileListingsBrowseScreen() {
                       setLocationModalOpen(false);
                     }}
                     className={`flex-row items-center justify-between rounded-xl p-3 ${
-                      isSelected ? "bg-slate-50" : "active:bg-slate-50"
+                      isSelected ? "bg-canvas" : "active:bg-canvas"
                     }`}
                   >
                     <Text
                       className={`text-sm ${
                         isSelected
-                          ? "font-bold text-[#EA580C]"
-                          : "font-semibold text-slate-800"
+                          ? "font-bold text-action-strong"
+                          : "font-semibold text-text"
                       }`}
                     >
                       {city}
                     </Text>
                     {isSelected ? (
-                      <Check size={16} color="#EA580C" strokeWidth={2.5} />
+                      <Check size={16} color={COLOR_TOKENS.actionStrong} strokeWidth={2.5} />
                     ) : null}
                   </Pressable>
                 );
@@ -511,17 +508,17 @@ function MobileListingsBrowseScreen() {
             onPress={(e) => e.stopPropagation?.()}
             className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl gap-4 max-h-[85%]"
           >
-            <View className="flex-row items-center justify-between pb-2 border-b border-slate-100">
-              <Text className="text-base font-bold text-slate-900">Job Filters</Text>
+            <View className="flex-row items-center justify-between pb-2 border-b border-warm-100">
+              <Text className="text-base font-bold text-text">Job Filters</Text>
               <Pressable onPress={() => setFiltersModalOpen(false)} hitSlop={8}>
-                <X size={18} color="#64748B" />
+                <X size={18} color={COLOR_TOKENS.textMuted} />
               </Pressable>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} className="gap-4">
               {/* Employment Type */}
               <View className="gap-2">
-                <Text className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
                   Employment Type
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
@@ -534,13 +531,13 @@ function MobileListingsBrowseScreen() {
                         onPress={() => setEmploymentType(type)}
                         className={`rounded-full px-3.5 py-1.5 border ${
                           isSelected
-                            ? "border-[#EA580C] bg-[#EA580C]"
-                            : "border-slate-200 bg-white"
+                            ? "border-action bg-action"
+                            : "border-line bg-white"
                         }`}
                       >
                         <Text
                           className={`text-xs font-semibold ${
-                            isSelected ? "text-white font-bold" : "text-slate-800"
+                            isSelected ? "text-action-text font-bold" : "text-text"
                           }`}
                         >
                           {label}
@@ -553,7 +550,7 @@ function MobileListingsBrowseScreen() {
 
               {/* Work Mode */}
               <View className="gap-2">
-                <Text className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
                   Work Mode
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
@@ -567,13 +564,13 @@ function MobileListingsBrowseScreen() {
                           onPress={() => setWorkMode(mode)}
                           className={`rounded-full px-3.5 py-1.5 border ${
                             isSelected
-                              ? "border-[#EA580C] bg-[#EA580C]"
-                              : "border-slate-200 bg-white"
+                              ? "border-action bg-action"
+                              : "border-line bg-white"
                           }`}
                         >
                           <Text
                             className={`text-xs font-semibold ${
-                              isSelected ? "text-white font-bold" : "text-slate-800"
+                              isSelected ? "text-action-text font-bold" : "text-text"
                             }`}
                           >
                             {label}
@@ -587,7 +584,7 @@ function MobileListingsBrowseScreen() {
 
               {/* Min Salary */}
               <View className="gap-2">
-                <Text className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
                   Minimum Salary
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
@@ -605,13 +602,13 @@ function MobileListingsBrowseScreen() {
                         onPress={() => setMinSalary(tier.val)}
                         className={`rounded-full px-3.5 py-1.5 border ${
                           isSelected
-                            ? "border-[#EA580C] bg-[#EA580C]"
-                            : "border-slate-200 bg-white"
+                            ? "border-action bg-action"
+                            : "border-line bg-white"
                         }`}
                       >
                         <Text
                           className={`text-xs font-semibold ${
-                            isSelected ? "text-white font-bold" : "text-slate-800"
+                            isSelected ? "text-action-text font-bold" : "text-text"
                           }`}
                         >
                           {tier.label}
@@ -624,18 +621,18 @@ function MobileListingsBrowseScreen() {
             </ScrollView>
 
             {/* Bottom Actions */}
-            <View className="flex-row items-center gap-2 pt-2 border-t border-slate-100">
+            <View className="flex-row items-center gap-2 pt-2 border-t border-warm-100">
               <Pressable
                 onPress={clearAllFilters}
-                className="flex-1 items-center justify-center rounded-xl border border-slate-200 py-3 active:bg-slate-50"
+                className="flex-1 items-center justify-center rounded-xl border border-line py-3 active:bg-canvas"
               >
-                <Text className="text-xs font-bold text-slate-700">Reset</Text>
+                <Text className="text-xs font-bold text-text-secondary">Reset</Text>
               </Pressable>
               <Pressable
                 onPress={() => setFiltersModalOpen(false)}
-                className="flex-1 items-center justify-center rounded-xl bg-[#EA580C] py-3 active:bg-[#C2410C]"
+                className="flex-1 items-center justify-center rounded-xl bg-action py-3 active:bg-action-active"
               >
-                <Text className="text-xs font-bold text-white">Apply</Text>
+                <Text className="text-xs font-bold text-action-text">Apply</Text>
               </Pressable>
             </View>
           </Pressable>

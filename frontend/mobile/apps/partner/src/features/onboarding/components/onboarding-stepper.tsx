@@ -1,4 +1,4 @@
-import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 import { Check } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 
@@ -15,6 +15,7 @@ export function OnboardingStepper({
   stepLabel,
   variant = "segmented",
 }: OnboardingStepperProps) {
+  const t = useT();
   const steps = Array.from({ length: totalSteps }, (_, i) => i);
 
   return (
@@ -92,7 +93,7 @@ export function OnboardingStepper({
       {/* Step Caption (e.g. Step 1 of 4 · About you) */}
       <View style={styles.captionRow}>
         <Text style={styles.captionText}>
-          Step {currentStep + 1} of {totalSteps} · {stepLabel}
+          {t("screens.step")}{" "}{currentStep + 1} of {totalSteps} · {stepLabel}
         </Text>
       </View>
     </View>

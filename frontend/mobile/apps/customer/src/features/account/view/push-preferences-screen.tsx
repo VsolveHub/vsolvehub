@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/account/view/push-preferences.tsx
 import { useEffect, useState } from "react";
 import { describeError } from "@vsolve/query/native";
-import { Badge, Button, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Button, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
 import { enablePush, pushPermission, type PushPermission } from "@vsolve/mobile-core";
 import { AlertCircle, AlertTriangle, CheckCircle, ShieldAlert } from "lucide-react-native";
 import { Switch, View } from "react-native";
@@ -61,7 +61,7 @@ function PushPreferenceRow({
           disabled={isSaving || isLocked}
           onValueChange={onToggle}
           accessibilityLabel={`${preference.label} push notifications`}
-          trackColor={{ true: "#EA580C", false: "#E2E8F0" }}
+          trackColor={{ true: COLOR_TOKENS.actionStrong, false: "#E2E8F0" }}
         />
       </View>
     </View>
@@ -105,7 +105,7 @@ export function PushPreferencesScreen({ embedded = false }: { embedded?: boolean
       <View className="rounded-2xl border border-line bg-surface-sunken/40 p-4">
         {permissionState === "unavailable" && (
           <View className="flex-row items-start gap-3">
-            <AlertCircle size={20} color="#64748B" className="shrink-0 mt-0.5" />
+            <AlertCircle size={20} color={COLOR_TOKENS.textMuted} className="shrink-0 mt-0.5" />
             <View className="min-w-0 flex-1">
               <Text className="text-xs text-text-muted leading-relaxed">
                 Notifications are not available in Expo Go. They work in the installed app.
@@ -116,7 +116,7 @@ export function PushPreferencesScreen({ embedded = false }: { embedded?: boolean
 
         {permissionState === "granted" && (
           <View className="flex-row items-start gap-3">
-            <CheckCircle size={20} color="#059669" className="shrink-0 mt-0.5" />
+            <CheckCircle size={20} color={COLOR_TOKENS.successText} className="shrink-0 mt-0.5" />
             <View className="min-w-0 flex-1">
               <View className="flex-row items-center gap-2">
                 <Text className="text-sm font-bold text-navy-900">Notifications active</Text>
@@ -159,7 +159,7 @@ export function PushPreferencesScreen({ embedded = false }: { embedded?: boolean
                 <Text className="text-sm font-bold text-navy-900">Notifications blocked in device settings</Text>
                 <Badge tone="warning">Blocked</Badge>
               </View>
-              <Text className="mt-1 text-xs text-amber-900/90 leading-relaxed">
+              <Text className="mt-1 text-xs text-warning-text/90 leading-relaxed">
                 You have blocked notifications for this app. Go to your device settings, set Notifications to Allow, and return to the app.
               </Text>
             </View>
@@ -168,9 +168,9 @@ export function PushPreferencesScreen({ embedded = false }: { embedded?: boolean
       </View>
 
       {permissionState !== "granted" && permissionState !== "unavailable" && (
-        <View className="rounded-xl px-4 py-2.5 bg-amber-50/70 border border-amber-200/60 flex-row items-center gap-2">
+        <View className="rounded-xl px-4 py-2.5 bg-warning-surface/70 border border-warning-line/60 flex-row items-center gap-2">
           <AlertTriangle size={14} color="#D97706" className="shrink-0" />
-          <Text className="text-[11px] text-amber-900 flex-1">
+          <Text className="text-xs text-warning-text flex-1">
             {permissionState === "denied"
               ? "Notifications are blocked in device settings. Unblock notifications to receive alerts."
               : "Notifications are not enabled yet. These preferences will take effect once alerts are allowed."}

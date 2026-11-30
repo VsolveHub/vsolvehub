@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { describeError } from "@vsolve/query/native";
-import { ConfirmAction, ErrorState, Spinner, Text, buttonStyles, formatMoney } from "@vsolve/mobile-ui";
+import { ConfirmAction, ErrorState, Spinner, Text, buttonStyles, formatMoney, useT } from "@vsolve/mobile-ui";
 
 import { CrewMixTable } from "@/features/crew-offer/view/crew-mix-table";
 import { ProposalStatus } from "@/features/proposal/view/proposal-status";
@@ -32,6 +32,7 @@ import { VisitActionBar } from "./visit-action-bar";
 import { VisitNowCard } from "./visit-now-card";
 
 export function EnquiryDetailScreen({ invitationId }: { invitationId: string }) {
+  const t = useT();
   const enquiry = usePartnerEnquiry(invitationId);
 
   if (enquiry.isPending) {
@@ -39,7 +40,7 @@ export function EnquiryDetailScreen({ invitationId }: { invitationId: string }) 
       <Screen>
         <View className="flex-1 flex-row items-center justify-center gap-2 py-16">
           <Spinner size="sm" />
-          <Text className="text-text-secondary">Loading this enquiry…</Text>
+          <Text className="text-text-secondary">{t("enquiry.detail.loading")}</Text>
         </View>
       </Screen>
     );
@@ -72,6 +73,7 @@ export function EnquiryDetailScreen({ invitationId }: { invitationId: string }) 
 }
 
 function EnquiryDecision({ detail }: { readonly detail: EnquiryDetail }) {
+  const t = useT();
   const router = useRouter();
   const enquiry = readEnquiryRecord(detail);
   const permissions = permissionsFor(enquiry.status);
@@ -142,13 +144,13 @@ function EnquiryDecision({ detail }: { readonly detail: EnquiryDetail }) {
           {permissions.canAccept ? (
             <Pressable accessibilityRole="button" onPress={() => setConfirmingAccept(true)} disabled={inFlight} className="h-16 flex-row items-center justify-center gap-3 rounded-[20px] bg-success-text disabled:opacity-60">
               <Pictogram name="yes" size="md" className="text-surface" />
-              <Text className="text-lg font-bold text-surface">Accept</Text>
+              <Text className="text-lg font-bold text-surface">{t("notifications.liveBooking.accept")}</Text>
             </Pressable>
           ) : null}
           {permissions.canDecline ? (
-            <Pressable accessibilityRole="button" onPress={() => setDeclining(true)} disabled={inFlight} className="h-14 flex-row items-center justify-center gap-2.5 rounded-[18px] border border-line bg-surface disabled:opacity-60">
+            <Pressable accessibilityRole="button" onPress={() => setDeclining(true)} disabled={inFlight} className="min-h-14 flex-row items-center justify-center gap-2.5 rounded-[18px] border border-line bg-surface disabled:opacity-60">
               <Pictogram name="no" size="md" className="text-text-muted" />
-              <Text className="text-base font-bold text-text-secondary">Decline</Text>
+              <Text className="text-base font-bold text-text-secondary">{t("notifications.liveBooking.decline")}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -157,9 +159,9 @@ function EnquiryDecision({ detail }: { readonly detail: EnquiryDetail }) {
       <ConfirmAction
         open={confirmingAccept}
         onOpenChange={setConfirmingAccept}
-        title="Accept this enquiry"
-        consequence="Accepting takes one of the customer's quote slots and holds your availability for these dates. You are not committing to a price yet — your quote comes next."
-        confirmLabel="Accept"
+        title={t("enquiry.detail.acceptDialog.title")}
+        consequence={t("enquiry.detail.acceptDialog.consequence")}
+        confirmLabel={t("notifications.liveBooking.accept")}
         pending={accept.isPending}
         onConfirm={() => accept.mutate(undefined, { onSettled: () => setConfirmingAccept(false) })}
       />
@@ -175,25 +177,26 @@ function EnquiryDecision({ detail }: { readonly detail: EnquiryDetail }) {
 }
 
 function EnquiryHero({ enquiry, isProject, showsEarning }: { readonly enquiry: EnquiryRecord; readonly isProject: boolean; readonly showsEarning: boolean }) {
+  const t = useT();
   const showsLocality = enquiry.siteAddress === null && enquiry.approximateArea.trim() !== "";
   return (
     <View className="flex-row items-center justify-between gap-3 bg-navy-900 p-4">
       <View className="min-w-0 flex-1 gap-1">
-        <Text className="text-[0.6875rem] font-bold uppercase tracking-[0.06em] text-navy-200">{isProject ? "Project enquiry" : "Workforce enquiry"}</Text>
-        <Text numberOfLines={1} className="text-[1.1875rem] font-bold leading-snug text-surface">{enquiry.serviceName === "" ? "Enquiry" : enquiry.serviceName}</Text>
+        <Text className="text-xs font-bold uppercase tracking-[0.06em] text-navy-200">{isProject ? "Project enquiry" : "Workforce enquiry"}</Text>
+        <Text className="text-[1.1875rem] font-bold leading-snug text-surface">{enquiry.serviceName === "" ? "Enquiry" : enquiry.serviceName}</Text>
         {showsLocality ? (
           <View className="flex-row items-center gap-1">
             <Pictogram name="distance" size="xs" className="text-navy-100" />
-            <Text numberOfLines={1} className="text-xs font-semibold text-navy-100">Near {enquiry.approximateArea}</Text>
+            <Text className="text-xs font-semibold text-navy-100">{t("screens.near", { approximateArea: enquiry.approximateArea })}</Text>
           </View>
         ) : null}
       </View>
       {isProject && enquiry.status === "QUOTED" ? (
-        <Text className="shrink-0 rounded-full bg-success-surface px-3 py-2 text-xs font-extrabold text-success-text">Estimate sent</Text>
+        <Text className="shrink-0 rounded-full bg-success-surface px-3 py-2 text-xs font-extrabold text-success-text">{t("enquiry.detail.hero.estimateSent")}</Text>
       ) : showsEarning && enquiry.fixedVisitEarningPaise !== null ? (
         <View className="shrink-0 items-end rounded-2xl bg-navy-800 px-3 py-2">
           <Text className="text-base font-extrabold leading-none text-surface">{formatMoney(enquiry.fixedVisitEarningPaise)}</Text>
-          <Text className="mt-1 text-[0.625rem] font-bold uppercase tracking-wide text-navy-200">for this visit</Text>
+          <Text className="mt-1 text-xs font-bold uppercase tracking-wide text-navy-200">{t("enquiry.detail.hero.forThisVisit")}</Text>
         </View>
       ) : (
         <View className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-navy-500">
@@ -211,12 +214,13 @@ function ProjectNow({ enquiry, visit, closed }: { readonly enquiry: EnquiryRecor
 }
 
 function QuoteAction() {
+  const t = useT();
   return (
     <ErrorState
       inline
       severity="info"
-      title="No quote form for this yet"
-      message="Vsolve cannot show a quote form for this kind of work in this version of the app. Support can take your quote over the phone."
+      title={t("enquiry.detail.noQuoteForm.title")}
+      message={t("enquiry.detail.noQuoteForm.message")}
     />
   );
 }
@@ -226,6 +230,7 @@ function Screen({ children }: { children: ReactNode }) {
 }
 
 function ClosedNotice({ enquiry }: { readonly enquiry: EnquiryRecord }) {
+  const t = useT();
   const router = useRouter();
   const status = describeStatus(enquiry.status, enquiry.declineReasonCode);
   return (
@@ -236,7 +241,7 @@ function ClosedNotice({ enquiry }: { readonly enquiry: EnquiryRecord }) {
       <Text className="text-center text-lg font-extrabold tracking-[-0.02em] text-text">{status.label}</Text>
       <Text className="max-w-xs text-center text-sm leading-6 text-text-secondary">{status.meaning}</Text>
       <Pressable accessibilityRole="button" onPress={() => router.push("/work/all" as never)} className={buttonStyles({ variant: "outline", className: "mt-2" })}>
-        <Text className="text-sm font-semibold text-text">Back to Work</Text>
+        <Text className="text-sm font-semibold text-text">{t("visit.screen.backToWork")}</Text>
       </Pressable>
     </View>
   );

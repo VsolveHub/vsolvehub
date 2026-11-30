@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/booking/view/workspace.tsx
 import type { Schemas } from "@vsolve/api-client";
-import { Button, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, Text } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
@@ -76,7 +76,7 @@ export function BookingWorkspace({
             }}
             className="size-9 items-center justify-center rounded-full border border-line bg-surface shadow-2xs active:bg-surface-hover"
           >
-            <ChevronLeft size={18} color="#00112e" />
+            <ChevronLeft size={18} color={COLOR_TOKENS.text} />
           </Pressable>
           <Text className="text-xl font-bold text-text">{service.name}</Text>
         </View>

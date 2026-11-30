@@ -1,4 +1,4 @@
-import { Badge, Card, COLOR_TOKENS, Text, cn } from "@vsolve/mobile-ui";
+import { Badge, Card, COLOR_TOKENS, Text, cn, useT } from "@vsolve/mobile-ui";
 import { Image, Pressable, View } from "react-native";
 import { Edit3, MapPin, Pause, Play, Send, Trash2 } from "lucide-react-native";
 
@@ -24,6 +24,7 @@ export function RentalAdCard({
   onDelete?: (asset: PartnerRentalAsset) => void;
   isSubmitting?: boolean;
 }) {
+  const t = useT();
   const badge = getRentalStatusBadge(asset.status, asset.moderation_status);
   const isPaused = asset.status === "PAUSED";
   const photo = asset.media?.[0]?.url || asset.image_urls?.[0];
@@ -47,7 +48,7 @@ export function RentalAdCard({
         <View className="flex-1 justify-between">
           <View>
             <View className="flex-row items-center justify-between gap-2">
-              <Text className="flex-1 text-base font-bold text-text" numberOfLines={1}>
+              <Text className="flex-1 text-base font-bold text-text">
                 {asset.title}
               </Text>
               <Badge tone={badge.tone}>{badge.label}</Badge>
@@ -56,7 +57,7 @@ export function RentalAdCard({
             {asset.location_text ? (
               <View className="mt-1 flex-row items-center gap-1">
                 <MapPin size={12} color={COLOR_TOKENS.textMuted} />
-                <Text className="text-xs text-text-muted" numberOfLines={1}>
+                <Text className="text-xs text-text-muted">
                   {asset.location_text}
                 </Text>
               </View>
@@ -69,8 +70,7 @@ export function RentalAdCard({
               <Text className="text-xs font-normal text-text-muted"> / day</Text>
             </Text>
             <Text className="text-xs text-text-muted tabular-nums">
-              · Deposit {formatPaise(asset.deposit_paise)}
-            </Text>
+              {t("screens.deposit", { formatPaise: formatPaise(asset.deposit_paise) })}</Text>
           </View>
         </View>
       </View>
@@ -82,7 +82,7 @@ export function RentalAdCard({
           <View className="flex-row items-center gap-1.5">
             <View className="h-2 w-2 rounded-full bg-emerald-500" />
             <Text className="text-xs text-text-secondary">
-              Available:{" "}
+              {t("screens.available")}{" "}
               <Text className="font-bold text-navy-900 tabular-nums">
                 {asset.quantity_available ?? 1} {asset.quantity_available === 1 ? "unit" : "units"}
               </Text>
@@ -94,7 +94,7 @@ export function RentalAdCard({
               accessibilityRole="button"
               disabled={isSubmitting}
               onPress={() => onSubmitForReview(asset)}
-              className="flex-row items-center gap-1.5 rounded-lg bg-[#f87000] px-3 py-1.5 active:opacity-85 shadow-xs"
+              className="flex-row items-center gap-1.5 rounded-lg bg-signal-500 px-3 py-1.5 active:opacity-85 shadow-xs"
             >
               <Send size={11} color="#ffffff" />
               <Text className="text-xs font-bold text-white">
@@ -113,7 +113,7 @@ export function RentalAdCard({
             className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-line bg-surface py-2 px-2.5 active:bg-surface-sunken"
           >
             <Edit3 size={13} color="#00112e" />
-            <Text className="text-xs font-semibold text-navy-900">Edit</Text>
+            <Text className="text-xs font-semibold text-navy-900">{t("common.edit")}</Text>
           </Pressable>
 
           {/* Pause / Resume Button */}
@@ -131,12 +131,12 @@ export function RentalAdCard({
             {isPaused ? (
               <>
                 <Play size={13} color="#059669" />
-                <Text className="text-xs font-bold text-emerald-800">Resume</Text>
+                <Text className="text-xs font-bold text-emerald-800">{t("stays.card.resume")}</Text>
               </>
             ) : (
               <>
                 <Pause size={13} color="#334155" />
-                <Text className="text-xs font-semibold text-slate-800">Pause</Text>
+                <Text className="text-xs font-semibold text-slate-800">{t("stays.card.pause")}</Text>
               </>
             )}
           </Pressable>
@@ -145,13 +145,13 @@ export function RentalAdCard({
           {onDelete ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Delete equipment listing"
+              accessibilityLabel={t("screens.deleteEquipmentListing")}
               disabled={isSubmitting}
               onPress={() => onDelete(asset)}
               className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 py-2 px-2.5 active:bg-rose-100"
             >
               <Trash2 size={13} color="#e11d48" />
-              <Text className="text-xs font-semibold text-rose-700">Delete</Text>
+              <Text className="text-xs font-semibold text-rose-700">{t("common.delete")}</Text>
             </Pressable>
           ) : null}
         </View>

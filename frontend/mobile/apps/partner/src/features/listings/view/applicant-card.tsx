@@ -1,5 +1,5 @@
 import { Alert, Linking, Pressable, View } from "react-native";
-import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 import {
   Award,
   Calendar,
@@ -47,6 +47,7 @@ export function ApplicantCard({
   onScheduleInterview,
   onReport,
 }: ApplicantCardProps) {
+  const t = useT();
   const status = (application.status ?? "SUBMITTED").toUpperCase();
   const stepLabel = HIRING_STEP_LABELS[status] ?? status;
   const closed = ["REJECTED", "WITHDRAWN", "EXPIRED"].includes(status);
@@ -98,7 +99,7 @@ export function ApplicantCard({
     if (phone) {
       void Linking.openURL(`tel:${phone}`);
     } else {
-      Alert.alert("Contact Hidden", "Please reveal candidate contact first.");
+      Alert.alert(t("screens.contactHidden"), t("screens.pleaseRevealCandidateContactFirst"));
     }
   };
 
@@ -126,12 +127,12 @@ export function ApplicantCard({
           <Text className="text-base font-bold text-text">{candidateName.trim().charAt(0).toUpperCase()}</Text>
         </View>
         <View className="min-w-0 flex-1">
-          <Text className="text-lg font-semibold text-text" numberOfLines={1}>
+          <Text className="text-lg font-semibold text-text">
             {candidateName}
           </Text>
           <View className="mt-0.5 flex-row items-center gap-1.5">
             <Calendar size={12} color="#756c5e" />
-            <Text className="text-xs text-text-muted">Applied {formatDmy(application.created_at)}</Text>
+            <Text className="text-xs text-text-muted">{t("screens.applied", { formatDmy: formatDmy(application.created_at) })}</Text>
           </View>
         </View>
         {closed ? (
@@ -156,8 +157,7 @@ export function ApplicantCard({
               <View key={name} className="flex-1 gap-1.5">
                 <View className={`h-1 rounded-full ${reached ? "bg-signal-500" : "bg-line"}`} />
                 <Text
-                  numberOfLines={1}
-                  className={`text-[11px] ${i === currentIdx ? "font-semibold text-text" : "text-text-muted"}`}
+                  className={`text-xs ${i === currentIdx ? "font-semibold text-text" : "text-text-muted"}`}
                 >
                   {name}
                 </Text>
@@ -192,10 +192,10 @@ export function ApplicantCard({
           {resumeUrl ? (
             <Pressable onPress={handleOpenResume} className="flex-row items-center gap-2">
               <ExternalLink size={15} color="#071328" />
-              <Text className="text-sm font-medium text-text">Resume Link: View Profile / CV</Text>
+              <Text className="text-sm font-medium text-text">{t("screens.resumeLinkViewProfileCv")}</Text>
             </Pressable>
           ) : (
-            <Text className="text-sm text-text-muted">No resume link provided</Text>
+            <Text className="text-sm text-text-muted">{t("listings.applicant.noResumeLink")}</Text>
           )}
         </View>
         <View className="flex-row items-center justify-between gap-3 border-t border-line bg-surface-sunken px-3.5 py-3">
@@ -207,19 +207,19 @@ export function ApplicantCard({
                   <Text className="text-sm font-semibold text-text">{phone}</Text>
                 </Pressable>
               ) : (
-                <Text className="text-sm text-text-muted">No phone number on file</Text>
+                <Text className="text-sm text-text-muted">{t("screens.noPhoneNumberOnFile")}</Text>
               )}
               <View className="flex-row items-center gap-1">
                 <CheckCircle2 size={13} color="#0e7c3a" />
-                <Text className="text-xs font-medium text-success-text">Contact unlocked</Text>
+                <Text className="text-xs font-medium text-success-text">{t("listings.applicant.contactUnlocked")}</Text>
               </View>
             </>
           ) : (
             <>
               <View className="flex-1 flex-row items-center gap-2">
                 <Lock size={15} color="#756c5e" />
-                <Text className="text-sm text-text-muted" numberOfLines={1}>
-                  Direct contact masked
+                <Text className="text-sm text-text-muted">
+                  {t("screens.directContactMasked")}
                 </Text>
               </View>
               <Pressable
@@ -227,7 +227,7 @@ export function ApplicantCard({
                 className="min-h-9 flex-row items-center gap-1.5 rounded-lg bg-navy-900 px-3.5 active:opacity-90"
               >
                 <Unlock size={13} color="#ffffff" />
-                <Text className="text-sm font-semibold text-white">Reveal Phone</Text>
+                <Text className="text-sm font-semibold text-white">{t("screens.revealPhone")}</Text>
               </Pressable>
             </>
           )}
@@ -284,7 +284,7 @@ export function ApplicantCard({
             className="min-h-12 flex-row items-center justify-center gap-2 rounded-xl bg-success px-4 active:opacity-90"
           >
             <Award size={16} color="#ffffff" />
-            <Text className="text-sm font-semibold text-white">Mark as hired</Text>
+            <Text className="text-sm font-semibold text-white">{t("screens.markAsHired")}</Text>
           </Pressable>
         ) : null}
 
@@ -297,7 +297,7 @@ export function ApplicantCard({
                 className="min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-success-line bg-success-surface px-3 active:opacity-80"
               >
                 <UserCheck size={15} color="#0e7c3a" />
-                <Text className="text-sm font-semibold text-success-text">Shortlist</Text>
+                <Text className="text-sm font-semibold text-success-text">{t("listings.applicant.shortlist")}</Text>
               </Pressable>
             ) : null}
 
@@ -308,7 +308,7 @@ export function ApplicantCard({
                 className="min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-success-line bg-success-surface px-3 active:opacity-80"
               >
                 <CheckCircle2 size={15} color="#0e7c3a" />
-                <Text className="text-sm font-semibold text-success-text">Mark connected</Text>
+                <Text className="text-sm font-semibold text-success-text">{t("listings.applicant.markConnected")}</Text>
               </Pressable>
             ) : null}
 
@@ -319,7 +319,7 @@ export function ApplicantCard({
                 className="min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3 active:bg-surface-hover"
               >
                 <UserX size={15} color="#756c5e" />
-                <Text className="text-sm font-medium text-text-secondary">Not selected</Text>
+                <Text className="text-sm font-medium text-text-secondary">{t("listings.applicant.notSelected")}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -331,7 +331,7 @@ export function ApplicantCard({
             className="min-h-9 flex-row items-center justify-center gap-1.5 self-center px-3 active:opacity-70"
           >
             <Flag size={13} color="#756c5e" />
-            <Text className="text-xs font-medium text-text-muted">Report</Text>
+            <Text className="text-xs font-medium text-text-muted">{t("listings.applicant.report")}</Text>
           </Pressable>
         ) : null}
       </View>

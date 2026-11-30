@@ -35,7 +35,7 @@ from .items import (
     replace_cart_item,
     update_cart_item,
 )
-from .merging import merge_session_cart, resolve_session_cart_merge
+from .merging import carry_session_cart, merge_session_cart, resolve_session_cart_merge
 from .windows import (
     WINDOW_SIGNING_SALT,
     WINDOW_SIGNING_VERSION,
@@ -69,6 +69,7 @@ __all__ = [
     "_window_start_from_id",
     "add_cart_item",
     "build_arrival_window_grid",
+    "carry_session_cart",
     "clear_booked_cart_items",
     "compute_instant_availability",
     "create_booking_windows",

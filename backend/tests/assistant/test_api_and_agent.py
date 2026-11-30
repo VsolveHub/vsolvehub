@@ -1,5 +1,6 @@
 """The HTTP surface and the tool loop, with a scripted model standing in for the vendor."""
 
+import logging
 from collections.abc import Sequence
 from datetime import timedelta
 from http import HTTPStatus
@@ -63,12 +64,20 @@ def _reply(text: str = "", *calls: ToolCall) -> ModelReply:
 
 @pytest.fixture
 def enabled(settings: SettingsWrapper) -> None:
-    settings.ASSISTANT_ENABLED = True
+    settings.AI_ASSISTANT_ENABLED = True
 
 
 def _use(monkeypatch: pytest.MonkeyPatch, model: ScriptedModel) -> ScriptedModel:
     monkeypatch.setattr(views, "chat_model_from_settings", lambda: model)
     return model
+
+
+def _customer(phone_number: str = "+919811111111") -> APIClient:
+    """A signed-in Customer's client: the chat refuses anyone else."""
+
+    client = APIClient()
+    client.force_authenticate(User.objects.create_user(phone_number=phone_number))
+    return client
 
 
 def _start(client: APIClient) -> str:
@@ -86,22 +95,73 @@ def _send(client: APIClient, token: str, text: str, message_id: str) -> Any:
     )
 
 
-def test_a_disabled_assistant_refuses_to_start(settings: SettingsWrapper) -> None:
-    settings.ASSISTANT_ENABLED = False
+def _no_model_may_be_built(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse() -> ScriptedModel:
+        raise AssertionError("the guided chat must not build a model")
 
-    response = APIClient().post("/api/v1/assistant/conversations/")
-
-    assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
-    assert response.json()["error"]["code"] == "assistant_unavailable"
+    monkeypatch.setattr(views, "chat_model_from_settings", refuse)
 
 
-def test_a_disabled_assistant_refuses_reads_too(settings: SettingsWrapper) -> None:
-    settings.ASSISTANT_ENABLED = False
+def test_switched_off_the_chat_still_starts_and_says_it_is_guided(
+    settings: SettingsWrapper, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.AI_ASSISTANT_ENABLED = False
+    _no_model_may_be_built(monkeypatch)
+    client = _customer()
 
-    response = APIClient().get("/api/v1/assistant/conversation/", **{TOKEN: "any-token"})
+    token = _start(client)
+    read = client.get("/api/v1/assistant/conversation/", **{TOKEN: token})
 
-    assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
-    assert response.json()["error"]["code"] == "assistant_unavailable"
+    assert read.status_code == HTTPStatus.OK
+    assert read.json()["mode"] == "guided"
+
+
+def test_switched_off_a_message_is_answered_without_a_model(
+    settings: SettingsWrapper, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.AI_ASSISTANT_ENABLED = False
+    _no_model_may_be_built(monkeypatch)
+    client = _customer()
+    token = _start(client)
+
+    response = _send(client, token, "hello", "msg-00000010")
+
+    assert response.status_code == HTTPStatus.OK, response.json()
+    answer = response.json()["messages"][-1]
+    assert answer["sender"] == "assistant"
+    assert answer["text"]
+    stored = AssistantMessage.objects.get(role=AssistantMessage.Role.ASSISTANT)
+    assert (stored.provider, stored.input_tokens, stored.output_tokens) == ("guided", 0, 0)
+    assert AssistantSession.objects.get().input_tokens == 0
+
+
+def test_switched_on_without_a_key_the_guided_chat_answers_and_it_is_logged(
+    settings: SettingsWrapper, caplog: pytest.LogCaptureFixture
+) -> None:
+    settings.AI_ASSISTANT_ENABLED = True
+    settings.ASSISTANT_PRIMARY_PROVIDER = "gemini"
+    settings.ASSISTANT_FALLBACK_PROVIDER = ""
+    settings.GEMINI_API_KEY = ""
+    client = _customer()
+
+    with caplog.at_level(logging.ERROR, logger="apps.assistant.views"):
+        token = _start(client)
+        response = _send(client, token, "hello", "msg-00000011")
+
+    assert response.status_code == HTTPStatus.OK
+    assert AssistantMessage.objects.get(role=AssistantMessage.Role.ASSISTANT).provider == "guided"
+    assert any(r.getMessage() == "assistant.ai_not_configured" for r in caplog.records)
+
+
+@pytest.mark.usefixtures("enabled")
+def test_switched_on_the_conversation_says_it_is_the_ai(monkeypatch: pytest.MonkeyPatch) -> None:
+    _use(monkeypatch, ScriptedModel([]))
+    client = _customer()
+    token = _start(client)
+
+    body = client.get("/api/v1/assistant/conversation/", **{TOKEN: token}).json()
+
+    assert body["mode"] == "ai"
 
 
 @pytest.mark.usefixtures("enabled")
@@ -109,7 +169,7 @@ def test_a_conversation_opens_with_a_greeting_and_needs_its_token(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _use(monkeypatch, ScriptedModel([]))
-    client = APIClient()
+    client = _customer()
     token = _start(client)
 
     body = client.get("/api/v1/assistant/conversation/", **{TOKEN: token}).json()
@@ -121,7 +181,7 @@ def test_a_conversation_opens_with_a_greeting_and_needs_its_token(
         "actions": [],
         "created_at": body["messages"][0]["created_at"],
     }
-    assert body["signed_in"] is False
+    assert body["signed_in"] is True
     assert client.get("/api/v1/assistant/conversation/").status_code == HTTPStatus.NOT_FOUND
     wrong = client.get("/api/v1/assistant/conversation/", **{TOKEN: "not-a-token"})
     assert wrong.status_code == HTTPStatus.NOT_FOUND
@@ -142,7 +202,7 @@ def test_a_message_runs_a_tool_and_the_customer_never_sees_tool_data(
             ]
         ),
     )
-    client = APIClient()
+    client = _customer()
     token = _start(client)
 
     response = _send(client, token, "socket not working", "msg-00000001")
@@ -164,7 +224,7 @@ def test_a_message_runs_a_tool_and_the_customer_never_sees_tool_data(
 @pytest.mark.usefixtures("enabled")
 def test_resending_a_message_replays_the_stored_answer(monkeypatch: pytest.MonkeyPatch) -> None:
     model = _use(monkeypatch, ScriptedModel([_reply("Hello! What do you need?")]))
-    client = APIClient()
+    client = _customer()
     token = _start(client)
 
     first = _send(client, token, "hi", "msg-00000002").json()
@@ -177,7 +237,7 @@ def test_resending_a_message_replays_the_stored_answer(monkeypatch: pytest.Monke
 @pytest.mark.usefixtures("enabled")
 def test_a_vendor_outage_becomes_an_apology_not_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
     _use(monkeypatch, ScriptedModel([ChatModelUnavailableError("503")]))
-    client = APIClient()
+    client = _customer()
     token = _start(client)
 
     response = _send(client, token, "hi", "msg-00000003")
@@ -187,31 +247,46 @@ def test_a_vendor_outage_becomes_an_apology_not_an_error(monkeypatch: pytest.Mon
 
 
 @pytest.mark.usefixtures("enabled")
-def test_a_signed_out_conversation_is_claimed_and_then_private(
+def test_a_conversation_is_private_to_the_customer_who_started_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _use(monkeypatch, ScriptedModel([]))
-    token = _start(APIClient())
-    owner = User.objects.create_user(phone_number="+919811111111")
-    stranger = User.objects.create_user(phone_number="+919822222222")
-    owner_client, stranger_client = APIClient(), APIClient()
-    owner_client.force_authenticate(owner)
-    stranger_client.force_authenticate(stranger)
+    owner = _customer("+919811111111")
+    stranger = _customer("+919822222222")
+    token = _start(owner)
 
-    claimed = owner_client.get("/api/v1/assistant/conversation/", **{TOKEN: token})
+    mine = owner.get("/api/v1/assistant/conversation/", **{TOKEN: token})
+    theirs = stranger.get("/api/v1/assistant/conversation/", **{TOKEN: token})
 
-    assert claimed.status_code == HTTPStatus.OK
-    assert claimed.json()["signed_in"] is True
-    assert AssistantSession.objects.get().customer_id == owner.id
-    for other in (stranger_client, APIClient()):
-        response = other.get("/api/v1/assistant/conversation/", **{TOKEN: token})
-        assert response.status_code == HTTPStatus.NOT_FOUND
+    assert mine.status_code == HTTPStatus.OK
+    assert AssistantSession.objects.get().customer.phone_number == "+919811111111"
+    assert theirs.status_code == HTTPStatus.NOT_FOUND, "not forbidden: a token cannot be probed"
+
+
+def test_signed_out_requests_are_refused_before_any_conversation_exists() -> None:
+    browser = APIClient()
+
+    responses = [
+        browser.post("/api/v1/assistant/conversations/"),
+        browser.get("/api/v1/assistant/conversation/", **{TOKEN: "any-token"}),
+        browser.post(
+            "/api/v1/assistant/conversation/messages/",
+            {"text": "hello", "client_message_id": "msg-00000099"},
+            format="json",
+            **{TOKEN: "any-token"},
+        ),
+    ]
+
+    for response in responses:
+        assert response.status_code == HTTPStatus.FORBIDDEN, response.json()
+        assert response.json()["error"]["code"] == "not_authenticated"
+    assert not AssistantSession.objects.exists()
 
 
 @pytest.mark.usefixtures("enabled")
 def test_a_second_message_while_answering_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     _use(monkeypatch, ScriptedModel([]))
-    client = APIClient()
+    client = _customer()
     token = _start(client)
     AssistantSession.objects.update(busy_until=timezone.now() + timedelta(seconds=60))
 
@@ -227,7 +302,7 @@ def test_a_conversation_has_a_message_ceiling(
 ) -> None:
     settings.ASSISTANT_MAX_USER_MESSAGES_PER_SESSION = 1
     _use(monkeypatch, ScriptedModel([_reply("Hi!")]))
-    client = APIClient()
+    client = _customer()
     token = _start(client)
 
     assert _send(client, token, "one", "msg-00000005").status_code == HTTPStatus.OK

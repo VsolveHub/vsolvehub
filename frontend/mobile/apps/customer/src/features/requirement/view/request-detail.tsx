@@ -1,6 +1,7 @@
 // Ported from frontend/apps/customer/features/requirement/view/request-detail-screen.tsx
-import { categorizeError, describeError, isFreelyEditable, useServerCountdown } from "@vsolve/query/native";
-import {
+import { bookingPhase, categorizeError, describeError, isFreelyEditable, useServerCountdown } from "@vsolve/query/native";
+import { AppHeader,
+  COLOR_TOKENS,
   Badge,
   Button,
   EmptyState,
@@ -11,10 +12,8 @@ import {
   Text,
   Timeline,
   TimelineEvent,
-  buttonStyles,
-} from "@vsolve/mobile-ui";
+  buttonStyles } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 
@@ -23,6 +22,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { toEngagementLists } from "@/features/engagement/adapters";
 import { useEngagements } from "@/features/engagement/queries";
 import { RequestAccessPanel } from "@/features/access/view/request-access-panel";
+import { useRateCardState } from "@/features/crew/queries";
+import { CrewDispatchPanel, isFullScreenCrewPhase } from "@/features/crew/view/crew-dispatch-panel";
+import { QuestionInbox } from "@/features/quotes/view/question-inbox";
 import { toArchetype, toRequestHeader, toServerAttachmentRows, toTimelineEvents, type RequestRowView, type TimelineEventView } from "@/features/requirement/adapters";
 import { engagementDestination } from "@/features/requirement/model/engagement-redirect";
 import {
@@ -36,7 +38,6 @@ import { useQuoteTeasers } from "@/features/access/queries";
 import { useRequirement, useRequirementTimeline } from "@/features/requirement/queries";
 import { REQUEST_STATE_COPY } from "@/features/requirement/view/request-state";
 import {
-  bookCrewFeeHref,
   engagementHref,
   receiptHref,
   requestQuotesHref,
@@ -89,7 +90,6 @@ function isSameWords(a: string, b: string): boolean {
 
 export function RequestDetail({ requirementId }: { requirementId: string }) {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const requirementQuery = useRequirement(requirementId);
   const timelineQuery = useRequirementTimeline(requirementId);
   const draft = requirementQuery.data ?? null;
@@ -129,6 +129,13 @@ export function RequestDetail({ requirementId }: { requirementId: string }) {
           budget === null ? null : { label: "Budget you gave", value: budget },
         ].filter((fact): fact is { label: string; value: string } => fact !== null);
 
+  // On a phone, waiting for a crew and running out of crews are whole screens rather than
+  // panels on the request — the website's phone layout. The request hands the screen over.
+  const isCrewRequest =
+    draft !== null && draft.status !== "DRAFT" && toArchetype(draft) === "A3_TIME_BLOCK";
+  const rateQuery = useRateCardState(requirementId, isCrewRequest);
+  const crewPhase = rateQuery.data === undefined ? null : bookingPhase(rateQuery.data);
+
   const support = (
     <Link href="/account/messages" asChild>
       <Pressable className={buttonStyles({ variant: "outline" })}>
@@ -136,6 +143,18 @@ export function RequestDetail({ requirementId }: { requirementId: string }) {
       </Pressable>
     </Link>
   );
+
+  if (isCrewRequest && draft !== null && isFullScreenCrewPhase(crewPhase)) {
+    return (
+      <CrewDispatchPanel
+        presentation="screen"
+        requirementId={requirementId}
+        supportAction={support}
+        requestFacts={requestFacts}
+        serviceName={draft.service_name}
+      />
+    );
+  }
 
   return (
     <RequestDetailLayout
@@ -173,28 +192,21 @@ export function RequestDetail({ requirementId }: { requirementId: string }) {
       onRetryTimeline={() => void timelineQuery.refetch()}
       supportAction={support}
     >
+      {/* A professional's question, with somewhere to answer it, above the money surface —
+          the one thing here only the Customer can move. */}
+      {draft !== null && !isFreelyEditable(draft.status) ? (
+        <QuestionInbox requirementId={requirementId} supportAction={support} />
+      ) : null}
       {draft !== null ? (
-        <View className="gap-2">
-          <Text className="text-sm text-text-secondary">{draft.service_name}</Text>
-          {/* The visit plan or the quote unlock, with its payment; the web's money surface. */}
-          {draft.status !== "DRAFT" ? (
-            <RequestAccessPanel
-              requirementId={requirementId}
-              archetype={toArchetype(draft)}
-              supportAction={support}
-            />
-          ) : null}
-          <Link href={requestQuotesHref(requirementId)} asChild>
-            <Pressable>
-              <Text className="text-sm font-semibold text-text-link">Quotes</Text>
-            </Pressable>
-          </Link>
-          <Link href={bookCrewFeeHref(requirementId)} asChild>
-            <Pressable>
-              <Text className="text-sm font-semibold text-text-link">Book a crew</Text>
-            </Pressable>
-          </Link>
-        </View>
+        // The A3 crew panel or its quote fallback, or the A5 visit tracker, chosen from the
+        // server's inferred archetype — the website's money surface.
+        <RequestAccessPanel
+          requirementId={requirementId}
+          archetype={toArchetype(draft)}
+          supportAction={support}
+          requestFacts={requestFacts}
+          serviceName={draft.service_name}
+        />
       ) : null}
     </RequestDetailLayout>
   );
@@ -301,105 +313,99 @@ function RequestDetailLayout({
   };
 
   return (
-    <ScrollView
-      className="flex-1"
-      contentContainerStyle={{
-        paddingTop: Math.max(insets.top + 16, 32),
-        paddingBottom: Math.max(insets.bottom + 24, 40),
-        paddingHorizontal: 16,
-      }}
-      contentContainerClassName="gap-6"
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
-      }
-    >
-      <View className="mb-4 flex-row items-center gap-3">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          onPress={() => {
-            if (router.canGoBack()) {
-              router.back();
-            } else {
-              router.replace("/activity" as never);
-            }
-          }}
-          className="size-9 items-center justify-center rounded-full border border-line bg-surface"
-        >
-          <ChevronLeft size={20} color="#00112e" />
-        </Pressable>
-        <Text className="text-sm font-semibold text-text-muted">
-          Bookings › Requests › <Text className="text-sm font-extrabold text-text">{request?.title ?? "Request"}</Text>
-        </Text>
-      </View>
-
-      {isRequestPending || (request === null && requestError === null) ? (
-        <View accessibilityState={{ busy: true }}>
-          <Text className="sr-only">Loading this request</Text>
-          <Skeleton className="h-28 w-full" />
-        </View>
-      ) : request === null || state === null || copy === null ? (
-        <RequestHeaderError error={requestError} onRetry={onRetryRequest} />
-      ) : (
-        <>
-          <View className="gap-3">
-            <Text className="text-[1.75rem] font-extrabold leading-tight text-text">{request.title}</Text>
-            {subtitle !== null ? <Text className="text-sm font-medium text-text-secondary">{subtitle}</Text> : null}
-            {headerAction}
+    <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
+      <AppHeader
+        title="Your request"
+        backLabel="Go back"
+        onBack={() => {
+          if (router.canGoBack()) {
+            router.back();
+          } else {
+            router.replace("/activity" as never);
+          }
+        }}
+      />
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{
+          paddingTop: 4,
+          paddingBottom: Math.max(insets.bottom + 24, 40),
+          paddingHorizontal: 16,
+        }}
+        contentContainerClassName="gap-6"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
+        }
+      >
+  
+        {isRequestPending || (request === null && requestError === null) ? (
+          <View accessibilityState={{ busy: true }}>
+            <Text className="sr-only">Loading this request</Text>
+            <Skeleton className="h-28 w-full" />
           </View>
-          {hideStateSummary ? null : (
-            <View className="min-h-[205px] gap-2 rounded-card border border-line bg-surface p-4">
-              <Badge tone={copy.tone}>{copy.label}</Badge>
-              <Text className="text-lg font-bold text-text">
-                {headlineForRequest(request, state, splitLede(copy.explanation).lede)}
-              </Text>
-              {splitLede(copy.explanation).rest ? (
-                <Text className="text-sm text-text-secondary">{splitLede(copy.explanation).rest}</Text>
-              ) : null}
-              {copy.nextStep ? <Text className="text-sm font-semibold text-text">{copy.nextStep}</Text> : null}
-              {isOurFailure(state) ? supportAction : null}
-              {buildReadout(request, state, remainingAnnounce)}
+        ) : request === null || state === null || copy === null ? (
+          <RequestHeaderError error={requestError} onRetry={onRetryRequest} />
+        ) : (
+          <>
+            <View className="gap-3">
+              <Text className="text-3xl font-extrabold leading-tight text-text">{request.title}</Text>
+              {subtitle !== null ? <Text className="text-sm font-medium text-text-secondary">{subtitle}</Text> : null}
+              {headerAction}
             </View>
-          )}
-        </>
-      )}
-
-      {children}
-
-      {!hideInlineFacts && facts.length > 0 ? (
-        <View>
-          <Pressable accessibilityRole="button" onPress={() => setFactsOpen((open) => !open)} className="min-h-14 justify-center rounded-[10px] border border-line bg-surface px-4 py-3 shadow-sm">
-            <Text className="text-sm font-extrabold text-text">Request details</Text>
-            <Text className="text-xs font-medium text-text-secondary">Address, timing and budget</Text>
-          </Pressable>
-          {factsOpen ? (
-            <View className="mt-2 overflow-hidden rounded-[10px] border border-line bg-surface">
-              {facts.map((fact) => (
-                <View key={fact.label} className="border-b border-line px-4 py-3">
-                  <Text className="text-[0.6875rem] font-bold uppercase text-text-muted">{fact.label}</Text>
-                  <Text className="mt-0.5 text-sm font-bold text-text">{fact.value}</Text>
-                </View>
-              ))}
-            </View>
+            {hideStateSummary ? null : (
+              <View className="min-h-[205px] gap-2 rounded-card border border-line bg-surface p-4">
+                <Badge tone={copy.tone}>{copy.label}</Badge>
+                <Text className="text-lg font-bold text-text">
+                  {headlineForRequest(request, state, splitLede(copy.explanation).lede)}
+                </Text>
+                {splitLede(copy.explanation).rest ? (
+                  <Text className="text-sm text-text-secondary">{splitLede(copy.explanation).rest}</Text>
+                ) : null}
+                {copy.nextStep ? <Text className="text-sm font-semibold text-text">{copy.nextStep}</Text> : null}
+                {isOurFailure(state) ? supportAction : null}
+                {buildReadout(request, state, remainingAnnounce)}
+              </View>
+            )}
+          </>
+        )}
+  
+        {children}
+  
+        {!hideInlineFacts && facts.length > 0 ? (
+          <View>
+            <Pressable accessibilityRole="button" onPress={() => setFactsOpen((open) => !open)} className="min-h-14 justify-center rounded-[10px] border border-line bg-surface px-4 py-3 shadow-sm">
+              <Text className="text-sm font-extrabold text-text">Request details</Text>
+              <Text className="text-xs font-medium text-text-secondary">Address, timing and budget</Text>
+            </Pressable>
+            {factsOpen ? (
+              <View className="mt-2 overflow-hidden rounded-[10px] border border-line bg-surface">
+                {facts.map((fact) => (
+                  <View key={fact.label} className="border-b border-line px-4 py-3">
+                    <Text className="text-xs font-bold uppercase text-text-muted">{fact.label}</Text>
+                    <Text className="mt-0.5 text-sm font-bold text-text">{fact.value}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+  
+        {railRecords}
+        {attachments}
+  
+        <View className="rounded-[10px] border border-line bg-surface px-5 py-4 shadow-sm">
+          <Text className="text-base font-bold text-text">What has happened</Text>
+          <View className="mt-3">
+            <RequestTimeline events={shownEvents} isPending={isTimelinePending} error={timelineError} onRetry={onRetryTimeline} />
+          </View>
+          {events.length > TIMELINE_PREVIEW ? (
+            <Button variant="ghost" onPress={() => setShowAllEvents((open) => !open)}>
+              {showAllEvents ? "Show less" : `Show ${hiddenCount} earlier update${hiddenCount === 1 ? "" : "s"}`}
+            </Button>
           ) : null}
         </View>
-      ) : null}
-
-      {railRecords}
-      {attachments}
-
-      <View className="rounded-[10px] border border-line bg-surface px-5 py-4 shadow-sm">
-        <Text className="text-base font-bold text-text">What has happened</Text>
-        <View className="mt-3">
-          <RequestTimeline events={shownEvents} isPending={isTimelinePending} error={timelineError} onRetry={onRetryTimeline} />
-        </View>
-        {events.length > TIMELINE_PREVIEW ? (
-          <Button variant="ghost" onPress={() => setShowAllEvents((open) => !open)}>
-            {showAllEvents ? "Show less" : `Show ${hiddenCount} earlier update${hiddenCount === 1 ? "" : "s"}`}
-          </Button>
-        ) : null}
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

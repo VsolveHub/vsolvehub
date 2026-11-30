@@ -1,7 +1,7 @@
 // Ported from frontend/apps/partner/features/offers/view/offer-card.tsx
 import type { Schemas } from "@vsolve/api-client";
 import { useServerCountdown } from "@vsolve/query/native";
-import { Button, Text, cn, formatMoney } from "@vsolve/mobile-ui";
+import { Button, Text, cn, formatMoney, useT } from "@vsolve/mobile-ui";
 import { View } from "react-native";
 
 import type { Offer, OfferAction, OfferStatus } from "../queries";
@@ -69,6 +69,7 @@ export function OfferCard({
   unconfirmedMessage: string | null;
   onCommand: (action: OfferAction) => void;
 }) {
+  const t = useT();
   const isOffered = offer.status === "OFFERED";
   const isAccepted = offer.status === "COMMITTED" || offer.status === "ACCEPTED_PENDING_UNDO";
   return (
@@ -77,7 +78,7 @@ export function OfferCard({
         <Text className="text-xs font-bold uppercase tracking-wide text-warning-text">
           {STATUS_LABELS[offer.status]}
         </Text>
-        {isOffered ? <Deadline label="to respond" deadline={offer.expires_at} /> : null}
+        {isOffered ? <Deadline label={t("offers.card.toRespond")} deadline={offer.expires_at} /> : null}
       </View>
       <View className="gap-2 p-4">
         <Text className="text-base font-bold text-text">{offer.approximate_area ?? "Area not given"}</Text>
@@ -89,30 +90,29 @@ export function OfferCard({
           {offer.estimated_duration_minutes !== null ? ` · ~${offer.estimated_duration_minutes} min work` : ""}
         </Text>
         <View className="mt-1 gap-1 rounded-card border border-line bg-surface-sunken p-3">
-          <MoneyRow label="Job total" value={offer.estimated_gross} />
-          <MoneyRow label="Commission" value={offer.commission} />
-          <MoneyRow label="You receive" value={offer.estimated_net} strong />
+          <MoneyRow label={t("offers.card.jobTotal")} value={offer.estimated_gross} />
+          <MoneyRow label={t("offers.card.commission")} value={offer.commission} />
+          <MoneyRow label={t("notifications.fixedVisit.youReceive")} value={offer.estimated_net} strong />
         </View>
-        <Text className="text-[0.6875rem] text-text-muted">
-          Estimated from the scope above. The final amount follows what is actually done.
+        <Text className="text-xs text-text-muted">
+          {t("offers.card.estimateNote")}
         </Text>
         {unconfirmedMessage !== null ? (
           <Text className="text-sm text-critical">{unconfirmedMessage}</Text>
         ) : null}
         {isOffered ? (
           <View className="mt-2 flex-row gap-3">
-            <Button className="flex-1" loading={isBusy} loadingLabel="Taking the job" onPress={() => onCommand("accept")}>
-              Take this job
+            <Button className="flex-1" loading={isBusy} loadingLabel={t("screens.takingTheJob")} onPress={() => onCommand("accept")}>
+              {t("home.workHome.liveOffer.cta")}
             </Button>
             <Button className="flex-1" variant="outline" disabled={isBusy} onPress={() => onCommand("decline")}>
-              Not for me
+              {t("screens.notForMe")}
             </Button>
           </View>
         ) : null}
         {isAccepted ? (
           <Text className="text-sm text-text-secondary">
-            This job is yours. It moves to your work list as soon as the customer pays, and we will
-            notify you. If you cannot make it, hand it back from the job screen.
+            {t("screens.thisJobIsYoursItMoves")}
           </Text>
         ) : null}
       </View>

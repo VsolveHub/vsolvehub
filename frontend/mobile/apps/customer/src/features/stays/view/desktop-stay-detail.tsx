@@ -1,28 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiRequestError } from "@vsolve/api-client";
 import { useAuthStore } from "@vsolve/mobile-core";
-import { Skeleton, Text, TouchDatePicker } from "@vsolve/mobile-ui";
+import { Text, TouchDatePicker, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import {
-  AlertCircle,
-  ArrowLeft,
-  Calendar,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  FileText,
-  Info,
-  MapPin,
-  MessageSquare,
-  Phone,
-  ShieldCheck,
-  Star,
-  Users,
-  X,
-} from "lucide-react-native";
-import { useRef, useState } from "react";
+import { AlertCircle, ArrowLeft, Calendar, CheckCircle2, ChevronLeft, ChevronRight, Clock, FileText, Info, MapPin, MessageSquare, Phone, ShieldCheck, Star, Users } from "lucide-react-native";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -52,7 +35,6 @@ import {
   fetchStayQuote,
   fetchStays,
 } from "../queries";
-import { THEME_COLORS } from "../theme-colors";
 import { getAmenityIcon } from "./amenity-icon";
 import { StayCard } from "./stay-card";
 import { StayReviewSheet } from "./stay-review-sheet";
@@ -370,7 +352,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
 
   return (
     <ScrollView
-      className="flex-1 bg-[#FAF9F7]"
+      className="flex-1 bg-warm-50"
       contentContainerClassName="min-h-screen justify-between"
       showsVerticalScrollIndicator
     >
@@ -499,7 +481,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
               </View>
 
               {/* Title */}
-              <Text className="mt-3 text-2xl sm:text-3xl font-extrabold text-navy-950">
+              <Text className="mt-3 text-2xl sm:text-3xl font-extrabold text-navy-900">
                 {property.title}
               </Text>
 
@@ -533,7 +515,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
               {/* About this stay */}
               {property.description?.trim() ? (
                 <View className="mt-6 border-t border-slate-100 pt-5">
-                  <Text className="text-sm font-bold text-navy-950">
+                  <Text className="text-sm font-bold text-navy-900">
                     About this stay
                   </Text>
                   <Text className="mt-2 text-sm leading-relaxed text-slate-600 whitespace-pre-line">
@@ -545,7 +527,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
               {/* Highlights / About this place */}
               {highlights.length > 0 ? (
                 <View className="mt-6 border-t border-slate-100 pt-5">
-                  <Text className="text-sm font-bold text-navy-950">
+                  <Text className="text-sm font-bold text-navy-900">
                     About this place
                   </Text>
                   <View className="mt-3 flex-row flex-wrap">
@@ -561,7 +543,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
 
               {/* Available Room Configurations */}
               <View className="mt-6 border-t border-slate-100 pt-5">
-                <Text className="text-sm font-bold text-navy-950">
+                <Text className="text-sm font-bold text-navy-900">
                   Available Room Configurations
                 </Text>
                 <View className="mt-3 gap-2.5">
@@ -576,11 +558,11 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                         }}
                         className={`flex-row items-center justify-between rounded-xl border p-3.5 transition cursor-pointer ${isSelected
                             ? "border-[#EA580C] bg-[#FFF8F3]"
-                            : "border-slate-200 bg-[#FAF8F5] hover:border-slate-400"
+                            : "border-slate-200 bg-warm-50 hover:border-slate-400"
                           }`}
                       >
                         <View className="flex-1 pr-2">
-                          <Text className="text-sm font-bold text-navy-950">
+                          <Text className="text-sm font-bold text-navy-900">
                             {unit.name}
                           </Text>
                           <Text className="text-xs text-slate-500">
@@ -603,7 +585,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
 
               {/* Amenities */}
               <View className="mt-6 border-t border-slate-100 pt-5">
-                <Text className="text-sm font-bold text-navy-950">Amenities</Text>
+                <Text className="text-sm font-bold text-navy-900">Amenities</Text>
                 {amenities.length > 0 ? (
                   <View className="mt-3 flex-row flex-wrap gap-2.5">
                     {amenities.map((amenity) => {
@@ -611,7 +593,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                       return (
                         <View
                           key={amenity.key}
-                          className="flex-row items-center gap-2 rounded-xl border border-slate-200 bg-[#FAF8F5] px-3 py-2"
+                          className="flex-row items-center gap-2 rounded-xl border border-slate-200 bg-warm-50 px-3 py-2"
                         >
                           <Icon size={14} color="#EA580C" />
                           <Text className="text-xs font-medium text-navy-900">
@@ -633,7 +615,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
             <View className="rounded-2xl border border-line bg-white p-6 shadow-xs gap-2.5">
               <View className="flex-row items-center gap-2">
                 <CheckCircle2 size={16} color="#059669" />
-                <Text className="text-sm font-bold text-navy-950">
+                <Text className="text-sm font-bold text-navy-900">
                   How enquiries work
                 </Text>
               </View>
@@ -649,7 +631,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
               <View className="rounded-2xl border border-line bg-white p-6 shadow-xs gap-2.5">
                 <View className="flex-row items-center gap-2">
                   <FileText size={16} color="#EA580C" />
-                  <Text className="text-sm font-bold text-navy-950">
+                  <Text className="text-sm font-bold text-navy-900">
                     House Rules & Guidelines
                   </Text>
                 </View>
@@ -664,9 +646,9 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
               <View className="flex-row items-center justify-between border-b border-slate-100 pb-3">
                 <View className="flex-row items-center gap-2">
                   <Star size={18} color="#F59E0B" fill="#F59E0B" />
-                  <Text className="text-sm font-extrabold text-navy-950">
+                  <Text className="text-sm font-extrabold text-navy-900">
                     {averageRating
-                      ? `${averageRating} Â· ${reviews.length} Review${reviews.length === 1 ? "" : "s"
+                      ? `${averageRating} · ${reviews.length} Review${reviews.length === 1 ? "" : "s"
                       }`
                       : "Guest Reviews"}
                   </Text>
@@ -676,7 +658,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => setReviewOpen(true)}
-                    className="flex-row items-center gap-1.5 rounded-xl border border-slate-200 bg-[#FAF8F5] px-3 py-1.5 hover:bg-slate-100 cursor-pointer"
+                    className="flex-row items-center gap-1.5 rounded-xl border border-slate-200 bg-warm-50 px-3 py-1.5 hover:bg-slate-100 cursor-pointer"
                   >
                     <MessageSquare size={13} color="#0F172A" />
                     <Text className="text-xs font-bold text-navy-900">
@@ -754,7 +736,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
             <View className="rounded-2xl border border-[#E5E1DC] bg-white p-6 shadow-md flex-col gap-4">
               {/* Header */}
               <View className="flex-row items-center justify-between">
-                <Text className="text-xl font-bold text-navy-950">Send an enquiry</Text>
+                <Text className="text-xl font-bold text-navy-900">Send an enquiry</Text>
                 <View className="flex-row items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5">
                   <ShieldCheck size={13} color="#059669" />
                   <Text className="text-xs font-semibold text-emerald-700">Verified host</Text>
@@ -811,7 +793,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                   {/* Room Selection Options matching Web */}
                   {units.length > 1 ? (
                     <View className="flex-col gap-1.5">
-                      <Text className="text-xs font-bold text-navy-950">Room</Text>
+                      <Text className="text-xs font-bold text-navy-900">Room</Text>
                       <View className="gap-2">
                         {units.map((unit) => {
                           const isSelected = currentUnitId === unit.id;
@@ -831,7 +813,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                             >
                               <View>
                                 <Text
-                                  className={`text-xs font-bold ${isSelected ? "text-[#EA580C]" : "text-navy-950"
+                                  className={`text-xs font-bold ${isSelected ? "text-[#EA580C]" : "text-navy-900"
                                     }`}
                                 >
                                   {unit.name}
@@ -849,10 +831,10 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                       </View>
                     </View>
                   ) : (
-                    <View className="rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] px-3.5 py-2.5 flex-row items-center justify-between">
+                    <View className="rounded-xl border border-[#E5E1DC] bg-warm-50 px-3.5 py-2.5 flex-row items-center justify-between">
                       <Text className="text-xs text-slate-600">
                         You&apos;re asking about{" "}
-                        <Text className="font-bold text-navy-950">
+                        <Text className="font-bold text-navy-900">
                           {currentUnit?.name || "Room"}
                         </Text>
                       </Text>
@@ -868,15 +850,15 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                     <View className="flex-1">
                       <View className="flex-row items-center gap-1.5 mb-1.5">
                         <Calendar size={13} color="#6B7280" />
-                        <Text className="text-xs font-bold text-navy-950">
+                        <Text className="text-xs font-bold text-navy-900">
                           {monthly ? "Move-in date" : "Check-in date"}
                         </Text>
                       </View>
                       <Pressable
                         onPress={() => setDatePickerOpen(true)}
-                        className="flex-row items-center justify-between rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] px-3.5 py-2.5 active:bg-[#F2EFE9]"
+                        className="flex-row items-center justify-between rounded-xl border border-[#E5E1DC] bg-warm-50 px-3.5 py-2.5 active:bg-[#F2EFE9]"
                       >
-                        <Text className="text-sm font-medium text-navy-950">
+                        <Text className="text-sm font-medium text-navy-900">
                           {formatToIndianDate(checkIn)}
                         </Text>
                         <Calendar size={16} color="#6B7280" />
@@ -885,10 +867,10 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
 
                     {/* For how many months / nights */}
                     <View className="flex-1">
-                      <Text className="text-xs font-bold text-navy-950 mb-1.5">
+                      <Text className="text-xs font-bold text-navy-900 mb-1.5">
                         {monthly ? "For how many months" : "For how many nights"}
                       </Text>
-                      <View className="flex-row items-center rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] px-2 py-1">
+                      <View className="flex-row items-center rounded-xl border border-[#E5E1DC] bg-warm-50 px-2 py-1">
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel="Decrease stay duration"
@@ -900,9 +882,10 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                           }}
                           className="size-7 items-center justify-center rounded-lg bg-white border border-slate-200 hover:border-slate-400 active:scale-95 cursor-pointer"
                         >
-                          <Text className="text-xs font-bold text-navy-900">â€“</Text>
+                          <Text className="text-xs font-bold text-navy-900">–</Text>
                         </Pressable>
                         <TextInput
+                          maxFontSizeMultiplier={MAX_FONT_SCALE}
                           value={lengthText}
                           onChangeText={(raw) => {
                             setLengthText(raw);
@@ -937,13 +920,13 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                   <View className="gap-2">
                     <View className="flex-row items-center gap-1.5">
                       <Users size={13} color="#6B7280" />
-                      <Text className="text-xs font-bold text-navy-950">Guests</Text>
+                      <Text className="text-xs font-bold text-navy-900">Guests</Text>
                     </View>
 
                     {/* Adults row */}
-                    <View className="flex-row items-center justify-between rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] px-3.5 py-2">
+                    <View className="flex-row items-center justify-between rounded-xl border border-[#E5E1DC] bg-warm-50 px-3.5 py-2">
                       <View>
-                        <Text className="text-sm font-semibold text-navy-950">Adults</Text>
+                        <Text className="text-sm font-semibold text-navy-900">Adults</Text>
                         <Text className="text-[11px] text-slate-500">Age 13+</Text>
                       </View>
                       <View className="flex-row items-center gap-3">
@@ -954,9 +937,9 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                           className={`size-8 items-center justify-center rounded-full border border-slate-300 bg-white hover:border-slate-400 active:scale-95 cursor-pointer ${adultCount <= 1 ? "opacity-50" : ""
                             }`}
                         >
-                          <Text className="text-sm font-bold text-navy-950">â€“</Text>
+                          <Text className="text-sm font-bold text-navy-900">–</Text>
                         </Pressable>
-                        <Text className="w-5 text-center text-sm font-bold text-navy-950 tabular-nums">
+                        <Text className="w-5 text-center text-sm font-bold text-navy-900 tabular-nums">
                           {adultCount}
                         </Text>
                         <Pressable
@@ -966,15 +949,15 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                           className={`size-8 items-center justify-center rounded-full border border-slate-300 bg-white hover:border-slate-400 active:scale-95 cursor-pointer ${totalGuests >= maxGuests ? "opacity-50" : ""
                             }`}
                         >
-                          <Text className="text-sm font-bold text-navy-950">+</Text>
+                          <Text className="text-sm font-bold text-navy-900">+</Text>
                         </Pressable>
                       </View>
                     </View>
 
                     {/* Children row */}
-                    <View className="flex-row items-center justify-between rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] px-3.5 py-2">
+                    <View className="flex-row items-center justify-between rounded-xl border border-[#E5E1DC] bg-warm-50 px-3.5 py-2">
                       <View>
-                        <Text className="text-sm font-semibold text-navy-950">Children</Text>
+                        <Text className="text-sm font-semibold text-navy-900">Children</Text>
                         <Text className="text-[11px] text-slate-500">Under 13</Text>
                       </View>
                       <View className="flex-row items-center gap-3">
@@ -985,9 +968,9 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                           className={`size-8 items-center justify-center rounded-full border border-slate-300 bg-white hover:border-slate-400 active:scale-95 cursor-pointer ${childCount <= 0 ? "opacity-50" : ""
                             }`}
                         >
-                          <Text className="text-sm font-bold text-navy-950">â€“</Text>
+                          <Text className="text-sm font-bold text-navy-900">–</Text>
                         </Pressable>
-                        <Text className="w-5 text-center text-sm font-bold text-navy-950 tabular-nums">
+                        <Text className="w-5 text-center text-sm font-bold text-navy-900 tabular-nums">
                           {childCount}
                         </Text>
                         <Pressable
@@ -997,7 +980,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                           className={`size-8 items-center justify-center rounded-full border border-slate-300 bg-white hover:border-slate-400 active:scale-95 cursor-pointer ${totalGuests >= maxGuests ? "opacity-50" : ""
                             }`}
                         >
-                          <Text className="text-sm font-bold text-navy-950">+</Text>
+                          <Text className="text-sm font-bold text-navy-900">+</Text>
                         </Pressable>
                       </View>
                     </View>
@@ -1005,7 +988,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                     <View className="flex-row items-center justify-between px-1">
                       <Text className="text-xs text-slate-500">
                         {totalGuests} guest{totalGuests === 1 ? "" : "s"} total
-                        {maxGuests > 1 ? ` Â· room fits up to ${maxGuests}` : ""}
+                        {maxGuests > 1 ? ` · room fits up to ${maxGuests}` : ""}
                       </Text>
                       {totalGuests >= maxGuests && (
                         <View className="rounded-full bg-amber-50 px-2 py-0.5 border border-amber-200">
@@ -1019,26 +1002,27 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
 
                   {/* Message to Host */}
                   <View>
-                    <Text className="text-xs font-bold text-navy-950 mb-1.5">
+                    <Text className="text-xs font-bold text-navy-900 mb-1.5">
                       Message to the host (optional)
                     </Text>
                     <TextInput
+                      maxFontSizeMultiplier={MAX_FONT_SCALE}
                       value={message}
                       onChangeText={setMessage}
                       placeholder="e.g. Working professional, can visit this weekend."
                       placeholderTextColor="#94A3B8"
                       multiline
                       numberOfLines={3}
-                      className="rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] p-3 text-sm text-navy-900 min-h-[64px]"
+                      className="rounded-xl border border-[#E5E1DC] bg-warm-50 p-3 text-sm text-navy-900 min-h-[64px]"
                       style={{ textAlignVertical: "top" }}
                     />
                   </View>
 
                   {/* Pricing Breakdown Box matching Web */}
-                  <View className="rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] p-3.5 gap-2">
+                  <View className="rounded-xl border border-[#E5E1DC] bg-warm-50 p-3.5 gap-2">
                     <View className="flex-row items-baseline justify-between border-b border-[#E5E1DC]/60 pb-2">
                       <Text className="text-xs text-slate-600">
-                        {formatPaise(rate)}/{monthly ? "month" : "night"} Ã— {length}{" "}
+                        {formatPaise(rate)}/{monthly ? "month" : "night"} × {length}{" "}
                         {monthly
                           ? length === 1
                             ? "month"
@@ -1047,7 +1031,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                             ? "night"
                             : "nights"}
                       </Text>
-                      <Text className="text-base font-extrabold text-navy-950">
+                      <Text className="text-base font-extrabold text-navy-900">
                         about {formatPaise(estimate)}
                       </Text>
                     </View>
@@ -1063,7 +1047,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                     <View className="flex-row items-start gap-2">
                       <Info size={13} color="#94A3B8" style={{ marginTop: 2 }} />
                       <Text className="flex-1 text-[11px] leading-relaxed text-slate-500">
-                        An estimate only â€” you agree the final price and payment with the host.
+                        An estimate only — you agree the final price and payment with the host.
                       </Text>
                     </View>
                   </View>
@@ -1084,13 +1068,13 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                     accessibilityLabel="Send enquiry"
                     disabled={enquiryMutation.isPending}
                     onPress={handleSendEnquiry}
-                    className={`w-full items-center justify-center rounded-xl bg-[#EA580C] hover:bg-[#D94E08] py-3.5 active:bg-[#C2410C] cursor-pointer shadow-sm transition ${enquiryMutation.isPending ? "opacity-70 cursor-not-allowed" : ""
+                    className={`w-full items-center justify-center rounded-xl bg-[#EA580C] hover:bg-[#D94E08] py-3.5 active:bg-action-strong cursor-pointer shadow-sm transition ${enquiryMutation.isPending ? "opacity-70 cursor-not-allowed" : ""
                       }`}
                   >
                     {enquiryMutation.isPending ? (
                       <View className="flex-row items-center gap-2">
                         <ActivityIndicator size="small" color="#ffffff" />
-                        <Text className="text-sm font-bold text-white">Sending enquiryâ€¦</Text>
+                        <Text className="text-sm font-bold text-white">Sending enquiry…</Text>
                       </View>
                     ) : (
                       <Text className="text-sm font-bold text-white">Send enquiry</Text>
@@ -1107,7 +1091,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
           <View className="mt-12 border-t border-slate-200/80 pt-8">
             <View className="flex-row items-center justify-between mb-6">
               <View>
-                <Text className="text-xl font-bold text-navy-950">
+                <Text className="text-xl font-bold text-navy-900">
                   Similar Stays You May Like
                 </Text>
                 <Text className="mt-0.5 text-xs text-slate-500">
@@ -1120,7 +1104,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                 className="cursor-pointer"
               >
                 <Text className="text-xs font-bold text-[#EA580C] hover:underline">
-                  View all stays â†’
+                  View all stays →
                 </Text>
               </Pressable>
             </View>

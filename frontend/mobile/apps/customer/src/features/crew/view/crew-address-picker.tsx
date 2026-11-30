@@ -1,158 +1,136 @@
 // Ported from frontend/apps/customer/features/crew/view/crew-address-picker.tsx
-import { describeError } from "@vsolve/query/native";
 import type { Schemas } from "@vsolve/api-client";
-import { Button, Input, Sheet, Text } from "@vsolve/mobile-ui";
-import { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { describeError } from "@vsolve/query/native";
+import { useEffect, useRef, useState } from "react";
 
-import {
-  coordsOnlyAddress,
-  getDevicePosition,
-  locateErrorMessage,
-} from "@/features/addresses/locate-device";
-import { useAddresses, useCreateAddress, useReverseGeocode } from "@/features/addresses/queries";
-import { PlaceSearch } from "@/features/addresses/view/place-search";
+import { coordsOnlyAddress, getDevicePosition, locateErrorMessage } from "@/features/addresses/locate-device";
+import { useAddresses, useCreateAddress, useReverseGeocode, useUpdateAddress } from "@/features/addresses/queries";
+import { useServiceability } from "@/features/booking/queries";
+import { AddressStage } from "@/features/booking/view/address-stage";
+
+/**
+ * The address control for the crew booking form and the request flow: the website's
+ * `AddressStage` with the address book's own queries behind it, so there is one place a Customer
+ * creates an address and it behaves the same everywhere.
+ *
+ * Serviceability is checked and never blocks — the same `POST /serviceability/check/` the cart
+ * runs. What refuses is the server: the rate card for a crew, the submit command for a request.
+ */
 
 type Address = Schemas["Address"];
 
-export function CrewAddressPicker({
-  selectedAddressId,
-  onSelect,
-  openSignal = 0,
-}: {
+export interface CrewAddressPickerProps {
   variantId: string;
   selectedAddressId: string | null;
   onSelect: (addressId: string) => void;
+  /** See `AddressStage`'s own prop. The phone flows use their own row and pass `none`. */
   presentation?: "card" | "row" | "none";
+  /** Opens the dialog from outside, for a caller with its own trigger row. */
   openSignal?: number;
+  /** Called whenever the resolved address changes, including on first load. */
   onResolved?: (address: Address | null) => void;
-}) {
+}
+
+export function CrewAddressPicker({
+  variantId,
+  selectedAddressId,
+  onSelect,
+  presentation = "card",
+  openSignal,
+  onResolved,
+}: CrewAddressPickerProps) {
+  const [locationError, setLocationError] = useState<string | null>(null);
+
   const addressesQuery = useAddresses();
   const addresses = addressesQuery.data ?? [];
-  const createAddress = useCreateAddress();
+  const selected = addresses.find((address) => address.id === selectedAddressId) ?? null;
+
   const reverseGeocode = useReverseGeocode();
-  const [open, setOpen] = useState(false);
-  const [locationError, setLocationError] = useState<string | null>(null);
-  const [line1, setLine1] = useState("");
-  const [locality, setLocality] = useState("");
-  const [city, setCity] = useState("");
-  const [stateName, setStateName] = useState("");
-  const [postal, setPostal] = useState("");
-  const [latitude, setLatitude] = useState("");
-  const [longitude, setLongitude] = useState("");
+  const createAddress = useCreateAddress();
+  const updateAddress = useUpdateAddress();
 
+  const serviceabilityQuery = useServiceability({
+    postalCode: selected?.postal_code ?? null,
+    serviceVariantId: variantId,
+  });
+
+  /**
+   * Coverage for the pincode being *typed*, a different question from coverage for the chosen
+   * address. Six characters or nothing, so a half-typed pincode does not send a request per key.
+   */
+  const [draftPostalCode, setDraftPostalCode] = useState("");
+  const draftServiceabilityQuery = useServiceability({
+    postalCode: draftPostalCode.trim().length === 6 ? draftPostalCode.trim() : null,
+    serviceVariantId: variantId,
+  });
+
+  // Reported from an effect because the address list arrives asynchronously. Keyed on the id so a
+  // refetch that returns an equal-but-new object does not re-notify on every poll.
+  const reportedId = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (openSignal > 0) setOpen(true);
-  }, [openSignal]);
+    if (onResolved === undefined) return;
+    const resolvedId = selected?.id ?? null;
+    if (reportedId.current === resolvedId) return;
+    reportedId.current = resolvedId;
+    onResolved(selected);
+  }, [onResolved, selected]);
 
-  /** Put the pin here and describe it with Django's reverse geocode, as the web does. */
-  async function placePin(lat: string, lng: string) {
-      try {
-        const found = await reverseGeocode.mutateAsync({ latitude: lat, longitude: lng });
-        setLine1(found.line1);
-        setLocality(found.locality);
-        setCity(found.city);
-        setStateName(found.state);
-        setPostal(found.postal_code);
-        setLatitude(found.latitude);
-        setLongitude(found.longitude);
-      } catch {
-        const coords = coordsOnlyAddress(lat, lng);
-        setLatitude(coords.latitude);
-        setLongitude(coords.longitude);
-      }
-  }
-
-  async function locate() {
+  /** The device's position, resolved into address fields. **Saves nothing.** */
+  async function locate(): Promise<Schemas["ReverseGeocodeResponse"] | null> {
     setLocationError(null);
     try {
       const position = await getDevicePosition();
-      await placePin(position.coords.latitude.toFixed(6), position.coords.longitude.toFixed(6));
+      const latitude = position.coords.latitude.toFixed(6);
+      const longitude = position.coords.longitude.toFixed(6);
+      try {
+        return await reverseGeocode.mutateAsync({ latitude, longitude });
+      } catch {
+        return coordsOnlyAddress(latitude, longitude);
+      }
     } catch (error) {
       setLocationError(locateErrorMessage(error));
+      return null;
     }
   }
 
-  // A saved address is where the crew is sent: a real pin and real fields, never a default (it
-  // used to fall back to a fixed Hyderabad pin and PIN code).
-  const postalDigits = postal.replace(/\D/g, "").slice(0, 6);
-  const canSave =
-    latitude !== "" && longitude !== "" && line1.trim() !== "" && city.trim() !== "" &&
-    stateName.trim() !== "" && postalDigits.length === 6;
+  /** Writes the address the Customer checked. Returns null so the form can stay open. */
+  async function create(request: Schemas["AddressRequest"]): Promise<Schemas["Address"] | null> {
+    try {
+      return await createAddress.mutateAsync({
+        ...request,
+        // The first address a Customer saves becomes their default.
+        is_default: addresses.length === 0,
+      });
+    } catch {
+      return null; // `createError` renders inside the form.
+    }
+  }
 
   return (
-    <Sheet open={open} onOpenChange={setOpen} title="Where">
-      <View className="gap-3">
-        {addressesQuery.isPending ? <Text className="text-sm text-text-secondary">Loading your addresses</Text> : null}
-        {addresses.map((address) => (
-          <Pressable
-            key={address.id}
-            accessibilityRole="button"
-            onPress={() => {
-              onSelect(address.id);
-              setOpen(false);
-            }}
-            className={
-              address.id === selectedAddressId
-                ? "rounded-card border border-selected bg-selected-surface px-3 py-3"
-                : "rounded-card border border-line bg-surface px-3 py-3"
-            }
-          >
-            <Text className="text-sm font-semibold text-text">{address.label}</Text>
-            <Text className="text-sm text-text-secondary">
-              {[address.locality || address.city, address.postal_code].filter(Boolean).join(" — ")}
-            </Text>
-          </Pressable>
-        ))}
-        <PlaceSearch onPick={(place) => void placePin(place.latitude, place.longitude)} />
-        <Button variant="secondary" loading={reverseGeocode.isPending} onPress={() => void locate()}>
-          Use my location
-        </Button>
-        {latitude === "" ? (
-          <Text className="text-xs text-text-secondary">
-            Search for the place or use your location to put the pin on the door.
-          </Text>
-        ) : null}
-        {locationError ? <Text className="text-sm text-danger-text">{locationError}</Text> : null}
-        <Input value={line1} onChangeText={setLine1} placeholder="Street" />
-        <Input value={locality} onChangeText={setLocality} placeholder="Locality" />
-        <Input value={city} onChangeText={setCity} placeholder="City" />
-        <Input value={stateName} onChangeText={setStateName} placeholder="State" />
-        <Input value={postal} onChangeText={setPostal} placeholder="Postal code" keyboardType="number-pad" />
-        {createAddress.error ? (
-          <Text className="text-sm text-danger-text">{describeError(createAddress.error, "mutation").message}</Text>
-        ) : null}
-        <Button
-          loading={createAddress.isPending}
-          loadingLabel="Saving"
-          disabled={!canSave}
-          onPress={() =>
-            createAddress.mutate(
-              {
-                label: "Saved address",
-                line1: line1.trim(),
-                locality: locality.trim() || city.trim(),
-                city: city.trim(),
-                state: stateName.trim(),
-                postal_code: postalDigits,
-                latitude,
-                longitude,
-                source: "REVERSE_GEOCODED",
-                country_code: "IN",
-                is_default: addresses.length === 0,
-              },
-              {
-                onSuccess: (created) => {
-                  onSelect(created.id);
-                  setOpen(false);
-                },
-              },
-            )
-          }
-        >
-          Save address
-        </Button>
-      </View>
-    </Sheet>
+    <AddressStage
+      addresses={addresses}
+      isLoading={addressesQuery.isPending}
+      serviceability={serviceabilityQuery.data ?? null}
+      isCheckingServiceability={serviceabilityQuery.isFetching}
+      selectedAddressId={selectedAddressId}
+      onSelect={(address) => onSelect(address.id)}
+      // Retained for the empty-state path in callers that have not adopted the form. With `addNew`
+      // supplied the dialog offers the map and form instead.
+      onUseCurrentLocation={() => void locate()}
+      isUsingCurrentLocation={reverseGeocode.isPending}
+      locationError={locationError}
+      onUpdateAddress={(id, patch) => updateAddress.mutate({ addressId: id, patch })}
+      isUpdatingAddress={updateAddress.isPending}
+      presentation={presentation}
+      openSignal={openSignal}
+      addNew={{
+        onCreate: create,
+        isCreating: createAddress.isPending,
+        createError: createAddress.error === null ? null : describeError(createAddress.error, "mutation").message,
+        onPostalCodeChange: setDraftPostalCode,
+        draftServiceability: draftServiceabilityQuery.data ?? null,
+        isCheckingDraftServiceability: draftServiceabilityQuery.isFetching,
+      }}
+    />
   );
 }

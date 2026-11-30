@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   Pressable,
   RefreshControl,
@@ -12,7 +11,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useAuthStore } from "@vsolve/mobile-core";
-import { EmptyState, ErrorState, Text } from "@vsolve/mobile-ui";
+import { EmptyState, ErrorState, Text, useToast, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import {
   ArrowLeft,
   Briefcase,
@@ -190,7 +189,7 @@ export function DesktopMyApplications() {
 
   return (
     <ScrollView
-      className="flex-1 bg-[#FAF9F7]"
+      className="flex-1 bg-warm-50"
       contentContainerClassName="min-h-screen justify-between"
       showsVerticalScrollIndicator
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
@@ -211,12 +210,12 @@ export function DesktopMyApplications() {
               className="inline-flex flex-row items-center gap-1.5 self-start active:opacity-80"
             >
               <ArrowLeft size={16} color="#6B7280" />
-              <Text className="text-sm font-medium text-text-muted hover:text-navy-950">
+              <Text className="text-sm font-medium text-text-muted hover:text-navy-900">
                 Back to Job Listings
               </Text>
             </Pressable>
 
-            <Text className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-navy-950">
+            <Text className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-navy-900">
               My Job Applications
             </Text>
             <Text className="mt-1 text-sm text-text-muted">
@@ -238,7 +237,7 @@ export function DesktopMyApplications() {
         {/* Saved Jobs Section (if any saved jobs exist) */}
         {(savedJobsQuery.data ?? []).length > 0 ? (
           <View className="flex-col gap-2">
-            <Text className="text-sm font-bold text-navy-950">Saved jobs</Text>
+            <Text className="text-sm font-bold text-navy-900">Saved jobs</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row gap-2 pb-1">
               {(savedJobsQuery.data ?? []).map((job: Listing) => (
                 <Pressable
@@ -246,13 +245,13 @@ export function DesktopMyApplications() {
                   onPress={() => router.push(`/listings/${job.slug || job.id}` as never)}
                   className="w-56 rounded-xl border border-line bg-surface p-3 active:bg-surface-sunken"
                 >
-                  <Text className="text-sm font-bold text-navy-950" numberOfLines={1}>
+                  <Text className="text-sm font-bold text-navy-900">
                     {job.title}
                   </Text>
-                  <Text className="text-xs text-text-secondary" numberOfLines={1}>
+                  <Text className="text-xs text-text-secondary">
                     {job.poster_name}
                   </Text>
-                  <Text className="text-xs text-text-secondary" numberOfLines={1}>
+                  <Text className="text-xs text-text-secondary">
                     {job.location_text}
                   </Text>
                 </Pressable>
@@ -270,7 +269,7 @@ export function DesktopMyApplications() {
                 key={tab.key}
                 onPress={() => setActiveTab(tab.key)}
                 className={`rounded-full px-4 py-1.5 border transition ${isSelected
-                    ? "border-navy-950 bg-navy-950 shadow-xs"
+                    ? "border-navy-900 bg-navy-900 shadow-xs"
                     : "border-line bg-surface active:bg-surface-sunken"
                   }`}
               >
@@ -309,7 +308,7 @@ export function DesktopMyApplications() {
               <Briefcase size={24} color="#ea580c" />
             </View>
             <View className="gap-1 items-center">
-              <Text className="text-base font-bold text-navy-950 text-center">
+              <Text className="text-base font-bold text-navy-900 text-center">
                 Sign in to view your applications
               </Text>
               <Text className="text-xs text-text-secondary text-center leading-relaxed max-w-sm">
@@ -319,7 +318,7 @@ export function DesktopMyApplications() {
             <Pressable
               accessibilityRole="button"
               onPress={() => setLoginOpen(true)}
-              className="mt-2 rounded-xl bg-[#EA580C] px-7 py-2.5 active:bg-[#c2410c]"
+              className="mt-2 rounded-xl bg-[#EA580C] px-7 py-2.5 active:bg-action-strong"
             >
               <Text className="text-xs font-bold text-white">Log in</Text>
             </Pressable>
@@ -395,6 +394,7 @@ function DesktopApplicationCard({
   onConfirmWithdraw: () => void;
   isPending: boolean;
 }) {
+  const toast = useToast();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState<null | "reschedule" | "decline">(null);
@@ -409,17 +409,14 @@ function DesktopApplicationCard({
       setAsking(null);
       setNote("");
       void queryClient.invalidateQueries({ queryKey: ["my-listing-applications"] });
-      Alert.alert(
-        "Response Sent",
-        action === "accept"
+      toast.notify(action === "accept"
           ? "You accepted the interview invitation."
           : action === "reschedule"
             ? "Your reschedule request has been sent to the employer."
-            : "Interview declined.",
-      );
+            : "Interview declined.", "success");
     },
     onError: (err: any) => {
-      Alert.alert("Error", err?.message || "Failed to update interview.");
+      toast.notify(err?.message || "Failed to update interview.", "danger");
     },
   });
 
@@ -476,7 +473,7 @@ function DesktopApplicationCard({
               <Pressable
                 onPress={onConfirmWithdraw}
                 disabled={isPending}
-                className="rounded-lg bg-navy-950 px-3 py-1 active:bg-navy-900"
+                className="rounded-lg bg-navy-900 px-3 py-1 active:bg-navy-900"
               >
                 <Text className="text-xs font-bold text-white">
                   {isPending ? "..." : "Confirm"}
@@ -510,7 +507,7 @@ function DesktopApplicationCard({
         }}
         className="flex-row items-center gap-1.5 self-start active:opacity-80"
       >
-        <Text className="text-lg font-bold text-navy-950 hover:underline">
+        <Text className="text-lg font-bold text-navy-900 hover:underline">
           {app.listing_title || "Job Listing"}
         </Text>
         <ExternalLink size={14} color="#64748B" />
@@ -531,7 +528,7 @@ function DesktopApplicationCard({
             return (
               <View
                 key={stepName}
-                className={`flex-1 rounded-full py-1.5 items-center justify-center ${isCompletedOrCurrent ? "bg-[#EA580C]" : "bg-[#F4F1EC]"
+                className={`flex-1 rounded-full py-1.5 items-center justify-center ${isCompletedOrCurrent ? "bg-[#EA580C]" : "bg-warm-100"
                   }`}
               >
                 <Text
@@ -551,7 +548,7 @@ function DesktopApplicationCard({
       {/* 5. Interview Invitation Card Box (if interview proposed or scheduled) */}
       {interview && interview.status !== "CANCELLED" && !connected ? (
         <View className="rounded-xl border border-amber-200/80 bg-[#FFFBEB]/70 p-4 gap-2">
-          <Text className="font-bold text-sm text-navy-950">
+          <Text className="font-bold text-sm text-navy-900">
             {interview.status === "PROPOSED" ? "Interview invitation" : `Interview · ${interview.status_label || interview.status}`}
           </Text>
           <Text className="text-xs text-[#374151]">
@@ -566,6 +563,7 @@ function DesktopApplicationCard({
             asking ? (
               <View className="mt-2 gap-2 border-t border-amber-200/60 pt-2.5">
                 <TextInput
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
                   multiline
                   numberOfLines={2}
                   maxLength={480}
@@ -577,13 +575,13 @@ function DesktopApplicationCard({
                   }
                   placeholderTextColor="#94A3B8"
                   onChangeText={setNote}
-                  className="rounded-lg border border-amber-200 bg-white p-2.5 text-xs text-navy-950"
+                  className="rounded-lg border border-amber-200 bg-white p-2.5 text-xs text-navy-900"
                 />
                 <View className="flex-row gap-2">
                   <Pressable
                     onPress={() => answerMutation.mutate(asking)}
                     disabled={answerMutation.isPending}
-                    className="rounded-lg bg-[#EA580C] px-4 py-1.5 active:bg-[#c2410c]"
+                    className="rounded-lg bg-[#EA580C] px-4 py-1.5 active:bg-action-strong"
                   >
                     <Text className="text-xs font-bold text-white">
                       {asking === "reschedule" ? "Ask for another time" : "Decline interview"}
@@ -602,13 +600,13 @@ function DesktopApplicationCard({
                 <Pressable
                   onPress={() => answerMutation.mutate("accept")}
                   disabled={answerMutation.isPending}
-                  className="rounded-lg bg-[#EA580C] px-4 py-1.5 active:bg-[#c2410c]"
+                  className="rounded-lg bg-[#EA580C] px-4 py-1.5 active:bg-action-strong"
                 >
                   <Text className="text-xs font-bold text-white">Accept</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => setAsking("reschedule")}
-                  className="rounded-lg bg-navy-950 px-4 py-1.5 active:bg-navy-900"
+                  className="rounded-lg bg-navy-900 px-4 py-1.5 active:bg-navy-900"
                 >
                   <Text className="text-xs font-bold text-white">Ask for another time</Text>
                 </Pressable>
@@ -638,7 +636,7 @@ function DesktopApplicationCard({
       {app.employer_phone ? (
         <Pressable
           onPress={() => void Linking.openURL(`tel:${app.employer_phone}`)}
-          className="flex-row items-center justify-center gap-2 rounded-xl bg-[#EA580C] px-4 py-2 self-start active:bg-[#c2410c]"
+          className="flex-row items-center justify-center gap-2 rounded-xl bg-[#EA580C] px-4 py-2 self-start active:bg-action-strong"
         >
           <Phone size={14} color="#FFFFFF" />
           <Text className="text-xs font-bold text-white">
@@ -651,13 +649,13 @@ function DesktopApplicationCard({
       <View className="rounded-xl border border-line/60 bg-[#F5F3EF] px-4 py-3 flex-row items-center justify-between text-xs text-text-secondary">
         <View className="flex-row items-center gap-1">
           <Text className="text-xs font-semibold text-text-secondary">
-            Applicant: <Text className="font-bold text-navy-950">{app.applicant_name || snapshot.name || "You"}</Text>
+            Applicant: <Text className="font-bold text-navy-900">{app.applicant_name || snapshot.name || "You"}</Text>
           </Text>
         </View>
         {snapshot.experience ? (
           <View className="flex-row items-center gap-1">
             <Text className="text-xs font-semibold text-text-secondary">
-              Experience: <Text className="font-bold text-navy-950">{snapshot.experience}</Text>
+              Experience: <Text className="font-bold text-navy-900">{snapshot.experience}</Text>
             </Text>
           </View>
         ) : null}
@@ -678,7 +676,7 @@ function DesktopApplicationCard({
       {/* 9. Cover Note (if provided) */}
       {app.cover_note ? (
         <View className="gap-1 text-xs">
-          <Text className="text-xs font-bold text-navy-950">Cover Note:</Text>
+          <Text className="text-xs font-bold text-navy-900">Cover Note:</Text>
           <Text className="rounded-xl border border-line/60 bg-[#F5F3EF] p-2.5 text-xs italic text-text-secondary">
             “{app.cover_note}”
           </Text>

@@ -1,5 +1,5 @@
 import { describeError } from "@vsolve/query/native";
-import { Button, ErrorState, Sheet, Text, Textarea, cn } from "@vsolve/mobile-ui";
+import { Button, ErrorState, Sheet, Text, Textarea, cn, useT } from "@vsolve/mobile-ui";
 import { ChevronRight } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -20,6 +20,7 @@ const STOP_REASONS = ["Customer asked to stop", "Not safe to continue", "Needs a
  * "Something else", and "Keep this job" is the easy way out.
  */
 export function ReleaseAction({ visit }: { readonly visit: PartnerVisit }) {
+  const t = useT();
   const abort = useAbortWork();
   const release = useReleaseBooking();
   const [open, setOpen] = useState(false);
@@ -72,13 +73,13 @@ export function ReleaseAction({ visit }: { readonly visit: PartnerVisit }) {
         footer={
           <View className="gap-2">
             <Button variant="primary" disabled={mutation.isPending} onPress={close}>
-              Keep this job
+              {t("screens.keepThisJob")}
             </Button>
             <Button
               variant="outline"
               disabled={reason.length === 0}
               loading={mutation.isPending}
-              loadingLabel="Sending"
+              loadingLabel={t("proposal.tap.sending")}
               onPress={() => mutation.mutate({ bookingId: visit.id, expectedVersion: visit.version, reason })}
             >
               {label}
@@ -90,7 +91,7 @@ export function ReleaseAction({ visit }: { readonly visit: PartnerVisit }) {
           {presentation ? (
             <ErrorState inline title={presentation.title} message={presentation.message} severity={presentation.severity} reference={presentation.reference} />
           ) : null}
-          <Text className="text-sm font-bold text-text">What happened?</Text>
+          <Text className="text-sm font-bold text-text">{t("work.problemSheet.customer.whatHappened")}</Text>
           <View className="flex-row flex-wrap gap-2">
             {reasons.map((option) => {
               const selected = picked === option;
@@ -108,7 +109,7 @@ export function ReleaseAction({ visit }: { readonly visit: PartnerVisit }) {
             })}
           </View>
           {picked === OTHER ? (
-            <Textarea accessibilityLabel="Tell us what happened" className="min-h-20 w-full" value={typed} onChangeText={setTyped} maxLength={240} />
+            <Textarea accessibilityLabel={t("screens.tellUsWhatHappened")} className="min-h-20 w-full" value={typed} onChangeText={setTyped} maxLength={240} />
           ) : null}
         </View>
       </Sheet>

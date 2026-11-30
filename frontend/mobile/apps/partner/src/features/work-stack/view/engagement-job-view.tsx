@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/work-stack/view/engagement-job-view.tsx
 import { isMaterialAdvance, orderedStages } from "@vsolve/query/native";
-import { Badge, Text, buttonStyles, cn, formatMoney } from "@vsolve/mobile-ui";
+import { Badge, Text, buttonStyles, cn, formatMoney, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
@@ -68,6 +68,7 @@ function shortDate(value: string): string {
 }
 
 function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
+  const t = useT();
   const router = useRouter();
   const [problemOpen, setProblemOpen] = useState(false);
   const status = describeEngagementStatus(engagement, WORKFORCE_WORDING);
@@ -91,16 +92,16 @@ function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
           {address ? (
             <ContactRow icon="distance" text={shortAddress(address)}>
               <Pressable accessibilityRole="button" className={buttonStyles({ variant: "outline", size: "sm" })} onPress={() => void Linking.openURL(mapHref(address))}>
-                <Text className="text-xs font-semibold text-text">Map</Text>
+                <Text className="text-xs font-semibold text-text">{t("work.engagementJob.map")}</Text>
               </Pressable>
             </ContactRow>
           ) : (
-            <Text className="text-sm leading-5 text-text-secondary">Address and phone unlock once the booking fee is confirmed.</Text>
+            <Text className="text-sm leading-5 text-text-secondary">{t("work.engagementJob.addressLocked")}</Text>
           )}
           {customer && customer.phone.trim() !== "" ? (
             <ContactRow icon="call" text={customer.name}>
               <Pressable accessibilityRole="button" className={buttonStyles({ variant: "outline", size: "sm" })} onPress={() => void Linking.openURL(`tel:${customer.phone}`)}>
-                <Text className="text-xs font-semibold text-text">Call</Text>
+                <Text className="text-xs font-semibold text-text">{t("rentals.home.call")}</Text>
               </Pressable>
             </ContactRow>
           ) : null}
@@ -108,9 +109,8 @@ function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
             {terms ? (
               <>
                 <Text className="text-lg font-extrabold leading-tight text-text">
-                  {formatMoney(terms.lead_receipt_paise)} to you · {formatMoney(terms.per_worker_day_paise)}/head/day
-                </Text>
-                <Text className="mt-0.5 text-sm leading-5 text-text-secondary">Customer pays you each evening</Text>
+                  {t("screens.toYouHeadDay", { formatMoney: formatMoney(terms.lead_receipt_paise), formatMoney2: formatMoney(terms.per_worker_day_paise) })}</Text>
+                <Text className="mt-0.5 text-sm leading-5 text-text-secondary">{t("work.engagementJob.customerPaysEvening")}</Text>
               </>
             ) : (
               <Text className="text-lg font-extrabold leading-tight text-text">{formatMoney(engagement.staged_total_paise)} agreed</Text>
@@ -128,10 +128,10 @@ function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
           <View className="mt-1 flex-row items-center justify-between gap-3">
             <Pressable accessibilityRole="button" onPress={() => router.push(HOW_DAY_HIRE_WORKS_HREF as never)} className="flex-row items-center gap-1.5 py-1">
               <Text className="h-5 w-5 text-center text-xs text-action-secondary">i</Text>
-              <Text className="text-sm font-semibold text-action-secondary">How day-hire works</Text>
+              <Text className="text-sm font-semibold text-action-secondary">{t("offers.howDayHire.title")}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => setProblemOpen(true)} className="min-h-11 flex-row items-center gap-1.5 rounded-control px-2">
-              <Text className="text-sm font-bold text-warning-text">⚠ Problem</Text>
+              <Text className="text-sm font-bold text-warning-text">{t("screens.problem")}</Text>
             </Pressable>
           </View>
         </View>
@@ -148,11 +148,12 @@ function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
 }
 
 function DayChips({ stages, hrefFor }: { readonly stages: readonly EngagementStage[]; readonly hrefFor: (stageId: string) => string }) {
+  const t = useT();
   const router = useRouter();
   if (stages.length === 0) return null;
   return (
-    <View accessibilityLabel="Days">
-      <Text className="text-[0.6875rem] font-bold uppercase tracking-[0.06em] text-text-muted">Days</Text>
+    <View accessibilityLabel={t("proposal.ratecard.days")}>
+      <Text className="text-xs font-bold uppercase tracking-[0.06em] text-text-muted">{t("proposal.ratecard.days")}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-4 mt-1.5" contentContainerClassName="flex-row gap-2 px-4 pb-1">
         {stages.map((stage) => {
           const chip = describeShiftDay(stage.shift_summary!);
@@ -170,7 +171,7 @@ function DayChips({ stages, hrefFor }: { readonly stages: readonly EngagementSta
               )}
             >
               <Text className="text-sm font-bold text-text">{date}</Text>
-              <Text numberOfLines={1} className="max-w-[14ch] text-xs font-semibold">{cancelled ? "Cancelled" : chip.label}</Text>
+              <Text className="max-w-[14ch] text-xs font-semibold">{cancelled ? "Cancelled" : chip.label}</Text>
             </Pressable>
           );
         })}
@@ -192,25 +193,27 @@ function ContactRow({ icon, text, children }: { readonly icon: PictogramName; re
   return (
     <View className="flex-row items-center gap-3 rounded-card border border-line bg-surface px-3.5 py-2.5">
       <Pictogram name={icon} size="md" className="shrink-0 text-action-secondary" />
-      <Text numberOfLines={1} className="min-w-0 flex-1 text-sm font-semibold text-text">{text}</Text>
+      <Text className="min-w-0 flex-1 text-sm font-semibold text-text">{text}</Text>
       {children}
     </View>
   );
 }
 
 function HubHeader({ title, onBack, children }: { readonly title: string; readonly onBack: () => void; readonly children?: ReactNode }) {
+  const t = useT();
   return (
     <View className="flex-row items-center gap-3 bg-navy-900 px-4 pb-4 pt-4">
-      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-surface/13">
+      <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={onBack} className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-surface/13">
         <Pictogram name="back" size="md" className="text-surface" />
       </Pressable>
-      <Text numberOfLines={1} className="min-w-0 flex-1 text-lg font-bold leading-tight text-surface">{title}</Text>
+      <Text className="min-w-0 flex-1 text-lg font-bold leading-tight text-surface">{title}</Text>
       {children}
     </View>
   );
 }
 
 function CrewJobSummary({ engagement }: { readonly engagement: Engagement }) {
+  const t = useT();
   const router = useRouter();
   const stages = orderedStages(engagement).filter((stage) => stage.shift_summary !== null);
   const collected = collectedDirectlyPaise(stages);
@@ -220,11 +223,11 @@ function CrewJobSummary({ engagement }: { readonly engagement: Engagement }) {
   return (
     <ScrollView className="flex-1 bg-canvas" contentContainerClassName="pb-5">
       <HubHeader title={title} onBack={() => router.back()}>
-        <Badge tone="success" dot>Job complete</Badge>
+        <Badge tone="success" dot>{t("work.engagementJob.jobComplete")}</Badge>
       </HubHeader>
       <View className="flex-col gap-2.5 px-4 pb-5 pt-4">
         {stages.length === 0 ? (
-          <Text className="text-sm leading-5 text-text-secondary">No days on this booking.</Text>
+          <Text className="text-sm leading-5 text-text-secondary">{t("work.engagementJob.noDays")}</Text>
         ) : (
           <View className="flex-col rounded-card border border-line bg-surface">
             {stages.map((stage) => {
@@ -248,7 +251,7 @@ function CrewJobSummary({ engagement }: { readonly engagement: Engagement }) {
         )}
         {collected === null ? null : (
           <View className="flex-row items-baseline justify-between rounded-card border border-line bg-surface px-3.5 py-3">
-            <Text className="text-sm font-semibold text-text">Collected directly</Text>
+            <Text className="text-sm font-semibold text-text">{t("work.engagementJob.collectedDirectly")}</Text>
             <Text className="text-xl font-extrabold text-text">{formatMoney(collected)}</Text>
           </View>
         )}
@@ -261,6 +264,7 @@ function CrewJobSummary({ engagement }: { readonly engagement: Engagement }) {
 }
 
 function ProjectJobView({ engagement }: { readonly engagement: Engagement }) {
+  const t = useT();
   const router = useRouter();
   const wording: StageWording = PROJECT_WORDING;
   const status = describeEngagementStatus(engagement, wording);
@@ -268,14 +272,14 @@ function ProjectJobView({ engagement }: { readonly engagement: Engagement }) {
 
   return (
     <ScrollView className="flex-1 bg-canvas" contentContainerClassName="pb-5">
-      <Text className="sr-only">Your {wording.parent}{status ? ` — ${status.label}` : ""}</Text>
+      <Text className="sr-only">{t("screens.your2")}{" "}{wording.parent}{status ? ` — ${status.label}` : ""}</Text>
       <View className="flex-row items-center gap-3.5 bg-navy-900 px-4 pb-5 pt-4">
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-surface/13">
+        <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={() => router.back()} className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-surface/13">
           <Pictogram name="back" size="md" className="text-surface" />
         </Pressable>
         <View className="min-w-0 flex-1 flex-col gap-0.5">
-          <Text className="text-[0.6875rem] font-bold uppercase tracking-[0.06em] text-navy-200">This {wording.parent} is agreed at</Text>
-          <Text numberOfLines={1} className="text-[2.125rem] font-extrabold leading-none tracking-[-0.02em] text-surface">{formatMoney(engagement.staged_total_paise)}</Text>
+          <Text className="text-xs font-bold uppercase tracking-[0.06em] text-navy-200">{t("work.engagementJob.agreedAt", { parent: wording.parent })}</Text>
+          <Text className="text-[2.125rem] font-extrabold leading-none tracking-[-0.02em] text-surface">{formatMoney(engagement.staged_total_paise)}</Text>
         </View>
       </View>
       <View className="flex-col gap-2.5 px-4 pb-5 pt-4">
@@ -303,14 +307,14 @@ function StageRow({ stage, wording, href }: { readonly stage: EngagementStage; r
         <Pictogram name={isMaterialAdvance(stage) ? "price" : STAGE_PICTOGRAM[stage.status]} size="lg" />
       </View>
       <View className="min-w-0 flex-1 flex-col gap-0.5">
-        <Text numberOfLines={1} className="text-[0.9375rem] font-semibold leading-snug text-text">{stageTitle(stage, wording)}</Text>
+        <Text className="text-[0.9375rem] font-semibold leading-snug text-text">{stageTitle(stage, wording)}</Text>
         <Text className="text-xl font-extrabold leading-none tracking-[-0.02em] text-text">{formatMoney(stage.amount_paise)}</Text>
         <View className="min-w-0 flex-row items-center gap-3">
-          {status ? <Text numberOfLines={1} className="text-xs font-bold uppercase tracking-[0.04em] text-text-muted">{status.label}</Text> : null}
+          {status ? <Text className="text-xs font-bold uppercase tracking-[0.04em] text-text-muted">{status.label}</Text> : null}
           {scheduled ? (
             <View className="flex-row items-center gap-1.5">
               <Pictogram name="date" size="sm" className="shrink-0 text-action-secondary" />
-              <Text numberOfLines={1} className="text-sm font-bold text-action-secondary">{shortDate(scheduled)}</Text>
+              <Text className="text-sm font-bold text-action-secondary">{shortDate(scheduled)}</Text>
             </View>
           ) : null}
         </View>
@@ -328,12 +332,13 @@ function StageRow({ stage, wording, href }: { readonly stage: EngagementStage; r
 }
 
 function EmptyStages({ wording }: { readonly wording: StageWording }): ReactNode {
+  const t = useT();
   return (
     <View className="flex-1 flex-col items-center justify-center py-16">
       <View className="h-42 w-42 items-center justify-center rounded-full bg-surface-sunken">
         <Pictogram name="papers" size="xl" className="text-warm-400" />
       </View>
-      <Text className="mt-5 text-base font-semibold text-text-secondary">No {wording.many} on this {wording.parent} yet</Text>
+      <Text className="mt-5 text-base font-semibold text-text-secondary">{t("work.engagementJob.noStages", { many: wording.many, parent: wording.parent })}</Text>
     </View>
   );
 }

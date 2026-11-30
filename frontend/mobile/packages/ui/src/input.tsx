@@ -4,6 +4,8 @@ import { Platform, TextInput, type TextInputProps, type TextStyle } from "react-
 
 import { cn } from "./cn";
 import { controlChrome, useFieldContext } from "./field";
+import { useTranslator } from "./i18n";
+import { MAX_FONT_SCALE } from "./text";
 
 const baseInputStyle: TextStyle = {
   fontFamily: "PlusJakartaSans_500Medium",
@@ -15,8 +17,17 @@ export interface InputProps extends Omit<TextInputProps, "id"> {
   ref?: any;
 }
 
-export function Input({ className, id, ref, style, ...props }: InputProps) {
+export function Input({
+  className,
+  id,
+  ref,
+  style,
+  maxFontSizeMultiplier = MAX_FONT_SCALE,
+  placeholder,
+  ...props
+}: InputProps) {
   const field = useFieldContext();
+  const translate = useTranslator().translateText;
   const labelId = field ? `${field.controlId}-label` : undefined;
   return (
     <TextInput
@@ -29,6 +40,8 @@ export function Input({ className, id, ref, style, ...props }: InputProps) {
       style={[baseInputStyle, style]}
       className={cn(controlChrome, "py-2.5 text-base text-text", field?.invalid && "border-danger-text bg-danger-surface", className)}
       placeholderTextColor="#756c5e"
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
+      placeholder={placeholder && translate ? (translate(placeholder) ?? placeholder) : placeholder}
       {...props}
     />
   );
@@ -38,7 +51,14 @@ export interface TextareaProps extends InputProps {
   rows?: number;
 }
 
-export function Textarea({ className, id, rows = 4, style, ...props }: TextareaProps) {
+export function Textarea({
+  className,
+  id,
+  rows = 4,
+  style,
+  maxFontSizeMultiplier = MAX_FONT_SCALE,
+  ...props
+}: TextareaProps) {
   const field = useFieldContext();
   const labelId = field ? `${field.controlId}-label` : undefined;
   return (
@@ -53,6 +73,7 @@ export function Textarea({ className, id, rows = 4, style, ...props }: TextareaP
       style={[baseInputStyle, style]}
       className={cn(controlChrome, "py-2.5 text-base text-text", field?.invalid && "border-danger-text bg-danger-surface", className)}
       placeholderTextColor="#756c5e"
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
       {...props}
     />
   );

@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/proposal/view/onsite-screen.tsx
 import { describeError } from "@vsolve/query/native";
-import { Button, ErrorState, Input, Spinner, Text, formatMoney } from "@vsolve/mobile-ui";
+import { Button, ErrorState, Input, Spinner, Text, formatMoney, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -19,12 +19,13 @@ import { useMyProposals, useSubmitProposal } from "@/features/proposal/queries";
 import { visitPermissionsFor } from "@/features/visit/model/visit-state";
 
 export function EstimateScreen({ invitationId }: { invitationId: string }) {
+  const t = useT();
   const enquiry = usePartnerEnquiry(invitationId);
   if (enquiry.isPending) {
     return (
       <View className="flex-1 flex-row items-center justify-center gap-2 bg-canvas">
         <Spinner size="sm" />
-        <Text className="text-text-secondary">Loading this estimate…</Text>
+        <Text className="text-text-secondary">{t("screens.loadingThisEstimate")}</Text>
       </View>
     );
   }
@@ -33,7 +34,7 @@ export function EstimateScreen({ invitationId }: { invitationId: string }) {
     return (
       <ErrorState
         title={forbidden ? "This enquiry is not yours" : "We could not load this estimate"}
-        message="Check your connection and try again."
+        message={t("apply.common.checkConnectionAndRetry")}
         actionLabel={forbidden ? undefined : "Try again"}
         onAction={forbidden ? undefined : () => void enquiry.refetch()}
       />
@@ -49,6 +50,7 @@ function EstimateForm({
   invitationId: string;
   detail: NonNullable<ReturnType<typeof usePartnerEnquiry>["data"]>;
 }) {
+  const t = useT();
   const router = useRouter();
   const record = readEnquiryRecord(detail);
   const visit = planVisitOf(record.siteVisits);
@@ -96,20 +98,19 @@ function EstimateForm({
 
   return (
     <ScrollView className="flex-1 bg-canvas" contentContainerClassName="gap-3 px-4 py-6">
-      <Text className="text-2xl font-extrabold text-text">Estimate</Text>
+      <Text className="text-2xl font-extrabold text-text">{t("stays.enquiry.estimate")}</Text>
       {latest ? (
         <Text className="text-sm text-text-secondary">
-          Last quote {formatMoney(latest.total_paise)} · revision {latest.revision}
-        </Text>
+          {t("screens.lastQuoteRevision", { formatMoney: formatMoney(latest.total_paise), revision: latest.revision })}</Text>
       ) : null}
       {permissions.canEstimate && visit ? (
         <>
           <View className="flex-row gap-2">
             <Pressable onPress={() => setComposer("commercial")} className="min-h-12 flex-1 items-center justify-center rounded-2xl border border-line bg-surface">
-              <Text className="text-sm font-semibold text-text">Item and labour</Text>
+              <Text className="text-sm font-semibold text-text">{t("screens.itemAndLabour")}</Text>
             </Pressable>
             <Pressable onPress={() => setComposer("stage")} className="min-h-12 flex-1 items-center justify-center rounded-2xl border border-line bg-surface">
-              <Text className="text-sm font-semibold text-text">Stage total</Text>
+              <Text className="text-sm font-semibold text-text">{t("screens.stageTotal")}</Text>
             </Pressable>
           </View>
           {composer === "commercial" ? (
@@ -135,9 +136,9 @@ function EstimateForm({
           ) : null}
           {composer === "stage" ? (
             <>
-          <Input value={title} onChangeText={setTitle} placeholder="What the work is" />
-          <Input value={days} onChangeText={setDays} keyboardType="number-pad" placeholder="Working days" />
-          <Input value={rupees} onChangeText={setRupees} keyboardType="decimal-pad" placeholder="Amount in rupees" />
+          <Input value={title} onChangeText={setTitle} placeholder={t("screens.whatTheWorkIs")} />
+          <Input value={days} onChangeText={setDays} keyboardType="number-pad" placeholder={t("screens.workingDays")} />
+          <Input value={rupees} onChangeText={setRupees} keyboardType="decimal-pad" placeholder={t("work.amendmentPanel.form.lineAmount.label")} />
           <View className="flex-row gap-2">
             {(["INCLUSIVE", "EXCLUSIVE"] as const).map((basis) => (
               <Pressable
@@ -155,17 +156,17 @@ function EstimateForm({
           </View>
           {localError ? <Text className="text-sm text-danger-text">{localError}</Text> : null}
           {submit.error ? <Text className="text-sm text-danger-text">{describeError(submit.error, "mutation").message}</Text> : null}
-          <Button loading={submit.isPending} loadingLabel="Sending" onPress={send}>
-            Send estimate
+          <Button loading={submit.isPending} loadingLabel={t("proposal.tap.sending")} onPress={send}>
+            {t("proposal.ratecard.sendEstimate")}
           </Button>
             </>
           ) : null}
         </>
       ) : (
-        <Text className="text-sm text-text-secondary">Finish the visit before sending an estimate.</Text>
+        <Text className="text-sm text-text-secondary">{t("screens.finishTheVisitBeforeSendingAn")}</Text>
       )}
       <Button variant="ghost" onPress={() => router.replace(`/work/enquiries/${invitationId}` as never)}>
-        Back to the enquiry
+        {t("proposal.tap.composer.backToEnquiry")}
       </Button>
     </ScrollView>
   );

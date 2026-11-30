@@ -89,6 +89,20 @@ def merge_session_cart(*, user: User, session_key: str) -> Cart:
     return customer_cart
 
 
+def carry_session_cart(*, from_session_key: str, to_session_key: str) -> None:
+    """Keep a signed-out cart attached to its session when sign-in renews the session key.
+
+    Django's `login()` gives an anonymous session a new key (`cycle_key`). The cart is found by a
+    hash of the key, so without this it stays filed under the old one, and the merge at the next
+    `GET /cart/` — the one that asks the customer about duplicates — never sees it.
+    """
+    if not from_session_key or not to_session_key or from_session_key == to_session_key:
+        return
+    Cart.objects.filter(
+        customer__isnull=True, session_key_hash=keyed_hash(from_session_key)
+    ).update(session_key_hash=keyed_hash(to_session_key))
+
+
 @transaction.atomic
 def resolve_session_cart_merge(
     *,

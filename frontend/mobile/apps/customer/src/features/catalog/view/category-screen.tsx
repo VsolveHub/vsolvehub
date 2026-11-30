@@ -1,14 +1,13 @@
 // Ported from frontend/apps/customer/features/catalog/components/category-tile-browser.tsx
 // Phone chrome from frontend/apps/customer/app/(shop)/catalog/[category]/page.tsx
 import { ApiRequestError } from "@vsolve/api-client";
-import { BlurBackdrop, Button, ErrorState, Skeleton, Text, cn, formatMoney } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, BlurBackdrop, Button, ErrorState, Skeleton, Text, cn, formatMoney } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ArrowLeft, ChevronLeft, ClipboardList, X } from "lucide-react-native";
+import { ArrowLeft, ClipboardList, X } from "lucide-react-native";
 
-import { iconForService } from "@/features/catalog/icon-catalogue/service-icon";
 import { useEffect, useState } from "react";
-import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Modal, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
@@ -17,6 +16,7 @@ import { serviceHref } from "@/features/catalog/service-href";
 import { AddToCartButton } from "@/features/catalog/view/add-to-cart-button";
 import { useIsDesktop } from "@/lib/responsive";
 import { TileDesktopSplitPane } from "./tile-desktop-split-pane";
+import { ServiceIcon } from "@/features/catalog/icon-catalogue/service-icon-view";
 
 const A3_TIME_BLOCK = "A3_TIME_BLOCK";
 
@@ -118,10 +118,9 @@ function ListSkeleton() {
 }
 
 function TradeMark({ iconKey }: { iconKey: string }) {
-  const Icon = iconForService(iconKey);
   return (
     <View className="size-12 items-center justify-center">
-      <Icon color="#453f37" size={28} strokeWidth={1.6} />
+      <ServiceIcon iconKey={iconKey} color={COLOR_TOKENS.textSecondary} size={28} strokeWidth={1.6} />
     </View>
   );
 }
@@ -130,9 +129,8 @@ function Thumb({ uri, px, iconKey }: { uri: string; px: number; iconKey: string 
   const [loadError, setLoadError] = useState(false);
   const resolved = resolveImageUrl(uri);
   const cover = resolved ? (resolved.includes("/Service%20Cover/") || resolved.includes("/Service Cover/")) : false;
-  const Icon = iconForService(iconKey);
   return (
-    <View className="shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#F4F1EC]" style={{ width: px, height: px }}>
+    <View className="shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-warm-100" style={{ width: px, height: px }}>
       {resolved && !loadError ? (
         <Image
           source={{ uri: resolved }}
@@ -141,7 +139,7 @@ function Thumb({ uri, px, iconKey }: { uri: string; px: number; iconKey: string 
           onError={() => setLoadError(true)}
         />
       ) : (
-        <Icon color="#453f37" size={28} strokeWidth={1.6} />
+        <ServiceIcon iconKey={iconKey} color={COLOR_TOKENS.textSecondary} size={28} strokeWidth={1.6} />
       )}
     </View>
   );
@@ -191,12 +189,12 @@ function WhatYouCanBookModal({
             <View className="shrink-0 flex-row items-center justify-between border-b border-line pb-3">
               <View className="flex-row items-center gap-2">
                 <View className="size-7 items-center justify-center rounded-lg bg-selected-surface">
-                  <ClipboardList color="#f87000" size={16} />
+                  <ClipboardList color={COLOR_TOKENS.action} size={16} />
                 </View>
                 <Text className="text-base font-bold text-navy-900">What you can book</Text>
               </View>
               <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} className="size-9 items-center justify-center rounded-full">
-                <X color="#756c5e" size={20} />
+                <X color={COLOR_TOKENS.textMuted} size={20} />
               </Pressable>
             </View>
 
@@ -217,7 +215,7 @@ function WhatYouCanBookModal({
                         <View className="min-w-0 flex-1 gap-1">
                           <Text className="text-base font-bold leading-snug text-navy-900">{variant.name}</Text>
                           {variant.description ? (
-                            <Text numberOfLines={2} className="text-xs leading-relaxed text-text-secondary">
+                            <Text className="text-xs leading-relaxed text-text-secondary">
                               {variant.description}
                             </Text>
                           ) : null}
@@ -230,7 +228,7 @@ function WhatYouCanBookModal({
                       </View>
                       <View className="flex-row items-center justify-between gap-3 border-t border-line/60 pt-2.5">
                         <View className="shrink-0">
-                          <Text className="text-[10px] font-bold uppercase tracking-wider text-text-muted">STARTS AT</Text>
+                          <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">STARTS AT</Text>
                           <Text className="text-base font-extrabold tabular-nums text-navy-900">
                             {formatMoney(variant.starting_price.amount_paise)}
                           </Text>
@@ -251,7 +249,7 @@ function WhatYouCanBookModal({
                   </View>
                   <View className="flex-row items-center justify-between gap-3 border-t border-line/60 pt-2.5">
                     <View className="shrink-0">
-                      <Text className="text-[10px] font-bold uppercase tracking-wider text-text-muted">STARTS AT</Text>
+                      <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">STARTS AT</Text>
                       <Text className="text-base font-extrabold tabular-nums text-navy-900">{priceLine(service)}</Text>
                     </View>
                     {service.bookable_variant_id ? <AddToCartButton variantId={service.bookable_variant_id} size="compact" /> : null}
@@ -310,14 +308,13 @@ function CategoryTileBrowser({
               onPress={() => router.setParams({ tile: tile.slug })}
               className={cn(
                 "relative items-center justify-center gap-1.5 rounded-2xl px-1 py-2.5",
-                isActive ? "bg-[#FFF8F3]" : "bg-[#F8F9FA]",
+                isActive ? "bg-action-surface" : "bg-canvas",
               )}
             >
               {isActive ? <View className="absolute bottom-2 left-0 top-2 w-1 rounded-r bg-signal-500" /> : null}
               <TileGraphic tile={tile} />
               <Text
-                numberOfLines={2}
-                className={cn("px-0.5 text-center text-[10px] font-bold leading-tight", isActive ? "text-signal-700" : "text-navy-900")}
+                className={cn("px-0.5 text-center text-xs font-bold leading-tight", isActive ? "text-signal-700" : "text-navy-900")}
               >
                 {tile.name}
               </Text>
@@ -334,8 +331,8 @@ function CategoryTileBrowser({
             <RefreshControl
               refreshing={Boolean(refreshing)}
               onRefresh={onRefresh}
-              colors={["#EA580C"]}
-              tintColor="#EA580C"
+              colors={[COLOR_TOKENS.action]}
+              tintColor={COLOR_TOKENS.action}
             />
           ) : undefined
         }
@@ -362,7 +359,7 @@ function CategoryTileBrowser({
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Pressable accessibilityRole="link" onPress={() => router.push(serviceHref(service, category.slug) as never)}>
                     <Text className="text-sm font-bold leading-snug text-navy-900">{service.name}</Text>
-                    <Text numberOfLines={2} className="mt-1 text-xs leading-relaxed text-text-secondary">
+                    <Text className="mt-1 text-xs leading-relaxed text-text-secondary">
                       {service.short_description}
                     </Text>
                   </Pressable>
@@ -377,7 +374,7 @@ function CategoryTileBrowser({
                         }
                         setSelectedServiceForModal(service);
                       }}
-                      className="h-8 shrink-0 items-center justify-center rounded-lg bg-navy-900 px-3.5"
+                      className="min-h-8 shrink-0 items-center justify-center rounded-lg bg-navy-900 px-3.5"
                     >
                       <Text className="text-xs font-bold text-white">Add</Text>
                     </Pressable>
@@ -445,7 +442,7 @@ export function CategoryScreen({ categorySlug }: { categorySlug: string }) {
   if (isDesktop) {
     if (services.isPending || services.data == null) {
       return (
-        <View className="flex-1 bg-[#FAF9F7] p-8">
+        <View className="flex-1 bg-warm-50 p-8">
           <ListSkeleton />
         </View>
       );
@@ -458,7 +455,7 @@ export function CategoryScreen({ categorySlug }: { categorySlug: string }) {
     if (!activeTile) return null;
 
     return (
-      <View className="flex-1 bg-[#FAF9F7]">
+      <View className="flex-1 bg-warm-50">
         <TileDesktopSplitPane
           category={category}
           tiles={tiles}
@@ -492,10 +489,10 @@ export function CategoryScreen({ categorySlug }: { categorySlug: string }) {
           }}
           className="flex-row items-center gap-1.5 rounded-full border border-line/80 bg-surface px-3 py-1.5 shadow-2xs active:scale-[0.98] active:bg-surface-sunken"
         >
-          <ArrowLeft size={14} color="#0B1B3D" strokeWidth={2.2} />
+          <ArrowLeft size={14} color={COLOR_TOKENS.text} strokeWidth={2.2} />
           <Text className="text-xs font-bold text-navy-900">Back</Text>
         </Pressable>
-        <Text numberOfLines={1} className="min-w-0 flex-1 px-1 text-[19px] font-extrabold tracking-tight text-text">
+        <Text className="min-w-0 flex-1 px-1 text-xl font-extrabold tracking-tight text-text">
           {category.name}
         </Text>
       </View>

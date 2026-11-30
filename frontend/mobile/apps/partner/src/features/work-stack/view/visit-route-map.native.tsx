@@ -1,4 +1,4 @@
-import { COLOR_TOKENS } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, useT } from "@vsolve/mobile-ui";
 import { useCallback, useMemo, useRef } from "react";
 import { Platform, StyleSheet } from "react-native";
 import MapView, { Marker, Polyline, PROVIDER_DEFAULT, PROVIDER_GOOGLE } from "react-native-maps";
@@ -24,6 +24,7 @@ export function VisitRouteMap({
   readonly bottomInset: number;
   readonly topInset: number;
 }) {
+  const t = useT();
   const points = useMemo(() => decodePolyline(route.encoded_polyline), [route.encoded_polyline]);
   const destination = points.length > 0 ? points[points.length - 1]! : null;
   const mapRef = useRef<MapView>(null);
@@ -64,7 +65,7 @@ export function VisitRouteMap({
       loadingEnabled
     >
       <Polyline coordinates={points} strokeColor={COLOR_TOKENS.actionSecondary} strokeWidth={6} lineCap="round" lineJoin="round" />
-      <Marker coordinate={destination} pinColor={COLOR_TOKENS.action} title="Customer" />
+      <Marker coordinate={destination} pinColor={COLOR_TOKENS.action} title={t("rentals.sheet.customer")} />
     </MapView>
   );
 }

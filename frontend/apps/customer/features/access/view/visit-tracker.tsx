@@ -2,7 +2,7 @@
 
 import { VendorTrustLine } from "@/features/quotes/view/vendor-trust-line";
 import type { VendorTrustView } from "@/features/quotes/adapters";
-import { describeError, type VisitPlanPhase } from "@vsolve/query";
+import { describeError, useServerCountdown, type VisitPlanPhase } from "@vsolve/query";
 import {
   Badge,
   Button,
@@ -106,6 +106,8 @@ export interface VisitTrackerProps {
   /** Opens the plan-fee breakdown on this page. */
   onStartCheckout: () => void;
   checkoutAvailable: boolean;
+  /** When the professional's hold on the held slot ends; null when nothing is held. */
+  holdExpiresAt?: string | null;
   /** The server's chargeable amount after any carried credit. */
   checkoutPriceLabel: string | null;
   isStartingCheckout: boolean;
@@ -193,6 +195,7 @@ export function VisitTracker({
   readError,
   onRetryRead,
   checkoutAvailable,
+  holdExpiresAt = null,
   checkoutPriceLabel,
   onStartCheckout,
   isStartingCheckout,
@@ -248,6 +251,7 @@ export function VisitTracker({
           phase={phase}
           tracker={tracker}
           checkoutAvailable={checkoutAvailable}
+          holdExpiresAt={holdExpiresAt}
           checkoutPriceLabel={checkoutPriceLabel}
           onStartCheckout={onStartCheckout}
           isStartingCheckout={isStartingCheckout}
@@ -309,6 +313,7 @@ export function VisitTracker({
               phase={phase}
               tracker={tracker}
               checkoutAvailable={checkoutAvailable}
+              holdExpiresAt={holdExpiresAt}
               checkoutPriceLabel={checkoutPriceLabel}
               onStartCheckout={onStartCheckout}
               isStartingCheckout={isStartingCheckout}
@@ -485,6 +490,7 @@ export function VisitTracker({
             phase={phase}
             tracker={tracker}
             checkoutAvailable={checkoutAvailable}
+            holdExpiresAt={holdExpiresAt}
             checkoutPriceLabel={checkoutPriceLabel}
             onStartCheckout={onStartCheckout}
             isStartingCheckout={isStartingCheckout}
@@ -619,6 +625,7 @@ function VisitPlanRail({
   phase,
   tracker,
   checkoutAvailable,
+  holdExpiresAt,
   checkoutPriceLabel,
   onStartCheckout,
   isStartingCheckout,
@@ -632,6 +639,7 @@ function VisitPlanRail({
   phase: VisitPlanPhase;
   tracker: VisitTrackerView | null;
   checkoutAvailable: boolean;
+  holdExpiresAt: string | null;
   checkoutPriceLabel: string | null;
   onStartCheckout: () => void;
   isStartingCheckout: boolean;
@@ -642,15 +650,21 @@ function VisitPlanRail({
   brief?: ReactNode;
   embedded?: boolean;
 }) {
+  // Above the early return: a hook. The server's own end of the hold, counted on its clock.
+  const holdCountdown = useServerCountdown(holdExpiresAt);
   if (tracker === null) return null;
 
   const held = tracker.rows.find((row) => row.state === "held") ?? null;
+  // The hold is a deadline, not an open door: past it the slot is handed back (the sweep runs
+  // every two minutes) and the server refuses the payment, so the button goes at zero.
+  const holdEnded = holdCountdown !== null && holdCountdown.isExpired;
+  const canPay = checkoutAvailable && !holdEnded;
   const paid = phase === "active" || phase === "settled";
   const status = paid
     ? { label: "Paid", tone: "success" as const }
     : phase === "pending"
       ? { label: "Confirming", tone: "info" as const }
-      : checkoutAvailable
+      : canPay
         ? { label: "Ready", tone: "warning" as const }
         : { label: "Not charged", tone: "neutral" as const };
 
@@ -692,9 +706,9 @@ function VisitPlanRail({
         <Badge tone={status.tone}>{status.label}</Badge>
       </header>
 
-      <PaymentJourney phase={phase} checkoutAvailable={checkoutAvailable} />
+      <PaymentJourney phase={phase} checkoutAvailable={canPay} />
 
-      {checkoutAvailable ? (
+      {canPay ? (
         <div className="flex flex-col gap-2">
           <Button
             block
@@ -709,10 +723,21 @@ function VisitPlanRail({
           {held !== null ? (
             <p className="text-center text-[0.8125rem] leading-5 text-text-secondary">
               {formatVisitSlot(held.scheduledFor, held.timeZone) ?? "The confirmed slot"} is
-              held until you do.
+              held for you
+              {holdCountdown !== null ? (
+                <>
+                  {" "}for <span data-numeric aria-label={holdCountdown.announce}>{holdCountdown.display}</span>
+                </>
+              ) : null}
+              .
             </p>
           ) : null}
         </div>
+      ) : holdEnded && phase !== "pending" ? (
+        <p className="rounded-card border border-warning-line bg-warning-surface p-3 text-sm leading-6 text-text" role="status">
+          The professional&rsquo;s hold on this time ended. Nothing was charged &mdash; we are
+          offering your visit again.
+        </p>
       ) : phase === "chosen" ? (
         <p className="text-sm font-medium leading-5 text-text-secondary">
           Payment opens only after a professional accepts a time.

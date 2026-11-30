@@ -3,6 +3,9 @@
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useState, useEffect, useTransition } from "react";
 
+import { VoiceSearchButton, VoiceSearchMessage } from "@/features/catalog/components/voice-search-button";
+import { useVoiceSearch } from "@/features/catalog/use-voice-search";
+
 export function SearchInput() {
   const router = useRouter();
   const pathname = usePathname();
@@ -11,6 +14,8 @@ export function SearchInput() {
 
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
   const [prevQ, setPrevQ] = useState(searchParams.get("q"));
+  // Speech fills the same query, so the debounced search below runs exactly as for typing.
+  const voice = useVoiceSearch({ onPartial: setQuery, onFinal: setQuery });
 
   // Sync state if URL changes externally
   if (searchParams.get("q") !== prevQ) {
@@ -60,9 +65,13 @@ export function SearchInput() {
         autoFocus
         enterKeyHint="search"
         aria-label="Search services"
-        placeholder="Search services..."
-        className="block w-full rounded-full border border-line/80 py-2.5 pl-11 pr-4 text-base md:text-[0.875rem] font-medium text-navy-900 bg-surface-sunken ring-0 placeholder:text-text-muted focus:ring-1 focus:ring-action focus:border-action transition-all shadow-sm hover:border-navy-300"
+        placeholder={voice.listening ? "Listening..." : "Search services..."}
+        className={`block w-full rounded-full border border-line/80 py-2.5 pl-11 ${voice.supported ? "pr-12" : "pr-4"} text-base md:text-[0.875rem] font-medium text-navy-900 bg-surface-sunken ring-0 placeholder:text-text-muted focus:ring-1 focus:ring-action focus:border-action transition-all shadow-sm hover:border-navy-300`}
       />
+      <div className="absolute inset-y-0 right-1 flex items-center">
+        <VoiceSearchButton voice={voice} className="size-8" />
+      </div>
+      <VoiceSearchMessage voice={voice} />
     </div>
   );
 }

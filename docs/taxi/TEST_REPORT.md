@@ -33,7 +33,7 @@ Rides coverage, per file:
 | partner-mobile | ❌ 25 errors, none in Rides | ✅ | ✅ 902 passed (86 suites) |
 | customer-mobile | ❌ 36 errors, none in Rides | ✅ | 292 passed, 2 failed, both outside Rides: `checkout/view/checkout-screen.test.tsx`, `requirement/view/new-request-screen.test.tsx` |
 | admin | ✅ | ✅ | 524 passed, 5 failed (`pnpm exec vitest run apps/admin`; admin has no `test` script). Rides alone: 72 passed. 4 failures are outside Rides (money, assisted-checkout, finance, partners). 1 comes from Rides V1: `partner-review/view/review-queue-type.test.tsx`. See Needs owner 15. |
-| `pnpm contract:check` | | | ✅ 1.120.0 |
+| `pnpm contract:check` | | | ✅ 1.124.0 |
 
 The lint errors are in files this branch did not change (application, help, notifications,
 catalog, checkout, browse, crew, equipment `rentals`, stories, test mocks).

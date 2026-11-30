@@ -1,4 +1,4 @@
-import { Badge, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Text } from "@vsolve/mobile-ui";
 import { Calendar, Zap } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 import type { InstantView } from "@/features/booking/adapters/windows";
@@ -59,10 +59,10 @@ export function BookingModeToggle({
             size={13}
             color={
               value === "INSTANT"
-                ? "#00112e"
+                ? COLOR_TOKENS.text
                 : isInstantAvailable
-                  ? "#64748B"
-                  : "#94A3B8"
+                  ? COLOR_TOKENS.textMuted
+                  : COLOR_TOKENS.textMuted
             }
           />
           <Text
@@ -78,7 +78,7 @@ export function BookingModeToggle({
           </Text>
           {isInstantAvailable && instant?.etaMinutes ? (
             <Badge tone="success" className="px-1.5 py-0.5">
-              <Text className="text-[10px] font-bold text-emerald-800">~{instant.etaMinutes}m</Text>
+              <Text className="text-xs font-bold text-success-text">~{instant.etaMinutes}m</Text>
             </Badge>
           ) : null}
         </Pressable>
@@ -97,7 +97,7 @@ export function BookingModeToggle({
         >
           <Calendar
             size={13}
-            color={value === "SCHEDULED" ? "#00112e" : "#64748B"}
+            color={value === "SCHEDULED" ? COLOR_TOKENS.text : COLOR_TOKENS.textMuted}
           />
           <Text
             className={`text-xs font-bold ${

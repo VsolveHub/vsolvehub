@@ -7,7 +7,7 @@ import {
   MAX_REQUESTED_PINS,
   normalisePin,
 } from "@vsolve/query/native";
-import { Badge, ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
+import { Badge, ErrorState, Spinner, Text, useT, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Platform, Pressable, TextInput, useWindowDimensions, View } from "react-native";
 
@@ -111,6 +111,7 @@ export function AreasStep() {
       <Text style={{ fontSize: 12, color: "#64748b" }}>{t("apply.areas.notListedHint")}</Text>
       <View style={{ flexDirection: "row", columnGap: 8, alignItems: "center" }}>
         <TextInput
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           accessibilityLabel={t("apply.areas.pinPlaceholder")}
           keyboardType="number-pad"
           maxLength={6}
@@ -208,7 +209,7 @@ export function AreasStep() {
                 ) : request?.status === "WAITING" ? (
                   <Badge tone="neutral">{t("apply.areas.pinWaiting")}</Badge>
                 ) : (
-                  <Text style={{ fontSize: 11, color: "#94a3b8" }}>
+                  <Text style={{ fontSize: 12, color: "#94a3b8" }}>
                     {t("apply.areas.pinNotedNotice", { pin })}
                   </Text>
                 )}

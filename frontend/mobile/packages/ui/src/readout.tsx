@@ -16,7 +16,7 @@ const tones: Record<Tone, { plate: string; rule: string; value: string }> = {
 };
 
 const sizes = {
-  sm: { value: "text-xl", label: "text-[0.6875rem]", pad: "px-3 py-2" },
+  sm: { value: "text-xl", label: "text-xs", pad: "px-3 py-2" },
   md: { value: "text-3xl", label: "text-xs", pad: "px-4 py-3" },
   lg: { value: "text-5xl", label: "text-xs", pad: "px-5 py-4" },
 } as const;

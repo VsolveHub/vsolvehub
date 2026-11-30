@@ -2,10 +2,10 @@
 // marketing-nav-cta.tsx, and marketing-mobile-nav.tsx.
 // 100% identical size, shapes, spacing, tokens, fonts, and responsive drawer.
 
-import { Logo, Text } from "@vsolve/mobile-ui";
+import { Logo, Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { ArrowRight, Menu, Phone, X, Zap } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Modal,
   Platform,
@@ -29,6 +29,7 @@ export function MarketingHeader({
 }: {
   activeTab?: "home" | "how-it-works" | "benefits" | "trades" | "contact";
 }) {
+  const t = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -37,11 +38,9 @@ export function MarketingHeader({
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Close drawer if screen resizes to desktop
-  useEffect(() => {
-    if (isDesktop && drawerOpen) {
-      setDrawerOpen(false);
-    }
-  }, [isDesktop, drawerOpen]);
+  if (isDesktop && drawerOpen) {
+    setDrawerOpen(false);
+  }
 
   return (
     <>
@@ -92,7 +91,7 @@ export function MarketingHeader({
           <View style={{ flexDirection: "row", alignItems: "center", columnGap: isTabletOrDesktop ? 12 : 10 }}>
             <Pressable cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="V Solve Hub Home"
+              accessibilityLabel={t("screens.vSolveHubHome")}
               onPress={() => router.push("/")}
               style={({ pressed }) => ({
                 opacity: pressed ? 0.8 : 1,
@@ -141,21 +140,21 @@ export function MarketingHeader({
                 </View>
                 <Text
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: "500",
                     color: "#453f37", // text-text-secondary
                   }}
                 >
-                  Now onboarding:
+                  {t("auth.login.nowOnboarding")}
                 </Text>
                 <Text
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: "700",
                     color: "#00112e", // text-navy-900
                   }}
                 >
-                  Hyderabad
+                  {t("auth.login.city")}
                 </Text>
               </View>
             ) : null}
@@ -202,7 +201,6 @@ export function MarketingHeader({
                     })}
                   >
                     <Text
-                      numberOfLines={1}
                       style={{
                         fontSize: 13, // text-[0.8125rem]
                         fontWeight: isActive ? "700" : "600",
@@ -223,7 +221,7 @@ export function MarketingHeader({
             {isTabletOrDesktop ? (
               <Pressable cssInterop={false}
                 accessibilityRole="button"
-                accessibilityLabel="Sign In"
+                accessibilityLabel={t("screens.signIn")}
                 onPress={() => router.push("/login")}
                 style={({ pressed }) => ({
                   minHeight: 44, // min-h-11
@@ -237,14 +235,13 @@ export function MarketingHeader({
                 })}
               >
                 <Text
-                  numberOfLines={1}
                   style={{
                     fontSize: 12,
                     fontWeight: "700",
                     color: "#00112e", // text-navy-900
                   }}
                 >
-                  Sign In
+                  {t("screens.signIn")}
                 </Text>
               </Pressable>
             ) : null}
@@ -284,11 +281,10 @@ export function MarketingHeader({
                 }}
               >
                 <Text
-                  numberOfLines={1}
                   style={{
                     fontSize: 12,
                     fontWeight: "800",
-                    color: "#00112e", // text-[#00112e] dark navy text!
+                    color: "#00112e", // text-navy-900 dark navy text!
                   }}
                 >
                   {isTabletOrDesktop ? "Become a Partner" : "Join"}
@@ -300,7 +296,7 @@ export function MarketingHeader({
             {!isDesktop ? (
               <Pressable cssInterop={false}
                 accessibilityRole="button"
-                accessibilityLabel="Open navigation menu"
+                accessibilityLabel={t("screens.openNavigationMenu")}
                 onPress={() => setDrawerOpen(true)}
                 style={({ pressed }) => ({
                   width: 44,
@@ -332,7 +328,7 @@ export function MarketingHeader({
         <View style={{ flex: 1, flexDirection: "row", justifyContent: "flex-end" }}>
           {/* Backdrop */}
           <Pressable
-            accessibilityLabel="Close menu backdrop"
+            accessibilityLabel={t("screens.closeMenuBackdrop")}
             onPress={() => setDrawerOpen(false)}
             style={{
               position: "absolute",
@@ -340,7 +336,7 @@ export function MarketingHeader({
               bottom: 0,
               left: 0,
               right: 0,
-              backgroundColor: "rgba(0, 8, 23, 0.6)", // bg-navy-950/60
+              backgroundColor: "rgba(0, 8, 23, 0.6)", // bg-navy-900/60
             }}
           />
 
@@ -386,7 +382,7 @@ export function MarketingHeader({
                 <Logo />
               </Pressable>
               <Pressable cssInterop={false}
-                accessibilityLabel="Close menu"
+                accessibilityLabel={t("screens.closeMenu")}
                 onPress={() => setDrawerOpen(false)}
                 style={({ pressed }) => ({
                   width: 38,
@@ -426,7 +422,7 @@ export function MarketingHeader({
                       color: "#78350f", // text-amber-900
                     }}
                   >
-                    Fast 24h Activation
+                    {t("screens.fast24hActivation")}
                   </Text>
                 </View>
                 <Text
@@ -437,7 +433,7 @@ export function MarketingHeader({
                     color: "#451a03", // text-amber-950/80
                   }}
                 >
-                  Zero joining fee. Direct bank settlements within 24 hours of job completion.
+                  {t("screens.zeroJoiningFeeDirectBankSettlements")}
                 </Text>
               </View>
 
@@ -445,7 +441,7 @@ export function MarketingHeader({
               <View>
                 <Text
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: "700",
                     letterSpacing: 0.8,
                     textTransform: "uppercase",
@@ -454,7 +450,7 @@ export function MarketingHeader({
                     marginBottom: 8,
                   }}
                 >
-                  Explore Menu
+                  {t("screens.exploreMenu")}
                 </Text>
 
                 <View style={{ rowGap: 4 }}>
@@ -537,7 +533,7 @@ export function MarketingHeader({
                         color: "#00112e",
                       }}
                     >
-                      Become a Partner
+                      {t("common.becomeAPartner")}
                     </Text>
                   </LinearGradient>
                 </Pressable>
@@ -566,14 +562,14 @@ export function MarketingHeader({
                       color: "#00112e",
                     }}
                   >
-                    Sign In to Account
+                    {t("screens.signInToAccount")}
                   </Text>
                 </Pressable>
 
                 {/* Partner Helpline */}
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Partner Helpline"
+                  accessibilityLabel={t("me.home.helplineTitle")}
                   onPress={() => {
                     setDrawerOpen(false);
                     router.push("/contact");
@@ -594,7 +590,7 @@ export function MarketingHeader({
                       color: "#453f37",
                     }}
                   >
-                    Partner Helpline: +91 879 056 4634
+                    {t("screens.partnerHelpline918790564634")}
                   </Text>
                 </Pressable>
               </View>

@@ -1,11 +1,18 @@
 // Ported from frontend/packages/ui/src/index.ts
 export { cn } from "./cn";
-export { Text, MONO_FONT_FAMILY } from "./text";
+export { Text, MONO_FONT_FAMILY, MAX_FONT_SCALE } from "./text";
 export type { TextProps } from "./text";
 export { Screen } from "./screen";
 export type { ScreenProps } from "./screen";
-export { Header, HeaderTile } from "./header";
-export type { HeaderProps } from "./header";
+export { AppHeader, HeaderAction } from "./header";
+export type { AppHeaderProps } from "./header";
+export { ActionBar } from "./action-bar";
+export type { ActionBarProps } from "./action-bar";
+export { ListCard, ListCardMedia } from "./list-card";
+export type { ListCardProps } from "./list-card";
+export { Tabs } from "./tabs";
+export type { TabItem, TabsProps } from "./tabs";
+export { useCompactLayout, isCompactLayout, COMPACT_WIDTH, COMPACT_FONT_SCALE } from "./use-compact-layout";
 export { TabBar, customerTabBarClass, partnerTabBarClass } from "./tab-bar";
 export type { TabBarItem } from "./tab-bar";
 
@@ -34,6 +41,8 @@ export { RailLayout, RailHeadline, RailMoney } from "./rail-layout";
 export type { RailLayoutProps, RailHeadlineProps, RailMoneyRow } from "./rail-layout";
 export { ConfirmAction } from "./confirm-action";
 export type { ConfirmActionProps } from "./confirm-action";
+export { ConfirmProvider, useConfirm } from "./confirm";
+export type { ConfirmOptions } from "./confirm";
 
 export { Badge } from "./badge";
 export type { BadgeProps } from "./badge";
@@ -58,8 +67,6 @@ export { SectionBand } from "./section-band";
 export type { SectionBandProps } from "./section-band";
 export { FactTile } from "./fact-tile";
 export type { FactTileProps } from "./fact-tile";
-export { StepDock } from "./step-dock";
-export type { StepDockProps } from "./step-dock";
 
 export { AddressSummary, ScheduleSummary, PersonCount, FactList } from "./summary";
 export type { AddressSummaryProps, FactListProps, PersonCountProps, ScheduleSummaryProps } from "./summary";
@@ -69,7 +76,7 @@ export type { OtpFormProps } from "./otp-form";
 
 export { Logo } from "./logo";
 
-export { I18nProvider, useTranslator, useT, createTranslator, DEFAULT_LOCALE } from "./i18n";
+export { I18nProvider, useTranslator, useT, createTranslator, setFallbackCatalog, DEFAULT_LOCALE } from "./i18n";
 export type { Catalog, Locale, Message, Translator } from "./i18n";
 
 export { Readout, formatMoney, formatDuration, describeDuration } from "./readout";

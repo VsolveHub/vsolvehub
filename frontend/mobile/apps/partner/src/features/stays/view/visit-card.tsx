@@ -1,4 +1,4 @@
-import { Badge, Button, Card, Dialog, Input, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, Card, Dialog, Input, Text, useT } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 import { CheckCircle2, Phone } from "lucide-react-native";
@@ -23,6 +23,7 @@ export function VisitCard({
   onDecline: (visit: PartnerStayVisit, reason?: VisitDeclineReason, note?: string) => void;
   onBookRoom?: (visit: PartnerStayVisit, roomId: string) => void;
 }) {
+  const t = useT();
   const badge = getVisitStatusBadge(visit.status);
   const status = (visit.status ?? "").toUpperCase();
   const isRequested = status === "REQUESTED";
@@ -57,13 +58,13 @@ export function VisitCard({
       <Card className="border border-line bg-surface p-4 shadow-sm">
         <View className="flex-row items-center justify-between border-b border-line/60 pb-3">
           <View className="flex-1 pr-2">
-            <Text className="text-base font-bold text-text" numberOfLines={1}>
+            <Text className="text-base font-bold text-text">
               {visit.customer_name || "Guest"}
             </Text>
             {visit.unit_name ? (
-              <Text className="text-xs text-text-muted">Interested in: {visit.unit_name}</Text>
+              <Text className="text-xs text-text-muted">{t("screens.interestedIn", { unitname: visit.unit_name })}</Text>
             ) : (
-              <Text className="text-xs text-text-muted">In-person Tour</Text>
+              <Text className="text-xs text-text-muted">{t("screens.inPersonTour")}</Text>
             )}
           </View>
           <Badge tone={badge.tone}>{badge.label}</Badge>
@@ -81,7 +82,7 @@ export function VisitCard({
                   className="h-7 flex-row items-center gap-1.5 px-2.5"
                 >
                   <Phone size={12} color={THEME_COLORS.action} />
-                  <Text className="text-xs font-semibold text-action">Call</Text>
+                  <Text className="text-xs font-semibold text-action">{t("rentals.home.call")}</Text>
                 </Button>
               ) : null}
             </View>
@@ -89,14 +90,14 @@ export function VisitCard({
 
           {visit.message ? (
             <View className="rounded-lg bg-surface-muted p-2">
-              <Text className="text-xs text-text-muted">&ldquo;{visit.message}&rdquo;</Text>
+              <Text className="text-xs text-text-muted">{t("screens.text", { message: visit.message })}</Text>
             </View>
           ) : null}
 
           {status === "DECLINED" && (visit.reason || visit.note) ? (
             <View className="mt-1 rounded-lg bg-rose-50 p-2">
               <Text className="text-xs text-rose-700">
-                Reason given: {visit.reason ? visit.reason.replace(/_/g, " ").toLowerCase() : ""}
+                {t("screens.reasonGiven")}{" "}{visit.reason ? visit.reason.replace(/_/g, " ").toLowerCase() : ""}
                 {visit.note ? ` — ${visit.note}` : ""}
               </Text>
             </View>
@@ -113,7 +114,7 @@ export function VisitCard({
                 onPress={() => setDeclineDialogOpen(true)}
                 className="h-8 px-3"
               >
-                <Text className="text-xs font-semibold text-rose-600">Decline</Text>
+                <Text className="text-xs font-semibold text-rose-600">{t("notifications.liveBooking.decline")}</Text>
               </Button>
 
               <Button
@@ -123,7 +124,7 @@ export function VisitCard({
                 className="h-8 flex-row items-center gap-1.5 px-3"
               >
                 <CheckCircle2 size={13} color={THEME_COLORS.white} />
-                <Text className="text-xs font-bold text-white">Accept</Text>
+                <Text className="text-xs font-bold text-white">{t("notifications.liveBooking.accept")}</Text>
               </Button>
             </>
           ) : isAccepted ? (
@@ -134,7 +135,7 @@ export function VisitCard({
                 onPress={() => setDeclineDialogOpen(true)}
                 className="h-8 px-3"
               >
-                <Text className="text-xs font-semibold text-text-muted">Cancel visit</Text>
+                <Text className="text-xs font-semibold text-text-muted">{t("stays.visits.cancelVisit")}</Text>
               </Button>
 
               <Button
@@ -144,7 +145,7 @@ export function VisitCard({
                 className="h-8 flex-row items-center gap-1.5 px-3"
               >
                 <CheckCircle2 size={13} color={THEME_COLORS.white} />
-                <Text className="text-xs font-bold text-white">Mark as Booked</Text>
+                <Text className="text-xs font-bold text-white">{t("stays.enquiry.markBooked")}</Text>
               </Button>
             </>
           ) : null}
@@ -156,11 +157,11 @@ export function VisitCard({
         open={declineDialogOpen}
         onOpenChange={setDeclineDialogOpen}
         title={isAccepted ? "Cancel this scheduled visit?" : "Decline this visit?"}
-        description="The guest is told “The owner has not accepted your visit”. A reason is optional."
+        description={t("screens.theGuestIsToldTheOwner")}
       >
         <ScrollView className="max-h-[60vh]" showsVerticalScrollIndicator={false}>
           <View className="py-2 flex-col gap-3">
-            <Text className="text-xs font-semibold text-text">Reason (optional)</Text>
+            <Text className="text-xs font-semibold text-text">{t("stays.visits.reasonLegend")}</Text>
             <View className="flex-col gap-1.5">
               {VISIT_DECLINE_REASONS.map((r) => {
                 const isSelected = selectedReason === r.value;
@@ -183,11 +184,11 @@ export function VisitCard({
             </View>
 
             <View className="mt-2">
-              <Text className="text-xs font-semibold text-text">Note for the guest (Optional)</Text>
+              <Text className="text-xs font-semibold text-text">{t("screens.noteForTheGuestOptional")}</Text>
               <Input
                 value={declineNote}
                 onChangeText={setDeclineNote}
-                placeholder="e.g. Please pick another weekday."
+                placeholder={t("screens.eGPleasePickAnotherWeekday")}
                 multiline
                 numberOfLines={2}
                 className="mt-1.5 min-h-[3.5rem] py-2 text-xs"
@@ -196,7 +197,7 @@ export function VisitCard({
 
             <View className="flex-row justify-end gap-2 pt-3">
               <Button variant="ghost" size="sm" onPress={() => setDeclineDialogOpen(false)}>
-                <Text className="text-xs font-semibold text-text">Back</Text>
+                <Text className="text-xs font-semibold text-text">{t("common.back")}</Text>
               </Button>
               <Button
                 variant="primary"
@@ -219,14 +220,14 @@ export function VisitCard({
       <Dialog
         open={bookDialogOpen}
         onOpenChange={setBookDialogOpen}
-        title="Booking confirmed?"
+        title={t("stays.enquiry.bookingConfirmed")}
         description={`${visit.customer_name || "The guest"} is taking a room. It will show as Booked and stop appearing as available.`}
       >
         <View className="py-2 flex-col gap-3">
-          <Text className="text-xs font-semibold text-text">Which room?</Text>
+          <Text className="text-xs font-semibold text-text">{t("stays.roomChoice.label")}</Text>
           {rooms.length === 0 ? (
             <Text className="text-xs text-text-muted">
-              Every room is already marked booked.
+              {t("screens.everyRoomIsAlreadyMarkedBooked")}
             </Text>
           ) : (
             <View className="flex-col gap-1.5">
@@ -252,7 +253,7 @@ export function VisitCard({
 
           <View className="flex-row justify-end gap-2 pt-3">
             <Button variant="ghost" size="sm" onPress={() => setBookDialogOpen(false)}>
-              <Text className="text-xs font-semibold text-text">Not yet</Text>
+              <Text className="text-xs font-semibold text-text">{t("stays.enquiry.notYet")}</Text>
             </Button>
             <Button
               variant="primary"
@@ -265,7 +266,7 @@ export function VisitCard({
                 }
               }}
             >
-              <Text className="text-xs font-bold text-white">Yes – Mark Room Booked</Text>
+              <Text className="text-xs font-bold text-white">{t("stays.enquiry.confirmBooked")}</Text>
             </Button>
           </View>
         </View>

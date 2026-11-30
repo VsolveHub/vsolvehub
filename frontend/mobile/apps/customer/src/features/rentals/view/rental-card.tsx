@@ -86,11 +86,11 @@ export function RentalCard({ asset }: { asset: RentalAsset }) {
 
         {/* Title & Partner Name */}
         <View className="gap-0.5">
-          <Text className="text-lg font-bold text-navy-900" numberOfLines={1}>
+          <Text className="text-lg font-bold text-navy-900">
             {asset.title}
           </Text>
           {partnerDisplay ? (
-            <Text className="text-xs text-text-secondary" numberOfLines={1}>
+            <Text className="text-xs text-text-secondary">
               Offered by <Text className="font-semibold text-navy-900">{partnerDisplay}</Text>
             </Text>
           ) : null}
@@ -98,7 +98,7 @@ export function RentalCard({ asset }: { asset: RentalAsset }) {
 
         {/* Description clamped to 2 lines */}
         {asset.description ? (
-          <Text className="text-xs leading-relaxed text-text-secondary" numberOfLines={2}>
+          <Text className="text-xs leading-relaxed text-text-secondary">
             {asset.description}
           </Text>
         ) : null}
@@ -107,12 +107,12 @@ export function RentalCard({ asset }: { asset: RentalAsset }) {
         {asset.location_text ? (
           <View className="flex-row items-center gap-1.5">
             <MapPin size={14} color={COLOR_TOKENS.textMuted} />
-            <Text className="text-xs text-text-secondary" numberOfLines={1}>
+            <Text className="text-xs text-text-secondary">
               {asset.location_text}
             </Text>
             {asset.distance_km != null ? (
               <Text className="shrink-0 text-xs font-semibold text-navy-900">
-                Â· {asset.distance_km} km away
+                · {asset.distance_km} km away
               </Text>
             ) : null}
           </View>
@@ -125,7 +125,7 @@ export function RentalCard({ asset }: { asset: RentalAsset }) {
               <Text className="text-xl font-extrabold text-navy-900 tabular-nums">{dailyPrice}</Text>
               <Text className="text-xs font-medium text-text-secondary">/ day</Text>
             </View>
-            <Text className="mt-0.5 text-[11px] font-medium text-text-secondary">
+            <Text className="mt-0.5 text-xs font-medium text-text-secondary">
               Deposit: <Text className="font-semibold text-navy-900 tabular-nums">{deposit}</Text> (100% refundable)
             </Text>
           </View>

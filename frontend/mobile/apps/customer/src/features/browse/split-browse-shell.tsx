@@ -1,6 +1,8 @@
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
+import { webBaseUrl } from "@vsolve/mobile-core";
 import {
   ChevronLeft,
   ChevronRight,
@@ -8,7 +10,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react-native";
-import { useState, type ComponentType, type ReactNode } from "react";
+import { createElement, useState, type ComponentType, type ReactNode } from "react";
 import { Modal, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -44,8 +46,11 @@ function TileThumb({
       />
     );
   }
-  const Icon = iconForService(iconKey || "service");
-  return <Icon size={Math.round(size * 0.52)} color="#00112e" strokeWidth={1.8} />;
+  return createElement(iconForService(iconKey || "service"), {
+    size: Math.round(size * 0.52),
+    color: COLOR_TOKENS.text,
+    strokeWidth: 1.8,
+  });
 }
 
 const SIDEBAR_TILE_CAP = 6;
@@ -79,17 +84,26 @@ function SeeAllTilesModal({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View className="flex-1 items-center justify-center bg-black/50 p-4 sm:p-6">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          className="absolute inset-0"
+          onPress={onClose}
+        />
         <View className="max-h-[82%] w-full max-w-[680px] overflow-hidden rounded-3xl bg-white p-5 sm:p-6 shadow-2xl">
           <View className="flex-row items-start justify-between gap-3 border-b border-line/60 pb-4">
             <View className="flex-1">
               <Text className="text-lg font-extrabold text-navy-900">{title}</Text>
-              <Text className="mt-0.5 text-xs font-semibold text-[#EA580C]">{subtitle}</Text>
+              <Text className="mt-0.5 text-xs font-semibold text-action-strong">{subtitle}</Text>
             </View>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close"
               onPress={onClose}
-              className="size-8 items-center justify-center rounded-full bg-slate-100"
+              hitSlop={8}
+              className="size-9 items-center justify-center rounded-full bg-surface-sunken"
             >
-              <X size={16} color="#00112e" />
+              <X size={16} color={COLOR_TOKENS.text} />
             </Pressable>
           </View>
           <ScrollView className="mt-4" showsVerticalScrollIndicator={false}>
@@ -103,16 +117,16 @@ function SeeAllTilesModal({
                   }}
                   className={`${
                     isDesktop ? "w-[23%]" : "w-[47.5%]"
-                  } rounded-2xl border border-[#e7e2da] bg-white p-2.5`}
+                  } rounded-2xl border border-warm-200 bg-white p-2.5`}
                 >
                   <View className="aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-[#F6F3EE]">
                     <TileThumb imageUrl={tile.imageUrl} iconKey={tile.iconKey} size={72} />
                   </View>
                   <View className="mt-2 flex-row items-center justify-between gap-1">
-                    <Text numberOfLines={2} className="flex-1 text-xs font-bold text-navy-900">
+                    <Text className="flex-1 text-xs font-bold text-navy-900">
                       {tile.name}
                     </Text>
-                    <ChevronRight size={14} color="#00112e" />
+                    <ChevronRight size={14} color={COLOR_TOKENS.text} />
                   </View>
                 </Pressable>
               ))}
@@ -185,7 +199,7 @@ export function SplitBrowseShell({
 
   if (isDesktop) {
     return (
-      <View className="flex-1 bg-[#FAF9F7]">
+      <View className="flex-1 bg-warm-50">
         <View className="mx-auto w-full max-w-[1440px] flex-1 flex-row gap-8 px-6 py-5">
           {/* Left Sidebar (fixed 280px, must disable ScrollView's default flexGrow: 1) */}
           <View style={{ width: 280, flexGrow: 0, flexShrink: 0 }}>
@@ -195,7 +209,7 @@ export function SplitBrowseShell({
               contentContainerClassName="gap-4 pb-10"
             >
               <View className="flex-row items-center justify-between gap-2">
-                <Text className="text-[28px] font-black tracking-tight text-navy-900">
+                <Text className="text-3xl font-black tracking-tight text-navy-900">
                   {sidebarTitle}
                 </Text>
                 {headerAction}
@@ -205,11 +219,11 @@ export function SplitBrowseShell({
               </Text>
 
               {/* Select a category card */}
-              <View className="rounded-2xl border border-[#e7e2da] bg-white p-3.5 shadow-2xs">
+              <View className="rounded-2xl border border-warm-200 bg-white p-3.5 shadow-2xs">
                 <View className="mb-3 flex-row items-center gap-2">
-                  <View className="h-px flex-1 bg-[#e7e2da]" />
-                  <Text className="text-[11px] font-bold text-text-secondary">{selectLabel}</Text>
-                  <View className="h-px flex-1 bg-[#e7e2da]" />
+                  <View className="h-px flex-1 bg-warm-200" />
+                  <Text className="text-xs font-bold text-text-secondary">{selectLabel}</Text>
+                  <View className="h-px flex-1 bg-warm-200" />
                 </View>
 
                 <View className="flex-row flex-wrap justify-between gap-y-2.5">
@@ -221,17 +235,16 @@ export function SplitBrowseShell({
                         onPress={() => onSelectTile(tile.slug)}
                         className={`w-[31%] items-center gap-1.5 rounded-xl p-1.5 ${
                           isActive
-                            ? "border-[1.5px] border-[#EA580C] bg-[#FFF8F3]"
-                            : "border border-transparent bg-[#F8F9FA]"
+                            ? "border-[1.5px] border-action bg-action-surface"
+                            : "border border-transparent bg-canvas"
                         }`}
                       >
-                        <View className="size-14 items-center justify-center overflow-hidden rounded-lg bg-[#F4F1EC]">
+                        <View className="size-14 items-center justify-center overflow-hidden rounded-lg bg-warm-100">
                           <TileThumb imageUrl={tile.imageUrl} iconKey={tile.iconKey} size={52} />
                         </View>
                         <Text
-                          numberOfLines={2}
-                          className={`text-center text-[10.5px] font-bold leading-tight ${
-                            isActive ? "text-[#C2410C]" : "text-navy-900"
+                          className={`text-center text-xs font-bold leading-tight ${
+                            isActive ? "text-action-strong" : "text-navy-900"
                           }`}
                         >
                           {tile.name}
@@ -245,31 +258,31 @@ export function SplitBrowseShell({
               {tiles.length > 6 ? (
                 <Pressable
                   onPress={() => setSeeAllOpen(true)}
-                  className="h-10 items-center justify-center rounded-xl border border-navy-900 bg-white active:bg-surface-sunken"
+                  className="min-h-10 items-center justify-center rounded-xl border border-navy-900 bg-white active:bg-surface-sunken"
                 >
                   <Text className="text-xs font-bold text-navy-900">{seeAllLabel} →</Text>
                 </Pressable>
               ) : null}
 
               {/* Filters */}
-              <View className="rounded-2xl border border-[#e7e2da] bg-white p-4 shadow-2xs">
+              <View className="rounded-2xl border border-warm-200 bg-white p-4 shadow-2xs">
                 {sidebarFilters}
               </View>
 
               {/* Need help card */}
-              <View className="rounded-2xl border border-[#e7e2da] bg-white p-4 shadow-2xs">
+              <View className="rounded-2xl border border-warm-200 bg-white p-4 shadow-2xs">
                 <View className="flex-row items-center gap-2.5">
-                  <View className="size-9 items-center justify-center rounded-full bg-[#FAF9F7]">
-                    <Headphones size={16} color="#00112e" />
+                  <View className="size-9 items-center justify-center rounded-full bg-warm-50">
+                    <Headphones size={16} color={COLOR_TOKENS.text} />
                   </View>
                   <View>
                     <Text className="text-xs font-extrabold text-navy-900">Need help?</Text>
-                    <Text className="text-[11px] text-text-secondary">Talk to our experts</Text>
+                    <Text className="text-xs text-text-secondary">Talk to our experts</Text>
                   </View>
                 </View>
                 <Pressable
-                  onPress={() => router.push("/account" as never)}
-                  className="mt-3 h-9 items-center justify-center rounded-xl border border-navy-900 bg-white active:bg-surface-sunken"
+                  onPress={() => void WebBrowser.openBrowserAsync(`${webBaseUrl()}/contact`)}
+                  className="mt-3 min-h-9 items-center justify-center rounded-xl border border-navy-900 bg-white active:bg-surface-sunken"
                 >
                   <Text className="text-xs font-bold text-navy-900">Contact Us</Text>
                 </Pressable>
@@ -287,13 +300,13 @@ export function SplitBrowseShell({
               onPress={() => router.push(backHref as never)}
               className="flex-row items-center gap-1 self-start"
             >
-              <ChevronLeft size={14} color="#C2410C" />
-              <Text className="text-xs font-bold text-[#C2410C]">{backLabel}</Text>
+              <ChevronLeft size={14} color={COLOR_TOKENS.actionStrong} />
+              <Text className="text-xs font-bold text-action-strong">{backLabel}</Text>
             </Pressable>
 
             <View className="mt-3 flex-row items-start justify-between gap-6">
               <View className="flex-1">
-                <Text className="text-[28px] font-black tracking-tight text-navy-900">
+                <Text className="text-3xl font-black tracking-tight text-navy-900">
                   {activeTile.name}
                 </Text>
                 <Text className="mt-1.5 text-sm leading-relaxed text-text-secondary">
@@ -301,7 +314,7 @@ export function SplitBrowseShell({
                 </Text>
               </View>
               {activeTile.imageUrl !== "" ? (
-                <View className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl bg-[#F4F1EC]">
+                <View className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl bg-warm-100">
                   <TileThumb imageUrl={activeTile.imageUrl} iconKey={activeTile.iconKey} size={96} />
                 </View>
               ) : null}
@@ -313,7 +326,7 @@ export function SplitBrowseShell({
                 const Icon = b.icon;
                 return (
                   <View key={b.label} className="flex-row items-center gap-1.5">
-                    <Icon size={14} color="#00112e" strokeWidth={1.8} />
+                    <Icon size={14} color={COLOR_TOKENS.text} strokeWidth={1.8} />
                     <Text className="text-xs font-semibold text-navy-900">{b.label}</Text>
                   </View>
                 );
@@ -349,7 +362,7 @@ export function SplitBrowseShell({
   // MOBILE LAYOUT (< 400px safe, matches Web Mobile Left-Rail Split)
   // =========================================================================
   return (
-    <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
+    <View className="flex-1 bg-canvas">
       {/* Mobile Header */}
       <View className="flex-row items-center justify-between gap-2 border-b border-line/40 bg-white px-3 pb-2 pt-1.5">
         <View className="min-w-0 flex-1 flex-row items-center gap-1">
@@ -359,15 +372,14 @@ export function SplitBrowseShell({
             onPress={() => router.push(backHref as never)}
             className="min-h-8 flex-row items-center gap-0.5 pr-1"
           >
-            <ChevronLeft size={18} color="#C2410C" strokeWidth={2.5} />
+            <ChevronLeft size={18} color={COLOR_TOKENS.actionStrong} strokeWidth={2.5} />
             {isWide420 ? (
-              <Text className="text-xs font-bold text-[#C2410C]">{backLabel}</Text>
+              <Text className="text-xs font-bold text-action-strong">{backLabel}</Text>
             ) : null}
           </Pressable>
           <Text
-            numberOfLines={1}
             className={`min-w-0 flex-1 font-extrabold text-navy-900 ${
-              isWide400 ? "text-[18px]" : "text-[16px]"
+              isWide400 ? "text-lg" : "text-base"
             }`}
           >
             {sidebarTitle}
@@ -378,13 +390,13 @@ export function SplitBrowseShell({
           {headerAction}
           <Pressable
             onPress={() => setMobileFiltersOpen(true)}
-            className="h-8 flex-row items-center gap-1 rounded-full border border-line bg-white px-2.5 shadow-2xs"
+            className="min-h-8 flex-row items-center gap-1 rounded-full border border-line bg-white px-2.5 shadow-2xs"
           >
-            <SlidersHorizontal size={13} color="#00112e" />
-            <Text className="text-[11px] font-bold text-navy-900">Filters</Text>
+            <SlidersHorizontal size={13} color={COLOR_TOKENS.text} />
+            <Text className="text-xs font-bold text-navy-900">Filters</Text>
             {activeFilterCount > 0 ? (
-              <View className="size-4 items-center justify-center rounded-full bg-[#EA580C]">
-                <Text className="text-[10px] font-extrabold text-white">{activeFilterCount}</Text>
+              <View className="size-4 items-center justify-center rounded-full bg-action">
+                <Text className="text-xs font-extrabold text-action-text">{activeFilterCount}</Text>
               </View>
             ) : null}
           </Pressable>
@@ -411,16 +423,16 @@ export function SplitBrowseShell({
                 key={tile.slug}
                 onPress={() => onSelectTile(tile.slug)}
                 className={`relative w-full items-center justify-center gap-1.5 rounded-2xl px-1 py-2.5 ${
-                  isActive ? "bg-[#FFF8F3]" : "bg-[#F8F9FA]"
+                  isActive ? "bg-action-surface" : "bg-canvas"
                 }`}
               >
                 {isActive ? (
-                  <View className="absolute left-0 top-2 bottom-2 w-1 rounded-r bg-[#EA580C]" />
+                  <View className="absolute left-0 top-2 bottom-2 w-1 rounded-r bg-action" />
                 ) : null}
                 <View
                   className={`${
                     isTablet ? "size-14" : "size-12"
-                  } items-center justify-center overflow-hidden rounded-xl bg-[#F4F1EC]`}
+                  } items-center justify-center overflow-hidden rounded-xl bg-warm-100`}
                 >
                   <TileThumb
                     imageUrl={tile.imageUrl}
@@ -429,10 +441,9 @@ export function SplitBrowseShell({
                   />
                 </View>
                 <Text
-                  numberOfLines={2}
                   className={`w-full px-0.5 text-center font-bold leading-tight ${
-                    isTablet ? "text-[11px]" : "text-[10px]"
-                  } ${isActive ? "text-[#C2410C]" : "text-navy-900"}`}
+                    isTablet ? "text-xs" : "text-xs"
+                  } ${isActive ? "text-action-strong" : "text-navy-900"}`}
                 >
                   {tile.name}
                 </Text>
@@ -449,9 +460,8 @@ export function SplitBrowseShell({
         >
           <View className="gap-0.5 border-b border-line/60 pb-2">
             <Text
-              numberOfLines={1}
               className={`${
-                isTablet ? "text-2xl" : "text-[17px]"
+                isTablet ? "text-2xl" : "text-lg"
               } font-extrabold tracking-tight text-navy-900`}
             >
               {activeTile.name}
@@ -471,20 +481,32 @@ export function SplitBrowseShell({
         onRequestClose={() => setMobileFiltersOpen(false)}
       >
         <View className="flex-1 justify-end bg-black/50">
-          <View className="max-h-[82%] rounded-t-3xl bg-white px-5 pb-6 pt-4">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close filters"
+            className="absolute inset-0"
+            onPress={() => setMobileFiltersOpen(false)}
+          />
+          <View
+            className="max-h-[82%] rounded-t-3xl bg-white px-5 pt-4"
+            style={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
+          >
             <View className="mb-3 flex-row items-center justify-between border-b border-line/60 pb-3">
               <Text className="text-base font-extrabold text-navy-900">Filters</Text>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close filters"
                 onPress={() => setMobileFiltersOpen(false)}
-                className="size-8 items-center justify-center rounded-full bg-slate-100"
+                hitSlop={8}
+                className="size-9 items-center justify-center rounded-full bg-surface-sunken"
               >
-                <X size={16} color="#00112e" />
+                <X size={16} color={COLOR_TOKENS.text} />
               </Pressable>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>{sidebarFilters}</ScrollView>
             <Pressable
               onPress={() => setMobileFiltersOpen(false)}
-              className="mt-4 h-11 items-center justify-center rounded-xl bg-navy-900"
+              className="mt-4 min-h-11 items-center justify-center rounded-xl bg-navy-900"
             >
               <Text className="text-sm font-bold text-white">Apply Filters</Text>
             </Pressable>
@@ -522,7 +544,7 @@ export function SplitBrowseShell({
                     ),
                   ),
             }}
-            className={`w-full max-w-lg overflow-hidden border border-[#e7e2da] bg-white shadow-2xl ${
+            className={`w-full max-w-lg overflow-hidden border border-warm-200 bg-white shadow-2xl ${
               isTablet ? "rounded-2xl" : "rounded-t-3xl"
             }`}
           >

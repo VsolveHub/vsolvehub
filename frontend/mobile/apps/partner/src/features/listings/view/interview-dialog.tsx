@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Button, Text, TouchDatePicker, TouchTimePicker } from "@vsolve/mobile-ui";
+import { Button, Text, TouchDatePicker, TouchTimePicker, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
 import { Calendar, Clock, MapPin, Phone, Video, X } from "lucide-react-native";
 
 import { INTERVIEW_MODES, type InterviewMode } from "../jobs-queries";
@@ -45,6 +45,7 @@ export function InterviewDialog({
   onClose,
   onSubmit,
 }: InterviewDialogProps) {
+  const t = useT();
   const [day, setDay] = useState(tomorrowIso());
   const [time, setTime] = useState("11:00");
   const [mode, setMode] = useState<InterviewMode>("IN_PERSON");
@@ -78,15 +79,14 @@ export function InterviewDialog({
           <View className="flex-row items-center justify-between border-b border-line pb-3.5">
             <View className="flex-1 pr-2">
               <Text className="text-base font-bold text-navy-900">
-                Interview {candidateName}
-              </Text>
+                {t("screens.interview", { candidateName })}</Text>
               <Text className="text-xs text-text-muted">
-                Candidate can accept, decline, or request another time
+                {t("screens.candidateCanAcceptDeclineOrRequest")}
               </Text>
             </View>
             <Pressable
               onPress={onClose}
-              accessibilityLabel="Close"
+              accessibilityLabel={t("common.close")}
               hitSlop={8}
               className="size-8 items-center justify-center rounded-full bg-surface-muted"
             >
@@ -103,7 +103,7 @@ export function InterviewDialog({
             {/* Date and Time Row */}
             <View className="flex-row gap-3">
               <View className="flex-1 gap-1.5">
-                <Text className="text-xs font-semibold text-text-muted">Interview Date</Text>
+                <Text className="text-xs font-semibold text-text-muted">{t("screens.interviewDate")}</Text>
                 <Pressable
                   onPress={() => setDatePickerOpen(true)}
                   className="flex-row items-center justify-between rounded-xl border border-line bg-surface px-3 py-2.5"
@@ -114,7 +114,7 @@ export function InterviewDialog({
               </View>
 
               <View className="flex-1 gap-1.5">
-                <Text className="text-xs font-semibold text-text-muted">Start Time</Text>
+                <Text className="text-xs font-semibold text-text-muted">{t("screens.startTime")}</Text>
                 <Pressable
                   onPress={() => setTimePickerOpen(true)}
                   className="flex-row items-center justify-between rounded-xl border border-line bg-surface px-3 py-2.5"
@@ -127,7 +127,7 @@ export function InterviewDialog({
 
             {/* Mode Selector */}
             <View className="gap-1.5">
-              <Text className="text-xs font-semibold text-text-muted">Interview Mode</Text>
+              <Text className="text-xs font-semibold text-text-muted">{t("screens.interviewMode")}</Text>
               <View className="flex-row flex-wrap gap-2">
                 {INTERVIEW_MODES.map((m) => {
                   const on = mode === m.value;
@@ -162,9 +162,10 @@ export function InterviewDialog({
             {/* Place / Location when In Person */}
             {mode === "IN_PERSON" ? (
               <View className="gap-1.5">
-                <Text className="text-xs font-semibold text-text-muted">Where / Location</Text>
+                <Text className="text-xs font-semibold text-text-muted">{t("screens.whereLocation")}</Text>
                 <TextInput
-                  placeholder="Office address or branch location"
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  placeholder={t("screens.officeAddressOrBranchLocation")}
                   placeholderTextColor="#a89f90"
                   maxLength={240}
                   value={place}
@@ -177,12 +178,13 @@ export function InterviewDialog({
             {/* Note for candidate */}
             <View className="gap-1.5">
               <Text className="text-xs font-semibold text-text-muted">
-                Note for candidate (optional)
+                {t("screens.noteForCandidateOptional")}
               </Text>
               <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 multiline
                 numberOfLines={3}
-                placeholder="e.g. Please bring your original certificates and resume."
+                placeholder={t("screens.eGPleaseBringYourOriginal")}
                 placeholderTextColor="#a89f90"
                 maxLength={480}
                 value={note}
@@ -207,7 +209,7 @@ export function InterviewDialog({
                 disabled={isPending}
                 className="px-4"
               >
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button
                 variant="primary"
@@ -224,7 +226,7 @@ export function InterviewDialog({
                   })
                 }
               >
-                Send Invitation
+                {t("screens.sendInvitation")}
               </Button>
             </View>
           </ScrollView>
@@ -235,7 +237,7 @@ export function InterviewDialog({
             onOpenChange={setDatePickerOpen}
             value={day}
             onChange={(selectedDate) => setDay(selectedDate)}
-            title="Select Interview Date"
+            title={t("screens.selectInterviewDate")}
             minDate={tomorrowIso()}
           />
 
@@ -245,7 +247,7 @@ export function InterviewDialog({
             onOpenChange={setTimePickerOpen}
             value={time}
             onChange={(selectedTime) => setTime(selectedTime)}
-            title="Select Interview Time"
+            title={t("screens.selectInterviewTime")}
           />
         </View>
       </KeyboardAvoidingView>

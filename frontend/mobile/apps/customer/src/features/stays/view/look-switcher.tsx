@@ -34,7 +34,7 @@ export function LookSwitcher({
       className="rounded-2xl border border-navy-200 bg-navy-50/70 p-3.5 gap-2.5"
     >
       <View>
-        <Text className="text-sm font-bold text-navy-950">
+        <Text className="text-sm font-bold text-navy-900">
           Other looks of this room
         </Text>
         <Text className="mt-0.5 text-xs text-navy-700">
@@ -74,11 +74,10 @@ export function LookSwitcher({
               <View className="p-2 gap-0.5">
                 <Text
                   className="text-xs font-bold text-text"
-                  numberOfLines={1}
                 >
                   {look.name || look.display_name}
                 </Text>
-                <Text className="text-[11px] font-semibold text-emerald-700">
+                <Text className="text-xs font-semibold text-success-text">
                   {availabilityLabel(look.available_count, roomStyle)}
                 </Text>
               </View>

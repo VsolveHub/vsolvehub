@@ -182,13 +182,13 @@ export function DeliverySection({ booking }: { booking: PartnerRentalBooking }) 
         </View>
 
         {transport.customer_note ? (
-          <Text className="mt-1 text-[11px] text-text-muted italic">
+          <Text className="mt-1 text-xs text-text-muted italic">
             {t("rentals.delivery.customerNote", { note: transport.customer_note })}
           </Text>
         ) : null}
 
         {transport.reject_note && status === "REQUESTED" ? (
-          <Text className="mt-1 text-[11px] font-semibold text-amber-800">
+          <Text className="mt-1 text-xs font-semibold text-amber-800">
             {t("rentals.delivery.rejectNote", { note: transport.reject_note })}
           </Text>
         ) : null}

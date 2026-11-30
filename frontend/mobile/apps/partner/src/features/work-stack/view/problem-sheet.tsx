@@ -6,7 +6,7 @@ import {
   type ShiftSafetyCategory,
   type ShiftSafetySeverity,
 } from "@vsolve/query/native";
-import { Button, ConfirmAction, ErrorState, Sheet, Text, Textarea, cn } from "@vsolve/mobile-ui";
+import { Button, ConfirmAction, ErrorState, Sheet, Text, Textarea, cn, useT } from "@vsolve/mobile-ui";
 import { ArrowLeft } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -47,6 +47,7 @@ export function ProblemSheet({
   onOpenChange,
   onFewerPeople,
 }: ProblemSheetProps) {
+  const t = useT();
   const [view, setView] = useState<ViewName>("menu");
   const engagement = usePartnerEngagement(engagementId, open);
   const shiftStages = (engagement.data?.stages ?? []).filter((stage) => stage.shift_summary !== null);
@@ -74,27 +75,27 @@ export function ProblemSheet({
         {view === "menu" ? (
           <View className="flex-row flex-wrap gap-3">
             <View className="w-[48%]">
-              <ProblemTile icon="crew" label="Fewer people today" onPress={() => (onFewerPeople ? (close(), onFewerPeople()) : setView("fewer"))} />
+              <ProblemTile icon="crew" label={t("work.problemSheet.title.fewer")} onPress={() => (onFewerPeople ? (close(), onFewerPeople()) : setView("fewer"))} />
             </View>
             {isDayOne || thisDay === null ? (
               <View className="w-[48%]">
-                <ProblemTile icon="stopped" label="Can't come at all" onPress={() => setView("cancel")} />
+                <ProblemTile icon="stopped" label={t("work.problemSheet.title.cancel")} onPress={() => setView("cancel")} />
               </View>
             ) : null}
             <View className="w-[48%]">
-              <ProblemTile icon="held" label="Injury / safety" onPress={() => setView("safety")} />
+              <ProblemTile icon="held" label={t("work.problemSheet.title.safety")} onPress={() => setView("safety")} />
             </View>
             <View className="w-[48%]">
-              <ProblemTile icon="call" label="Customer issue" onPress={() => setView("customer")} />
+              <ProblemTile icon="call" label={t("work.problemSheet.title.customer")} onPress={() => setView("customer")} />
             </View>
           </View>
         ) : (
           <Pressable accessibilityRole="button" onPress={() => setView("menu")} className="min-h-11 flex-row items-center gap-2">
             <ArrowLeft size={16} color="#f87000" />
-            <Text className="text-sm font-semibold text-action">All problems</Text>
+            <Text className="text-sm font-semibold text-action">{t("work.problemSheet.allProblems")}</Text>
           </Pressable>
         )}
-        {view === "fewer" ? <Text className="text-sm text-text-secondary">Open today’s day and tick who came.</Text> : null}
+        {view === "fewer" ? <Text className="text-sm text-text-secondary">{t("work.problemSheet.fewerHint")}</Text> : null}
         {view === "cancel" ? (
           <View className="gap-3">
             <Text className="text-sm text-text-secondary">{CALL_SUPPORT_TO_CANCEL}</Text>
@@ -172,6 +173,7 @@ function SafetyReport({
   readonly stageId: string | null;
   readonly onDone: () => void;
 }) {
+  const t = useT();
   const report = useReportSafetyIncident(engagementId);
   const [severity, setSeverity] = useState<ShiftSafetySeverity | null>(null);
   const [kind, setKind] = useState<ShiftSafetyCategory>("injury");
@@ -181,7 +183,7 @@ function SafetyReport({
     return (
       <View className="flex-col gap-3">
         <Text className="text-sm font-semibold text-text">{SAFETY_LOGGED}</Text>
-        <Button onPress={onDone}>Done</Button>
+        <Button onPress={onDone}>{t("common.done")}</Button>
       </View>
     );
   }
@@ -191,9 +193,9 @@ function SafetyReport({
 
   return (
     <View className="flex-col gap-4">
-      <TileRow label="How bad?" options={severityOptions} value={severity} onChange={setSeverity} disabled={report.isPending} />
-      <TileRow label="What?" options={SAFETY_KIND_TILES} value={kind} onChange={setKind} disabled={report.isPending} />
-      <Textarea accessibilityLabel="Note (optional)" placeholder="Note (optional)" value={note} onChangeText={setNote} maxLength={8000} rows={2} editable={!report.isPending} />
+      <TileRow label={t("work.problemSheet.safety.howBad")} options={severityOptions} value={severity} onChange={setSeverity} disabled={report.isPending} />
+      <TileRow label={t("work.problemSheet.safety.what")} options={SAFETY_KIND_TILES} value={kind} onChange={setKind} disabled={report.isPending} />
+      <Textarea accessibilityLabel={t("work.problemSheet.safety.note")} placeholder={t("work.problemSheet.safety.note")} value={note} onChangeText={setNote} maxLength={8000} rows={2} editable={!report.isPending} />
       <Button
         onPress={() =>
           severity === null
@@ -207,10 +209,10 @@ function SafetyReport({
               })
         }
         loading={report.isPending}
-        loadingLabel="Logging"
+        loadingLabel={t("work.problemSheet.safety.logging")}
         disabled={severity === null || report.isPending}
       >
-        Log it
+        {t("work.problemSheet.safety.logIt")}
       </Button>
       <Text className="text-xs text-text-muted">{SAFETY_LOGGED}</Text>
       {report.isError ? <Failure error={report.error} /> : null}
@@ -243,6 +245,7 @@ function CustomerIssue({
   readonly noShowAllowed: boolean;
   readonly onDone: () => void;
 }) {
+  const t = useT();
   const noShow = useReportCrewNoShow({ requirementId, engagementId });
   const [kind, setKind] = useState<CustomerIssueKind | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -251,26 +254,26 @@ function CustomerIssue({
   if (noShow.isSuccess) {
     return (
       <View className="flex-col gap-3">
-        <Text className="text-sm font-semibold text-text">Reported. Vsolve settles the booking fee; nothing more to do today.</Text>
-        <Button onPress={onDone}>Done</Button>
+        <Text className="text-sm font-semibold text-text">{t("work.problemSheet.customer.reported")}</Text>
+        <Button onPress={onDone}>{t("common.done")}</Button>
       </View>
     );
   }
 
   return (
     <View className="flex-col gap-4">
-      <TileRow label="What happened?" options={CUSTOMER_ISSUE_TILES} value={kind} onChange={setKind} disabled={noShow.isPending} />
+      <TileRow label={t("work.problemSheet.customer.whatHappened")} options={CUSTOMER_ISSUE_TILES} value={kind} onChange={setKind} disabled={noShow.isPending} />
       {kind === null ? null : viaNoShow ? (
         <View className="gap-3">
-          <Button variant="danger" onPress={() => setConfirming(true)} disabled={noShow.isPending}>Report it</Button>
+          <Button variant="danger" onPress={() => setConfirming(true)} disabled={noShow.isPending}>{t("visit.actionBar.noShow.confirm")}</Button>
           <ConfirmAction
             open={confirming}
             onOpenChange={setConfirming}
-            title="Report the customer was not there?"
+            title={t("work.problemSheet.customer.confirmTitle")}
             destructive
             pending={noShow.isPending}
-            confirmLabel="Report it"
-            consequence="Vsolve keeps the booking fee and pays you a travel share; this cannot be undone."
+            confirmLabel={t("visit.actionBar.noShow.confirm")}
+            consequence={t("work.problemSheet.customer.confirmConsequence")}
             onConfirm={() =>
               kind !== null && isNoShowReason(kind)
                 ? noShow.mutate({ reasonCode: kind }, { onSuccess: () => setConfirming(false) })
@@ -299,12 +302,13 @@ function Failure({ error }: { readonly error: unknown }) {
 }
 
 function NoShowFailure({ error }: { readonly error: unknown }) {
+  const t = useT();
   const presentation = describeError(error, "mutation");
   if (isPolicyUnavailable(error)) {
     return (
       <ErrorState
-        title="Vsolve cannot settle this yet"
-        message="The fee is untouched; support will settle it by hand."
+        title={t("work.problemSheet.policyUnavailable.title")}
+        message={t("work.problemSheet.policyUnavailable.message")}
         severity="warning"
         reference={presentation.reference}
       />

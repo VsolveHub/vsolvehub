@@ -7,7 +7,7 @@ import { Spinner } from "./spinner";
 import { Text } from "./text";
 
 type Variant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "accent";
-type Size = "sm" | "md" | "lg";
+type Size = "sm" | "md" | "lg" | "xl";
 
 export interface ButtonProps extends Omit<PressableProps, "children" | "disabled"> {
   variant?: Variant;
@@ -47,16 +47,22 @@ const labelTone: Record<Variant, string> = {
   danger: "text-text-inverse",
 };
 
+// A minimum height, not a fixed one: a one-line label gives the same 36/44/48 as before, and a
+// label that needs two lines on a narrow phone with large text grows the button instead of
+// spilling out of it.
 const sizes: Record<Size, string> = {
-  sm: "h-9 px-3.5",
-  md: "h-11 px-5",
-  lg: "h-12 px-7",
+  sm: "min-h-9 px-3.5 py-2",
+  md: "min-h-11 px-5 py-2.5",
+  lg: "min-h-12 px-7 py-3",
+  // The one main action of a screen people use on the move (the Partner app's Accept).
+  xl: "min-h-cta px-7 py-3.5",
 };
 
 const labelSize: Record<Size, string> = {
   sm: "text-xs font-semibold",
   md: "text-sm font-semibold",
   lg: "text-base font-bold",
+  xl: "text-lg font-bold",
 };
 
 export function buttonStyles({
@@ -108,12 +114,14 @@ export function Button({
     >
       {loading ? (
         <View className="absolute inset-0 items-center justify-center">
-          <Spinner size={size === "lg" ? "md" : "sm"} color={variant === "secondary" || variant === "danger" ? "#ffffff" : "#00112e"} />
+          <Spinner size={size === "lg" || size === "xl" ? "md" : "sm"} color={variant === "secondary" || variant === "danger" ? "#ffffff" : "#00112e"} />
         </View>
       ) : null}
-      <View className={cn("flex-row items-center gap-2", loading && "opacity-0")}>
+      {/* `shrink` on both: React Native text in a row does not shrink by default, so a long
+          label would run past the button's edge instead of wrapping inside it. */}
+      <View className={cn("shrink flex-row items-center gap-2", loading && "opacity-0")}>
         {icon}
-        <Text className={cn(labelSize[size], ink)}>{children}</Text>
+        <Text className={cn("shrink text-center", labelSize[size], ink)}>{children}</Text>
       </View>
     </Pressable>
   );

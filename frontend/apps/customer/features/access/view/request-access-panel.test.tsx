@@ -94,6 +94,7 @@ function visitPlanState(
     available_tiers: [],
     visits: [heldVisit("visit-1")],
     checkout_available: true,
+    hold_expires_at: "2099-01-01T00:00:00.000Z",
     can_read_full_estimates: false,
     server_now: "2026-08-16T10:05:00.000Z",
     ...overrides,
@@ -123,7 +124,6 @@ function renderPanel() {
       requirementId="req-1"
       archetype="A5_CUSTOM_PROJECT"
       quotesHref="/requests/req-1/quotes"
-      bookCrewFeeHref="/requests/req-1/book-crew"
       slot="rail"
     />,
     { wrapper },
@@ -219,6 +219,30 @@ describe("request-detail visit payment", () => {
     );
     expect(client.POST).not.toHaveBeenCalled();
   });
+
+  it("counts down the professional's hold beside the pay button", async () => {
+    client.GET.mockResolvedValue(ok(visitPlanState()));
+    renderPanel();
+
+    expect(
+      await screen.findByRole("button", { name: "Pay ₹99 and lock the visits" }),
+    ).toBeInTheDocument();
+    // "held for you for <time>", never "held until you do": the hold is a deadline.
+    expect(screen.getAllByText(/held for you/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/held until you do/)).not.toBeInTheDocument();
+  });
+
+  it("takes the pay button away once the hold has ended, and says nothing was charged", async () => {
+    client.GET.mockResolvedValue(
+      ok(visitPlanState({ hold_expires_at: "2020-01-01T00:00:00.000Z" })),
+    );
+    renderPanel();
+
+    expect(
+      (await screen.findAllByText(/hold on this time ended/)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Pay ₹99 and lock the visits" })).toBeNull();
+  });
 });
 
 function scheduledVisit(id: string): Schemas["SiteVisit"] {
@@ -289,7 +313,6 @@ function renderTracker(slot: "main" | "rail") {
       requirementId="req-1"
       archetype="A5_CUSTOM_PROJECT"
       quotesHref="/requests/req-1/quotes"
-      bookCrewFeeHref="/requests/req-1/book-crew"
       slot={slot}
     />,
     { wrapper },

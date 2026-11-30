@@ -11,15 +11,11 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Logo, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Logo, Text } from "@vsolve/mobile-ui";
 import type { ImageProps } from "expo-image";
 import { Image } from "expo-image";
 import type { LinearGradientProps } from "expo-linear-gradient";
 import { LinearGradient } from "expo-linear-gradient";
-
-// Type adapters for React 19 / TypeScript 6 JSX compatibility
-const ExpoImage = Image as unknown as (props: ImageProps) => React.JSX.Element;
-const ExpoLinearGradient = LinearGradient as unknown as (props: LinearGradientProps) => React.JSX.Element;
 import { useRouter } from "expo-router";
 import {
   ArrowRight,
@@ -34,6 +30,10 @@ import {
 
 import { getActiveHeroSlides, type HeroSlide } from "../hero-slides";
 import { DiwaliSceneSvg } from "./diwali-scene-svg";
+
+// Type adapters for React 19 / TypeScript 6 JSX compatibility
+const ExpoImage = Image as unknown as (props: ImageProps) => React.JSX.Element;
+const ExpoLinearGradient = LinearGradient as unknown as (props: LinearGradientProps) => React.JSX.Element;
 
 /**
  * Safely resolves an image source for ExpoImage.
@@ -96,7 +96,7 @@ const DotItem = memo(function DotItem({ isActive, onPress, index }: DotItemProps
           width: widthAnim,
           height: 6,
           borderRadius: 999,
-          backgroundColor: isActive ? "#f87000" : "#D0C9BE",
+          backgroundColor: isActive ? COLOR_TOKENS.action : "#D0C9BE",
         }}
       />
     </Pressable>
@@ -240,16 +240,19 @@ export function HeroBannerCarousel() {
               />
 
               {/* Top-left Orange Pill */}
-              <View className="self-start rounded-full bg-[#f87000] px-3 py-1 mt-4 ml-4">
-                <Text className="text-[10px] font-extrabold uppercase tracking-wider text-white">
+              <View className="self-start rounded-full bg-signal-500 px-3 py-1 mt-4 ml-4">
+                <Text className="text-xs font-extrabold uppercase tracking-wider text-white">
                   {item.mobilePill}
                 </Text>
               </View>
 
               {/* Bottom-left Headline */}
-              <Text className="absolute bottom-4 left-4 max-w-[68%] text-[1.3rem] font-extrabold leading-tight text-white">
-                {item.mobileHeadline}
-              </Text>
+              {/* A fixed-width box, so a long headline wraps instead of running off the card. */}
+              <View style={{ position: "absolute", left: 16, bottom: 16, width: Math.round(cardWidth * 0.68) }}>
+                <Text className="text-xl font-extrabold leading-tight text-white">
+                  {item.mobileHeadline}
+                </Text>
+              </View>
             </Pressable>
           );
         }}
@@ -319,16 +322,16 @@ export function DesktopHeroCarousel() {
   return (
     <View className="relative w-full min-h-[550px] mt-2 mb-16">
       {/* Floating Vetted Badge */}
-      <View className="absolute -top-3.5 right-[10%] z-20 flex-row items-center gap-2 rounded-full border border-[#e7e2da] bg-white px-4 py-2 shadow-sm">
-        <View className="size-5 items-center justify-center rounded-full bg-[#fdf3ec]">
-          <Check size={14} color="#EA580C" strokeWidth={2.8} />
+      <View className="absolute -top-3.5 right-[10%] z-20 flex-row items-center gap-2 rounded-full border border-warm-200 bg-white px-4 py-2 shadow-sm">
+        <View className="size-5 items-center justify-center rounded-full bg-action-surface">
+          <Check size={14} color={COLOR_TOKENS.actionStrong} strokeWidth={2.8} />
         </View>
         <Text className="text-sm font-bold text-navy-900">{currentSlide.badge}</Text>
       </View>
 
       {/* Right Photo Stack (75% width pushed right) */}
       <View
-        className="ml-auto w-3/4 rounded-[1rem] overflow-hidden bg-[#0A1A3A] shadow-inner relative"
+        className="ml-auto w-3/4 rounded-[1rem] overflow-hidden bg-navy-900 shadow-inner relative"
         style={{ height: 550 }}
       >
         {slides.map((slide, idx) => {
@@ -387,9 +390,9 @@ export function DesktopHeroCarousel() {
             accessibilityRole="button"
             accessibilityLabel="Previous slide"
             onPress={() => goToSlide(currentIndex - 1)}
-            className="size-8 rounded-full border border-[#E5E0D8] bg-white items-center justify-center shadow-sm"
+            className="size-8 rounded-full border border-line bg-white items-center justify-center shadow-sm"
           >
-            <ChevronLeft size={16} color="#00112E" strokeWidth={2.4} />
+            <ChevronLeft size={16} color={COLOR_TOKENS.text} strokeWidth={2.4} />
           </Pressable>
 
           {/* Thumbnail Tiles */}
@@ -405,24 +408,24 @@ export function DesktopHeroCarousel() {
                   width: 58,
                   height: 44,
                   borderRadius: 10,
-                  backgroundColor: "#ffffff",
+                  backgroundColor: COLOR_TOKENS.white,
                   alignItems: "center",
                   justifyContent: "center",
                   borderWidth: isActive ? 2 : 1,
-                  borderColor: isActive ? "#EA580C" : "#E5E0D8",
+                  borderColor: isActive ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.line,
                 }}
               >
                 {slide.thumbIcon === "gift" && (
-                  <Gift size={20} color={isActive ? "#EA580C" : "#667085"} strokeWidth={2} />
+                  <Gift size={20} color={isActive ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted} strokeWidth={2} />
                 )}
                 {slide.thumbIcon === "sparkles" && (
-                  <Sparkles size={20} color={isActive ? "#EA580C" : "#667085"} strokeWidth={2} />
+                  <Sparkles size={20} color={isActive ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted} strokeWidth={2} />
                 )}
                 {slide.thumbIcon === "snowflake" && (
-                  <Snowflake size={20} color={isActive ? "#EA580C" : "#667085"} strokeWidth={2} />
+                  <Snowflake size={20} color={isActive ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted} strokeWidth={2} />
                 )}
                 {slide.thumbIcon === "wrench" && (
-                  <Wrench size={20} color={isActive ? "#EA580C" : "#667085"} strokeWidth={2} />
+                  <Wrench size={20} color={isActive ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted} strokeWidth={2} />
                 )}
               </Pressable>
             );
@@ -433,9 +436,9 @@ export function DesktopHeroCarousel() {
             accessibilityRole="button"
             accessibilityLabel="Next slide"
             onPress={() => goToSlide(currentIndex + 1)}
-            className="size-8 rounded-full border border-[#E5E0D8] bg-white items-center justify-center shadow-sm"
+            className="size-8 rounded-full border border-line bg-white items-center justify-center shadow-sm"
           >
-            <ChevronRight size={16} color="#00112E" strokeWidth={2.4} />
+            <ChevronRight size={16} color={COLOR_TOKENS.text} strokeWidth={2.4} />
           </Pressable>
         </View>
 
@@ -455,7 +458,7 @@ export function DesktopHeroCarousel() {
             style={{
               height: "100%",
               width: `${progressPercent}%`,
-              backgroundColor: "#EA580C",
+              backgroundColor: COLOR_TOKENS.actionStrong,
             }}
           />
         </View>
@@ -466,22 +469,22 @@ export function DesktopHeroCarousel() {
         className="absolute left-0 z-10 w-[480px] rounded-2xl bg-navy-900 p-8 md:p-9 shadow-2xl justify-start"
         style={{ top: 125, bottom: 30 }}
       >
-        <Text className="text-[2.75rem] font-extrabold leading-[1.1] text-white tracking-tight">
+        <Text className="text-5xl font-extrabold leading-[1.1] text-white tracking-tight">
           Your Home ,{"\n"}
-          <Text className="text-[#F97316] font-extrabold">{currentSlide.word}</Text>
+          <Text className="text-action-strong font-extrabold">{currentSlide.word}</Text>
           {"\n"}Handled.
         </Text>
-        <Text className="mt-5 text-[1.05rem] leading-relaxed text-white/90 font-normal">
+        <Text className="mt-5 text-base leading-relaxed text-white/90 font-normal">
           {currentSlide.description}
         </Text>
         <View className="mt-6">
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push(currentSlide.href as never)}
-            className="self-start flex-row items-center gap-2 rounded-full bg-[#F97316] px-8 py-3.5 shadow-sm active:scale-95"
+            className="self-start flex-row items-center gap-2 rounded-full bg-action px-8 py-3.5 shadow-sm active:scale-95"
           >
-            <Text className="text-[0.95rem] font-bold text-white">Explore Services</Text>
-            <ArrowRight size={16} color="#ffffff" strokeWidth={2} />
+            <Text className="text-sm font-bold text-white">Explore Services</Text>
+            <ArrowRight size={16} color={COLOR_TOKENS.white} strokeWidth={2} />
           </Pressable>
         </View>
       </View>

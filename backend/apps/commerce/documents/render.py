@@ -21,25 +21,37 @@ two documents from one company end up laid out like they came from two.
 Every M1 `TaxDocument` carries `is_test`, and a test document that renders indistinguishably from a
 real one is a document somebody eventually files with their accounts. When the flag is set the page
 is stamped across the middle, in a grey that still reads on a monochrome printer.
+
+## The font is bundled, because the built-in ones cannot print ₹
+
+ReportLab's standard fonts (Helvetica and friends) are the 14 PDF base fonts in WinAnsi encoding,
+and the rupee sign (U+20B9) is not in it: every amount printed as "■299.00". The page uses Plus
+Jakarta Sans, the font the website and apps already use, which has the glyph. The TTF files and
+their SIL Open Font License sit in `assets/` beside this module, so the renderer still needs no
+system library and draws the same page on a laptop, in CI and in production.
 """
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 from django.utils import timezone
-from reportlab.graphics.shapes import Circle, Drawing, String
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_RIGHT
+from reportlab.lib.fonts import addMapping
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import (
     BaseDocTemplate,
     Frame,
+    Image,
     KeepTogether,
     PageTemplate,
     Paragraph,
@@ -48,14 +60,50 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+_ASSETS = Path(__file__).resolve().parent / "assets"
+
+#: Registered once per process; `pdfmetrics` is a process-wide registry.
+FONT = "PlusJakartaSans"
+FONT_BOLD = "PlusJakartaSans-Bold"
+FONT_HEAVY = "PlusJakartaSans-ExtraBold"
+
+
+def _register_fonts() -> None:
+    if FONT in pdfmetrics.getRegisteredFontNames():
+        return
+    pdfmetrics.registerFont(TTFont(FONT, str(_ASSETS / "PlusJakartaSans-Regular.ttf")))
+    pdfmetrics.registerFont(TTFont(FONT_BOLD, str(_ASSETS / "PlusJakartaSans-Bold.ttf")))
+    pdfmetrics.registerFont(TTFont(FONT_HEAVY, str(_ASSETS / "PlusJakartaSans-ExtraBold.ttf")))
+    # So `<b>` inside a Paragraph (the footnotes use it) resolves to the bold face.
+    addMapping(FONT, 0, 0, FONT)
+    addMapping(FONT, 1, 0, FONT_BOLD)
+    addMapping(FONT, 0, 1, FONT)
+    addMapping(FONT, 1, 1, FONT_BOLD)
+
+
+_register_fonts()
+
 #: Near-black rather than black, and one muted grey, so the page photocopies and scans legibly —
 #: still the two things people actually do with an invoice.
 _INK = colors.HexColor("#1A1A1A")
 _MUTED = colors.HexColor("#5A5A5A")
 _RULE = colors.HexColor("#D8D8D8")
+#: The brand's navy and orange, as in the website's logo lockup (`packages/ui/src/logo.tsx`).
+_BRAND_NAVY = colors.HexColor("#00112E")
+_BRAND_ORANGE = "#EA580C"
+#: The wordmark. The issuer's legal name, when it is configured, is printed beside it.
+_BRAND_NAME = "V Solve Hub"
 
-_CONTENT_WIDTH = 110 * mm
+#: The frame is A4 less 20 mm margins: 170 mm. Every table spans all of it.
+_PAGE_WIDTH = 170 * mm
+_CONTENT_WIDTH = 125 * mm
 _AMOUNT_WIDTH = 45 * mm
+#: Header rows ("Number", "Order") have short labels and long values: a 36-character order id
+#: needs ~70 mm and broke across two lines in the 45 mm amount column.
+_LABEL_WIDTH = 40 * mm
+_VALUE_WIDTH = 130 * mm
+_MARK_WIDTH = 13 * mm
+_TITLE_WIDTH = 62 * mm
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,27 +156,62 @@ def _styles() -> dict[str, ParagraphStyle]:
     base = getSampleStyleSheet()
     return {
         "title": ParagraphStyle(
-            "doc-title", parent=base["Title"], fontSize=18, leading=22, alignment=0, textColor=_INK
+            "doc-title",
+            parent=base["Title"],
+            fontName=FONT_BOLD,
+            fontSize=18,
+            leading=22,
+            alignment=TA_RIGHT,
+            textColor=_INK,
+        ),
+        "wordmark": ParagraphStyle(
+            "doc-wordmark",
+            parent=base["Normal"],
+            fontName=FONT_HEAVY,
+            fontSize=15,
+            leading=18,
+            textColor=_BRAND_NAVY,
         ),
         "body": ParagraphStyle(
-            "doc-body", parent=base["Normal"], fontSize=9.5, leading=14, textColor=_INK
+            "doc-body",
+            parent=base["Normal"],
+            fontName=FONT,
+            fontSize=9.5,
+            leading=14,
+            textColor=_INK,
         ),
         "muted": ParagraphStyle(
-            "doc-muted", parent=base["Normal"], fontSize=8.5, leading=12, textColor=_MUTED
+            "doc-muted",
+            parent=base["Normal"],
+            fontName=FONT,
+            fontSize=8.5,
+            leading=12,
+            textColor=_MUTED,
         ),
         "right": ParagraphStyle(
             "doc-right",
             parent=base["Normal"],
+            fontName=FONT,
             fontSize=9.5,
             leading=14,
+            alignment=TA_RIGHT,
+            textColor=_INK,
+        ),
+        "total-label": ParagraphStyle(
+            "doc-total-label",
+            parent=base["Normal"],
+            fontName=FONT_BOLD,
+            fontSize=10.5,
+            leading=17,
             alignment=TA_RIGHT,
             textColor=_INK,
         ),
         "total": ParagraphStyle(
             "doc-total",
             parent=base["Normal"],
-            fontSize=13,
-            leading=17,
+            fontName=FONT_BOLD,
+            fontSize=14,
+            leading=18,
             alignment=TA_RIGHT,
             textColor=_INK,
         ),
@@ -138,7 +221,7 @@ def _styles() -> dict[str, ParagraphStyle]:
 def _watermark(text: str) -> Callable[[Canvas, Any], None]:
     def draw(canvas: Canvas, _doc: Any) -> None:
         canvas.saveState()
-        canvas.setFont("Helvetica-Bold", 60)
+        canvas.setFont(FONT_BOLD, 60)
         canvas.setFillColor(colors.HexColor("#E4E4E4"))
         canvas.translate(A4[0] / 2, A4[1] / 2)
         canvas.rotate(38)
@@ -153,7 +236,11 @@ def _no_decoration(_canvas: Canvas, _doc: Any) -> None:
     return None
 
 
-def _rows(lines: tuple[DocumentLine, ...], styles: dict[str, ParagraphStyle]) -> Table:
+def _rows(
+    lines: tuple[DocumentLine, ...],
+    styles: dict[str, ParagraphStyle],
+    widths: tuple[float, float] = (_CONTENT_WIDTH, _AMOUNT_WIDTH),
+) -> Table:
     rows: list[list[Any]] = []
     for line in lines:
         label = line.label if line.quantity == 1 else f"{line.label} x {line.quantity}"
@@ -162,7 +249,7 @@ def _rows(lines: tuple[DocumentLine, ...], styles: dict[str, ParagraphStyle]) ->
             cell.append(Paragraph(line.note, styles["muted"]))
         rows.append([cell, Paragraph(line.amount, styles["right"])])
 
-    table = Table(rows, colWidths=[_CONTENT_WIDTH, _AMOUNT_WIDTH], hAlign="LEFT")
+    table = Table(rows, colWidths=list(widths), hAlign="LEFT")
     table.setStyle(
         TableStyle(
             [
@@ -178,25 +265,45 @@ def _rows(lines: tuple[DocumentLine, ...], styles: dict[str, ParagraphStyle]) ->
     return table
 
 
-def _brand_mark() -> Drawing:
-    """Small vector mark so every PDF carries the brand without a filesystem asset."""
+def _brand_mark() -> Image:
+    """The emblem the website and apps show beside the wordmark (`public/logo-mark.png`, 128 px)."""
+    return Image(str(_ASSETS / "logo-mark.png"), width=11 * mm, height=11 * mm, mask="auto")
 
-    mark = Drawing(12 * mm, 12 * mm)
-    mark.add(
-        Circle(6 * mm, 6 * mm, 5.5 * mm, fillColor=colors.HexColor("#0F766E"), strokeColor=None)
+
+def _masthead(spec: DocumentSpec, styles: dict[str, ParagraphStyle]) -> Table:
+    """Emblem and wordmark, the issuer's details under them, and what the document is."""
+    details: list[str] = []
+    # The legal name once it is configured ("… Pvt. Ltd."); the wordmark already says the brand.
+    if spec.issuer_name and spec.issuer_name != _BRAND_NAME:
+        details.append(f"<b>{spec.issuer_name}</b>")
+    if spec.issuer_address:
+        details.append(spec.issuer_address)
+    if spec.issuer_contact:
+        details.append(spec.issuer_contact)
+
+    identity: list[Any] = [
+        Paragraph(f'V Solve <font color="{_BRAND_ORANGE}">Hub</font>', styles["wordmark"])
+    ]
+    if details:
+        identity.append(Paragraph("<br/>".join(details), styles["muted"]))
+
+    masthead = Table(
+        [[_brand_mark(), identity, Paragraph(spec.title, styles["title"])]],
+        colWidths=[_MARK_WIDTH, _PAGE_WIDTH - _MARK_WIDTH - _TITLE_WIDTH, _TITLE_WIDTH],
+        hAlign="LEFT",
     )
-    mark.add(
-        String(
-            6 * mm,
-            4.1 * mm,
-            "V",
-            textAnchor="middle",
-            fontName="Helvetica-Bold",
-            fontSize=13,
-            fillColor=colors.white,
+    masthead.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+                ("LINEBELOW", (0, 0), (-1, -1), 1.2, _BRAND_NAVY),
+            ]
         )
     )
-    return mark
+    return masthead
 
 
 def render_pdf(spec: DocumentSpec) -> bytes:
@@ -238,39 +345,10 @@ def render_pdf(spec: DocumentSpec) -> bytes:
         *(DocumentLine(label=key, amount=value) for key, value in spec.meta),
     )
 
-    issuer_lines = [f"<b>{spec.issuer_name}</b>"]
-    if spec.issuer_address:
-        issuer_lines.append(spec.issuer_address)
-    if spec.issuer_contact:
-        issuer_lines.append(spec.issuer_contact)
-    masthead = Table(
-        [
-            [
-                _brand_mark(),
-                Paragraph("<br/>".join(issuer_lines), styles["muted"]),
-                Paragraph(spec.title, styles["title"]),
-            ]
-        ],
-        colWidths=[14 * mm, 91 * mm, 50 * mm],
-        hAlign="LEFT",
-    )
-    masthead.setStyle(
-        TableStyle(
-            [
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("ALIGN", (2, 0), (2, 0), "RIGHT"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-                ("LINEBELOW", (0, 0), (-1, -1), 1.2, colors.HexColor("#0F766E")),
-            ]
-        )
-    )
-
     story: list[Any] = [
-        masthead,
+        _masthead(spec, styles),
         Spacer(1, 3 * mm),
-        _rows(header, styles),
+        _rows(header, styles, (_LABEL_WIDTH, _VALUE_WIDTH)),
         Spacer(1, 8 * mm),
         _rows(spec.lines, styles),
         Spacer(1, 4 * mm),
@@ -279,7 +357,7 @@ def render_pdf(spec: DocumentSpec) -> bytes:
     total = Table(
         [
             [
-                Paragraph(spec.total_label, styles["right"]),
+                Paragraph(spec.total_label, styles["total-label"]),
                 Paragraph(spec.total_amount, styles["total"]),
             ]
         ],

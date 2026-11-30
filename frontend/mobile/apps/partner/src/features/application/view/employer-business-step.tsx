@@ -4,14 +4,7 @@ import { getCurrentPosition, PlaceSearch, useReverseGeocode, type ResolvedLocati
 import { Badge, Button, ChoiceChips, Field, Input, Select, Text, useT } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import * as ImagePicker from "expo-image-picker";
-import {
-  Building2,
-  CheckCircle2,
-  ImagePlus,
-  MapPin,
-  ShieldCheck,
-  Trash2,
-} from "lucide-react-native";
+import { Building2, ImagePlus, MapPin, ShieldCheck, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { Alert, Image, Linking, View } from "react-native";
 
@@ -111,14 +104,14 @@ function BusinessForm({ application }: { application: Application }) {
       error={save.error}
       onContinue={onContinue}
     >
-      <FormSection title="Business profile">
+      <FormSection title={t("screens.businessProfile")}>
         <Field
           label={t("apply.employer.business.tradeName.label")}
           description={t("apply.employer.business.tradeName.description")}
         >
           <Input
             maxLength={120}
-            placeholder="e.g. Sai Electronics"
+            placeholder={t("screens.eGSaiElectronics")}
             value={draft.tradeName}
             onFocus={scrollFieldIntoView}
             onChangeText={(value) => change({ tradeName: value })}
@@ -173,7 +166,7 @@ function BusinessForm({ application }: { application: Application }) {
         </Field>
       </FormSection>
 
-      <FormSection title="Registration and tax">
+      <FormSection title={t("screens.registrationAndTax")}>
         <Field required label={t("apply.employer.business.gst.label")}>
           <ChoiceChips
             label={t("apply.employer.business.gst.label")}
@@ -232,17 +225,17 @@ function BusinessForm({ application }: { application: Application }) {
         <View className="flex-row items-start gap-3 rounded-control border border-line p-4">
           <ShieldCheck size={16} color="#16a34a" className="mt-0.5 shrink-0" />
           <Text className="flex-1 text-xs text-text-secondary leading-5">
-            All businesses undergo manual verification by Operations to confirm authenticity and grant the <Text className="font-semibold text-text">✓ Verified Business</Text> badge.
+            {t("screens.allBusinessesUndergoManualVerificationBy")}{" "}<Text className="font-semibold text-text">{t("screens.verifiedBusiness")}</Text> badge.
           </Text>
         </View>
       </FormSection>
 
-      <FormSection title="Workplace location">
+      <FormSection title={t("screens.workplaceLocation")}>
         <Field required label={t("apply.employer.business.address.label")}>
           <Input
             autoComplete="street-address"
             maxLength={240}
-            placeholder="e.g. Plot 42, Hitec City Main Road"
+            placeholder={t("screens.eGPlot42HitecCity")}
             value={draft.address}
             onFocus={scrollFieldIntoView}
             onChangeText={(value) => change({ address: value })}
@@ -252,7 +245,7 @@ function BusinessForm({ application }: { application: Application }) {
         <Field required label={t("apply.employer.field.area.label")}>
           <Input
             maxLength={120}
-            placeholder="e.g. Madhapur"
+            placeholder={t("screens.eGMadhapur")}
             value={draft.area}
             onFocus={scrollFieldIntoView}
             onChangeText={(value) => change({ area: value })}
@@ -262,7 +255,7 @@ function BusinessForm({ application }: { application: Application }) {
           <Input
             autoComplete="postal-address-locality"
             maxLength={80}
-            placeholder="e.g. Hyderabad"
+            placeholder={t("rentals.ads.cityPlaceholder")}
             value={draft.city}
             onFocus={scrollFieldIntoView}
             onChangeText={(value) => change({ city: value })}
@@ -272,7 +265,7 @@ function BusinessForm({ application }: { application: Application }) {
           <Input
             autoComplete="postal-address-region"
             maxLength={40}
-            placeholder="Telangana"
+            placeholder={t("screens.telangana")}
             value={draft.state}
             onFocus={scrollFieldIntoView}
             onChangeText={(value) => change({ state: value })}
@@ -302,7 +295,7 @@ function BusinessForm({ application }: { application: Application }) {
         </Field>
       </FormSection>
 
-      <FormSection title="Branding (optional)">
+      <FormSection title={t("screens.brandingOptional")}>
         <LogoField application={application} />
 
         <Field
@@ -361,7 +354,7 @@ function FindOnMap({
     );
   }
 
-  async function useMyLocation() {
+  async function locateMe() {
     if (locating) return;
     setLocating(true);
     setMoved(null);
@@ -392,7 +385,7 @@ function FindOnMap({
         variant="outline"
         icon={<MapPin size={16} color="#00112e" />}
         loading={locating || reverseGeocode.isPending}
-        onClick={() => void useMyLocation()}
+        onClick={() => void locateMe()}
       >
         {pinned
           ? t("apply.employer.business.mapPin.moveToMyLocation")

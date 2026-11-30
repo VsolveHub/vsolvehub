@@ -1,31 +1,11 @@
-import { useState, useEffect, useRef } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Platform,
-  Pressable,
-  ScrollView,
-  TextInput,
-  View,
-} from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { RentalPhotos } from "./rental-photos";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useAuthStore, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
-import { Text, TouchDatePicker } from "@vsolve/mobile-ui";
-import {
-  AlertCircle,
-  ArrowLeft,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Info,
-  MapPin,
-  ShieldCheck,
-  Truck,
-  Wrench,
-} from "lucide-react-native";
+import { Text, TouchDatePicker, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { AlertCircle, ArrowLeft, Calendar, CheckCircle2, Clock, Info, MapPin, ShieldCheck, Wrench } from "lucide-react-native";
 
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
@@ -47,7 +27,7 @@ function formatDmy(iso: string): string {
 function checkDateOverlap(
   start: string,
   end: string,
-  reservedRanges?: Array<{ start_date: string; end_date: string }>,
+  reservedRanges?: { start_date: string; end_date: string }[],
 ): { start_date: string; end_date: string } | null {
   if (!reservedRanges || reservedRanges.length === 0) return null;
   for (const range of reservedRanges) {
@@ -216,7 +196,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
 
   return (
     <ScrollView
-      className="flex-1 bg-[#FAF9F7]"
+      className="flex-1 bg-warm-50"
       contentContainerClassName="min-h-screen justify-between"
       showsVerticalScrollIndicator
     >
@@ -230,7 +210,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
             className="flex-row items-center gap-1.5 -ml-1 px-1 py-1 cursor-pointer group"
           >
             <ArrowLeft size={15} color="#6B6560" />
-            <Text className="text-sm font-bold text-[#6B6560] group-hover:text-navy-950">
+            <Text className="text-sm font-bold text-[#6B6560] group-hover:text-navy-900">
               Back to Equipment Rentals
             </Text>
           </Pressable>
@@ -256,7 +236,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
 
               {/* Top Badges matching Screenshot */}
               <View className="flex-row items-center gap-2">
-                <View className="flex-row items-center gap-1.5 rounded-full bg-[#EEF2FB] border border-[#BFDBFE] px-3 py-1">
+                <View className="flex-row items-center gap-1.5 rounded-full bg-navy-50 border border-[#BFDBFE] px-3 py-1">
                   <Wrench size={12} color="#1E3A8A" />
                   <Text className="text-xs font-bold text-[#1E3A8A]">Verified Tool</Text>
                 </View>
@@ -269,12 +249,12 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
 
               {/* Title */}
               <View className="gap-1">
-                <Text className="text-2xl sm:text-3xl font-extrabold tracking-tight text-navy-950">
+                <Text className="text-2xl sm:text-3xl font-extrabold tracking-tight text-navy-900">
                   {asset.title}
                 </Text>
                 {partnerName ? (
                   <Text className="text-xs text-slate-500 font-medium">
-                    Offered by <Text className="font-bold text-navy-950">{partnerName}</Text>
+                    Offered by <Text className="font-bold text-navy-900">{partnerName}</Text>
                   </Text>
                 ) : null}
               </View>
@@ -284,7 +264,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                 <View className="flex-row items-center gap-1.5 -mt-1">
                   <MapPin size={14} color="#EA580C" />
                   <Text className="text-xs text-slate-600">
-                    Self pickup from <Text className="font-medium text-navy-950">{locationText}</Text>
+                    Self pickup from <Text className="font-medium text-navy-900">{locationText}</Text>
                     {deliveryOffered ? " · Delivery available on request" : ""}
                   </Text>
                 </View>
@@ -292,7 +272,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
 
               {/* About This Equipment */}
               <View className="border-t border-[#E5E1DC]/80 pt-5 gap-2">
-                <Text className="text-sm font-bold text-navy-950">About This Equipment</Text>
+                <Text className="text-sm font-bold text-navy-900">About This Equipment</Text>
                 <Text className="text-sm leading-relaxed text-slate-600">
                   {asset.description ||
                     "High lumen outdoor waterproof IP65 LED floodlights with heavy adjustable tripod stands. 200W per light unit with 6500K daylight beam."}
@@ -300,12 +280,12 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
               </View>
 
               {/* 3-Column Sunken Stats Box matching Screenshot 100% */}
-              <View className="rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] p-4 flex-row items-start justify-between">
+              <View className="rounded-xl border border-[#E5E1DC] bg-warm-50 p-4 flex-row items-start justify-between">
                 {/* 1. Daily Rate */}
                 <View className="flex-1 pr-2">
                   <Text className="text-xs font-medium text-slate-500">Daily Rental Rate</Text>
                   <View className="flex-row items-baseline gap-1 mt-1">
-                    <Text className="text-xl font-extrabold text-navy-950 tabular-nums">
+                    <Text className="text-xl font-extrabold text-navy-900 tabular-nums">
                       {formatPaise(asset.daily_rate_paise)}
                     </Text>
                     <Text className="text-xs font-medium text-slate-500">/ day</Text>
@@ -315,7 +295,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                 {/* 2. Security Deposit */}
                 <View className="flex-1 px-2 border-l border-slate-200/60">
                   <Text className="text-xs font-medium text-slate-500">Security Deposit</Text>
-                  <Text className="text-xl font-extrabold text-navy-950 tabular-nums mt-1">
+                  <Text className="text-xl font-extrabold text-navy-900 tabular-nums mt-1">
                     {formatPaise(asset.deposit_paise)}
                   </Text>
                   <Text className="text-[10px] font-semibold text-emerald-700 mt-0.5">
@@ -326,7 +306,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                 {/* 3. Quantity Available */}
                 <View className="flex-1 pl-2 border-l border-slate-200/60">
                   <Text className="text-xs font-medium text-slate-500">Quantity available</Text>
-                  <Text className="text-xl font-extrabold text-navy-950 tabular-nums mt-1">
+                  <Text className="text-xl font-extrabold text-navy-900 tabular-nums mt-1">
                     {asset.quantity_available ?? 1}
                   </Text>
                   <Text className="text-[10px] font-semibold text-slate-500 mt-0.5">
@@ -340,7 +320,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
             <View className="rounded-2xl border border-[#E5E1DC] bg-white p-6 shadow-xs flex-col gap-4">
               <View className="flex-row items-center gap-2">
                 <ShieldCheck size={18} color="#059669" />
-                <Text className="text-sm font-bold text-navy-950">
+                <Text className="text-sm font-bold text-navy-900">
                   V Solve Hub Rental Guarantee
                 </Text>
               </View>
@@ -349,7 +329,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                 <View className="flex-row items-start gap-2.5">
                   <CheckCircle2 size={15} color="#059669" style={{ marginTop: 2 }} />
                   <Text className="flex-1 text-xs text-slate-600 leading-relaxed">
-                    <Text className="font-bold text-navy-950">Identity & Equipment Verification:</Text>{" "}
+                    <Text className="font-bold text-navy-900">Identity & Equipment Verification:</Text>{" "}
                     Both customer and partner identities are verified before handover.
                   </Text>
                 </View>
@@ -357,7 +337,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                 <View className="flex-row items-start gap-2.5">
                   <CheckCircle2 size={15} color="#059669" style={{ marginTop: 2 }} />
                   <Text className="flex-1 text-xs text-slate-600 leading-relaxed">
-                    <Text className="font-bold text-navy-950">Full Security Deposit Release:</Text>{" "}
+                    <Text className="font-bold text-navy-900">Full Security Deposit Release:</Text>{" "}
                     When you return the tool in good condition, your security deposit is released
                     back immediately.
                   </Text>
@@ -366,7 +346,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                 <View className="flex-row items-start gap-2.5">
                   <CheckCircle2 size={15} color="#059669" style={{ marginTop: 2 }} />
                   <Text className="flex-1 text-xs text-slate-600 leading-relaxed">
-                    <Text className="font-bold text-navy-950">Condition Checked:</Text> Inspect tool
+                    <Text className="font-bold text-navy-900">Condition Checked:</Text> Inspect tool
                     operation with the partner before signing off handover.
                   </Text>
                 </View>
@@ -391,7 +371,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
             <View className="rounded-2xl border border-[#E5E1DC] bg-white p-6 shadow-xs flex-col gap-4">
               {/* Header */}
               <View>
-                <Text className="text-xl font-bold text-navy-950">Book This Rental</Text>
+                <Text className="text-xl font-bold text-navy-900">Book This Rental</Text>
                 <Text className="text-xs text-slate-500 mt-1">
                   Select your rental dates (DD/MM/YYYY). Zero hidden charges.
                 </Text>
@@ -445,13 +425,13 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                 <View className="gap-1.5">
                   <View className="flex-row items-center gap-1.5">
                     <Calendar size={14} color="#6B7280" />
-                    <Text className="text-xs font-bold text-navy-950">Pickup Date</Text>
+                    <Text className="text-xs font-bold text-navy-900">Pickup Date</Text>
                   </View>
                   <Pressable
                     onPress={() => setPickupPickerOpen(true)}
                     className="flex-row items-center justify-between rounded-xl border border-[#D1D5DB] bg-white px-4 py-3 active:bg-slate-50"
                   >
-                    <Text className="text-base font-semibold text-navy-950">
+                    <Text className="text-base font-semibold text-navy-900">
                       {formatDmy(startDate)}
                     </Text>
                     <Calendar size={18} color="#6B7280" />
@@ -462,13 +442,13 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                 <View className="gap-1.5">
                   <View className="flex-row items-center gap-1.5">
                     <Calendar size={14} color="#6B7280" />
-                    <Text className="text-xs font-bold text-navy-950">Return Date</Text>
+                    <Text className="text-xs font-bold text-navy-900">Return Date</Text>
                   </View>
                   <Pressable
                     onPress={() => setReturnPickerOpen(true)}
                     className="flex-row items-center justify-between rounded-xl border border-[#D1D5DB] bg-white px-4 py-3 active:bg-slate-50"
                   >
-                    <Text className="text-base font-semibold text-navy-950">
+                    <Text className="text-base font-semibold text-navy-900">
                       {formatDmy(endDate)}
                     </Text>
                     <Calendar size={18} color="#6B7280" />
@@ -478,7 +458,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
 
               {/* How do you want to receive it? */}
               <View className="gap-2">
-                <Text className="text-xs font-bold text-navy-950">
+                <Text className="text-xs font-bold text-navy-900">
                   How do you want to receive it?
                 </Text>
                 {deliveryOffered ? (
@@ -491,11 +471,11 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                       }}
                       className={`flex-1 items-center justify-center rounded-xl py-3 border cursor-pointer transition ${mode === "PICKUP"
                           ? "border-[#BFDBFE] bg-[#EFF6FF]"
-                          : "border-[#E5E1DC] bg-[#FAF8F5] hover:border-slate-400"
+                          : "border-[#E5E1DC] bg-warm-50 hover:border-slate-400"
                         }`}
                     >
                       <Text
-                        className={`text-sm font-bold ${mode === "PICKUP" ? "text-navy-950" : "text-slate-600"
+                        className={`text-sm font-bold ${mode === "PICKUP" ? "text-navy-900" : "text-slate-600"
                           }`}
                       >
                         Self Pickup
@@ -509,11 +489,11 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                       }}
                       className={`flex-1 items-center justify-center rounded-xl py-3 border cursor-pointer transition ${mode === "DELIVERY"
                           ? "border-[#BFDBFE] bg-[#EFF6FF]"
-                          : "border-[#E5E1DC] bg-[#FAF8F5] hover:border-slate-400"
+                          : "border-[#E5E1DC] bg-warm-50 hover:border-slate-400"
                         }`}
                     >
                       <Text
-                        className={`text-sm font-bold ${mode === "DELIVERY" ? "text-navy-950" : "text-slate-600"
+                        className={`text-sm font-bold ${mode === "DELIVERY" ? "text-navy-900" : "text-slate-600"
                           }`}
                       >
                         Request Delivery
@@ -522,7 +502,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                   </View>
                 ) : (
                   <View className="w-full items-center justify-center rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] py-3.5">
-                    <Text className="text-sm font-bold text-navy-950">Self Pickup</Text>
+                    <Text className="text-sm font-bold text-navy-900">Self Pickup</Text>
                   </View>
                 )}
                 {!deliveryOffered && (
@@ -533,14 +513,14 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
               </View>
 
               {/* Pickup Location & Hours box matching Screenshot */}
-              <View className="rounded-2xl border border-[#EFEBE4] bg-[#FAF8F5] p-4 gap-3">
+              <View className="rounded-2xl border border-[#EFEBE4] bg-warm-50 p-4 gap-3">
                 <View className="gap-0.5">
                   <View className="flex-row items-center gap-1.5">
                     <MapPin size={14} color="#EA580C" />
-                    <Text className="text-xs font-bold text-navy-950">Pickup Location</Text>
+                    <Text className="text-xs font-bold text-navy-900">Pickup Location</Text>
                   </View>
                   {partnerName ? (
-                    <Text className="text-xs font-bold text-navy-950 mt-1">{partnerName}</Text>
+                    <Text className="text-xs font-bold text-navy-900 mt-1">{partnerName}</Text>
                   ) : null}
                   {pickupLine ? (
                     <Text className="text-xs text-slate-600 mt-0.5">{pickupLine}</Text>
@@ -560,7 +540,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                 <View className="border-t border-[#EFEBE4] pt-2.5 gap-0.5">
                   <View className="flex-row items-center gap-1.5">
                     <Clock size={14} color="#EA580C" />
-                    <Text className="text-xs font-bold text-navy-950">Pickup hours</Text>
+                    <Text className="text-xs font-bold text-navy-900">Pickup hours</Text>
                   </View>
                   <Text className="text-xs text-slate-500 mt-0.5">
                     The owner hasn&apos;t set pickup hours yet.
@@ -570,10 +550,11 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
 
               {/* Notes / Special Instructions (Optional) */}
               <View className="gap-1.5">
-                <Text className="text-xs font-bold text-navy-950">
+                <Text className="text-xs font-bold text-navy-900">
                   Notes / Special Instructions (Optional)
                 </Text>
                 <TextInput
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
                   multiline
                   numberOfLines={2}
                   maxLength={1000}
@@ -581,18 +562,18 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                   onChangeText={setNotes}
                   placeholder="e.g. Need masonry drill bits, planning concrete anchor installation"
                   placeholderTextColor="#94A3B8"
-                  className="min-h-16 rounded-xl border border-[#EFEBE4] bg-[#FAF8F5] p-3.5 text-xs text-navy-900"
+                  className="min-h-16 rounded-xl border border-[#EFEBE4] bg-warm-50 p-3.5 text-xs text-navy-900"
                   style={{ textAlignVertical: "top" }}
                 />
               </View>
 
               {/* Live Price Breakdown Box matching Screenshot 100% */}
-              <View className="rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] p-4 gap-2.5">
+              <View className="rounded-xl border border-[#E5E1DC] bg-warm-50 p-4 gap-2.5">
                 <View className="flex-row items-center justify-between">
                   <Text className="text-xs text-slate-600">
                     Rental Duration ({days} days × {formatPaise(asset.daily_rate_paise)})
                   </Text>
-                  <Text className="text-xs font-semibold text-navy-950 tabular-nums">
+                  <Text className="text-xs font-semibold text-navy-900 tabular-nums">
                     {formatPaise(rentalChargePaise)}
                   </Text>
                 </View>
@@ -602,20 +583,20 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                     <Text className="text-xs text-slate-600">Refundable Security Deposit</Text>
                     <ShieldCheck size={12} color="#059669" />
                   </View>
-                  <Text className="text-xs font-semibold text-navy-950 tabular-nums">
+                  <Text className="text-xs font-semibold text-navy-900 tabular-nums">
                     {formatPaise(depositPaise)}
                   </Text>
                 </View>
 
                 <View className="flex-row items-center justify-between">
                   <Text className="text-xs text-slate-600">Transport</Text>
-                  <Text className="text-xs font-semibold text-navy-950">
+                  <Text className="text-xs font-semibold text-navy-900">
                     {mode === "DELIVERY" ? "Quoted by owner" : "Free (self pickup)"}
                   </Text>
                 </View>
 
                 <View className="border-t border-[#E5E1DC] pt-2 flex-row items-baseline justify-between">
-                  <Text className="text-sm font-bold text-navy-950">Total Value</Text>
+                  <Text className="text-sm font-bold text-navy-900">Total Value</Text>
                   <Text className="text-lg font-black text-[#EA580C] tabular-nums">
                     {formatPaise(totalDuePaise)}
                   </Text>
@@ -644,7 +625,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                 accessibilityLabel="Confirm Rental Booking"
                 disabled={mutation.isPending || isProcessing || blockBooking}
                 onPress={handleConfirm}
-                className="w-full items-center justify-center rounded-xl bg-[#EA580C] hover:bg-[#D94E08] py-3.5 active:bg-[#C2410C] cursor-pointer shadow-sm transition disabled:opacity-50"
+                className="w-full items-center justify-center rounded-xl bg-[#EA580C] hover:bg-[#D94E08] py-3.5 active:bg-action-strong cursor-pointer shadow-sm transition disabled:opacity-50"
               >
                 {mutation.isPending || isProcessing ? (
                   <ActivityIndicator size="small" color="#ffffff" />

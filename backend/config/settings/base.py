@@ -306,7 +306,12 @@ REST_FRAMEWORK = {
 # M1 operational limits.  These are server-authoritative and deliberately
 # separate from editable commercial configuration such as tax and platform fee.
 M1_PARTNER_SEARCH_TIMEOUT_SECONDS = 180
+# The payment window for rentals, stays and other one-off payments.
 M1_PAYMENT_WINDOW_SECONDS = 300
+# How long a professional found for a home-visit booking is held for the Customer to pay (owner
+# decision 2026-11-29: 10 minutes; 5 left too many found professionals released unpaid). The
+# checkout and its payment follow this hold, so they expire with it. Tunable per environment.
+M1_BOOKING_HOLD_SECONDS = env.int("M1_BOOKING_HOLD_SECONDS", default=600)
 M1_TODAY_LEAD_TIME_MINUTES = 120
 M1_SCHEDULED_MAX_DAYS = 7
 M1_ARRIVAL_WINDOW_MINUTES = 60
@@ -426,7 +431,7 @@ M1_CANCELLATION_BAND_VERIFIED_ARRIVAL = "verified-arrival"
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.120.0",
+    "VERSION": "1.124.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -470,6 +475,9 @@ SPECTACULAR_SETTINGS = {
         # the generator emits a positional `CodeF25Enum` that shifts whenever any unrelated model
         # gains a `code` choice set — silently renaming a component both frontends import.
         "PlatformFeedbackTagEnum": "apps.ratings.models.PlatformFeedback.Tag",
+        # Who answers the booking chat. `mode` already names other choice sets, so without this
+        # the generator emits a positional `Mode...Enum` that both frontends would import.
+        "AssistantModeEnum": "apps.assistant.modes.AssistantMode",
         # Web push subscriptions (customer and partner share this set). The mobile app's
         # `PushDevice.platform` is a second `platform` choice set; without this the web one is
         # renamed to a hashed `Platform798Enum`.
@@ -745,9 +753,11 @@ PAYMENT_LIVE_COLLECTIONS_APPROVED = env.bool("PAYMENT_LIVE_COLLECTIONS_APPROVED"
 DOCUMENT_ISSUER_NAME = env("DOCUMENT_ISSUER_NAME", default="V Solve Hub")
 DOCUMENT_ISSUER_ADDRESS = env("DOCUMENT_ISSUER_ADDRESS", default="")
 DOCUMENT_ISSUER_GSTIN = env("DOCUMENT_ISSUER_GSTIN", default="")
+# The support line the website and apps publish (`frontend/apps/customer/lib/support.ts`); the PDF
+# printed a different number until 2026-11-29. Keep the two the same.
 DOCUMENT_ISSUER_CONTACT = env(
     "DOCUMENT_ISSUER_CONTACT",
-    default="support@vsolvehub.com · +91 733 076 4634 · www.vsolvehub.com",
+    default="support@vsolvehub.com · +91 879 056 4634 · www.vsolvehub.com",
 )
 
 # Outbound payouts. Separate credentials from collections on purpose: the key that can move
@@ -1116,8 +1126,8 @@ M2_ATTACHMENT_RETENTION_DAYS = env.int("M2_ATTACHMENT_RETENTION_DAYS", default=9
 # Outbox: the recovery beat runs every 30 seconds, so ten minutes overdue means roughly twenty
 # ticks did not happen.
 M2_STUCK_OUTBOX_SECONDS = env.int("M2_STUCK_OUTBOX_SECONDS", default=600)
-# Payments: `reconcile-payments` runs every 30 seconds and `M1_PAYMENT_WINDOW_SECONDS` is 300. An
-# attempt unresolved after an hour is not a slow bank.
+# Payments: `reconcile-payments` runs every 30 seconds and a booking hold
+# (`M1_BOOKING_HOLD_SECONDS`) is 600. An attempt unresolved after an hour is not a slow bank.
 M2_STUCK_PAYMENT_SECONDS = env.int("M2_STUCK_PAYMENT_SECONDS", default=60 * 60)
 # Refunds: a real bank refund genuinely takes days, so this is deliberately far looser than the
 # rest. Six hours matches `reconciliation.refunds_awaiting_provider`'s own default cutoff, which is
@@ -1601,10 +1611,12 @@ WHATSAPP_READ_TIMEOUT_SECONDS = env.float("WHATSAPP_READ_TIMEOUT_SECONDS", defau
 WHATSAPP_WEBHOOK_VERIFY_TOKEN = env("WHATSAPP_WEBHOOK_VERIFY_TOKEN", default="")
 WHATSAPP_APP_SECRET = env("WHATSAPP_APP_SECRET", default="")
 
-# AI booking assistant (`apps.assistant`, ADR 0013). Off unless explicitly enabled, and fail-closed
-# like every other provider (ADR 0004): a named provider without its key and model refuses with a
-# 503 instead of switching to something nobody configured. The fallback is opt-in.
-ASSISTANT_ENABLED = env.bool("ASSISTANT_ENABLED", default=False)
+# Booking chat (`apps.assistant`, ADR 0013). The chat is always on; this one switch picks who
+# answers. True: the AI agent (Gemini, paid per token). False or unset: the guided chat
+# (`apps.assistant.guided`), which answers from fixed steps and buttons, calls no model and costs
+# nothing per message. Switched on but without a key and model, the guided chat answers and an
+# error is logged: no customer text ever goes to a provider nobody configured (ADR 0004).
+AI_ASSISTANT_ENABLED = env.bool("AI_ASSISTANT_ENABLED", default=False)
 ASSISTANT_PRIMARY_PROVIDER = env("ASSISTANT_PRIMARY_PROVIDER", default="gemini")
 ASSISTANT_FALLBACK_PROVIDER = env("ASSISTANT_FALLBACK_PROVIDER", default="")
 GEMINI_API_KEY = env("GEMINI_API_KEY", default="")

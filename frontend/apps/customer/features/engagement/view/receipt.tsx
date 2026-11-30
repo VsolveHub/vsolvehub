@@ -147,9 +147,6 @@ function DocumentReceipt({
           number={receipt.number}
           label={crewPayment === null ? "Download PDF" : "Download V Solve Hub receipt (PDF)"}
         />
-        <Button variant="outline" onClick={() => window.print()}>
-          Print
-        </Button>
       </div>
 
       <article className="rounded-card border border-line bg-surface print:rounded-none print:border-0">

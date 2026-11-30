@@ -2,11 +2,10 @@
 import type { Schemas } from "@vsolve/api-client";
 import { handoffTarget, RazorpayCheckout } from "@vsolve/mobile-core";
 import { describeError, useServerCountdown } from "@vsolve/query/native";
-import { Badge, Button, ErrorState, formatMoney, Skeleton, Text } from "@vsolve/mobile-ui";
+import { ActionBar, AppHeader, Badge, Button, ErrorState, formatMoney, Screen, Skeleton, Text } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
-import { useCallback, useEffect, useState } from "react";
-import { AppState, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { AppState, View } from "react-native";
 
 import { useProfileCompletionGate } from "@/features/account/view/profile-completion-dialog";
 import { useBookingGroup, type BookingGroup } from "@/features/bookings/queries";
@@ -27,7 +26,7 @@ import { CancellationLadder } from "@/features/booking/view/cancellation-ladder"
 
 const ALLOCATION_KIND_LABEL: Record<Schemas["QuoteLineKindEnum"], string> = {
   SERVICE: "Service",
-  MINIMUM_VISIT_ADJUSTMENT: "Tax",
+  MINIMUM_VISIT_ADJUSTMENT: "Minimum visit charge",
   PLATFORM_FEE_ALLOCATION: "Platform fee",
 };
 
@@ -60,25 +59,20 @@ function bookingPageHref(groupId: string): string {
   return `/bookings/${groupId}`;
 }
 
-function BackToBookingButton({ groupId }: { groupId: string }) {
+function PaymentHeader({ groupId }: { groupId: string }) {
   const router = useRouter();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Back to booking"
-      hitSlop={8}
-      onPress={() => {
+    <AppHeader
+      title="Payment"
+      backLabel="Back to booking"
+      onBack={() => {
         if (router.canGoBack()) {
           router.back();
         } else {
           router.replace(`/bookings/${groupId}` as never);
         }
       }}
-      className="mb-4 flex-row items-center gap-1.5 self-start rounded-full border border-line bg-surface px-3 py-1.5 shadow-2xs active:bg-surface-hover"
-    >
-      <ChevronLeft size={16} color="#00112e" />
-      <Text className="text-xs font-bold text-navy-900">Back to Booking</Text>
-    </Pressable>
+    />
   );
 }
 
@@ -89,7 +83,7 @@ function shouldReturnToBooking(group: BookingGroup | null, attempt: PaymentAttem
 
 function PaymentSkeleton() {
   return (
-    <View className="gap-3 px-4 py-6">
+    <View className="gap-3">
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-24 w-full" />
       <Skeleton className="h-11 w-40" />
@@ -175,10 +169,16 @@ export function PayScreen({ groupId }: { groupId: string }) {
     }
   }
 
-  if (groupQuery.isPending) return <PaymentSkeleton />;
+  const framed = (body: ReactNode) => (
+    <Screen header={<PaymentHeader groupId={groupId} />} contentClassName="px-4 pt-4">
+      {body}
+    </Screen>
+  );
+
+  if (groupQuery.isPending) return framed(<PaymentSkeleton />);
 
   if (group === null) {
-    return (
+    return framed(
       <ErrorState
         severity="warning"
         title="We could not open this booking"
@@ -187,62 +187,74 @@ export function PayScreen({ groupId }: { groupId: string }) {
         }
         actionLabel="Back to my bookings"
         onAction={() => router.replace("/bookings" as never)}
-      />
+      />,
     );
   }
 
-  if (returnToBooking) return <PaymentSkeleton />;
+  if (returnToBooking) return framed(<PaymentSkeleton />);
 
   if (group.recovery_action !== "PAYMENT_REQUIRED" && group.order_id === null) {
-    return (
+    return framed(
       <ErrorState
         severity="info"
         title="This booking is not waiting for payment"
         message="Nothing is due right now. Your booking page has the current status."
         actionLabel="Back to this booking"
         onAction={() => router.replace(bookingPageHref(groupId) as never)}
-      />
+      />,
     );
   }
 
   if (checkoutId === null) {
-    return (
+    return framed(
       <ErrorState
         severity="warning"
         title="We cannot open payment for this booking"
         message="The booking exists but we could not reach its payment. Nothing has been charged. Please contact support with this page open."
-      />
+      />,
     );
   }
 
   const noAttemptYet = checkoutPayment.isError && isNoAttemptStarted(checkoutPayment.error);
 
   if (checkoutPayment.isPending && !noAttemptYet && startPayment.data == null && attempt == null) {
-    return <PaymentSkeleton />;
+    return framed(<PaymentSkeleton />);
   }
 
   if (checkoutPayment.isError && !noAttemptYet && attempt == null) {
-    return (
+    return framed(
       <ErrorState
         severity="warning"
         title="We could not check your payment"
         message={describeError(checkoutPayment.error, "read").message}
         actionLabel="Try again"
         onAction={refreshAttempt}
-      />
+      />,
     );
   }
 
   if (attempt === null) {
     return (
-      <ScrollView
-        className="flex-1"
-        contentContainerClassName="px-4 py-6"
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
+      <Screen
+        scroll
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        header={<PaymentHeader groupId={groupId} />}
+        contentClassName="px-4 pb-6 pt-2"
+        footer={
+          <ActionBar>
+            <Button
+              size="lg"
+              block
+              loading={startPayment.isPending}
+              loadingLabel="Opening payment"
+              onPress={() => profileGate.run(() => void handleStartPayment())}
+            >
+              Continue to payment
+            </Button>
+          </ActionBar>
         }
       >
-        <BackToBookingButton groupId={groupId} />
         <Text className="text-lg font-bold text-text">Pay for your booking</Text>
         <Text className="mt-1 text-sm text-text-secondary">
           Every visit has a professional committed to it. Paying now confirms the booking; until then the professionals are held, not booked.
@@ -257,32 +269,44 @@ export function PayScreen({ groupId }: { groupId: string }) {
       <View className="mt-4">
         <CancellationLadder />
       </View>
-        <View className="mt-5">
-          <Button
-            loading={startPayment.isPending}
-            loadingLabel="Opening payment"
-            onPress={() => profileGate.run(() => void handleStartPayment())}
-          >
-            Continue to payment
-          </Button>
-        </View>
         {profileGate.dialog}
-      </ScrollView>
+      </Screen>
     );
   }
 
   const phase = paymentPhase(attempt, serverNow());
 
+  const canPayNow = phase === "awaiting-customer" || phase === "awaiting-provider" || phase === "not-charged";
+
   return (
-    <ScrollView
-      className="flex-1"
-      contentContainerClassName="px-4 py-6"
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
+    <Screen
+      scroll
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      header={<PaymentHeader groupId={groupId} />}
+      contentClassName="px-4 pb-6 pt-2"
+      footer={
+        canPayNow ? (
+          <ActionBar>
+            <Button
+              size="lg"
+              block
+              loading={isHandingOff}
+              loadingLabel="Opening payment"
+              onPress={() => profileGate.run(() => handlePay(attempt))}
+            >
+              {phase === "not-charged" ? "Try payment again" : "Continue to payment"}
+            </Button>
+          </ActionBar>
+        ) : undefined
       }
     >
-      <BackToBookingButton groupId={groupId} />
-      <View className="flex-row flex-wrap items-start justify-between gap-3">
+      <View className="gap-2">
+        {countdown !== null && phase !== "paid" ? (
+          <Badge tone={countdown.isExpired ? "danger" : "neutral"}>
+            {countdown.isExpired ? "Payment window closed" : `Held for ${countdown.display}`}
+          </Badge>
+        ) : null}
         <View>
           <Text className="text-lg font-bold text-text">
             {phase === "paid" ? "Your booking is paid for" : "Pay for your booking"}
@@ -291,17 +315,12 @@ export function PayScreen({ groupId }: { groupId: string }) {
             {group.units.length} {group.units.length === 1 ? "visit" : "visits"}
           </Text>
         </View>
-        {countdown !== null && phase !== "paid" ? (
-          <Badge tone={countdown.isExpired ? "danger" : "neutral"}>
-            {countdown.isExpired ? "Payment window closed" : `Held for ${countdown.display}`}
-          </Badge>
-        ) : null}
       </View>
 
       <View className="mt-4 rounded-card border border-line-strong bg-surface p-4">
-        <View className="flex-row items-baseline justify-between">
-          <Text className="text-base font-semibold text-text">Amount</Text>
-          <Money value={attempt.amount} className="text-xl font-bold tabular-nums text-text" />
+        <View className="flex-row items-baseline justify-between gap-3">
+          <Text className="min-w-0 flex-1 text-base font-semibold text-text">Amount</Text>
+          <Money value={attempt.amount} className="shrink-0 text-xl font-bold tabular-nums text-text" />
         </View>
         {(attempt.coin_discount_paise ?? 0) > 0 || (attempt.wallet_reserved_paise ?? 0) > 0 ? (
           <View className="mt-3 border-t border-line pt-2 gap-1">
@@ -392,20 +411,6 @@ export function PayScreen({ groupId }: { groupId: string }) {
         </Text>
       ) : null}
 
-      {phase === "awaiting-customer" ||
-      phase === "awaiting-provider" ||
-      phase === "not-charged" ? (
-        <View className="mt-5">
-          <Button
-            loading={isHandingOff}
-            loadingLabel="Opening payment"
-            onPress={() => profileGate.run(() => handlePay(attempt))}
-          >
-            {phase === "not-charged" ? "Try payment again" : "Continue to payment"}
-          </Button>
-        </View>
-      ) : null}
-
       <Text className="mt-4 text-sm text-text-secondary">
         Reference <Text className="font-mono text-sm tabular-nums text-text-secondary">{group.id}</Text>
       </Text>
@@ -423,6 +428,6 @@ export function PayScreen({ groupId }: { groupId: string }) {
         />
       ) : null}
       {profileGate.dialog}
-    </ScrollView>
+    </Screen>
   );
 }

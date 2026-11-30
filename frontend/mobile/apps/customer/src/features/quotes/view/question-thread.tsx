@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/quotes/view/question-thread-screen.tsx
 import { describeError } from "@vsolve/query/native";
-import { ErrorState, Skeleton, Text, Textarea, buttonStyles, cn } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ErrorState, Skeleton, Text, Textarea, buttonStyles, cn } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -53,7 +53,7 @@ export function QuestionThread({ requirementId, proposalId }: { requirementId: s
           <View className="min-w-0 flex-1 flex-row items-center gap-2.5">
             <VendorMark name={card.vendorName} />
             <View className="min-w-0 flex-1">
-              <Text numberOfLines={1} className="text-base font-bold leading-tight text-navy-900">
+              <Text className="text-base font-bold leading-tight text-navy-900">
                 {card.vendorName ?? "This professional"}
               </Text>
               <VendorTrustLine trust={card.trust} />
@@ -171,8 +171,8 @@ function ThreadBody({
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            colors={["#EA580C"]}
-            tintColor="#EA580C"
+            colors={[COLOR_TOKENS.action]}
+            tintColor={COLOR_TOKENS.action}
           />
         }
       >
@@ -200,11 +200,11 @@ function ThreadBody({
                     {question.answer}
                   </ChatBubble>
                 ) : isVendor ? (
-                  <Text className="pl-2 text-left text-[11px] font-medium text-warning-text">
+                  <Text className="pl-2 text-left text-xs font-medium text-warning-text">
                     Waiting for your reply below…
                   </Text>
                 ) : (
-                  <Text className="pr-2 text-right text-[11px] font-medium text-text-muted">
+                  <Text className="pr-2 text-right text-xs font-medium text-text-muted">
                     Waiting for {who} to answer…
                   </Text>
                 )}
@@ -219,11 +219,11 @@ function ThreadBody({
         style={{ paddingBottom: Math.max(20, insets.bottom + 12) }}
       >
         <View className="mb-1.5 flex-row items-center justify-between px-1">
-          <Text className="text-[11px] font-medium text-text-muted">
+          <Text className="text-xs font-medium text-text-muted">
             {pendingVendorQuestion ? `Replying to ${who}` : `Message ${who}`}
           </Text>
           {canAsk && pendingVendorQuestion === undefined ? (
-            <Text className="text-[11px] font-medium text-text-muted">
+            <Text className="text-xs font-medium text-text-muted">
               {left} {left === 1 ? "question" : "questions"} left
             </Text>
           ) : null}
@@ -242,7 +242,7 @@ function ThreadBody({
               value={draft}
               onChangeText={setDraft}
               editable={!blocked}
-              className="min-h-[44px] rounded-[22px] border border-line bg-[#F8F9FA] px-4 py-2.5 text-sm leading-5 text-navy-900"
+              className="min-h-[44px] rounded-[22px] border border-line bg-canvas px-4 py-2.5 text-sm leading-5 text-navy-900"
             />
           </View>
           <Pressable
@@ -285,7 +285,7 @@ function ChatBubble({
       >
         <Text className={cn("text-sm leading-relaxed", isMine ? "text-white" : "text-navy-900")}>{children}</Text>
       </View>
-      <Text className="px-1.5 text-[11px] text-text-muted">
+      <Text className="px-1.5 text-xs text-text-muted">
         {who} · {formatAt(at)}
       </Text>
     </View>

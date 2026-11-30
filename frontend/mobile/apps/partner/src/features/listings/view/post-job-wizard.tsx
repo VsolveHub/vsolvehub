@@ -8,13 +8,13 @@ import {
 } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import {
-  Badge,
+import { Badge,
   Button,
   Card,
   Text,
   TouchTimePicker,
-} from "@vsolve/mobile-ui";
+  MAX_FONT_SCALE,
+  useT } from "@vsolve/mobile-ui";
 import {
   ArrowLeft,
   Briefcase,
@@ -319,6 +319,7 @@ function VacancyStepper({
   unit: string;
   onChange: (next: number) => void;
 }) {
+  const t = useT();
   const atMin = value <= min;
   const atMax = value >= max;
   return (
@@ -327,7 +328,7 @@ function VacancyStepper({
       <View className="flex-row items-center rounded-full border border-line bg-surface">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Decrease vacancies"
+          accessibilityLabel={t("screens.decreaseVacancies")}
           accessibilityState={{ disabled: atMin }}
           disabled={atMin}
           hitSlop={4}
@@ -341,7 +342,7 @@ function VacancyStepper({
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Increase vacancies"
+          accessibilityLabel={t("screens.increaseVacancies")}
           accessibilityState={{ disabled: atMax }}
           disabled={atMax}
           hitSlop={4}
@@ -392,6 +393,7 @@ function TagPicker({
   addLabel: string;
   exclude?: readonly string[];
 }) {
+  const t = useT();
   const scrollFieldIntoView = useScrollFieldIntoView();
   const [text, setText] = useState("");
   const shown = [...new Set([...ideas, ...value])].filter((idea) => !exclude.includes(idea));
@@ -432,6 +434,7 @@ function TagPicker({
       </View>
       <View className="flex-row items-center gap-2">
         <TextInput
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
  onFocus={scrollFieldIntoView}
           placeholder={addLabel}
           placeholderTextColor="#a89f90"
@@ -449,7 +452,7 @@ function TagPicker({
           disabled={!text.trim()}
           className="px-4"
         >
-          Add
+          {t("apply.areas.addPin")}
         </Button>
       </View>
     </View>
@@ -471,7 +474,7 @@ function TimePickerField({
       <Text className="text-sm font-medium text-text">{label}</Text>
       <Pressable
         onPress={() => setOpen(true)}
-        className="h-12 flex-row items-center justify-between rounded-xl border border-line bg-surface px-4"
+        className="min-h-12 flex-row items-center justify-between rounded-xl border border-line bg-surface px-4"
       >
         <Text className="text-sm text-text">{value || "Pick time"}</Text>
         <Clock size={16} color="#756c5e" />
@@ -488,6 +491,7 @@ function TimePickerField({
 }
 
 export function PostJobWizard({ editId }: { editId?: string | null }) {
+  const tr = useT();
   const { scrollRef, keyboardHeight, keyboardOpen, keyboardGap, scrollFieldIntoView, onScroll } = useKeyboardScroll();
   const router = useRouter();
   const qc = useQueryClient();
@@ -682,7 +686,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
   if (options.isLoading || (editId && existing.isLoading)) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas p-6">
-        <Text className="text-sm text-text-muted">Loading job options…</Text>
+        <Text className="text-sm text-text-muted">{tr("screens.loadingJobOptions")}</Text>
       </View>
     );
   }
@@ -690,7 +694,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
   if (options.error || !opts) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas p-6">
-        <Text className="text-sm text-danger-text">Failed to load job configuration.</Text>
+        <Text className="text-sm text-danger-text">{tr("screens.failedToLoadJobConfiguration")}</Text>
       </View>
     );
   }
@@ -706,18 +710,18 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
         <View className="flex-row items-center gap-2">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={tr("common.goBack")}
             onPress={() => handleFocusedBack(() => router.back())}
             hitSlop={8}
             className="-ml-1 size-10 items-center justify-center rounded-full active:bg-surface-hover"
           >
             <ArrowLeft size={20} color="#071328" />
           </Pressable>
-          <Text className="flex-1 text-lg font-bold tracking-tight text-text" numberOfLines={1}>
+          <Text className="flex-1 text-lg font-bold tracking-tight text-text">
             {editId ? "Edit job opening" : "Post a job opening"}
           </Text>
           <Text className="text-xs font-medium text-text-muted">
-            Step {step + 1} of {STEPS.length}
+            {tr("screens.step")}{" "}{step + 1} of {STEPS.length}
           </Text>
         </View>
 
@@ -757,14 +761,15 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
       >
         {/* Step 0: Job role / category selection */}
         {step === 0 ? (
-          <StepCard title="What job are you hiring for?">
+          <StepCard title={tr("listings.wizard.jobCategoryTitle")}>
 
             {/* Search Box */}
             <View className="h-12 flex-row items-center rounded-xl border border-line bg-surface px-4">
               <Search size={16} color="#a89f90" />
               <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
  onFocus={scrollFieldIntoView}
-                placeholder="Search a job, e.g. cashier, driver, cook"
+                placeholder={tr("screens.searchAJobEGCashier")}
                 placeholderTextColor="#a89f90"
                 value={search}
                 onChangeText={setSearch}
@@ -780,7 +785,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
             {/* Someone hiring for themselves: household roles straight away */}
             {!search && layout.home ? (
               <View className="gap-2">
-                <Text className="text-sm font-medium text-text">Help for your home — tap one</Text>
+                <Text className="text-sm font-medium text-text">{tr("screens.helpForYourHomeTapOne")}</Text>
                 <View className="flex-row flex-wrap gap-2">
                   {layout.home.roles.map((role) => roleChip(layout.home!.name, role))}
                 </View>
@@ -796,7 +801,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
                 className="min-h-11 flex-row items-center justify-between gap-2 rounded-xl border border-dashed border-line px-3.5 py-2.5"
               >
                 <Text className="flex-1 text-sm font-medium text-text-link">
-                  Hiring for something else? Show all categories
+                  {tr("screens.hiringForSomethingElseShowAll")}
                 </Text>
                 <ChevronDown size={16} color="#756c5e" />
               </Pressable>
@@ -805,7 +810,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
             {/* Category Grid when no search text */}
             {!search && gridOpen ? (
               <View className="gap-2">
-                <Text className="text-sm font-medium text-text">Choose a category</Text>
+                <Text className="text-sm font-medium text-text">{tr("screens.chooseACategory")}</Text>
                 <View className="flex-row flex-wrap gap-2">
                   {layout.others.map((cat) => {
                     const isSelected = draft.category === cat.name;
@@ -846,11 +851,12 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
             {/* Manual Title Entry */}
             <View className="gap-1.5 border-t border-line pt-3">
               <Text className="text-sm font-medium text-text">
-                Not listed? Type custom job title:
+                {tr("screens.notListedTypeCustomJobTitle")}
               </Text>
               <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
  onFocus={scrollFieldIntoView}
-                placeholder="e.g. Jewellery Craftsman"
+                placeholder={tr("screens.eGJewelleryCraftsman")}
                 placeholderTextColor="#a89f90"
                 maxLength={120}
                 value={draft.templateId ? "" : draft.title}
@@ -863,13 +869,14 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
         {/* Step 1: The Basics */}
         {step === 1 ? (
-          <StepCard title="Job Basics">
+          <StepCard title={tr("screens.jobBasics")}>
 
-            <FormSection title="Role">
+            <FormSection title={tr("proposal.ratecard.role")}>
             {/* Title */}
             <View className="gap-1.5">
-              <Text className="text-sm font-medium text-text">Job title</Text>
+              <Text className="text-sm font-medium text-text">{tr("listings.preview.jobTitlePlaceholder")}</Text>
               <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
  onFocus={scrollFieldIntoView}
                 value={draft.title}
                 maxLength={120}
@@ -880,7 +887,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
             {/* Vacancy Stepper */}
             <VacancyStepper
-              label="How many vacancies do you have?"
+              label={tr("screens.howManyVacanciesDoYouHave")}
               value={draft.vacancies}
               min={1}
               max={500}
@@ -890,10 +897,10 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
             </FormSection>
 
-            <FormSection title="Employment">
+            <FormSection title={tr("screens.employment")}>
             {/* Job Type Chips */}
             <Chips
-              label="Job type"
+              label={tr("listings.wizard.jobType")}
               name="job_type"
               options={opts.job_types.map((t) => ({ label: t.label, value: t.value }))}
               value={draft.jobType}
@@ -902,7 +909,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
             {/* Experience Band Chips */}
             <Chips
-              label="Experience needed"
+              label={tr("listings.wizard.experienceNeeded")}
               name="experience"
               options={opts.experience_bands.map((b) => ({ label: b.label, value: b.value }))}
               value={draft.experience}
@@ -911,10 +918,10 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
             </FormSection>
 
-            <FormSection title="Pay">
+            <FormSection title={tr("listings.extra.pay")}>
             {/* Monthly Salary Bands */}
             <View className="gap-2">
-              <Text className="text-sm font-medium text-text">Monthly salary presets</Text>
+              <Text className="text-sm font-medium text-text">{tr("screens.monthlySalaryPresets")}</Text>
               <View className="flex-row flex-wrap gap-2">
                 {opts.salary_bands.map((band) => {
                   const on = bandOn(band.min_rupees, band.max_rupees);
@@ -947,8 +954,9 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
               {/* Exact Min and Max Inputs */}
               <View className="mt-1 flex-row gap-3">
                 <View className="flex-1 gap-1">
-                  <Text className="text-xs font-medium text-text-secondary">Min ₹ / month</Text>
+                  <Text className="text-xs font-medium text-text-secondary">{tr("screens.minMonth")}</Text>
                   <TextInput
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
  onFocus={scrollFieldIntoView}
                     keyboardType="numeric"
                     placeholder="15000"
@@ -959,8 +967,9 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
                   />
                 </View>
                 <View className="flex-1 gap-1">
-                  <Text className="text-xs font-medium text-text-secondary">Max ₹ / month</Text>
+                  <Text className="text-xs font-medium text-text-secondary">{tr("screens.maxMonth")}</Text>
                   <TextInput
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
  onFocus={scrollFieldIntoView}
                     keyboardType="numeric"
                     placeholder="25000"
@@ -975,7 +984,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
             {/* Salary Frequency / Period */}
             <Chips
-              label="Salary period"
+              label={tr("screens.salaryPeriod")}
               name="salary_period"
               options={opts.salary_periods.map((p) => ({ label: p.label, value: p.value }))}
               value={draft.period}
@@ -984,10 +993,10 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
             </FormSection>
 
-            <FormSection title="Hiring timeline">
+            <FormSection title={tr("screens.hiringTimeline")}>
             {/* Hiring Urgency */}
             <Chips
-              label="How soon?"
+              label={tr("listings.wizard.howSoon")}
               name="urgency"
               options={opts.urgencies.map((u) => ({ label: u.label, value: u.value }))}
               value={draft.urgency}
@@ -999,11 +1008,11 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
         {/* Step 2: Skills & Duties */}
         {step === 2 ? (
-          <StepCard title="Skills & Requirements">
-            <FormSection title="Skills">
+          <StepCard title={tr("screens.skillsRequirements")}>
+            <FormSection title={tr("listings.wizard.step.skills")}>
             <TagPicker
-              label="Must-have skills"
-              hint="Candidates are matched on these first. Pick at least one."
+              label={tr("screens.mustHaveSkills")}
+              hint={tr("screens.candidatesAreMatchedOnTheseFirst")}
               ideas={draft.skillIdeas}
               value={draft.required}
               exclude={draft.preferred}
@@ -1012,8 +1021,8 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
             />
 
             <TagPicker
-              label="Good-to-have skills"
-              hint="Optional skills that give bonus match points."
+              label={tr("screens.goodToHaveSkills")}
+              hint={tr("screens.optionalSkillsThatGiveBonusMatch")}
               ideas={draft.skillIdeas}
               value={draft.preferred}
               exclude={draft.required}
@@ -1042,7 +1051,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
               <View className="gap-4 border-t border-line pt-4">
                 {/* Shift */}
                 <Chips
-                  label="Shift"
+                  label={tr("apply.schedule.shiftFallback")}
                   name="shift"
                   options={opts.shifts.map((s) => ({ label: s.label, value: s.value }))}
                   value={draft.shift}
@@ -1052,12 +1061,12 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
                 {/* Timing Start / End Pickers */}
                 <View className="flex-row gap-3">
                   <TimePickerField
-                    label="Starts at"
+                    label={tr("listings.wizard.startsAt")}
                     value={draft.timingStart}
                     onChange={(timingStart) => set({ timingStart })}
                   />
                   <TimePickerField
-                    label="Ends at"
+                    label={tr("listings.wizard.endsAt")}
                     value={draft.timingEnd}
                     onChange={(timingEnd) => set({ timingEnd })}
                   />
@@ -1065,7 +1074,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
                 {/* Weekly Off */}
                 <Chips
-                  label="Weekly off"
+                  label={tr("listings.wizard.weeklyOff")}
                   name="weekly_off"
                   options={opts.weekly_offs.map((w) => ({ label: w.label, value: w.value }))}
                   value={draft.weeklyOff}
@@ -1074,7 +1083,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
                 {/* Workplace mode */}
                 <Chips
-                  label="Workplace mode"
+                  label={tr("screens.workplaceMode")}
                   name="work_mode"
                   options={opts.work_modes.map((w) => ({ label: w.label, value: w.value }))}
                   value={draft.workMode}
@@ -1083,7 +1092,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
                 {/* Benefits */}
                 <TagPicker
-                  label="Benefits & perks"
+                  label={tr("screens.benefitsPerks")}
                   ideas={opts.benefits}
                   value={draft.benefits}
                   onChange={(benefits) => set({ benefits })}
@@ -1092,7 +1101,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
                 {/* Languages */}
                 <MultiChips
-                  label="Languages spoken"
+                  label={tr("screens.languagesSpoken")}
                   name="languages"
                   options={opts.languages.map((l) => ({ label: l.label, value: l.value }))}
                   value={draft.languages}
@@ -1101,7 +1110,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
                 {/* Qualification */}
                 <Chips
-                  label="Minimum qualification"
+                  label={tr("listings.wizard.minQualification")}
                   name="qualification"
                   options={opts.qualifications.map((q) => ({ label: q.label, value: q.value }))}
                   value={draft.qualification}
@@ -1110,7 +1119,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
                 {/* Duties */}
                 <TagPicker
-                  label="Key responsibilities & duties"
+                  label={tr("screens.keyResponsibilitiesDuties")}
                   ideas={draft.dutyIdeas}
                   value={draft.duties}
                   onChange={(duties) => set({ duties })}
@@ -1124,12 +1133,12 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
         {/* Step 3: Location & Preview */}
         {step === 3 ? (
           <View className="gap-4">
-            <StepCard title="Where is the job?">
-              <FormSection title="Location">
+            <StepCard title={tr("listings.wizard.locationTitle")}>
+              <FormSection title={tr("stays.property.locationLabel")}>
 
               {/* City Chips */}
               <Chips
-                label="City"
+                label={tr("apply.employer.field.city.label")}
                 name="city"
                 options={opts.cities.map((city) => ({ label: city, value: city }))}
                 value={draft.city}
@@ -1139,11 +1148,12 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
               {/* Custom City */}
               <View className="gap-1.5">
                 <Text className="text-sm font-medium text-text">
-                  Other city (if not listed above)
+                  {tr("screens.otherCityIfNotListedAbove")}
                 </Text>
                 <TextInput
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
  onFocus={scrollFieldIntoView}
-                  placeholder="Type city name"
+                  placeholder={tr("screens.typeCityName")}
                   placeholderTextColor="#a89f90"
                   value={opts.cities.includes(draft.city) ? "" : draft.city}
                   onChangeText={(city) => set({ city })}
@@ -1153,10 +1163,11 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
               {/* Area / Locality */}
               <View className="gap-1.5">
-                <Text className="text-sm font-medium text-text">Area / Locality</Text>
+                <Text className="text-sm font-medium text-text">{tr("rentals.editor.areaLocality")}</Text>
                 <TextInput
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
  onFocus={scrollFieldIntoView}
-                  placeholder="e.g. Kukatpally, Madhapur"
+                  placeholder={tr("screens.eGKukatpallyMadhapur")}
                   placeholderTextColor="#a89f90"
                   maxLength={120}
                   value={draft.area}
@@ -1175,7 +1186,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
                   className="mt-2 w-full flex-row items-center justify-center gap-2"
                 >
                   <Sparkles size={16} color="#ffffff" />
-                  <Text className="text-sm font-semibold text-white">Generate Job Preview</Text>
+                  <Text className="text-sm font-semibold text-white">{tr("screens.generateJobPreview")}</Text>
                 </Button>
               ) : null}
             </FormSection>
@@ -1238,6 +1249,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
                 {editingText ? (
                   <View className="gap-2">
                     <TextInput
+                      maxFontSizeMultiplier={MAX_FONT_SCALE}
  onFocus={scrollFieldIntoView}
                       multiline
                       numberOfLines={6}
@@ -1258,14 +1270,14 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
                           save.mutate(nextDraft);
                         }}
                       >
-                        Save Text
+                        {tr("screens.saveText")}
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
                         onPress={() => setEditingText(false)}
                       >
-                        Cancel
+                        {tr("common.cancel")}
                       </Button>
                     </View>
                   </View>
@@ -1275,13 +1287,13 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
                       {draft.description}
                     </Text>
                     <Pressable onPress={() => setEditingText(true)} className="mt-2 self-start">
-                      <Text className="text-sm font-semibold text-text-link">Edit description text</Text>
+                      <Text className="text-sm font-semibold text-text-link">{tr("screens.editDescriptionText")}</Text>
                     </Pressable>
                   </View>
                 )}
 
-                <Text className="text-[11px] text-text-muted">
-                  Candidates are matched on the information they provide. Please interview them to confirm their skills and experience.
+                <Text className="text-xs text-text-muted">
+                  {tr("screens.candidatesAreMatchedOnTheInformation")}
                 </Text>
               </Card>
             ) : null}
@@ -1301,7 +1313,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
               className="flex-1"
               onPress={next}
             >
-              Continue to Step {step + 2} →
+              {tr("screens.continueToStep")}{" "}{step + 2} →
             </Button>
           ) : preview ? (
             <>
@@ -1333,7 +1345,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
               loading={save.isPending}
               onPress={() => save.mutate(draft)}
             >
-              See Preview
+              {tr("screens.seePreview")}
             </Button>
           )}
         </View>

@@ -1,6 +1,5 @@
-import { Text } from "@vsolve/mobile-ui";
+import { AppHeader, COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -20,40 +19,36 @@ export function NewRequestList() {
   };
 
   return (
-    <ScrollView
-      className="flex-1"
-      contentContainerStyle={{
-        paddingTop: Math.max(insets.top + 16, 32),
-        paddingBottom: Math.max(insets.bottom + 24, 40),
-        paddingHorizontal: 16,
-      }}
-      contentContainerClassName="gap-3"
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
-      }
-    >
-      <View className="flex-row items-center gap-2.5">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back to Bookings"
-          onPress={() => {
-            if (router.canGoBack()) {
-              router.back();
-            } else {
-              router.push("/activity");
-            }
-          }}
-          className="size-9 items-center justify-center rounded-full border border-line bg-surface shadow-2xs active:bg-surface-hover"
-        >
-          <ChevronLeft size={18} color="#00112e" />
-        </Pressable>
-        <Text className="text-2xl font-extrabold text-text">New request</Text>
-      </View>
-      <Text className="text-sm text-text-secondary">Describe the work and we will ask professionals to quote.</Text>
-      {(categories.data ?? []).map((category) => (
-        <CategoryServices key={category.id} slug={category.slug} name={category.name} onOpen={(service) => router.push(`/requests/new/${service}` as never)} />
-      ))}
-    </ScrollView>
+    <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
+      <AppHeader
+        title="New request"
+        backLabel="Back to Bookings"
+        onBack={() => {
+          if (router.canGoBack()) {
+            router.back();
+          } else {
+            router.push("/activity");
+          }
+        }}
+      />
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{
+          paddingTop: 4,
+          paddingBottom: Math.max(insets.bottom + 24, 40),
+          paddingHorizontal: 16,
+        }}
+        contentContainerClassName="gap-3"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
+        }
+      >
+        <Text className="text-sm text-text-secondary">Describe the work and we will ask professionals to quote.</Text>
+        {(categories.data ?? []).map((category) => (
+          <CategoryServices key={category.id} slug={category.slug} name={category.name} onOpen={(service) => router.push(`/requests/new/${service}` as never)} />
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 

@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, COLOR_TOKENS, Text, useToast, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { Truck } from "lucide-react-native";
 import { useState } from "react";
-import { Alert, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
 
 import { formatPaise, type RentalBooking } from "../model";
 import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
@@ -60,6 +60,7 @@ type Action = "accept" | "reject" | "switch-to-pickup";
  * leaves two ways forward: switch to self pickup (and pay the pickup amount) or cancel.
  */
 export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
+  const toast = useToast();
   const qc = useQueryClient();
   const transport = booking.transport;
   const [rejecting, setRejecting] = useState(false);
@@ -75,7 +76,7 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
       setNote("");
       void qc.invalidateQueries({ queryKey: ["my-rentals"] });
       if (action === "reject") {
-        Alert.alert("Price Rejected", "Sent back to the owner. They can send a new price.");
+        toast.notify("Sent back to the owner. They can send a new price.", "success");
         return;
       }
       const attemptId = updated?.deposit?.payment_attempt_id || booking.deposit?.payment_attempt_id;
@@ -83,9 +84,9 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
       try {
         const result = await completeOrOpenCheckout(String(attemptId));
         if (result.mode === "pending") {
-          Alert.alert("Payment Preparing", "Payment is still preparing — open My Rentals shortly to pay.");
+          toast.notify("Payment is still preparing — open My Rentals shortly to pay.", "info");
         } else {
-          Alert.alert("Payment Submitted", "Payment submitted. Waiting for Razorpay capture.");
+          toast.notify("Payment submitted. Waiting for Razorpay capture.", "success");
         }
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : "Could not complete payment.");
@@ -168,6 +169,7 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
           {rejecting ? (
             <View className="flex-col gap-2">
               <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 accessibilityLabel="Tell the owner why"
                 placeholder="Optional: tell the owner why (e.g. too high)"
                 placeholderTextColor={COLOR_TOKENS.placeholderText}
@@ -248,7 +250,7 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
         </View>
       ) : null}
 
-      {error ? <Text className="mt-2 text-xs text-rose-600">{error}</Text> : null}
+      {error ? <Text className="mt-2 text-xs text-danger-text">{error}</Text> : null}
     </View>
   );
 }

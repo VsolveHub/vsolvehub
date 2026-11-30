@@ -2,7 +2,7 @@
 import type { Schemas } from "@vsolve/api-client";
 import { Field, Input, Select, Text, useT } from "@vsolve/mobile-ui";
 import { ShieldCheck } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { View } from "react-native";
 
 import { useApplyDock } from "../model/dock-context";
@@ -41,11 +41,15 @@ function AboutForm({ application }: { application: Application }) {
   const saved = individualDraft(application.employer, application.display_name);
   const [draft, setDraft] = useState<IndividualDraft>(saved);
 
-  useEffect(() => {
-    if (application.can_edit && signUpName) {
-      setDraft((current) => (current.displayName.trim() ? current : { ...current, displayName: signUpName }));
+  // Offer the sign-up name once (and again only if it changes), never on every empty field.
+  const prefillKey = application.can_edit && signUpName ? signUpName : "";
+  const [prevPrefillKey, setPrevPrefillKey] = useState("");
+  if (prefillKey !== prevPrefillKey) {
+    setPrevPrefillKey(prefillKey);
+    if (prefillKey) {
+      setDraft((current) => (current.displayName.trim() ? current : { ...current, displayName: prefillKey }));
     }
-  }, [application.can_edit, signUpName]);
+  }
 
   const problems = individualProblems(draft);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
@@ -72,7 +76,7 @@ function AboutForm({ application }: { application: Application }) {
       error={save.error}
       onContinue={onContinue}
     >
-      <FormSection title="Personal information">
+      <FormSection title={t("screens.personalInformation")}>
         <Field
           required
           label={t("apply.employer.field.name.label")}
@@ -81,7 +85,7 @@ function AboutForm({ application }: { application: Application }) {
           <Input
             autoComplete="name"
             maxLength={120}
-            placeholder="e.g. Ramesh Kumar"
+            placeholder={t("apply.about.fullName.placeholder")}
             value={draft.displayName}
             onFocus={scrollFieldIntoView}
             onChangeText={(value) => change({ displayName: value })}
@@ -97,7 +101,7 @@ function AboutForm({ application }: { application: Application }) {
             autoCapitalize="none"
             autoComplete="email"
             maxLength={254}
-            placeholder="e.g. ramesh@example.com"
+            placeholder={t("screens.eGRameshExampleCom")}
             value={draft.email}
             onFocus={scrollFieldIntoView}
             onChangeText={(value) => change({ email: value })}
@@ -105,11 +109,11 @@ function AboutForm({ application }: { application: Application }) {
         </Field>
       </FormSection>
 
-      <FormSection title="Location">
+      <FormSection title={t("stays.property.locationLabel")}>
         <Field required label={t("apply.employer.field.area.label")}>
           <Input
             maxLength={120}
-            placeholder="e.g. Kondapur"
+            placeholder={t("screens.eGKondapur")}
             value={draft.area}
             onFocus={scrollFieldIntoView}
             onChangeText={(value) => change({ area: value })}
@@ -120,7 +124,7 @@ function AboutForm({ application }: { application: Application }) {
           <Input
             autoComplete="postal-address-locality"
             maxLength={80}
-            placeholder="e.g. Hyderabad"
+            placeholder={t("rentals.ads.cityPlaceholder")}
             value={draft.city}
             onFocus={scrollFieldIntoView}
             onChangeText={(value) => change({ city: value })}
@@ -144,7 +148,7 @@ function AboutForm({ application }: { application: Application }) {
         </Field>
       </FormSection>
 
-      <FormSection title="Identity verification">
+      <FormSection title={t("screens.identityVerification")}>
         <Field required label={t("apply.employer.field.idType.label")}>
           <Select
             placeholder={t("apply.employer.field.idType.placeholder")}
@@ -160,9 +164,9 @@ function AboutForm({ application }: { application: Application }) {
         <View className="flex-row items-start gap-3 rounded-control bg-surface-sunken p-4">
           <ShieldCheck size={16} color="#16a34a" className="mt-0.5 shrink-0" />
           <View className="flex-1 gap-0.5">
-            <Text className="font-semibold text-xs text-text">Your details stay private</Text>
+            <Text className="font-semibold text-xs text-text">{t("screens.yourDetailsStayPrivate")}</Text>
             <Text className="text-xs text-text-secondary leading-5">
-              Your street address, pin code, and ID documents are strictly verified by Operations and never shown on public job listings.
+              {t("screens.yourStreetAddressPinCodeAnd")}
             </Text>
           </View>
         </View>

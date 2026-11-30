@@ -1,4 +1,4 @@
-import { Button, COLOR_TOKENS, EmptyState, ErrorState, Spinner, Text, cn } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, EmptyState, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -41,6 +41,7 @@ const BOOKING_STATUS_FILTERS = [
 type BookingFilter = (typeof BOOKING_STATUS_FILTERS)[number];
 
 export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads" | "bookings" }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const localParams = useLocalSearchParams<{ add?: string; status?: string }>();
   const [tab, setTab] = useState<"ads" | "bookings">(initialTab);
@@ -127,16 +128,16 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
     mutationFn: (assetId: string) => deletePartnerRentalAsset(assetId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["partner-rental-assets"] });
-      Alert.alert("Deleted", "Rental equipment listing was removed.");
+      Alert.alert(t("screens.deleted"), t("screens.rentalEquipmentListingWasRemoved"));
     },
     onError: (err: Error) => {
-      Alert.alert("Error", err?.message || "Could not delete equipment listing.");
+      Alert.alert(t("screens.error"), err?.message || "Could not delete equipment listing.");
     },
   });
 
   const handleDeleteAsset = (asset: PartnerRentalAsset) => {
     Alert.alert(
-      "Delete Listing",
+      t("screens.deleteListing"),
       `Are you sure you want to delete "${asset.title}"? This cannot be undone.`,
       [
         { text: "Cancel", style: "cancel" },
@@ -154,10 +155,10 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
       partnerRentalAssetAction(id, action),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["partner-rental-assets"] });
-      Alert.alert("Success", "Equipment ad updated successfully.");
+      Alert.alert(t("screens.success"), t("screens.equipmentAdUpdatedSuccessfully"));
     },
     onError: (err: Error) => {
-      Alert.alert("Action Failed", err?.message || "Could not update status.");
+      Alert.alert(t("screens.actionFailed"), err?.message || "Could not update status.");
     },
   });
 
@@ -185,14 +186,14 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
           setReturnChoiceBooking(found);
         }
       } else {
-        Alert.alert("Success", "Booking status updated successfully.");
+        Alert.alert(t("screens.success"), t("screens.bookingStatusUpdatedSuccessfully"));
       }
     },
     onError: (err: Error, vars) => {
       if (vars.action === "handover") {
         setServerHandoverError(err?.message || "Invalid handover PIN. Please check with customer.");
       } else {
-        Alert.alert("Action Failed", err?.message || "Could not complete booking action.");
+        Alert.alert(t("screens.actionFailed"), err?.message || "Could not complete booking action.");
       }
     },
   });
@@ -224,7 +225,7 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
   // Return action
   const handleReturn = (booking: PartnerRentalBooking) => {
     Alert.alert(
-      "Confirm Equipment Return",
+      t("screens.confirmEquipmentReturn"),
       `Has ${booking.asset?.title || "the equipment"} been returned safely?`,
       [
         { text: "Cancel", style: "cancel" },
@@ -294,9 +295,9 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
       <View className="border-b border-line bg-surface px-4 pb-3 pt-4">
         <View className="flex-row items-center justify-between">
           <View>
-            <Text className="text-xl font-extrabold text-navy-900">Rental Workspace</Text>
+            <Text className="text-xl font-extrabold text-navy-900">{t("screens.rentalWorkspace")}</Text>
             <Text className="text-xs text-text-muted">
-              Manage equipment inventory and customer rentals
+              {t("screens.manageEquipmentInventoryAndCustomerRentals")}
             </Text>
           </View>
           <Button
@@ -309,14 +310,14 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
             className="flex-row items-center gap-1 px-3"
           >
             <Plus size={15} color={COLOR_TOKENS.textInverse} />
-            <Text className="text-xs font-bold text-white">Post Ad</Text>
+            <Text className="text-xs font-bold text-white">{t("screens.postAd")}</Text>
           </Button>
         </View>
 
         {/* Tab switch */}
         <View
           accessibilityRole="tablist"
-          accessibilityLabel="Rentals sections"
+          accessibilityLabel={t("screens.rentalsSections")}
           className="mt-4 flex-row rounded-xl bg-surface-muted p-1"
         >
           <Button
@@ -335,7 +336,7 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
                 tab === "ads" ? "text-navy-900" : "text-text-muted",
               )}
             >
-              My Ads ({assetsQuery.data?.length ?? 0})
+              {t("screens.myAds")}{assetsQuery.data?.length ?? 0})
             </Text>
           </Button>
           <Button
@@ -354,7 +355,7 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
                 tab === "bookings" ? "text-navy-900" : "text-text-muted",
               )}
             >
-              Bookings ({bookingsQuery.data?.length ?? 0})
+              {t("screens.bookings")}{bookingsQuery.data?.length ?? 0})
             </Text>
           </Button>
         </View>
@@ -377,7 +378,7 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
                 }`}
               >
                 <Text
-                  className={`text-[11px] font-bold ${
+                  className={`text-xs font-bold ${
                     bookingStatusFilter === st ? "text-white" : "text-text-secondary"
                   }`}
                 >
@@ -398,19 +399,19 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
           assetsQuery.isPending ? (
             <View className="items-center py-12">
               <Spinner size="lg" />
-              <Text className="mt-2 text-xs text-text-muted">Loading rental ads...</Text>
+              <Text className="mt-2 text-xs text-text-muted">{t("screens.loadingRentalAds")}</Text>
             </View>
           ) : assetsQuery.isError ? (
             <ErrorState
-              title="Failed to load rental ads"
-              message="Check your network connection and try again."
-              actionLabel="Retry"
+              title={t("screens.failedToLoadRentalAds")}
+              message={t("screens.checkYourNetworkConnectionAndTry")}
+              actionLabel={t("common.retry")}
               onAction={() => void assetsQuery.refetch()}
             />
           ) : (assetsQuery.data?.length ?? 0) === 0 ? (
             <EmptyState
-              title="No rental equipment listed"
-              description="Post your tools, cameras, machinery, or vehicles to start earning daily rental income."
+              title={t("screens.noRentalEquipmentListed")}
+              description={t("screens.postYourToolsCamerasMachineryOr")}
               action={
                 <Button
                   variant="primary"
@@ -419,7 +420,7 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
                     setSheetOpen(true);
                   }}
                 >
-                  <Text className="font-bold text-white">Post First Equipment Ad</Text>
+                  <Text className="font-bold text-white">{t("screens.postFirstEquipmentAd")}</Text>
                 </Button>
               }
             />
@@ -444,13 +445,13 @@ export function PartnerRentalsScreen({ initialTab = "ads" }: { initialTab?: "ads
         ) : bookingsQuery.isPending ? (
           <View className="items-center py-12">
             <Spinner size="lg" />
-            <Text className="mt-2 text-xs text-text-muted">Loading customer bookings...</Text>
+            <Text className="mt-2 text-xs text-text-muted">{t("screens.loadingCustomerBookings")}</Text>
           </View>
         ) : bookingsQuery.isError ? (
           <ErrorState
-            title="Failed to load bookings"
-            message="Check your network connection and try again."
-            actionLabel="Retry"
+            title={t("screens.failedToLoadBookings")}
+            message={t("screens.checkYourNetworkConnectionAndTry")}
+            actionLabel={t("common.retry")}
             onAction={() => void bookingsQuery.refetch()}
           />
         ) : filteredBookings.length === 0 ? (

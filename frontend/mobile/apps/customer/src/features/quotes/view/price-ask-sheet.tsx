@@ -153,7 +153,7 @@ export function PriceAskSheet({ open, onOpenChange, card, isPending, onAccept, o
           </View>
         ) : null}
         {choice.kind === "CUSTOM" && customValid && parsedCustom > STEER_TO_SCOPE_PERCENT ? (
-          <Text className="rounded-[10px] border border-warning-line bg-warning-surface px-3 py-2 text-[13px] leading-5 text-text">
+          <Text className="rounded-[10px] border border-warning-line bg-warning-surface px-3 py-2 text-sm leading-5 text-text">
             Above {STEER_TO_SCOPE_PERCENT}% is usually a different job, not a discount. You are more likely to get a yes by asking them to leave something out — that is the option below.
           </Text>
         ) : null}
@@ -254,7 +254,7 @@ function ChoiceRow({
       <Text className="mt-0.5 text-sm text-text">{checked ? "●" : "○"}</Text>
       <View className="min-w-0 flex-1">
         <Text className="text-sm font-bold text-text">{label}</Text>
-        <Text className="text-[13px] leading-5 text-text-secondary">{detail}</Text>
+        <Text className="text-sm leading-5 text-text-secondary">{detail}</Text>
       </View>
     </Pressable>
   );

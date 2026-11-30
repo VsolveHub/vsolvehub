@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/capability/view/business-type-choice.tsx
-import { Card, cn, Text } from "@vsolve/mobile-ui";
+import { Card, cn, Text, useT } from "@vsolve/mobile-ui";
 import { Pressable, View } from "react-native";
 
 import type { BusinessType } from "../adapters/business-type";
@@ -20,11 +20,12 @@ export function BusinessTypeChoiceGroup({
   disabled = false,
   className,
 }: BusinessTypeChoiceProps) {
+  const t = useT();
   return (
     <View className={cn(className)}>
-      <Text className="text-base font-semibold text-text">How do you work?</Text>
+      <Text className="text-base font-semibold text-text">{t("me.capability.businessChoice.legend")}</Text>
       <Text className="mt-1 text-sm text-text-secondary">
-        This decides who pays you and how tax is handled. You can change it later.
+        {t("me.capability.businessChoice.description")}
       </Text>
       <View className="mt-4 flex-col gap-2">
         {choices.map((choice) => {

@@ -1,4 +1,4 @@
-import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { RotateCcw, Search, X } from "lucide-react-native";
 import { Pressable, TextInput, View } from "react-native";
 
@@ -52,6 +52,7 @@ export function RentalSidebarFilters({
         <View className="flex-row items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2">
           <Search size={15} color={COLOR_TOKENS.textMuted} />
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={draftQuery}
             onChangeText={onDraftQueryChange}
             onSubmitEditing={onSearchSubmit}
@@ -93,7 +94,7 @@ export function RentalSidebarFilters({
                 }`}
             >
               <Text
-                className={`text-[11px] font-semibold ${!selectedService ? "text-white" : "text-navy-900"
+                className={`text-xs font-semibold ${!selectedService ? "text-white" : "text-navy-900"
                   }`}
               >
                 All types
@@ -111,7 +112,7 @@ export function RentalSidebarFilters({
                     }`}
                 >
                   <Text
-                    className={`text-[11px] font-semibold ${active ? "text-white" : "text-navy-900"
+                    className={`text-xs font-semibold ${active ? "text-white" : "text-navy-900"
                       }`}
                   >
                     {svc.name}
@@ -139,7 +140,7 @@ export function RentalSidebarFilters({
                   }`}
               >
                 <Text
-                  className={`text-[11px] font-semibold ${active ? "text-white" : "text-navy-900"
+                  className={`text-xs font-semibold ${active ? "text-white" : "text-navy-900"
                     }`}
                 >
                   {preset.label}
@@ -157,7 +158,7 @@ export function RentalSidebarFilters({
           onPress={onClearFilters}
           className="flex-row items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-sunken py-2 active:bg-line"
         >
-          <RotateCcw size={13} color="#0B1B3D" />
+          <RotateCcw size={13} color={COLOR_TOKENS.text} />
           <Text className="text-xs font-bold text-navy-900">Clear all filters</Text>
         </Pressable>
       ) : null}

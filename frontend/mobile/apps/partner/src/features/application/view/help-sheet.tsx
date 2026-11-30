@@ -50,7 +50,7 @@ export function HelpSheet({
           icon={<MessageCircle size={17} color="#00112e" />}
           onPress={() => openSupportWhatsApp()}
         >
-          WhatsApp
+          {t("screens.whatsapp")}
         </Button>
         <Button
           variant="outline"

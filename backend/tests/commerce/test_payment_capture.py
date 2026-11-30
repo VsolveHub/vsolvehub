@@ -15,8 +15,9 @@ from rest_framework.test import APIClient
 
 from apps.assignments.group_services import accept_unit_offer, reconcile_group_dispatch
 from apps.assignments.models import PartnerOffer, Reservation
-from apps.carts.models import BookingGroup, CheckoutSession, FulfilmentUnit
+from apps.carts.models import BookingGroup, CheckoutSession, FulfilmentUnit, QuoteLine
 from apps.commerce import tasks as commerce_tasks
+from apps.commerce.documents.sources import order_invoice_spec
 from apps.commerce.models import (
     Booking,
     FinancialException,
@@ -210,6 +211,51 @@ def test_group_payment_allocates_every_line_and_capture_materializes_every_unit(
     invoice = TaxDocument.objects.get(order=order, kind=TaxDocument.Kind.INVOICE)
     assert invoice.lines.aggregate(total=Sum("total_paise"))["total"] == order.total_paise
     assert invoice.lines.aggregate(tax=Sum("tax_paise"))["tax"] == order.quote.tax_paise
+
+
+def test_a_receipt_names_each_charge_once_and_lists_nothing_charged_at_nothing() -> None:
+    """The bill a Customer reads and downloads after paying.
+
+    A real receipt read "Cupboard / Hinge Repair x 1" beside a quantity of 1, then "Minimum visit
+    charge top-up ₹0", then "Allocated platform fee". The quote writes those lines and every later
+    record copies them, so the fix is where they are written.
+    """
+    client, _customer, checkout, group = _payment_ready_group()
+    unit = group.units.get()
+    lines = list(unit.lines.order_by("position"))
+
+    # The switch repair costs more than the minimum visit charge, so there is nothing to top up
+    # and no ₹0 line for it.
+    assert [(line.kind, line.label) for line in lines] == [
+        (QuoteLine.Kind.SERVICE, "Switch / Socket Repair"),
+        (QuoteLine.Kind.PLATFORM_FEE_ALLOCATION, "Platform fee"),
+    ]
+    assert all(line.amount_paise > 0 for line in lines)
+
+    order = _capture(_create_attempt(client, checkout))
+    invoice = TaxDocument.objects.get(order=order, kind=TaxDocument.Kind.INVOICE)
+    spec = order_invoice_spec(invoice)
+
+    assert [line.label for line in spec.lines] == ["Switch / Socket Repair", "Platform fee"]
+    assert invoice.lines.aggregate(total=Sum("total_paise"))["total"] == order.total_paise
+
+    # A document issued before this keeps its ₹0 top-up row and its "x 1" label; the PDF still
+    # leaves the first out and says the name once.
+    assert (
+        invoice.lines.filter(label="Switch / Socket Repair").update(
+            label="Switch / Socket Repair x 1"
+        )
+        == 1
+    )
+    TaxDocumentLine.objects.create(
+        document=invoice,
+        position=invoice.lines.count() + 1,
+        code="minimum_visit_topup",
+        label="Minimum visit charge top-up",
+        total_paise=0,
+    )
+    legacy = order_invoice_spec(TaxDocument.objects.get(id=invoice.id))
+    assert [line.label for line in legacy.lines] == ["Switch / Socket Repair", "Platform fee"]
 
 
 def test_payment_creation_is_idempotent_and_conflicting_active_attempt_is_rejected() -> None:

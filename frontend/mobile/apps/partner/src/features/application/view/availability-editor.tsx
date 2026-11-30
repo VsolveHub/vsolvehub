@@ -201,7 +201,7 @@ export function AvailabilityEditor({
         </Text>
       ) : null}
       <View className="flex-row items-center justify-between">
-        <Text className="text-sm font-bold text-navy-900">Weekly Schedule</Text>
+        <Text className="text-sm font-bold text-navy-900">{t("apply.schedule.weeklySchedule")}</Text>
         <Badge tone={hours > 0 ? "success" : "neutral"} className="font-bold">
           {hours === 0 ? "No hours set" : `${hours} hrs / week`}
         </Badge>
@@ -213,14 +213,14 @@ export function AvailabilityEditor({
           onPress={() => applyPreset("fulltime")}
           className="min-h-11 items-center justify-center rounded-control border border-line bg-surface px-3 py-1.5"
         >
-          <Text className="text-xs font-semibold text-navy-900">Mon – Sat (9 AM – 6 PM)</Text>
+          <Text className="text-xs font-semibold text-navy-900">{t("apply.schedule.preset.fulltime")}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           onPress={() => applyPreset("weekdays")}
           className="min-h-11 items-center justify-center rounded-control border border-line bg-surface px-3 py-1.5"
         >
-          <Text className="text-xs font-semibold text-navy-900">Mon – Fri (9 AM – 6 PM)</Text>
+          <Text className="text-xs font-semibold text-navy-900">{t("apply.schedule.preset.weekdays")}</Text>
         </Pressable>
         {periods.length > 0 ? (
           <Pressable
@@ -228,7 +228,7 @@ export function AvailabilityEditor({
             onPress={() => applyPreset("clear")}
             className="min-h-11 items-center justify-center rounded-control border border-line bg-surface px-3 py-1.5"
           >
-            <Text className="text-xs font-semibold text-danger-text">Clear all</Text>
+            <Text className="text-xs font-semibold text-danger-text">{t("common.clearAll")}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -258,7 +258,7 @@ export function AvailabilityEditor({
                   {isActive ? (
                     <Text className="text-xs font-semibold text-success-text">{Math.round(dayHours * 10) / 10} hrs</Text>
                   ) : (
-                    <Text className="text-xs text-text-muted">Off Duty</Text>
+                    <Text className="text-xs text-text-muted">{t("apply.schedule.offDuty")}</Text>
                   )}
                 </View>
 
@@ -269,7 +269,7 @@ export function AvailabilityEditor({
                     className="min-h-11 flex-row items-center gap-1 rounded-full border border-line bg-surface px-3 py-1"
                   >
                     <Plus size={13} color="#00112e" />
-                    <Text className="text-xs font-bold text-navy-800">Set Shift</Text>
+                    <Text className="text-xs font-bold text-navy-800">{t("apply.schedule.setShift")}</Text>
                   </Pressable>
                 ) : (
                   <View className="flex-row items-center gap-2">
@@ -279,7 +279,7 @@ export function AvailabilityEditor({
                       className="min-h-11 flex-row items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1"
                     >
                       <Edit2 size={12} color="#00112e" />
-                      <Text className="text-xs font-semibold text-navy-800">Edit</Text>
+                      <Text className="text-xs font-semibold text-navy-800">{t("common.edit")}</Text>
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"
@@ -322,9 +322,9 @@ export function AvailabilityEditor({
         footer={
           <View className="flex-row items-center gap-2.5">
             <Button variant="outline" onPress={() => setModalShift(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
-            <Button onPress={saveModalShift}>Save Shift</Button>
+            <Button onPress={saveModalShift}>{t("apply.schedule.modal.saveShift")}</Button>
           </View>
         }
       >
@@ -332,18 +332,18 @@ export function AvailabilityEditor({
           <View className="flex-col gap-4">
             <View className="flex-row items-center gap-2">
               <Clock size={16} color="#c2410c" />
-              <Text className="text-base font-bold text-navy-900">Set Shift: {modalShift.weekdayLabel}</Text>
+              <Text className="text-base font-bold text-navy-900">{t("screens.setShift", { weekdayLabel: modalShift.weekdayLabel })}</Text>
             </View>
             <View className="flex-row gap-3">
               <View className="flex-1 flex-col gap-1">
-                <Text className="text-xs font-bold text-navy-900">Starts At</Text>
+                <Text className="text-xs font-bold text-navy-900">{t("apply.schedule.modal.startsAt")}</Text>
                 <Input
                   value={modalShift.startsAt}
                   onChangeText={(value) => setModalShift({ ...modalShift, startsAt: value })}
                 />
               </View>
               <View className="flex-1 flex-col gap-1">
-                <Text className="text-xs font-bold text-navy-900">Ends At</Text>
+                <Text className="text-xs font-bold text-navy-900">{t("apply.schedule.modal.endsAt")}</Text>
                 <Input
                   value={modalShift.endsAt}
                   onChangeText={(value) => setModalShift({ ...modalShift, endsAt: value })}
@@ -351,7 +351,7 @@ export function AvailabilityEditor({
               </View>
             </View>
             <View className="flex-row flex-wrap items-center gap-2">
-              <Text className="text-[11px] font-semibold text-text-muted">Preset:</Text>
+              <Text className="text-xs font-semibold text-text-muted">{t("apply.schedule.modal.preset")}</Text>
               <Pressable
                 accessibilityRole="button"
                 onPress={() =>
@@ -359,7 +359,7 @@ export function AvailabilityEditor({
                 }
                 className="min-h-11 items-center justify-center rounded-full border border-line px-2.5"
               >
-                <Text className="text-xs font-semibold">9 AM – 6 PM</Text>
+                <Text className="text-xs font-semibold">{t("apply.schedule.modal.preset1")}</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -368,7 +368,7 @@ export function AvailabilityEditor({
                 }
                 className="min-h-11 items-center justify-center rounded-full border border-line px-2.5"
               >
-                <Text className="text-xs font-semibold">10 AM – 7 PM</Text>
+                <Text className="text-xs font-semibold">{t("apply.schedule.modal.preset2")}</Text>
               </Pressable>
             </View>
             <Pressable
@@ -384,10 +384,10 @@ export function AvailabilityEditor({
                     : "h-4 w-4 rounded border border-line-strong"
                 }
               >
-                {modalShift.endsNextDay ? <Text className="text-[10px] text-action-text">✓</Text> : null}
+                {modalShift.endsNextDay ? <Text className="text-xs text-action-text">✓</Text> : null}
               </View>
               <Text className="flex-1 text-xs font-semibold text-text">
-                Overnight shift (ends on the next morning)
+                {t("apply.schedule.modal.overnight")}
               </Text>
             </Pressable>
           </View>

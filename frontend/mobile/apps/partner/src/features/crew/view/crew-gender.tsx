@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/crew/view/crew-gender.tsx
-import { Field, Select } from "@vsolve/mobile-ui";
+import { Field, Select, useT } from "@vsolve/mobile-ui";
 
 import type { CrewMemberRecord } from "@/features/capability/adapters/wire";
 
@@ -30,11 +30,12 @@ export function CrewGenderField({
   readonly onChange: (gender: CrewGender) => void;
   readonly disabled?: boolean;
 }) {
+  const t = useT();
   return (
     <Field
-      label="Man or woman"
+      label={t("crew.gender.fieldLabel")}
       showOptional={false}
-      description="Customers booking event staff ask for a number of men and a number of women. Vsolve can only count someone toward that once this is recorded."
+      description={t("crew.gender.fieldDescription")}
     >
       <Select
         value={value}

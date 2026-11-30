@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/crew/view/crew-member-edit-form.tsx
-import { Badge, Button, ErrorState, Field, Input, Sheet, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, ErrorState, Field, Input, Sheet, Text, useT } from "@vsolve/mobile-ui";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -26,6 +26,7 @@ export function CrewMemberEditForm({
   readonly submitError?: string | null;
   readonly skillOptions?: readonly { readonly code: string; readonly label: string }[];
 }) {
+  const t = useT();
   const [displayName, setDisplayName] = useState(row?.name ?? "");
   const [skillCodes, setSkillCodes] = useState<readonly string[]>(row?.skillCodes ?? []);
   const [isSupervisor, setIsSupervisor] = useState(row?.isSupervisor ?? false);
@@ -52,12 +53,12 @@ export function CrewMemberEditForm({
         if (!pending) onOpenChange(next);
       }}
       title={`Edit ${row.name}`}
-      description="Update how this person works with your agency"
+      description={t("crew.edit.description")}
     >
       <View className="gap-5">
         <Field
-          label="Name"
-          description="What your team calls them. Changing it here does not change any other agency's list."
+          label={t("crew.form.nameLabel")}
+          description={t("crew.edit.nameDescription")}
           error={nameProblem ?? undefined}
           required
         >
@@ -66,13 +67,13 @@ export function CrewMemberEditForm({
         <View className="rounded-card border border-line bg-surface-sunken p-3">
           <Text className="text-sm font-semibold text-text">{row.phoneMasked}</Text>
           <Text className="mt-1 text-xs leading-5 text-text-secondary">
-            Their mobile number identifies them across agency rosters and stops the same person being booked twice on one day, so it cannot be changed. If the number is wrong, that is a different person — add them instead.
+            {t("crew.edit.phoneNote")}
           </Text>
         </View>
         {skillOptions.length > 0 ? (
           <View>
             <Text className="text-sm font-semibold text-text">
-              What they do <Text className="font-normal text-text-muted">(optional)</Text>
+              {t("crew.form.whatTheyDo")}{" "}<Text className="font-normal text-text-muted">{t("ui.serviceRating.optional")}</Text>
             </Text>
             <View className="mt-2 flex-row flex-wrap gap-2">
               {skillOptions.map((skill) => {
@@ -111,16 +112,16 @@ export function CrewMemberEditForm({
         >
           <View className={isSupervisor ? "mt-0.5 h-5 w-5 rounded border border-action bg-action" : "mt-0.5 h-5 w-5 rounded border border-line"} />
           <View className="flex-1">
-            <Text className="text-sm text-text-secondary">They can report attendance.</Text>
-            <Text className="mt-0.5 text-xs leading-5 text-text-muted">Supervisors confirm how many crew members turned up each day.</Text>
+            <Text className="text-sm text-text-secondary">{t("crew.form.supervisorLabel")}</Text>
+            <Text className="mt-0.5 text-xs leading-5 text-text-muted">{t("crew.edit.supervisorHelp")}</Text>
           </View>
         </Pressable>
-        {submitError ? <ErrorState inline title="We could not save these changes" message={submitError} /> : null}
+        {submitError ? <ErrorState inline title={t("crew.edit.errorTitle")} message={submitError} /> : null}
         <View className="flex-row flex-wrap gap-3">
           <Button
             disabled={!hasChanges || nameProblem !== null}
             loading={pending}
-            loadingLabel="Saving"
+            loadingLabel={t("common.saving")}
             onPress={() => {
               if (nameProblem !== null) return;
               onSubmit(row.membershipId, {
@@ -131,19 +132,19 @@ export function CrewMemberEditForm({
               });
             }}
           >
-            Save changes
+            {t("crew.edit.save")}
           </Button>
           <Button variant="ghost" disabled={pending} onPress={() => onOpenChange(false)}>
-            Cancel
+            {t("common.cancel")}
           </Button>
         </View>
         <View className="mt-6 border-t border-line pt-5">
           <View className="flex-row flex-wrap items-center justify-between gap-2">
-            <Text className="text-sm font-semibold text-text">Identity documents</Text>
-            {row.documentsVerified ? <Badge tone="success">Checked by Operations</Badge> : <Badge tone="warning">Not checked yet</Badge>}
+            <Text className="text-sm font-semibold text-text">{t("crew.edit.documentsTitle")}</Text>
+            {row.documentsVerified ? <Badge tone="success">{t("crew.edit.documentsChecked")}</Badge> : <Badge tone="warning">{t("crew.edit.documentsNotChecked")}</Badge>}
           </View>
           <Text className="mt-1 text-xs leading-5 text-text-secondary">
-            Operations checks these before this person can be assigned to customer work. Vsolve staff review them — you cannot mark your own crew as checked.
+            {t("crew.edit.documentsHint")}
           </Text>
           <View className="mt-3">
             <CrewDocumentUploader row={row} />

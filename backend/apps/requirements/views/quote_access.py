@@ -215,6 +215,7 @@ class RequirementVisitPlanView(ThrottledWriteMixin, APIView):
                     "available_tiers": tiers,
                     "visits": visits,
                     "checkout_available": access.visit_plan_checkout_availability(requirement),
+                    "hold_expires_at": access.visit_plan_hold_expires_at(requirement),
                     "can_read_full_estimates": access.customer_may_read_full_quotes(requirement),
                     "server_now": timezone.now(),
                 }

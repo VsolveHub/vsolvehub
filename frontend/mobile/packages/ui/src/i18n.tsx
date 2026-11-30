@@ -10,6 +10,12 @@ export interface Translator {
   locale: Locale;
   t: (key: string, params?: Record<string, string | number>) => string;
   n: (value: number, options?: Intl.NumberFormatOptions) => string;
+  /**
+   * The current language's version of an English message, or null. Text that reaches the screen
+   * from a model or a variable (a status label, a step name) is translated by exact match against
+   * the English catalog, so it follows the language without being rewritten to a t() call.
+   */
+  translateText?: (text: string) => string | null;
 }
 
 const I18nContext = createContext<Translator | null>(null);
@@ -21,7 +27,7 @@ function interpolate(template: string, params?: Record<string, string | number>)
   );
 }
 
-export function createTranslator(locale: Locale, catalog: Catalog): Translator {
+export function createTranslator(locale: Locale, catalog: Catalog, source?: Catalog): Translator {
   let pluralRules: Intl.PluralRules | null = null;
   if (typeof Intl !== "undefined" && typeof Intl.PluralRules === "function") {
     try {
@@ -73,9 +79,28 @@ export function createTranslator(locale: Locale, catalog: Catalog): Translator {
     return interpolate(entry[category] ?? entry.other, params);
   };
 
+  let byEnglish: Map<string, string> | null = null;
+  const translateText = (text: string): string | null => {
+    if (!source || locale === DEFAULT_LOCALE) return null;
+    if (byEnglish === null) {
+      byEnglish = new Map();
+      for (const [key, message] of Object.entries(source)) {
+        if (typeof message === "string" && !byEnglish.has(message)) byEnglish.set(message, key);
+      }
+    }
+    const key = byEnglish.get(text.trim());
+    if (key === undefined) return null;
+    const message = catalog[key];
+    if (typeof message !== "string") return null;
+    // Keep the spaces around the words: they separate them from the text next to them.
+    const lead = /^\s*/.exec(text)?.[0] ?? "";
+    const trail = /\s*$/.exec(text)?.[0] ?? "";
+    return `${lead}${message}${trail}`;
+  };
   return {
     locale,
     t,
+    translateText,
     n: (value, options) => {
       if (options && typeof Intl !== "undefined" && typeof Intl.NumberFormat === "function") {
         try {
@@ -99,19 +124,32 @@ export function createTranslator(locale: Locale, catalog: Catalog): Translator {
 export function I18nProvider({
   locale = DEFAULT_LOCALE,
   catalog,
+  source,
   children,
 }: {
   locale?: Locale;
   catalog: Catalog;
+  /** The English catalog: lets Text translate English it receives from models and variables. */
+  source?: Catalog;
   children: ReactNode;
 }) {
-  const translator = useMemo(() => createTranslator(locale, catalog), [locale, catalog]);
+  const translator = useMemo(() => createTranslator(locale, catalog, source), [locale, catalog, source]);
   return <I18nContext.Provider value={translator}>{children}</I18nContext.Provider>;
+}
+
+let fallbackTranslator: Translator | null = null;
+
+/**
+ * What `useT` reads where no I18nProvider is mounted. The apps always mount one; this is for
+ * tests that render a screen on its own, so they read the English text instead of message keys.
+ */
+export function setFallbackCatalog(locale: Locale, catalog: Catalog): void {
+  fallbackTranslator = createTranslator(locale, catalog);
 }
 
 export function useTranslator(): Translator {
   const context = useContext(I18nContext);
-  return useMemo(() => context ?? createTranslator(DEFAULT_LOCALE, {}), [context]);
+  return useMemo(() => context ?? fallbackTranslator ?? createTranslator(DEFAULT_LOCALE, {}), [context]);
 }
 
 export function useT(): Translator["t"] {

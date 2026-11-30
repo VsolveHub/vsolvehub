@@ -16,7 +16,7 @@ const en: Catalog = {
 };
 
 const te: Catalog = {
-  "shell.switchToPartner.title": "మీ పార్ట్‌నర్ ఖాతాకు మారండి",
+  "shell.switchToPartner.title": "మీ పార్ట్‌నర్ అకౌంట్‌కి మారండి",
   "shell.focusedHeader.workOffer": "పని ఆఫర్",
   "shell.focusedHeader.arrivalCode": "రాక కోడ్",
   "shell.focusedHeader.enquiry": "విచారణ",
@@ -29,11 +29,11 @@ const te: Catalog = {
 };
 
 const hi: Catalog = {
-  "shell.switchToPartner.title": "अपने पार्टनर खाते पर जाएं",
+  "shell.switchToPartner.title": "अपने पार्टनर अकाउंट पर जाएं",
   "shell.focusedHeader.workOffer": "काम का ऑफर",
   "shell.focusedHeader.arrivalCode": "आगमन कोड",
   "shell.focusedHeader.enquiry": "पूछताछ",
-  "shell.focusedHeader.jobDetails": "काम का विवरण",
+  "shell.focusedHeader.jobDetails": "काम की जानकारी",
   "shell.focusedHeader.goBack": "वापस जाएं",
   "shell.nav.partnerNavigation": "पार्टनर नेविगेशन",
   "shell.nav.home": "होम",

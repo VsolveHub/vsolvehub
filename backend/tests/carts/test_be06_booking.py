@@ -112,7 +112,8 @@ def test_booking_windows_are_server_authored_and_quote_is_complete() -> None:
     assert quote["lines"] == [
         {
             "code": "task.switch-socket-repair",
-            "label": "Switch / Socket Repair x 1",
+            # One of a thing is its name: no "x 1" (see `apps.carts.line_labels`).
+            "label": "Switch / Socket Repair",
             "amount": {"amount_paise": 12_900, "currency": "INR"},
         },
     ]
@@ -163,7 +164,7 @@ def test_a_task_below_the_minimum_visit_charge_is_topped_up() -> None:
     assert quote["lines"] == [
         {
             "code": "task.switch-socket-repair",
-            "label": "Switch / Socket Repair x 1",
+            "label": "Switch / Socket Repair",
             "amount": {"amount_paise": 2_900, "currency": "INR"},
         },
         {

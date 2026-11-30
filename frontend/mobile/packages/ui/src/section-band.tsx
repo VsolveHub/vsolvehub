@@ -15,7 +15,7 @@ export interface SectionBandProps {
 export function SectionBand({ children, trailing, trailingTone = "total", className }: SectionBandProps) {
   return (
     <View className={cn("flex-row items-baseline justify-between gap-3 pb-2", className)}>
-      <Text className="text-[11px] font-extrabold uppercase text-text-muted">{children}</Text>
+      <Text className="text-xs font-extrabold uppercase text-text-muted">{children}</Text>
       {trailing !== undefined ? (
         <Text className={cn("text-[12.5px] font-extrabold tabular-nums", trailingTone === "total" ? "text-text-link" : "text-text-muted")}>
           {trailing}

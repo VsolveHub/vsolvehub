@@ -1,6 +1,6 @@
 # API Contract Changelog
 
-## 1.120.0 - Taxi: Rental, Outstation, Book for later
+## 1.124.0 - Taxi: Rental, Outstation, Book for later
 
 Additive. Taxi on the Rides engine (`docs/taxi/README.md` §4.4, ADR-0016). In progress on
 `taxi/v1`: the endpoint changes of §4.4 are added here as they land.
@@ -50,7 +50,7 @@ Customer:
   application is not yet approved; `409 vehicle_locked` after.
 - **Renamed** generated enum `VehicleTypesEnum` to `VehicleTypeEnum`.
 
-## 1.119.0 - Pick up & Drop V1
+## 1.123.0 - Pick up & Drop V1
 
 Additive. Parcels on the Rides engine (`docs/parcel/README.md` §4.2, ADR-0015).
 
@@ -118,7 +118,7 @@ Operations:
   is now per area, vehicle and kind.
 - **Changed** the Operations ride cancel: also works on `IN_TRIP` and `RETURNING` parcels.
 
-## 1.118.0 - Rides V1
+## 1.122.0 - Rides V1
 
 Additive. The first part of VSolve Rides (`docs/rapido/README.md`); later Rides endpoints are
 added to this entry.
@@ -307,6 +307,70 @@ added to this entry.
   vehicle type. A pass with `max_trips` ends after the trip that reaches it (a completed ride, or
   a delivered or returned parcel); a trip in progress always finishes.
 - Removed: none. Renamed: none.
+
+## 1.121.0 - Each "How it works" step has its own photo
+
+Additive for clients. A service page's "How it works" steps all showed the same default photos;
+each sub-service now has five photos of its own, one per step.
+
+- **Added** `image_url` (string) on `ServicePolicy` (the `policies` of `GET /services/{slug}/`):
+  the photo for a `PROCESS` step, in the public catalogue bucket at
+  `/catalog/process-steps/<category>/<sub-service>/step-<n>.webp`. Empty for every other kind,
+  and for a step with no photo yet; the website and the app then show their default photo, as
+  before.
+- Filled by `manage.py seed_process_step_images` (`--dry-run` to preview; safe to run again).
+- Migration: `catalog.0026_service_policy_image_url` (one blank-default column).
+
+## 1.120.0 - Why a booking was cancelled is kept
+
+Additive for clients. The apps asked "Why do you want to cancel?" before cancelling a booking that
+was not paid yet, but the answer was never sent, so it was lost.
+
+- **Added** optional `reason` (`BookingGroupCancelReasonEnum`: `WAIT_OR_SCHEDULE`,
+  `BOOKED_BY_MISTAKE`, `FOUND_ALTERNATIVE`, `PRICE`, `CHANGE_DETAILS`, `OTHER`) and optional
+  `feedback` (string, at most 500 characters) on `BookingGroupCancelRequest`
+  (`POST /booking-groups/{group_id}/cancel/`). An unknown `reason` is a `400`. A client that sends
+  only `expected_version` still cancels, with nothing recorded.
+- Stored on the booking group (`cancellation_reason`, `cancellation_feedback`); not published in
+  any response.
+- Migration: `carts.0010_bookinggroup_cancellation_reason` (two blank-default columns).
+
+## 1.119.0 - A visit slot's hold has an end time, and an ended hold cannot be paid
+
+Additive for clients. When a professional accepts a visit time on an A5 request, the slot is held
+while the Customer pays the visit plan, for `M2_VISIT_PLAN_HOLD_SECONDS` (30 minutes). The screen
+used to say the slot was "held until you do", because nothing published when the hold ends.
+
+- **Added** `hold_expires_at` (date-time, nullable) on `VisitPlanState`
+  (`GET /requirements/{requirement_id}/visit-plan/`): when the held slot is handed back if the plan
+  is still unpaid; null when no slot is held.
+- **Changed** `checkout_available` is false once that time has passed, even before the release sweep
+  (every two minutes) hands the slot back; `POST .../visit-plan/checkout/` refuses the same case with
+  `m2_visit_plan_not_chargeable`. A new checkout's payment attempt now expires when the hold does,
+  instead of thirty minutes after the press.
+- Migration: none.
+
+## 1.118.0 - The booking chat works without AI
+
+Additive for clients. The chat is always on now; one server switch, `AI_ASSISTANT_ENABLED`, picks
+who answers it: the AI agent (`true`), or the guided chat (`false`, the default), which answers
+from fixed steps and buttons over the same booking tools, calls no model and costs nothing per
+message. Both speak this same API, so a client needs no switch of its own.
+
+- **Added** `mode` (`AssistantModeEnum`: `ai`, `guided`) on `AssistantConversation`: who answers
+  this conversation right now. Clients use it for wording only ("AI" is said only for `ai`); it
+  can change between reads when the switch is flipped.
+- **Removed** the `503` responses of `POST /assistant/conversations/` and
+  `GET /assistant/conversation/`: switched off no longer means unavailable. `POST
+  /assistant/conversation/messages/` keeps `503 assistant_unavailable` for the AI-only 24-hour cap.
+- **Changed** all three assistant routes are signed-in only: a signed-out request answers
+  `403 not_authenticated` and no conversation is created. The website and the app ask for login
+  before opening the chat ("Ask AI"), so `signed_in` is now always `true`.
+- **Behaviour** switched on without `GEMINI_API_KEY` and `GEMINI_MODEL`, the guided chat answers and
+  `assistant.ai_not_configured` is logged, instead of every route answering `503`.
+- Migration: none. Setting `ASSISTANT_ENABLED` is renamed `AI_ASSISTANT_ENABLED`; a server that
+  still sets the old name gets the guided chat and a `manage.py check` warning (`assistant.W001`).
+  The website's `NEXT_PUBLIC_ASSISTANT_ENABLED` is no longer read and can be deleted.
 
 ## 1.117.0 - Firebase sign-in removed
 

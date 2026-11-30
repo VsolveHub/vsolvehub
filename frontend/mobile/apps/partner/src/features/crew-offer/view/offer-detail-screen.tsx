@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/crew-offer/view/offer-detail-screen.tsx
 import { describeError, hasWorkspaceAction, useServerCountdown } from "@vsolve/query/native";
-import { Button, ConfirmAction, ErrorState, Spinner, Text, formatMoney } from "@vsolve/mobile-ui";
+import { Button, ConfirmAction, ErrorState, Spinner, Text, formatMoney, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -28,6 +28,7 @@ import { CrewOfferDeclineDialog } from "./crew-offer-decline-dialog";
 import { CrewOfferOutcome } from "./crew-offer-outcome";
 
 export function OfferDetailScreen({ invitationId }: { invitationId: string }) {
+  const t = useT();
   const router = useRouter();
   const offers = usePartnerCrewOffers();
   const [answer, setAnswer] = useState<CrewOfferAnswer | null>(null);
@@ -44,7 +45,7 @@ export function OfferDetailScreen({ invitationId }: { invitationId: string }) {
     return (
       <ScrollView className="flex-1 bg-canvas" contentContainerClassName="gap-4 px-4 py-6">
         <CrewOfferOutcome answer={answer} />
-        <Button onPress={() => router.replace("/home")}>Done</Button>
+        <Button onPress={() => router.replace("/home")}>{t("common.done")}</Button>
       </ScrollView>
     );
   }
@@ -52,16 +53,16 @@ export function OfferDetailScreen({ invitationId }: { invitationId: string }) {
     return (
       <View className="flex-1 flex-row items-center justify-center gap-2 bg-canvas">
         <Spinner size="sm" />
-        <Text className="text-text-secondary">Loading this offer…</Text>
+        <Text className="text-text-secondary">{t("work.crewOfferDetail.loading")}</Text>
       </View>
     );
   }
   if (offers.isError) {
     return (
       <ErrorState
-        title="We could not load this offer"
-        message="Nothing has been answered. Check your connection and try again."
-        actionLabel="Try again"
+        title={t("work.crewOfferDetail.loadError.title")}
+        message={t("work.crewOfferDetail.loadError.message")}
+        actionLabel={t("common.tryAgain")}
         onAction={() => void offers.refetch()}
       />
     );
@@ -77,6 +78,7 @@ function OfferDecision({
   readonly offer: CrewOffer;
   readonly onAnswered: (answer: CrewOfferAnswer) => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [declining, setDeclining] = useState(false);
@@ -106,7 +108,7 @@ function OfferDecision({
       <View className="items-center gap-2 bg-action px-5 py-6">
         {countdown ? <Text className="text-lg font-bold text-text">{countdown.display}</Text> : null}
         <Text className="text-4xl font-extrabold text-text">{formatMoney(offer.lead_total_receipt_paise)}</Text>
-        <Text className="text-xs font-bold uppercase text-action-text">to you</Text>
+        <Text className="text-xs font-bold uppercase text-action-text">{t("work.crewOfferDetail.toYou")}</Text>
         <Text className="text-center text-sm font-semibold text-text">
           {crewMathsLine({
             leadDayReceiptPaise: offer.lead_day_receipt_paise,
@@ -117,9 +119,9 @@ function OfferDecision({
         </Text>
       </View>
       <View className="gap-3 px-4 pt-4">
-        <Fact label="Crew" value={crewSizeLine(offer.headcount, offer.days)} />
-        <Fact label="Where" value={area === "" ? "Not stated" : area} />
-        <Fact label="From" value={start ?? "Not stated"} />
+        <Fact label={t("work.crewOfferDetail.fact.crew")} value={crewSizeLine(offer.headcount, offer.days)} />
+        <Fact label={t("work.crewOfferDetail.fact.where")} value={area === "" ? "Not stated" : area} />
+        <Fact label={t("rentals.sheet.from")} value={start ?? "Not stated"} />
         {inclusions || overtime ? (
           <View className="rounded-card border border-line bg-surface px-3.5 py-3">
             {inclusions ? <Text className="text-sm font-semibold text-text">{inclusions}</Text> : null}
@@ -135,14 +137,14 @@ function OfferDecision({
           }
         />
         {accept.error ? <Text className="text-sm text-danger-text">{describeError(accept.error, "mutation").message}</Text> : null}
-        <Button disabled={busy} loading={accept.isPending} loadingLabel="Taking it" onPress={() => setConfirming(true)}>
-          Take it
+        <Button disabled={busy} loading={accept.isPending} loadingLabel={t("notifications.invitationPopup.accepting.fixedVisit")} onPress={() => setConfirming(true)}>
+          {t("work.crewOfferLiveSheet.takeIt")}
         </Button>
         <Button variant="ghost" disabled={busy} onPress={() => setDeclining(true)}>
-          Pass
+          {t("work.crewOfferDecline.pass")}
         </Button>
         <Pressable accessibilityRole="link" onPress={() => router.push(HOW_DAY_HIRE_WORKS_HREF as never)}>
-          <Text className="text-sm font-semibold text-action-secondary">How day-hire works</Text>
+          <Text className="text-sm font-semibold text-action-secondary">{t("offers.howDayHire.title")}</Text>
         </Pressable>
       </View>
       <ConfirmAction
@@ -150,8 +152,8 @@ function OfferDecision({
         onOpenChange={setConfirming}
         title={acceptQuestion(offer)}
         consequence={ACCEPT_CONSEQUENCE}
-        confirmLabel="Yes, send them"
-        cancelLabel="Back"
+        confirmLabel={t("work.crewOfferLiveSheet.confirmSend")}
+        cancelLabel={t("common.back")}
         pending={accept.isPending}
         onConfirm={() =>
           accept.mutate(undefined, {

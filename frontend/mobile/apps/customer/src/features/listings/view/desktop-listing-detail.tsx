@@ -10,7 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useAuthStore } from "@vsolve/mobile-core";
-import { Text } from "@vsolve/mobile-ui";
+import { Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import {
   AlertCircle,
   ArrowLeft,
@@ -31,12 +31,7 @@ import { EmployerMark, VerifiedBadge, employerDetailLine, employerName, listingE
 
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
-import {
-  fetchListing,
-  fetchMyApplications,
-  reportListing,
-  type ListingDetail,
-} from "../queries";
+import { fetchMyApplications, reportListing, type ListingDetail } from "../queries";
 import {
   fetchMyJobProfile,
   fetchMyMatch,
@@ -225,7 +220,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
 
   return (
     <ScrollView
-      className="flex-1 bg-[#FAF9F7]"
+      className="flex-1 bg-warm-50"
       contentContainerClassName="min-h-screen justify-between"
       showsVerticalScrollIndicator
     >
@@ -254,7 +249,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
                   className="flex-row items-center gap-1.5 -ml-1 px-1 py-1 cursor-pointer group"
                 >
                   <ArrowLeft size={16} color="#6B6560" />
-                  <Text className="text-sm font-medium text-[#6B6560] group-hover:text-navy-950">
+                  <Text className="text-sm font-medium text-[#6B6560] group-hover:text-navy-900">
                     Back to open listings
                   </Text>
                 </Pressable>
@@ -266,7 +261,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
                   className="flex-row items-center gap-1.5 px-1 py-1 cursor-pointer group"
                 >
                   <FileCheck2 size={16} color="#00246B" />
-                  <Text className="text-sm font-bold text-[#00246B] group-hover:underline">
+                  <Text className="text-sm font-bold text-navy-700 group-hover:underline">
                     My Applications
                   </Text>
                 </Pressable>
@@ -274,7 +269,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
 
               {/* Meta Badges */}
               <View className="flex-row flex-wrap items-center gap-2">
-                <View className="flex-row items-center gap-2 rounded-full bg-[#FAF8F5] border border-[#E5E1DC] py-1 pl-1 pr-3">
+                <View className="flex-row items-center gap-2 rounded-full bg-warm-50 border border-[#E5E1DC] py-1 pl-1 pr-3">
                   <View className="size-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
                     <EmployerMark employer={employer} />
                   </View>
@@ -287,7 +282,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
                   <View className="flex-row items-center gap-1.5 rounded-full bg-[#FFF7ED] border border-[#FFEDD5] px-2.5 py-1">
                     <View className="size-1.5 rounded-full bg-[#EA580C]" />
                     <Flame size={12} color="#EA580C" />
-                    <Text className="text-xs font-bold text-[#C2410C]">Featured</Text>
+                    <Text className="text-xs font-bold text-action-strong">Featured</Text>
                   </View>
                 ) : null}
 
@@ -301,7 +296,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
 
               {/* Job Title */}
               <View className="gap-1">
-                <Text className="text-3xl font-extrabold tracking-tight text-navy-950">
+                <Text className="text-3xl font-extrabold tracking-tight text-navy-900">
                   {listing.title}
                 </Text>
                 <View className="flex-row items-center gap-2 pt-0.5">
@@ -345,7 +340,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
                   />
                   <Text
                     className={`text-xs font-semibold ${
-                      isSaved ? "text-[#EA580C] font-bold" : "text-navy-950"
+                      isSaved ? "text-[#EA580C] font-bold" : "text-navy-900"
                     }`}
                   >
                     {isSaved ? "Saved" : "Save job"}
@@ -355,9 +350,9 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
 
               {/* Match Score Card: the server's verdict, shown once it has one */}
               {match ? (
-                <View className="rounded-2xl border border-[#E5E1DC] bg-[#FAF8F5] p-5 gap-3">
+                <View className="rounded-2xl border border-[#E5E1DC] bg-warm-50 p-5 gap-3">
                   <View className="flex-row items-center justify-between">
-                    <Text className="text-2xl font-black text-navy-950">
+                    <Text className="text-2xl font-black text-navy-900">
                       {match.score}% match
                     </Text>
                     <View className="rounded-full bg-[#EFECE6] px-3 py-1 border border-[#E2DDD5]">
@@ -394,9 +389,9 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
               <View className="flex-row flex-wrap -mx-1.5 gap-y-3">
                 {vacancies ? (
                   <View className="w-1/2 px-1.5">
-                    <View className="flex-row items-center gap-2.5 rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] p-3.5">
+                    <View className="flex-row items-center gap-2.5 rounded-xl border border-[#E5E1DC] bg-warm-50 p-3.5">
                       <Users size={16} color="#EA580C" />
-                      <Text className="text-xs font-bold text-navy-950">
+                      <Text className="text-xs font-bold text-navy-900">
                         {vacancies} {vacancies === 1 ? "person" : "people"} needed
                       </Text>
                     </View>
@@ -405,27 +400,27 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
 
                 {jobType ? (
                   <View className="w-1/2 px-1.5">
-                    <View className="flex-row items-center gap-2.5 rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] p-3.5">
+                    <View className="flex-row items-center gap-2.5 rounded-xl border border-[#E5E1DC] bg-warm-50 p-3.5">
                       <Briefcase size={16} color="#EA580C" />
-                      <Text className="text-xs font-bold text-navy-950">{jobType}</Text>
+                      <Text className="text-xs font-bold text-navy-900">{jobType}</Text>
                     </View>
                   </View>
                 ) : null}
 
                 {shift ? (
                   <View className="w-1/2 px-1.5">
-                    <View className="flex-row items-center gap-2.5 rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] p-3.5">
+                    <View className="flex-row items-center gap-2.5 rounded-xl border border-[#E5E1DC] bg-warm-50 p-3.5">
                       <Clock size={16} color="#EA580C" />
-                      <Text className="text-xs font-bold text-navy-950">{shift}</Text>
+                      <Text className="text-xs font-bold text-navy-900">{shift}</Text>
                     </View>
                   </View>
                 ) : null}
 
                 {placeLine ? (
                   <View className="w-1/2 px-1.5">
-                    <View className="flex-row items-center gap-2.5 rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] p-3.5">
+                    <View className="flex-row items-center gap-2.5 rounded-xl border border-[#E5E1DC] bg-warm-50 p-3.5">
                       <MapPin size={16} color="#EA580C" />
-                      <Text className="text-xs font-bold text-navy-950">{placeLine}</Text>
+                      <Text className="text-xs font-bold text-navy-900">{placeLine}</Text>
                     </View>
                   </View>
                 ) : null}
@@ -441,7 +436,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
                     {requiredSkills.map((skill) => (
                       <View
                         key={skill}
-                        className="flex-row items-center gap-1.5 rounded-full bg-[#EEF2FB] px-3.5 py-1.5 border border-[#BFDBFE]"
+                        className="flex-row items-center gap-1.5 rounded-full bg-navy-50 px-3.5 py-1.5 border border-[#BFDBFE]"
                       >
                         <Text className="text-xs font-bold text-[#1E3A8A]">✓ {skill}</Text>
                       </View>
@@ -488,7 +483,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
                     onPress={() => setDescriptionExpanded((v) => !v)}
                     className="cursor-pointer self-start"
                   >
-                    <Text className="text-xs font-bold text-navy-950 hover:underline">
+                    <Text className="text-xs font-bold text-navy-900 hover:underline">
                       {descriptionExpanded ? "Show less" : "Read more"}
                     </Text>
                   </Pressable>
@@ -499,14 +494,14 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
               <View className="rounded-2xl border border-blue-200 bg-[#F0F4FD] p-4.5 gap-1.5">
                 <View className="flex-row items-center gap-2">
                   <ShieldCheck size={16} color="#00112E" />
-                  <Text className="text-sm font-bold text-navy-950">
+                  <Text className="text-sm font-bold text-navy-900">
                     Privacy-Protected Contact Exchange
                   </Text>
                 </View>
                 {listing.contact_masked?.phone || listing.contact_masked?.email ? (
                   <Text className="text-xs text-slate-700 leading-relaxed">
                     Hiring contact info:{" "}
-                    <Text className="font-mono font-medium text-navy-950">
+                    <Text className="font-mono font-medium text-navy-900">
                       {[listing.contact_masked?.phone, listing.contact_masked?.email].filter(Boolean).join(" | ")}
                     </Text>
                   </Text>
@@ -550,7 +545,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
             <View className="rounded-2xl border border-[#E5E1DC] bg-white p-6 shadow-sm flex-col gap-4">
               {/* Header */}
               <View>
-                <Text className="text-lg font-bold text-navy-950">
+                <Text className="text-lg font-bold text-navy-900">
                   Apply with your V Solve Hub profile
                 </Text>
                 <Text className="text-xs text-slate-500 mt-0.5">No forms to fill again.</Text>
@@ -577,8 +572,8 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
               ) : (
                 <>
                   {/* Candidate Profile Box */}
-                  <View className="rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] p-3.5 gap-0.5">
-                    <Text className="text-sm font-bold text-navy-950">
+                  <View className="rounded-xl border border-[#E5E1DC] bg-warm-50 p-3.5 gap-0.5">
+                    <Text className="text-sm font-bold text-navy-900">
                       {profile.full_name || profile.name || "Your job profile"}
                     </Text>
                     <Text className="text-xs text-slate-600">
@@ -602,7 +597,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
                       onPress={() => router.push("/listings/profile")}
                       className="mt-1.5 self-start cursor-pointer"
                     >
-                      <Text className="text-xs font-bold text-[#00246B] hover:underline">
+                      <Text className="text-xs font-bold text-navy-700 hover:underline">
                         Edit profile
                       </Text>
                     </Pressable>
@@ -611,7 +606,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
                   {/* Which of these skills do you have? */}
                   {offeredSkills.length > 0 ? (
                     <View className="gap-2">
-                      <Text className="text-xs font-bold text-navy-950">
+                      <Text className="text-xs font-bold text-navy-900">
                         Which of these skills do you have?
                       </Text>
                       <Text className="text-[11px] text-slate-500 -mt-1 leading-relaxed">
@@ -628,7 +623,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
                               onPress={() => toggleSkill(skill)}
                               className={`flex-row items-center gap-2 rounded-full border px-3.5 py-1.5 cursor-pointer transition ${
                                 isChecked
-                                  ? "border-navy-900 bg-[#0B1B3D]"
+                                  ? "border-navy-900 bg-navy-900"
                                   : "border-slate-300 bg-white hover:border-slate-400"
                               }`}
                             >
@@ -657,7 +652,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
 
                   {/* Message (optional) */}
                   <View className="gap-2">
-                    <Text className="text-xs font-bold text-navy-950">Message (optional)</Text>
+                    <Text className="text-xs font-bold text-navy-900">Message (optional)</Text>
                     <View className="flex-col gap-1.5">
                       {PRESET_NOTES.map((preset) => (
                         <Pressable
@@ -666,7 +661,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
                           className={`rounded-full border px-3 py-1.5 cursor-pointer transition ${
                             note === preset
                               ? "border-[#EA580C] bg-[#FFF8F3]"
-                              : "border-slate-200 bg-[#FAF8F5] hover:border-slate-400"
+                              : "border-slate-200 bg-warm-50 hover:border-slate-400"
                           }`}
                         >
                           <Text
@@ -684,6 +679,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
 
                     {/* Or write your own textarea */}
                     <TextInput
+                      maxFontSizeMultiplier={MAX_FONT_SCALE}
                       multiline
                       numberOfLines={3}
                       maxLength={2000}
@@ -691,7 +687,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
                       onChangeText={setNote}
                       placeholder="Or write your own"
                       placeholderTextColor="#94A3B8"
-                      className="min-h-20 rounded-xl border border-[#E5E1DC] bg-[#FAF8F5] p-3 text-xs text-navy-900"
+                      className="min-h-20 rounded-xl border border-[#E5E1DC] bg-warm-50 p-3 text-xs text-navy-900"
                     />
                   </View>
 
@@ -711,7 +707,7 @@ export function DesktopListingDetail({ listing }: { listing: ListingDetail }) {
                     accessibilityLabel="Apply now"
                     disabled={applyMutation.isPending}
                     onPress={handleApply}
-                    className="w-full items-center justify-center rounded-xl bg-[#EA580C] hover:bg-[#D94E08] py-3.5 active:bg-[#C2410C] cursor-pointer shadow-sm transition"
+                    className="w-full items-center justify-center rounded-xl bg-[#EA580C] hover:bg-[#D94E08] py-3.5 active:bg-action-strong cursor-pointer shadow-sm transition"
                   >
                     {applyMutation.isPending ? (
                       <ActivityIndicator size="small" color="#ffffff" />

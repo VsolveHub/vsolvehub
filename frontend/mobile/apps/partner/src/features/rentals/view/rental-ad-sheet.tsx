@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/rentals/view/rentals-workspace.tsx
-import { Button, COLOR_TOKENS, Dialog, QuantityStepper, Text } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, Dialog, QuantityStepper, Text, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { Camera, MapPin, Trash2, X } from "lucide-react-native";
@@ -38,6 +38,7 @@ export function RentalAdSheet({
   onOpenChange: (open: boolean) => void;
   editingAsset?: PartnerRentalAsset | null;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
 
   const [title, setTitle] = useState("");
@@ -85,8 +86,8 @@ export function RentalAdSheet({
       );
     } catch {
       Alert.alert(
-        "Location Unavailable",
-        "Could not detect your current location. Please search for your area or landmark.",
+        t("screens.locationUnavailable"),
+        t("screens.couldNotDetectYourCurrentLocation"),
       );
     }
   }
@@ -250,8 +251,8 @@ export function RentalAdSheet({
   const handleDismiss = () => {
     if (isDirty()) {
       Alert.alert(
-        "Discard unsaved changes?",
-        "You have unsaved changes. Are you sure you want to close without saving?",
+        t("screens.discardUnsavedChanges"),
+        t("screens.youHaveUnsavedChangesAreYou"),
         [
           { text: "Keep Editing", style: "cancel" },
           {
@@ -273,7 +274,7 @@ export function RentalAdSheet({
     }
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert("Permission Required", "Please allow gallery access to upload equipment photos.");
+      Alert.alert(t("screens.permissionRequired"), t("screens.pleaseAllowGalleryAccessToUpload"));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -365,7 +366,7 @@ export function RentalAdSheet({
       await queryClient.invalidateQueries({ queryKey: ["partner-rental-assets"] });
       onOpenChange(false);
       Alert.alert(
-        "Success",
+        t("screens.success"),
         editingAsset
           ? "Rental ad updated successfully."
           : "Rental ad created as Draft. Submit it for review to publish.",
@@ -385,17 +386,17 @@ export function RentalAdSheet({
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["partner-rental-assets"] });
       onOpenChange(false);
-      Alert.alert("Deleted", "Rental equipment listing was removed.");
+      Alert.alert(t("screens.deleted"), t("screens.rentalEquipmentListingWasRemoved"));
     },
     onError: (err: Error) => {
-      Alert.alert("Error", err?.message || "Failed to delete equipment ad.");
+      Alert.alert(t("screens.error"), err?.message || "Failed to delete equipment ad.");
     },
   });
 
   const handleDeleteListing = () => {
     Alert.alert(
-      "Delete Equipment Listing?",
-      "Are you sure you want to delete this equipment listing? This action cannot be undone.",
+      t("screens.deleteEquipmentListing2"),
+      t("screens.areYouSureYouWantTo"),
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -453,7 +454,7 @@ export function RentalAdSheet({
         }
       }}
       title={editingAsset ? "Edit Rental Ad" : "Post Rental Equipment"}
-      description="Offer tools & machinery to verified customers"
+      description={t("screens.offerToolsMachineryToVerifiedCustomers")}
     >
       <ScrollView className="max-h-[80vh] gap-4 py-2" showsVerticalScrollIndicator={false}>
         {formError ? (
@@ -466,30 +467,30 @@ export function RentalAdSheet({
         {!editingAsset ? (
           <View className="gap-3 rounded-2xl border border-line bg-canvas p-3.5">
             <Text className="text-xs font-bold uppercase tracking-wider text-text-secondary">
-              Category & Equipment Type
+              {t("screens.categoryEquipmentType")}
             </Text>
 
             {taxonomyQuery.isPending ? (
               <View className="py-4 items-center">
                 <ActivityIndicator size="small" color={COLOR_TOKENS.brand} />
-                <Text className="mt-2 text-[11px] text-text-muted">Loading categories...</Text>
+                <Text className="mt-2 text-xs text-text-muted">{t("screens.loadingCategories")}</Text>
               </View>
             ) : taxonomyQuery.isError ? (
               <View className="py-3 items-center gap-2 rounded-xl bg-danger/5 p-3">
-                <Text className="text-xs font-semibold text-danger">Failed to load equipment categories.</Text>
+                <Text className="text-xs font-semibold text-danger">{t("screens.failedToLoadEquipmentCategories")}</Text>
                 <Button
                   variant="outline"
                   size="sm"
                   onPress={() => void taxonomyQuery.refetch()}
                 >
-                  <Text className="text-xs font-medium text-navy-900">Retry</Text>
+                  <Text className="text-xs font-medium text-navy-900">{t("common.retry")}</Text>
                 </Button>
               </View>
             ) : (
               <>
                 {/* Level 1: Subcategories */}
                 <View className="gap-1">
-                  <Text className="text-xs font-semibold text-navy-900">Category</Text>
+                  <Text className="text-xs font-semibold text-navy-900">{t("proposal.commercialComposer.field.category")}</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} className="gap-1.5 py-1">
                     {subcategories.map((sub) => (
                       <Pressable
@@ -520,7 +521,7 @@ export function RentalAdSheet({
                 {/* Level 2: Services */}
                 {services.length > 0 ? (
                   <View className="gap-1">
-                    <Text className="text-xs font-semibold text-navy-900">Tool Type</Text>
+                    <Text className="text-xs font-semibold text-navy-900">{t("screens.toolType")}</Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} className="gap-1.5 py-1">
                       {services.map((svc) => (
                         <Pressable
@@ -551,7 +552,7 @@ export function RentalAdSheet({
                 {/* Level 3: Variants */}
                 {variants.length > 0 ? (
                   <View className="gap-1">
-                    <Text className="text-xs font-semibold text-navy-900">Equipment Variant</Text>
+                    <Text className="text-xs font-semibold text-navy-900">{t("screens.equipmentVariant")}</Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} className="gap-1.5 py-1">
                       {variants.map((v) => (
                         <Pressable
@@ -582,9 +583,10 @@ export function RentalAdSheet({
 
         {/* Title */}
         <View className="gap-1">
-          <Text className="text-xs font-bold text-navy-900">Ad Title *</Text>
+          <Text className="text-xs font-bold text-navy-900">{t("screens.adTitle")}</Text>
           <TextInput
-            placeholder="e.g. Bosch GBH 2-26 DRE Rotary Hammer Drill"
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            placeholder={t("screens.eGBoschGbh226")}
             placeholderTextColor={COLOR_TOKENS.placeholderText}
             value={title}
             onChangeText={setTitle}
@@ -595,8 +597,9 @@ export function RentalAdSheet({
         {/* Rates & Deposits */}
         <View className="flex-row gap-3">
           <View className="flex-1 gap-1">
-            <Text className="text-xs font-bold text-navy-900">Daily Rate (₹) *</Text>
+            <Text className="text-xs font-bold text-navy-900">{t("screens.dailyRate")}</Text>
             <TextInput
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
               placeholder="e.g. 350"
               placeholderTextColor={COLOR_TOKENS.placeholderText}
               keyboardType="numeric"
@@ -607,8 +610,9 @@ export function RentalAdSheet({
           </View>
 
           <View className="flex-1 gap-1">
-            <Text className="text-xs font-bold text-navy-900">Deposit (₹) *</Text>
+            <Text className="text-xs font-bold text-navy-900">{t("screens.deposit2")}</Text>
             <TextInput
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
               placeholder="e.g. 1500"
               placeholderTextColor={COLOR_TOKENS.placeholderText}
               keyboardType="numeric"
@@ -625,15 +629,15 @@ export function RentalAdSheet({
         {/* Quantity Available */}
         <View className="flex-row items-center justify-between rounded-xl border border-line bg-surface p-3">
           <View className="flex-1 mr-2 min-w-0">
-            <Text className="text-xs font-bold text-navy-900">Quantity Available</Text>
-            <Text className="text-[10px] text-text-muted">Total units in stock ready for rent</Text>
+            <Text className="text-xs font-bold text-navy-900">{t("screens.quantityAvailable")}</Text>
+            <Text className="text-xs text-text-muted">{t("screens.totalUnitsInStockReadyFor")}</Text>
           </View>
           <QuantityStepper
             hideLabel
             size="sm"
-            label="Quantity"
-            decrementLabel="Decrease quantity"
-            incrementLabel="Increase quantity"
+            label={t("proposal.screens.items.quantity")}
+            decrementLabel={t("screens.decreaseQuantity")}
+            incrementLabel={t("screens.increaseQuantity")}
             value={quantity}
             min={1}
             max={50}
@@ -646,23 +650,23 @@ export function RentalAdSheet({
           <View className="gap-1">
             <View className="flex-row items-center justify-between">
               <Text className="text-xs font-bold uppercase tracking-wider text-text-secondary">
-                Pickup Address & Location Pin
+                {t("screens.pickupAddressLocationPin")}
               </Text>
               {pin ? (
                 <View className="flex-row items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5">
-                  <Text className="text-[10px] font-bold text-emerald-800">✓ Pinned</Text>
+                  <Text className="text-xs font-bold text-emerald-800">{t("screens.pinned")}</Text>
                 </View>
               ) : null}
             </View>
-            <Text className="text-[11px] text-text-muted">
-              Where the customer will pick up and return the equipment.
+            <Text className="text-xs text-text-muted">
+              {t("screens.whereTheCustomerWillPickUp")}
             </Text>
           </View>
 
           {/* Place Search */}
           <PlaceSearch
             onPick={(place) => placePin(place.latitude, place.longitude)}
-            placeholder="Search pickup area, street or landmark"
+            placeholder={t("screens.searchPickupAreaStreetOrLandmark")}
           />
 
           {/* Use My Location Button */}
@@ -681,7 +685,7 @@ export function RentalAdSheet({
           {reverseGeocode.isPending ? (
             <View className="flex-row items-center gap-2 rounded-xl bg-surface-muted p-2.5">
               <ActivityIndicator size="small" color={COLOR_TOKENS.brand} />
-              <Text className="text-xs text-text-secondary">Finding address for pin…</Text>
+              <Text className="text-xs text-text-secondary">{t("screens.findingAddressForPin")}</Text>
             </View>
           ) : null}
 
@@ -691,9 +695,8 @@ export function RentalAdSheet({
               <MapPin size={15} color="#059669" />
               <View className="min-w-0 flex-1">
                 <Text className="text-xs font-semibold text-emerald-900">{formattedAddress}</Text>
-                <Text className="mt-0.5 text-[10px] text-emerald-700">
-                  Pin placed: {Number(pin.latitude).toFixed(4)}, {Number(pin.longitude).toFixed(4)}
-                </Text>
+                <Text className="mt-0.5 text-xs text-emerald-700">
+                  {t("screens.pinPlaced", { value: Number(pin.latitude).toFixed(4), value2: Number(pin.longitude).toFixed(4) })}</Text>
               </View>
             </View>
           ) : null}
@@ -701,9 +704,10 @@ export function RentalAdSheet({
           {/* Detailed Address Fields */}
           <View className="gap-2">
             <View className="gap-1">
-              <Text className="text-xs font-semibold text-navy-900">Shop / Building / Street Line *</Text>
+              <Text className="text-xs font-semibold text-navy-900">{t("screens.shopBuildingStreetLine")}</Text>
               <TextInput
-                placeholder="e.g. Shop 12, Ameerpet Commercial Complex"
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                placeholder={t("screens.eGShop12AmeerpetCommercial")}
                 placeholderTextColor={COLOR_TOKENS.placeholderText}
                 value={addressLine}
                 onChangeText={setAddressLine}
@@ -713,9 +717,10 @@ export function RentalAdSheet({
 
             <View className="flex-row gap-2">
               <View className="flex-1 gap-1">
-                <Text className="text-xs font-semibold text-navy-900">Locality / Area</Text>
+                <Text className="text-xs font-semibold text-navy-900">{t("screens.localityArea")}</Text>
                 <TextInput
-                  placeholder="e.g. Ameerpet"
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  placeholder={t("screens.eGAmeerpet")}
                   placeholderTextColor={COLOR_TOKENS.placeholderText}
                   value={area}
                   onChangeText={setArea}
@@ -723,9 +728,10 @@ export function RentalAdSheet({
                 />
               </View>
               <View className="flex-1 gap-1">
-                <Text className="text-xs font-semibold text-navy-900">City</Text>
+                <Text className="text-xs font-semibold text-navy-900">{t("apply.employer.field.city.label")}</Text>
                 <TextInput
-                  placeholder="e.g. Hyderabad"
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  placeholder={t("rentals.ads.cityPlaceholder")}
                   placeholderTextColor={COLOR_TOKENS.placeholderText}
                   value={city}
                   onChangeText={setCity}
@@ -735,9 +741,10 @@ export function RentalAdSheet({
             </View>
 
             <View className="gap-1">
-              <Text className="text-xs font-semibold text-navy-900">Pincode</Text>
+              <Text className="text-xs font-semibold text-navy-900">{t("rentals.ads.pincode")}</Text>
               <TextInput
-                placeholder="6-digit pincode"
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                placeholder={t("screens.6DigitPincode")}
                 placeholderTextColor={COLOR_TOKENS.placeholderText}
                 value={pincode}
                 onChangeText={(val) => setPincode(val.replace(/\D/g, '').slice(0, 6))}
@@ -753,7 +760,7 @@ export function RentalAdSheet({
         {schemaKeys.length > 0 ? (
           <View className="gap-2.5 rounded-2xl border border-line bg-canvas p-3.5">
             <Text className="text-xs font-bold uppercase tracking-wider text-text-secondary">
-              Technical Specifications ({selectedVariant?.name || "Equipment"})
+              {t("screens.technicalSpecifications")}{selectedVariant?.name || "Equipment"})
             </Text>
 
             {schemaKeys.map((key) => {
@@ -827,7 +834,7 @@ export function RentalAdSheet({
                               otherSelected ? "text-white" : "text-text-secondary"
                             }`}
                           >
-                            Other…
+                            {t("rentals.field.other")}
                           </Text>
                         </Pressable>
                       ) : null}
@@ -835,6 +842,7 @@ export function RentalAdSheet({
 
                     {otherSelected ? (
                       <TextInput
+                        maxFontSizeMultiplier={MAX_FONT_SCALE}
                         placeholder={`Type ${label.toLowerCase()}`}
                         placeholderTextColor={COLOR_TOKENS.placeholderText}
                         value={val}
@@ -854,6 +862,7 @@ export function RentalAdSheet({
                     {label} {isRequired ? "*" : ""}
                   </Text>
                   <TextInput
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
                     value={val}
                     onChangeText={(txt) => setStructuredFields((prev) => ({ ...prev, [key]: txt }))}
                     placeholder={`Enter ${label.toLowerCase()}`}
@@ -871,15 +880,14 @@ export function RentalAdSheet({
         <View className="gap-2">
           <View className="flex-row items-center justify-between">
             <Text className="text-xs font-bold text-navy-900">
-              Photos ({photos.length}/{MAX_PHOTOS})
-            </Text>
+              {t("screens.photos", { length: photos.length, MAXPHOTOS: MAX_PHOTOS })}</Text>
             {photos.length < MAX_PHOTOS ? (
               <Pressable
                 onPress={pickPhotos}
                 className="flex-row items-center gap-1 rounded-lg bg-surface-muted px-2.5 py-1"
               >
                 <Camera size={13} color={COLOR_TOKENS.text} />
-                <Text className="text-xs font-semibold text-navy-900">Add Photos</Text>
+                <Text className="text-xs font-semibold text-navy-900">{t("screens.addPhotos")}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -893,7 +901,7 @@ export function RentalAdSheet({
                 <Image source={{ uri: item.localUri }} className="h-full w-full" resizeMode="cover" />
                 {idx === 0 ? (
                   <View className="absolute bottom-0 left-0 right-0 bg-navy-900/80 py-0.5">
-                    <Text className="text-center text-[8px] font-bold text-white">Cover</Text>
+                    <Text className="text-center text-xs font-bold text-white">{t("me.capability.insuranceForm.coverLabel")}</Text>
                   </View>
                 ) : null}
                 {item.uploading ? (
@@ -914,11 +922,12 @@ export function RentalAdSheet({
 
         {/* Description */}
         <View className="gap-1">
-          <Text className="text-xs font-bold text-navy-900">Description</Text>
+          <Text className="text-xs font-bold text-navy-900">{t("rentals.ads.description")}</Text>
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={description}
             onChangeText={setDescription}
-            placeholder="Condition, accessories included, pickup instructions..."
+            placeholder={t("screens.conditionAccessoriesIncludedPickupInstructions")}
             placeholderTextColor={COLOR_TOKENS.placeholderText}
             multiline
             numberOfLines={3}

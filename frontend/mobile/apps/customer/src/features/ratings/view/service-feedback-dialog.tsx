@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/ratings/view/service-feedback-dialog.tsx
 import { describeError } from "@vsolve/query/native";
-import { Button, Dialog, Text, Textarea, cn } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, Dialog, Text, Textarea, cn } from "@vsolve/mobile-ui";
 import { Shield, Star } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -298,7 +298,7 @@ export function ServiceFeedbackDialog({
                   className={cn(
                     "min-h-11 rounded-full border px-3.5 py-2 justify-center",
                     selected
-                      ? "border-action bg-orange-50 text-text"
+                      ? "border-action bg-action-surface text-text"
                       : "border-line-strong bg-surface text-text-secondary active:bg-surface-hover",
                     submitFeedback.isPending && "opacity-60",
                   )}
@@ -328,7 +328,7 @@ export function ServiceFeedbackDialog({
         />
 
         <View className="flex-row items-center gap-1.5">
-          <Shield size={14} color="#64748B" />
+          <Shield size={14} color={COLOR_TOKENS.textMuted} />
           <Text className="text-xs leading-5 text-text-muted">
             This goes to Vsolve, not to the partner.
           </Text>
@@ -398,7 +398,7 @@ function StarPicker({
           >
             <Star
               size={26}
-              color={value <= score ? "#F59E0B" : "#CBD5E1"}
+              color={value <= score ? "#F59E0B" : COLOR_TOKENS.textMuted}
               fill={value <= score ? "#FBBF24" : "transparent"}
             />
           </Pressable>
@@ -455,7 +455,7 @@ export function StarRow({ score }: { readonly score: number }) {
         <Star
           key={value}
           size={16}
-          color={value <= score ? "#F59E0B" : "#CBD5E1"}
+          color={value <= score ? "#F59E0B" : COLOR_TOKENS.textMuted}
           fill={value <= score ? "#FBBF24" : "transparent"}
         />
       ))}

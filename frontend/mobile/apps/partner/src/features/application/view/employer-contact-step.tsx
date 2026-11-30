@@ -2,7 +2,7 @@
 import type { Schemas } from "@vsolve/api-client";
 import { Field, Input, Select, Text, useT } from "@vsolve/mobile-ui";
 import { Building2, FileText, ShieldCheck } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { View } from "react-native";
 
 import { useApplyDock } from "../model/dock-context";
@@ -42,11 +42,15 @@ function ContactForm({ application }: { application: Application }) {
   const saved = contactDraft(application.employer, application.display_name);
   const [draft, setDraft] = useState<ContactDraft>(saved);
 
-  useEffect(() => {
-    if (application.can_edit && signUpName) {
-      setDraft((current) => (current.displayName.trim() ? current : { ...current, displayName: signUpName }));
+  // Offer the sign-up name once (and again only if it changes), never on every empty field.
+  const prefillKey = application.can_edit && signUpName ? signUpName : "";
+  const [prevPrefillKey, setPrevPrefillKey] = useState("");
+  if (prefillKey !== prevPrefillKey) {
+    setPrevPrefillKey(prefillKey);
+    if (prefillKey) {
+      setDraft((current) => (current.displayName.trim() ? current : { ...current, displayName: prefillKey }));
     }
-  }, [application.can_edit, signUpName]);
+  }
 
   const problems = contactProblems(draft);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
@@ -82,12 +86,12 @@ function ContactForm({ application }: { application: Application }) {
         <View className="flex-row items-center gap-2.5 rounded-control bg-surface-sunken px-4 py-3">
           <Building2 size={16} color="#0055ff" />
           <Text className="text-sm text-text-secondary">
-            Hiring representative for <Text className="font-bold text-text">{companyName}</Text>
+            {t("screens.hiringRepresentativeFor")}{" "}<Text className="font-bold text-text">{companyName}</Text>
           </Text>
         </View>
       ) : null}
 
-      <FormSection title="Your details">
+      <FormSection title={t("apply.steps.employerAbout")}>
         <Field
           required
           label={t("apply.employer.field.name.label")}
@@ -96,7 +100,7 @@ function ContactForm({ application }: { application: Application }) {
           <Input
             autoComplete="name"
             maxLength={120}
-            placeholder="e.g. Rahul Verma"
+            placeholder={t("screens.eGRahulVerma")}
             value={draft.displayName}
             onFocus={scrollFieldIntoView}
             onChangeText={(value) => change({ displayName: value })}
@@ -119,14 +123,14 @@ function ContactForm({ application }: { application: Application }) {
           <View accessibilityRole="summary" className="flex-row items-start gap-3 rounded-control border border-warning-line bg-warning-surface p-3.5">
             <FileText size={18} color="#f59e0b" className="mt-0.5 shrink-0" />
             <View className="flex-1 gap-1">
-              <Text className="font-bold text-xs text-text">Authorization letter required</Text>
+              <Text className="font-bold text-xs text-text">{t("screens.authorizationLetterRequired")}</Text>
               <Text className="text-xs text-text-secondary leading-5">{t("apply.employer.contact.letterNote")}</Text>
             </View>
           </View>
         ) : null}
       </FormSection>
 
-      <FormSection title="Verification and contact">
+      <FormSection title={t("screens.verificationAndContact")}>
         <Field
           label={t("apply.employer.field.email.label")}
           error={problems.invalid.has("email") ? t("apply.employer.field.email.error") : undefined}
@@ -136,7 +140,7 @@ function ContactForm({ application }: { application: Application }) {
             autoCapitalize="none"
             autoComplete="email"
             maxLength={254}
-            placeholder="e.g. rahul@company.com"
+            placeholder={t("screens.eGRahulCompanyCom")}
             value={draft.email}
             onFocus={scrollFieldIntoView}
             onChangeText={(value) => change({ email: value })}
@@ -158,9 +162,9 @@ function ContactForm({ application }: { application: Application }) {
         <View className="flex-row items-start gap-3 rounded-control bg-surface-sunken p-4">
           <ShieldCheck size={16} color="#16a34a" className="mt-0.5 shrink-0" />
           <View className="flex-1 gap-0.5">
-            <Text className="font-semibold text-xs text-text">Your ID stays private</Text>
+            <Text className="font-semibold text-xs text-text">{t("screens.yourIdStaysPrivate")}</Text>
             <Text className="text-xs text-text-secondary leading-5">
-              Your personal identity document is used exclusively by Operations to confirm your authority to hire for this business, and is never shown to applicants.
+              {t("screens.yourPersonalIdentityDocumentIsUsed")}
             </Text>
           </View>
         </View>

@@ -21,8 +21,8 @@ export function FactTile({ icon, label, value, locked = false, onClick, classNam
         {icon}
       </View>
       <View className="min-w-0 flex-1">
-        <Text className="text-[10px] font-bold uppercase text-text-muted">{label}</Text>
-        <Text className={cn("mt-0.5 text-sm font-extrabold tabular-nums", locked ? "text-text-muted" : "text-text")} numberOfLines={1}>
+        <Text className="text-xs font-bold uppercase text-text-muted">{label}</Text>
+        <Text className={cn("mt-0.5 text-sm font-extrabold tabular-nums", locked ? "text-text-muted" : "text-text")}>
           {value}
         </Text>
       </View>

@@ -2,7 +2,7 @@
 // Redesigned to 100% exact parity with the V Solve Hub mobile login popup reference image
 import { webBaseUrl, type MobileOtpFlow } from "@vsolve/mobile-core";
 import { LoginReferralInput } from "./login-referral-input";
-import { ErrorState, Logo, Text, cn, formatDuration } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ErrorState, Logo, Text, cn, formatDuration, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { ChevronDown, ChevronRight, LayoutGrid, X } from "lucide-react-native";
@@ -74,10 +74,10 @@ export function LoginBenefits() {
     <View className="gap-3.5">
       {items.map(({ icon: Icon, label }) => (
         <View key={label} className="flex-row items-center gap-3.5">
-          <View className="h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFF5EB]">
-            <Icon size={18} color="#EA580C" />
+          <View className="h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-action-surface">
+            <Icon size={18} color={COLOR_TOKENS.actionStrong} />
           </View>
-          <Text className="text-[13px] font-bold text-navy-900">{label}</Text>
+          <Text className="text-sm font-bold text-navy-900">{label}</Text>
         </View>
       ))}
     </View>
@@ -98,22 +98,23 @@ function LoginPhoneField({
       <View
         className={cn(
           "h-[54px] flex-row items-center overflow-hidden rounded-2xl border bg-white",
-          phoneError ? "border-danger" : "border-[#E2E8F0]",
+          phoneError ? "border-danger" : "border-line",
         )}
       >
-        <View className="h-full flex-row items-center gap-1.5 border-r border-[#E2E8F0] bg-[#F1F5F9] px-3.5">
-          <Text className="text-[13.5px] font-extrabold text-navy-950">IN  +91</Text>
-          <ChevronDown size={14} color="#64748B" strokeWidth={2.2} />
+        <View className="h-full flex-row items-center gap-1.5 border-r border-line bg-surface-sunken px-3.5">
+          <Text className="text-sm font-extrabold text-navy-900">IN  +91</Text>
+          <ChevronDown size={14} color={COLOR_TOKENS.textMuted} strokeWidth={2.2} />
         </View>
         <TextInput
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           accessibilityLabel="Mobile number"
           keyboardType="number-pad"
           maxLength={10}
           placeholder="9876543210"
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={COLOR_TOKENS.textMuted}
           value={phone}
           onChangeText={onPhoneChange}
-          className="flex-1 h-full px-4 text-[16px] font-bold text-navy-950"
+          className="flex-1 h-full px-4 text-base font-bold text-navy-900"
           style={{ outlineStyle: "none" } as never}
         />
       </View>
@@ -183,17 +184,17 @@ export function CustomerLoginForm({
             disabled={flow.isRequesting}
             onPress={flow.onRequestCode}
             className={cn(
-              "h-[52px] w-full flex-row items-center justify-center rounded-2xl bg-[#FF5500] active:bg-[#E04B00] shadow-xs active:scale-[0.99]",
+              "h-[52px] w-full flex-row items-center justify-center rounded-2xl bg-action active:bg-action-strong shadow-xs active:scale-[0.99]",
               flow.isRequesting && "opacity-80",
             )}
           >
             {flow.isRequesting ? (
               <View className="flex-row items-center gap-2">
-                <ActivityIndicator size="small" color="#ffffff" />
-                <Text className="text-[16px] font-bold text-white">Sending code…</Text>
+                <ActivityIndicator size="small" color={COLOR_TOKENS.white} />
+                <Text className="text-base font-bold text-white">Sending code…</Text>
               </View>
             ) : (
-              <Text className="text-[16px] font-bold text-white">
+              <Text className="text-base font-bold text-white">
                 Send code →
               </Text>
             )}
@@ -201,9 +202,9 @@ export function CustomerLoginForm({
 
           {/* Divider matching exact reference image */}
           <View className="my-1 flex-row items-center">
-            <View className="h-[1px] flex-1 bg-[#E2E8F0]" />
-            <Text className="px-3 text-xs text-[#94A3B8] font-normal lowercase">or</Text>
-            <View className="h-[1px] flex-1 bg-[#E2E8F0]" />
+            <View className="h-[1px] flex-1 bg-warm-200" />
+            <Text className="px-3 text-xs text-text-muted font-normal lowercase">or</Text>
+            <View className="h-[1px] flex-1 bg-warm-200" />
           </View>
 
           {/* Secondary Button matching exact reference image */}
@@ -212,13 +213,13 @@ export function CustomerLoginForm({
               accessibilityRole="button"
               accessibilityLabel="Browse services first"
               onPress={onBrowseServices}
-              className="h-[52px] w-full flex-row items-center justify-center gap-2 rounded-2xl border border-[#FFEDD5] bg-[#FFF7ED] active:bg-[#FFEDD5]"
+              className="h-[52px] w-full flex-row items-center justify-center gap-2 rounded-2xl border border-signal-100 bg-action-surface active:bg-signal-100"
             >
-              <LayoutGrid size={18} color="#EA580C" strokeWidth={2.2} />
-              <Text className="text-[14px] font-bold text-[#7C2D12]">
+              <LayoutGrid size={18} color={COLOR_TOKENS.actionStrong} strokeWidth={2.2} />
+              <Text className="text-sm font-bold text-signal-800">
                 Browse services first
               </Text>
-              <ChevronRight size={15} color="#EA580C" strokeWidth={2.5} />
+              <ChevronRight size={15} color={COLOR_TOKENS.actionStrong} strokeWidth={2.5} />
             </Pressable>
           ) : null}
         </View>
@@ -226,14 +227,16 @@ export function CustomerLoginForm({
 
       {flow.phase === "code" ? (
         <View className="gap-4">
-          <View className="flex-row items-center justify-between">
-            <Text className="text-sm text-text-secondary">
-              Code sent to <Text className="font-bold text-navy-900">+91 {flow.phone}</Text>
-            </Text>
-            <Pressable onPress={flow.onChangeNumber} hitSlop={8}>
-              <Text className="text-sm font-semibold text-[#EA580C]">Change number</Text>
-            </Pressable>
-          </View>
+          {/* The heading above already names the number; this row only offers the change. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change phone number"
+            onPress={flow.onChangeNumber}
+            hitSlop={8}
+            className="-mt-1 self-start py-1"
+          >
+            <Text className="text-sm font-semibold text-action-strong">Wrong number? Change it</Text>
+          </Pressable>
 
           {flow.developmentCode ? (
             <Pressable
@@ -254,29 +257,30 @@ export function CustomerLoginForm({
                 <Text className="font-bold text-navy-900" style={{ letterSpacing: 2 }}>
                   {flow.developmentCode}
                 </Text>{" "}
-                <Text className="text-[11px] font-semibold text-[#EA580C]">(Tap to verify)</Text>
+                <Text className="text-xs font-semibold text-action-strong">(Tap to verify)</Text>
               </Text>
             </Pressable>
           ) : null}
 
           <View className="gap-1.5">
             <View className="flex-row items-center">
-              <Text className="text-[14px] font-bold text-navy-900">{flow.codeLength}-digit code</Text>
-              <Text className="ml-1 text-[14px] font-bold text-[#EF4444]">*</Text>
+              <Text className="text-sm font-bold text-navy-900">{flow.codeLength}-digit code</Text>
+              <Text className="ml-1 text-sm font-bold text-danger-text">*</Text>
             </View>
             <View
               className={cn(
                 "mt-0.5 h-[52px] items-center justify-center overflow-hidden rounded-2xl border bg-white",
-                flow.codeError ? "border-danger" : "border-[#E2E8F0]",
+                flow.codeError ? "border-danger" : "border-line",
               )}
             >
               <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 ref={codeInputRef}
                 accessibilityLabel={`${flow.codeLength}-digit code`}
                 keyboardType="number-pad"
                 maxLength={flow.codeLength}
                 placeholder="••••••"
-                placeholderTextColor="#CBD5E1"
+                placeholderTextColor={COLOR_TOKENS.textMuted}
                 value={flow.code}
                 onChangeText={(text) => {
                   flow.onCodeChange(text);
@@ -319,17 +323,17 @@ export function CustomerLoginForm({
             className={cn(
               "h-[50px] w-full flex-row items-center justify-center rounded-2xl shadow-xs",
               !flow.canVerify
-                ? "bg-[#FF5500]/50"
-                : "bg-[#FF5500] active:bg-[#E04B00] active:scale-[0.99]",
+                ? "bg-action/50"
+                : "bg-action active:bg-action-strong active:scale-[0.99]",
             )}
           >
             {flow.isVerifying ? (
               <View className="flex-row items-center gap-2">
-                <ActivityIndicator size="small" color="#ffffff" />
-                <Text className="text-[16px] font-bold text-white">Verifying code…</Text>
+                <ActivityIndicator size="small" color={COLOR_TOKENS.white} />
+                <Text className="text-base font-bold text-white">Verifying code…</Text>
               </View>
             ) : (
-              <Text className="text-[16px] font-bold text-white">
+              <Text className="text-base font-bold text-white">
                 {verifyLabel}
               </Text>
             )}
@@ -342,7 +346,7 @@ export function CustomerLoginForm({
               </Text>
             ) : (
               <Pressable onPress={flow.onResendCode} disabled={flow.isRequesting} hitSlop={8}>
-                <Text className="text-xs font-bold text-[#EA580C]">
+                <Text className="text-xs font-bold text-action-strong">
                   {flow.isRequesting ? "Sending code…" : "Resend code"}
                 </Text>
               </Pressable>
@@ -361,11 +365,11 @@ function LegalConsentLine() {
   return (
     <Text className="mt-4 text-center text-xs leading-5 text-text-muted">
       By continuing you agree to our{" "}
-      <Text accessibilityRole="link" className="font-semibold text-[#EA580C]" onPress={() => open("/terms")}>
+      <Text accessibilityRole="link" className="font-semibold text-action-strong" onPress={() => open("/terms")}>
         Terms of Service
       </Text>{" "}
       and{" "}
-      <Text accessibilityRole="link" className="font-semibold text-[#EA580C]" onPress={() => open("/privacy")}>
+      <Text accessibilityRole="link" className="font-semibold text-action-strong" onPress={() => open("/privacy")}>
         Privacy Policy
       </Text>
       .
@@ -405,7 +409,7 @@ export function CustomerLoginExperience({
     <View
       className={cn(
         "w-full bg-white",
-        variant === "page" && "max-w-[400px] rounded-[28px] border border-[#E5E7EB] p-6 sm:p-7 shadow-xl",
+        variant === "page" && "max-w-[400px] rounded-[28px] border border-line p-6 sm:p-7 shadow-xl",
         variant === "modal" && cn(
           "max-w-[370px] rounded-[28px] border border-black/[0.04] shadow-2xl",
           flow.phase === "code" ? "p-5 pb-5 pt-4" : "p-6 pb-6 pt-5"
@@ -413,7 +417,7 @@ export function CustomerLoginExperience({
       )}
       style={{
         borderRadius: 28,
-        shadowColor: "#0F172A",
+        shadowColor: COLOR_TOKENS.text,
         shadowOffset: { width: 0, height: 16 },
         shadowOpacity: 0.12,
         shadowRadius: 32,
@@ -429,9 +433,9 @@ export function CustomerLoginExperience({
             accessibilityLabel="Close login dialog"
             onPress={onClose}
             hitSlop={10}
-            className="h-9 w-9 items-center justify-center rounded-full bg-[#F3F4F6] active:bg-[#E5E7EB]"
+            className="h-9 w-9 items-center justify-center rounded-full bg-surface-sunken active:bg-warm-200"
           >
-            <X size={16} color="#475569" strokeWidth={2.2} />
+            <X size={16} color={COLOR_TOKENS.textSecondary} strokeWidth={2.2} />
           </Pressable>
         ) : null}
       </View>
@@ -440,29 +444,29 @@ export function CustomerLoginExperience({
       <View className={cn("mt-5 mb-5", flow.phase === "code" && "mt-3 mb-3")}>
         {flow.phase === "phone" ? (
           <>
-            <Text className="text-[22px] sm:text-[24px] font-black tracking-tight text-[#071328] leading-[1.2]">
+            <Text className="text-2xl sm:text-2xl font-black tracking-tight text-navy-900 leading-[1.2]">
               Enter your mobile number
             </Text>
-            <Text className="mt-1.5 text-[13.5px] text-[#64748B] leading-[20px]">
+            <Text className="mt-1.5 text-sm text-text-muted leading-[20px]">
               We’ll send you a 6-digit verification code to login and view your bookings.
             </Text>
           </>
         ) : flow.phase === "code" ? (
           <>
-            <Text className="text-[22px] sm:text-[24px] font-black tracking-tight text-[#071328] leading-[1.2]">
+            <Text className="text-2xl sm:text-2xl font-black tracking-tight text-navy-900 leading-[1.2]">
               Verify your number
             </Text>
-            <Text className="mt-1.5 text-[13.5px] text-[#64748B] leading-[20px]">
+            <Text className="mt-1.5 text-sm text-text-muted leading-[20px]">
               Enter the 6-digit code sent to{" "}
-              <Text className="font-bold text-[#071328]">+91 {flow.phone}</Text>.
+              <Text className="font-bold text-navy-900">+91 {flow.phone}</Text>.
             </Text>
           </>
         ) : (
           <>
-            <Text className="text-[22px] sm:text-[24px] font-black tracking-tight text-[#071328] leading-[1.2]">
+            <Text className="text-2xl sm:text-2xl font-black tracking-tight text-navy-900 leading-[1.2]">
               Signed in
             </Text>
-            <Text className="mt-1.5 text-[13.5px] text-[#64748B] leading-[20px]">
+            <Text className="mt-1.5 text-sm text-text-muted leading-[20px]">
               You are currently signed in.
             </Text>
           </>

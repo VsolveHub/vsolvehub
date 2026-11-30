@@ -11,7 +11,7 @@ import pytest
 
 from apps.assistant.llm import ToolCall
 from apps.assistant.models import AssistantBooking, AssistantSession
-from apps.assistant.tools import ToolContext, execute_tool
+from apps.assistant.tools import GUIDED_TOOLS_BY_NAME, ToolContext, execute_tool
 from apps.carts.models import CheckoutSession
 from apps.catalog.models import Service, ServiceVariant
 from apps.identity.models import User
@@ -147,3 +147,53 @@ def test_a_tool_the_model_invents_is_refused() -> None:
         "error": "unknown_tool",
         "message": "No tool named apply_discount.",
     }
+
+
+def _guided(ctx: ToolContext, name: str, **arguments: Any) -> dict[str, Any]:
+    call = ToolCall(id=f"guided_{name}", name=name, arguments=arguments)
+    return execute_tool(call, ctx, registry=GUIDED_TOOLS_BY_NAME).content
+
+
+@pytest.mark.parametrize("name", ["browse_catalog", "slot_calendar"])
+def test_the_guided_chats_reads_are_never_a_models_tools(name: str) -> None:
+    ctx = _context(None)
+
+    assert _call(ctx, name)["error"] == "unknown_tool"
+
+
+def test_browsing_lists_categories_then_their_services_with_references() -> None:
+    _client, customer, _address_id, _version = _customer_context()
+    ctx = _context(customer)
+    service = Service.objects.select_related("subcategory__category").get(slug=SLUG)
+
+    menu = _guided(ctx, "browse_catalog")
+    category = service.subcategory.category
+    assert {"slug": category.slug, "name": category.name} in menu["categories"]
+
+    listing = _guided(ctx, "browse_catalog", subcategory=str(service.subcategory_id))
+
+    assert listing["ok"] is True
+    entry = next(e for e in listing["services"] if e["name"] == service.name)
+    assert entry["bookable_in_chat"] is True
+    details = _call(ctx, "get_service_details", service_ref=entry["service_ref"])
+    assert details["ok"] is True
+
+
+def test_the_slot_calendar_groups_windows_by_day_and_issues_no_references() -> None:
+    _client, customer, _address_id, _version = _customer_context()
+    seed_available_partner()
+    ctx = _context(customer)
+    found = _call(ctx, "search_services", query="switch socket")
+    service = next(result for result in found["results"] if result["bookable_in_chat"])
+    details = _call(ctx, "get_service_details", service_ref=service["service_ref"])
+    _call(ctx, "add_service_to_booking", variant_ref=details["options"][0]["variant_ref"])
+    address_ref = _call(ctx, "list_my_addresses")["addresses"][0]["address_ref"]
+    refs_before = set(ctx.state["refs"])
+
+    calendar = _guided(ctx, "slot_calendar", address_ref=address_ref)
+
+    assert calendar["ok"] is True, calendar
+    day = calendar["visits"][0]["days"][0]
+    assert day["slots"], "a day is listed only with a free window"
+    assert {"starts_at", "hour", "time", "when"} <= set(day["slots"][0])
+    assert set(ctx.state["refs"]) == refs_before

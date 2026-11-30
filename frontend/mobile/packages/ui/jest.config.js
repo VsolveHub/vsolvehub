@@ -6,6 +6,8 @@ module.exports = {
     "^@/(.*)$": "<rootDir>/src/$1",
     "^react-native/asset-registry$": "react-native/src/asset-registry.js",
     "^react-native/react-private-interface$": "react-native/src/react-private-interface.js",
+    // jest-expo maps react-native/* to files React Native 0.88 no longer ships; the apps stub it the same way.
+    "^react-native/setup-env$": "<rootDir>/src/test/empty-mock.js",
     "^react-native/unstable-internals-do-not-use$": "react-native/src/unstable-internals-do-not-use.js",
   },
   transformIgnorePatterns: [

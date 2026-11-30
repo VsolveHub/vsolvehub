@@ -8,10 +8,10 @@ import {
   isRateCardUnavailable,
   isRequirementDuplicate,
 } from "@vsolve/query/native";
-import { EmptyState, ErrorState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { EmptyState, ErrorState, Skeleton, Text, buttonStyles, useToast, useConfirm } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { preferredAddressId, useAddresses } from "@/features/addresses/queries";
 import { useServiceDetail } from "@/features/catalog/client-queries";
@@ -188,6 +188,8 @@ export function BookCrewScreen({ serviceSlug }: { serviceSlug: string }) {
 }
 
 function BookCrewFlow({ service, variant }: { service: RequirementService; variant: RequirementVariant }) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const router = useRouter();
   const questionSet = useMemo(() => toQuestionSet(variant), [variant]);
   const questions = questionSet.questions;
@@ -247,10 +249,6 @@ function BookCrewFlow({ service, variant }: { service: RequirementService; varia
   const state = previewQuery.data ?? null;
   const rate = state === null ? null : toRateDisclosureView(state.preview);
   const unavailable = state === null ? null : toRateUnavailableView(state.preview);
-
-  const handleRefresh = async () => {
-    await Promise.all([addressesQuery.refetch(), requestsQuery.refetch(), previewQuery.refetch()]);
-  };
 
   const formComplete =
     requiredAnswersPresent(questions, answers) &&
@@ -461,12 +459,9 @@ function BookCrewFlow({ service, variant }: { service: RequirementService; varia
   async function handleBook() {
     const targetId = await saveCrewDraft();
     if (targetId === null) {
-      Alert.alert(
-        "Notice",
-        effectiveAddressId === null
+      toast.notify(effectiveAddressId === null
           ? "Please select a service address in Step 2 to continue."
-          : "Please check your crew and date selections before booking.",
-      );
+          : "Please check your crew and date selections before booking.", "info");
       return;
     }
     book.mutate(
@@ -482,33 +477,30 @@ function BookCrewFlow({ service, variant }: { service: RequirementService; varia
             err?.code === "m2_requirement_duplicate" ||
             err?.status === 409
           ) {
-            Alert.alert(
-              "Existing Booking Found",
-              "You already have an active request for this service and location. Would you like to proceed anyway?",
-              [
-                { text: "Cancel", style: "cancel" },
+            void confirm({
+              title: "You already have this request",
+              message:
+                "You already have an active request for this service and location. Would you like to proceed anyway?",
+              confirmLabel: "Book anyway",
+              cancelLabel: "Cancel",
+            }).then((bookAnyway) => {
+              if (!bookAnyway) return;
+              book.mutate(
+                { requirementId: targetId, allowDuplicate: true },
                 {
-                  text: "Book Anyway",
-                  onPress: () => {
-                    book.mutate(
-                      { requirementId: targetId, allowDuplicate: true },
-                      {
-                        onSuccess: () => {
-                          clearCrewBookingIntent(crewIntentStorage(), service.slug);
-                          router.push(requestHref(targetId) as never);
-                        },
-                        onError: (retryErr: any) => {
-                          Alert.alert("Booking Notice", describeError(retryErr, "mutation").message);
-                        },
-                      },
-                    );
+                  onSuccess: () => {
+                    clearCrewBookingIntent(crewIntentStorage(), service.slug);
+                    router.push(requestHref(targetId) as never);
+                  },
+                  onError: (retryErr: any) => {
+                    toast.notify(describeError(retryErr, "mutation").message, "danger");
                   },
                 },
-              ],
-            );
+              );
+            });
             return;
           }
-          Alert.alert("Booking Notice", describeError(err, "mutation").message);
+          toast.notify(describeError(err, "mutation").message, "info");
         },
       },
     );
@@ -653,25 +645,24 @@ function BookCrewFlow({ service, variant }: { service: RequirementService; varia
         onContinue={() => void handleShowRate()}
         saveError={writeErrorMessage === null ? undefined : <JobFormError message={writeErrorMessage} />}
         stepLabel="Step 3 of 3"
-        selectedWorkEyebrow="YOUR EVENT"
+        selectedWorkEyebrow="Your event"
         selectedWorkLabel={joinPresent([eventTypeLabel, mixLabel]) ?? "Your crew"}
         onChangeWork={() => setBookingStep("crew")}
-        onRefresh={handleRefresh}
         onBack={() => setBookingStep("crew")}
       />
     ) : (
       <JobFormScreen
-        serviceName={service.name.toUpperCase()}
-        title={isFixedTeam ? "Book a cook" : "Book a crew"}
-        heading={isFixedTeam ? "Plan your house function" : "Plan your crew"}
+        serviceName={service.name}
+        title={isFixedTeam ? "Book a cook" : undefined}
+        heading={isFixedTeam ? "Plan your house function" : undefined}
         questions={detailQuestions}
         answers={answers}
         hiddenCodes={hiddenCodes}
         onAnswer={handleAnswer}
         requestedStart={requestedStart === "" ? null : requestedStart}
         onRequestedStart={setRequestedStart}
-        dateLabel={isFixedTeam ? "Event date" : "Start from"}
-        dateHorizonDays={isFixedTeam ? EVENT_DATE_HORIZON_DAYS : 10}
+        dateLabel={isFixedTeam ? "Event date" : undefined}
+        dateHorizonDays={isFixedTeam ? EVENT_DATE_HORIZON_DAYS : undefined}
         reportingTime={isFixedTeam ? reportingTime : undefined}
         onReportingTime={isFixedTeam ? setReportingTime : undefined}
         addressLine={siteLine}
@@ -681,11 +672,9 @@ function BookCrewFlow({ service, variant }: { service: RequirementService; varia
         isSaving={saveRequirement.isPending || createRequirement.isPending}
         onContinue={() => void handleShowRate()}
         saveError={writeErrorMessage === null ? undefined : <JobFormError message={writeErrorMessage} />}
-        stepLabel={workQuestion === null ? "STEP 1 OF 2" : "STEP 2 OF 3"}
-        selectedWorkEyebrow="WORK SELECTED"
-        selectedWorkLabel={workQuestion === null ? null : workLabel}
+        stepLabel={workQuestion === null ? "Step 1 of 2" : "Step 2 of 3"}
+        selectedWorkLabel={workQuestion === null ? null : (workLabel ?? "Selected work")}
         onChangeWork={workQuestion === null ? undefined : () => setBookingStep("work")}
-        onRefresh={handleRefresh}
         aboutPanel={
           workQuestion === null ? (
             <View className="gap-3">
@@ -715,7 +704,6 @@ function BookCrewFlow({ service, variant }: { service: RequirementService; varia
           <FixedTeamRateSummary days={size?.days ?? 1} guestLimit={guestLimit} />
         ) : undefined
       }
-      crewLabel={isEvent && mixLabel !== null ? "for the whole event" : isFixedTeam ? "for the cook team, full day" : undefined}
       unavailable={
         rate === null && state !== null && !previewQuery.isFetching ? (
           <RateUnavailable

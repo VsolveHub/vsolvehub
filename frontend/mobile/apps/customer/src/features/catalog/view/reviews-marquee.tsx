@@ -1,8 +1,8 @@
 // Ported from CustomerReviewsMarquee in
 // frontend/apps/customer/features/catalog/components/homepage-client-sections.tsx
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Animated, Easing, Platform, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
@@ -10,38 +10,38 @@ const REVIEWS = [
   {
     user: "Sarah K.",
     initials: "SK",
-    avatarBg: "bg-[#e0f2fe]",
-    avatarInk: "text-[#0369a1]",
+    avatarBg: "bg-info-surface",
+    avatarInk: "text-info-text",
     rating: 5,
     date: "Yesterday",
     text: "The technician resolved our switchboard sparking issue in under 30 minutes. High quality and quick response!",
     verified: true,
     trade: "Electrician",
-    accent: "border-t-[#EA580C]",
+    accent: "border-t-action",
   },
   {
     user: "David M.",
     initials: "DM",
-    avatarBg: "bg-[#fef3c7]",
-    avatarInk: "text-[#b45309]",
+    avatarBg: "bg-warning-surface",
+    avatarInk: "text-warning-text",
     rating: 5,
     date: "3 days ago",
     text: "Excellent carpentry work. Placed wood fillers and aligned the drawer slides perfectly.",
     verified: true,
     trade: "Carpenter",
-    accent: "border-t-[#D97706]",
+    accent: "border-t-signal-600",
   },
   {
     user: "Elena R.",
     initials: "ER",
-    avatarBg: "bg-[#d1fae5]",
-    avatarInk: "text-[#047857]",
+    avatarBg: "bg-success-surface",
+    avatarInk: "text-success-text",
     rating: 5,
     date: "1 week ago",
     text: "Professional plumber fixed our tap leakage instantly and did pressure checks. Highly recommend!",
     verified: true,
     trade: "Plumber",
-    accent: "border-t-[#0284C7]",
+    accent: "border-t-navy-500",
   },
   {
     user: "Priya N.",
@@ -53,7 +53,7 @@ const REVIEWS = [
     text: "Fan installation was neat and tidy. The pro tested every speed setting before leaving.",
     verified: true,
     trade: "Electrician",
-    accent: "border-t-[#EA580C]",
+    accent: "border-t-action",
   },
   {
     user: "James T.",
@@ -65,19 +65,19 @@ const REVIEWS = [
     text: "Kitchen drain unblocked in one visit. Transparent pricing and no mess left behind.",
     verified: true,
     trade: "Plumber",
-    accent: "border-t-[#0284C7]",
+    accent: "border-t-navy-500",
   },
   {
     user: "Anita S.",
     initials: "AS",
-    avatarBg: "bg-[#ffedd5]",
-    avatarInk: "text-[#c2410c]",
+    avatarBg: "bg-signal-100",
+    avatarInk: "text-action-strong",
     rating: 5,
     date: "5 days ago",
     text: "Door hinge alignment was flawless. Opens smoothly now without scraping the frame.",
     verified: true,
     trade: "Carpenter",
-    accent: "border-t-[#D97706]",
+    accent: "border-t-signal-600",
   },
   {
     user: "Michael B.",
@@ -89,7 +89,7 @@ const REVIEWS = [
     text: "LED panel install looked factory-finished. Wiring was concealed and the room feels brighter.",
     verified: true,
     trade: "Electrician",
-    accent: "border-t-[#EA580C]",
+    accent: "border-t-action",
   },
   {
     user: "Rhea P.",
@@ -101,19 +101,19 @@ const REVIEWS = [
     text: "Shower mixer repair stopped the constant drip. Polite, punctual, and very thorough.",
     verified: true,
     trade: "Plumber",
-    accent: "border-t-[#0284C7]",
+    accent: "border-t-navy-500",
   },
   {
     user: "Karan V.",
     initials: "KV",
-    avatarBg: "bg-[#fef9c3]",
+    avatarBg: "bg-warning-surface",
     avatarInk: "text-[#a16207]",
     rating: 5,
     date: "2 weeks ago",
     text: "Wall shelf installation was perfectly level. Drilled cleanly with zero wall damage.",
     verified: true,
     trade: "Carpenter",
-    accent: "border-t-[#D97706]",
+    accent: "border-t-signal-600",
   },
   {
     user: "Lisa W.",
@@ -125,7 +125,7 @@ const REVIEWS = [
     text: "DB board repair fixed recurring tripping. Explained the fault clearly before starting work.",
     verified: true,
     trade: "Electrician",
-    accent: "border-t-[#EA580C]",
+    accent: "border-t-action",
   },
 ] as const;
 
@@ -151,7 +151,7 @@ function ReviewCard({ review }: { review: (typeof REVIEWS)[number] }) {
   return (
     <View
       style={{ width: CARD_WIDTH, flexShrink: 0 }}
-      className={`relative mr-5 w-[300px] shrink-0 justify-between gap-5 rounded-2xl border border-[#e7e2da] border-t-4 bg-white p-6 shadow-sm ${review.accent}`}
+      className={`relative mr-5 w-[300px] shrink-0 justify-between gap-5 rounded-2xl border border-warm-200 border-t-4 bg-white p-6 shadow-sm ${review.accent}`}
     >
       <Text
         aria-hidden
@@ -168,7 +168,7 @@ function ReviewCard({ review }: { review: (typeof REVIEWS)[number] }) {
           </View>
           <View className="flex-col">
             <Text className="text-sm font-extrabold leading-tight text-navy-900">{review.user}</Text>
-            <Text className="mt-0.5 text-[10px] leading-none text-text-secondary">{review.date}</Text>
+            <Text className="mt-0.5 text-xs leading-none text-text-secondary">{review.date}</Text>
           </View>
         </View>
 
@@ -185,13 +185,13 @@ function ReviewCard({ review }: { review: (typeof REVIEWS)[number] }) {
 
       <View className="flex-row items-center gap-2">
         {review.verified ? (
-          <View className="flex-row items-center gap-1.5 rounded-full border border-[#137333]/10 bg-[#E6F4EA] px-2.5 py-1">
-            <View className="h-1.5 w-1.5 rounded-full bg-[#137333]" />
-            <Text className="text-[9px] font-black tracking-wide text-[#137333]">Verified Job</Text>
+          <View className="flex-row items-center gap-1.5 rounded-full border border-success/10 bg-success-surface px-2.5 py-1">
+            <View className="h-1.5 w-1.5 rounded-full bg-success" />
+            <Text className="text-xs font-black tracking-wide text-success-text">Verified Job</Text>
           </View>
         ) : null}
-        <View className="rounded-md border border-[#e7e2da] bg-[#FAF9F7] px-2 py-1">
-          <Text className="text-[9px] font-bold text-text-secondary">{review.trade}</Text>
+        <View className="rounded-md border border-warm-200 bg-warm-50 px-2 py-1">
+          <Text className="text-xs font-bold text-text-secondary">{review.trade}</Text>
         </View>
       </View>
     </View>
@@ -199,7 +199,7 @@ function ReviewCard({ review }: { review: (typeof REVIEWS)[number] }) {
 }
 
 export function ReviewsMarquee() {
-  const shift = useRef(new Animated.Value(0)).current;
+  const [shift] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     let isCancelled = false;
@@ -231,8 +231,8 @@ export function ReviewsMarquee() {
   return (
     <View className="relative w-full overflow-hidden pt-8 pb-10">
       <View className="items-center gap-3 px-4 text-center">
-        <View className="rounded-full border border-[#e7e2da] bg-white px-3 py-1">
-          <Text className="text-[10px] font-black uppercase tracking-[0.2em] text-action">
+        <View className="rounded-full border border-warm-200 bg-white px-3 py-1">
+          <Text className="text-xs font-black uppercase tracking-[0.2em] text-action">
             Trusted by homeowners
           </Text>
         </View>
@@ -260,14 +260,14 @@ export function ReviewsMarquee() {
 
         <LinearGradient
           pointerEvents="none"
-          colors={["#FAF9F7", "rgba(250,249,247,0)"]}
+          colors={[COLOR_TOKENS.canvas, "rgba(250,249,247,0)"]}
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.5 }}
           style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: 48, zIndex: 10 }}
         />
         <LinearGradient
           pointerEvents="none"
-          colors={["rgba(250,249,247,0)", "#FAF9F7"]}
+          colors={["rgba(250,249,247,0)", COLOR_TOKENS.canvas]}
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.5 }}
           style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: 48, zIndex: 10 }}

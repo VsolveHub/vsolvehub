@@ -124,7 +124,7 @@ const te: Catalog = {
     one: "మేము వివరించలేని {count} వ్యక్తి.",
   },
   "crew.screen.unrecognisedBody":
-    "మీ యాప్ Vsolve లోని ఈ భాగం కంటే పాతది, కాబట్టి వీరు మీ రోస్టర్‌లో ఉన్నారో లేదో మాకు తెలియదు. దాన్ని అప్‌డేట్ చేయండి, లేదా ఈ లిస్ట్‌ను షిఫ్ట్ కోసం వాడే ముందు సపోర్ట్‌ని సంప్రదించండి.",
+    "మీ యాప్ Vsolveలోని ఈ భాగం కంటే పాతది, అందుకే వీళ్ళు మీ టీమ్ లిస్ట్‌లో ఉన్నారో లేదో మాకు తెలియదు. యాప్ అప్‌డేట్ చేయండి, లేదా షిఫ్ట్‌కి ఈ లిస్ట్ నమ్ముకునే ముందు సపోర్ట్‌ని కాంటాక్ట్ చేయండి.",
   "crew.toast.reinstated": "{name} మళ్ళీ మీ రోస్టర్‌లోకి వచ్చారు.",
   "crew.toast.added": "{name} మీ రోస్టర్‌కు జోడించబడ్డారు.",
   "crew.toast.updated": "{name} అప్‌డేట్ చేయబడ్డారు.",
@@ -142,22 +142,22 @@ const te: Catalog = {
   "crew.roster.archivedHint":
     "ఆర్కైవ్ చేసిన వ్యక్తిని మళ్ళీ జోడిస్తే వారు మీ రోస్టర్‌కు తిరిగి వస్తారు — వారి వివరాలు మళ్ళీ ఎంటర్ చేయాల్సిన అవసరం లేదు.",
   "crew.roster.supervisorBadge": "సూపర్‌వైజర్",
-  "crew.roster.documentsChecked": "పత్రాలు చెక్ చేయబడ్డాయి",
-  "crew.roster.documentsNotChecked": "పత్రాలు చెక్ చేయలేదు",
+  "crew.roster.documentsChecked": "డాక్యుమెంట్లు చెక్ చేయబడ్డాయి",
+  "crew.roster.documentsNotChecked": "డాక్యుమెంట్లు చెక్ చేయలేదు",
   "crew.roster.sendIdHint": "ఆపరేషన్స్ చెక్ చేయడానికి వారి ID పంపండి.",
-  "crew.roster.withOperationsHint": "వారి పత్రాలు ఆపరేషన్స్ వద్ద ఉన్నాయి.",
+  "crew.roster.withOperationsHint": "వారి డాక్యుమెంట్లు ఆపరేషన్స్ వద్ద ఉన్నాయి.",
   "crew.roster.editDetails": "వివరాలు సవరించండి",
   "crew.roster.archive": "ఆర్కైవ్ చేయండి",
   "crew.roster.archiving": "ఆర్కైవ్ అవుతోంది",
   "crew.roster.archiveConfirmTitle": "{name}ని ఆర్కైవ్ చేయాలా?",
   "crew.roster.archiveConsequence":
-    "మీరు సిబ్బందిని అసైన్ చేసేటప్పుడు వారు కనిపించరు. వారు ఇప్పటికే చేసిన పనిపై ఎలాంటి ప్రభావం ఉండదు, మరియు మీరు ఎప్పుడైనా వారిని తిరిగి తీసుకోవచ్చు.",
+    "మీరు టీమ్‌ని అసైన్ చేసేటప్పుడు వాళ్ళు కనిపించరు. వాళ్ళు ఇప్పటికే చేసిన పనికి ఏ ప్రభావం ఉండదు, ఎప్పుడైనా వాళ్ళను తిరిగి చేర్చుకోవచ్చు.",
   "crew.roster.genderGap": {
     other: "{count} మందికి స్త్రీ/పురుష వివరాలు నమోదు కాలేదు.",
     one: "ఒక వ్యక్తికి స్త్రీ/పురుష వివరాలు నమోదు కాలేదు.",
   },
   "crew.roster.genderGapBody":
-    "ఈవెంట్ సిబ్బందిని బుక్ చేసే కస్టమర్లు కొంతమంది పురుషులు, కొంతమంది స్త్రీలు కావాలని అడుగుతారు, మరియు ఇది నమోదైతేనే Vsolve ఆ కౌంట్‌లో చేర్చగలదు. దిగువ ఎవరినైనా తెరిచి దాన్ని జోడించండి.",
+    "ఈవెంట్ స్టాఫ్‌ని బుక్ చేసే కస్టమర్లు ఇంత మంది మగవాళ్ళు, ఇంత మంది ఆడవాళ్ళు కావాలని అడుగుతారు; ఇది నమోదైతేనే Vsolve ఆ లెక్కలో చేర్చగలదు. కింద ఎవరినైనా తెరిచి జోడించండి.",
 
   "crew.problem.nameTooShort": "మీ టీమ్ ఈ వ్యక్తిని పిలిచే పేరును జోడించండి.",
   "crew.problem.invalidPhone":
@@ -174,7 +174,7 @@ const te: Catalog = {
   "crew.form.whatTheyDo": "వారు ఏం చేస్తారు",
   "crew.form.supervisorLabel": "వారు అటెండెన్స్ చెప్పగలరు.",
   "crew.form.supervisorHelp":
-    "సూపర్‌వైజర్లు ప్రతి రోజు సిబ్బందిలో ఎంతమంది వచ్చారో నిర్ధారిస్తారు. మీకు కనీసం ఒకరు కావాలి.",
+    "సూపర్‌వైజర్లు ప్రతి రోజు టీమ్‌లో ఎంత మంది వచ్చారో కన్ఫర్మ్ చేస్తారు. కనీసం ఒకరు కావాలి.",
   "crew.form.errorTitle": "వారిని జోడించలేకపోయాం",
   "crew.form.submit": "రోస్టర్‌కు జోడించండి",
   "crew.form.adding": "జోడిస్తోంది",
@@ -186,18 +186,18 @@ const te: Catalog = {
     "మీ టీమ్ వారిని ఏ పేరుతో పిలుస్తుంది. దీన్ని ఇక్కడ మార్చినా మరో ఏజెన్సీ లిస్ట్ మారదు.",
   "crew.edit.nameRequired": "మీ టీమ్ గుర్తించే పేరును వారికి ఇవ్వండి.",
   "crew.edit.phoneNote":
-    "వారి మొబైల్ నంబర్ వారిని అన్ని ఏజెన్సీ రోస్టర్‌లలో గుర్తిస్తుంది మరియు ఒకే వ్యక్తి ఒక రోజు రెండుసార్లు బుక్ అవ్వకుండా ఆపుతుంది, కాబట్టి దీన్ని మార్చలేం. నంబర్ తప్పు అయితే, అది వేరే వ్యక్తి — వారిని బదులుగా జోడించండి.",
+    "వాళ్ళ మొబైల్ నంబర్‌తో అన్ని ఏజెన్సీ లిస్ట్‌లలో వాళ్ళని గుర్తిస్తాం, ఒకే వ్యక్తి ఒకే రోజు రెండుసార్లు బుక్ అవ్వకుండా ఆపుతాం, అందుకే దీన్ని మార్చలేం. నంబర్ తప్పు అయితే అది వేరే వ్యక్తి — వాళ్ళనే కొత్తగా జోడించండి.",
   "crew.edit.supervisorLabel": "వారు అటెండెన్స్ చెప్పగలరు.",
-  "crew.edit.supervisorHelp": "సూపర్‌వైజర్లు ప్రతి రోజు సిబ్బందిలో ఎంతమంది వచ్చారో నిర్ధారిస్తారు.",
+  "crew.edit.supervisorHelp": "సూపర్‌వైజర్లు ప్రతి రోజు టీమ్‌లో ఎంత మంది వచ్చారో కన్ఫర్మ్ చేస్తారు.",
   "crew.edit.errorTitle": "ఈ మార్పులను సేవ్ చేయలేకపోయాం",
   "crew.edit.save": "మార్పులను సేవ్ చేయండి",
-  "crew.edit.documentsTitle": "గుర్తింపు పత్రాలు",
+  "crew.edit.documentsTitle": "గుర్తింపు డాక్యుమెంట్లు",
   "crew.edit.documentsChecked": "ఆపరేషన్స్ చెక్ చేసింది",
   "crew.edit.documentsNotChecked": "ఇంకా చెక్ చేయలేదు",
   "crew.edit.documentsHint":
     "ఈ వ్యక్తిని కస్టమర్ పనికి అసైన్ చేయడానికి ముందు ఆపరేషన్స్ వీటిని చెక్ చేస్తుంది. Vsolve సిబ్బంది వీటిని రివ్యూ చేస్తారు — మీ సిబ్బందిని చెక్ అయినట్టు మీరే మార్క్ చేయలేరు.",
 
-  "crew.gender.notRecorded": "నమోదు కాలేదు",
+  "crew.gender.notRecorded": "ఇంకా ఇవ్వలేదు",
   "crew.gender.man": "పురుషుడు",
   "crew.gender.woman": "స్త్రీ",
   "crew.gender.other": "ఇతరం",
@@ -208,9 +208,9 @@ const te: Catalog = {
 
   "crew.documents.addressProof": "అడ్రస్ ప్రూఫ్",
   "crew.documents.policeVerification": "పోలీస్ వెరిఫికేషన్",
-  "crew.documents.approved": "ఆమోదించబడింది",
+  "crew.documents.approved": "అప్రూవ్ అయింది",
   "crew.documents.withOperations": "ఆపరేషన్స్ వద్ద ఉంది",
-  "crew.documents.rejected": "తిరస్కరించబడింది",
+  "crew.documents.rejected": "రిజెక్ట్ అయింది",
   "crew.documents.governmentId": "గవర్నమెంట్ ID",
   "crew.documents.governmentIdHint":
     "ఆధార్, ఓటర్ ID, డ్రైవింగ్ లైసెన్స్ లేదా పాస్‌పోర్ట్. అసైన్ చేయడానికి ముందు తప్పనిసరి.",
@@ -223,9 +223,9 @@ const te: Catalog = {
   "crew.documents.replace": "మార్చండి",
   "crew.documents.chooseFile": "ఫైల్ ఎంచుకోండి",
   "crew.upload.expired": "ఆ అప్‌లోడ్ లింక్ వాడకముందే గడువు ముగిసింది.",
-  "crew.upload.storageRefused": "స్టోరేజ్ అప్‌లోడ్‌ను తిరస్కరించింది ({status}).",
+  "crew.upload.storageRefused": "స్టోరేజ్ అప్‌లోడ్ తీసుకోలేదు ({status}).",
   "crew.upload.unreachable": "అప్‌లోడ్ స్టోరేజ్‌కు చేరలేదు.",
-  "crew.upload.cancelled": "అప్‌లోడ్ రద్దు అయింది.",
+  "crew.upload.cancelled": "అప్‌లోడ్ క్యాన్సిల్ అయింది.",
 };
 
 const hi: Catalog = {
@@ -255,10 +255,10 @@ const hi: Catalog = {
   "crew.roster.archivedHint":
     "आर्काइव किए गए व्यक्ति को फिर से जोड़ने पर वे आपकी टीम में वापस आ जाते हैं — उनकी जानकारी फिर से डालने की ज़रूरत नहीं।",
   "crew.roster.supervisorBadge": "सुपरवाइज़र",
-  "crew.roster.documentsChecked": "दस्तावेज़ जाँचे गए",
-  "crew.roster.documentsNotChecked": "दस्तावेज़ नहीं जाँचे गए",
+  "crew.roster.documentsChecked": "डॉक्यूमेंट जाँचे गए",
+  "crew.roster.documentsNotChecked": "डॉक्यूमेंट नहीं जाँचे गए",
   "crew.roster.sendIdHint": "ऑपरेशंस के जाँचने के लिए उनकी ID भेजें।",
-  "crew.roster.withOperationsHint": "उनके दस्तावेज़ ऑपरेशंस के पास हैं।",
+  "crew.roster.withOperationsHint": "उनके डॉक्यूमेंट ऑपरेशंस के पास हैं।",
   "crew.roster.editDetails": "जानकारी बदलें",
   "crew.roster.archive": "आर्काइव करें",
   "crew.roster.archiving": "आर्काइव हो रहा है",
@@ -287,7 +287,7 @@ const hi: Catalog = {
   "crew.form.whatTheyDo": "वे क्या करते हैं",
   "crew.form.supervisorLabel": "वे अटेंडेंस दर्ज कर सकते हैं।",
   "crew.form.supervisorHelp":
-    "सुपरवाइज़र हर दिन टीम में कितने लोग आए यह पुष्टि करते हैं। आपको कम से कम एक चाहिए।",
+    "सुपरवाइज़र हर दिन कन्फर्म करते हैं कि टीम में कितने लोग आए। कम से कम एक चाहिए।",
   "crew.form.errorTitle": "हम उन्हें जोड़ नहीं सके",
   "crew.form.submit": "टीम में जोड़ें",
   "crew.form.adding": "जोड़ा जा रहा है",
@@ -301,10 +301,10 @@ const hi: Catalog = {
   "crew.edit.phoneNote":
     "उनका मोबाइल नंबर उन्हें हर एजेंसी की टीम लिस्ट में पहचानता है और एक ही व्यक्ति को एक दिन में दो बार बुक होने से रोकता है, इसलिए इसे बदला नहीं जा सकता। अगर नंबर गलत है, तो वह कोई और व्यक्ति है — उसे बदले में जोड़ें।",
   "crew.edit.supervisorLabel": "वे अटेंडेंस दर्ज कर सकते हैं।",
-  "crew.edit.supervisorHelp": "सुपरवाइज़र हर दिन टीम में कितने लोग आए यह पुष्टि करते हैं।",
+  "crew.edit.supervisorHelp": "सुपरवाइज़र हर दिन कन्फर्म करते हैं कि टीम में कितने लोग आए।",
   "crew.edit.errorTitle": "हम ये बदलाव सेव नहीं कर सके",
   "crew.edit.save": "बदलाव सेव करें",
-  "crew.edit.documentsTitle": "पहचान दस्तावेज़",
+  "crew.edit.documentsTitle": "पहचान डॉक्यूमेंट",
   "crew.edit.documentsChecked": "ऑपरेशंस ने जाँचा",
   "crew.edit.documentsNotChecked": "अभी तक नहीं जाँचा",
   "crew.edit.documentsHint":
@@ -338,7 +338,7 @@ const hi: Catalog = {
   "crew.upload.expired": "वह अपलोड लिंक इस्तेमाल से पहले ही खत्म हो गया।",
   "crew.upload.storageRefused": "स्टोरेज ने अपलोड मना कर दिया ({status})।",
   "crew.upload.unreachable": "अपलोड स्टोरेज तक नहीं पहुंचा।",
-  "crew.upload.cancelled": "अपलोड रद्द हो गया।",
+  "crew.upload.cancelled": "अपलोड कैंसल हो गया।",
 };
 
 export const catalogsByLocale: Record<Locale, Catalog> = {

@@ -1,16 +1,16 @@
 // Ported from frontend/apps/customer/features/catalog/components/process-steps.tsx
-import { Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { Image, type ImageProps } from "expo-image";
 import type { LinearGradientProps } from "expo-linear-gradient";
 import { LinearGradient } from "expo-linear-gradient";
 import { StyleSheet, View } from "react-native";
 
-// Type adapter for React 19 / JSX compatibility
-const ExpoLinearGradient = LinearGradient as unknown as (props: LinearGradientProps) => React.JSX.Element;
-
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import type { ServiceDetail } from "@/features/catalog/client-queries";
 import { useIsDesktop } from "@/lib/responsive";
+
+// Type adapter for React 19 / JSX compatibility
+const ExpoLinearGradient = LinearGradient as unknown as (props: LinearGradientProps) => React.JSX.Element;
 
 function cleanStep(title: string, text: string) {
   const cleanTitle = title.replace(/Service guarantee activation/i, "Service completion sign-off");
@@ -64,7 +64,7 @@ export function ProcessSteps({ steps }: { steps: MobileProcessStepItem[] }) {
               return (
                 <View
                   key={step.id}
-                  className="relative h-[220px] lg:h-[240px] flex-1 overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-900 shadow-2xs"
+                  className="relative h-[220px] lg:h-[240px] flex-1 overflow-hidden rounded-2xl border border-line/90 bg-navy-900 shadow-2xs"
                 >
                   <Image
                     source={imageSource}
@@ -86,16 +86,16 @@ export function ProcessSteps({ steps }: { steps: MobileProcessStepItem[] }) {
 
                   {/* Step Number Badge */}
                   <View className="absolute top-3.5 left-3.5 size-7 items-center justify-center rounded-full bg-white shadow-md border-2 border-white/50">
-                    <Text className="text-xs font-black text-[#00112e]">{index + 1}</Text>
+                    <Text className="text-xs font-black text-navy-900">{index + 1}</Text>
                   </View>
 
                   {/* Bottom Text Overlay */}
                   <View className="absolute inset-x-5 bottom-4 z-10">
-                    <Text className="text-base lg:text-[17px] font-extrabold tracking-tight text-white leading-tight">
+                    <Text className="text-base lg:text-lg font-extrabold tracking-tight text-white leading-tight">
                       {stepTitle}
                     </Text>
                     {stepText ? (
-                      <Text numberOfLines={2} className="mt-1 text-xs lg:text-[13px] text-white/90 leading-snug max-w-xl">
+                      <Text className="mt-1 text-xs lg:text-sm text-white/90 leading-snug max-w-xl">
                         {stepText}
                       </Text>
                     ) : null}
@@ -120,7 +120,7 @@ export function ProcessSteps({ steps }: { steps: MobileProcessStepItem[] }) {
               return (
                 <View
                   key={step.id}
-                  className="relative h-[190px] lg:h-[205px] flex-1 overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-900 shadow-2xs"
+                  className="relative h-[190px] lg:h-[205px] flex-1 overflow-hidden rounded-2xl border border-line/90 bg-navy-900 shadow-2xs"
                 >
                   <Image
                     source={imageSource}
@@ -142,16 +142,16 @@ export function ProcessSteps({ steps }: { steps: MobileProcessStepItem[] }) {
 
                   {/* Step Number Badge */}
                   <View className="absolute top-3 left-3 size-7 items-center justify-center rounded-full bg-white shadow-md border-2 border-white/50">
-                    <Text className="text-xs font-black text-[#00112e]">{actualIndex + 1}</Text>
+                    <Text className="text-xs font-black text-navy-900">{actualIndex + 1}</Text>
                   </View>
 
                   {/* Bottom Text Overlay */}
                   <View className="absolute inset-x-4 bottom-3.5 z-10">
-                    <Text numberOfLines={1} className="text-sm lg:text-[15px] font-extrabold tracking-tight text-white leading-tight">
+                    <Text className="text-sm lg:text-sm font-extrabold tracking-tight text-white leading-tight">
                       {stepTitle}
                     </Text>
                     {stepText ? (
-                      <Text numberOfLines={1} className="mt-1 text-xs text-white/90 leading-snug">
+                      <Text className="mt-1 text-xs text-white/90 leading-snug">
                         {stepText}
                       </Text>
                     ) : null}
@@ -186,20 +186,20 @@ export function ProcessSteps({ steps }: { steps: MobileProcessStepItem[] }) {
                   top: 36,
                   bottom: 0,
                   width: 1.5,
-                  backgroundColor: "#E2E8F0",
+                  backgroundColor: COLOR_TOKENS.line,
                 }}
               />
             ) : null}
 
             {/* Circular Step Number Badge */}
-            <View className="size-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-[#F8FAFC] shadow-2xs">
-              <Text className="text-[13px] font-extrabold text-navy-900">{index + 1}</Text>
+            <View className="size-8 shrink-0 items-center justify-center rounded-full border border-line bg-canvas shadow-2xs">
+              <Text className="text-sm font-extrabold text-navy-900">{index + 1}</Text>
             </View>
 
             {/* Step Content */}
             <View className="min-w-0 flex-1 pt-0.5">
               {stepTitle ? (
-                <Text className="text-[15px] font-bold text-navy-900 leading-snug">
+                <Text className="text-sm font-bold text-navy-900 leading-snug">
                   {stepTitle}
                 </Text>
               ) : null}
@@ -211,7 +211,7 @@ export function ProcessSteps({ steps }: { steps: MobileProcessStepItem[] }) {
               ) : null}
 
               {/* Single Image Slot per Step (16:9) */}
-              <View className="mt-3 h-[180px] w-full rounded-2xl overflow-hidden border border-slate-200 bg-[#F8FAFC]">
+              <View className="mt-3 h-[180px] w-full rounded-2xl overflow-hidden border border-line bg-canvas">
                 <Image
                   source={imageSource}
                   contentFit="cover"

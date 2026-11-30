@@ -1,4 +1,4 @@
-﻿import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   ArrowRight,
@@ -111,6 +111,7 @@ const TRADES = [
 ];
 
 export default function TradesScreen() {
+  const t = useT();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -128,7 +129,7 @@ export default function TradesScreen() {
           <View className="flex-row items-center gap-1.5 rounded-full bg-orange-50 px-3.5 py-1 border border-orange-200 shadow-xs">
             <Sparkles size={14} color="#ea580c" />
             <Text className="text-xs font-extrabold text-[#ea580c]">
-              High Demand Trades
+              {t("screens.highDemandTrades")}
             </Text>
           </View>
 
@@ -143,7 +144,7 @@ export default function TradesScreen() {
             }}
             className="text-center"
           >
-            Supported Trades & Service Specialties
+            {t("screens.supportedTradesServiceSpecialties")}
           </Text>
 
           <Text
@@ -156,15 +157,15 @@ export default function TradesScreen() {
             }}
             className="text-center"
           >
-            Explore high-earning crafts across Telangana with guaranteed booking volume and transparent weekly settlements.
+            {t("screens.exploreHighEarningCraftsAcrossTelangana")}
           </Text>
 
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push("/apply")}
-            className="mt-8 flex-row items-center justify-center gap-2 rounded-full bg-[#f87000] active:bg-[#ea580c] px-8 py-3.5 shadow-lg shadow-orange-500/25"
+            className="mt-8 flex-row items-center justify-center gap-2 rounded-full bg-signal-500 active:bg-[#ea580c] px-8 py-3.5 shadow-lg shadow-orange-500/25"
           >
-            <Text className="text-sm font-extrabold text-white">Apply for Any Trade</Text>
+            <Text className="text-sm font-extrabold text-white">{t("screens.applyForAnyTrade")}</Text>
             <ArrowRight size={16} color="#ffffff" />
           </Pressable>
         </View>
@@ -233,7 +234,7 @@ export default function TradesScreen() {
                 <View className="mt-7 pt-4 border-t border-slate-100 flex-row items-center justify-between">
                   <View className="flex-row items-center gap-1.5">
                     <CheckCircle2 size={16} color="#059669" />
-                    <Text className="text-xs font-bold text-emerald-700">Instant Booking Dispatch</Text>
+                    <Text className="text-xs font-bold text-emerald-700">{t("screens.instantBookingDispatch")}</Text>
                   </View>
 
                   <Pressable
@@ -241,7 +242,7 @@ export default function TradesScreen() {
                     onPress={() => router.push(`/apply?trade=${trade.slug}`)}
                     className="flex-row items-center gap-1.5 rounded-full bg-navy-900 active:bg-slate-800 px-4 py-2"
                   >
-                    <Text className="text-xs font-bold text-white">Apply Now</Text>
+                    <Text className="text-xs font-bold text-white">{t("screens.applyNow")}</Text>
                     <ArrowRight size={14} color="#ffffff" />
                   </Pressable>
                 </View>
@@ -254,7 +255,7 @@ export default function TradesScreen() {
       {/* Contractor & Multi-Crew Section */}
       <View className="px-5 py-12 sm:py-16">
         <View
-          className={`mx-auto w-full max-w-6xl rounded-3xl bg-[#00112e] p-8 sm:p-12 text-white shadow-2xl border border-white/10 ${
+          className={`mx-auto w-full max-w-6xl rounded-3xl bg-navy-900 p-8 sm:p-12 text-white shadow-2xl border border-white/10 ${
             isDesktop ? "flex-row items-center justify-between gap-8" : "gap-6"
           }`}
         >
@@ -262,7 +263,7 @@ export default function TradesScreen() {
             <View className="self-start flex-row items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 border border-white/20">
               <Users size={14} color="#fcd34d" />
               <Text className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
-                Contractors & Fleet Suppliers
+                {t("screens.contractorsFleetSuppliers")}
               </Text>
             </View>
             <Text
@@ -274,10 +275,10 @@ export default function TradesScreen() {
                 color: "#ffffff",
               }}
             >
-              Supply Multi-Person Crews & Custom Projects
+              {t("screens.supplyMultiPersonCrewsCustomProjects")}
             </Text>
             <Text className="mt-2 text-sm sm:text-base text-slate-300 leading-relaxed">
-              Are you a contractor or team lead with 3+ technicians? Dispatch full crews for commercial renovations, corporate maintenance contracts, and large-scale installations.
+              {t("screens.areYouAContractorOrTeam")}
             </Text>
           </View>
 
@@ -288,8 +289,8 @@ export default function TradesScreen() {
               isDesktop ? "self-center" : "self-start mt-2"
             }`}
           >
-            <Text className="text-sm font-extrabold text-[#00112e]">
-              Register Contractor Crew →
+            <Text className="text-sm font-extrabold text-navy-900">
+              {t("screens.registerContractorCrew")}
             </Text>
           </Pressable>
         </View>

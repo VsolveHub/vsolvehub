@@ -1,20 +1,5 @@
-import { Text } from "@vsolve/mobile-ui";
-import {
-  ArrowRight,
-  Briefcase,
-  CheckCircle2,
-  Download,
-  IndianRupee,
-  MapPin,
-  PauseCircle,
-  Pencil,
-  Play,
-  RotateCcw,
-  Sparkles,
-  UserPlus,
-  Users,
-  Zap,
-} from "lucide-react-native";
+import { Text, useT } from "@vsolve/mobile-ui";
+import { Briefcase, Download, IndianRupee, MapPin, PauseCircle, Pencil, Play, RotateCcw, UserPlus, Zap } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
 import type { PartnerListing } from "../model";
@@ -71,6 +56,7 @@ export function ListingCard({
   onDuplicate?: (listing: PartnerListing) => void;
   isActionPending?: boolean;
 }) {
+  const t = useT();
   const status = (listing.status ?? "").toUpperCase();
   const isDraft = status === "DRAFT" || status === "UNPUBLISHED";
   const isClosed = status === "CLOSED" || status === "EXPIRED";
@@ -121,13 +107,13 @@ export function ListingCard({
       className="mb-3 p-4"
     >
       {/* 1. Job Title */}
-      <Text className="text-base font-semibold text-text" numberOfLines={1}>
+      <Text className="text-base font-semibold text-text">
         {listing.title}
       </Text>
 
       {/* 2. Company / Poster Line */}
       {companyLine ? (
-        <Text className="mt-1 text-xs text-[#756c5e]" numberOfLines={1}>
+        <Text className="mt-1 text-xs text-warm-500">
           {companyLine}
         </Text>
       ) : null}
@@ -137,14 +123,14 @@ export function ListingCard({
         {location ? (
           <View className="flex-row items-center gap-1">
             <MapPin size={12} color="#756c5e" />
-            <Text className="text-xs text-[#756c5e]">{location}</Text>
+            <Text className="text-xs text-warm-500">{location}</Text>
           </View>
         ) : null}
 
         {exp ? (
           <View className="flex-row items-center gap-1">
             <Briefcase size={12} color="#756c5e" />
-            <Text className="text-xs text-[#756c5e]">{exp}</Text>
+            <Text className="text-xs text-warm-500">{exp}</Text>
           </View>
         ) : null}
       </View>
@@ -177,7 +163,7 @@ export function ListingCard({
           ))}
         </View>
       ) : listing.description ? (
-        <Text numberOfLines={2} className="mt-2 text-xs text-[#756c5e] leading-relaxed">
+        <Text className="mt-2 text-xs text-warm-500 leading-relaxed">
           {listing.description}
         </Text>
       ) : null}
@@ -186,29 +172,27 @@ export function ListingCard({
       <View className="mt-2.5 flex-row items-center gap-2">
         {isLive ? (
           <View className="rounded-full border border-success-line bg-success-surface px-2.5 py-0.5">
-            <Text className="text-[10px] font-bold text-success-text">Live on app</Text>
+            <Text className="text-xs font-bold text-success-text">{t("screens.liveOnApp")}</Text>
           </View>
         ) : isDraft ? (
           <View className="rounded-full border border-line bg-surface-sunken px-2.5 py-0.5">
-            <Text className="text-[10px] font-bold text-text-secondary">Draft</Text>
+            <Text className="text-xs font-bold text-text-secondary">{t("apply.statusBanner.draft.label")}</Text>
           </View>
         ) : (
           <View className="rounded-full border border-danger-line bg-danger-surface px-2.5 py-0.5">
-            <Text className="text-[10px] font-bold text-danger-text">Closed</Text>
+            <Text className="text-xs font-bold text-danger-text">{t("apply.statusBanner.offboarded.label")}</Text>
           </View>
         )}
 
-        <Text className="text-[11px] text-[#756c5e]">{dateText}</Text>
+        <Text className="text-xs text-warm-500">{dateText}</Text>
       </View>
 
       {/* 8. Activity Stats Lines */}
       <View className="mt-3 gap-0.5 border-t border-line pt-3">
-        <Text className="text-[11px] text-[#756c5e]">
-          {counts.applied} applied · {counts.shortlisted} approved · {counts.interviews} interviews
-        </Text>
-        <Text className="text-[11px] text-[#756c5e]">
-          {counts.views} views · 0 hire clicks · 0 saves · 0 shares
-        </Text>
+        <Text className="text-xs text-warm-500">
+          {t("screens.appliedApprovedInterviews", { applied: counts.applied, shortlisted: counts.shortlisted, interviews: counts.interviews })}</Text>
+        <Text className="text-xs text-warm-500">
+          {t("screens.views0HireClicks0Saves", { views: counts.views })}</Text>
       </View>
 
       {/* 9. Action Buttons */}
@@ -247,7 +231,7 @@ export function ListingCard({
           >
             <Zap size={13} color="#f87000" />
             <Text className="text-xs font-semibold text-text">
-              Boost repost for free (0/3)
+              {t("screens.boostRepostForFree03")}
             </Text>
           </Pressable>
 
@@ -266,8 +250,7 @@ export function ListingCard({
             >
               <UserPlus size={13} color="#071328" />
               <Text className="text-xs font-semibold text-text">
-                {counts.matches} Matches
-              </Text>
+                {t("screens.matches", { matches: counts.matches })}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -289,7 +272,7 @@ export function ListingCard({
               className="flex-row items-center gap-1.5 px-3 py-2 active:bg-surface-hover"
             >
               <PauseCircle size={13} color="#071328" />
-              <Text className="text-xs font-semibold text-text">Pause post</Text>
+              <Text className="text-xs font-semibold text-text">{t("screens.pausePost")}</Text>
             </Pressable>
           ) : isClosed && onRepublish ? (
             <Pressable
@@ -305,7 +288,7 @@ export function ListingCard({
               className="flex-row items-center gap-1.5 px-3 py-2 active:bg-surface-hover"
             >
               <RotateCcw size={13} color="#071328" />
-              <Text className="text-xs font-semibold text-text">Republish</Text>
+              <Text className="text-xs font-semibold text-text">{t("screens.republish")}</Text>
             </Pressable>
           ) : null}
 
@@ -324,7 +307,7 @@ export function ListingCard({
               className="flex-row items-center gap-1.5 px-3 py-2 active:bg-surface-hover"
             >
               <Pencil size={13} color="#071328" />
-              <Text className="text-xs font-semibold text-text">Edit job</Text>
+              <Text className="text-xs font-semibold text-text">{t("listings.card.editJob")}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -342,7 +325,7 @@ export function ListingCard({
             className="flex-row items-center justify-center gap-2 py-3 px-4 active:opacity-90 mt-1"
           >
             <Play size={14} color="#ffffff" fill="#ffffff" />
-            <Text className="text-xs font-bold text-white">Publish now</Text>
+            <Text className="text-xs font-bold text-white">{t("listings.card.publishNow")}</Text>
           </Pressable>
         ) : null}
       </View>

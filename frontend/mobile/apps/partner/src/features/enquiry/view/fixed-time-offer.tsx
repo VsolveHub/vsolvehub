@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/visit/view/fixed-time-offer.tsx
 import { useServerCountdown } from "@vsolve/query/native";
-import { Button, ErrorState, FactTile, Sheet, Text, formatMoney } from "@vsolve/mobile-ui";
+import { Button, ErrorState, FactTile, Sheet, Text, formatMoney, useT } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -17,6 +17,7 @@ const PASS_REASONS: readonly { code: DeclineReasonCode; label: string }[] = [
 ];
 
 export function FixedTimeOffer({ enquiry }: { enquiry: EnquiryRecord }) {
+  const t = useT();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const accept = useAcceptEnquiry(enquiry.id);
   const decline = useDeclineEnquiry(enquiry.id);
@@ -30,8 +31,8 @@ export function FixedTimeOffer({ enquiry }: { enquiry: EnquiryRecord }) {
       <ErrorState
         inline
         severity="info"
-        title="No visit time yet"
-        message="The customer has not picked a time for this visit. We will send it to you the moment they do."
+        title={t("visit.fixedOffer.noTime.title")}
+        message={t("visit.fixedOffer.noTime.message")}
       />
     );
   }
@@ -56,26 +57,26 @@ export function FixedTimeOffer({ enquiry }: { enquiry: EnquiryRecord }) {
         ) : null}
         {enquiry.fixedVisitEarningPaise === null ? null : (
           <>
-            <Text className="text-[0.6875rem] font-bold uppercase tracking-[0.06em] text-action-text">You receive</Text>
+            <Text className="text-xs font-bold uppercase tracking-[0.06em] text-action-text">{t("notifications.fixedVisit.youReceive")}</Text>
             <Text className="text-[2.75rem] font-extrabold leading-none tracking-[-0.025em] text-action-text">{formatMoney(enquiry.fixedVisitEarningPaise)}</Text>
           </>
         )}
       </View>
       <View className="flex-row flex-wrap gap-2.5">
-        <View className="w-[48%]"><FactTile icon={<Pictogram name="papers" size="md" />} label="Service" value={enquiry.serviceName} /></View>
+        <View className="w-[48%]"><FactTile icon={<Pictogram name="papers" size="md" />} label={t("notifications.liveBooking.service")} value={enquiry.serviceName} /></View>
         <View className="w-[48%]">
-          <FactTile icon={<Pictogram name="distance" size="md" />} label="Area" value={enquiry.approximateArea.trim() === "" ? "Not given" : enquiry.approximateArea} onClick={() => setShowingAreaDetail(true)} />
+          <FactTile icon={<Pictogram name="distance" size="md" />} label={t("apply.employer.field.area.label")} value={enquiry.approximateArea.trim() === "" ? "Not given" : enquiry.approximateArea} onClick={() => setShowingAreaDetail(true)} />
         </View>
-        <View className="w-[48%]"><FactTile icon={<Pictogram name="date" size="md" />} label="Date" value={dateLabel} /></View>
-        <View className="w-[48%]"><FactTile icon={<Pictogram name="time" size="md" />} label="Starts" value={startsLabel} /></View>
+        <View className="w-[48%]"><FactTile icon={<Pictogram name="date" size="md" />} label={t("home.workHome.fact.date")} value={dateLabel} /></View>
+        <View className="w-[48%]"><FactTile icon={<Pictogram name="time" size="md" />} label={t("home.workHome.fact.starts")} value={startsLabel} /></View>
       </View>
-      <Text className="text-sm leading-6 text-text-secondary">The customer picked this time. Take it or pass — there is nothing to schedule.</Text>
+      <Text className="text-sm leading-6 text-text-secondary">{t("notifications.fixedVisit.note")}</Text>
       {accept.isError ? (
         <ErrorState
           inline
           severity="warning"
-          title="This visit was taken by another professional"
-          message="Someone accepted it first. Nothing is owed either way, and the next offer will reach you the same way."
+          title={t("visit.fixedOffer.taken.title")}
+          message={t("visit.fixedOffer.taken.message")}
         />
       ) : null}
       <Pressable
@@ -87,10 +88,10 @@ export function FixedTimeOffer({ enquiry }: { enquiry: EnquiryRecord }) {
         <Pictogram name="yes" size="lg" className="text-surface" />
         <Text className="text-xl font-bold text-surface">{accept.isPending ? "Accepting…" : "Take this visit"}</Text>
       </Pressable>
-      <Button block variant="outline" size="lg" onPress={() => setPassing(true)} disabled={busy} loading={decline.isPending} loadingLabel="Passing">
-        Pass
+      <Button block variant="outline" size="lg" onPress={() => setPassing(true)} disabled={busy} loading={decline.isPending} loadingLabel={t("visit.fixedOffer.passing")}>
+        {t("work.crewOfferDecline.pass")}
       </Button>
-      <Sheet open={passing} onOpenChange={setPassing} title="Pass on this visit" description="Tell us why so the next offer fits better.">
+      <Sheet open={passing} onOpenChange={setPassing} title={t("screens.passOnThisVisit")} description={t("screens.tellUsWhySoTheNext")}>
         <View className="gap-2">
           {PASS_REASONS.map((reason) => (
             <Pressable
@@ -105,7 +106,7 @@ export function FixedTimeOffer({ enquiry }: { enquiry: EnquiryRecord }) {
           ))}
         </View>
       </Sheet>
-      <Sheet open={showingAreaDetail} onOpenChange={setShowingAreaDetail} title="Area">
+      <Sheet open={showingAreaDetail} onOpenChange={setShowingAreaDetail} title={t("apply.employer.field.area.label")}>
         <Text className="text-sm leading-6 text-text-secondary">
           {enquiry.approximateArea.trim() === "" ? "The customer has not given an area." : `Near ${enquiry.approximateArea}. The street is shared after payment.`}
         </Text>

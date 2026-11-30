@@ -22,7 +22,7 @@ export function MaterialListRows({
             <Text className="text-sm font-bold leading-5 text-text">{row.title}</Text>
             {row.spec !== null ? <Text className="text-xs leading-4 text-text-muted">{row.spec}</Text> : null}
             {row.note !== null ? (
-              <Text className="mt-0.5 text-[11px] leading-4 text-text-muted">{row.note}</Text>
+              <Text className="mt-0.5 text-xs leading-4 text-text-muted">{row.note}</Text>
             ) : null}
           </View>
           <Text className="shrink-0 text-sm font-extrabold text-text">{row.quantityLabel}</Text>

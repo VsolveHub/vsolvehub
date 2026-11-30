@@ -3,6 +3,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import AssistantMessage
+from .modes import AssistantMode
 
 ACTION_TYPES = (
     "QUICK_REPLY",
@@ -47,6 +48,13 @@ class AssistantConversationSerializer(serializers.Serializer[dict[str, object]])
     is_answering = serializers.BooleanField()
     signed_in = serializers.BooleanField()
     has_open_booking = serializers.BooleanField()
+    mode = serializers.ChoiceField(
+        choices=AssistantMode.choices,
+        help_text=(
+            "Who answers: `ai`, the AI agent, or `guided`, fixed steps and buttons with no AI. "
+            "The server's `AI_ASSISTANT_ENABLED` switch decides; it can change between reads."
+        ),
+    )
 
 
 class AssistantConversationCreatedSerializer(serializers.Serializer[dict[str, object]]):

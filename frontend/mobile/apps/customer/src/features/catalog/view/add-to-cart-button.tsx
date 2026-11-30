@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/catalog/components/add-to-cart-button.tsx
-import { Text, cn } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, cn } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
@@ -10,6 +10,8 @@ type AddToCartButtonProps = {
   variantId: string;
   className?: string;
   size?: "default" | "compact";
+  /** Replaces opening /cart, for a button shown on the cart itself (the options sheet). */
+  onViewCart?: () => void;
 };
 
 const DEFAULT_CLASS =
@@ -18,7 +20,7 @@ const DEFAULT_CLASS =
 const COMPACT_CLASS =
   "min-h-10 shrink-0 flex-row items-center justify-center rounded-xl bg-navy-900 px-5 shadow-xs active:scale-[0.98] disabled:opacity-50";
 
-export function AddToCartButton({ variantId, className, size = "default" }: AddToCartButtonProps) {
+export function AddToCartButton({ variantId, className, size = "default", onViewCart }: AddToCartButtonProps) {
   const router = useRouter();
   const cartQuery = useCart();
   const addItem = useAddCartItem();
@@ -84,13 +86,13 @@ export function AddToCartButton({ variantId, className, size = "default" }: AddT
         <Pressable
           accessibilityRole="link"
           accessibilityLabel="View Cart"
-          onPress={() => router.push("/cart" as never)}
+          onPress={() => (onViewCart ? onViewCart() : router.push("/cart" as never))}
           hitSlop={6}
           className="flex-row items-center gap-1 active:opacity-75"
         >
-          <Text className="text-xs font-bold text-[#EA580C]">View Cart</Text>
+          <Text className="text-xs font-bold text-action-strong">View Cart</Text>
           <Svg viewBox="0 0 20 20" width={12} height={12} fill="none">
-            <Path d="m7.5 4.5 5.5 5.5-5.5 5.5" stroke="#EA580C" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+            <Path d="m7.5 4.5 5.5 5.5-5.5 5.5" stroke={COLOR_TOKENS.actionStrong} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
         </Pressable>
 
@@ -103,9 +105,9 @@ export function AddToCartButton({ variantId, className, size = "default" }: AddT
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             onPress={handleDecrement}
             disabled={isUpdating || isRemoving}
-            className="size-7 items-center justify-center rounded-lg bg-[#FFF6ED] active:bg-[#FFE5D3] disabled:opacity-40"
+            className="size-7 items-center justify-center rounded-lg bg-action-surface active:bg-signal-100 disabled:opacity-40"
           >
-            <Svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="#EA580C" strokeWidth={2.5} strokeLinecap="round">
+            <Svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke={COLOR_TOKENS.actionStrong} strokeWidth={2.5} strokeLinecap="round">
               <Path d="M5 12h14" />
             </Svg>
           </Pressable>
@@ -124,9 +126,9 @@ export function AddToCartButton({ variantId, className, size = "default" }: AddT
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             onPress={handleIncrement}
             disabled={isUpdating}
-            className="size-7 items-center justify-center rounded-lg bg-[#FFF6ED] active:bg-[#FFE5D3] disabled:opacity-40"
+            className="size-7 items-center justify-center rounded-lg bg-action-surface active:bg-signal-100 disabled:opacity-40"
           >
-            <Svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="#EA580C" strokeWidth={2.5} strokeLinecap="round">
+            <Svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke={COLOR_TOKENS.actionStrong} strokeWidth={2.5} strokeLinecap="round">
               <Path d="M12 5v14M5 12h14" />
             </Svg>
           </Pressable>

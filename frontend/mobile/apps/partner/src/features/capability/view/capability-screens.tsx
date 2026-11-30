@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/capability/view/capability-screens.tsx
 import { describeError } from "@vsolve/query/native";
-import { Button, Card, ErrorState, Field, Input, Text } from "@vsolve/mobile-ui";
+import { Button, Card, ErrorState, Field, Input, Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -54,6 +54,7 @@ function messageOf(error: unknown): string | null {
 }
 
 export function RegistrationScreen() {
+  const t = useT();
   const role = usePartnerRole();
   const partnerOnly = { enabled: role.isResolved && role.isPartner };
 
@@ -108,11 +109,10 @@ export function RegistrationScreen() {
     <View className="flex-col gap-6">
       <View>
         <Text accessibilityRole="header" className="text-xl font-bold text-text">
-          Specialist work
+          {t("apply.steps.capabilities")}
         </Text>
         <Text className="mt-2 text-sm leading-6 text-text-secondary">
-          Supplying a crew by the day, or quoting for a whole project, is reviewed separately from ordinary jobs.
-          Asking costs nothing and does not affect the work you already do.
+          {t("me.capability.screen.specialistWork.description")}
         </Text>
       </View>
 
@@ -126,7 +126,7 @@ export function RegistrationScreen() {
       />
 
       <View>
-        <Text className="text-base font-semibold text-text">Where your requests stand</Text>
+        <Text className="text-base font-semibold text-text">{t("me.capability.screen.whereRequestsStand")}</Text>
         <CapabilityStatusList
           className="mt-3"
           state={partnerOnly.enabled ? statusState : { status: "ready", data: [] }}
@@ -135,7 +135,7 @@ export function RegistrationScreen() {
       </View>
 
       <View>
-        <Text className="text-base font-semibold text-text">Ask to be approved</Text>
+        <Text className="text-base font-semibold text-text">{t("me.capability.screen.askToBeApproved")}</Text>
         <CapabilityPicker
           className="mt-3"
           state={asyncStateFrom(options, describeCapabilityOptions)}
@@ -173,6 +173,7 @@ const BUSINESS_FIELDS: readonly BusinessField[] = [
 ];
 
 export function BusinessProfileScreen() {
+  const t = useT();
   const router = useRouter();
   const profile = usePartnerBusinessProfile();
   const options = useCapabilityOptions();
@@ -196,21 +197,20 @@ export function BusinessProfileScreen() {
     <View className="flex-col gap-6">
       <View>
         <Text accessibilityRole="header" className="text-xl font-bold text-text">
-          How you work
+          {t("apply.steps.business")}
         </Text>
         <Text className="mt-2 text-sm leading-6 text-text-secondary">
-          This decides who signs, who is liable and who the customer pays. We never work it out from the services
-          you offer.
+          {t("me.capability.screen.howYouWork.description")}
         </Text>
       </View>
 
       {options.isPending || profile.isPending ? (
-        <Text className="text-sm text-text-secondary">Loading your details…</Text>
+        <Text className="text-sm text-text-secondary">{t("me.capability.screen.loadingDetails")}</Text>
       ) : options.isError ? (
         <ErrorState
-          title="We could not load the options"
-          message="Nothing you have entered is lost. Check your connection and try again."
-          actionLabel="Try again"
+          title={t("me.capability.screen.loadOptionsErrorTitle")}
+          message={t("me.capability.screen.loadOptionsErrorMessage")}
+          actionLabel={t("common.tryAgain")}
           onAction={() => void options.refetch()}
         />
       ) : (
@@ -225,8 +225,8 @@ export function BusinessProfileScreen() {
           <Card className="flex-col gap-4 p-5">
             {visible.includes("legal_name") ? (
               <Field
-                label="Registered business name"
-                description="As it appears on your registration, if you have one."
+                label={t("me.capability.business.legalNameLabel")}
+                description={t("me.capability.business.legalNameDescription")}
                 error={problemFor("legal_name")}
               >
                 <Input value={current.legal_name} autoComplete="organization" onChangeText={(value) => update({ legal_name: value })} />
@@ -234,7 +234,7 @@ export function BusinessProfileScreen() {
             ) : null}
 
             {visible.includes("registration_number") ? (
-              <Field label="Registration number" error={problemFor("registration_number")}>
+              <Field label={t("me.capability.business.registrationNumberLabel")} error={problemFor("registration_number")}>
                 <Input
                   value={current.registration_number}
                   onChangeText={(value) => update({ registration_number: value })}
@@ -257,7 +257,7 @@ export function BusinessProfileScreen() {
               >
                 {current.gst_registered ? <Text className="text-xs text-action-text">✓</Text> : null}
               </View>
-              <Text className="text-sm text-text-secondary">I am GST registered</Text>
+              <Text className="text-sm text-text-secondary">{t("me.capability.business.gstRegisteredLabel")}</Text>
             </Pressable>
 
             {current.gst_registered ? (
@@ -266,7 +266,7 @@ export function BusinessProfileScreen() {
               </Field>
             ) : null}
 
-            <Field label="Years in operation" error={problemFor("years_in_operation")}>
+            <Field label={t("me.capability.business.yearsInOperationLabel")} error={problemFor("years_in_operation")}>
               <Input
                 keyboardType="number-pad"
                 value={String(current.years_in_operation)}
@@ -280,34 +280,33 @@ export function BusinessProfileScreen() {
 
           {expected.length > 0 ? (
             <Text className="text-sm text-text-secondary">
-              An agency or vendor is usually asked for a registered business name. You can save without one and add
-              it later.
+              {t("me.capability.business.expectedNameHint")}
             </Text>
           ) : null}
 
           {save.isError ? (
-            <ErrorState inline title="We could not save this" message={messageOf(save.error) ?? ""} severity="error" />
+            <ErrorState inline title={t("apply.editor.saveFailed.title")} message={messageOf(save.error) ?? ""} severity="error" />
           ) : null}
 
           {save.isSuccess ? (
             <Text accessibilityLiveRegion="polite" className="text-sm font-medium text-success-text">
-              Saved.
+              {t("me.capability.business.saved")}
             </Text>
           ) : null}
 
           <View className="flex-row flex-wrap gap-3">
             <Button
               loading={save.isPending}
-              loadingLabel="Saving"
+              loadingLabel={t("common.saving")}
               onPress={() => {
                 if (refusals.length > 0) return;
                 save.mutate(current);
               }}
             >
-              Save
+              {t("common.save")}
             </Button>
             <Button variant="ghost" onPress={() => router.push("/apply/capabilities")}>
-              Back to specialist work
+              {t("me.capability.backToSpecialistWork")}
             </Button>
           </View>
         </View>
@@ -317,6 +316,7 @@ export function BusinessProfileScreen() {
 }
 
 export function InsuranceScreen() {
+  const t = useT();
   const router = useRouter();
   const insurance = usePartnerInsurance();
   const options = useCapabilityOptions();
@@ -331,21 +331,20 @@ export function InsuranceScreen() {
     <View className="flex-col gap-6">
       <View>
         <Text accessibilityRole="header" className="text-xl font-bold text-text">
-          Worker insurance
+          {t("apply.steps.insurance")}
         </Text>
         <Text className="mt-2 text-sm leading-6 text-text-secondary">
-          Required before workforce capabilities are approved. Operations checks it — until then it is a
-          declaration, not cover we have stood behind.
+          {t("me.capability.screen.insurance.description")}
         </Text>
       </View>
 
       {insurance.isPending ? (
-        <Text className="text-sm text-text-secondary">Loading your declaration…</Text>
+        <Text className="text-sm text-text-secondary">{t("me.capability.screen.loadingDeclaration")}</Text>
       ) : insurance.isError ? (
         <ErrorState
-          title="We could not load your declaration"
-          message="Nothing you have entered is lost. Check your connection and try again."
-          actionLabel="Try again"
+          title={t("me.capability.screen.loadDeclarationErrorTitle")}
+          message={t("me.capability.screen.loadOptionsErrorMessage")}
+          actionLabel={t("common.tryAgain")}
           onAction={() => void insurance.refetch()}
         />
       ) : (
@@ -379,13 +378,14 @@ export function InsuranceScreen() {
       )}
 
       <Button variant="ghost" onPress={() => router.push("/apply/capabilities")}>
-        Back to specialist work
+        {t("me.capability.backToSpecialistWork")}
       </Button>
     </View>
   );
 }
 
 export function DemandScreen() {
+  const t = useT();
   const role = usePartnerRole();
   const enabled = role.isResolved && role.isPartner;
 
@@ -403,11 +403,10 @@ export function DemandScreen() {
     <View className="flex-col gap-6">
       <View>
         <Text accessibilityRole="header" className="text-xl font-bold text-text">
-          Work near you
+          {t("apply.steps.demand")}
         </Text>
         <Text className="mt-2 text-sm leading-6 text-text-secondary">
-          Live requests from customers in the areas you chose. Names, phone numbers and exact addresses stay hidden
-          until a customer invites you.
+          {t("me.capability.screen.demand.description")}
         </Text>
       </View>
 
@@ -415,10 +414,9 @@ export function DemandScreen() {
 
       {role.isResolved && !role.isPartner ? (
         <Card className="p-5">
-          <Text className="text-base font-semibold text-text">Finish the steps above to see work</Text>
+          <Text className="text-base font-semibold text-text">{t("me.capability.screen.demand.finishStepsTitle")}</Text>
           <Text className="mt-1 text-sm leading-6 text-text-secondary">
-            We match requests against the service and the city you give us. Until we have both, there is nothing
-            honest to show you here.
+            {t("me.capability.screen.demand.finishStepsBody")}
           </Text>
         </Card>
       ) : (

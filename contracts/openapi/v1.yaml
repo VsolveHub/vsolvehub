@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.120.0
+  version: 1.124.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -198,7 +198,6 @@ paths:
       - Assistant
       security:
       - cookieAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -206,13 +205,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssistantConversation'
           description: ''
-        '404':
+        '403':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
-        '503':
+        '404':
           content:
             application/json:
               schema:
@@ -245,13 +244,18 @@ paths:
         required: true
       security:
       - cookieAuth: []
-      - {}
       responses:
         '200':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AssistantTurn'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
           description: ''
         '404':
           content:
@@ -285,7 +289,6 @@ paths:
       - Assistant
       security:
       - cookieAuth: []
-      - {}
       responses:
         '201':
           content:
@@ -293,7 +296,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssistantConversationCreated'
           description: ''
-        '503':
+        '403':
           content:
             application/json:
               schema:
@@ -26079,10 +26082,19 @@ components:
           type: boolean
         has_open_booking:
           type: boolean
+        mode:
+          allOf:
+          - $ref: '#/components/schemas/AssistantModeEnum'
+          description: |-
+            Who answers: `ai`, the AI agent, or `guided`, fixed steps and buttons with no AI. The server's `AI_ASSISTANT_ENABLED` switch decides; it can change between reads.
+
+            * `ai` - AI agent
+            * `guided` - Guided chat
       required:
       - has_open_booking
       - is_answering
       - messages
+      - mode
       - signed_in
     AssistantConversationCreated:
       type: object
@@ -26140,6 +26152,14 @@ components:
       required:
       - client_message_id
       - text
+    AssistantModeEnum:
+      enum:
+      - ai
+      - guided
+      type: string
+      description: |-
+        * `ai` - AI agent
+        * `guided` - Guided chat
     AssistantTurn:
       type: object
       properties:
@@ -26648,12 +26668,33 @@ components:
       description: |-
         * `INSTANT` - Instant
         * `SCHEDULED` - Scheduled
+    BookingGroupCancelReasonEnum:
+      enum:
+      - WAIT_OR_SCHEDULE
+      - BOOKED_BY_MISTAKE
+      - FOUND_ALTERNATIVE
+      - PRICE
+      - CHANGE_DETAILS
+      - OTHER
+      type: string
+      description: |-
+        * `WAIT_OR_SCHEDULE` - Wait time is too long / Schedule conflict
+        * `BOOKED_BY_MISTAKE` - Booked by mistake
+        * `FOUND_ALTERNATIVE` - Found an alternative service provider
+        * `PRICE` - Pricing or budget concerns
+        * `CHANGE_DETAILS` - Need to change service details or address
+        * `OTHER` - Other reason
     BookingGroupCancelRequest:
       type: object
       properties:
         expected_version:
           type: integer
           minimum: 1
+        reason:
+          $ref: '#/components/schemas/BookingGroupCancelReasonEnum'
+        feedback:
+          type: string
+          maxLength: 500
       required:
       - expected_version
     BookingGroupPage:
@@ -54476,9 +54517,14 @@ components:
         display_order:
           type: integer
           readOnly: true
+        image_url:
+          type: string
+          format: uri
+          readOnly: true
       required:
       - display_order
       - id
+      - image_url
       - kind
       - text
       - title
@@ -57807,6 +57853,11 @@ components:
         checkout_available:
           type: boolean
           readOnly: true
+        hold_expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         can_read_full_estimates:
           type: boolean
           readOnly: true
@@ -57818,6 +57869,7 @@ components:
       - available_tiers
       - can_read_full_estimates
       - checkout_available
+      - hold_expires_at
       - plan
       - server_now
       - visits

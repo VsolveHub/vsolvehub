@@ -1,7 +1,7 @@
 // Ported from frontend/apps/partner/features/work-stack/view/work-home.tsx
 import { ApiRequestError } from "@vsolve/api-client";
 import { useServerCountdown, type Countdown } from "@vsolve/query/native";
-import { Badge, ErrorState, Spinner, Text, cn, formatMoney } from "@vsolve/mobile-ui";
+import { Badge, ErrorState, Spinner, Text, cn, formatMoney, useT } from "@vsolve/mobile-ui";
 import { Redirect, useRouter } from "expo-router";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -37,6 +37,7 @@ function OverviewHome() {
 }
 
 export function WorkHome() {
+  const t = useT();
   const query = usePartnerApplication();
   const isMissing = query.error instanceof ApiRequestError && query.error.status === 404;
 
@@ -50,11 +51,11 @@ export function WorkHome() {
 
   if (query.isError && !isMissing) {
     return (
-      <Home title="Your work">
+      <Home title={t("home.workHome.title")}>
         <ErrorState
-          title="We could not load your account"
-          message="Nothing you have saved is lost. Check your connection and try again."
-          actionLabel="Try again"
+          title={t("home.workHome.accountError.title")}
+          message={t("apply.editor.loadError.message")}
+          actionLabel={t("common.tryAgain")}
           onAction={() => void query.refetch()}
         />
       </Home>
@@ -74,6 +75,7 @@ export function WorkHome() {
 }
 
 function WorkStack() {
+  const t = useT();
   const stack = useWorkStack();
   const performance = usePartnerPerformance();
   const needsYou = stack.items.filter(
@@ -82,7 +84,7 @@ function WorkStack() {
 
   return (
     <ScrollView className="flex-1 bg-ink-900" contentContainerClassName="flex-grow">
-      <Text className="sr-only">Your work</Text>
+      <Text className="sr-only">{t("home.workHome.title")}</Text>
       <View className="relative shrink-0 flex-col px-4 pb-12 pt-6">
         <TodayPlate
           netPaise={performance.data?.today_net_paise ?? null}
@@ -104,15 +106,16 @@ function WorkStack() {
 }
 
 function MonthStrip({ performance }: { performance: PartnerPerformance | null }) {
+  const t = useT();
   if (performance === null) return null;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} className="relative z-10 mt-3" contentContainerClassName="flex-row gap-2 pb-1">
-      <Metric label="This month" value={formatMoney(performance.month_net_paise)} />
+      <Metric label={t("home.workHome.monthStrip.thisMonth")} value={formatMoney(performance.month_net_paise)} />
       <Metric
         label={performance.month_jobs === 1 ? "Job done" : "Jobs done"}
         value={String(performance.month_jobs)}
       />
-      <Metric label="Usual month" value={formatMoney(performance.average_monthly_net_paise)} />
+      <Metric label={t("home.workHome.monthStrip.usualMonth")} value={formatMoney(performance.average_monthly_net_paise)} />
     </ScrollView>
   );
 }
@@ -120,10 +123,10 @@ function MonthStrip({ performance }: { performance: PartnerPerformance | null })
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <View className="min-w-[7.5rem] shrink-0 flex-col gap-0.5 rounded-2xl border border-surface/10 bg-surface/8 px-3.5 py-2.5">
-      <Text numberOfLines={1} className="text-[1.0625rem] font-extrabold leading-none tracking-[-0.02em] text-surface">
+      <Text className="text-[1.0625rem] font-extrabold leading-none tracking-[-0.02em] text-surface">
         {value}
       </Text>
-      <Text numberOfLines={1} className="text-[0.6875rem] font-medium text-surface/55">
+      <Text className="text-xs font-medium text-surface/55">
         {label}
       </Text>
     </View>
@@ -137,11 +140,12 @@ function StackBody({
   stack: ReturnType<typeof useWorkStack>;
   needsYou: readonly WorkItem[];
 }) {
+  const t = useT();
   if (stack.isPending) {
     return (
       <View className="flex-1 flex-row items-center justify-center gap-2 py-16">
         <Spinner size="sm" />
-        <Text className="text-text-secondary">Loading your work…</Text>
+        <Text className="text-text-secondary">{t("home.workHome.stack.loading")}</Text>
       </View>
     );
   }
@@ -149,9 +153,9 @@ function StackBody({
   if (stack.error) {
     return (
       <ErrorState
-        title="We could not load your work"
-        message="Nothing has changed. Check your connection and try again."
-        actionLabel="Try again"
+        title={t("home.workHome.stack.error.title")}
+        message={t("common.nothingChanged")}
+        actionLabel={t("common.tryAgain")}
         onAction={() => stack.refetch()}
       />
     );
@@ -162,8 +166,8 @@ function StackBody({
   return (
     <View className="flex-col gap-2.5">
       <View className="flex-row items-baseline justify-between gap-3 px-0.5">
-        <Text className="text-xs font-bold uppercase tracking-[0.08em] text-text-muted">Needs you</Text>
-        <Text className="rounded-full bg-surface-sunken px-2 py-0.5 text-[0.6875rem] font-bold text-text-muted">
+        <Text className="text-xs font-bold uppercase tracking-[0.08em] text-text-muted">{t("home.workHome.stack.needsYou")}</Text>
+        <Text className="rounded-full bg-surface-sunken px-2 py-0.5 text-xs font-bold text-text-muted">
           {needsYou.length}
         </Text>
       </View>
@@ -184,11 +188,12 @@ function WaitingForWork() {
 }
 
 function TodayPlate({ netPaise, jobs }: { netPaise: number | null; jobs: number | null }) {
+  const t = useT();
   return (
     <View className="relative z-10 flex-col gap-1 pt-2">
-      <Text className="text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-surface/50">Earned today</Text>
+      <Text className="text-xs font-bold uppercase tracking-[0.1em] text-surface/50">{t("home.workHome.today.label")}</Text>
       <View className="min-w-0 flex-row items-end justify-between gap-3">
-        <Text numberOfLines={1} className="min-w-0 text-[1.875rem] font-extrabold leading-none tracking-[-0.03em] text-surface">
+        <Text className="min-w-0 text-[1.875rem] font-extrabold leading-none tracking-[-0.03em] text-surface">
           {netPaise === null ? "—" : formatMoney(netPaise)}
         </Text>
         {jobs === null ? null : (
@@ -230,9 +235,9 @@ function Fact({ name, label, children }: { name: PictogramName; label?: string; 
       <Pictogram name={name} size="sm" className="shrink-0" />
       <View className="min-w-0 flex-col">
         {label === undefined ? null : (
-          <Text className="text-[0.6875rem] font-semibold uppercase tracking-[0.04em] opacity-70">{label}</Text>
+          <Text className="text-xs font-semibold uppercase tracking-[0.04em] opacity-70">{label}</Text>
         )}
-        <Text numberOfLines={1} className="text-[0.9375rem] font-bold">
+        <Text className="text-[0.9375rem] font-bold">
           {children}
         </Text>
       </View>
@@ -294,6 +299,7 @@ function cardLabel(item: WorkItem): string {
 }
 
 function ScheduleFacts({ item }: { readonly item: WorkItem }) {
+  const t = useT();
   const date = dateLabel(item);
   const starts = startTimeLabel(item);
   const duration = durationLabel(item.durationMinutes);
@@ -302,22 +308,22 @@ function ScheduleFacts({ item }: { readonly item: WorkItem }) {
     <View className="flex-row flex-wrap gap-x-3 gap-y-2">
       {date === null ? null : (
         <View className="min-w-[45%] flex-1">
-          <Fact name="date" label="Date">{date}</Fact>
+          <Fact name="date" label={t("home.workHome.fact.date")}>{date}</Fact>
         </View>
       )}
       {starts === null ? null : (
         <View className="min-w-[45%] flex-1">
-          <Fact name="time" label="Starts">{starts}</Fact>
+          <Fact name="time" label={t("home.workHome.fact.starts")}>{starts}</Fact>
         </View>
       )}
       {duration === null ? null : (
         <View className="min-w-[45%] flex-1">
-          <Fact name="time" label="Duration">{duration}</Fact>
+          <Fact name="time" label={t("home.workHome.fact.duration")}>{duration}</Fact>
         </View>
       )}
       {item.areaLabel === null ? null : (
         <View className="min-w-[45%] flex-1">
-          <Fact name="distance" label="Area">{item.areaLabel}</Fact>
+          <Fact name="distance" label={t("apply.employer.field.area.label")}>{item.areaLabel}</Fact>
         </View>
       )}
     </View>
@@ -339,6 +345,7 @@ function CardLink({ item, className, children }: { item: WorkItem; className: st
 }
 
 function LiveOfferCard({ item }: { item: WorkItem }) {
+  const t = useT();
   const countdown = useServerCountdown(item.respondsBy, 1000);
   if (countdown?.isExpired) return null;
   return (
@@ -352,7 +359,7 @@ function LiveOfferCard({ item }: { item: WorkItem }) {
           <View className="flex-row items-baseline gap-2">
             <Text className="text-[1.875rem] font-extrabold leading-none tracking-[-0.02em] text-text">{money(item.amountPaise)}</Text>
             {item.amountLabel === null ? null : (
-              <Text className="text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-text opacity-70">{item.amountLabel}</Text>
+              <Text className="text-xs font-bold uppercase tracking-[0.04em] text-text opacity-70">{item.amountLabel}</Text>
             )}
           </View>
         </View>
@@ -361,7 +368,7 @@ function LiveOfferCard({ item }: { item: WorkItem }) {
       <ScheduleFacts item={item} />
       <View className={cn(BAR, "bg-surface")}>
         <Pictogram name="yes" size="md" className="text-success-text" />
-        <Text className="text-base font-bold text-text">Take this job</Text>
+        <Text className="text-base font-bold text-text">{t("home.workHome.liveOffer.cta")}</Text>
       </View>
     </CardLink>
   );
@@ -380,7 +387,7 @@ const STATE_TONE: Record<WorkItem["urgency"], "warning" | "action" | "info" | "n
 function CardTitle({ item }: { item: WorkItem }) {
   return (
     <View className="min-w-0 flex-col gap-1">
-      <Text numberOfLines={1} className="text-base font-semibold leading-snug text-text">{item.title}</Text>
+      <Text className="text-base font-semibold leading-snug text-text">{item.title}</Text>
       {item.stateLabel === null ? null : (
         <Badge tone={STATE_TONE[item.urgency]} className="w-fit">{item.stateLabel}</Badge>
       )}
@@ -397,6 +404,7 @@ function CountdownDial({ countdown }: { countdown: Countdown }) {
 }
 
 function NeedsPriceCard({ item }: { item: WorkItem }) {
+  const t = useT();
   const at = whenLabel(item);
   return (
     <CardLink item={item} className={cn(CARD, "border border-line bg-surface")}>
@@ -407,8 +415,8 @@ function NeedsPriceCard({ item }: { item: WorkItem }) {
         <View className="min-w-0 flex-1 flex-col gap-0.75">
           <CardTitle item={item} />
           <View className="flex-col gap-1">
-            {item.areaLabel ? <Fact name="distance" label="Near">{item.areaLabel}</Fact> : null}
-            {at ? <Fact name={item.whenIsDay ? "date" : "time"} label="Requested">{at}</Fact> : null}
+            {item.areaLabel ? <Fact name="distance" label={t("home.workHome.needsPrice.near")}>{item.areaLabel}</Fact> : null}
+            {at ? <Fact name={item.whenIsDay ? "date" : "time"} label={t("home.workHome.needsPrice.requested")}>{at}</Fact> : null}
           </View>
         </View>
       </View>
@@ -421,6 +429,7 @@ function NeedsPriceCard({ item }: { item: WorkItem }) {
 }
 
 function DoingCard({ item }: { item: WorkItem }) {
+  const t = useT();
   return (
     <CardLink item={item} className={cn(CARD, "border border-line border-l-[6px] border-l-action-secondary bg-surface")}>
       <View className="flex-row items-center gap-2.75">
@@ -433,7 +442,7 @@ function DoingCard({ item }: { item: WorkItem }) {
             <View className="flex-row items-baseline gap-2">
               <Text className="text-[1.5rem] font-extrabold leading-none tracking-[-0.02em] text-text">{money(item.amountPaise)}</Text>
               {item.amountLabel === null ? null : (
-                <Text className="text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-text-muted">{item.amountLabel}</Text>
+                <Text className="text-xs font-bold uppercase tracking-[0.04em] text-text-muted">{item.amountLabel}</Text>
               )}
             </View>
           )}
@@ -446,7 +455,7 @@ function DoingCard({ item }: { item: WorkItem }) {
       ) : null}
       <View className={cn(BAR, "bg-action-secondary")}>
         <Pictogram name="go" size="md" className="text-action-secondary-text" />
-        <Text className="text-base font-bold text-action-secondary-text">Open this job</Text>
+        <Text className="text-base font-bold text-action-secondary-text">{t("home.workHome.doing.cta")}</Text>
       </View>
     </CardLink>
   );
@@ -467,11 +476,11 @@ function SettledCard({ item }: { item: WorkItem }) {
         <Pictogram name="done" size="md" className="text-surface" />
       </View>
       <View className="min-w-0 flex-1 flex-col gap-px">
-        <Text numberOfLines={1} className="text-[0.9375rem] font-semibold leading-snug text-success-text">{item.title}</Text>
+        <Text className="text-[0.9375rem] font-semibold leading-snug text-success-text">{item.title}</Text>
         {date === null ? null : (
           <View className="flex-row items-center gap-1">
             <Pictogram name="time" size="xs" className="shrink-0 text-success-text" />
-            <Text numberOfLines={1} className="text-xs font-semibold text-success-text opacity-75">
+            <Text className="text-xs font-semibold text-success-text opacity-75">
               {starts === null ? date : `${date} · ${starts}`}
             </Text>
           </View>
@@ -495,8 +504,8 @@ function AnsweredCard({ item }: { item: WorkItem }) {
         <Pictogram name="price" size="md" className="text-surface" />
       </View>
       <View className="min-w-0 flex-1 flex-col gap-px">
-        <Text numberOfLines={1} className="text-[0.9375rem] font-semibold leading-snug text-info-text">{item.title}</Text>
-        <Text numberOfLines={1} className="text-xs font-semibold text-info-text opacity-75">{item.stateLabel}</Text>
+        <Text className="text-[0.9375rem] font-semibold leading-snug text-info-text">{item.title}</Text>
+        <Text className="text-xs font-semibold text-info-text opacity-75">{item.stateLabel}</Text>
       </View>
       <Pictogram name="go" size="sm" className="shrink-0 text-info-text" />
     </CardLink>
@@ -510,7 +519,7 @@ function OutcomeCard({ item }: { item: WorkItem }) {
         <Pictogram name="no" size="md" className="text-text-muted" />
       </View>
       <View className="min-w-0 flex-1 flex-col gap-px">
-        <Text numberOfLines={1} className="text-[0.9375rem] font-semibold leading-snug text-text">{item.title}</Text>
+        <Text className="text-[0.9375rem] font-semibold leading-snug text-text">{item.title}</Text>
         <Text className="text-xs font-semibold text-text-muted">{item.stateLabel}</Text>
       </View>
       <Pictogram name="go" size="sm" className="shrink-0 text-text-muted" />

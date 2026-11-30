@@ -492,7 +492,7 @@ def directly_assign(*, unit: FulfilmentUnit) -> Reservation | None:
                     fulfilment_unit=unit,
                     partner=candidate,
                     occupied_range=occupied,
-                    expires_at=now + timedelta(seconds=settings.M1_PAYMENT_WINDOW_SECONDS),
+                    expires_at=now + timedelta(seconds=settings.M1_BOOKING_HOLD_SECONDS),
                     status=Reservation.Status.TENTATIVE,
                 )
         except IntegrityError:
@@ -626,7 +626,7 @@ def _commit_locked_unit_offer(
         )
         return offer
     reservation = Reservation.objects.select_for_update().get(id=offer.reservation_id)
-    reservation.expires_at = timezone.now() + timedelta(seconds=settings.M1_PAYMENT_WINDOW_SECONDS)
+    reservation.expires_at = timezone.now() + timedelta(seconds=settings.M1_BOOKING_HOLD_SECONDS)
     reservation.save(update_fields=("expires_at",))
     _set_unit_status(unit, FulfilmentUnit.Status.HELD)
     _sync_group_state(group)
@@ -790,7 +790,12 @@ def _void_open_payment_attempts(
 
 @transaction.atomic
 def cancel_booking_group(
-    *, customer_id: UUID, group_id: UUID, expected_version: int
+    *,
+    customer_id: UUID,
+    group_id: UUID,
+    expected_version: int,
+    reason: str = "",
+    feedback: str = "",
 ) -> BookingGroup:
     # Payment attempts first, then the group — the order capture takes them in
     # (`apply_provider_payment` locks the attempt, then `_materialize_captured_group` the group),
@@ -815,5 +820,10 @@ def cancel_booking_group(
         )
     _void_open_payment_attempts(group=group, already_locked=open_attempts)
     _compensate_group(group, terminal_status=BookingGroup.Status.CANCELLED)
+    # Why the customer cancelled, kept with the booking. A plain column write: it is not a
+    # state change, so it does not move the version the customer just cancelled against.
+    BookingGroup.objects.filter(id=group.id).update(
+        cancellation_reason=reason, cancellation_feedback=feedback.strip()
+    )
     group.refresh_from_db()
     return group

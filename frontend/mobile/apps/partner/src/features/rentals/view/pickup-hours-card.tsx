@@ -164,14 +164,14 @@ export function PickupHoursCard() {
                   key={r.weekday}
                   className="rounded-md border border-line bg-surface-muted px-2 py-0.5"
                 >
-                  <Text className="text-[11px] font-medium text-navy-900">
+                  <Text className="text-xs font-medium text-navy-900">
                     {t(DAY_NAMES[r.weekday]!).slice(0, 3)}: {r.opensAt} - {r.closesAt}
                   </Text>
                 </View>
               ))}
             {daysOffCount > 0 ? (
               <View className="rounded-md bg-amber-50 px-2 py-0.5 border border-amber-200">
-                <Text className="text-[11px] font-semibold text-amber-800">
+                <Text className="text-xs font-semibold text-amber-800">
                   {t("rentals.hours.daysOff", { count: daysOffCount })}
                 </Text>
               </View>
@@ -243,7 +243,7 @@ export function PickupHoursCard() {
                           }`}
                         >
                           <Text
-                            className={`text-[10px] font-bold ${
+                            className={`text-xs font-bold ${
                               row.open ? "text-emerald-800" : "text-text-muted"
                             }`}
                           >
@@ -259,7 +259,7 @@ export function PickupHoursCard() {
                           className="flex-row items-center gap-1 rounded bg-navy-50 px-2 py-1"
                         >
                           <Copy size={11} color={COLOR_TOKENS.navy} />
-                          <Text className="text-[10px] font-semibold text-navy-900">
+                          <Text className="text-xs font-semibold text-navy-900">
                             {t("rentals.hours.copyToAll")}
                           </Text>
                         </Pressable>
@@ -269,7 +269,7 @@ export function PickupHoursCard() {
                     {row.open ? (
                       <View className="flex-row items-center gap-2 pt-1 border-t border-line/60">
                         <View className="flex-1 gap-1">
-                          <Text className="text-[10px] text-text-muted">{t("rentals.hours.opensAt")}</Text>
+                          <Text className="text-xs text-text-muted">{t("rentals.hours.opensAt")}</Text>
                           <View className="flex-row flex-wrap gap-1">
                             {["08:00", "09:00", "10:00"].map((timeStr) => (
                               <Pressable
@@ -280,7 +280,7 @@ export function PickupHoursCard() {
                                 }`}
                               >
                                 <Text
-                                  className={`text-[10px] ${
+                                  className={`text-xs ${
                                     row.opensAt === timeStr ? "font-bold text-white" : "text-navy-900"
                                   }`}
                                 >
@@ -294,7 +294,7 @@ export function PickupHoursCard() {
                         <Text className="text-text-muted text-xs font-bold self-end mb-1">→</Text>
 
                         <View className="flex-1 gap-1">
-                          <Text className="text-[10px] text-text-muted">{t("rentals.hours.closesAt")}</Text>
+                          <Text className="text-xs text-text-muted">{t("rentals.hours.closesAt")}</Text>
                           <View className="flex-row flex-wrap gap-1">
                             {["18:00", "20:00", "21:00"].map((timeStr) => (
                               <Pressable
@@ -305,7 +305,7 @@ export function PickupHoursCard() {
                                 }`}
                               >
                                 <Text
-                                  className={`text-[10px] ${
+                                  className={`text-xs ${
                                     row.closesAt === timeStr ? "font-bold text-white" : "text-navy-900"
                                   }`}
                                 >
@@ -325,7 +325,7 @@ export function PickupHoursCard() {
             {/* Closed Dates / Holidays */}
             <View className="gap-2 rounded-xl border border-line bg-surface-muted p-3">
               <Text className="text-xs font-bold text-navy-900">{t("rentals.hours.daysOffHeading")}</Text>
-              <Text className="text-[11px] text-text-muted">{t("rentals.hours.daysOffHelp")}</Text>
+              <Text className="text-xs text-text-muted">{t("rentals.hours.daysOffHelp")}</Text>
 
               {closedDates.length > 0 ? (
                 <View className="flex-row flex-wrap gap-1.5 pt-1">
@@ -350,7 +350,7 @@ export function PickupHoursCard() {
                 <Input
                   value={newClosedDate}
                   onChangeText={setNewClosedDate}
-                  placeholder="YYYY-MM-DD"
+                  placeholder={t("screens.yyyyMmDd")}
                   className="flex-1 h-8 text-xs bg-white"
                 />
                 <Button

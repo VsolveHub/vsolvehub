@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/support/view/booking-support.tsx
-import { Card, Text, buttonStyles } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Card, Text, buttonStyles } from "@vsolve/mobile-ui";
 import { ChevronDown, CircleHelp, HelpCircle } from "lucide-react-native";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
@@ -67,9 +67,9 @@ export function BookingSupport({
         >
           <View className="size-10 rounded-full bg-action-soft items-center justify-center">
             {variant === "faq" ? (
-              <CircleHelp size={20} color="#EA580C" />
+              <CircleHelp size={20} color={COLOR_TOKENS.actionStrong} />
             ) : (
-              <HelpCircle size={20} color="#EA580C" />
+              <HelpCircle size={20} color={COLOR_TOKENS.actionStrong} />
             )}
           </View>
           <View className="flex-1 min-w-0">
@@ -99,7 +99,7 @@ export function BookingSupport({
                         </Text>
                         <ChevronDown
                           size={16}
-                          color="#64748B"
+                          color={COLOR_TOKENS.textMuted}
                           style={{ transform: [{ rotate: isOpen ? "180deg" : "0deg" }] }}
                         />
                       </Pressable>

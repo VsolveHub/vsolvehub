@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/crew-offer/view/crew-offer-decline-dialog.tsx
-import { Button, Dialog, Input, Text } from "@vsolve/mobile-ui";
+import { Button, Dialog, Input, Text, useT } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -25,6 +25,7 @@ export function CrewOfferDeclineDialog({
   readonly pending: boolean;
   readonly error?: string | null;
 }) {
+  const t = useT();
   const [reasonCode, setReasonCode] = useState("");
   const [note, setNote] = useState("");
   const [touched, setTouched] = useState(false);
@@ -35,17 +36,17 @@ export function CrewOfferDeclineDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Pass on this job?"
-      description="It goes to the next lead. No way back."
+      title={t("work.crewOfferDecline.title")}
+      description={t("work.crewOfferDecline.description")}
       footer={
         <>
           <Button variant="ghost" disabled={pending} onPress={() => onOpenChange(false)}>
-            Keep it
+            {t("enquiry.declineDialog.keep")}
           </Button>
           <Button
             variant="danger"
             loading={pending}
-            loadingLabel="Passing"
+            loadingLabel={t("visit.fixedOffer.passing")}
             onPress={() => {
               setTouched(true);
               const code = asCrewOfferDeclineReasonCode(reasonCode);
@@ -53,12 +54,12 @@ export function CrewOfferDeclineDialog({
               onDecline({ reasonCode: code, note: note.trim().slice(0, NOTE_MAX) });
             }}
           >
-            Pass
+            {t("work.crewOfferDecline.pass")}
           </Button>
         </>
       }
     >
-      <Text className="text-sm font-semibold text-text">Why?</Text>
+      <Text className="text-sm font-semibold text-text">{t("work.crewOfferDecline.why")}</Text>
       <View className="mt-2 flex-row flex-wrap gap-2">
         {CREW_OFFER_DECLINE_REASONS.map((reason) => {
           const selected = reason.code === reasonCode;
@@ -83,9 +84,9 @@ export function CrewOfferDeclineDialog({
           );
         })}
       </View>
-      {missing ? <Text className="mt-2 text-sm text-danger-text">Choose a reason.</Text> : null}
+      {missing ? <Text className="mt-2 text-sm text-danger-text">{t("screens.chooseAReason")}</Text> : null}
       {chosen ? <Text className="mt-2 text-sm text-text-secondary">{chosen.consequence}</Text> : null}
-      <Input className="mt-3" value={note} onChangeText={setNote} maxLength={NOTE_MAX} placeholder="Note, if you want" />
+      <Input className="mt-3" value={note} onChangeText={setNote} maxLength={NOTE_MAX} placeholder={t("screens.noteIfYouWant")} />
       {error ? <Text className="mt-2 text-sm text-danger-text">{error}</Text> : null}
     </Dialog>
   );

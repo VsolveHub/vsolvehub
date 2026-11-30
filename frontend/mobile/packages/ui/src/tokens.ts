@@ -63,6 +63,8 @@ export const COLOR_TOKENS = {
   actionHover: PALETTE.signal[400],
   actionActive: PALETTE.signal[600],
   actionText: PALETTE.navy[900],
+  /** Phone-only: the orange to put white text on (#C2410C, about 5.2:1); see tailwind-preset.js. */
+  actionStrong: "#c2410c",
 
   // Secondary action
   actionSecondary: PALETTE.navy[700],

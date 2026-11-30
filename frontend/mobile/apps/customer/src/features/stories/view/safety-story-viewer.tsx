@@ -76,13 +76,16 @@ export function SafetyStoryViewer({
     },
   );
 
+  useEffect(() => {
+    currentIndexRef.current = currentIndex;
+  }, [currentIndex]);
+
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   if (isOpen !== prevIsOpen) {
     setPrevIsOpen(isOpen);
     if (isOpen) {
       const validIndex = Math.min(Math.max(0, initialIndex), Math.max(0, stories.length - 1));
       setCurrentIndex(validIndex);
-      currentIndexRef.current = validIndex;
       setProgress(0);
       setIsPaused(false);
     }
@@ -253,7 +256,7 @@ export function SafetyStoryViewer({
                 </Text>
                 <View className="flex-row items-center gap-1">
                   <Clock size={10} color={COLOR_TOKENS.line} />
-                  <Text className="text-[10px] font-semibold text-white/80">
+                  <Text className="text-xs font-semibold text-white/80">
                     {formatExpiration(currentStory.expires_at)}
                   </Text>
                 </View>
@@ -313,8 +316,8 @@ export function SafetyStoryViewer({
                 {currentStory.caption}
               </Text>
             ) : null}
-            <Text className="text-[11px] font-semibold text-white/70">
-              Verified Trust &amp; Safety Protocol Â· V Solve
+            <Text className="text-xs font-semibold text-white/70">
+              Verified Trust &amp; Safety Protocol · V Solve
             </Text>
           </View>
         </SafeAreaView>

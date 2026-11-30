@@ -410,3 +410,13 @@ export function isSubmitInProgress(error: unknown): boolean {
 export function isRequirementExpired(error: unknown): boolean {
   return error instanceof ApiRequestError && error.code === "m2_requirement_expired";
 }
+
+/**
+ * A remembered draft that can no longer be edited: gone (404) or already sent (409).
+ *
+ * Only these are replaced by a fresh draft. A bad answer or a network failure must reach the
+ * Customer instead of quietly opening a second request.
+ */
+export function isDraftUnusable(error: unknown): boolean {
+  return error instanceof ApiRequestError && (error.status === 404 || error.status === 409);
+}

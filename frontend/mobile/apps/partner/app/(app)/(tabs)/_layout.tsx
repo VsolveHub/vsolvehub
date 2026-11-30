@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/session/partner-shell.tsx BottomTabBar
-import { Logo, Text, cn } from "@vsolve/mobile-ui";
+import { Logo, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useRouter, usePathname, Slot } from "expo-router";
 import { ArrowLeft, Bell, UserCircle2, type LucideIcon } from "lucide-react-native";
 import { useEffect, useState } from "react";
@@ -26,6 +26,7 @@ import { isCaptainShell } from "@/features/rides/model/shell";
 import { useCaptainStatus } from "@/features/rides/queries";
 
 export default function TabsLayout() {
+  const t = useT();
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -74,13 +75,13 @@ export default function TabsLayout() {
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={t("common.goBack")}
             onPress={() => handleFocusedBack(() => router.back())}
             className="h-11 w-11 items-center justify-center rounded-control active:bg-surface-hover"
           >
             <ArrowLeft size={20} color="#071328" />
           </Pressable>
-          <Text className="flex-1 px-2 text-center text-base font-semibold text-text" numberOfLines={1}>
+          <Text className="flex-1 px-2 text-center text-base font-semibold text-text">
             {focusedHeaderTitle(pathname, null)}
           </Text>
           <View className="h-11 w-11" />
@@ -98,19 +99,19 @@ export default function TabsLayout() {
   const tabItems = [...homeItems, ...otherItems];
 
   return (
-    <View className={cn("flex-1", isDarkHero ? "bg-[#00112e]" : "bg-canvas")}>
+    <View className={cn("flex-1", isDarkHero ? "bg-navy-900" : "bg-canvas")}>
       {/* Top header: logo on the left, alerts and account on the right */}
       {chrome === "full" ? (
         <View
           style={{ paddingTop: insets.top + 8 }}
           className={cn(
             "z-30 flex-row items-center justify-between border-b px-4 pb-3",
-            isDarkHero ? "border-white/10 bg-[#00112e]" : "border-line bg-surface",
+            isDarkHero ? "border-white/10 bg-navy-900" : "border-line bg-surface",
           )}
         >
           <Pressable
             accessibilityRole="link"
-            accessibilityLabel="Home"
+            accessibilityLabel={t("shell.nav.home")}
             onPress={() => router.push("/home")}
             className="flex-row items-center active:opacity-80"
           >
@@ -129,14 +130,14 @@ export default function TabsLayout() {
             >
               <Bell size={21} color={isDarkHero ? "#ffffff" : "#071328"} strokeWidth={1.9} />
               {badge ? (
-                <View className="absolute right-0.5 top-0.5 min-h-4 min-w-4 items-center justify-center rounded-full bg-[#f87000] px-1">
-                  <Text className="text-[9px] font-extrabold text-white">{badge}</Text>
+                <View className="absolute right-0.5 top-0.5 min-h-4 min-w-4 items-center justify-center rounded-full bg-signal-500 px-1">
+                  <Text className="text-xs font-extrabold text-white">{badge}</Text>
                 </View>
               ) : null}
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Account"
+              accessibilityLabel={t("common.account")}
               onPress={() => router.push("/me" as never)}
               className={cn(
                 "size-10 items-center justify-center rounded-full",
@@ -200,10 +201,10 @@ function renderTab(
         className={tabClass}
       >
         <Icon size={22} color="#756c5e" strokeWidth={1.8} />
-        <Text className="text-[0.6875rem] font-medium text-text-muted">{item.label}</Text>
+        <Text className="text-xs font-medium text-text-muted">{item.label}</Text>
         {badge ? (
-          <View className="absolute right-4 top-0.5 min-h-4 min-w-4 items-center justify-center rounded-full bg-[#f87000] px-1">
-            <Text className="text-[9px] font-extrabold text-white">{badge}</Text>
+          <View className="absolute right-4 top-0.5 min-h-4 min-w-4 items-center justify-center rounded-full bg-signal-500 px-1">
+            <Text className="text-xs font-extrabold text-white">{badge}</Text>
           </View>
         ) : null}
       </Pressable>
@@ -222,9 +223,9 @@ function renderTab(
       onPress={() => router.push(item.href as never)}
       className={tabClass}
     >
-      {isCurrent ? <View className="absolute -top-1.5 h-0.5 w-8 rounded-full bg-[#f87000]" /> : null}
+      {isCurrent ? <View className="absolute -top-1.5 h-0.5 w-8 rounded-full bg-signal-500" /> : null}
       <Icon size={22} color={isCurrent ? "#071328" : "#756c5e"} strokeWidth={isCurrent ? 2.3 : 1.8} />
-      <Text className={cn("text-[0.6875rem]", isCurrent ? "font-bold text-text" : "font-medium text-text-muted")}>
+      <Text className={cn("text-xs", isCurrent ? "font-bold text-text" : "font-medium text-text-muted")}>
         {item.label}
       </Text>
     </Pressable>

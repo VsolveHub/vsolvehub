@@ -59,14 +59,14 @@ export function QuestionInbox({
           <Text className="text-lg text-white">💬</Text>
           {waiting.length > 0 ? (
             <View className="absolute -right-1 -top-1 h-5 min-w-5 items-center justify-center rounded-full bg-signal-500 px-1.5">
-              <Text className="text-[11px] font-extrabold text-white">{waiting.length}</Text>
+              <Text className="text-xs font-extrabold text-white">{waiting.length}</Text>
             </View>
           ) : null}
         </Pressable>
       ) : null}
 
       <Modal visible={isOpen} animationType="slide" onRequestClose={() => setIsOpen(false)}>
-        <View className="flex-1 bg-[#F4F6F8]" style={{ paddingTop: insets.top }}>
+        <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
           <View className="h-16 flex-row items-center justify-between border-b border-line bg-surface px-4">
             <View className="min-w-0 flex-1 flex-row items-center gap-3">
               <Pressable
@@ -81,10 +81,10 @@ export function QuestionInbox({
                 <Text className="text-sm font-bold text-white">P</Text>
               </View>
               <View className="min-w-0 flex-1">
-                <Text numberOfLines={1} className="text-base font-bold leading-tight text-navy-900">
+                <Text className="text-base font-bold leading-tight text-navy-900">
                   Service Professional
                 </Text>
-                <Text numberOfLines={1} className="text-xs font-medium text-text-muted">
+                <Text className="text-xs font-medium text-text-muted">
                   Questions & Clarifications
                 </Text>
               </View>
@@ -110,7 +110,7 @@ export function QuestionInbox({
 
           <ScrollView className="flex-1" contentContainerClassName="gap-4 p-4">
             <View className="items-center">
-              <Text className="rounded-full bg-black/5 px-3 py-1 text-[11px] font-semibold text-text-muted">
+              <Text className="rounded-full bg-black/5 px-3 py-1 text-xs font-semibold text-text-muted">
                 Questions & Clarifications
               </Text>
             </View>
@@ -134,7 +134,7 @@ export function QuestionInbox({
                         {row.answer}
                       </ChatBubble>
                     ) : isPro ? (
-                      <Text className="pl-2 text-left text-[11px] font-medium text-warning-text">
+                      <Text className="pl-2 text-left text-xs font-medium text-warning-text">
                         Waiting for your reply below…
                       </Text>
                     ) : null}
@@ -185,8 +185,8 @@ function InboxComposer({
   return (
     <View className="border-t border-line bg-white px-3.5 pt-2.5" style={{ paddingBottom: Math.max(20, bottom + 12) }}>
       <View className="mb-1.5 flex-row items-center justify-between px-1">
-        <Text className="text-[11px] font-medium text-text-muted">Replying to professional</Text>
-        <Text className="text-[11px] font-medium text-text-muted">Max 2000 chars</Text>
+        <Text className="text-xs font-medium text-text-muted">Replying to professional</Text>
+        <Text className="text-xs font-medium text-text-muted">Max 2000 chars</Text>
       </View>
       <View className="flex-row items-center gap-2">
         <View className="flex-1">
@@ -196,7 +196,7 @@ function InboxComposer({
             maxLength={2000}
             placeholder="Type your answer to the professional…"
             editable={!pending}
-            className="min-h-[44px] rounded-[22px] border border-line bg-[#F8F9FA] px-4 py-2.5 text-sm text-navy-900"
+            className="min-h-[44px] rounded-[22px] border border-line bg-canvas px-4 py-2.5 text-sm text-navy-900"
           />
         </View>
         <Pressable
@@ -227,7 +227,7 @@ function ChatBubble({ side, at, children }: { side: "mine" | "theirs"; at: strin
         )}
       >
         <Text className={cn("text-sm leading-relaxed", isMine ? "text-white" : "text-navy-900")}>{children}</Text>
-        <Text className={cn("mt-1 text-right text-[10px]", isMine ? "text-navy-200" : "text-text-muted")}>{when(at)}</Text>
+        <Text className={cn("mt-1 text-right text-xs", isMine ? "text-navy-200" : "text-text-muted")}>{when(at)}</Text>
       </View>
     </View>
   );

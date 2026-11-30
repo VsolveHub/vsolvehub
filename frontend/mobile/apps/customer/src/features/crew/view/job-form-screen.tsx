@@ -1,30 +1,45 @@
-import { Check, ChevronRight, MapPin } from "lucide-react-native";
-import { type ReactNode, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
+// Ported from frontend/apps/customer/features/crew/view/mobile/job-form-screen.tsx
+import { Button, Disclosure, ErrorState, Field, Input, Text } from "@vsolve/mobile-ui";
+import type { ReactNode } from "react";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
 
-import { ErrorState, Text } from "@vsolve/mobile-ui";
+import { FieldLabel, MobileScreen, ScreenHeading } from "@/features/booking/view/mobile-screen";
+import { ChipGroup } from "@/features/booking/view/parts/chip-group";
+import { CounterCard } from "@/features/booking/view/parts/counter-card";
+import { DateSheet } from "@/features/booking/view/parts/date-sheet";
+import { GridRows } from "@/features/booking/view/parts/grid-rows";
+import { PickerRow } from "@/features/booking/view/parts/picker-row";
+import { Segmented } from "@/features/booking/view/parts/segmented";
+import { TimeSheet } from "@/features/booking/view/parts/time-sheet";
 import type { RequirementQuestionView } from "@/features/requirement/adapters";
 
-import { DRESS_CODE_CODE, STAFF_MEAL_CODE } from "../model/event-flow";
 import { formatReportingTime, reportingTimeOptions } from "../model/reporting-time";
-import { PhoneFrame, ScreenHeading } from "./phone-frame";
-import { PresetQuestions } from "./preset-questions";
+import { NUMBER_FLOOR } from "../model/size";
+import { MultiChoiceChips } from "./multi-choice-chips";
 
+/**
+ * The crew's details on one phone screen: the work chosen, the questions as chips and counters,
+ * the date (and reporting time for an event), and where — then "See the rate".
+ */
 export interface JobFormScreenProps {
   serviceName: string;
   questions: readonly RequirementQuestionView[];
   answers: Readonly<Record<string, unknown>>;
   onAnswer: (questionCode: string, value: unknown) => void;
   hiddenCodes?: readonly string[];
+
   requestedStart: string | null;
   onRequestedStart: (isoDate: string) => void;
   dateLabel?: string;
   dateHorizonDays?: number;
   reportingTime?: string | null;
   onReportingTime?: (time: string) => void;
+
   addressLine: string | null;
   onOpenAddress: () => void;
   addressPicker?: ReactNode;
+
   canContinue: boolean;
   isSaving: boolean;
   onContinue: () => void;
@@ -38,41 +53,22 @@ export interface JobFormScreenProps {
   onChangeWork?: () => void;
   aboutPanel?: ReactNode;
   afterQuestions?: ReactNode;
-  onRefresh?: () => Promise<void> | void;
 }
 
-const DEFAULT_DRESS_CODE_OPTIONS = [
-  { value: "black-white", label: "Formal — black and white" },
-  { value: "all-black", label: "All black" },
-  { value: "traditional", label: "Traditional or ethnic" },
-  { value: "client-uniform", label: "You provide the uniforms" },
-];
-
-function formatDateParts(isoDate: string): { weekday: string; dayAndMonth: string } {
+function formatDay(isoDate: string | null): string | null {
+  if (isoDate === null) return null;
   const [year, month, day] = isoDate.split("-").map(Number);
-  if (year === undefined || month === undefined || day === undefined) {
-    return { weekday: "Day", dayAndMonth: isoDate };
-  }
-  const d = new Date(year, month - 1, day);
-  const weekday = new Intl.DateTimeFormat("en-IN", { weekday: "short" }).format(d);
-  const dayNum = d.getDate();
-  const monthStr = new Intl.DateTimeFormat("en-IN", { month: "short" }).format(d);
-  return { weekday, dayAndMonth: `${dayNum} ${monthStr}` };
+  if (year === undefined || month === undefined || day === undefined) return null;
+  return new Intl.DateTimeFormat("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+  }).format(new Date(year, month - 1, day));
 }
 
-function upcomingDates(horizon: number, offset: number): string[] {
-  const dates: string[] = [];
-  const start = new Date();
-  start.setHours(12, 0, 0, 0);
-  start.setDate(start.getDate() + offset);
-  for (let index = 0; index < horizon; index += 1) {
-    const day = new Date(start);
-    day.setDate(start.getDate() + index);
-    const month = `${day.getMonth() + 1}`.padStart(2, "0");
-    const date = `${day.getDate()}`.padStart(2, "0");
-    dates.push(`${day.getFullYear()}-${month}-${date}`);
-  }
-  return dates;
+function fitsOnChips(question: RequirementQuestionView): boolean {
+  const options = question.options ?? [];
+  return options.length > 0 && options.length <= 8;
 }
 
 export function JobFormScreen({
@@ -84,7 +80,7 @@ export function JobFormScreen({
   requestedStart,
   onRequestedStart,
   dateLabel = "Start from",
-  dateHorizonDays = 10,
+  dateHorizonDays,
   reportingTime = null,
   onReportingTime,
   addressLine,
@@ -97,429 +93,232 @@ export function JobFormScreen({
   onBack,
   stepLabel = "Step 2 of 3",
   title = "Book a crew",
-  heading = "Plan your crew",
+  heading = "Plan the crew",
   selectedWorkLabel,
-  selectedWorkEyebrow = "WORK SELECTED",
+  selectedWorkEyebrow = "Work selected",
   onChangeWork,
   aboutPanel,
   afterQuestions,
-  onRefresh,
 }: JobFormScreenProps) {
-  const isEventFlow =
-    onReportingTime !== undefined ||
-    title.toLowerCase().includes("event") ||
-    heading.toLowerCase().includes("turn up") ||
-    questions.some((q) => q.code === DRESS_CODE_CODE);
+  const [dateOpen, setDateOpen] = useState(false);
+  const [timeOpen, setTimeOpen] = useState(false);
 
-  const offset = onReportingTime === undefined ? 0 : 1;
-  const availableDates = upcomingDates(Math.min(dateHorizonDays, 10), offset);
-
-  // Auto-select the first date and reporting time if not set
-  useEffect(() => {
-    if (!requestedStart && availableDates.length > 0) {
-      onRequestedStart(availableDates[0]);
-    }
-  }, [requestedStart, availableDates, onRequestedStart]);
-
-  useEffect(() => {
-    if (onReportingTime && !reportingTime) {
-      onReportingTime("09:00");
-    }
-  }, [onReportingTime, reportingTime]);
-
-  // For event flow: auto-populate default answers if missing so form is submittable immediately
-  useEffect(() => {
-    if (isEventFlow) {
-      if (!answers[DRESS_CODE_CODE]) {
-        onAnswer(DRESS_CODE_CODE, "black-white");
-      }
-      if (answers["closed_shoes"] === undefined) {
-        onAnswer("closed_shoes", true);
-      }
-      if (answers[STAFF_MEAL_CODE] === undefined) {
-        onAnswer(STAFF_MEAL_CODE, false);
-      }
-    }
-  }, [isEventFlow, answers, onAnswer]);
-
-  // Dress code question
-  const dressCodeQuestion = questions.find((q) => q.code === DRESS_CODE_CODE);
-  const dressCodeOptions = dressCodeQuestion?.options?.length
-    ? dressCodeQuestion.options
-    : DEFAULT_DRESS_CODE_OPTIONS;
-
-  const dressCodeValue = answers[DRESS_CODE_CODE] ?? dressCodeOptions[0]?.value ?? "black-white";
-
-  // Closed shoes question
-  const closedShoesValue =
-    answers["closed_shoes"] === true || answers["closed_shoes"] === undefined
-      ? "yes"
-      : answers["closed_shoes"] === false
-        ? "no"
-        : "yes";
-
-  // Staff meal provided question
-  const staffMealValue =
-    answers[STAFF_MEAL_CODE] === true
-      ? "yes"
-      : answers[STAFF_MEAL_CODE] === false
-        ? "no"
-        : "no";
+  const counters = questions.filter(
+    (question) => question.kind === "number" && !hiddenCodes.includes(question.code),
+  );
+  const others = questions.filter(
+    (question) => question.kind !== "number" && !hiddenCodes.includes(question.code),
+  );
+  const counterHelp = counters
+    .map((question) => question.help)
+    .filter(Boolean)
+    .join(" ");
 
   return (
-    <PhoneFrame
+    <MobileScreen
       title={title}
       onBack={onBack}
-      onRefresh={onRefresh}
       step={stepLabel}
       reassurance="Free. Nothing is booked yet."
       action={
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="See the rate"
-          disabled={!canContinue || isSaving}
+        <Button
+          block
           onPress={onContinue}
-          className={`w-full items-center justify-center rounded-xl py-3.5 shadow-2xs ${
-            canContinue && !isSaving
-              ? "bg-[#EA580C] active:bg-[#C2410C]"
-              : "bg-[#E5E0D8]"
-          }`}
+          disabled={!canContinue}
+          loading={isSaving}
+          loadingLabel="Checking the rate"
+          className="h-[50px] rounded-[11px]"
         >
-          {isSaving ? (
-            <View className="flex-row items-center gap-2">
-              <ActivityIndicator size="small" color="#FFFFFF" />
-              <Text className="text-sm font-bold text-white">Checking the rate…</Text>
-            </View>
-          ) : (
-            <Text
-              className={`text-sm font-bold ${
-                canContinue ? "text-white" : "text-[#5A554E]"
-              }`}
-            >
-              See the rate
-            </Text>
-          )}
-        </Pressable>
+          See the rate
+        </Button>
       }
     >
-      {/* Eyebrow & Page Title */}
-      <ScreenHeading eyebrow={serviceName || "EVENT STAFF BY THE DAY"} title={heading} />
+      <View className="gap-4">
+        <ScreenHeading eyebrow={serviceName} title={heading} />
 
-      {/* ───────────────── EVENT STAFF FLOW ───────────────── */}
-      {isEventFlow ? (
-        <View className="gap-4">
-          {/* YOUR EVENT Summary Card matching Image 3 */}
-          {selectedWorkLabel !== null ? (
-            <View className="flex-row items-center justify-between rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3.5 shadow-2xs">
-              <View className="flex-1 pr-3">
-                <Text className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  {selectedWorkEyebrow}
-                </Text>
-                <Text numberOfLines={1} className="mt-0.5 text-sm font-bold text-[#0B1B3D]">
-                  {selectedWorkLabel}
-                </Text>
-              </View>
-              {onChangeWork !== undefined ? (
-                <Pressable
-                  accessibilityRole="button"
-                  hitSlop={8}
-                  onPress={onChangeWork}
-                  className="py-1 active:opacity-70"
-                >
-                  <Text className="text-xs font-bold text-[#1E3A8A]">Change</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : (
-            aboutPanel
-          )}
-
-          {/* Dress code Section */}
-          <View className="gap-2 pt-1">
-            <Text className="text-sm font-bold text-[#0B1B3D]">
-              {dressCodeQuestion?.label ?? "Dress code"}
-            </Text>
-            <View className="flex-row flex-wrap gap-2">
-              {dressCodeOptions.map((opt) => {
-                const isSelected = dressCodeValue === opt.value;
-                return (
-                  <Pressable
-                    key={opt.value}
-                    onPress={() => onAnswer(DRESS_CODE_CODE, opt.value)}
-                    className={`rounded-full px-4 py-2.5 border ${
-                      isSelected
-                        ? "border-2 border-[#0B1B3D] bg-[#0B1B3D]"
-                        : "border-slate-200 bg-white"
-                    }`}
-                  >
-                    <Text
-                      className={`text-xs font-bold ${
-                        isSelected ? "text-white" : "text-[#0B1B3D]"
-                      }`}
-                    >
-                      {opt.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* Everyone in closed shoes? */}
-          <View className="gap-2 pt-1">
-            <Text className="text-sm font-bold text-[#0B1B3D]">
-              Everyone in closed shoes?
-            </Text>
-            <View className="flex-row rounded-xl bg-[#E5E0D8] p-1">
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => onAnswer("closed_shoes", true)}
-                className={`flex-1 items-center justify-center rounded-lg py-2.5 ${
-                  closedShoesValue === "yes" ? "bg-white shadow-xs" : ""
-                }`}
-              >
-                <Text
-                  className={`text-sm ${
-                    closedShoesValue === "yes"
-                      ? "font-bold text-[#0B1B3D]"
-                      : "font-semibold text-slate-600"
-                  }`}
-                >
-                  Yes
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => onAnswer("closed_shoes", false)}
-                className={`flex-1 items-center justify-center rounded-lg py-2.5 ${
-                  closedShoesValue === "no" ? "bg-white shadow-xs" : ""
-                }`}
-              >
-                <Text
-                  className={`text-sm ${
-                    closedShoesValue === "no"
-                      ? "font-bold text-[#0B1B3D]"
-                      : "font-semibold text-slate-600"
-                  }`}
-                >
-                  No
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-
-          {/* Will you provide a meal for the staff? */}
-          <View className="gap-2 pt-1">
-            <Text className="text-sm font-bold text-[#0B1B3D]">
-              Will you provide a meal for the staff?
-            </Text>
-            <View className="flex-row rounded-xl bg-[#E5E0D8] p-1">
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => onAnswer(STAFF_MEAL_CODE, true)}
-                className={`flex-1 items-center justify-center rounded-lg py-2.5 ${
-                  staffMealValue === "yes" ? "bg-white shadow-xs" : ""
-                }`}
-              >
-                <Text
-                  className={`text-sm ${
-                    staffMealValue === "yes"
-                      ? "font-bold text-[#0B1B3D]"
-                      : "font-semibold text-slate-600"
-                  }`}
-                >
-                  Yes
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => onAnswer(STAFF_MEAL_CODE, false)}
-                className={`flex-1 items-center justify-center rounded-lg py-2.5 ${
-                  staffMealValue === "no" ? "bg-white shadow-xs" : ""
-                }`}
-              >
-                <Text
-                  className={`text-sm ${
-                    staffMealValue === "no"
-                      ? "font-bold text-[#0B1B3D]"
-                      : "font-semibold text-slate-600"
-                  }`}
-                >
-                  No
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-
-          {/* Shift Note */}
-          <Text className="text-xs leading-relaxed text-slate-500">
-            Staff report ready to work. One 8-hour shift, after that, overtime runs only when you approve it in the app.
-          </Text>
-
-          {/* WHERE Location Card in warm peach background matching Image 3 */}
-          <View className="gap-1.5 pt-1">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Change work location"
-              onPress={onOpenAddress}
-              className="flex-row items-center justify-between rounded-2xl border border-[#FED7AA] bg-[#FFFBF7] px-4 py-3.5 shadow-2xs active:bg-[#FFF7ED]"
-            >
-              <View className="min-w-0 flex-1 pr-3">
-                <Text className="text-xs font-semibold text-[#9A3412]">
-                  Where
-                </Text>
-                <Text numberOfLines={1} className="mt-0.5 text-sm font-bold text-[#0B1B3D]">
-                  {addressLine ?? "Khajaguda — 500032"}
-                </Text>
-              </View>
-              <View className="py-1">
-                <Text className="text-xs font-bold text-[#9A3412]">Change</Text>
-              </View>
-            </Pressable>
-
-            <Text className="text-xs font-semibold text-[#166534]">
-              ✓ We cover this area.
-            </Text>
-          </View>
-
-          {/* Date & Time selection */}
-          <View className="gap-2 pt-1">
-            <Text className="text-xs font-bold text-[#0B1B3D]">Event date</Text>
-            <View className="flex-row flex-wrap gap-2">
-              {availableDates.slice(0, 4).map((iso) => {
-                const isSelected = requestedStart === iso;
-                const { weekday, dayAndMonth } = formatDateParts(iso);
-                return (
-                  <Pressable
-                    key={iso}
-                    onPress={() => onRequestedStart(iso)}
-                    className={`rounded-xl px-3.5 py-2 border ${
-                      isSelected
-                        ? "border-[#0B1B3D] bg-[#0B1B3D]"
-                        : "border-slate-200 bg-white"
-                    }`}
-                  >
-                    <Text
-                      className={`text-xs font-bold ${
-                        isSelected ? "text-white" : "text-[#0B1B3D]"
-                      }`}
-                    >
-                      {weekday}, {dayAndMonth}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        </View>
-      ) : (
-        /* ───────────────── GENERAL DAY HIRE CREW FLOW (e.g. Construction Helpers) ───────────────── */
-        <View className="gap-4">
-          {/* WORK SELECTED Card */}
-          {selectedWorkLabel !== null && onChangeWork !== undefined ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Change work selection"
-              onPress={onChangeWork}
-              className="rounded-2xl border border-blue-200 bg-[#F0F7FF] px-4 py-3.5 shadow-2xs active:bg-[#E2EFFF]"
-            >
-              <View className="flex-row items-center justify-between">
-                <Text className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  {selectedWorkEyebrow}
-                </Text>
-                <View className="flex-row items-center gap-0.5">
-                  <Text className="text-xs font-semibold text-blue-600">Change</Text>
-                  <ChevronRight size={14} color="#2563EB" strokeWidth={2.4} />
-                </View>
-              </View>
-              <Text numberOfLines={1} className="mt-1 text-sm font-bold text-[#0B1B3D]">
-                {selectedWorkLabel}
-              </Text>
-            </Pressable>
-          ) : (
-            aboutPanel
-          )}
-
-          {/* Preset Questions (People and Days Steppers) */}
-          <PresetQuestions
-            questions={questions}
-            answers={answers}
-            hiddenCodes={hiddenCodes}
-            onAnswer={onAnswer}
-          />
-
-          {/* Start from * Date Grid */}
-          <View className="gap-2.5 pt-1">
-            <View className="gap-0.5">
-              <View className="flex-row items-center gap-1">
-                <Text className="text-base font-bold text-[#0B1B3D]">{dateLabel}</Text>
-                <Text className="text-base font-bold text-red-500">*</Text>
-              </View>
-              <Text className="text-xs text-slate-500 font-normal">Choose a date</Text>
-            </View>
-
-            <View className="flex-row flex-wrap justify-between gap-y-2.5">
-              {availableDates.map((iso) => {
-                const isSelected = requestedStart === iso;
-                const { weekday, dayAndMonth } = formatDateParts(iso);
-                return (
-                  <Pressable
-                    key={iso}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${weekday} ${dayAndMonth}`}
-                    onPress={() => onRequestedStart(iso)}
-                    className={`w-[31.5%] h-[58px] items-center justify-center rounded-2xl ${
-                      isSelected
-                        ? "border-2 border-blue-600 bg-[#EFF6FF]"
-                        : "border border-slate-200 bg-white active:bg-slate-50"
-                    }`}
-                  >
-                    <Text
-                      className={`text-xs font-semibold ${
-                        isSelected ? "text-slate-800" : "text-slate-600"
-                      }`}
-                    >
-                      {weekday}
-                    </Text>
-                    <Text className="mt-0.5 text-sm font-bold text-[#0B1B3D]">
-                      {dayAndMonth}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* WHERE Location Card */}
+        {selectedWorkLabel !== null && onChangeWork !== undefined ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Change work location"
-            onPress={onOpenAddress}
-            className="flex-row items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3.5 shadow-2xs active:bg-slate-50"
+            accessibilityLabel={`${selectedWorkEyebrow}: ${selectedWorkLabel}. Change`}
+            onPress={onChangeWork}
+            className="min-h-14 flex-row items-center justify-between gap-3 rounded-[14px] border border-selected-line bg-selected-surface px-3.5 py-3 active:scale-[0.99]"
           >
-            <View className="flex-row items-center gap-3 min-w-0 flex-1">
-              <MapPin size={22} color="#0B1B3D" strokeWidth={1.8} />
-              <View className="min-w-0 flex-1">
-                <Text className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  WHERE
-                </Text>
-                <Text numberOfLines={1} className="mt-0.5 text-sm font-bold text-[#0B1B3D]">
-                  {addressLine ?? "Khajaguda — 500032"}
-                </Text>
-              </View>
+            <View className="min-w-0 flex-1">
+              <Text className="text-xs font-bold uppercase tracking-[1.1px] text-text-muted">
+                {selectedWorkEyebrow}
+              </Text>
+              <Text className="mt-0.5 text-sm font-bold leading-5 text-text">
+                {selectedWorkLabel}
+              </Text>
             </View>
-            <View className="flex-row items-center gap-0.5 pl-2">
-              <Text className="text-xs font-semibold text-blue-600">Change</Text>
-              <ChevronRight size={14} color="#2563EB" strokeWidth={2.4} />
-            </View>
+            <Text className="shrink-0 text-xs font-bold text-text-link">Change</Text>
           </Pressable>
-        </View>
-      )}
+        ) : (
+          aboutPanel
+        )}
 
-      {afterQuestions}
-      {saveError}
-      {addressPicker}
-    </PhoneFrame>
+        {others.map((question) => {
+          const value = answers[question.code];
+          return (
+            <View key={question.code}>
+              <FieldLabel>{question.label}</FieldLabel>
+              {question.kind === "choice" && fitsOnChips(question) ? (
+                <>
+                  <ChipGroup
+                    label={question.label}
+                    name={question.code}
+                    options={(question.options ?? []).map((option) => ({
+                      value: option.value,
+                      label: option.label,
+                    }))}
+                    value={typeof value === "string" ? value : null}
+                    onChange={(next) => onAnswer(question.code, next)}
+                  />
+                  {(question.options ?? []).some((option) => option.description) ? (
+                    <View className="mt-2">
+                      <Disclosure
+                        summary="What these mean"
+                        hint={`${(question.options ?? []).length} options`}
+                      >
+                        <View className="gap-2">
+                          {(question.options ?? [])
+                            .filter((option) => option.description)
+                            .map((option) => (
+                              <View key={option.value}>
+                                <Text className="text-sm font-semibold text-text">{option.label}</Text>
+                                <Text className="text-sm text-text-secondary">{option.description}</Text>
+                              </View>
+                            ))}
+                        </View>
+                      </Disclosure>
+                    </View>
+                  ) : null}
+                </>
+              ) : question.kind === "boolean" ? (
+                <Segmented
+                  label={question.label}
+                  name={question.code}
+                  options={[
+                    { value: "yes", label: "Yes" },
+                    { value: "no", label: "No" },
+                  ]}
+                  value={value === true ? "yes" : value === false ? "no" : null}
+                  onChange={(next) => onAnswer(question.code, next === "yes")}
+                />
+              ) : question.kind === "multi" ? (
+                <MultiChoiceChips
+                  question={question}
+                  value={value}
+                  onAnswer={(next) => onAnswer(question.code, next)}
+                />
+              ) : (
+                <Field label={question.label} description={question.help}>
+                  <Input
+                    accessibilityLabel={question.label}
+                    value={typeof value === "string" ? value : ""}
+                    onChangeText={(text) => onAnswer(question.code, text)}
+                  />
+                </Field>
+              )}
+            </View>
+          );
+        })}
+
+        {counters.length > 0 ? (
+          <GridRows columns={2}>
+            {counters.map((question) => {
+              const floor = question.minimum ?? NUMBER_FLOOR;
+              const current =
+                typeof answers[question.code] === "number"
+                  ? (answers[question.code] as number)
+                  : floor;
+              return (
+                <CounterCard
+                  key={question.code}
+                  label={question.label}
+                  value={current}
+                  min={floor}
+                  unit={question.label.toLowerCase()}
+                  onChange={(next) => onAnswer(question.code, next)}
+                />
+              );
+            })}
+          </GridRows>
+        ) : null}
+
+        {counterHelp !== "" ? (
+          <Text className="-mt-1 text-xs leading-5 text-text-muted">{counterHelp}</Text>
+        ) : null}
+
+        {afterQuestions}
+
+        <View className="gap-2.5">
+          {onReportingTime === undefined ? (
+            <PickerRow
+              label={dateLabel}
+              value={formatDay(requestedStart)}
+              placeholder="Choose a date"
+              onOpen={() => setDateOpen(true)}
+            />
+          ) : (
+            <GridRows columns={2}>
+              <PickerRow
+                label={dateLabel}
+                value={formatDay(requestedStart)}
+                placeholder="Choose a date"
+                onOpen={() => setDateOpen(true)}
+              />
+              <PickerRow
+                label="Reporting time"
+                value={reportingTime === null ? null : formatReportingTime(reportingTime)}
+                placeholder="Choose a time"
+                onOpen={() => setTimeOpen(true)}
+              />
+            </GridRows>
+          )}
+          {onReportingTime !== undefined ? (
+            <Text className="text-xs leading-5 text-text-muted">
+              Staff report ready to work. One 8-hour shift; after that, overtime runs only when you
+              approve it in the app.
+            </Text>
+          ) : null}
+          <PickerRow
+            label="Where"
+            value={addressLine}
+            placeholder="Choose where the work is"
+            onOpen={onOpenAddress}
+            trailing="word"
+            emphasis
+          />
+        </View>
+
+        {saveError}
+
+        <DateSheet
+          open={dateOpen}
+          onOpenChange={setDateOpen}
+          value={requestedStart}
+          onSelect={onRequestedStart}
+          title={dateLabel}
+          description={onReportingTime === undefined ? undefined : "The day of the event."}
+          horizonDays={dateHorizonDays}
+          earliestOffsetDays={onReportingTime === undefined ? 0 : 1}
+        />
+
+        {onReportingTime !== undefined ? (
+          <TimeSheet
+            open={timeOpen}
+            onOpenChange={setTimeOpen}
+            value={reportingTime}
+            options={reportingTimeOptions()}
+            format={formatReportingTime}
+            onSelect={onReportingTime}
+          />
+        ) : null}
+
+        {addressPicker}
+      </View>
+    </MobileScreen>
   );
 }
 

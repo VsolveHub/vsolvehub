@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/capability/view/express-progress.tsx
-import { Button, Card, cn, Text } from "@vsolve/mobile-ui";
+import { Button, Card, cn, Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { Check } from "lucide-react-native";
 import { Pressable, View } from "react-native";
@@ -12,12 +12,13 @@ export interface ExpressProgressProps {
 }
 
 export function ExpressProgress({ path, className }: ExpressProgressProps) {
+  const t = useT();
   const router = useRouter();
   const done = path.steps.filter((step) => step.isComplete).length;
 
   return (
     <Card className={cn("p-5", className)}>
-      <Text className="text-base font-semibold text-text">Start taking work</Text>
+      <Text className="text-base font-semibold text-text">{t("me.capability.express.title")}</Text>
       <Text className="mt-1 text-sm text-text-secondary">
         {path.canSeeDemand
           ? "You are set up. Here is what people near you are asking for."
@@ -61,7 +62,7 @@ export function ExpressProgress({ path, className }: ExpressProgressProps) {
 
       {path.canSeeDemand ? null : (
         <Text className="mt-3 text-xs leading-5 text-text-muted">
-          We ask for documents later, when you accept your first job — not now.
+          {t("me.capability.express.documentsLaterNote")}
         </Text>
       )}
     </Card>

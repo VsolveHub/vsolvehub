@@ -2,7 +2,7 @@
 // Exact match with Image 4 (Signed-in devices tab)
 import { describeError, useRevokeSession, useSessionDevices, type UserSession } from "@vsolve/query/native";
 import { getApiClient, useMobileLogout } from "@vsolve/mobile-core";
-import { Badge, Button, ConfirmAction, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
+import { ConfirmAction, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -75,7 +75,7 @@ export function SessionsScreen({ embedded = false }: { embedded?: boolean } = {}
   const content = (
     <View className="overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-xs">
         {/* Section Header matching Image 4 */}
-        <Text className="text-xl font-extrabold tracking-tight text-navy-950">
+        <Text className="text-xl font-extrabold tracking-tight text-navy-900">
           Signed-in devices
         </Text>
         <Text className="mt-1 text-sm text-text-secondary">
@@ -102,11 +102,11 @@ export function SessionsScreen({ embedded = false }: { embedded?: boolean } = {}
                       <Text className="text-sm font-bold text-navy-900">{deviceLabel}</Text>
                       {session.is_current ? (
                         <View className="rounded-full bg-[#EFF6FF] px-2 py-0.5">
-                          <Text className="text-[11px] font-bold text-[#1D4ED8]">This device</Text>
+                          <Text className="text-xs font-bold text-[#1D4ED8]">This device</Text>
                         </View>
                       ) : null}
                       <View className="rounded-full bg-[#F7F5F0] px-2 py-0.5">
-                        <Text className="text-[11px] font-medium text-[#756C5E]">
+                        <Text className="text-xs font-medium text-warm-500">
                           Acting as {session.active_role || "customer"}
                         </Text>
                       </View>
@@ -127,7 +127,7 @@ export function SessionsScreen({ embedded = false }: { embedded?: boolean } = {}
                       accessibilityRole="button"
                       hitSlop={8}
                       onPress={() => setRevokingTarget(session)}
-                      className="h-9 shrink-0 items-center justify-center rounded-xl border border-line bg-white px-3.5 active:bg-[#FAF9F7]"
+                      className="min-h-9 shrink-0 items-center justify-center rounded-xl border border-line bg-white px-3.5 active:bg-warm-50"
                     >
                       <Text className="text-xs font-semibold text-navy-900">Sign out here</Text>
                     </Pressable>
@@ -136,7 +136,7 @@ export function SessionsScreen({ embedded = false }: { embedded?: boolean } = {}
                       accessibilityRole="button"
                       hitSlop={8}
                       onPress={() => setRevokingTarget(session)}
-                      className="h-9 shrink-0 items-center justify-center px-2 active:opacity-70"
+                      className="min-h-9 shrink-0 items-center justify-center px-2 active:opacity-70"
                     >
                       <Text className="text-xs font-bold text-[#1D4ED8]">End session</Text>
                     </Pressable>

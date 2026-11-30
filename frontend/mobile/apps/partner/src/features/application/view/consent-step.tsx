@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/application/view/consent-step.tsx
-import { ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
+import { ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
 import { Check, FileText, X } from "lucide-react-native";
 import { useState } from "react";
 import {
@@ -15,6 +15,7 @@ import { useApplicationReference, type RequiredConsent } from "../reference-quer
 import { useApplicationEditor, useProceedDisabled } from "./application-editor";
 
 export function ConsentStep() {
+  const t = useT();
   const { draft, update, isReadOnly } = useApplicationEditor();
   const reference = useApplicationReference();
 
@@ -37,7 +38,7 @@ export function ConsentStep() {
     return (
       <View style={styles.loadingContainer}>
         <Spinner size="sm" />
-        <Text style={styles.loadingText}>Loading agreements…</Text>
+        <Text style={styles.loadingText}>{t("apply.consent.loading")}</Text>
       </View>
     );
   }
@@ -45,9 +46,9 @@ export function ConsentStep() {
   if (reference.isError) {
     return (
       <ErrorState
-        title="Could not load agreements"
-        message="Check your connection and try again."
-        actionLabel="Try again"
+        title={t("apply.consent.loadError.title")}
+        message={t("apply.common.checkConnectionAndRetry")}
+        actionLabel={t("common.tryAgain")}
         onAction={reference.refetch}
       />
     );
@@ -69,8 +70,8 @@ export function ConsentStep() {
     <View style={styles.container}>
       {/* Title & Subtitle */}
       <View style={styles.header}>
-        <Text style={styles.title}>Agreements</Text>
-        <Text style={styles.subtitle}>Please review and accept the following documents to continue.</Text>
+        <Text style={styles.title}>{t("apply.steps.consent")}</Text>
+        <Text style={styles.subtitle}>{t("screens.pleaseReviewAndAcceptTheFollowing")}</Text>
       </View>
 
       <ConsentList
@@ -98,6 +99,7 @@ export function ConsentList({
   onToggle: (purpose: string, version: string) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [selectedDoc, setSelectedDoc] = useState<RequiredConsent | null>(null);
 
   return (
@@ -134,7 +136,7 @@ export function ConsentList({
                   onPress={() => setSelectedDoc(doc)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Text style={styles.readLink}>Read</Text>
+                  <Text style={styles.readLink}>{t("screens.read")}</Text>
                 </Pressable>
               </View>
             </View>
@@ -143,6 +145,7 @@ export function ConsentList({
           {/* Right Document Icon */}
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={doc.title}
             onPress={() => setSelectedDoc(doc)}
             style={styles.iconButton}
           >
@@ -165,7 +168,7 @@ export function ConsentList({
         <View style={styles.modalHeader}>
           <View style={{ flex: 1 }}>
             <Text style={styles.modalTitle}>{selectedDoc?.title}</Text>
-            <Text style={styles.modalVersion}>Version {selectedDoc?.document_version}</Text>
+            <Text style={styles.modalVersion}>{t("screens.version", { documentversion: selectedDoc?.document_version ?? "" })}</Text>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -178,9 +181,9 @@ export function ConsentList({
 
         <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={true}>
           <Text style={styles.docBodyText}>
-            By accepting this agreement, you acknowledge that you have read and agreed to comply with VSolve Hub's partner terms, service quality standards, and platform policies.
+            {t("screens.byAcceptingThisAgreementYouAcknowledge")}
             {"\n\n"}
-            Document URL: {selectedDoc?.document_url || "https://vsolvehub.com/terms"}
+            {t("screens.documentUrl")}{" "}{selectedDoc?.document_url || "https://vsolvehub.com/terms"}
           </Text>
         </ScrollView>
 
@@ -194,7 +197,7 @@ export function ConsentList({
               }}
               style={styles.modalAcceptButton}
             >
-              <Text style={styles.modalAcceptText}>Accept Agreement</Text>
+              <Text style={styles.modalAcceptText}>{t("screens.acceptAgreement")}</Text>
             </Pressable>
           ) : (
             <Pressable
@@ -202,7 +205,7 @@ export function ConsentList({
               onPress={() => setSelectedDoc(null)}
               style={styles.modalCloseButton}
             >
-              <Text style={styles.modalCloseText}>Close</Text>
+              <Text style={styles.modalCloseText}>{t("common.close")}</Text>
             </Pressable>
           )}
         </View>

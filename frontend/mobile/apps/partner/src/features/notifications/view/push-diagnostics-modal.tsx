@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { Button, Sheet, Text, cn } from "@vsolve/mobile-ui";
+import { Button, Sheet, Text, cn, useT } from "@vsolve/mobile-ui";
 import { getApiClient, linkPushUser, pushStatus, type PushPermission } from "@vsolve/mobile-core";
 import { Check, Copy, Info, RefreshCw, Send, ShieldAlert, ShieldCheck, Smartphone, Volume2 } from "lucide-react-native";
 
@@ -25,6 +25,7 @@ export function PushDiagnosticsModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useT();
   const [status, setStatus] = useState<Status | null>(null);
   const [copied, setCopied] = useState(false);
   const [testingBackend, setTestingBackend] = useState(false);
@@ -43,6 +44,7 @@ export function PushDiagnosticsModal({
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the push SDK's state when the modal opens
     if (open) void refreshState();
   }, [open]);
 
@@ -95,8 +97,8 @@ export function PushDiagnosticsModal({
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Push Notification Diagnostics"
-      description="Inspect this phone's OneSignal subscription, permission and test pushes"
+      title={t("screens.pushNotificationDiagnostics")}
+      description={t("screens.inspectThisPhoneSOnesignalSubscription")}
     >
       <ScrollView className="max-h-[500px]" contentContainerClassName="gap-3 pb-6">
         {/* Status Highlight Banner */}
@@ -129,12 +131,12 @@ export function PushDiagnosticsModal({
 
         {/* Technical Diagnostics Card */}
         <View className="rounded-2xl border border-line bg-surface p-3.5 gap-2.5">
-          <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">Device & Transport Info</Text>
+          <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">{t("screens.deviceTransportInfo")}</Text>
 
           <View className="flex-row items-center justify-between py-1 border-b border-line/60">
             <View className="flex-row items-center gap-2">
               <Smartphone size={14} color="#64748B" />
-              <Text className="text-xs text-text-secondary">Platform</Text>
+              <Text className="text-xs text-text-secondary">{t("screens.platform")}</Text>
             </View>
             <Text className="text-xs font-medium text-navy-900">
               {Platform.OS.toUpperCase()} {isWeb ? "(Browser)" : "(Native)"}
@@ -144,7 +146,7 @@ export function PushDiagnosticsModal({
           <View className="flex-row items-center justify-between py-1 border-b border-line/60">
             <View className="flex-row items-center gap-2">
               <ShieldCheck size={14} color="#64748B" />
-              <Text className="text-xs text-text-secondary">OS Permissions</Text>
+              <Text className="text-xs text-text-secondary">{t("screens.osPermissions")}</Text>
             </View>
             <View className="flex-row items-center gap-1.5">
               <View className={cn("size-2 rounded-full", status?.permission === "granted" ? "bg-emerald-500" : "bg-amber-500")} />
@@ -157,27 +159,26 @@ export function PushDiagnosticsModal({
           <View className="flex-row items-center justify-between py-1 border-b border-line/60">
             <View className="flex-row items-center gap-2">
               <Volume2 size={14} color="#64748B" />
-              <Text className="text-xs text-text-secondary">Job offer sound</Text>
+              <Text className="text-xs text-text-secondary">{t("screens.jobOfferSound")}</Text>
             </View>
             <Text className="text-xs font-medium text-navy-900">booking_alert.wav</Text>
           </View>
 
           <View className="pt-1 gap-1">
             <View className="flex-row items-center justify-between">
-              <Text className="text-xs text-text-secondary">OneSignal subscription</Text>
+              <Text className="text-xs text-text-secondary">{t("screens.onesignalSubscription")}</Text>
               {subscriptionId ? (
                 <Pressable
                   onPress={handleCopyId}
                   className="flex-row items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-alt active:bg-line"
                 >
                   {copied ? <Check size={12} color="#059669" /> : <Copy size={12} color="#64748B" />}
-                  <Text className="text-[10px] font-medium text-navy-900">{copied ? "Copied" : "Copy"}</Text>
+                  <Text className="text-xs font-medium text-navy-900">{copied ? "Copied" : "Copy"}</Text>
                 </Pressable>
               ) : null}
             </View>
             <Text
-              numberOfLines={2}
-              className="text-[11px] font-mono text-text-muted bg-surface-alt p-2 rounded-xl border border-line/60"
+              className="text-xs font-mono text-text-muted bg-surface-alt p-2 rounded-xl border border-line/60"
             >
               {subscriptionId ?? (status?.supported ? "Not registered with OneSignal yet" : "Push is not available in this build")}
             </Text>

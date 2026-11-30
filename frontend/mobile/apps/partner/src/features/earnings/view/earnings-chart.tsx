@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/earnings/view/earnings-chart.tsx
-import { formatMoney, Text } from "@vsolve/mobile-ui";
+import { formatMoney, Text, useT } from "@vsolve/mobile-ui";
 import { View } from "react-native";
 
 import type { PartnerPerformance } from "../queries";
@@ -25,6 +25,7 @@ export function toDailyEarnings(daily: readonly ServerDailyPerformance[]): Daily
 }
 
 export function EarningsChart({ days }: { days: readonly DailyEarning[] }) {
+  const t = useT();
   const peak = Math.max(...days.map((day) => day.netPaise), 0);
   const total = days.reduce((sum, day) => sum + day.netPaise, 0);
 
@@ -32,7 +33,7 @@ export function EarningsChart({ days }: { days: readonly DailyEarning[] }) {
     return (
       <View className="rounded-card border border-line bg-surface-sunken p-4">
         <Text className="text-sm text-text-secondary">
-          No earnings in the last 7 days yet. Finished jobs show up here.
+          {t("money.chart.empty")}
         </Text>
       </View>
     );
@@ -41,7 +42,7 @@ export function EarningsChart({ days }: { days: readonly DailyEarning[] }) {
   return (
     <View className="m-0">
       <Text className="text-sm text-text-secondary">
-        Last 7 days ·{" "}
+        {t("screens.last7Days")}{" "}
         <Text className="font-semibold text-text">
           {formatMoney(total)}
         </Text>{" "}
@@ -51,7 +52,7 @@ export function EarningsChart({ days }: { days: readonly DailyEarning[] }) {
       <View
         className="mt-4 flex-row items-end gap-2"
         accessibilityRole="summary"
-        accessibilityLabel="Earnings by day"
+        accessibilityLabel={t("money.chart.ariaLabel")}
       >
         {days.map((day) => {
           const heightPercent = peak === 0 ? 0 : (day.netPaise / peak) * 100;
@@ -65,8 +66,7 @@ export function EarningsChart({ days }: { days: readonly DailyEarning[] }) {
             >
               {/* Only the best day carries a number */}
               <Text
-                numberOfLines={1}
-                className={`text-[10px] font-semibold ${isPeak ? "text-text" : "opacity-0"}`}
+                className={`text-xs font-semibold ${isPeak ? "text-text" : "opacity-0"}`}
               >
                 {formatMoney(day.netPaise)}
               </Text>
@@ -78,7 +78,7 @@ export function EarningsChart({ days }: { days: readonly DailyEarning[] }) {
                 />
               </View>
 
-              <Text className="text-[11px] text-text-secondary">
+              <Text className="text-xs text-text-secondary">
                 {day.label}
               </Text>
             </View>

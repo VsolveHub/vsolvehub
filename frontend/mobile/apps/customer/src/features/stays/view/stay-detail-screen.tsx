@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiRequestError } from "@vsolve/api-client";
 import { useAuthStore } from "@vsolve/mobile-core";
-import { ErrorState, Skeleton, Text, TouchDatePicker } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ErrorState, Skeleton, Text, TouchDatePicker, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import {
@@ -517,7 +517,7 @@ function StayDetailLoaded({
                 </Pressable>
 
                 <View className="absolute bottom-3 right-3 rounded-lg border border-line bg-white/90 px-2 py-0.5 backdrop-blur-xs">
-                  <Text className="text-[11px] font-bold text-navy-900">
+                  <Text className="text-xs font-bold text-navy-900">
                     {activePhotoIdx + 1}/{images.length}
                   </Text>
                 </View>
@@ -572,9 +572,9 @@ function StayDetailLoaded({
         {/* Main Property Info Card */}
         <View className="rounded-2xl border border-line bg-surface p-5 shadow-xs">
           {/* Verified host pill badge */}
-          <View className="flex-row items-center gap-1 self-start rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5">
+          <View className="flex-row items-center gap-1 self-start rounded-full bg-success-surface border border-success-line px-2.5 py-0.5">
             <ShieldCheck size={12} color={THEME_COLORS.emerald600} />
-            <Text className="text-xs font-semibold text-emerald-700">
+            <Text className="text-xs font-semibold text-success-text">
               Verified host
             </Text>
           </View>
@@ -593,7 +593,7 @@ function StayDetailLoaded({
           {averageRating ? (
             <View className="mt-1 flex-row items-center gap-1">
               <Star size={12} color={THEME_COLORS.amber} fill={THEME_COLORS.amber} />
-              <Text className="text-xs font-bold text-amber-700">
+              <Text className="text-xs font-bold text-warning-text">
                 {averageRating}
                 {property.review_count ? ` (${property.review_count} reviews)` : ""}
               </Text>
@@ -646,7 +646,7 @@ function StayDetailLoaded({
                 <View className="mt-3 flex-row flex-wrap">
                   {highlights.map((h, i) => (
                     <View key={i} className="w-1/2 py-1.5 pr-2">
-                      <Text className="text-[11px] text-text-muted">{h.label}</Text>
+                      <Text className="text-xs text-text-muted">{h.label}</Text>
                       <Text className="text-xs font-bold text-navy-900">
                         {h.value}
                       </Text>
@@ -675,7 +675,7 @@ function StayDetailLoaded({
                     }}
                     className={`flex-row items-center justify-between rounded-xl border p-3.5 ${
                       isSelected
-                        ? "border-brand bg-orange-50/40"
+                        ? "border-brand bg-action-surface/40"
                         : "border-line bg-surface-sunken"
                     }`}
                   >
@@ -691,7 +691,7 @@ function StayDetailLoaded({
                       <Text className="text-base font-extrabold text-brand">
                         {formatPaise(unit.nightly_rate_paise)}
                       </Text>
-                      <Text className="text-[10px] text-text-secondary">
+                      <Text className="text-xs text-text-secondary">
                         {period === "NIGHT" ? "per night" : "per month"}
                       </Text>
                     </View>
@@ -767,7 +767,7 @@ function StayDetailLoaded({
               <Star size={18} color={THEME_COLORS.amber} fill={THEME_COLORS.amber} />
               <Text className="text-sm font-extrabold text-navy-900">
                 {averageRating
-                  ? `${averageRating} Â· ${reviews.length} Review${
+                  ? `${averageRating} · ${reviews.length} Review${
                       reviews.length === 1 ? "" : "s"
                     }`
                   : "Guest Reviews"}
@@ -845,18 +845,18 @@ function StayDetailLoaded({
 
         {/* INLINE Enquiry Section */}
         {(existingEnquiry || isDuplicateEnquiry) && !showNewEnquiryForm ? (
-          <View className="rounded-2xl border border-emerald-500/30 bg-surface p-5 shadow-xs gap-4">
+          <View className="rounded-2xl border border-success/30 bg-surface p-5 shadow-xs gap-4">
             <View className="flex-row items-center justify-between">
               <View className="flex-row items-center gap-2">
-                <View className="size-8 rounded-full bg-emerald-100 items-center justify-center">
+                <View className="size-8 rounded-full bg-success-surface items-center justify-center">
                   <CheckCircle2 size={18} color={THEME_COLORS.emerald600} />
                 </View>
                 <Text className="text-lg font-extrabold text-navy-900">
                   Enquiry Active
                 </Text>
               </View>
-              <View className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1">
-                <Text className="text-xs font-bold text-emerald-800">
+              <View className="rounded-full bg-success-surface border border-success-line px-3 py-1">
+                <Text className="text-xs font-bold text-success-text">
                   {existingEnquiry?.status === "RESPONDED"
                     ? "Host Responded"
                     : "Submitted"}
@@ -905,11 +905,13 @@ function StayDetailLoaded({
                   </Text>
                 </View>
                 {existingEnquiry.host_name ? (
-                  <View className="flex-row items-center gap-1.5 pt-1">
-                    <Phone size={13} color={THEME_COLORS.emerald600} />
-                    <Text className="text-xs text-emerald-800 font-medium">
-                      Host: {existingEnquiry.host_name}{" "}
-                      {existingEnquiry.host_phone ? `(${existingEnquiry.host_phone})` : ""}
+                  <View className="flex-row items-start gap-1.5 pt-1">
+                    <View className="pt-0.5">
+                      <Phone size={13} color={THEME_COLORS.emerald600} />
+                    </View>
+                    <Text className="min-w-0 flex-1 text-xs font-medium text-success-text">
+                      Host: {existingEnquiry.host_name}
+                      {existingEnquiry.host_phone ? ` · ${existingEnquiry.host_phone}` : ""}
                     </Text>
                   </View>
                 ) : null}
@@ -922,7 +924,7 @@ function StayDetailLoaded({
                 className="items-center justify-center rounded-xl bg-brand py-3.5 shadow-xs active:bg-brand/90"
               >
                 <Text className="text-sm font-bold text-white">
-                  View in My Enquiries â†’
+                  View in My Enquiries →
                 </Text>
               </Pressable>
 
@@ -945,9 +947,9 @@ function StayDetailLoaded({
               <Text className="text-xl font-bold text-navy-900">
                 Send an enquiry
               </Text>
-              <View className="flex-row items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5">
+              <View className="flex-row items-center gap-1 rounded-full bg-success-surface border border-success-line px-2.5 py-0.5">
                 <ShieldCheck size={12} color={THEME_COLORS.emerald600} />
-                <Text className="text-xs font-semibold text-emerald-700">
+                <Text className="text-xs font-semibold text-success-text">
                   Verified host
                 </Text>
               </View>
@@ -960,26 +962,26 @@ function StayDetailLoaded({
               >
                 <Calendar size={14} color={THEME_COLORS.navy900} />
                 <Text className="text-xs font-bold text-navy-900">
-                  Schedule a Visit In-Person â†’
+                  Schedule a Visit In-Person →
                 </Text>
               </Pressable>
             ) : null}
 
             {existingEnquiry ? (
-              <View className="flex-row items-center justify-between rounded-xl border border-blue-200 bg-blue-50/70 p-3">
+              <View className="flex-row items-center justify-between rounded-xl border border-info-line bg-info-surface/70 p-3">
                 <View className="flex-1 pr-2">
-                  <Text className="text-xs font-bold text-blue-900">
+                  <Text className="text-xs font-bold text-info-text">
                     Existing active enquiry
                   </Text>
-                  <Text className="text-[11px] text-blue-800">
+                  <Text className="text-xs text-info-text">
                     Move-in on {formatToIndianDate(existingEnquiry.check_in)}
                   </Text>
                 </View>
                 <Pressable
                   onPress={() => setShowNewEnquiryForm(false)}
-                  className="rounded-lg bg-blue-100 px-2.5 py-1"
+                  className="rounded-lg bg-info-surface px-2.5 py-1"
                 >
-                  <Text className="text-xs font-bold text-blue-900">View Active</Text>
+                  <Text className="text-xs font-bold text-info-text">View Active</Text>
                 </Pressable>
               </View>
             ) : null}
@@ -1004,7 +1006,7 @@ function StayDetailLoaded({
                       }}
                       className={`flex-row items-center justify-between rounded-xl border p-3 ${
                         currentUnitId === unit.id
-                          ? "border-brand bg-orange-50/40"
+                          ? "border-brand bg-action-surface/40"
                           : "border-line bg-surface-sunken"
                       }`}
                     >
@@ -1047,6 +1049,7 @@ function StayDetailLoaded({
                   {monthly ? "For how many months" : "For how many nights"}
                 </Text>
                 <TextInput
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
                   keyboardType="number-pad"
                   value={lengthText}
                   onChangeText={(raw) => {
@@ -1074,7 +1077,7 @@ function StayDetailLoaded({
               <View className="flex-row items-center justify-between rounded-xl border border-line bg-surface-sunken px-3.5 py-2.5">
                 <View>
                   <Text className="text-sm font-semibold text-navy-900">Adults</Text>
-                  <Text className="text-[11px] text-text-secondary">Age 13+</Text>
+                  <Text className="text-xs text-text-secondary">Age 13+</Text>
                 </View>
                 <View className="flex-row items-center gap-3">
                   <Pressable
@@ -1084,7 +1087,7 @@ function StayDetailLoaded({
                       adultCount <= 1 ? "opacity-50" : "active:bg-surface-hover"
                     }`}
                   >
-                    <Text className="text-sm font-bold text-navy-900">â€“</Text>
+                    <Text className="text-sm font-bold text-navy-900">–</Text>
                   </Pressable>
                   <Text className="w-5 text-center text-sm font-bold text-navy-900 tabular-nums">
                     {adultCount}
@@ -1107,7 +1110,7 @@ function StayDetailLoaded({
               <View className="flex-row items-center justify-between rounded-xl border border-line bg-surface-sunken px-3.5 py-2.5">
                 <View>
                   <Text className="text-sm font-semibold text-navy-900">Children</Text>
-                  <Text className="text-[11px] text-text-secondary">Under 13</Text>
+                  <Text className="text-xs text-text-secondary">Under 13</Text>
                 </View>
                 <View className="flex-row items-center gap-3">
                   <Pressable
@@ -1117,7 +1120,7 @@ function StayDetailLoaded({
                       childCount <= 0 ? "opacity-50" : "active:bg-surface-hover"
                     }`}
                   >
-                    <Text className="text-sm font-bold text-navy-900">â€“</Text>
+                    <Text className="text-sm font-bold text-navy-900">–</Text>
                   </Pressable>
                   <Text className="w-5 text-center text-sm font-bold text-navy-900 tabular-nums">
                     {childCount}
@@ -1138,18 +1141,18 @@ function StayDetailLoaded({
 
               {/* Total Headcount summary */}
               <View className="flex-row items-center justify-between px-1">
-                <Text className="text-[11px] text-text-secondary">
+                <Text className="text-xs text-text-secondary">
                   <Text className="font-semibold text-navy-900">{totalGuests}</Text>{" "}
                   guest{totalGuests === 1 ? "" : "s"} total{" "}
                   {maxGuests > 1 ? (
                     <Text className="text-text-secondary/70">
-                      Â· room fits up to {maxGuests}
+                      · room fits up to {maxGuests}
                     </Text>
                   ) : null}
                 </Text>
                 {totalGuests >= maxGuests && (
-                  <View className="rounded-full bg-amber-50 px-2 py-0.5 border border-amber-200">
-                    <Text className="text-[10px] font-semibold text-amber-800">
+                  <View className="rounded-full bg-warning-surface px-2 py-0.5 border border-warning-line">
+                    <Text className="text-xs font-semibold text-warning-text">
                       Max {maxGuests} guest{maxGuests === 1 ? "" : "s"}
                     </Text>
                   </View>
@@ -1163,12 +1166,13 @@ function StayDetailLoaded({
                 Message to the host (optional)
               </Text>
               <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 value={message}
                 onChangeText={setMessage}
                 multiline
                 numberOfLines={3}
                 placeholder="e.g. Working professional, can visit this weekend."
-                placeholderTextColor="#9ca3af"
+                placeholderTextColor={COLOR_TOKENS.textMuted}
                 className="min-h-[72px] rounded-xl border border-line bg-surface-sunken p-3 text-xs text-navy-900"
                 textAlignVertical="top"
               />
@@ -1178,23 +1182,23 @@ function StayDetailLoaded({
             <View className="gap-2.5 rounded-xl border border-line bg-surface-sunken p-4">
               <View className="flex-row items-center justify-between">
                 <Text className="text-xs text-text-secondary">
-                  {formatRate(rate, period)} Ã— {stayLengthLabel(length, period)}
+                  {formatRate(rate, period)} × {stayLengthLabel(length, period)}
                 </Text>
                 <Text className="text-sm font-bold text-navy-900">
-                  {quoteQuery.isLoading ? "â€¦" : `about ${formatPaise(estimate)}`}
+                  {quoteQuery.isLoading ? "…" : `about ${formatPaise(estimate)}`}
                 </Text>
               </View>
               <View className="flex-row items-start gap-1.5 pt-1">
                 <Phone size={13} color={THEME_COLORS.muted} className="mt-0.5" />
-                <Text className="flex-1 text-[11px] text-text-secondary leading-tight">
+                <Text className="flex-1 text-xs text-text-secondary leading-tight">
                   Your name and phone number are shared with the host so they can call
                   you.
                 </Text>
               </View>
               <View className="flex-row items-start gap-1.5">
                 <Info size={13} color={THEME_COLORS.muted} className="mt-0.5" />
-                <Text className="flex-1 text-[11px] text-text-secondary leading-tight">
-                  An estimate only â€” you agree the final price and payment with the
+                <Text className="flex-1 text-xs text-text-secondary leading-tight">
+                  An estimate only — you agree the final price and payment with the
                   host.
                 </Text>
               </View>
@@ -1202,10 +1206,10 @@ function StayDetailLoaded({
 
             {/* Refusal / Error Banner */}
             {error || quoteProblem ? (
-              <View className="rounded-xl border border-rose-200 bg-rose-50 p-3 gap-2">
+              <View className="rounded-xl border border-danger-line bg-danger-surface p-3 gap-2">
                 <View className="flex-row items-center gap-2">
                   <AlertCircle size={16} color={THEME_COLORS.danger} />
-                  <Text className="flex-1 text-xs font-semibold text-rose-800">
+                  <Text className="flex-1 text-xs font-semibold text-danger-text">
                     {error ?? quoteProblem}
                   </Text>
                 </View>
@@ -1215,10 +1219,10 @@ function StayDetailLoaded({
                     error.toLowerCase().includes("active enquiry"))) ? (
                   <Pressable
                     onPress={() => router.push("/activity?type=stays" as never)}
-                    className="self-start rounded-lg bg-rose-100 px-3 py-1.5 active:bg-rose-200"
+                    className="self-start rounded-lg bg-danger-surface px-3 py-1.5 active:bg-danger-line"
                   >
-                    <Text className="text-xs font-bold text-rose-900">
-                      Go to My Enquiries â†’
+                    <Text className="text-xs font-bold text-danger-text">
+                      Go to My Enquiries →
                     </Text>
                   </Pressable>
                 ) : null}
@@ -1322,7 +1326,7 @@ function StayDetailLoaded({
       >
         <View className="flex-1 bg-black/60 items-center justify-center p-5">
           <View className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-raised gap-4">
-            <View className="size-12 rounded-full bg-emerald-100 items-center justify-center self-center">
+            <View className="size-12 rounded-full bg-success-surface items-center justify-center self-center">
               <CheckCircle2 size={28} color={THEME_COLORS.emerald600} />
             </View>
             <Text className="text-center text-lg font-extrabold text-navy-900">
@@ -1385,19 +1389,19 @@ function SimilarStaysSection({
 
   return (
     <View className="gap-3 pt-2">
-      <View className="flex-row items-center justify-between">
-        <View className="flex-1 pr-2">
+      <View className="flex-row items-start justify-between gap-3">
+        <View className="min-w-0 flex-1">
           <Text className="text-base font-extrabold text-navy-900">
-            Similar Stays You May Like
+            Similar stays
           </Text>
-          <Text className="text-[11px] text-text-secondary">
+          <Text className="text-xs text-text-secondary">
             Other verified rooms and accommodation in this area
           </Text>
         </View>
 
-        <Pressable onPress={() => router.push("/stays" as never)}>
+        <Pressable accessibilityRole="link" onPress={() => router.push("/stays" as never)} hitSlop={8} className="shrink-0 pt-0.5">
           <Text className="text-xs font-bold text-brand">
-            View all stays â†’
+            View all →
           </Text>
         </Pressable>
       </View>

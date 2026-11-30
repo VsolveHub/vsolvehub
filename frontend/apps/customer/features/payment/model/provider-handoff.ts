@@ -107,7 +107,12 @@ export function checkoutTimeoutSeconds(
 }
 
 /** Resolves once, when the widget is no longer on screen. Never a result. */
-export type HandoffEnded = "closed";
+/**
+ * How the Razorpay window ended: `paid` when its success handler ran, `closed` when it was
+ * dismissed. `paid` is the widget's word, not the server's: capture is confirmed by the webhook,
+ * so a caller re-reads the server either way (and never offers Pay again in between).
+ */
+export type HandoffEnded = "paid" | "closed";
 
 interface RazorpayOptions {
   key: string;
@@ -193,12 +198,12 @@ export async function openProviderCheckout(
 
   return new Promise<HandoffEnded>((resolve) => {
     let settled = false;
-    const end = () => {
+    const end = (ended: HandoffEnded) => {
       // The widget can fire both handler and ondismiss for one session. Resolving
       // twice is harmless to the promise but would run the caller's re-read twice.
       if (settled) return;
       settled = true;
-      resolve("closed");
+      resolve(ended);
     };
 
     new Razorpay({
@@ -208,8 +213,8 @@ export async function openProviderCheckout(
       currency: target.currency,
       name: options.businessName,
       ...(timeout === null ? {} : { timeout }),
-      handler: end,
-      modal: { ondismiss: end },
+      handler: () => end("paid"),
+      modal: { ondismiss: () => end("closed") },
     }).open();
   });
 }

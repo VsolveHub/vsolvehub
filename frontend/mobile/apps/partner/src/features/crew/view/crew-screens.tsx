@@ -1,8 +1,8 @@
 // Ported from frontend/apps/partner/features/crew/view/crew-screens.tsx
 import { describeError } from "@vsolve/query/native";
-import { Card, Text, useToast } from "@vsolve/mobile-ui";
+import { Card, Text, useToast, useT } from "@vsolve/mobile-ui";
 import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView } from "react-native";
 
 import { useApplicationReference } from "@/features/application/reference-queries";
 
@@ -19,6 +19,7 @@ import { CrewMemberForm } from "./crew-member-form";
 import { CrewRoster } from "./crew-roster";
 
 export function CrewRosterScreen() {
+  const t = useT();
   const roster = usePartnerCrew();
   const reference = useApplicationReference();
   const add = useAddCrewMember();
@@ -53,9 +54,9 @@ export function CrewRosterScreen() {
 
   return (
     <ScrollView className="flex-1 bg-canvas" contentContainerClassName="gap-4 px-4 py-6">
-      <Text className="text-xl font-semibold text-text">Your crew</Text>
+      <Text className="text-xl font-semibold text-text">{t("crew.screen.title")}</Text>
       <Text className="text-sm leading-6 text-text-secondary">
-        The people you send to work. We check nobody is booked twice on the same day, including through another agency.
+        {t("crew.screen.description")}
       </Text>
       <CrewRoster
         loading={roster.isPending}
@@ -86,9 +87,9 @@ export function CrewRosterScreen() {
         <Card className="border-warning-line bg-warning-surface p-4">
           <Text className="text-sm leading-6 text-text-secondary">
             <Text className="font-semibold text-warning-text">
-              {view.unrecognised.length} {view.unrecognised.length === 1 ? "person" : "people"} we cannot describe.{" "}
+              {view.unrecognised.length} {view.unrecognised.length === 1 ? "person" : "people"} {t("screens.weCannotDescribe")}{" "}
             </Text>
-            Your app is older than this part of Vsolve, so we do not know whether they are on your roster. Update it, or contact support before you rely on this list for a shift.
+            {t("crew.screen.unrecognisedBody")}
           </Text>
         </Card>
       ) : null}

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Button, Text } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   CalendarClock,
@@ -56,7 +56,7 @@ export function StayVisitCard({ visit }: { visit: StayVisit }) {
       <View className="flex-row items-start justify-between gap-2">
         <View className="flex-1 gap-1">
           <Badge tone={badge.tone} className="self-start">
-            <Text className="text-[10px] font-bold">{badge.label}</Text>
+            <Text className="text-xs font-bold">{badge.label}</Text>
           </Badge>
 
           <Pressable
@@ -82,8 +82,8 @@ export function StayVisitCard({ visit }: { visit: StayVisit }) {
 
         {/* Date / Time Slot badge */}
         <View className="flex-row items-center gap-1.5 rounded-xl border border-line/60 bg-surface-sunken px-2.5 py-1.5">
-          <CalendarClock size={13} color="#ea580c" />
-          <Text className="text-[11px] font-bold text-navy-900">
+          <CalendarClock size={13} color={COLOR_TOKENS.actionStrong} />
+          <Text className="text-xs font-bold text-navy-900">
             {visitDayLabel(visit.visit_date)}
             {startTime ? ` · ${visitWindowLabel(startTime, endTime)}` : ""}
           </Text>
@@ -100,21 +100,21 @@ export function StayVisitCard({ visit }: { visit: StayVisit }) {
 
         {/* REVEAL HOST PHONE ONLY AFTER ACCEPTED (W-024) */}
         {visit.status === "ACCEPTED" ? (
-          <View className="gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3">
-            <Text className="text-xs font-bold text-emerald-950">
+          <View className="gap-2 rounded-xl border border-success-line bg-success-surface/80 p-3">
+            <Text className="text-xs font-bold text-success-text">
               Your visit has been accepted. See you there!
             </Text>
             {hostPhone ? (
               <View className="flex-row items-center justify-between pt-1">
                 <View>
-                  <Text className="text-xs font-bold text-emerald-950">{hostName}</Text>
-                  <Text className="text-[10px] text-emerald-800">Owner Contact</Text>
+                  <Text className="text-xs font-bold text-success-text">{hostName}</Text>
+                  <Text className="text-xs text-success-text">Owner Contact</Text>
                 </View>
                 <Pressable
                   onPress={() => Linking.openURL(`tel:${hostPhone}`)}
-                  className="flex-row items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1.5 active:bg-emerald-700"
+                  className="flex-row items-center gap-1.5 rounded-full bg-success px-3 py-1.5 active:bg-success"
                 >
-                  <Phone size={12} color="#ffffff" />
+                  <Phone size={12} color={COLOR_TOKENS.white} />
                   <Text className="text-xs font-bold text-white">
                     Call {formatPhone(hostPhone)}
                   </Text>
@@ -141,7 +141,7 @@ export function StayVisitCard({ visit }: { visit: StayVisit }) {
         {/* User Note */}
         {visit.message ? (
           <View className="rounded-xl bg-surface-sunken p-2.5">
-            <Text className="text-[11px] text-text-secondary">
+            <Text className="text-xs text-text-secondary">
               <Text className="font-semibold text-navy-900">Your note: </Text>
               {visit.message}
             </Text>
@@ -155,7 +155,7 @@ export function StayVisitCard({ visit }: { visit: StayVisit }) {
               <Text className="text-xs font-bold text-danger">
                 Cancel this visit?
               </Text>
-              <Text className="text-[11px] text-text-secondary">
+              <Text className="text-xs text-text-secondary">
                 The host will be informed that you cannot make it.
               </Text>
               <View className="flex-row gap-2 pt-1">

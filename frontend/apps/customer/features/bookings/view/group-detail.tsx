@@ -1,34 +1,35 @@
 "use client";
 
 import { describeError, useServerCountdown } from "@vsolve/query";
-import { Button, Dialog, ErrorState, Skeleton, buttonStyles } from "@vsolve/ui";
-import { ChevronLeft } from "lucide-react";
+import { Button, Dialog, ErrorState, Skeleton, Textarea, buttonStyles } from "@vsolve/ui";
+import { CalendarClock, ChevronLeft, Clock, UserCheck } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { Money } from "@/features/checkout/view/money";
-import { BookingSupport } from "@/features/support/view/booking-support";
-import { bookingVisitHref } from "@/lib/routes";
-import { CustomerPushPromptCard } from "@/features/notifications/view/CustomerPushPromptCard";
 import { WhatsAppUpdatesPrompt } from "@/features/account/view/whatsapp-updates-prompt";
-
-import { cleanServiceLabel, formatBookingWhen } from "./booking-format";
+import { formatServiceDuration } from "@/features/checkout/view/duration";
+import { Money } from "@/features/checkout/view/money";
+import { CustomerPushPromptCard } from "@/features/notifications/view/CustomerPushPromptCard";
+import { useBookingPayment } from "@/features/payment/use-booking-payment";
+import { CheckoutLoyaltyOptions } from "@/features/payment/view/checkout-loyalty-options";
 import {
   canShowVisitFeedback,
   CompletedVisitsFeedback,
   VisitFeedbackForm,
 } from "@/features/ratings/view/visit-feedback-form";
+import { BookingSupport } from "@/features/support/view/booking-support";
+import { claimViewport } from "@/lib/focus-mode";
 
 import {
-  PaidGroupPaymentCard,
-  PaidVisitPaymentCard,
-  MultiVisitOverviewCard,
-  SingleVisitDetailCard,
-} from "./paid-visit-cards";
-import { ProfessionalCard } from "./professional-card";
-import { VisitProgress } from "./visit-progress";
-import { showsStartCode, VisitStartCode } from "./visit-start-code";
-
+  bookingPhase,
+  bookingTitle,
+  canPay,
+  holdDeadline,
+  isPaidGroup,
+  trackerStep,
+  type BookingPhase,
+} from "../model/booking-phase";
+import { CANCEL_FEEDBACK_MAX, CANCEL_REASONS } from "../model/cancel-reasons";
 import {
   hasLiveVisit,
   isCancellationRefused,
@@ -38,257 +39,346 @@ import {
   useBookingGroup,
   useCancelBookingGroup,
   type BookingGroup,
+  type CancelReason,
   type FulfilmentUnit,
 } from "../queries";
-import { AssignmentProgress } from "./assignment-progress";
+import { ProgressTracker, StatusHero } from "./booking-hero";
 import {
-  GROUP_STATUS_LABELS,
-  GroupStatusBadge,
-  UnitStatusBadge,
-} from "./group-status";
-import { FullScreenPartnerSearch } from "./full-screen-search";
-import { MockProfessionalCard } from "./mock-professional-card";
-import { MobilePaymentBottomBar, PaymentSummarySideCard } from "./payment-summary-card";
+  cleanServiceLabel,
+  formatBookingDate,
+  formatBookingTime,
+  formatBookingWhen,
+  linePresentationLabel,
+  serviceLinesOf,
+} from "./booking-format";
+import { GROUP_STATUS_LABELS, UnitStatusBadge } from "./group-status";
+import {
+  MultiVisitOverviewCard,
+  PaidGroupPaymentCard,
+  PaidVisitPaymentCard,
+  SingleVisitDetailCard,
+} from "./paid-visit-cards";
 
 /**
- * One Booking Group, watched while the platform works on it.
+ * One Booking Group, in every state it can be in (redesigned with the app, owner decision
+ * 2026-11-29): a status card with the one next step, a progress tracker, each visit, the payment,
+ * help, and the way out.
  *
  * ## This screen does not drive anything
  *
- * Confirmation emitted a transactional outbox event; Celery owns every deadline
- * from there — offering each unit, expiring an offer, releasing holds, timing out
- * the search. This component polls a read and renders what came back. Closing the
- * tab changes nothing, which is the property that makes the poll safe to stop
- * whenever it is not useful.
- *
- * There is a published `POST /checkouts/{id}/search/advance/`. It is the legacy
- * singleton progression path and is deliberately never called from here; the
- * boundary test asserts that it stays that way.
+ * Confirmation emitted a transactional outbox event; Celery owns every deadline from there. This
+ * component polls a read and renders what came back, so closing the tab changes nothing. The
+ * legacy `POST /checkouts/{id}/search/advance/` is deliberately never called from here.
  *
  * ## What the Customer is told about the Partner
  *
- * Since contract 1.20.0 a unit publishes `professional` — display name, a
- * headline built from their approved services, and years of experience — but
- * only once a Booking exists. Somebody letting a stranger into their home is
- * entitled to know who is arriving.
+ * A unit publishes `professional` only once a Booking exists. Before payment the screen says a
+ * professional is reserved and nothing more; it never invents a stand-in for someone not named.
  *
- * `null` until assignment, and this component must not invent a stand-in for
- * someone who has not accepted — unit copy stays about the *unit* until there is
- * a real person to name.
+ * Paid visits keep their own cards (`paid-visit-cards.tsx`): a one-visit booking's card is its
+ * live view, with the start code, the completion decision and reschedule/cancel.
  */
 
+/** After a payment hold ends: how often, and for how long, the booking is re-read. */
+const HOLD_ENDED_POLL_MS = 3_000;
+const HOLD_ENDED_POLL_FOR_MS = 60_000;
 
 function BackToBookingsLink() {
   return (
     <Link
       href="/activity"
-      className={buttonStyles({
-        variant: "outline",
-        size: "sm",
-        className: "w-fit gap-1 px-3",
-      })}
+      aria-label="Back to Bookings"
+      className="grid size-10 shrink-0 place-items-center rounded-full border border-line bg-surface shadow-xs hover:bg-surface-sunken"
     >
-      <ChevronLeft className="size-4" strokeWidth={2.2} aria-hidden />
-      Back to Bookings
+      <ChevronLeft className="size-5" strokeWidth={2.2} aria-hidden />
     </Link>
   );
 }
 
-/**
- * A unit's own state, with no reference to its siblings.
- *
- * Each unit renders from its own fields only. A unit that failed does not make
- * the others look failed, and a unit that is held does not make the booking look
- * confirmed — the group heading above is the only place the whole is described.
- */
-function UnitCard({
-  unit,
-  index,
-  total,
-  groupId,
-  isPaid,
-}: {
-  unit: FulfilmentUnit;
-  index: number;
-  total: number;
-  groupId: string;
-  isPaid: boolean;
-}) {
-  const deadline = useServerCountdown(unit.state_deadline, 1000);
-  const displayLines = unit.lines.filter(
-    (line) => (line.amount?.amount_paise ?? 0) > 0 || line.kind === "SERVICE",
+function Header({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <header className="flex items-center gap-3">
+      <BackToBookingsLink />
+      <div className="min-w-0">
+        <h1 className="truncate text-xl font-bold text-navy-950 sm:text-2xl">{title}</h1>
+        {subtitle ? <p className="truncate text-xs text-text-secondary sm:text-sm">{subtitle}</p> : null}
+      </div>
+    </header>
   );
+}
+
+function arrivalWindow(unit: FulfilmentUnit): string {
+  const end = new Date(Date.parse(unit.starts_at) + unit.arrival_window_minutes * 60_000).toISOString();
+  return `${formatBookingTime(unit.starts_at)} – ${formatBookingTime(end)}`;
+}
+
+/** A visit before payment: what, when, and whether someone is reserved yet. */
+function UnitCard({ unit, index, total }: { unit: FulfilmentUnit; index: number; total: number }) {
+  const services = serviceLinesOf(unit);
+  const isReserved = unit.professional !== null || unit.status === "HELD" || unit.status === "PAYMENT_PENDING";
 
   return (
-    <li className="rounded-2xl border border-line bg-surface shadow-xs hover:shadow-md transition-all duration-200 overflow-hidden">
-      {/* Header bar with numeric visit indicator & status */}
-      <div className="bg-surface-sunken/60 border-b border-line/60 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex size-6 items-center justify-center rounded-full bg-orange-600 text-xs font-bold text-white shadow-xs">
-            {index + 1}
-          </span>
-          <h3 className="text-base font-bold text-navy-900">
+    <li className="rounded-card border border-line bg-surface p-4 shadow-xs">
+      {total > 1 ? (
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             Visit {index + 1} of {total}
           </h3>
+          <UnitStatusBadge unit={unit} />
         </div>
-        <UnitStatusBadge unit={unit} />
+      ) : null}
+
+      {services.map((line) => (
+        <p key={line.id} className="text-base font-semibold text-text">
+          {cleanServiceLabel(line.label, line.quantity)}
+          {line.quantity > 1 ? <span className="font-normal text-text-secondary"> × {line.quantity}</span> : null}
+        </p>
+      ))}
+
+      <div className="mt-2 space-y-1.5 text-sm text-text-secondary">
+        <p className="flex items-center gap-2">
+          <CalendarClock className="size-4 shrink-0 text-[#756C5E]" aria-hidden />
+          <span>
+            {formatBookingDate(unit.starts_at)} · arrives {arrivalWindow(unit)}
+          </span>
+        </p>
+        <p className="flex items-center gap-2">
+          <Clock className="size-4 shrink-0 text-[#756C5E]" aria-hidden />
+          <span>About {formatServiceDuration(unit.estimated_duration_minutes)} of work</span>
+        </p>
       </div>
 
-      <div className="p-5 space-y-4">
-        {/* Schedule Grid */}
-        <div className="rounded-xl border border-line/70 bg-surface-sunken/40 p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="flex items-start gap-2.5">
-            <span className="text-base shrink-0 p-1.5 rounded-lg bg-orange-50">📅</span>
-            <div>
-              <p className="font-bold uppercase tracking-wider text-text-secondary text-[10px]">Date & Time</p>
-              <p className="font-semibold text-text text-xs sm:text-sm mt-0.5">
-                <time dateTime={unit.starts_at}>{formatBookingWhen(unit.starts_at)}</time>
-              </p>
-            </div>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <span className="text-base shrink-0 p-1.5 rounded-lg bg-blue-50">⏱️</span>
-            <div>
-              <p className="font-bold uppercase tracking-wider text-text-secondary text-[10px]">Arrival Window</p>
-              <p className="font-semibold text-text text-xs sm:text-sm mt-0.5">{unit.arrival_window_minutes} min</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <span className="text-base shrink-0 p-1.5 rounded-lg bg-emerald-50">⏳</span>
-            <div>
-              <p className="font-bold uppercase tracking-wider text-text-secondary text-[10px]">Estimated Work</p>
-              <p className="font-semibold text-text text-xs sm:text-sm mt-0.5">about {unit.estimated_duration_minutes} min</p>
-            </div>
+      {isReserved ? (
+        <div className="mt-3 flex items-start gap-2.5 border-t border-line/70 pt-3">
+          <UserCheck className="mt-0.5 size-[18px] shrink-0 text-emerald-700" aria-hidden />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-text">Professional reserved</p>
+            <p className="text-xs text-text-secondary">Name and contact unlock after payment.</p>
           </div>
         </div>
+      ) : null}
 
-        {/* Hold deadline banner */}
-        {deadline && !deadline.isExpired ? (
-          <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-3.5 py-2 text-xs text-amber-900 border border-amber-200">
-            <span className="text-base">⏱️</span>
-            <p className="font-medium">
-              Slot held for{" "}
-              <span aria-hidden data-numeric className="font-bold text-amber-950">
-                {deadline.display}
-              </span>
-              <span className="sr-only">{deadline.announce}</span>
-              <span> until the next step on this visit</span>
-            </p>
-          </div>
-        ) : null}
-
-        {/* Where the visit has got to, and who is bringing it. */}
-        {unit.booking_status ? (
-          <div className="mt-3">
-            <VisitProgress status={unit.booking_status} />
-          </div>
-        ) : null}
-
-        {unit.booking_id && unit.booking_status && showsStartCode(unit.booking_status) ? (
-          <div className="rounded-xl border border-orange-200/80 bg-orange-50/50 p-4">
-            <p className="text-xs font-semibold text-orange-950 mb-2">
-              🔐 Start Code for Visit {index + 1}
-            </p>
-            <VisitStartCode bookingId={unit.booking_id} status={unit.booking_status} />
-          </div>
-        ) : null}
-
-        {/* Professional details: generic Mock card pre-payment, Real partner details post-payment */}
-        {unit.professional && isPaid ? (
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
-              <span>✓</span>
-              <span>Real Partner Details Unlocked</span>
-            </div>
-            <ProfessionalCard professional={unit.professional} />
-          </div>
-        ) : unit.professional || unit.status === "HELD" || unit.status === "PAYMENT_PENDING" ? (
-          <div>
-            <MockProfessionalCard
-              professional={unit.professional}
-              isHeld={unit.status === "HELD" || unit.status === "PAYMENT_PENDING"}
-            />
-          </div>
-        ) : null}
-
-        {/*
-          Django sends no `professional` while a replacement is being found, because the one on
-          the Booking row is whoever stepped back. This says so rather than leaving the space
-          blank, and it is where the empty card used to contradict the badge above it.
-        */}
-        {unit.status === "RECOVERY_REQUIRED" ? (
-          <p className="rounded-control bg-surface-sunken p-3 text-sm leading-6 text-text-secondary">
-            Your professional had to step back. We are assigning someone else now — if we cannot,
-            this visit is cancelled and refunded in full automatically.
-          </p>
-        ) : null}
-
-        {/* Booked Services */}
-        {displayLines.length > 0 ? (
-          <div className="rounded-xl border border-line/70 bg-white p-4">
-            <p className="text-xs font-bold uppercase tracking-wide text-text-secondary mb-2.5">
-              Booked Services
-            </p>
-            <ul className="divide-y divide-line/40 text-xs">
-              {displayLines.map((line) => {
-                const label = cleanServiceLabel(line.label, line.quantity);
-                return (
-                  <li key={line.id} className="py-2 first:pt-0 last:pb-0 flex justify-between items-center gap-3">
-                    <span className="font-medium text-slate-800">
-                      {label}
-                      {line.quantity > 1 ? (
-                        <span className="ml-1.5 inline-flex items-center rounded bg-warm-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                          Qty: {line.quantity}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="shrink-0 tabular-nums font-semibold text-slate-900">
-                      <Money value={line.amount} />
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-
-            <div className="flex justify-between items-baseline pt-2.5 mt-2 border-t border-line/60 text-sm font-bold text-text">
-              <span>Visit total</span>
-              <span className="tabular-nums font-extrabold text-navy-950">
-                <Money value={unit.total} />
-              </span>
-            </div>
-          </div>
-        ) : null}
-
-        {/* Only once the unit has become a real Booking. */}
-        {unit.booking_id ? (
-          <div className="pt-1">
-            <Link
-              href={bookingVisitHref(groupId, unit.booking_id)}
-              prefetch={false}
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-text-link hover:underline"
-            >
-              Track this visit →
-            </Link>
-          </div>
-        ) : null}
-      </div>
+      {unit.status === "RECOVERY_REQUIRED" ? (
+        <p className="mt-3 rounded-xl bg-surface-sunken p-3 text-sm leading-6 text-text-secondary">
+          Your professional had to step back. We are assigning someone else now — if we cannot, this
+          visit is cancelled and refunded in full automatically.
+        </p>
+      ) : null}
     </li>
   );
 }
 
-const CANCELLATION_REASONS = [
-  "Wait time is too long / Schedule conflict",
-  "Booked by mistake",
-  "Found an alternative service provider",
-  "Pricing or budget concerns",
-  "Need to change service details or address",
-  "Other reason",
-];
+type Line = FulfilmentUnit["lines"][number];
+
+/** A ₹0 minimum-visit top-up is not a charge (the cart and checkout leave it out too). */
+function isShown(line: Line): boolean {
+  return !(line.kind === "MINIMUM_VISIT_ADJUSTMENT" && line.amount.amount_paise === 0);
+}
+
+function lineLabel(line: Line): string {
+  return line.kind === "SERVICE" ? cleanServiceLabel(line.label, line.quantity) : linePresentationLabel(line);
+}
+
+function groupTotal(group: BookingGroup) {
+  // The sum of the visit totals the server sent, as the paid booking card always showed it.
+  return {
+    amount_paise: group.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0),
+    currency: group.units[0]?.total.currency ?? "INR",
+  };
+}
 
 /**
- * Cancellation support dialog & feedback collection mockup.
+ * Pay, where the booking page shows it: in the payment card on a wide screen, pinned to the
+ * bottom on a phone. One `useBookingPayment` for both, so they share one attempt, one error and
+ * one profile check.
  */
-function CancelSupportDialog({
+function PayControls({ group }: { group: BookingGroup }) {
+  const { handlePay, isPaying, payError, profileDialog, loyalty, state } = useBookingPayment(group);
+  const total = groupTotal(group);
+  const isConfirming = state === "confirming" || state === "check";
+  const payLabel = state === "not-charged" ? "Try again" : "Pay now";
+
+  useEffect(() => claimViewport(), []);
+
+  // While a payment is being confirmed there is no Pay button anywhere, so nobody pays twice.
+  const confirmingNotice = (
+    <div role="status" className="min-w-0">
+      <p className="text-sm font-bold text-navy-950">
+        {state === "confirming" ? "Confirming your payment…" : "We are confirming this payment"}
+      </p>
+      <p className="text-xs text-text-secondary">Do not pay again.</p>
+    </div>
+  );
+  const detailsLink =
+    state === "check" ? (
+      <Link
+        href={`/bookings/${group.id}/pay`}
+        className={buttonStyles({ variant: "outline", size: "sm", className: "shrink-0" })}
+      >
+        Payment details
+      </Link>
+    ) : null;
+
+  return (
+    <>
+      {loyalty.show && !isConfirming ? (
+        <div className="mt-4 border-t border-line/60 pt-3">
+          <CheckoutLoyaltyOptions loyalty={loyalty} />
+        </div>
+      ) : null}
+      {/* The published fee table lives on the refund policy page (server-rendered from the same
+          policy the app shows); a new tab keeps this booking open. */}
+      <a
+        href="/refund-policy"
+        target="_blank"
+        rel="noopener"
+        className="mt-3 flex min-h-11 items-center justify-between text-sm font-semibold text-text-link hover:underline"
+      >
+        See cancellation fees
+        <span aria-hidden className="text-text-muted">
+          ›
+        </span>
+      </a>
+      {payError ? (
+        <p className="mt-3 text-center text-xs font-medium text-critical" role="alert">
+          {payError}
+        </p>
+      ) : state === "not-charged" ? (
+        <p className="mt-3 text-center text-xs text-text-secondary">
+          That payment did not go through and you have not been charged.
+        </p>
+      ) : null}
+
+      <div className="mt-4 hidden lg:block">
+        {isConfirming ? (
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-surface-sunken p-3">
+            {confirmingNotice}
+            {detailsLink}
+          </div>
+        ) : (
+          <Button
+            loading={isPaying}
+            loadingLabel="Opening payment..."
+            onClick={handlePay}
+            className="h-12 w-full justify-center bg-[#EA580C] text-base font-bold text-white hover:bg-[#C2410C]"
+          >
+            {payLabel}
+          </Button>
+        )}
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] lg:hidden">
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-4">
+          {isConfirming ? (
+            <>
+              {confirmingNotice}
+              {detailsLink}
+            </>
+          ) : (
+            <>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-text-secondary">Amount to pay</p>
+                <p className="text-2xl font-extrabold tabular-nums text-navy-950">
+                  <Money value={total} />
+                </p>
+              </div>
+              <Button
+                loading={isPaying}
+                loadingLabel="Opening..."
+                onClick={handlePay}
+                className="h-12 shrink-0 bg-[#EA580C] px-7 text-base font-bold text-white hover:bg-[#C2410C]"
+              >
+                {payLabel}
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+      {profileDialog}
+    </>
+  );
+}
+
+function PaymentCard({
+  group,
+  phase,
+  holdEnded,
+}: {
+  group: BookingGroup;
+  phase: BookingPhase;
+  holdEnded: boolean;
+}) {
+  const isMultiVisit = group.units.length > 1;
+  const askedToPay = phase.kind === "pay" && canPay(group) && !holdEnded;
+  const note =
+    phase.kind === "pay"
+      ? askedToPay
+        ? "Not charged yet. Pay to confirm your booking."
+        : "Not charged yet."
+      : phase.kind === "searching"
+        ? "Not charged yet — you pay once a professional is found."
+        : null;
+
+  return (
+    <section aria-labelledby="booking-payment-heading" className="rounded-card border border-line bg-surface p-4 shadow-xs sm:p-5">
+      <h2 id="booking-payment-heading" className="text-base font-bold text-text">
+        Payment
+      </h2>
+
+      <dl className="text-sm">
+        {group.units.map((unit, index) => (
+          <div key={unit.id} className={index === 0 ? "mt-3 space-y-2" : "mt-3 space-y-2 border-t border-line/70 pt-3"}>
+            {isMultiVisit ? <p className="text-xs font-semibold text-text-muted">Visit {index + 1}</p> : null}
+            {unit.lines.filter(isShown).map((line) => (
+              <div key={line.id} className="flex items-start justify-between gap-3">
+                <dt className="min-w-0 text-text-secondary">
+                  {lineLabel(line)}
+                  {line.kind === "SERVICE" && line.quantity > 1 ? ` × ${line.quantity}` : ""}
+                </dt>
+                <dd data-numeric className="shrink-0 tabular-nums text-text">
+                  <Money value={line.amount} />
+                </dd>
+              </div>
+            ))}
+          </div>
+        ))}
+
+        <div className="mt-3 flex items-baseline justify-between border-t border-line pt-3">
+          <dt className="text-base font-bold text-text">Total</dt>
+          <dd data-numeric className="text-lg font-extrabold tabular-nums text-text">
+            <Money value={groupTotal(group)} />
+          </dd>
+        </div>
+      </dl>
+
+      {note ? <p className="mt-3 rounded-xl bg-surface-sunken px-3 py-2.5 text-xs leading-relaxed text-text-secondary">{note}</p> : null}
+
+      {askedToPay ? <PayControls group={group} /> : null}
+    </section>
+  );
+}
+
+function BookingReference({ id }: { id: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void navigator.clipboard?.writeText(id).then(() => setCopied(true));
+      }}
+      className="min-h-11 text-xs text-text-muted hover:text-text-secondary"
+    >
+      Booking ref #{id.slice(0, 8).toUpperCase()} · {copied ? "Copied" : "Copy"}
+      <span className="sr-only"> (full reference {id})</span>
+    </button>
+  );
+}
+
+/**
+ * Confirms a cancel and asks why (contract 1.120.0 keeps the answer with the booking). A reason
+ * is required and none is pre-selected, so what is kept is what the customer chose.
+ */
+function CancelDialog({
   group,
   isOpen,
   isCancelling,
@@ -300,13 +390,12 @@ function CancelSupportDialog({
   isOpen: boolean;
   isCancelling: boolean;
   errorMessage: string | null;
-  onConfirm: (reason: string, feedback: string) => void;
+  onConfirm: (reason: CancelReason, feedback: string) => void;
   onClose: () => void;
 }) {
-  const assignedProfessional = group.units.find((u) => u.professional != null)?.professional;
-  const isPartnerAssigned = Boolean(assignedProfessional);
-  const [selectedReason, setSelectedReason] = useState(CANCELLATION_REASONS[0]);
-  const [feedbackText, setFeedbackText] = useState("");
+  const count = group.units.length;
+  const [reason, setReason] = useState<CancelReason | null>(null);
+  const [feedback, setFeedback] = useState("");
 
   return (
     <Dialog
@@ -316,113 +405,117 @@ function CancelSupportDialog({
       }}
       dismissable={!isCancelling}
       title="Cancel this booking?"
-      description={`All ${group.units.length} ${
-        group.units.length === 1 ? "visit" : "visits"
-      } will be cancelled together. Nothing has been charged, so there is nothing to refund.`}
+      description={`${count === 1 ? "The visit" : `All ${count} visits`} will be cancelled. Nothing has been charged, so there is nothing to refund.`}
     >
-      <div className="p-5 space-y-4">
-        {/* Partner assignment context */}
-        <div className="rounded-md border border-line bg-surface-sunken p-3 text-sm">
-          <div className="flex items-center justify-between font-semibold text-text">
-            <span>Assignment Status</span>
-            <span
-              className={`inline-block rounded px-2 py-0.5 text-xs font-bold ${
-                isPartnerAssigned ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
-              }`}
-            >
-              {isPartnerAssigned ? "Partner Assigned" : "Searching for Partner"}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-text-secondary">
-            {isPartnerAssigned
-              ? `Professional ${assignedProfessional?.display_name} is reserved for your service. Cancelling now will release their hold.`
-              : "We are matching your request with nearby service professionals."}
-          </p>
-        </div>
-
-        {/* Cancellation reason feedback selection */}
-        <div>
-          <label className="block text-sm font-semibold text-text mb-2">
-            Why do you want to cancel?
-          </label>
+      <div className="space-y-4">
+        <fieldset>
+          <legend className="mb-2 text-sm font-semibold text-text">Why are you cancelling?</legend>
           <div className="space-y-1.5">
-            {CANCELLATION_REASONS.map((reason) => (
+            {CANCEL_REASONS.map((option) => (
               <label
-                key={reason}
-                className={`flex items-center gap-3 rounded-md border p-2.5 text-sm cursor-pointer transition-colors ${
-                  selectedReason === reason
-                    ? "border-brand-600 bg-brand-50/20 font-medium"
-                    : "border-line bg-surface hover:bg-surface-sunken"
+                key={option.code}
+                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-control border px-3 py-2 text-sm ${
+                  reason === option.code ? "border-[#EA580C] bg-[#FFF8F3]" : "border-line bg-surface"
                 }`}
               >
                 <input
                   type="radio"
-                  name="cancellation-reason"
-                  checked={selectedReason === reason}
-                  onChange={() => setSelectedReason(reason)}
-                  className="accent-brand-600"
+                  name="cancel-reason"
+                  value={option.code}
+                  checked={reason === option.code}
+                  disabled={isCancelling}
+                  onChange={() => setReason(option.code)}
+                  className="accent-[#EA580C]"
                 />
-                <span>{reason}</span>
+                <span className="text-text">{option.label}</span>
               </label>
             ))}
           </div>
-        </div>
-
-        {/* Detailed feedback text */}
+        </fieldset>
         <div>
-          <label htmlFor="cancellation-feedback" className="block text-sm font-semibold text-text mb-1">
-            Additional Feedback (Optional)
+          <label htmlFor="cancel-feedback" className="mb-1 block text-sm font-semibold text-text">
+            Anything else? (optional)
           </label>
-          <textarea
-            id="cancellation-feedback"
+          <Textarea
+            id="cancel-feedback"
             rows={2}
-            className="w-full rounded-md border border-line bg-surface p-2 text-sm text-text focus:outline-none focus:ring-1 focus:ring-brand-600"
-            placeholder="Help us improve by telling us what went wrong..."
-            value={feedbackText}
-            onChange={(e) => setFeedbackText(e.target.value)}
+            maxLength={CANCEL_FEEDBACK_MAX}
+            disabled={isCancelling}
+            placeholder="Tell us what went wrong"
+            value={feedback}
+            onChange={(event) => setFeedback(event.target.value)}
           />
         </div>
-
         {errorMessage !== null ? (
           <p className="text-sm text-critical" role="alert">
             {errorMessage}
           </p>
         ) : null}
-
-        <div className="mt-5 flex flex-wrap gap-3 pt-2 border-t border-line">
+        <div className="flex flex-wrap gap-3 border-t border-line pt-3">
           <Button
             variant="danger"
-            onClick={() => onConfirm(selectedReason, feedbackText)}
+            disabled={reason === null}
+            onClick={() => {
+              if (reason !== null) onConfirm(reason, feedback);
+            }}
             loading={isCancelling}
             loadingLabel="Cancelling"
           >
-            Cancel this booking
+            Cancel booking
           </Button>
           <Button variant="outline" onClick={onClose} disabled={isCancelling}>
             Keep it
           </Button>
         </div>
+        {reason === null ? <p className="text-xs text-text-muted">Choose a reason to continue.</p> : null}
       </div>
     </Dialog>
   );
+}
+
+function describeCancelFailure(error: unknown): string {
+  if (isGroupVersionConflict(error)) {
+    return "This booking changed while you were deciding, so we did not cancel it. We have reloaded it — check where it is now before trying again.";
+  }
+  if (isCancellationRefused(error)) {
+    return "This booking can no longer be cancelled from here. Please contact support.";
+  }
+  return describeError(error, "mutation").message;
 }
 
 export function BookingGroupDetail({ groupId }: { groupId: string }) {
   const groupQuery = useBookingGroup(groupId);
   const cancelGroup = useCancelBookingGroup();
   const [isCancelOpen, setIsCancelOpen] = useState(false);
-  const [isSearchDismissed, setIsSearchDismissed] = useState(false);
-
   const group = groupQuery.data;
-  const expiry = useServerCountdown(group?.expires_at ?? null, 1000);
+
+  // A booking waiting for payment is not polled (only the customer can move it), so when its
+  // hold ends the page re-reads it itself until the server has moved it on, and stops offering
+  // Pay meanwhile: paying an ended hold is refused.
+  const payDeadline =
+    group !== undefined && bookingPhase(group).kind === "pay" && canPay(group)
+      ? holdDeadline(group)
+      : null;
+  const holdCountdown = useServerCountdown(payDeadline, 1000);
+  const holdEnded = holdCountdown?.isExpired === true;
+  const { refetch } = groupQuery;
+  useEffect(() => {
+    if (!holdEnded) return;
+    const poll = setInterval(() => void refetch(), HOLD_ENDED_POLL_MS);
+    const stop = setTimeout(() => clearInterval(poll), HOLD_ENDED_POLL_FOR_MS);
+    return () => {
+      clearInterval(poll);
+      clearTimeout(stop);
+    };
+  }, [holdEnded, refetch]);
 
   if (groupQuery.isPending) {
     return (
       <div className="flex flex-col gap-3">
-        <BackToBookingsLink />
-        <Skeleton className="h-8 w-56" />
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-32 w-full" />
+        <Header title="Your booking" />
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-36 w-full" />
       </div>
     );
   }
@@ -430,7 +523,7 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
   if (groupQuery.isError || !group) {
     return (
       <div className="flex flex-col gap-4">
-        <BackToBookingsLink />
+        <Header title="Your booking" />
         <ErrorState
           title="We could not load this booking"
           message={describeError(groupQuery.error, "read").message}
@@ -441,385 +534,136 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
     );
   }
 
-  const isPaid =
-    group.order_id !== null ||
-    group.status === "BOOKED" ||
-    group.status === "COMPLETED";
-  const isAwaitingPayment =
-    !isPaid &&
-    (group.recovery_action === "PAYMENT_REQUIRED" ||
-      group.status === "PAYMENT_PENDING" ||
-      group.status === "ALL_UNITS_HELD");
-
-  const isSearching =
-    !isPaid &&
-    !isAwaitingPayment &&
-    (group.status === "CONFIRMED" ||
-      group.status === "MATCHING" ||
-      group.status === "PARTIALLY_HELD") &&
-    !isSearchDismissed;
-
+  const phase = bookingPhase(group);
+  const step = trackerStep(phase);
+  const isPaid = isPaidGroup(group);
   const isPartnerOnTheWay = isPartnerOnTheWayOrBeyond(group);
   const canCancel = !isTerminal(group) && !isPartnerOnTheWay;
-  // A paid group reads as terminal, but its visits are still moving — the page polls them, and
-  // the customer standing at the door may not want to wait for the next tick.
-  const canRefresh = hasLiveVisit(group) || (!isTerminal(group) && !isPartnerOnTheWay);
+  // The page polls a live visit, but the customer at the door may not want to wait for the tick.
+  const canRefresh = hasLiveVisit(group);
+  const showPayBar = phase.kind === "pay" && canPay(group) && !holdEnded;
   const isSinglePaidVisit = isPaid && group.units.length === 1;
-  /*
-    The id of the one visit to ask about, or null.
-
-    Computed here rather than inside the JSX because this is where the null
-    check can actually narrow: `canShowVisitFeedback` returns a boolean (see its
-    own note on why it is not a type predicate), so the guarantee that
-    `VisitFeedbackForm` needs -- a real id -- has to come from testing the value
-    being handed to it.
-  */
-  const singleVisitFeedbackUnit = isSinglePaidVisit ? group.units[0] : undefined;
-  const singleVisitFeedbackId =
-    singleVisitFeedbackUnit !== undefined &&
-    singleVisitFeedbackUnit.booking_id !== null &&
-    canShowVisitFeedback({
-      bookingId: singleVisitFeedbackUnit.booking_id,
-      isPaid,
-      unitStatus: singleVisitFeedbackUnit.status,
-      bookingStatus: singleVisitFeedbackUnit.booking_status,
-    })
-      ? singleVisitFeedbackUnit.booking_id
-      : null;
   const isMultiPaidVisit = isPaid && group.units.length > 1;
-  const usesTwoColumn = isAwaitingPayment || isSinglePaidVisit || isMultiPaidVisit;
-  // The visit cards already name the booking. Repeating "Your booking" /
-  // "Everything is confirmed." on a live visit is a second status layer the
-  // customer does not act on.
-  const showBookingSummaryCard =
-    !isAwaitingPayment && group.status !== "BOOKED" && group.status !== "COMPLETED";
   const isSingleVisitHelp =
-    group.units.length === 1 &&
-    !isAwaitingPayment &&
-    (isPaid || group.status === "CANCELLED");
+    group.units.length === 1 && phase.kind !== "pay" && (isPaid || group.status === "CANCELLED");
 
-  function describeCancelFailure(error: unknown): string {
-    if (isGroupVersionConflict(error)) {
-      return "This booking changed while you were deciding, so we did not cancel it. We have reloaded it — check where it is now before trying again.";
-    }
-    if (isCancellationRefused(error)) {
-      return "This booking can no longer be cancelled from here. Please contact support.";
-    }
-    return describeError(error, "mutation").message;
-  }
+  // The one visit to ask about, or null; tested here so the id handed on is a real one.
+  const feedbackUnit = isSinglePaidVisit ? group.units[0] : undefined;
+  const singleVisitFeedbackId =
+    feedbackUnit !== undefined &&
+    feedbackUnit.booking_id !== null &&
+    canShowVisitFeedback({
+      bookingId: feedbackUnit.booking_id,
+      isPaid,
+      unitStatus: feedbackUnit.status,
+      bookingStatus: feedbackUnit.booking_status,
+    })
+      ? feedbackUnit.booking_id
+      : null;
 
   return (
-    <>
-      {isSearching ? (
-        <FullScreenPartnerSearch
-          group={group}
-          onDismiss={() => setIsSearchDismissed(true)}
-        />
-      ) : null}
+    <div className={showPayBar ? "space-y-4 pb-28 lg:pb-12" : "space-y-4 pb-20 lg:pb-12"}>
+      <Header title={bookingTitle(group)} subtitle={`Requested ${formatBookingWhen(group.created_at)}`} />
 
-      <div
-        className={
-          isAwaitingPayment
-            ? "space-y-4 pb-28 lg:pb-12"
-            : "space-y-4 pb-20 lg:pb-12"
-        }
-      >
-        <CustomerPushPromptCard bookingId={groupId} />
-        <WhatsAppUpdatesPrompt />
+      <CustomerPushPromptCard bookingId={groupId} />
+      <WhatsAppUpdatesPrompt />
 
-        {isAwaitingPayment ? (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <BackToBookingsLink />
-              <span className="text-xs text-text-secondary font-mono">
-                Ref #{group.id.slice(0, 8)}
-              </span>
-            </div>
-            <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-xl sm:text-2xl font-bold text-text">
-                  Your booking
-                </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 border border-amber-300">
-                  <span className="size-2 rounded-full bg-amber-500 animate-pulse" />
-                  Awaiting Payment
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-text-secondary">
-                Every visit has a verified professional reserved. Complete payment to confirm.
-              </p>
-            </div>
-          </div>
-        ) : isMultiPaidVisit ? (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <BackToBookingsLink />
-              <span className="text-xs text-text-secondary font-mono">
-                Ref #{group.id.slice(0, 8)}
-              </span>
-            </div>
-            <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-xl sm:text-2xl font-bold text-text">
-                  Your visits
-                </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
-                  <span className="size-2 rounded-full bg-emerald-600 animate-pulse" />
-                  Booking Confirmed
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-text-secondary">
-                {group.units.length} visits scheduled · All professionals assigned and confirmed.
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <BackToBookingsLink />
-            <div className="flex items-center gap-2">
-              {isPaid ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
-                  <span className="size-2 rounded-full bg-emerald-600 animate-pulse" />
-                  Booking Confirmed
-                </span>
-              ) : null}
-              <span className="text-xs text-text-secondary font-mono">
-                Ref #{group.id.slice(0, 8)}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* The status card, on the states that still have something to say. `showBookingSummaryCard`
-            narrows what used to be `!isAwaitingPayment`: on a live or finished booking the visit
-            cards already name it, and repeating "Everything is confirmed" above them is a second
-            status layer nobody acts on. When awaiting payment the details live in
-            `PaymentSummarySideCard` instead. */}
-        {showBookingSummaryCard ? (
-          <div className="rounded-card border border-line bg-surface p-5 shadow-xs">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h1 className="text-2xl font-bold text-text">
-                  {isSinglePaidVisit
-                    ? "Your booking"
-                    : `${group.units.length} ${group.units.length === 1 ? "visit" : "visits"}`}
-                </h1>
-                <p className="mt-1 text-sm text-text-secondary">
-                  Booked {formatBookingWhen(group.created_at)}
-                </p>
-              </div>
-              <GroupStatusBadge group={group} />
-            </div>
-
-            <div className="mt-4">
-              <AssignmentProgress group={group} />
-            </div>
-
-            {group.order_id !== null && !isSinglePaidVisit && !isMultiPaidVisit ? (
-              <div className="mt-4">
-                <Link
-                  href={`/bookings/${group.id}/receipt`}
-                  className={buttonStyles({ variant: "outline" })}
-                >
-                  View your receipt
-                </Link>
-              </div>
-            ) : null}
-
-            {expiry && !expiry.isExpired && !isTerminal(group) ? (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warm-100/70 border border-line p-3 text-xs text-text-secondary">
-                <p className="flex items-center gap-2 font-medium text-text">
-                  <span className="text-base">⏱️</span>
-                  <span>
-                    <span aria-hidden data-numeric className="font-bold text-navy-900">
-                      {expiry.display}
-                    </span>
-                    <span className="sr-only">{expiry.announce}</span>
-                    <span> before this booking expires if we cannot fill every visit</span>
-                  </span>
-                </p>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-                  <span className="size-2 rounded-full bg-emerald-500 animate-ping" />
-                  Live matching active
-                </span>
-              </div>
-            ) : null}
-
-            <p className="mt-3 text-xs text-text-secondary" aria-live="polite">
-              {groupQuery.isFetching
-                ? "Checking for updates…"
-                : groupQuery.isError
-                  ? "We could not check for updates just now."
-                  : isTerminal(group)
-                    ? "This booking is finished, so it will not change again."
-                    : isPartnerOnTheWay
-                      ? "Your professional is on the way or work is in progress."
-                      : "Updating automatically. You can close this page — it keeps going without it."}
-            </p>
-          </div>
-        ) : null}
-
-        <div
-          className={
-            usesTwoColumn
-              ? "mt-6 lg:grid lg:grid-cols-12 lg:gap-8 items-start space-y-6 lg:space-y-0"
-              : "mt-6 space-y-4"
-          }
-        >
-          <div className={usesTwoColumn ? "lg:col-span-8 min-w-0 space-y-4" : "space-y-4"}>
-            {isAwaitingPayment ? (
-              <div className="sr-only">
-                <AssignmentProgress group={group} />
-              </div>
-            ) : null}
-
-            {isSinglePaidVisit && group.units[0] !== undefined ? (
-              <SingleVisitDetailCard
-                unit={group.units[0]}
-                isPaid={isPaid}
-                groupReadAt={groupQuery.dataUpdatedAt}
-              />
-            ) : isMultiPaidVisit ? (
-              <ul className="flex flex-col gap-3">
-                {group.units.map((unit, index) => (
-                  <MultiVisitOverviewCard
-                    key={unit.id}
-                    unit={unit}
-                    index={index}
-                    total={group.units.length}
-                    groupId={group.id}
-                    isPaid={isPaid}
-                    groupReadAt={groupQuery.dataUpdatedAt}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <ul className="flex flex-col gap-3">
-                {group.units.map((unit, index) => (
-                  <UnitCard
-                    key={unit.id}
-                    unit={unit}
-                    index={index}
-                    total={group.units.length}
-                    groupId={group.id}
-                    isPaid={isPaid}
-                  />
-                ))}
-              </ul>
-            )}
-
-            {isAwaitingPayment ? (
-              <>
-                {canCancel ? (
-                  <div className="mt-6 flex flex-wrap gap-3">
-                    <Button variant="ghost" onClick={() => setIsCancelOpen(true)}>
-                      Cancel this booking
-                    </Button>
-                  </div>
-                ) : null}
-
-                {cancelGroup.isError && !isCancelOpen ? (
-                  <p className="mt-3 text-sm text-critical" role="alert">
-                    {describeCancelFailure(cancelGroup.error)}
-                  </p>
-                ) : null}
-
-                <p className="mt-4 text-xs text-text-secondary">
-                  Reference <span className="font-mono tabular-nums">{group.id}</span>
-                </p>
-
-                <BookingSupport reference={group.id} />
-              </>
-            ) : null}
-          </div>
-
-          {isAwaitingPayment ? (
-            <div className="hidden min-w-0 lg:col-span-4 lg:block lg:sticky lg:top-24 lg:self-start">
-              <PaymentSummarySideCard group={group} />
-            </div>
-          ) : null}
+      <div className="space-y-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:space-y-0">
+        <div className="min-w-0 space-y-4 lg:col-span-8">
+          <StatusHero group={group} phase={phase} />
+          {step !== null ? <ProgressTracker step={step} /> : null}
 
           {isSinglePaidVisit && group.units[0] !== undefined ? (
-            <div className="min-w-0 lg:col-span-4 lg:sticky lg:top-24 lg:self-start">
-              <PaidVisitPaymentCard
-                unit={group.units[0]}
-                groupId={group.id}
-                orderId={group.order_id}
-              />
-            </div>
-          ) : null}
-
-          {isMultiPaidVisit ? (
-            <div className="min-w-0 lg:col-span-4 lg:sticky lg:top-24 lg:self-start">
-              <PaidGroupPaymentCard group={group} />
-            </div>
-          ) : null}
+            <SingleVisitDetailCard unit={group.units[0]} isPaid={isPaid} groupReadAt={groupQuery.dataUpdatedAt} />
+          ) : isMultiPaidVisit ? (
+            <ul className="flex flex-col gap-3">
+              {group.units.map((unit, index) => (
+                <MultiVisitOverviewCard
+                  key={unit.id}
+                  unit={unit}
+                  index={index}
+                  total={group.units.length}
+                  groupId={group.id}
+                  isPaid={isPaid}
+                  groupReadAt={groupQuery.dataUpdatedAt}
+                />
+              ))}
+            </ul>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {group.units.map((unit, index) => (
+                <UnitCard key={unit.id} unit={unit} index={index} total={group.units.length} />
+              ))}
+            </ul>
+          )}
         </div>
 
-        {!isAwaitingPayment ? (
-          <div className="space-y-6">
-            {canRefresh || canCancel ? (
-              <div className="flex flex-wrap gap-3">
-                {canRefresh ? (
-                  <Button variant="outline" onClick={() => void groupQuery.refetch()} disabled={groupQuery.isFetching}>
-                    Refresh now
-                  </Button>
-                ) : null}
-                {canCancel ? (
-                  <Button variant="ghost" onClick={() => setIsCancelOpen(true)}>
-                    Cancel this booking
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
+        <div className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
+          {isSinglePaidVisit && group.units[0] !== undefined ? (
+            <PaidVisitPaymentCard unit={group.units[0]} groupId={group.id} orderId={group.order_id} />
+          ) : isMultiPaidVisit ? (
+            <PaidGroupPaymentCard group={group} />
+          ) : (
+            <PaymentCard group={group} phase={phase} holdEnded={holdEnded} />
+          )}
 
-            {cancelGroup.isError && !isCancelOpen ? (
-              <p className="text-sm text-critical" role="alert">
-                {describeCancelFailure(cancelGroup.error)}
-              </p>
-            ) : null}
+          <BookingSupport reference={group.id} variant={isSingleVisitHelp ? "faq" : "compact"} />
 
-            <p className="text-xs text-text-secondary">
-              Reference <span className="font-mono tabular-nums">{group.id}</span>
+          {cancelGroup.isError && !isCancelOpen ? (
+            <p className="text-sm text-critical" role="alert">
+              {describeCancelFailure(cancelGroup.error)}
             </p>
+          ) : null}
 
-            <BookingSupport
-              reference={group.id}
-              variant={isSingleVisitHelp ? "faq" : "compact"}
-            />
+          <div className="flex flex-col items-center gap-1">
+            {canRefresh ? (
+              <button
+                type="button"
+                onClick={() => void groupQuery.refetch()}
+                disabled={groupQuery.isFetching}
+                className={buttonStyles({ variant: "outline", size: "sm" })}
+              >
+                Refresh now
+              </button>
+            ) : null}
+            {canCancel ? (
+              <button
+                type="button"
+                onClick={() => setIsCancelOpen(true)}
+                className="min-h-11 px-4 text-sm font-semibold text-danger-text hover:underline"
+              >
+                Cancel booking
+              </button>
+            ) : null}
+            <BookingReference id={group.id} />
           </div>
-        ) : null}
-
-        {isAwaitingPayment ? (
-          <MobilePaymentBottomBar group={group} />
-        ) : null}
-
-        {singleVisitFeedbackId === null ? null : (
-          <VisitFeedbackForm bookingId={singleVisitFeedbackId} isComplete />
-        )}
-
-        {isMultiPaidVisit ? (
-          <CompletedVisitsFeedback units={group.units} isPaid={isPaid} />
-        ) : null}
-
-      <CancelSupportDialog
-        group={group}
-        isOpen={isCancelOpen}
-        isCancelling={cancelGroup.isPending}
-        errorMessage={cancelGroup.isError ? describeCancelFailure(cancelGroup.error) : null}
-        onConfirm={(_reason, _feedback) =>
-          cancelGroup.mutate(
-            { groupId: group.id, expectedVersion: group.version },
-            { onSuccess: () => setIsCancelOpen(false) },
-          )
-        }
-        onClose={() => {
-          cancelGroup.reset();
-          setIsCancelOpen(false);
-        }}
-      />
+        </div>
       </div>
-    </>
+
+      {singleVisitFeedbackId === null ? null : <VisitFeedbackForm bookingId={singleVisitFeedbackId} isComplete />}
+      {isMultiPaidVisit ? <CompletedVisitsFeedback units={group.units} isPaid={isPaid} /> : null}
+
+      {/* Only where a cancel is possible: its "nothing has been charged" must never sit in the page
+          of a booking that was paid for. Kept while open so a cancel that just landed can close it. */}
+      {canCancel || isCancelOpen ? (
+        <CancelDialog
+          group={group}
+          isOpen={isCancelOpen}
+          isCancelling={cancelGroup.isPending}
+          errorMessage={cancelGroup.isError ? describeCancelFailure(cancelGroup.error) : null}
+          onConfirm={(reason, feedback) =>
+            cancelGroup.mutate(
+              { groupId: group.id, expectedVersion: group.version, reason, feedback },
+              { onSuccess: () => setIsCancelOpen(false) },
+            )
+          }
+          onClose={() => {
+            cancelGroup.reset();
+            setIsCancelOpen(false);
+          }}
+        />
+      ) : null}
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/session/view/me-home.tsx
 import { hasWorkspaceAction } from "@vsolve/query/native";
-import { Button, Text, cn } from "@vsolve/mobile-ui";
+import { Text, cn, useT } from "@vsolve/mobile-ui";
 import { useMobileLogout } from "@vsolve/mobile-core";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
@@ -35,6 +35,7 @@ import { PARTNER_SUPPORT_HOURS, PARTNER_SUPPORT_PHONE, PARTNER_SUPPORT_PHONE_DIS
 const WEB_BASE = process.env.EXPO_PUBLIC_WEB_BASE_URL ?? "https://partner.vsolvehub.com";
 
 export function MeHome() {
+  const t = useT();
   const router = useRouter();
   const logout = useMobileLogout();
   const [signingOut, setSigningOut] = useState(false);
@@ -58,11 +59,11 @@ export function MeHome() {
       )}
 
       {/* Account & Profile Section */}
-      <Section title="Account & Profile">
+      <Section title={t("me.home.sectionAccountProfile")}>
         <SettingsRow
           icon={User}
-          title="Personal Profile"
-          subtitle="Contact details, craft & KYC documents"
+          title={t("me.home.personalProfileTitle")}
+          subtitle={t("me.home.personalProfileSubtitle")}
           boxBg="bg-blue-50"
           boxBorder="border-blue-100"
           iconColor="#00246b"
@@ -70,8 +71,8 @@ export function MeHome() {
         />
         <SettingsRow
           icon={FileCheck2}
-          title="Application & documents"
-          subtitle="Your application, KYC documents and agreements"
+          title={t("screens.applicationDocuments2")}
+          subtitle={t("screens.yourApplicationKycDocumentsAndAgreements")}
           boxBg="bg-emerald-50"
           boxBorder="border-emerald-100"
           iconColor="#047857"
@@ -79,8 +80,8 @@ export function MeHome() {
         />
         <SettingsRow
           icon={Globe}
-          title="App Language"
-          subtitle="English (India)"
+          title={t("me.language.title")}
+          subtitle={t("me.home.appLanguageSubtitle")}
           boxBg="bg-purple-50"
           boxBorder="border-purple-100"
           iconColor="#6b21a8"
@@ -88,8 +89,8 @@ export function MeHome() {
         />
         <SettingsRow
           icon={Bell}
-          title="Notification preferences"
-          subtitle="Alerts & push preferences"
+          title={t("screens.notificationPreferences")}
+          subtitle={t("screens.alertsPushPreferences")}
           boxBg="bg-amber-50"
           boxBorder="border-amber-100"
           iconColor="#d97706"
@@ -97,8 +98,8 @@ export function MeHome() {
         />
         <SettingsRow
           icon={Bell}
-          title="Push Notification Diagnostics"
-          subtitle="Token status, permissions & alert tests"
+          title={t("screens.pushNotificationDiagnostics")}
+          subtitle={t("screens.tokenStatusPermissionsAlertTests")}
           boxBg="bg-orange-50"
           boxBorder="border-orange-100"
           iconColor="#f87000"
@@ -106,8 +107,8 @@ export function MeHome() {
         />
         <SettingsRow
           icon={User}
-          title="Delete account"
-          subtitle="Ask us to erase data we are not required to keep"
+          title={t("screens.deleteAccount")}
+          subtitle={t("screens.askUsToEraseDataWe")}
           boxBg="bg-red-50"
           boxBorder="border-red-100"
           iconColor="#b3261e"
@@ -116,11 +117,11 @@ export function MeHome() {
       </Section>
 
       {/* Work & Financials Section */}
-      <Section title="Work & Financials">
+      <Section title={t("me.home.sectionWorkFinancials")}>
         <SettingsRow
           icon={Wallet}
-          title="Money & Earnings"
-          subtitle="Daily earnings, passbook & settlements"
+          title={t("me.home.moneyTitle")}
+          subtitle={t("me.home.moneySubtitle")}
           boxBg="bg-emerald-50"
           boxBorder="border-emerald-100"
           iconColor="#0e7c3a"
@@ -128,8 +129,8 @@ export function MeHome() {
         />
         <SettingsRow
           icon={Wallet}
-          title="Rate card"
-          subtitle="The prices you publish"
+          title={t("screens.rateCard")}
+          subtitle={t("screens.thePricesYouPublish")}
           boxBg="bg-blue-50"
           boxBorder="border-blue-100"
           iconColor="#00246b"
@@ -138,8 +139,8 @@ export function MeHome() {
         {canManageCrew ? (
           <SettingsRow
             icon={Users}
-            title="Contractor Crew"
-            subtitle="Manage team roster & crew dispatch"
+            title={t("me.home.crewTitle")}
+            subtitle={t("me.home.crewSubtitle")}
             boxBg="bg-amber-50"
             boxBorder="border-amber-100"
             iconColor="#f87000"
@@ -149,11 +150,11 @@ export function MeHome() {
       </Section>
 
       {/* Specialty Workspaces Section */}
-      <Section title="Specialty Workspaces">
+      <Section title={t("screens.specialtyWorkspaces")}>
         <SettingsRow
           icon={HardHat}
-          title="Rental Equipment Workspace"
-          subtitle="Manage rental inventory, tools & orders"
+          title={t("screens.rentalEquipmentWorkspace")}
+          subtitle={t("screens.manageRentalInventoryToolsOrders")}
           boxBg="bg-amber-50"
           boxBorder="border-amber-100"
           iconColor="#d97706"
@@ -161,8 +162,8 @@ export function MeHome() {
         />
         <SettingsRow
           icon={FolderKanban}
-          title="Stay & PG Hosting"
-          subtitle="Host hostel/PG rooms, manage leads & visits"
+          title={t("screens.stayPgHosting")}
+          subtitle={t("screens.hostHostelPgRoomsManageLeads")}
           boxBg="bg-blue-50"
           boxBorder="border-blue-100"
           iconColor="#2563eb"
@@ -170,8 +171,8 @@ export function MeHome() {
         />
         <SettingsRow
           icon={Briefcase}
-          title="Hiring & Job Postings"
-          subtitle="Post job openings, review candidate pipeline"
+          title={t("screens.hiringJobPostings")}
+          subtitle={t("screens.postJobOpeningsReviewCandidatePipeline")}
           boxBg="bg-indigo-50"
           boxBorder="border-indigo-100"
           iconColor="#4f46e5"
@@ -180,10 +181,10 @@ export function MeHome() {
       </Section>
 
       {/* Support & Safety Section */}
-      <Section title="Support & Safety">
+      <Section title={t("me.home.sectionSupportSafety")}>
         <SettingsRow
           icon={Phone}
-          title="Partner Helpline"
+          title={t("me.home.helplineTitle")}
           subtitle={`${PARTNER_SUPPORT_PHONE_DISPLAY} • ${PARTNER_SUPPORT_HOURS}`}
           boxBg="bg-teal-50"
           boxBorder="border-teal-100"
@@ -192,8 +193,8 @@ export function MeHome() {
         />
         <SettingsRow
           icon={Globe}
-          title="Terms"
-          subtitle="Opens on the website"
+          title={t("proposal.screens.sheet.terms")}
+          subtitle={t("screens.opensOnTheWebsite")}
           boxBg="bg-slate-50"
           boxBorder="border-slate-150"
           iconColor="#64748B"
@@ -201,8 +202,8 @@ export function MeHome() {
         />
         <SettingsRow
           icon={ShieldCheck}
-          title="Privacy"
-          subtitle="Opens on the website"
+          title={t("screens.privacy")}
+          subtitle={t("screens.opensOnTheWebsite")}
           boxBg="bg-slate-50"
           boxBorder="border-slate-150"
           iconColor="#64748B"
@@ -214,13 +215,13 @@ export function MeHome() {
       <View className="px-4 pt-2">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Sign Out"
+          accessibilityLabel={t("common.signOut")}
           disabled={signingOut}
           onPress={() => {
             setSigningOut(true);
             void logout().finally(() => setSigningOut(false));
           }}
-          className="h-12 w-full flex-row items-center justify-center gap-2 rounded-2xl border border-danger-line bg-danger-surface active:opacity-80"
+          className="min-h-12 w-full flex-row items-center justify-center gap-2 rounded-2xl border border-danger-line bg-danger-surface active:opacity-80"
         >
           <Power size={18} color="#DC2626" strokeWidth={2.4} />
           <Text className="text-sm font-bold text-danger-text">
@@ -238,6 +239,7 @@ export function MeHome() {
 }
 
 function IdentityCard() {
+  const t = useT();
   const profile = usePartnerProfile();
   const trade = profile.data?.skills[0] ?? null;
   const displayName = profile.data?.display_name ?? "Partner";
@@ -257,15 +259,15 @@ function IdentityCard() {
 
           {/* Name & Details */}
           <View className="min-w-0 flex-1">
-            <Text numberOfLines={1} className="text-base font-bold text-text">
+            <Text className="text-base font-bold text-text">
               {displayName}
             </Text>
-            <Text numberOfLines={1} className="mt-0.5 text-xs text-text-secondary">
+            <Text className="mt-0.5 text-xs text-text-secondary">
               {profile.data?.phone_number ?? "—"}
             </Text>
             {trade ? (
               <View className="mt-1.5 self-start rounded-md border border-line bg-surface-sunken px-2 py-0.5">
-                <Text className="text-[11px] font-medium text-navy-800">{trade}</Text>
+                <Text className="text-xs font-medium text-navy-800">{trade}</Text>
               </View>
             ) : null}
           </View>
@@ -275,7 +277,7 @@ function IdentityCard() {
         <View className="shrink-0 self-start">
           <View className="flex-row items-center gap-1 rounded-full border border-success-line bg-success-surface px-2.5 py-1">
             <ShieldCheck size={12} color="#059669" />
-            <Text className="text-[11px] font-bold text-success-text">Verified</Text>
+            <Text className="text-xs font-bold text-success-text">{t("me.home.verified")}</Text>
           </View>
         </View>
       </View>
@@ -286,7 +288,7 @@ function IdentityCard() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View className="gap-1.5 px-4">
-      <Text className="px-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">{title}</Text>
+      <Text className="px-1 text-xs font-bold uppercase tracking-wider text-text-muted">{title}</Text>
       <View className="overflow-hidden rounded-2xl border border-line bg-surface divide-y divide-line/60">
         {children}
       </View>
@@ -322,10 +324,10 @@ function SettingsRow({
           <Icon size={20} color={iconColor} strokeWidth={2.2} />
         </View>
         <View className="min-w-0 flex-1">
-          <Text numberOfLines={1} className="text-sm font-bold text-text leading-tight">
+          <Text className="text-sm font-bold text-text leading-tight">
             {title}
           </Text>
-          <Text numberOfLines={1} className="mt-0.5 text-xs text-text-secondary">
+          <Text className="mt-0.5 text-xs text-text-secondary">
             {subtitle}
           </Text>
         </View>

@@ -79,12 +79,12 @@ export function GuestPreview({ property, unit }: { property: StayProperty; unit:
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-1.5">
           <Eye size={14} color={THEME_COLORS.navy700} />
-          <Text className="text-[11px] font-bold uppercase tracking-wider text-navy-700">
+          <Text className="text-xs font-bold uppercase tracking-wider text-navy-700">
             {t("stays.guestPreview.heading")}
           </Text>
         </View>
         <View className="rounded-full bg-surface px-2.5 py-0.5">
-          <Text className="text-[11px] font-bold text-navy-700">
+          <Text className="text-xs font-bold text-navy-700">
             {t("stays.guestPreview.live")}
           </Text>
         </View>

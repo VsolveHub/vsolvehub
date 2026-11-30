@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, PanResponder, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useT } from "@vsolve/mobile-ui";
 /** How much of the available area the sheet fills at rest: peek, half, nearly full. */
 export const SHEET_SNAPS = [0.46, 0.68, 0.94] as const;
 
@@ -27,6 +28,7 @@ export function JobSheet({
   readonly initialSnap?: 0 | 1 | 2;
   readonly accessibilityLabel: string;
 }) {
+  const t = useT();
   const insets = useSafeAreaInsets();
   const heights = useMemo(() => SHEET_SNAPS.map((fraction) => Math.round(containerHeight * fraction)), [containerHeight]);
 
@@ -104,7 +106,7 @@ export function JobSheet({
       className="absolute inset-x-0 bottom-0 overflow-hidden rounded-t-[28px] border border-b-0 border-line bg-surface shadow-lg"
       style={{ height: h }}
     >
-      <View {...pan.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel="Resize the details panel" className="items-center pb-2 pt-3">
+      <View {...pan.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel={t("screens.resizeTheDetailsPanel")} className="items-center pb-2 pt-3">
         <View className="h-1.5 w-12 rounded-full bg-line-strong" />
       </View>
       <ScrollView

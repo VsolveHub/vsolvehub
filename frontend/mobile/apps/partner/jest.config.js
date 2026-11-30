@@ -12,6 +12,7 @@ const reactNativeUnstableInternals = path.join(rnRoot, "src/unstable-internals-d
 /** @type {import('jest').Config} */
 module.exports = {
   preset: "jest-expo",
+  setupFiles: ["<rootDir>/src/test/i18n-setup.cjs"],
   testMatch: ["**/*.test.ts", "**/*.test.tsx"],
   testTimeout: 20000,
   testPathIgnorePatterns: [

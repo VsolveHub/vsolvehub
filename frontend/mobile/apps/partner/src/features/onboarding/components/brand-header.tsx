@@ -2,7 +2,7 @@ import { ArrowLeft, ChevronLeft } from "lucide-react-native";
 import { Image, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 
 const logoMark = require("@vsolve/mobile-ui/src/logo-mark.png");
 
@@ -24,6 +24,7 @@ export function BrandHeader({
   partnerInitial = "W",
   onAvatarPress,
 }: BrandHeaderProps) {
+  const t = useT();
   const insets = useSafeAreaInsets();
   const topInset = Math.max(insets.top, Platform.OS === "ios" ? 48 : 24);
 
@@ -34,7 +35,7 @@ export function BrandHeader({
         {showBack && onBack ? (
           <Pressable cssInterop={false}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={t("common.goBack")}
             onPress={onBack}
             hitSlop={12}
             style={({ pressed }) => [styles.iconButton, pressed ? styles.iconButtonPressed : null]}
@@ -55,10 +56,10 @@ export function BrandHeader({
             source={logoMark}
             style={styles.logoImage}
             resizeMode="contain"
-            accessibilityLabel="VSolve Hub"
+            accessibilityLabel={t("screens.vsolveHub")}
           />
           <Text style={styles.logoTextNavy}>
-            VSolve <Text style={styles.logoTextOrange}>Hub</Text>
+            {t("screens.vsolve")}{" "}<Text style={styles.logoTextOrange}>{t("screens.hub")}</Text>
           </Text>
         </View>
 
@@ -66,7 +67,7 @@ export function BrandHeader({
         {showAvatar ? (
           <Pressable cssInterop={false}
             accessibilityRole="button"
-            accessibilityLabel="Partner account menu"
+            accessibilityLabel={t("screens.partnerAccountMenu")}
             onPress={onAvatarPress}
             style={({ pressed }) => [styles.avatarBadge, pressed ? styles.avatarBadgePressed : null]}
           >

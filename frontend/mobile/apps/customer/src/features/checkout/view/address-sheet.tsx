@@ -1,10 +1,9 @@
 // Ported from frontend/apps/customer/features/booking/view/address-stage.tsx
 // Exact match with Image 2 (Where is the work? Dialog modal, choice card with badges, Use my location, Add a new address, and Use this address)
-import { Badge, Button, Dialog, Input, Spinner, Text } from "@vsolve/mobile-ui";
+import { Badge, Dialog, Input, Spinner, Text } from "@vsolve/mobile-ui";
 import * as Location from "expo-location";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
-import Svg, { Circle, Path } from "react-native-svg";
 
 import {
   useCreateAddress,
@@ -39,11 +38,12 @@ export function AddressSheet({
   );
 
   // Sync pending selection ONLY when the sheet opens or when selectedAddressId changes externally
-  useEffect(() => {
-    if (open) {
-      setPendingAddressId(selectedAddressId ?? addresses[0]?.id ?? null);
-    }
-  }, [open, selectedAddressId]);
+  const syncKey = `${open}|${selectedAddressId ?? ""}`;
+  const [prevSyncKey, setPrevSyncKey] = useState(syncKey);
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
+    if (open) setPendingAddressId(selectedAddressId ?? addresses[0]?.id ?? null);
+  }
 
   const [mode, setMode] = useState<"list" | "add" | "edit">("list");
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
@@ -243,7 +243,7 @@ export function AddressSheet({
               onPress={() => onOpenChange(false)}
               className="px-4 py-2.5"
             >
-              <Text className="text-sm font-semibold text-navy-950">Cancel</Text>
+              <Text className="text-sm font-semibold text-navy-900">Cancel</Text>
             </Pressable>
 
             <Pressable
@@ -251,10 +251,10 @@ export function AddressSheet({
               disabled={!pendingAddressId}
               onPress={handleConfirmAddress}
               className={`rounded-xl px-5 py-2.5 ${
-                pendingAddressId ? "bg-[#EA580C] active:bg-[#C2410C]" : "bg-warm-300 opacity-60"
+                pendingAddressId ? "bg-action active:bg-action-active" : "bg-warm-300 opacity-60"
               }`}
             >
-              <Text className="text-sm font-bold text-white">Use this address</Text>
+              <Text className="text-sm font-bold text-action-text">Use this address</Text>
             </Pressable>
           </View>
         ) : (
@@ -276,15 +276,15 @@ export function AddressSheet({
               accessibilityRole="button"
               disabled={isSaving}
               onPress={handleSaveAddress}
-              className="rounded-xl bg-[#EA580C] px-5 py-2.5 active:bg-[#C2410C] disabled:opacity-60"
+              className="rounded-xl bg-action px-5 py-2.5 active:bg-action-active disabled:opacity-60"
             >
               {isSaving ? (
                 <View className="flex-row items-center gap-2">
                   <Spinner size="sm" />
-                  <Text className="text-sm font-bold text-white">Saving…</Text>
+                  <Text className="text-sm font-bold text-action-text">Saving…</Text>
                 </View>
               ) : (
-                <Text className="text-sm font-bold text-white">Save address</Text>
+                <Text className="text-sm font-bold text-action-text">Save address</Text>
               )}
             </Pressable>
           </View>
@@ -302,7 +302,7 @@ export function AddressSheet({
             <View className="gap-2">
               {addresses.length === 0 ? (
                 <View className="rounded-2xl border border-dashed border-line bg-surface-sunken p-4 items-center justify-center my-1">
-                  <Text className="text-sm font-semibold text-navy-950">No saved addresses yet</Text>
+                  <Text className="text-sm font-semibold text-navy-900">No saved addresses yet</Text>
                   <Text className="mt-1 text-xs text-text-secondary text-center leading-relaxed">
                     Use your current location or add a new address below to proceed.
                   </Text>
@@ -316,7 +316,7 @@ export function AddressSheet({
                       key={address.id}
                       className={`flex-row items-start justify-between rounded-2xl border p-4 ${
                         isSelected
-                          ? "border-[#EA580C] bg-[#FFF8F3]"
+                          ? "border-action bg-action-surface"
                           : "border-line bg-surface"
                       }`}
                     >
@@ -327,7 +327,7 @@ export function AddressSheet({
                         className="min-w-0 flex-1 cursor-pointer"
                       >
                         <View className="flex-row items-center gap-2">
-                          <Text className="text-sm font-bold text-navy-950">
+                          <Text className="text-sm font-bold text-navy-900">
                             {address.label}
                           </Text>
                           {address.is_default ? (
@@ -375,15 +375,15 @@ export function AddressSheet({
                 accessibilityRole="button"
                 disabled={locating}
                 onPress={handleUseLocation}
-                className="w-full items-center justify-center rounded-xl bg-[#EA580C] py-3 active:bg-[#C2410C]"
+                className="w-full items-center justify-center rounded-xl bg-action py-3 active:bg-action-active"
               >
                 {locating ? (
                   <View className="flex-row items-center gap-2">
                     <Spinner size="sm" />
-                    <Text className="text-sm font-bold text-white">Finding your location…</Text>
+                    <Text className="text-sm font-bold text-action-text">Finding your location…</Text>
                   </View>
                 ) : (
-                  <Text className="text-sm font-bold text-white">Use my location</Text>
+                  <Text className="text-sm font-bold text-action-text">Use my location</Text>
                 )}
               </Pressable>
 
@@ -404,7 +404,7 @@ export function AddressSheet({
                 }}
                 className="w-full items-center justify-center rounded-xl border border-line bg-surface py-3 active:bg-surface-sunken"
               >
-                <Text className="text-sm font-semibold text-navy-950">Add a new address</Text>
+                <Text className="text-sm font-semibold text-navy-900">Add a new address</Text>
               </Pressable>
 
               {locateError ? (
@@ -508,8 +508,8 @@ export function AddressSheet({
             </View>
 
             {formError ? (
-              <View className="rounded-xl border border-red-200 bg-red-50 p-3">
-                <Text className="text-xs font-medium text-red-700">{formError}</Text>
+              <View className="rounded-xl border border-danger-line bg-danger-surface p-3">
+                <Text className="text-xs font-medium text-danger-text">{formError}</Text>
               </View>
             ) : null}
           </View>

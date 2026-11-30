@@ -1,4 +1,4 @@
-import { ChoiceChips, Field, Input, QuantityStepper, Text, Textarea } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ChoiceChips, Field, Text, Textarea } from "@vsolve/mobile-ui";
 import { Minus, Plus } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
@@ -53,11 +53,11 @@ export function PresetQuestions({
               className="flex-row items-center justify-between py-1"
             >
               <View className="flex-1 pr-3">
-                <Text className="text-base font-bold text-[#0B1B3D]">
+                <Text className="text-base font-bold text-navy-900">
                   {question.label}
                 </Text>
                 {question.help ? (
-                  <Text className="mt-0.5 text-xs text-slate-500 font-normal">
+                  <Text className="mt-0.5 text-xs text-text-muted font-normal">
                     {question.help}
                   </Text>
                 ) : null}
@@ -68,11 +68,11 @@ export function PresetQuestions({
                   accessibilityLabel={`Fewer ${question.label}`}
                   disabled={disabled || current <= floor}
                   onPress={() => onAnswer(question.code, Math.max(floor, current - 1))}
-                  className="size-9 items-center justify-center rounded-xl border border-slate-300 bg-white active:bg-slate-50 disabled:opacity-40"
+                  className="size-9 items-center justify-center rounded-xl border border-warm-300 bg-white active:bg-canvas disabled:opacity-40"
                 >
-                  <Minus size={16} color="#0B1B3D" strokeWidth={2.4} />
+                  <Minus size={16} color={COLOR_TOKENS.text} strokeWidth={2.4} />
                 </Pressable>
-                <Text className="min-w-[70px] text-center text-sm font-bold text-[#0B1B3D]">
+                <Text className="min-w-[70px] text-center text-sm font-bold text-navy-900">
                   {current} {unitText}
                 </Text>
                 <Pressable
@@ -80,9 +80,9 @@ export function PresetQuestions({
                   accessibilityLabel={`More ${question.label}`}
                   disabled={disabled || current >= 50}
                   onPress={() => onAnswer(question.code, current + 1)}
-                  className="size-9 items-center justify-center rounded-xl border border-slate-300 bg-white active:bg-slate-50 disabled:opacity-40"
+                  className="size-9 items-center justify-center rounded-xl border border-warm-300 bg-white active:bg-canvas disabled:opacity-40"
                 >
-                  <Plus size={16} color="#0B1B3D" strokeWidth={2.4} />
+                  <Plus size={16} color={COLOR_TOKENS.text} strokeWidth={2.4} />
                 </Pressable>
               </View>
             </View>

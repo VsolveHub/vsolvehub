@@ -42,8 +42,8 @@ export function VisitStartCode({ bookingId, status }: { bookingId: string; statu
   const code = requestOtp.data?.code ?? null;
 
   return (
-    <View accessibilityLiveRegion="polite" className="rounded-2xl bg-navy-950 p-4 shadow-sm">
-      <Text className="text-[11px] font-bold uppercase tracking-wider text-amber-300">Your start code</Text>
+    <View accessibilityLiveRegion="polite" className="rounded-2xl bg-navy-900 p-4 shadow-sm">
+      <Text className="text-xs font-bold uppercase tracking-wider text-amber-300">Your start code</Text>
       <Text className="mt-0.5 text-xs text-stone-200">Tell it only to your professional, once they are at your door.</Text>
 
       {code !== null ? (

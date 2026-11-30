@@ -76,6 +76,7 @@ const baseState: Schemas["VisitPlanState"] = {
     },
   ],
   checkout_available: false,
+  hold_expires_at: null,
   can_read_full_estimates: false,
   server_now: "2026-08-21T08:00:00.000Z",
 };

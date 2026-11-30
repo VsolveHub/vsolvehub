@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.120.0)
- * Checksum: 71e86a6b97b21f14
+ * Source:   contracts/openapi/v1.yaml (version 1.124.0)
+ * Checksum: a2c98363ac56f44a
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -10891,6 +10891,13 @@ export interface components {
             is_answering: boolean;
             signed_in: boolean;
             has_open_booking: boolean;
+            /**
+             * @description Who answers: `ai`, the AI agent, or `guided`, fixed steps and buttons with no AI. The server's `AI_ASSISTANT_ENABLED` switch decides; it can change between reads.
+             *
+             *     * `ai` - AI agent
+             *     * `guided` - Guided chat
+             */
+            mode: components["schemas"]["AssistantModeEnum"];
         };
         AssistantConversationCreated: {
             /** @description Send as the X-Assistant-Token header. Shown once; keep it on the device. */
@@ -10910,6 +10917,12 @@ export interface components {
             /** @description A client-generated id. Resending the same id replays the stored answer. */
             client_message_id: string;
         };
+        /**
+         * @description * `ai` - AI agent
+         *     * `guided` - Guided chat
+         * @enum {string}
+         */
+        AssistantModeEnum: "ai" | "guided";
         AssistantTurn: {
             messages: components["schemas"]["AssistantMessage"][];
         };
@@ -11116,8 +11129,20 @@ export interface components {
          * @enum {string}
          */
         BookingGroupBookingModeEnum: "INSTANT" | "SCHEDULED";
+        /**
+         * @description * `WAIT_OR_SCHEDULE` - Wait time is too long / Schedule conflict
+         *     * `BOOKED_BY_MISTAKE` - Booked by mistake
+         *     * `FOUND_ALTERNATIVE` - Found an alternative service provider
+         *     * `PRICE` - Pricing or budget concerns
+         *     * `CHANGE_DETAILS` - Need to change service details or address
+         *     * `OTHER` - Other reason
+         * @enum {string}
+         */
+        BookingGroupCancelReasonEnum: "WAIT_OR_SCHEDULE" | "BOOKED_BY_MISTAKE" | "FOUND_ALTERNATIVE" | "PRICE" | "CHANGE_DETAILS" | "OTHER";
         BookingGroupCancelRequest: {
             expected_version: number;
+            reason?: components["schemas"]["BookingGroupCancelReasonEnum"];
+            feedback?: string;
         };
         BookingGroupPage: {
             /** Format: uri */
@@ -22032,6 +22057,8 @@ export interface components {
             readonly title: string;
             readonly text: string;
             readonly display_order: number;
+            /** Format: uri */
+            readonly image_url: string;
         };
         /**
          * @description * `INCLUDED` - Included
@@ -23494,6 +23521,8 @@ export interface components {
             readonly available_tiers: components["schemas"]["VisitPlanTier"][];
             readonly visits: components["schemas"]["SiteVisit"][];
             readonly checkout_available: boolean;
+            /** Format: date-time */
+            readonly hold_expires_at: string | null;
             readonly can_read_full_estimates: boolean;
             /** Format: date-time */
             readonly server_now: string;
@@ -24068,7 +24097,7 @@ export interface operations {
                     "application/json": components["schemas"]["AssistantConversation"];
                 };
             };
-            404: {
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24076,7 +24105,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            503: {
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24110,6 +24139,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantTurn"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             404: {
@@ -24163,7 +24200,7 @@ export interface operations {
                     "application/json": components["schemas"]["AssistantConversationCreated"];
                 };
             };
-            503: {
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

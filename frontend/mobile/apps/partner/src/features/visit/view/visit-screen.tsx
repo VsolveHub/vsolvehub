@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/visit/view/visit-screen.tsx
 import { describeError } from "@vsolve/query/native";
-import { Button, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
+import { Button, ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 
@@ -10,6 +10,7 @@ import { describeVisitStatus, visitPermissionsFor } from "@/features/visit/model
 import { useCompleteVisit, useReportCustomerNoShow } from "@/features/visit/queries";
 
 export function VisitScreen({ invitationId }: { invitationId: string }) {
+  const t = useT();
   const router = useRouter();
   const enquiry = usePartnerEnquiry(invitationId);
   const complete = useCompleteVisit(invitationId);
@@ -18,7 +19,7 @@ export function VisitScreen({ invitationId }: { invitationId: string }) {
     return (
       <View className="flex-1 flex-row items-center justify-center gap-2 bg-canvas">
         <Spinner size="sm" />
-        <Text className="text-text-secondary">Loading this visit…</Text>
+        <Text className="text-text-secondary">{t("visit.arrival.loading")}</Text>
       </View>
     );
   }
@@ -27,7 +28,7 @@ export function VisitScreen({ invitationId }: { invitationId: string }) {
     return (
       <ErrorState
         title={forbidden ? "This visit is not yours" : "We could not load this visit"}
-        message="Check your connection and try again."
+        message={t("apply.common.checkConnectionAndRetry")}
         actionLabel={forbidden ? undefined : "Try again"}
         onAction={forbidden ? undefined : () => void enquiry.refetch()}
       />
@@ -46,10 +47,10 @@ export function VisitScreen({ invitationId }: { invitationId: string }) {
       {permissions.canComplete && visit ? (
         <Button
           loading={complete.isPending}
-          loadingLabel="Finishing"
+          loadingLabel={t("proposal.presets.work.snagging")}
           onPress={() => complete.mutate({ siteVisitId: visit.id })}
         >
-          Finish the visit
+          {t("visit.actionBar.finishVisit")}
         </Button>
       ) : null}
       {permissions.canReportCustomerNoShow && visit ? (
@@ -58,14 +59,14 @@ export function VisitScreen({ invitationId }: { invitationId: string }) {
           loading={noShow.isPending}
           onPress={() => noShow.mutate({ siteVisitId: visit.id })}
         >
-          Customer was not there
+          {t("screens.customerWasNotThere")}
         </Button>
       ) : null}
       {permissions.canEstimate ? (
-        <Button onPress={() => router.push(`/work/enquiries/${invitationId}/estimate` as never)}>Write the estimate</Button>
+        <Button onPress={() => router.push(`/work/enquiries/${invitationId}/estimate` as never)}>{t("visit.actionBar.writeEstimate")}</Button>
       ) : null}
       <Button variant="ghost" onPress={() => router.replace(`/work/enquiries/${invitationId}` as never)}>
-        Back to the enquiry
+        {t("proposal.tap.composer.backToEnquiry")}
       </Button>
     </View>
   );

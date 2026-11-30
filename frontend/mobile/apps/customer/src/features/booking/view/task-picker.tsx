@@ -27,7 +27,7 @@ function Stepper({
         accessibilityLabel={`Remove one ${label}`}
         disabled={quantity === 0}
         onPress={() => onChange(quantity - 1)}
-        className="h-11 w-11 items-center justify-center rounded-control border border-line-strong"
+        className="min-h-11 w-11 items-center justify-center rounded-control border border-line-strong"
       >
         <Text className={quantity === 0 ? "text-lg font-semibold text-text-muted" : "text-lg font-semibold text-text"}>−</Text>
       </Pressable>
@@ -38,7 +38,7 @@ function Stepper({
         accessibilityRole="button"
         accessibilityLabel={`Add one ${label}`}
         onPress={() => onChange(quantity + 1)}
-        className="h-11 w-11 items-center justify-center rounded-control border border-line-strong"
+        className="min-h-11 w-11 items-center justify-center rounded-control border border-line-strong"
       >
         <Text className="text-lg font-semibold text-text">+</Text>
       </Pressable>

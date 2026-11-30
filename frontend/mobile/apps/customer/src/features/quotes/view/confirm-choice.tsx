@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/quotes/view/confirm-choice-screen.tsx
 import { blocksNewSelection, isSelectionConflict } from "@vsolve/query/native";
-import { Button, ErrorState, Skeleton, Text, buttonStyles, cn } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, ErrorState, Skeleton, Text, buttonStyles, cn } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -74,7 +74,7 @@ export function ConfirmChoice({ requirementId, proposalId }: { requirementId: st
       className="flex-1 bg-canvas"
       contentContainerClassName="mx-auto w-full max-w-2xl gap-5 px-4 py-5"
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#EA580C"]} tintColor="#EA580C" />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
       }
     >
       <Link href={requestEstimateHref(requirementId, proposalId) as never} asChild>
@@ -108,7 +108,7 @@ export function ConfirmChoice({ requirementId, proposalId }: { requirementId: st
       )}
 
       <View className="rounded-[18px] border border-line bg-surface p-4 shadow-sm">
-        <Text className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-text-muted">You are agreeing to</Text>
+        <Text className="text-xs font-extrabold uppercase tracking-[0.12em] text-text-muted">You are agreeing to</Text>
         <View className="mt-3 gap-2.5">
           <Line ok>
             The scope on their estimate

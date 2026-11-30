@@ -3,16 +3,9 @@ import { ApiRequestError, type Schemas } from "@vsolve/api-client";
 import { ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import {
-  AlertCircle,
-  AlertTriangle,
-  CheckCircle2,
-  CreditCard,
-  FileText,
-  RotateCw,
-} from "lucide-react-native";
+import { AlertCircle, CreditCard, FileText, RotateCw } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { useApplyDock } from "../model/dock-context";
 import { offeredDocumentKinds, requiredDocumentKinds } from "../model/readiness";
@@ -169,7 +162,7 @@ export function DocumentsStep() {
     return (
       <View style={styles.loadingContainer}>
         <Spinner size="sm" />
-        <Text style={styles.loadingText}>Loading documents…</Text>
+        <Text style={styles.loadingText}>{t("apply.documents.loading")}</Text>
       </View>
     );
   }
@@ -177,9 +170,9 @@ export function DocumentsStep() {
   if (query.isError && !isMissing) {
     return (
       <ErrorState
-        title="Could not load documents"
-        message="Check your connection and try again."
-        actionLabel="Try again"
+        title={t("apply.documents.loadError.title")}
+        message={t("apply.common.checkConnectionAndRetry")}
+        actionLabel={t("common.tryAgain")}
         onAction={() => void query.refetch()}
       />
     );
@@ -187,8 +180,8 @@ export function DocumentsStep() {
 
   return (
     <StepFrame
-      title="Documents"
-      description="A reviewer checks these before you can take work."
+      title={t("apply.steps.documents")}
+      description={t("screens.aReviewerChecksTheseBeforeYou")}
     >
       <View style={styles.cardsContainer}>
         {[...offered]
@@ -226,20 +219,20 @@ export function DocumentsStep() {
                 {isUploaded && !isReplacing ? (
                   isApproved ? (
                     <View style={styles.approvedPill}>
-                      <Text style={styles.approvedPillText}>Approved</Text>
+                      <Text style={styles.approvedPillText}>{t("apply.documents.status.approved")}</Text>
                     </View>
                   ) : isReplaceState ? (
                     <View style={styles.replacePill}>
-                      <Text style={styles.replacePillText}>Replace</Text>
+                      <Text style={styles.replacePillText}>{t("crew.documents.replace")}</Text>
                     </View>
                   ) : (
                     <View style={styles.pendingPill}>
-                      <Text style={styles.pendingPillText}>In review</Text>
+                      <Text style={styles.pendingPillText}>{t("screens.inReview")}</Text>
                     </View>
                   )
                 ) : (
                   <View style={styles.notUploadedPill}>
-                    <Text style={styles.notUploadedPillText}>Not uploaded</Text>
+                    <Text style={styles.notUploadedPillText}>{t("apply.documents.notUploaded")}</Text>
                   </View>
                 )}
               </View>
@@ -282,7 +275,7 @@ export function DocumentsStep() {
                     <View style={styles.fileInfo}>
                       <Text style={styles.fileName}>{document.file_name}</Text>
                       <Text style={styles.fileMeta}>
-                        {Math.round(document.size_bytes / 1024)} KB · {document.content_type.split("/")[1]?.toUpperCase()} ·{" "}
+                        {Math.round(document.size_bytes / 1024)} {t("screens.kb")}{" "}{document.content_type.split("/")[1]?.toUpperCase()} ·{" "}
                         {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(
                           new Date(document.uploaded_at),
                         )}
@@ -292,7 +285,7 @@ export function DocumentsStep() {
 
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="View document"
+                    accessibilityLabel={t("apply.uploadedCard.view")}
                     disabled={openingId === document.id}
                     onPress={() => void viewDocument(document.id)}
                     style={styles.reuploadButton}
@@ -315,15 +308,14 @@ export function DocumentsStep() {
                   ) : null}
 
                   {isLockedForReview ? (
-                    <Text style={styles.hintText}>Locked while your application is being reviewed.</Text>
+                    <Text style={styles.hintText}>{t("apply.documents.lockedReviewing")}</Text>
                   ) : null}
                 </View>
               ) : (
                 /* Empty / Upload Dropzone State */
                 <View style={styles.uploadSection}>
                   <Text style={styles.uploadSubheading}>
-                    Upload your {item.label.toLowerCase()}
-                  </Text>
+                    {t("screens.uploadYour", { value: item.label.toLowerCase() })}</Text>
                   <DocumentUpload
                     kind={item.kind}
                     label={item.label}
@@ -337,7 +329,7 @@ export function DocumentsStep() {
                       onPress={() => setReplacingKind(null)}
                       style={styles.cancelReplaceButton}
                     >
-                      <Text style={styles.cancelReplaceText}>Keep current document</Text>
+                      <Text style={styles.cancelReplaceText}>{t("screens.keepCurrentDocument")}</Text>
                     </Pressable>
                   ) : null}
                 </View>

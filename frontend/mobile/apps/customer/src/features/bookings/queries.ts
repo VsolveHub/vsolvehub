@@ -183,9 +183,14 @@ export function cancelIntentKey(input: { groupId: string; expectedVersion: numbe
   return getStableIdempotencyKey(`booking-group-cancel:${input.groupId}:${input.expectedVersion}`);
 }
 
+export type CancelReason = Schemas["BookingGroupCancelReasonEnum"];
+
 export interface CancelGroupInput {
   groupId: string;
   expectedVersion: number;
+  /** Why the customer is cancelling (contract 1.120.0); kept with the booking. */
+  reason?: CancelReason;
+  feedback?: string;
 }
 
 /**
@@ -206,7 +211,11 @@ export function useCancelBookingGroup() {
             path: { group_id: input.groupId },
             header: { "Idempotency-Key": cancelIntentKey(input) },
           },
-          body: { expected_version: input.expectedVersion },
+          body: {
+            expected_version: input.expectedVersion,
+            ...(input.reason ? { reason: input.reason } : {}),
+            ...(input.feedback?.trim() ? { feedback: input.feedback.trim() } : {}),
+          },
         }),
       ),
     onSuccess: (group) => {

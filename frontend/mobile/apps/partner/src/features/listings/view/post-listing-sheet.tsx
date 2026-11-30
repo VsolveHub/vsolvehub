@@ -1,4 +1,4 @@
-import { Button, Dialog, Input, Text } from "@vsolve/mobile-ui";
+import { Button, Dialog, Input, Text, useT } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { ScrollView, View, Alert, Pressable } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -21,6 +21,7 @@ export function PostListingSheet({
   onOpenChange: (open: boolean) => void;
   editingListing?: PartnerListing | null;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
 
   const [title, setTitle] = useState("");
@@ -99,18 +100,18 @@ export function PostListingSheet({
       await queryClient.invalidateQueries({ queryKey: ["partner-listings"] });
       onOpenChange(false);
       Alert.alert(
-        "Success",
+        t("screens.success"),
         editingListing ? "Job posting updated." : "Job opening posted successfully.",
       );
     },
     onError: (err: any) => {
-      Alert.alert("Error", err?.message || "Failed to post job.");
+      Alert.alert(t("screens.error"), err?.message || "Failed to post job.");
     },
   });
 
   const handleSubmit = () => {
     if (!title.trim()) {
-      Alert.alert("Required", "Please enter the role title.");
+      Alert.alert(t("common.required"), t("screens.pleaseEnterTheRoleTitle"));
       return;
     }
     mutation.mutate();
@@ -121,22 +122,22 @@ export function PostListingSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={editingListing ? "Edit Job Posting" : "Post a Job Opening"}
-      description="Publish an opening to find qualified workers, technicians, or staff."
+      description={t("screens.publishAnOpeningToFindQualified")}
     >
       <ScrollView className="max-h-[75vh]" showsVerticalScrollIndicator={false}>
         <View className="flex-col gap-4 py-2">
           <View>
-            <Text className="text-xs font-semibold text-text">Job / Role Title *</Text>
+            <Text className="text-xs font-semibold text-text">{t("screens.jobRoleTitle")}</Text>
             <Input
               value={title}
               onChangeText={setTitle}
-              placeholder="e.g. Senior Electrician / Plumber"
+              placeholder={t("screens.eGSeniorElectricianPlumber")}
               className="mt-1.5"
             />
           </View>
 
           <View>
-            <Text className="text-xs font-semibold text-text">Employment Type</Text>
+            <Text className="text-xs font-semibold text-text">{t("screens.employmentType")}</Text>
             <View className="mt-1.5 flex-row flex-wrap gap-2">
               {EMPLOYMENT_TYPES.map((type) => (
                 <Pressable
@@ -144,7 +145,7 @@ export function PostListingSheet({
                   onPress={() => setEmploymentType(type)}
                   className={`rounded-lg px-3 py-1.5 border ${
                     employmentType === type
-                      ? "bg-signal-500 border-[#f87000]"
+                      ? "bg-signal-500 border-signal-500"
                       : "bg-surface border-line"
                   }`}
                 >
@@ -161,7 +162,7 @@ export function PostListingSheet({
           </View>
 
           <View>
-            <Text className="text-xs font-semibold text-text">Work Mode</Text>
+            <Text className="text-xs font-semibold text-text">{t("screens.workMode")}</Text>
             <View className="mt-1.5 flex-row flex-wrap gap-2">
               {WORK_MODES.map((mode) => (
                 <Pressable
@@ -169,7 +170,7 @@ export function PostListingSheet({
                   onPress={() => setWorkMode(mode)}
                   className={`rounded-lg px-3 py-1.5 border ${
                     workMode === mode
-                      ? "bg-signal-500 border-[#f87000]"
+                      ? "bg-signal-500 border-signal-500"
                       : "bg-surface border-line"
                   }`}
                 >
@@ -187,7 +188,7 @@ export function PostListingSheet({
 
           <View className="flex-row gap-3">
             <View className="flex-1">
-              <Text className="text-xs font-semibold text-text">Min Salary / mo (₹)</Text>
+              <Text className="text-xs font-semibold text-text">{t("screens.minSalaryMo")}</Text>
               <Input
                 value={salaryMin}
                 onChangeText={setSalaryMin}
@@ -197,7 +198,7 @@ export function PostListingSheet({
               />
             </View>
             <View className="flex-1">
-              <Text className="text-xs font-semibold text-text">Max Salary / mo (₹)</Text>
+              <Text className="text-xs font-semibold text-text">{t("screens.maxSalaryMo")}</Text>
               <Input
                 value={salaryMax}
                 onChangeText={setSalaryMax}
@@ -210,31 +211,31 @@ export function PostListingSheet({
 
           <View className="flex-row gap-3">
             <View className="flex-1">
-              <Text className="text-xs font-semibold text-text">Job Location</Text>
+              <Text className="text-xs font-semibold text-text">{t("screens.jobLocation")}</Text>
               <Input
                 value={location}
                 onChangeText={setLocation}
-                placeholder="e.g. Bengaluru, Karnataka"
+                placeholder={t("screens.eGBengaluruKarnataka")}
                 className="mt-1.5"
               />
             </View>
             <View className="flex-1">
-              <Text className="text-xs font-semibold text-text">Experience</Text>
+              <Text className="text-xs font-semibold text-text">{t("apply.review.experienceLabel")}</Text>
               <Input
                 value={experience}
                 onChangeText={setExperience}
-                placeholder="e.g. 2+ years"
+                placeholder={t("listings.extra.experiencePlaceholder")}
                 className="mt-1.5"
               />
             </View>
           </View>
 
           <View>
-            <Text className="text-xs font-semibold text-text">Job Description & Responsibilities</Text>
+            <Text className="text-xs font-semibold text-text">{t("screens.jobDescriptionResponsibilities")}</Text>
             <Input
               value={description}
               onChangeText={setDescription}
-              placeholder="Outline role responsibilities, key skills required, and perks..."
+              placeholder={t("screens.outlineRoleResponsibilitiesKeySkillsRequired")}
               multiline
               numberOfLines={4}
               className="mt-1.5 min-h-[6rem] py-2"

@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/profile/view/profile-panel.tsx
 import { describeError } from "@vsolve/query/native";
-import { Button, Card, Dialog, ErrorState, Input, Skeleton, Text } from "@vsolve/mobile-ui";
+import { Button, Card, Dialog, ErrorState, Input, Skeleton, Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -35,6 +35,7 @@ const APPROVAL_COPY: Record<string, { title: string; body: string }> = {
 };
 
 export function ProfilePanel() {
+  const t = useT();
   const router = useRouter();
   const profileQuery = usePartnerProfile();
   const updateName = useUpdatePartnerProfile();
@@ -53,18 +54,18 @@ export function ProfilePanel() {
     if (isNoProfileYet(profileQuery.error)) {
       return (
         <ErrorState
-          title="You do not have a Partner profile yet"
-          message="Finish your application and we will set one up."
-          actionLabel="Open my application"
+          title={t("me.profile.noProfileTitle")}
+          message={t("me.profile.noProfileMessage")}
+          actionLabel={t("me.profile.openApplication")}
           onAction={() => router.push("/apply")}
         />
       );
     }
     return (
       <ErrorState
-        title="We could not load your profile"
+        title={t("me.profile.loadErrorTitle")}
         message={describeError(profileQuery.error, "read").message}
-        actionLabel="Try again"
+        actionLabel={t("common.tryAgain")}
         onAction={() => void profileQuery.refetch()}
       />
     );
@@ -90,11 +91,11 @@ export function ProfilePanel() {
             setIsEditingName(true);
           }}
         >
-          Edit
+          {t("common.edit")}
         </Button>
       </Card>
       <Text className="px-1 text-xs text-text-secondary">
-        To change your phone number, contact support — it is how you sign in, so we verify it before moving it.
+        {t("me.profile.phoneChangeNote")}
       </Text>
       {status ? (
         <View className="rounded-card border border-line bg-surface p-5">
@@ -103,27 +104,27 @@ export function ProfilePanel() {
         </View>
       ) : null}
       <Card className="gap-4 p-5">
-        <Fact label="What you do" value={profile.skills.length === 0 ? "Not set yet" : profile.skills.join(", ")} />
-        <Fact label="Where you work" value={profile.service_areas.length === 0 ? "Not set yet" : profile.service_areas.join(", ")} />
+        <Fact label={t("apply.requirements.skills")} value={profile.skills.length === 0 ? "Not set yet" : profile.skills.join(", ")} />
+        <Fact label={t("apply.steps.areas")} value={profile.service_areas.length === 0 ? "Not set yet" : profile.service_areas.join(", ")} />
         <Fact
-          label="With us since"
+          label={t("me.profile.withUsSinceLabel")}
           value={new Date(profile.member_since).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
         />
-        <Fact label="Getting paid" value={profile.has_payout_account ? "Your bank account is ready" : "No payout account yet"} />
+        <Fact label={t("me.profile.gettingPaidLabel")} value={profile.has_payout_account ? "Your bank account is ready" : "No payout account yet"} />
       </Card>
       <Dialog
         open={isEditingName}
         onOpenChange={setIsEditingName}
-        title="The name Customers see"
+        title={t("screens.theNameCustomersSee")}
         footer={
           <Button
             loading={updateName.isPending}
-            loadingLabel="Saving"
+            loadingLabel={t("common.saving")}
             onPress={() => {
               updateName.mutate(name.trim(), { onSuccess: () => setIsEditingName(false) });
             }}
           >
-            Save
+            {t("common.save")}
           </Button>
         }
       >
