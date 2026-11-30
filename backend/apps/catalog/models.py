@@ -672,6 +672,9 @@ class ServicePolicy(models.Model):
     text = models.CharField(max_length=400)
     display_order = models.PositiveSmallIntegerField(default=0)
     is_active = models.BooleanField(default=True)
+    #: The photo for a PROCESS step, `/catalog/process-steps/<category>/<subcategory>/step-N.webp`
+    #: (or its R2 address). Blank for every other kind; the app then shows a default photo.
+    image_url = models.URLField(max_length=500, blank=True)
 
     class Meta:
         ordering = ("kind", "display_order", "id")
