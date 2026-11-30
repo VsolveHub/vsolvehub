@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/visit/view/visit-now-card.tsx
-import { Badge, Card, ErrorState, FactTile, Readout, Spinner, Text, formatMoney } from "@vsolve/mobile-ui";
+import { Badge, Card, ErrorState, FactTile, Readout, Spinner, Text, formatMoney, useT } from "@vsolve/mobile-ui";
 import { Pressable, View } from "react-native";
 
 import type { EnquiryRecord } from "@/features/enquiry/model/wire";
@@ -29,11 +29,12 @@ export function VisitNowCard({
   readonly estimateSubmitted?: boolean;
   readonly isRefreshing?: boolean;
 }) {
+  const t = useT();
   const { visit, status, timing } = controls;
   return (
     <Card className="flex-col gap-4 p-4">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <Text className="text-lg font-bold text-text">Your visit</Text>
+        <Text className="text-lg font-bold text-text">{t("visit.nowCard.title")}</Text>
         <Badge tone={TONE[status.tone]} dot>{status.label}</Badge>
       </View>
       <VisitProgress status={visit.status} />
@@ -48,15 +49,15 @@ export function VisitNowCard({
           />
           {timing.leaveBy ? (
             <Text className="text-sm leading-5 text-text-secondary">
-              Set off by <Text className="font-bold text-text">{timing.leaveBy}</Text> to be there on time.
+              {t("screens.setOffBy")}{" "}<Text className="font-bold text-text">{timing.leaveBy}</Text> {t("screens.toBeThereOnTime")}
             </Text>
           ) : null}
           {controls.canStartArrival ? null : (
             <View className="flex-row flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface-sunken px-3 py-2.5">
-              <Text className="text-xs leading-5 text-text-secondary">“I’ve arrived” opens on the day of the visit.</Text>
+              <Text className="text-xs leading-5 text-text-secondary">{t("visit.nowCard.arrivalOpensOnDay")}</Text>
               {controls.overrideArrivalGate === null ? null : (
                 <Pressable accessibilityRole="button" onPress={controls.overrideArrivalGate} className="rounded-control border border-dashed border-line px-2.5 py-1">
-                  <Text className="text-[11px] font-bold uppercase tracking-wide text-text-muted">Open anyway · dev</Text>
+                  <Text className="text-xs font-bold uppercase tracking-wide text-text-muted">{t("visit.nowCard.openAnywayDev")}</Text>
                 </Pressable>
               )}
             </View>
@@ -71,15 +72,15 @@ export function VisitNowCard({
             note={null}
             tone="action"
           />
-          <Text className="text-sm leading-5 text-text-secondary">When you finish, the estimate timer starts.</Text>
+          <Text className="text-sm leading-5 text-text-secondary">{t("visit.nowCard.estimateTimerStarts")}</Text>
         </View>
       ) : null}
       {visit.status === "COMPLETED" ? <CompletedVisit controls={controls} enquiry={enquiry} estimateSubmitted={estimateSubmitted} /> : null}
       {timing?.zoneUnsupported ? (
-        <Text className="text-xs leading-5 text-text-muted">Check this time against the site’s timezone ({visit.timezone}).</Text>
+        <Text className="text-xs leading-5 text-text-muted">{t("visit.nowCard.checkTimezone", { timezone: visit.timezone })}</Text>
       ) : null}
       {visit.cancellation_reason_code ? (
-        <Text className="text-sm leading-6 text-text-secondary">Recorded reason: {visit.cancellation_reason_code.replace(/[_-]+/g, " ")}</Text>
+        <Text className="text-sm leading-6 text-text-secondary">{t("screens.recordedReason", { value: visit.cancellation_reason_code.replace(/[_-]+/g, " ") })}</Text>
       ) : null}
       {controls.failure ? (
         <ErrorState
@@ -87,7 +88,7 @@ export function VisitNowCard({
           title={controls.failure.title}
           message={controls.failure.message}
           severity={controls.failure.severity}
-          actionLabel="Try again"
+          actionLabel={t("common.tryAgain")}
           onAction={controls.resetFailure}
           reference={controls.failure.reference}
         />
@@ -109,14 +110,15 @@ function WhenBlock({ headline, detail, note, tone }: { readonly headline: string
 }
 
 function CompletedVisit({ controls, enquiry, estimateSubmitted }: { readonly controls: VisitDayControls; readonly enquiry: EnquiryRecord; readonly estimateSubmitted: boolean }) {
+  const t = useT();
   const { visit, estimateCountdown } = controls;
   return (
     <View className="flex-col gap-3">
       {estimateSubmitted ? (
-        <Text className="text-sm font-semibold leading-5 text-success-text">Estimate submitted. The customer can review it now.</Text>
+        <Text className="text-sm font-semibold leading-5 text-success-text">{t("visit.nowCard.estimateSubmitted")}</Text>
       ) : visit.estimate_due_at && estimateCountdown ? (
         <Readout
-          label="Estimate due in"
+          label={t("visit.nowCard.estimateDueIn")}
           value={estimateCountdown.isExpired ? "Past due" : estimateCountdown.display}
           announce={estimateCountdown.isExpired ? "The estimate window has passed" : estimateCountdown.announce}
           tone={estimateCountdown.isExpired ? "danger" : "warning"}
@@ -129,31 +131,32 @@ function CompletedVisit({ controls, enquiry, estimateSubmitted }: { readonly con
         {estimateSubmitted ? "You can revise it while the enquiry remains open." : "Send the estimate before the timer ends — it is what the customer paid for."}
       </Text>
       {enquiry.fixedVisitEarningPaise === null ? null : (
-        <Text className="text-sm font-semibold text-text">{formatMoney(enquiry.fixedVisitEarningPaise)} visit fee earned</Text>
+        <Text className="text-sm font-semibold text-text">{t("screens.visitFeeEarned", { formatMoney: formatMoney(enquiry.fixedVisitEarningPaise) })}</Text>
       )}
     </View>
   );
 }
 
 function HeldVisit({ approximateArea, isRefreshing }: { readonly approximateArea: string; readonly isRefreshing: boolean }) {
+  const t = useT();
   return (
     <View accessibilityLiveRegion="polite" className="flex-col gap-3">
       <View className="items-center gap-1.5">
         <View className="h-14 w-14 items-center justify-center rounded-full bg-success-surface">
           <Pictogram name="yes" size="lg" className="text-success-text" />
         </View>
-        <Text className="text-lg font-extrabold tracking-[-0.02em] text-text">This visit is yours</Text>
+        <Text className="text-lg font-extrabold tracking-[-0.02em] text-text">{t("visit.nowCard.held.visitIsYours")}</Text>
       </View>
       <View className="flex-row gap-3 rounded-card border border-warning-line bg-warning-surface p-3.5">
         <Pictogram name="later" size="md" className="text-warning-text" />
         <View className="min-w-0 flex-1">
-          <Text className="text-[15px] font-extrabold tracking-[-0.015em] text-warning-text">Do not travel yet</Text>
-          <Text className="mt-1 text-[12.5px] leading-[18px] text-warning-text">Waiting for customer payment. This page updates automatically.</Text>
+          <Text className="text-[15px] font-extrabold tracking-[-0.015em] text-warning-text">{t("visit.nowCard.held.doNotTravel")}</Text>
+          <Text className="mt-1 text-[12.5px] leading-[18px] text-warning-text">{t("visit.nowCard.held.waitingForPayment")}</Text>
         </View>
         {isRefreshing ? <Spinner size="sm" /> : null}
       </View>
-      <FactTile locked icon={<Pictogram name="site" size="sm" className="text-text-muted" />} label="Exact address" value={approximateArea.trim() === "" ? "After payment" : `${approximateArea} — after payment`} />
-      <FactTile locked icon={<Pictogram name="call" size="sm" className="text-text-muted" />} label="Customer phone" value="After payment" />
+      <FactTile locked icon={<Pictogram name="site" size="sm" className="text-text-muted" />} label={t("visit.nowCard.held.exactAddress")} value={approximateArea.trim() === "" ? "After payment" : `${approximateArea} — after payment`} />
+      <FactTile locked icon={<Pictogram name="call" size="sm" className="text-text-muted" />} label={t("visit.nowCard.held.customerPhone")} value="After payment" />
     </View>
   );
 }
@@ -171,7 +174,7 @@ function VisitProgress({ status }: { readonly status: SiteVisitStatus }) {
       {PROGRESS_STEPS.map((step, index) => (
         <View key={step.label} className="flex-1 items-center gap-1">
           <Pictogram name={step.icon} size="sm" className={index <= active ? "text-action-secondary" : "text-text-muted"} />
-          <Text className={index <= active ? "text-[11px] font-bold text-action-secondary" : "text-[11px] font-bold text-text-muted"}>{step.label}</Text>
+          <Text className={index <= active ? "text-xs font-bold text-action-secondary" : "text-xs font-bold text-text-muted"}>{step.label}</Text>
         </View>
       ))}
     </View>

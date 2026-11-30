@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, View } from "react-native";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Badge, Button, Card, EmptyState, Skeleton, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, Card, EmptyState, Skeleton, Text, useT } from "@vsolve/mobile-ui";
 import {
   Briefcase,
   Check,
@@ -43,6 +43,7 @@ export function JobMatches({
   onOpenSubscription,
   hiddenMatchCount = 0,
 }: JobMatchesProps) {
+  const t = useT();
   const [level, setLevel] = useState("STRONG");
   const [invited, setInvited] = useState<Set<string>>(new Set());
   const [selectedCandidate, setSelectedCandidate] = useState<CandidateMatch | null>(null);
@@ -68,10 +69,10 @@ export function JobMatches({
     mutationFn: (profileId: string) => inviteToApply(listingId, profileId),
     onSuccess: (_d, profileId) => {
       setInvited((s) => new Set(s).add(profileId));
-      Alert.alert("Invitation Sent", "Candidate has been invited to apply for this opening.");
+      Alert.alert(t("screens.invitationSent"), t("screens.candidateHasBeenInvitedToApply"));
     },
     onError: (err: any) => {
-      Alert.alert("Error", err?.message || "Failed to send invitation.");
+      Alert.alert(t("screens.error"), err?.message || "Failed to send invitation.");
     },
   });
 
@@ -122,8 +123,8 @@ export function JobMatches({
                   ? `${hiddenMatchCount} matching ${hiddenMatchCount === 1 ? "candidate" : "candidates"} available`
                   : "Discover matching candidates before they apply"}
               </Text>
-              <Text className="mt-1 text-[11px] leading-relaxed text-warning-text">
-                Upgrade your hiring plan to reveal and directly invite qualified candidates in your city.
+              <Text className="mt-1 text-xs leading-relaxed text-warning-text">
+                {t("screens.upgradeYourHiringPlanToReveal")}
               </Text>
             </View>
           </View>
@@ -134,14 +135,14 @@ export function JobMatches({
               onPress={onOpenSubscription}
               className="self-start"
             >
-              View Hiring Plans
+              {t("screens.viewHiringPlans")}
             </Button>
           ) : null}
         </Card>
       ) : null}
 
-      <Text className="text-[11px] text-text-muted">
-        Candidates are matched against required skills and experience. Interview them to verify qualifications.
+      <Text className="text-xs text-text-muted">
+        {t("screens.candidatesAreMatchedAgainstRequiredSkills")}
       </Text>
 
       {/* Loading Skeleton */}
@@ -158,7 +159,7 @@ export function JobMatches({
       ) : matches.isError ? (
         <Card className="items-center p-6 text-center">
           <Text className="text-sm font-semibold text-red-600">
-            Failed to load candidate matches.
+            {t("screens.failedToLoadCandidateMatches")}
           </Text>
           <Button
             variant="secondary"
@@ -166,12 +167,12 @@ export function JobMatches({
             onPress={() => void matches.refetch()}
             className="mt-3"
           >
-            Retry
+            {t("common.retry")}
           </Button>
         </Card>
       ) : shown.length === 0 ? (
         <EmptyState
-          title="No candidates in this tier"
+          title={t("screens.noCandidatesInThisTier")}
           description={
             locked
               ? "Candidates who apply will appear here with match breakdown."
@@ -198,8 +199,8 @@ export function JobMatches({
                       {row.display_name}
                     </Text>
                     <View className="flex-row items-center gap-1.5">
-                      <Badge tone={look.tone}>{row.match.score}% match</Badge>
-                      {row.applied ? <Badge tone="brand">Applied</Badge> : null}
+                      <Badge tone={look.tone}>{t("listings.matches.scorePercent", { score: row.match.score })}</Badge>
+                      {row.applied ? <Badge tone="brand">{t("work.amendmentPanel.status.authorized")}</Badge> : null}
                     </View>
                   </View>
 
@@ -220,7 +221,7 @@ export function JobMatches({
                   {row.area || row.city ? (
                     <View className="flex-row items-center gap-1">
                       <MapPin size={12} color="#756c5e" />
-                      <Text className="text-[11px] text-text-muted">
+                      <Text className="text-xs text-text-muted">
                         {[row.area, row.city].filter(Boolean).join(", ")}
                       </Text>
                     </View>
@@ -236,7 +237,7 @@ export function JobMatches({
                     ))}
                     {row.match.missing.slice(0, 2).map((m: string) => (
                       <View key={m} className="flex-row items-center gap-1.5">
-                        <Text className="text-[11px] text-warning-text font-bold">△</Text>
+                        <Text className="text-xs text-warning-text font-bold">△</Text>
                         <Text className="text-xs text-text-muted">{m}</Text>
                       </View>
                     ))}
@@ -251,7 +252,7 @@ export function JobMatches({
                     onPress={() => setSelectedCandidate(row)}
                     className="h-8 px-2"
                   >
-                    <Text className="text-xs font-semibold text-sky-700">View Full Profile</Text>
+                    <Text className="text-xs font-semibold text-sky-700">{t("screens.viewFullProfile")}</Text>
                   </Button>
 
                   {row.applied ? (
@@ -261,7 +262,7 @@ export function JobMatches({
                       onPress={onOpenApplications}
                       className="h-8 px-3"
                     >
-                      View Application
+                      {t("screens.viewApplication")}
                     </Button>
                   ) : (
                     <Button
@@ -275,12 +276,12 @@ export function JobMatches({
                       {hasInvited ? (
                         <>
                           <CheckCircle2 size={12} color="#ffffff" />
-                          <Text className="text-xs font-bold text-white">Invited</Text>
+                          <Text className="text-xs font-bold text-white">{t("listings.matches.invited")}</Text>
                         </>
                       ) : (
                         <>
                           <Send size={12} color="#ffffff" />
-                          <Text className="text-xs font-bold text-white">Invite to Apply</Text>
+                          <Text className="text-xs font-bold text-white">{t("screens.inviteToApply")}</Text>
                         </>
                       )}
                     </Button>
@@ -307,7 +308,7 @@ export function JobMatches({
                   {selectedCandidate?.display_name}
                 </Text>
                 <Text className="text-xs text-text-muted">
-                  Candidate Profile Details
+                  {t("screens.candidateProfileDetails")}
                 </Text>
               </View>
               <Pressable
@@ -323,14 +324,13 @@ export function JobMatches({
               {/* Match Highlights */}
               <View className="rounded-2xl border border-line bg-surface-muted p-3.5 gap-2">
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-xs font-bold text-navy-900">Match Analysis</Text>
+                  <Text className="text-xs font-bold text-navy-900">{t("screens.matchAnalysis")}</Text>
                   <Badge tone={LEVELS.find((l) => l.key === selectedCandidate?.match.level)?.tone || "info"}>
-                    {selectedCandidate?.match.score}% Score
-                  </Badge>
+                    {t("screens.score", { score: selectedCandidate?.match.score ?? "" })}</Badge>
                 </View>
 
                 <View className="gap-1 mt-1">
-                  <Text className="text-[11px] font-bold text-success-text">Matching Skills:</Text>
+                  <Text className="text-xs font-bold text-success-text">{t("screens.matchingSkills")}</Text>
                   <View className="flex-row flex-wrap gap-1.5">
                     {selectedCandidate?.match.matched.map((skill: string) => (
                       <Badge key={skill} tone="success">{skill}</Badge>
@@ -339,7 +339,7 @@ export function JobMatches({
 
                   {selectedCandidate?.match.missing.length ? (
                     <>
-                      <Text className="text-[11px] font-bold text-warning-text mt-2">Missing Skills:</Text>
+                      <Text className="text-xs font-bold text-warning-text mt-2">{t("screens.missingSkills")}</Text>
                       <View className="flex-row flex-wrap gap-1.5">
                         {selectedCandidate?.match.missing.map((skill: string) => (
                           <Badge key={skill} tone="warning">{skill}</Badge>
@@ -352,12 +352,12 @@ export function JobMatches({
 
               {/* Roles & Qualifications */}
               <View className="gap-2">
-                <Text className="text-xs font-bold text-text-muted uppercase">Background</Text>
+                <Text className="text-xs font-bold text-text-muted uppercase">{t("screens.background")}</Text>
 
                 <View className="flex-row items-center gap-2">
                   <Briefcase size={14} color="#756c5e" />
                   <Text className="text-xs text-text">
-                    Experience: {optionLabel(options.data?.experience_bands, selectedCandidate?.experience_band) || "Not specified"}
+                    {t("listings.applicant.experience")}{" "}{optionLabel(options.data?.experience_bands, selectedCandidate?.experience_band) || "Not specified"}
                   </Text>
                 </View>
 
@@ -365,7 +365,7 @@ export function JobMatches({
                   <View className="flex-row items-center gap-2">
                     <GraduationCap size={14} color="#756c5e" />
                     <Text className="text-xs text-text">
-                      Qualification: {optionLabel(options.data?.qualifications, selectedCandidate.qualification) || selectedCandidate.qualification}
+                      {t("screens.qualification")}{" "}{optionLabel(options.data?.qualifications, selectedCandidate.qualification) || selectedCandidate.qualification}
                     </Text>
                   </View>
                 ) : null}
@@ -374,8 +374,7 @@ export function JobMatches({
                   <View className="flex-row items-center gap-2">
                     <Languages size={14} color="#756c5e" />
                     <Text className="text-xs text-text">
-                      Languages: {selectedCandidate.languages.join(", ")}
-                    </Text>
+                      {t("screens.languages", { value: selectedCandidate.languages.join(", ") })}</Text>
                   </View>
                 ) : null}
 
@@ -383,8 +382,7 @@ export function JobMatches({
                   <View className="flex-row items-center gap-2">
                     <MapPin size={14} color="#756c5e" />
                     <Text className="text-xs text-text">
-                      Location: {[selectedCandidate.area, selectedCandidate.city].filter(Boolean).join(", ")}
-                    </Text>
+                      {t("screens.location", { value: [selectedCandidate.area, selectedCandidate.city].filter(Boolean).join(", ") })}</Text>
                   </View>
                 ) : null}
               </View>
@@ -401,7 +399,7 @@ export function JobMatches({
                       onOpenApplications();
                     }}
                   >
-                    View Application
+                    {t("screens.viewApplication")}
                   </Button>
                 ) : (
                   <Button

@@ -1,4 +1,4 @@
-import { Text, cn } from "@vsolve/mobile-ui";
+import { Text, cn, useT } from "@vsolve/mobile-ui";
 import { useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, PanResponder, Vibration, View } from "react-native";
 
@@ -23,6 +23,7 @@ export function SlideToConfirm({
   readonly disabled?: boolean;
   readonly onConfirm: () => void;
 }) {
+  const t = useT();
   const [width, setWidth] = useState(0);
   const [x] = useState(() => new Animated.Value(0));
   const range = Math.max(0, width - THUMB - 8);
@@ -68,7 +69,7 @@ export function SlideToConfirm({
       accessible
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint="Double tap to confirm"
+      accessibilityHint={t("screens.doubleTapToConfirm")}
       accessibilityState={{ disabled }}
       accessibilityActions={[{ name: "activate" }]}
       onAccessibilityAction={() => {

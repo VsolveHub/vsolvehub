@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/offers/view/offer-inbox.tsx
 import { describeError, queryKeys } from "@vsolve/query/native";
-import { Button, EmptyState, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import { Button, EmptyState, ErrorState, Skeleton, Text, useT } from "@vsolve/mobile-ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { ScrollView, View } from "react-native";
 
@@ -49,6 +49,7 @@ function OfferRow({ offer }: { offer: Offer }) {
 }
 
 export function OfferInbox() {
+  const t = useT();
   const queryClient = useQueryClient();
   const offersQuery = usePartnerOffers();
   const livePollPaused = offersQuery.data ? isTraversingHistory(offersQuery.data) : false;
@@ -102,13 +103,13 @@ export function OfferInbox() {
       </Text>
       {livePollPaused ? (
         <Button variant="outline" onPress={restartFromPageOne}>
-          Back to the latest offers
+          {t("offers.inbox.backToLatest")}
         </Button>
       ) : null}
       {offers.length === 0 ? (
         <EmptyState
-          title="No offers right now"
-          description="When a job near you matches your skills and availability, it will appear here. Make sure you are online to receive offers."
+          title={t("offers.inbox.empty.title")}
+          description={t("offers.inbox.empty.description")}
         />
       ) : (
         <View className="gap-3">
@@ -121,14 +122,14 @@ export function OfferInbox() {
         <Button
           variant="outline"
           loading={offersQuery.isFetchingNextPage}
-          loadingLabel="Loading more offers"
+          loadingLabel={t("offers.inbox.loadingMore")}
           onPress={() => void offersQuery.fetchNextPage()}
         >
-          Load more
+          {t("money.earnings.loadMore")}
         </Button>
       ) : null}
       <Button variant="outline" disabled={offersQuery.isFetching} onPress={() => void offersQuery.refetch()}>
-        Refresh
+        {t("screens.refresh")}
       </Button>
     </ScrollView>
   );

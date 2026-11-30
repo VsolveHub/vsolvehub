@@ -1,4 +1,4 @@
-import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, useT } from "@vsolve/mobile-ui";
 import { StyleSheet, View } from "react-native";
 
 import { describeRoute, type VisitRoute } from "@/features/work/route";
@@ -18,6 +18,7 @@ export function VisitRouteMap({
   readonly bottomInset: number;
   readonly topInset: number;
 }) {
+  const t = useT();
   const routeDescription = describeRoute(route);
 
   return (
@@ -26,9 +27,9 @@ export function VisitRouteMap({
       style={[StyleSheet.absoluteFill, styles.container, { paddingTop: topInset, paddingBottom: bottomInset + 24 }]}
     >
       <View style={styles.card}>
-        <Text style={styles.title}>Route to Customer</Text>
+        <Text style={styles.title}>{t("screens.routeToCustomer")}</Text>
         <Text style={styles.subtitle}>{routeDescription}</Text>
-        <Text style={styles.webNote}>Turn-by-turn map navigation is available on mobile app</Text>
+        <Text style={styles.webNote}>{t("screens.turnByTurnMapNavigationIs")}</Text>
       </View>
     </View>
   );
@@ -66,7 +67,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   webNote: {
-    fontSize: 11,
+    fontSize: 12,
     color: "#94a3b8",
     marginTop: 8,
   },

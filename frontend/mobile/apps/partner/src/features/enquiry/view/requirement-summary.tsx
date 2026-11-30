@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/enquiry/view/requirement-summary.tsx
-import { Card, Disclosure, FactList, Text } from "@vsolve/mobile-ui";
+import { Card, Disclosure, FactList, Text, useT } from "@vsolve/mobile-ui";
 import { View } from "react-native";
 
 import { budgetLine } from "../model/requirement-facts";
@@ -15,6 +15,7 @@ function shortDate(value: string): string {
 }
 
 export function RequirementSummary({ enquiry, collapsible = false }: RequirementSummaryProps) {
+  const t = useT();
   const budget = budgetLine(enquiry.budgetMinPaise, enquiry.budgetMaxPaise);
   const brief = enquiry.brief.filter((line) => line.value.trim() !== "");
   const dates = [
@@ -28,12 +29,12 @@ export function RequirementSummary({ enquiry, collapsible = false }: Requirement
         <FactList items={brief.map((line) => ({ label: line.question, value: line.value }))} />
       ) : (
         <Text className="text-sm leading-6 text-text-secondary">
-          The customer chose the service and a visit time — the details are yours to take on site.
+          {t("enquiry.summary.noBrief")}
         </Text>
       )}
       {budget ? <FactList items={[{ label: "Customer's budget", value: budget }]} /> : null}
       <Text className="text-xs leading-5 text-text-muted">
-        Use this address only to complete this Vsolve visit. The customer’s contact details stay private.
+        {t("enquiry.summary.privacy")}
       </Text>
     </View>
   );
@@ -50,7 +51,7 @@ export function RequirementSummary({ enquiry, collapsible = false }: Requirement
 
   return (
     <Card className="flex-col gap-4 p-4">
-      <Text className="text-sm font-semibold text-text">What the customer asked for</Text>
+      <Text className="text-sm font-semibold text-text">{t("enquiry.summary.title")}</Text>
       {body}
     </Card>
   );

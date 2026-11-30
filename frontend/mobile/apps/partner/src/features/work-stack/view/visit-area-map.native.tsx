@@ -55,8 +55,8 @@ export function VisitAreaMap({
       <Circle center={center} radius={AREA_RADIUS_METERS} fillColor={`${COLOR_TOKENS.action}2E`} strokeColor={COLOR_TOKENS.action} strokeWidth={2} />
       <Marker coordinate={center} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges>
         <View className="items-center rounded-2xl bg-surface px-3 py-1.5 shadow-md">
-          <Text numberOfLines={1} className="text-sm font-extrabold text-text">{area}</Text>
-          <Text numberOfLines={1} className="text-[0.6875rem] font-semibold text-text-secondary">{distance}</Text>
+          <Text className="text-sm font-extrabold text-text">{area}</Text>
+          <Text className="text-xs font-semibold text-text-secondary">{distance}</Text>
         </View>
       </Marker>
     </MapView>

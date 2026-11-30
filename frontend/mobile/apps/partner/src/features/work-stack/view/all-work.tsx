@@ -1,4 +1,4 @@
-import { ChoiceChips, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
+import { ChoiceChips, ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -31,6 +31,7 @@ const FILTERS: readonly {
 const FILTER_STORAGE_KEY = "vsolve.partner.work-all.filter";
 
 export function AllWork() {
+  const t = useT();
   const stack = useWorkStack();
   const [filter, setFilter] = useState("all");
 
@@ -45,7 +46,7 @@ export function AllWork() {
   return (
     <View className="flex-1 bg-canvas">
       <View className="flex-row items-center gap-3 border-b border-line bg-surface px-4 py-3.5">
-        <Text className="flex-1 text-[1.0625rem] font-bold text-text">All your work</Text>
+        <Text className="flex-1 text-[1.0625rem] font-bold text-text">{t("work.allWork.title")}</Text>
         {stack.isPending || stack.error ? null : (
           <Text className="text-[0.8125rem] font-bold text-text-muted">{stack.items.length}</Text>
         )}
@@ -76,10 +77,11 @@ function FilterRow({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const t = useT();
   const known = stack.isPending || stack.error ? null : stack.items;
   return (
     <ChoiceChips
-      label="Filter your work"
+      label={t("work.allWork.filterRow.ariaLabel")}
       name="work-filter"
       layout="wrap"
       value={value}
@@ -104,20 +106,21 @@ function Body({
   stack: ReturnType<typeof useWorkStack>;
   filter: (typeof FILTERS)[number];
 }) {
+  const t = useT();
   if (stack.isPending) {
     return (
       <View className="flex-row items-center justify-center gap-2 py-16">
         <Spinner size="sm" />
-        <Text className="text-text-secondary">Loading your work…</Text>
+        <Text className="text-text-secondary">{t("home.workHome.stack.loading")}</Text>
       </View>
     );
   }
   if (stack.error) {
     return (
       <ErrorState
-        title="We could not load your work"
-        message="Nothing has changed. Check your connection and try again."
-        actionLabel="Try again"
+        title={t("home.workHome.stack.error.title")}
+        message={t("common.nothingChanged")}
+        actionLabel={t("common.tryAgain")}
         onAction={() => stack.refetch()}
       />
     );
@@ -147,10 +150,10 @@ function Body({
         return (
           <View key={section.title} className="gap-2.5">
             <View className="flex-row items-baseline justify-between">
-              <Text className="text-[0.6875rem] font-bold uppercase tracking-wide text-text-muted">
+              <Text className="text-xs font-bold uppercase tracking-wide text-text-muted">
                 {section.title}
               </Text>
-              <Text className="text-[0.6875rem] font-bold text-text-muted">{sectionItems.length}</Text>
+              <Text className="text-xs font-bold text-text-muted">{sectionItems.length}</Text>
             </View>
             {sectionItems.map((item) => (
               <WorkCard key={item.key} item={item} />

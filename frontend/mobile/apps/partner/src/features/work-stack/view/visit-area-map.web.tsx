@@ -1,4 +1,4 @@
-import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 import { StyleSheet, View } from "react-native";
 
 import { describeAreaDistance, distanceKm, type Point } from "@/features/work/model/area";
@@ -18,6 +18,7 @@ export function VisitAreaMap({
   readonly partner: Point;
   readonly bottomInset: number;
 }) {
+  const t = useT();
   const distance = describeAreaDistance(distanceKm(partner, center));
 
   return (
@@ -26,13 +27,13 @@ export function VisitAreaMap({
       style={[StyleSheet.absoluteFill, styles.container, { paddingBottom: bottomInset + 32 }]}
     >
       <View style={styles.card}>
-        <Text numberOfLines={1} style={styles.areaTitle}>
+        <Text style={styles.areaTitle}>
           {area}
         </Text>
-        <Text numberOfLines={1} style={styles.distanceSubtitle}>
+        <Text style={styles.distanceSubtitle}>
           {distance}
         </Text>
-        <Text style={styles.webNote}>Map preview available on mobile app</Text>
+        <Text style={styles.webNote}>{t("screens.mapPreviewAvailableOnMobileApp")}</Text>
       </View>
     </View>
   );
@@ -70,7 +71,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   webNote: {
-    fontSize: 11,
+    fontSize: 12,
     color: "#94a3b8",
     marginTop: 8,
   },

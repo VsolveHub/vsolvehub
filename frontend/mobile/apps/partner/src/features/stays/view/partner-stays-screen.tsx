@@ -1,4 +1,4 @@
-import { Button, EmptyState, ErrorState, Spinner, Text, cn } from "@vsolve/mobile-ui";
+import { Button, EmptyState, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -56,6 +56,7 @@ export function PartnerStaysScreen({
 }: {
   initialTab?: "properties" | "enquiries" | "visits" | "bookings";
 }) {
+  const tr = useT();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<"properties" | "enquiries" | "visits" | "bookings">(initialTab);
 
@@ -272,23 +273,23 @@ export function PartnerStaysScreen({
       >
         {/* Hero Section */}
         <View className="mb-4">
-          <Text className="text-xs font-semibold uppercase tracking-[0.18em] text-[#f87000]">
-            STAY LISTINGS
+          <Text className="text-xs font-semibold uppercase tracking-[0.18em] text-signal-500">
+            {tr("screens.stayListings")}
           </Text>
           <Text className="mt-1 text-2xl font-black tracking-tight text-navy-900">
-            Your stays dashboard
+            {tr("stays.workspace.heading")}
           </Text>
           <Text className="mt-1.5 text-xs font-medium leading-relaxed text-text-secondary">
-            Add a property, add its rooms and prices, then publish. Pause any time to hide it — existing bookings go ahead.
+            {tr("stays.workspace.intro")}
           </Text>
           <Pressable
             onPress={() => {
               setEditingProperty(null);
               setPropertySheetOpen(true);
             }}
-            className="mt-3.5 self-start rounded-xl bg-[#f87000] px-4 py-2.5 shadow-xs active:opacity-90"
+            className="mt-3.5 self-start rounded-xl bg-signal-500 px-4 py-2.5 shadow-xs active:opacity-90"
           >
-            <Text className="text-xs font-bold text-white">Add a property</Text>
+            <Text className="text-xs font-bold text-white">{tr("stays.workspace.addProperty")}</Text>
           </Pressable>
         </View>
 
@@ -311,7 +312,7 @@ export function PartnerStaysScreen({
                   : "font-semibold text-text-secondary"
               )}
             >
-              Properties
+              {tr("stays.sections.properties")}
             </Text>
           </Pressable>
 
@@ -332,11 +333,11 @@ export function PartnerStaysScreen({
                   : "font-semibold text-text-secondary"
               )}
             >
-              Enquiries
+              {tr("stays.sections.enquiries")}
             </Text>
             {openEnquiriesCount > 0 ? (
-              <View className="rounded-full bg-[#f87000] px-1.5 py-0.2">
-                <Text className="text-[10px] font-bold text-white">{openEnquiriesCount}</Text>
+              <View className="rounded-full bg-signal-500 px-1.5 py-0.2">
+                <Text className="text-xs font-bold text-white">{openEnquiriesCount}</Text>
               </View>
             ) : null}
           </Pressable>
@@ -358,11 +359,11 @@ export function PartnerStaysScreen({
                   : "font-semibold text-text-secondary"
               )}
             >
-              Visits
+              {tr("stays.sections.visits")}
             </Text>
             {requestedVisitsCount > 0 ? (
-              <View className="rounded-full bg-[#f87000] px-1.5 py-0.2">
-                <Text className="text-[10px] font-bold text-white">{requestedVisitsCount}</Text>
+              <View className="rounded-full bg-signal-500 px-1.5 py-0.2">
+                <Text className="text-xs font-bold text-white">{requestedVisitsCount}</Text>
               </View>
             ) : null}
           </Pressable>
@@ -386,10 +387,10 @@ export function PartnerStaysScreen({
               </View>
             ) : propertiesQuery.isError ? (
               <ErrorState
-                title="Could not load properties"
+                title={tr("screens.couldNotLoadProperties")}
                 message={propertiesQuery.error?.message ?? "An error occurred"}
                 onAction={() => void propertiesQuery.refetch()}
-                actionLabel="Retry"
+                actionLabel={tr("common.retry")}
               />
             ) : filteredProperties.length === 0 ? (
               <EmptyState
@@ -411,7 +412,7 @@ export function PartnerStaysScreen({
                         setPropertySheetOpen(true);
                       }}
                     >
-                      Add a Property
+                      {tr("screens.addAProperty")}
                     </Button>
                   ) : undefined
                 }
@@ -501,10 +502,10 @@ export function PartnerStaysScreen({
               </View>
             ) : enquiriesQuery.isError ? (
               <ErrorState
-                title="Could not load guest enquiries"
+                title={tr("screens.couldNotLoadGuestEnquiries")}
                 message={enquiriesQuery.error?.message ?? "An error occurred"}
                 onAction={() => void enquiriesQuery.refetch()}
-                actionLabel="Retry"
+                actionLabel={tr("common.retry")}
               />
             ) : filteredEnquiries.length === 0 ? (
               <EmptyState
@@ -513,7 +514,7 @@ export function PartnerStaysScreen({
                     ? "Nobody to call right now"
                     : "No enquiries in this view"
                 }
-                description="When guests enquire about your rooms, they appear here with their contact number."
+                description={tr("screens.whenGuestsEnquireAboutYourRooms")}
               />
             ) : (
               <View className="flex-col gap-3">
@@ -565,10 +566,10 @@ export function PartnerStaysScreen({
               </View>
             ) : visitsQuery.isError ? (
               <ErrorState
-                title="Could not load visit requests"
+                title={tr("screens.couldNotLoadVisitRequests")}
                 message={visitsQuery.error?.message ?? "An error occurred"}
                 onAction={() => void visitsQuery.refetch()}
-                actionLabel="Retry"
+                actionLabel={tr("common.retry")}
               />
             ) : visitGroups.length === 0 ? (
               <EmptyState
@@ -577,7 +578,7 @@ export function PartnerStaysScreen({
                     ? "No visit requests to answer"
                     : "No visit requests in this view"
                 }
-                description="When guests schedule visits during your visiting hours, they appear here."
+                description={tr("screens.whenGuestsScheduleVisitsDuringYour")}
               />
             ) : (
               <View className="flex-col gap-4">
@@ -635,16 +636,16 @@ export function PartnerStaysScreen({
               </View>
             ) : reservationsQuery.error ? (
               <ErrorState
-                title="Could not load reservations"
+                title={tr("screens.couldNotLoadReservations")}
                 message={reservationsQuery.error?.message ?? "An error occurred"}
                 onAction={() => void reservationsQuery.refetch()}
-                actionLabel="Retry"
+                actionLabel={tr("common.retry")}
               />
             ) : allReservations.length === 0 ? (
               <EmptyState
                 compact
-                title="No paid reservations yet"
-                description="Hotel and short-stay bookings that guests pay for appear here."
+                title={tr("stays.bookings.emptyTitle")}
+                description={tr("stays.bookings.emptyDescription")}
               />
             ) : (
               <View className="flex-col gap-3">

@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/capability/view/demand-list.tsx
-import { Badge, Card, cn, EmptyState, Text } from "@vsolve/mobile-ui";
+import { Badge, Card, cn, EmptyState, Text, useT } from "@vsolve/mobile-ui";
 import { MapPin } from "lucide-react-native";
 import { View } from "react-native";
 
@@ -14,10 +14,11 @@ export interface DemandListProps {
 }
 
 export function DemandList({ state, onRetry, className }: DemandListProps) {
+  const t = useT();
   return (
     <AsyncSection
       state={state}
-      label="Loading work near you"
+      label={t("me.capability.demand.loading")}
       onRetry={onRetry}
       isEmpty={(view) => view.isEmpty}
       empty={<DemandEmpty state={state} />}
@@ -26,8 +27,7 @@ export function DemandList({ state, onRetry, className }: DemandListProps) {
         <View className={cn("flex-col gap-3", className)}>
           {view.isAllIneligible ? (
             <Text className="rounded-card bg-surface-sunken px-4 py-3 text-sm leading-6 text-text-secondary">
-              This is real work being asked for near you. You need approval for these services before you can
-              respond — each card says which.
+              {t("me.capability.demand.ineligibleNotice")}
             </Text>
           ) : null}
           <View className="flex-col gap-3">
@@ -36,7 +36,7 @@ export function DemandList({ state, onRetry, className }: DemandListProps) {
             ))}
           </View>
           <Text className="text-xs leading-5 text-text-muted">
-            Names, phone numbers and exact addresses stay hidden until a customer invites you.
+            {t("me.capability.demand.privacyNote")}
           </Text>
         </View>
       )}
@@ -45,24 +45,26 @@ export function DemandList({ state, onRetry, className }: DemandListProps) {
 }
 
 function DemandEmpty({ state }: { state: AsyncState<DemandView> }) {
+  const t = useT();
   const matched = state.status === "ready" ? state.data.matchedServiceCount : 0;
   if (matched === 0) {
     return (
       <EmptyState
-        title="Nothing matched your services yet"
-        description="You have told us one thing you do and one place you work. Adding another of either widens what reaches you."
+        title={t("me.capability.demand.emptyNoMatchTitle")}
+        description={t("me.capability.demand.emptyNoMatchDescription")}
       />
     );
   }
   return (
     <EmptyState
-      title="Nothing in your area right now"
-      description="Work arrives through the day. We will message you when something matches what you do."
+      title={t("me.capability.demand.emptyNoneNearbyTitle")}
+      description={t("me.capability.demand.emptyNoneNearbyDescription")}
     />
   );
 }
 
 function DemandRow({ card }: { card: DemandCard }) {
+  const t = useT();
   return (
     <Card className="p-4">
       <View className="flex-row flex-wrap items-start justify-between gap-2">
@@ -74,17 +76,17 @@ function DemandRow({ card }: { card: DemandCard }) {
         <Text className="flex-1 text-sm text-text-secondary">{card.areaLabel}</Text>
       </View>
       {card.startsOn === null ? (
-        <Text className="mt-1 text-sm text-text-secondary">No start date given yet</Text>
+        <Text className="mt-1 text-sm text-text-secondary">{t("me.capability.demand.noStartDate")}</Text>
       ) : (
         <Text className="mt-1 text-sm text-text-secondary">
-          Starts{" "}
+          {t("home.workHome.fact.starts")}{" "}
           {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(
             new Date(card.startsOn),
           )}
         </Text>
       )}
       {card.isEligible ? (
-        <Text className="mt-3 text-sm font-medium text-success-text">You can be invited to this.</Text>
+        <Text className="mt-3 text-sm font-medium text-success-text">{t("me.capability.demand.eligibleNote")}</Text>
       ) : (
         <Text className="mt-3 rounded-control bg-surface-sunken px-3 py-2 text-sm leading-6 text-text-secondary">
           {card.hint || "You are not approved for this kind of work yet."}

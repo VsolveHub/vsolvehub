@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/proposal/view/overall-discount-dialog.tsx
 import { describeError } from "@vsolve/query/native";
-import { Button, Dialog, ErrorState, Field, Input, Text, cn, formatMoney } from "@vsolve/mobile-ui";
+import { Button, Dialog, ErrorState, Field, Input, Text, cn, formatMoney, useT } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -41,6 +41,7 @@ function OverallDiscountForm({
   requirementId: string;
   initialMode?: "PERCENT" | "FIXED";
 }) {
+  const t = useT();
   const requestedTarget = proposal.total_paise - Math.round((proposal.total_paise * requestedBps) / 10_000);
   const [mode, setMode] = useState<"PERCENT" | "FIXED">(initialMode);
   const [percentage, setPercentage] = useState(String(requestedBps / 100));
@@ -75,41 +76,41 @@ function OverallDiscountForm({
     <Dialog
       open
       onOpenChange={(next) => { if (!next && !apply.isPending) onClose(); }}
-      title="Apply overall discount"
+      title={t("proposal.screens.discount.title")}
       description={`Confirm the final amount before estimate revision ${proposal.revision + 1} is sent to the customer.`}
       dismissable={!apply.isPending}
       footer={
         <>
-          <Button variant="ghost" onPress={onClose} disabled={apply.isPending}>Cancel</Button>
-          <Button onPress={submit} disabled={body === null || preview.data === undefined || preview.isFetching} loading={apply.isPending} loadingLabel="Applying discount">Apply and send revised estimate</Button>
+          <Button variant="ghost" onPress={onClose} disabled={apply.isPending}>{t("common.cancel")}</Button>
+          <Button onPress={submit} disabled={body === null || preview.data === undefined || preview.isFetching} loading={apply.isPending} loadingLabel={t("proposal.screens.discount.applying")}>{t("proposal.screens.discount.apply")}</Button>
         </>
       }
     >
       <View className="flex-col gap-4 pb-2">
         <View className="flex-row gap-2">
           <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "PERCENT" }} onPress={() => setMode("PERCENT")} className={cn("min-h-11 flex-1 items-center justify-center rounded-control border px-3", mode === "PERCENT" ? "border-action-border bg-action-surface" : "border-line bg-surface")}>
-            <Text className={mode === "PERCENT" ? "text-sm font-bold text-text-link" : "text-sm font-bold text-text-secondary"}>Percentage</Text>
+            <Text className={mode === "PERCENT" ? "text-sm font-bold text-text-link" : "text-sm font-bold text-text-secondary"}>{t("proposal.screens.discount.percentage")}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "FIXED" }} onPress={() => setMode("FIXED")} className={cn("min-h-11 flex-1 items-center justify-center rounded-control border px-3", mode === "FIXED" ? "border-action-border bg-action-surface" : "border-line bg-surface")}>
-            <Text className={mode === "FIXED" ? "text-sm font-bold text-text-link" : "text-sm font-bold text-text-secondary"}>Final amount</Text>
+            <Text className={mode === "FIXED" ? "text-sm font-bold text-text-link" : "text-sm font-bold text-text-secondary"}>{t("proposal.screens.discount.finalAmount")}</Text>
           </Pressable>
         </View>
         {mode === "PERCENT" ? (
-          <Field label="Overall discount" description="The same percentage is allocated across the estimate by the server." error={percentError} required>
+          <Field label={t("proposal.status.overallDiscount")} description={t("proposal.screens.discount.percentDescription")} error={percentError} required>
             <Input keyboardType="decimal-pad" value={percentage} onChangeText={setPercentage} />
           </Field>
         ) : (
-          <Field label="Final customer total" description="Enter the complete amount the customer should pay after the discount." error={finalError} required>
+          <Field label={t("proposal.status.finalCustomerTotal")} description={t("proposal.screens.discount.finalDescription")} error={finalError} required>
             <Input keyboardType="decimal-pad" value={finalTotal} onChangeText={setFinalTotal} />
           </Field>
         )}
         <View className="rounded-card border border-line bg-surface-sunken p-4">
-          <MoneyRow label="Current estimate" value={formatMoney(proposal.total_paise)} />
-          <MoneyRow label="Overall discount" value={preview.data ? `−${formatMoney(preview.data.discount_paise)}` : "—"} tone="success" />
+          <MoneyRow label={t("proposal.status.currentEstimate")} value={formatMoney(proposal.total_paise)} />
+          <MoneyRow label={t("proposal.status.overallDiscount")} value={preview.data ? `−${formatMoney(preview.data.discount_paise)}` : "—"} tone="success" />
           <View className="my-3 border-t border-dashed border-line" />
-          <MoneyRow label="New customer total" value={preview.data ? formatMoney(preview.data.customer_total_paise) : "—"} emphasis />
-          <MoneyRow label="Tax" value={preview.data ? formatMoney(preview.data.tax_paise) : "Recalculating…"} />
-          <MoneyRow label="You receive" value={preview.data ? formatMoney(preview.data.partner_net_paise) : "—"} tone="success" />
+          <MoneyRow label={t("proposal.screens.discount.newTotal")} value={preview.data ? formatMoney(preview.data.customer_total_paise) : "—"} emphasis />
+          <MoneyRow label={t("proposal.ratecard.review.tax")} value={preview.data ? formatMoney(preview.data.tax_paise) : "Recalculating…"} />
+          <MoneyRow label={t("notifications.fixedVisit.youReceive")} value={preview.data ? formatMoney(preview.data.partner_net_paise) : "—"} tone="success" />
           <Text className="mt-3 text-xs leading-5 text-text-muted">
             {preview.data
               ? `${preview.data.stages.length + preview.data.material_lines.length} payment ${preview.data.stages.length + preview.data.material_lines.length === 1 ? "part" : "parts"} will be recalculated automatically.`
@@ -120,7 +121,7 @@ function OverallDiscountForm({
         </View>
         {previewError ? <ErrorState inline title={previewError.title} message={previewError.message} severity={previewError.severity} /> : null}
         {applyError ? <ErrorState inline title={applyError.title} message={applyError.message} severity={applyError.severity} /> : null}
-        <Text className="text-xs leading-5 text-text-muted">Scope, warranty and line-item rates stay unchanged. The previous estimate remains in history, and only the new discounted revision can be chosen.</Text>
+        <Text className="text-xs leading-5 text-text-muted">{t("proposal.screens.discount.footnote")}</Text>
       </View>
     </Dialog>
   );

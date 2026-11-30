@@ -1,4 +1,4 @@
-import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 import { useMobileLogout } from "@vsolve/mobile-core";
 import { useRouter } from "expo-router";
 import {
@@ -56,6 +56,7 @@ export function ProfileMenuSheet({
   onOpenDelete,
   deletionNote,
 }: ProfileMenuSheetProps) {
+  const t = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const signOut = useMobileLogout("/login?next=%2Fapply");
@@ -137,7 +138,7 @@ export function ProfileMenuSheet({
       <View style={styles.overlay}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Close menu"
+          accessibilityLabel={t("screens.closeMenu")}
           onPress={onClose}
           style={StyleSheet.absoluteFill}
         />
@@ -169,13 +170,13 @@ export function ProfileMenuSheet({
             <Pressable
               cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Profile"
+              accessibilityLabel={t("screens.profile")}
               onPress={() => handleNavigate("/apply/profile")}
               style={({ pressed }) => [styles.menuItem, pressed ? styles.menuItemPressed : null]}
             >
               <View style={styles.menuItemLeft}>
                 <User size={20} color="#0b1b3a" strokeWidth={2} />
-                <Text style={styles.menuItemLabel}>Profile</Text>
+                <Text style={styles.menuItemLabel}>{t("screens.profile")}</Text>
               </View>
               <ChevronRight size={18} color="#94a3b8" />
             </Pressable>
@@ -185,13 +186,13 @@ export function ProfileMenuSheet({
             <Pressable
               cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Application status"
+              accessibilityLabel={t("screens.applicationStatus")}
               onPress={() => handleNavigate("/apply/status")}
               style={({ pressed }) => [styles.menuItem, pressed ? styles.menuItemPressed : null]}
             >
               <View style={styles.menuItemLeft}>
                 <ClipboardList size={20} color="#0b1b3a" strokeWidth={2} />
-                <Text style={styles.menuItemLabel}>Application status</Text>
+                <Text style={styles.menuItemLabel}>{t("screens.applicationStatus")}</Text>
               </View>
               <ChevronRight size={18} color="#94a3b8" />
             </Pressable>
@@ -201,13 +202,13 @@ export function ProfileMenuSheet({
             <Pressable
               cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Notifications"
+              accessibilityLabel={t("notifications.bell.ariaLabel.unknown")}
               onPress={handleNotifications}
               style={({ pressed }) => [styles.menuItem, pressed ? styles.menuItemPressed : null]}
             >
               <View style={styles.menuItemLeft}>
                 <Bell size={20} color="#0b1b3a" strokeWidth={2} />
-                <Text style={styles.menuItemLabel}>Notifications</Text>
+                <Text style={styles.menuItemLabel}>{t("notifications.bell.ariaLabel.unknown")}</Text>
               </View>
               <ChevronRight size={18} color="#94a3b8" />
             </Pressable>
@@ -217,13 +218,13 @@ export function ProfileMenuSheet({
             <Pressable
               cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Help & support"
+              accessibilityLabel={t("screens.helpSupport")}
               onPress={handleHelp}
               style={({ pressed }) => [styles.menuItem, pressed ? styles.menuItemPressed : null]}
             >
               <View style={styles.menuItemLeft}>
                 <HelpCircle size={20} color="#0b1b3a" strokeWidth={2} />
-                <Text style={styles.menuItemLabel}>Help & support</Text>
+                <Text style={styles.menuItemLabel}>{t("screens.helpSupport")}</Text>
               </View>
               <ChevronRight size={18} color="#94a3b8" />
             </Pressable>
@@ -233,13 +234,13 @@ export function ProfileMenuSheet({
             <Pressable
               cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Delete account"
+              accessibilityLabel={t("screens.deleteAccount")}
               onPress={handleDelete}
               style={({ pressed }) => [styles.menuItem, pressed ? styles.menuItemPressed : null]}
             >
               <View style={styles.menuItemLeft}>
                 <Trash2 size={20} color="#dc2626" strokeWidth={2} />
-                <Text style={[styles.menuItemLabel, { color: "#dc2626" }]}>Delete account</Text>
+                <Text style={[styles.menuItemLabel, { color: "#dc2626" }]}>{t("screens.deleteAccount")}</Text>
               </View>
               <ChevronRight size={18} color="#94a3b8" />
             </Pressable>
@@ -250,13 +251,13 @@ export function ProfileMenuSheet({
             <Pressable
               cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Sign out"
+              accessibilityLabel={t("apply.account.delete.closed.ok")}
               onPress={handleSignOut}
               style={({ pressed }) => [styles.menuItem, pressed ? styles.menuItemPressed : null]}
             >
               <View style={styles.menuItemLeft}>
                 <LogOut size={20} color="#64748b" strokeWidth={2} />
-                <Text style={[styles.menuItemLabel, { color: "#475569" }]}>Sign out</Text>
+                <Text style={[styles.menuItemLabel, { color: "#475569" }]}>{t("apply.account.delete.closed.ok")}</Text>
               </View>
               <ChevronRight size={18} color="#94a3b8" />
             </Pressable>

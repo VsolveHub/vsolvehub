@@ -1,4 +1,4 @@
-import { Button, COLOR_TOKENS, Dialog, Text } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, Dialog, Text, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
 import * as ImagePicker from "expo-image-picker";
 import { Camera, X } from "lucide-react-native";
 import { useState } from "react";
@@ -23,6 +23,7 @@ export function HandoverPinDialog({
   isPending: boolean;
   serverError: string | null;
 }) {
+  const t = useT();
   const [pin, setPin] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -46,7 +47,7 @@ export function HandoverPinDialog({
         }
         onOpenChange(v);
       }}
-      title="Confirm Handover"
+      title={t("screens.confirmHandover")}
       description={`Handing over ${equipmentTitle} to ${customerName}`}
     >
       <ScrollView
@@ -56,13 +57,13 @@ export function HandoverPinDialog({
         contentContainerClassName="gap-3 py-1"
       >
         <Text className="text-xs text-text-secondary leading-relaxed">
-          Ask the renter for the 4-digit PIN displayed on their active booking card. This verifies
-          that the equipment is in their custody.
+          {t("screens.askTheRenterForThe4")}
         </Text>
 
         <View className="gap-1.5 items-center my-1">
-          <Text className="text-xs font-bold text-navy-900">Customer 4-Digit Handover PIN</Text>
+          <Text className="text-xs font-bold text-navy-900">{t("screens.customer4DigitHandoverPin")}</Text>
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={pin}
             onChangeText={(v) => {
               setPin(v.replace(/\D/g, "").slice(0, 4));
@@ -89,7 +90,7 @@ export function HandoverPinDialog({
             onPress={() => onOpenChange(false)}
             className="flex-1"
           >
-            <Text className="font-semibold text-text-secondary">Cancel</Text>
+            <Text className="font-semibold text-text-secondary">{t("common.cancel")}</Text>
           </Button>
           <Button
             variant="primary"
@@ -120,18 +121,17 @@ export function ReturnChoiceDialog({
   onReleaseFull: () => void;
   onOpenDispute: () => void;
 }) {
+  const t = useT();
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Equipment Returned"
+      title={t("screens.equipmentReturned")}
       description={`Return confirmed for ${equipmentTitle}. Choose deposit disposition:`}
     >
       <View className="gap-4 py-2">
         <Text className="text-xs text-text-secondary leading-relaxed">
-          If the equipment is intact and operational with all accessories returned, release 100% of
-          the security deposit. If items are damaged, missing, or require penalties, submit a damage
-          claim.
+          {t("screens.ifTheEquipmentIsIntactAnd")}
         </Text>
 
         <View className="gap-2.5 pt-2">
@@ -143,7 +143,7 @@ export function ReturnChoiceDialog({
             }}
             className="w-full py-3"
           >
-            <Text className="font-bold text-white">Release Full Deposit (100% Intact)</Text>
+            <Text className="font-bold text-white">{t("screens.releaseFullDeposit100Intact")}</Text>
           </Button>
 
           <Button
@@ -154,7 +154,7 @@ export function ReturnChoiceDialog({
             }}
             className="w-full py-3 border-danger/40"
           >
-            <Text className="font-bold text-danger">Raise Deposit Dispute / Claim Damage</Text>
+            <Text className="font-bold text-danger">{t("screens.raiseDepositDisputeClaimDamage")}</Text>
           </Button>
         </View>
       </View>
@@ -177,6 +177,7 @@ export function DisputeDialog({
   onSubmit: (reason: string, consumePaise: number, photoIds: string[]) => void;
   isPending: boolean;
 }) {
+  const t = useT();
   const [reason, setReason] = useState("");
   const [consumeRupees, setConsumeRupees] = useState("");
   const [photos, setPhotos] = useState<{ uri: string; uploadId?: string; isUploading?: boolean }[]>([]);
@@ -256,16 +257,17 @@ export function DisputeDialog({
         }
         onOpenChange(v);
       }}
-      title="Deposit Dispute Claim"
+      title={t("screens.depositDisputeClaim")}
       description={`Claim penalty or damage compensation for ${equipmentTitle}`}
     >
       <ScrollView className="max-h-[75vh] gap-3 py-2" showsVerticalScrollIndicator={false}>
         <View className="gap-1">
-          <Text className="text-xs font-bold text-navy-900">Reason for Dispute *</Text>
+          <Text className="text-xs font-bold text-navy-900">{t("screens.reasonForDispute")}</Text>
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={reason}
             onChangeText={setReason}
-            placeholder="Describe scratches, broken parts, missing cords, late fees..."
+            placeholder={t("screens.describeScratchesBrokenPartsMissingCords")}
             placeholderTextColor={COLOR_TOKENS.placeholderText}
             multiline
             numberOfLines={3}
@@ -275,9 +277,9 @@ export function DisputeDialog({
 
         <View className="gap-1">
           <Text className="text-xs font-bold text-navy-900">
-            Deduction Amount (₹) (Max ₹{maxRupees})
-          </Text>
+            {t("screens.deductionAmountMax", { maxRupees })}</Text>
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={consumeRupees}
             onChangeText={setConsumeRupees}
             placeholder={`e.g. ${Math.min(500, maxRupees)}`}
@@ -285,8 +287,8 @@ export function DisputeDialog({
             keyboardType="numeric"
             className="rounded-xl border border-line bg-canvas p-3 text-xs text-navy-900"
           />
-          <Text className="text-[10px] text-text-muted">
-            Leave blank or 0 to hold deposit pending operations mediation.
+          <Text className="text-xs text-text-muted">
+            {t("screens.leaveBlankOr0ToHold")}
           </Text>
         </View>
 
@@ -294,15 +296,14 @@ export function DisputeDialog({
         <View className="gap-1.5 pt-1">
           <View className="flex-row items-center justify-between">
             <Text className="text-xs font-bold text-navy-900">
-              Damage Photos ({photos.length}/5)
-            </Text>
+              {t("screens.damagePhotos5", { length: photos.length })}</Text>
             {photos.length < 5 ? (
               <Pressable
                 onPress={pickImage}
                 className="flex-row items-center gap-1 rounded-lg bg-surface-muted px-2.5 py-1"
               >
                 <Camera size={13} color={COLOR_TOKENS.text} />
-                <Text className="text-xs font-semibold text-navy-900">Add Photo</Text>
+                <Text className="text-xs font-semibold text-navy-900">{t("screens.addPhoto")}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -336,7 +337,7 @@ export function DisputeDialog({
             onPress={() => onOpenChange(false)}
             className="flex-1"
           >
-            <Text className="font-semibold text-text-secondary">Cancel</Text>
+            <Text className="font-semibold text-text-secondary">{t("common.cancel")}</Text>
           </Button>
           <Button
             variant="primary"
@@ -367,6 +368,7 @@ export function PartnerCancelDialog({
   onSubmit: (reason: string) => void;
   isPending: boolean;
 }) {
+  const t = useT();
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -389,7 +391,7 @@ export function PartnerCancelDialog({
         }
         onOpenChange(v);
       }}
-      title="Cancel Reservation"
+      title={t("screens.cancelReservation")}
       description={`Cancel rental booking for ${equipmentTitle}`}
     >
       <ScrollView
@@ -399,19 +401,19 @@ export function PartnerCancelDialog({
         contentContainerClassName="gap-3 py-1"
       >
         <Text className="text-xs text-text-secondary leading-relaxed">
-          Pre-handover cancellations will automatically refund any payments collected from the
-          customer.
+          {t("screens.preHandoverCancellationsWillAutomaticallyRefund")}
         </Text>
 
         <View className="gap-1">
-          <Text className="text-xs font-bold text-navy-900">Cancellation Reason *</Text>
+          <Text className="text-xs font-bold text-navy-900">{t("screens.cancellationReason")}</Text>
           <TextInput
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={reason}
             onChangeText={(text) => {
               setReason(text);
               if (error) setError(null);
             }}
-            placeholder="e.g. Equipment undergoing maintenance, owner unavailable..."
+            placeholder={t("screens.eGEquipmentUndergoingMaintenanceOwner")}
             placeholderTextColor={COLOR_TOKENS.placeholderText}
             multiline
             numberOfLines={2}
@@ -428,7 +430,7 @@ export function PartnerCancelDialog({
             onPress={() => onOpenChange(false)}
             className="flex-1"
           >
-            <Text className="font-semibold text-text-secondary">Keep Booking</Text>
+            <Text className="font-semibold text-text-secondary">{t("screens.keepBooking")}</Text>
           </Button>
           <Button
             variant="danger"

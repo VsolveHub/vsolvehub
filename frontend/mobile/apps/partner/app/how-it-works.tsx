@@ -1,4 +1,4 @@
-import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   ArrowRight,
@@ -129,6 +129,7 @@ const FAQS = [
 ];
 
 export default function HowItWorksScreen() {
+  const t = useT();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
@@ -152,7 +153,7 @@ export default function HowItWorksScreen() {
           <View className="flex-row items-center gap-1.5 rounded-full bg-orange-50 px-3.5 py-1 border border-orange-200 shadow-xs">
             <Sparkles size={14} color="#ea580c" />
             <Text className="text-xs font-extrabold text-[#ea580c]">
-              Simple 4-Step Journey
+              {t("screens.simple4StepJourney")}
             </Text>
           </View>
 
@@ -167,7 +168,7 @@ export default function HowItWorksScreen() {
             }}
             className="text-center"
           >
-            How Becoming a Partner Works
+            {t("screens.howBecomingAPartnerWorks")}
           </Text>
 
           <Text
@@ -180,7 +181,7 @@ export default function HowItWorksScreen() {
             }}
             className="text-center"
           >
-            From registration to your first direct bank payout in four straightforward steps. Zero joining fee and zero complicated paperwork.
+            {t("screens.fromRegistrationToYourFirstDirect")}
           </Text>
 
           {/* Action Buttons */}
@@ -194,11 +195,11 @@ export default function HowItWorksScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push("/apply")}
-              className={`flex-row items-center justify-center gap-2 rounded-full bg-[#f87000] active:bg-[#ea580c] shadow-lg shadow-orange-500/25 ${
-                isDesktop ? "px-8 py-3.5" : "h-12 w-full"
+              className={`flex-row items-center justify-center gap-2 rounded-full bg-signal-500 active:bg-[#ea580c] shadow-lg shadow-orange-500/25 ${
+                isDesktop ? "px-8 py-3.5" : "min-h-12 w-full"
               }`}
             >
-              <Text className="text-sm font-extrabold text-white">Start Partner Application</Text>
+              <Text className="text-sm font-extrabold text-white">{t("screens.startPartnerApplication")}</Text>
               <ArrowRight size={16} color="#ffffff" />
             </Pressable>
 
@@ -206,10 +207,10 @@ export default function HowItWorksScreen() {
               accessibilityRole="button"
               onPress={() => router.push("/benefits")}
               className={`items-center justify-center rounded-full border border-slate-300 bg-white active:bg-slate-50 shadow-xs ${
-                isDesktop ? "px-7 py-3.5" : "h-12 w-full"
+                isDesktop ? "px-7 py-3.5" : "min-h-12 w-full"
               }`}
             >
-              <Text className="text-sm font-bold text-navy-900">View Payout Rates</Text>
+              <Text className="text-sm font-bold text-navy-900">{t("screens.viewPayoutRates")}</Text>
             </Pressable>
           </View>
         </View>
@@ -239,7 +240,7 @@ export default function HowItWorksScreen() {
                         STEP {step.step}
                       </Text>
                       <View className={`rounded-full px-3 py-0.5 border ${step.badgeBg}`}>
-                        <Text className="text-[11px] font-extrabold">{step.duration}</Text>
+                        <Text className="text-xs font-extrabold">{step.duration}</Text>
                       </View>
                     </View>
 
@@ -274,7 +275,7 @@ export default function HowItWorksScreen() {
         <View className="mx-auto w-full max-w-5xl">
           <View className="items-center text-center max-w-xl mx-auto">
             <View className="rounded-full bg-slate-200/70 px-3.5 py-1 border border-slate-300">
-              <Text className="text-xs font-extrabold text-navy-900">Requirements</Text>
+              <Text className="text-xs font-extrabold text-navy-900">{t("offers.card.requirements")}</Text>
             </View>
             <Text
               style={{
@@ -287,10 +288,10 @@ export default function HowItWorksScreen() {
               }}
               className="text-center"
             >
-              What You Need to Join
+              {t("screens.whatYouNeedToJoin")}
             </Text>
             <Text className="mt-2 text-sm text-slate-600 text-center">
-              Keep these simple requirements handy to complete your registration in minutes.
+              {t("screens.keepTheseSimpleRequirementsHandyTo")}
             </Text>
           </View>
 
@@ -323,7 +324,7 @@ export default function HowItWorksScreen() {
             <View className="flex-row items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-1 border border-slate-200">
               <HelpCircle size={14} color="#00112e" />
               <Text className="text-xs font-extrabold text-navy-900">
-                Frequently Asked Questions
+                {t("screens.frequentlyAskedQuestions")}
               </Text>
             </View>
             <Text
@@ -337,7 +338,7 @@ export default function HowItWorksScreen() {
               }}
               className="text-center"
             >
-              Questions About the Process?
+              {t("screens.questionsAboutTheProcess")}
             </Text>
           </View>
 
@@ -405,7 +406,7 @@ export default function HowItWorksScreen() {
             }}
             className="text-center"
           >
-            Ready to Take Control of Your Earnings?
+            {t("screens.readyToTakeControlOfYour")}
           </Text>
           <Text
             style={{
@@ -417,14 +418,14 @@ export default function HowItWorksScreen() {
             }}
             className="text-center"
           >
-            Apply today to become a verified service partner in Hyderabad with weekly direct bank payouts.
+            {t("screens.applyTodayToBecomeAVerified")}
           </Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push("/apply")}
-            className="mt-8 flex-row items-center justify-center gap-2 rounded-full bg-[#f87000] active:bg-[#ea580c] px-8 py-3.5 shadow-xl shadow-orange-600/30"
+            className="mt-8 flex-row items-center justify-center gap-2 rounded-full bg-signal-500 active:bg-[#ea580c] px-8 py-3.5 shadow-xl shadow-orange-600/30"
           >
-            <Text className="text-sm font-extrabold text-white">Apply as a Partner Now</Text>
+            <Text className="text-sm font-extrabold text-white">{t("screens.applyAsAPartnerNow")}</Text>
             <ArrowRight size={16} color="#ffffff" />
           </Pressable>
         </LinearGradient>

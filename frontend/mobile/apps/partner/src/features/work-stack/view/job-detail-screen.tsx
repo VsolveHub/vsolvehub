@@ -1,7 +1,7 @@
 // Ported from frontend/apps/partner/features/work-stack/view/job-detail-screen.tsx
 import { ApiRequestError } from "@vsolve/api-client";
 import { describeError } from "@vsolve/query/native";
-import { ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
+import { ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
 import { View } from "react-native";
 
 import { usePartnerEngagement } from "@/features/engagement/queries";
@@ -13,6 +13,7 @@ import { Pictogram } from "./pictogram";
 import { VisitJobView } from "./visit-job-view";
 
 export function JobDetailScreen({ id }: { id: string }) {
+  const t = useT();
   const engagement = usePartnerEngagement(id);
   const notAnEngagement = isNotFound(engagement.error);
   const visit = usePartnerVisit(notAnEngagement ? id : null);
@@ -21,7 +22,7 @@ export function JobDetailScreen({ id }: { id: string }) {
     return (
       <View className="flex-1 flex-row items-center justify-center gap-2 bg-canvas py-16">
         <Spinner size="sm" />
-        <Text className="text-text-secondary">Loading this job…</Text>
+        <Text className="text-text-secondary">{t("work.jobDetail.loading")}</Text>
       </View>
     );
   }
@@ -63,6 +64,7 @@ function isNotYours(error: unknown): boolean {
 }
 
 function ReadFailure({ error, onRetry }: { readonly error: unknown; readonly onRetry: () => void }) {
+  const t = useT();
   const presentation = describeError(error, "read");
   return (
     <View className="flex-1 bg-canvas px-4 py-6">
@@ -70,7 +72,7 @@ function ReadFailure({ error, onRetry }: { readonly error: unknown; readonly onR
         title={presentation.title}
         message={presentation.message}
         severity={presentation.severity}
-        actionLabel="Try again"
+        actionLabel={t("common.tryAgain")}
         onAction={onRetry}
         reference={presentation.reference}
       />
@@ -79,13 +81,14 @@ function ReadFailure({ error, onRetry }: { readonly error: unknown; readonly onR
 }
 
 function Gone() {
+  const t = useT();
   return (
     <View className="flex-1 items-center justify-center bg-canvas py-16">
       <View className="h-42 w-42 items-center justify-center rounded-full bg-surface-sunken">
         <Pictogram name="stopped" size="xl" className="text-warm-400" />
       </View>
       <Text className="mt-5 max-w-[22ch] text-center text-base font-semibold text-text-secondary">
-        No job with this reference on your account
+        {t("work.jobDetail.gone")}
       </Text>
     </View>
   );

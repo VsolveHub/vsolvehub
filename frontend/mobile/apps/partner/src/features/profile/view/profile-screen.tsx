@@ -1,4 +1,4 @@
-import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 import { Lock, Phone } from "lucide-react-native";
 import {
   Platform,
@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePartnerProfile } from "../queries";
 
 export function ProfileScreen() {
+  const t = useT();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isDesktop = Platform.OS === "web" && width >= 1024;
@@ -41,9 +42,9 @@ export function ProfileScreen() {
         {/* Card 1: Editable Full Name & Bio */}
         <View style={styles.card}>
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Full name</Text>
+            <Text style={styles.label}>{t("screens.fullName")}</Text>
             <Text style={styles.lockedValue}>{name || "Not added yet"}</Text>
-            <Text style={styles.charCounter}>To change this, contact support.</Text>
+            <Text style={styles.charCounter}>{t("screens.toChangeThisContactSupport")}</Text>
           </View>
         </View>
 
@@ -53,12 +54,12 @@ export function ProfileScreen() {
             <View style={styles.lockedIconWrapper}>
               <Phone size={18} color="#00112e" strokeWidth={2.2} />
             </View>
-            <Text style={styles.lockedLabel}>Phone</Text>
+            <Text style={styles.lockedLabel}>{t("stays.sheet.phone")}</Text>
             <Text style={styles.lockedValue}>{partnerPhone}</Text>
           </View>
           <View style={styles.lockedBadge}>
             <Lock size={12} color="#64748b" strokeWidth={2.2} style={{ marginRight: 4 }} />
-            <Text style={styles.lockedBadgeText}>Locked after submission</Text>
+            <Text style={styles.lockedBadgeText}>{t("screens.lockedAfterSubmission")}</Text>
           </View>
         </View>
       </ScrollView>

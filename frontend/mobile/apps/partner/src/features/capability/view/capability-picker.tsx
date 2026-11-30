@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/capability/view/capability-picker.tsx
-import { Badge, Button, Card, cn, EmptyState, Field, Input, Select, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, Card, cn, EmptyState, Field, Input, Select, Text, useT } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -29,16 +29,17 @@ export function CapabilityPicker({
   onRetry,
   className,
 }: CapabilityPickerProps) {
+  const t = useT();
   return (
     <AsyncSection
       state={state}
-      label="Loading the work you can apply for"
+      label={t("me.capability.picker.loading")}
       onRetry={onRetry}
       isEmpty={(view) => view.isEmpty}
       empty={
         <EmptyState
-          title="Nothing to apply for yet"
-          description="The services you have chosen are not open to workforce or project vendors. Adding another service on “Your work” may open one."
+          title={t("me.capability.picker.emptyTitle")}
+          description={t("me.capability.picker.emptyDescription")}
         />
       }
     >
@@ -77,6 +78,7 @@ function CapabilityCard({
   error: string | null;
   onRequest: (asks: Record<string, number>, answers: Record<string, string>) => void;
 }) {
+  const t = useT();
   const [values, setValues] = useState<Record<string, string>>({});
   const [answers, setAnswers] = useState<Record<string, string>>({});
 
@@ -93,7 +95,7 @@ function CapabilityCard({
     <Card className="p-4">
       <View className="flex-row flex-wrap items-start justify-between gap-2">
         <Text className="flex-1 text-sm font-semibold text-text">{choice.variantName}</Text>
-        {choice.alreadyRequested ? <Badge tone="info">Already asked</Badge> : null}
+        {choice.alreadyRequested ? <Badge tone="info">{t("me.capability.picker.alreadyAsked")}</Badge> : null}
       </View>
       <Text className="mt-1 text-sm leading-6 text-text-secondary">{choice.lifecycleExplanation}</Text>
       <Text className="mt-2 text-sm text-text-secondary">
@@ -103,13 +105,13 @@ function CapabilityCard({
       </Text>
       {choice.requiresInsurance ? (
         <Text className="mt-2 text-sm text-text-secondary">
-          You will be asked for worker insurance before this is approved.
+          {t("me.capability.picker.insuranceNote")}
         </Text>
       ) : null}
 
       {choice.alreadyRequested ? (
         <Text className="mt-3 text-sm text-text-muted">
-          You have a live request for this. Its progress is on your capabilities list.
+          {t("me.capability.picker.alreadyRequestedNote")}
         </Text>
       ) : (
         <View>
@@ -147,9 +149,8 @@ function CapabilityCard({
 
           {choice.registrationQuestions.unsupported.length > 0 ? (
             <Text className="mt-3 rounded-control bg-surface-sunken px-3 py-2 text-sm leading-6 text-text-secondary">
-              This service asks something your app cannot show yet
-              {` (${choice.registrationQuestions.unsupported.join(", ")})`}. Update the app, or ask support to
-              record the answer for you.
+              {t("me.capability.picker.unsupportedPrefix")}
+              {` (${choice.registrationQuestions.unsupported.join(", ")})`}{t("screens.updateTheAppOrAskSupport")}
             </Text>
           ) : null}
 
@@ -163,13 +164,13 @@ function CapabilityCard({
             className="mt-4"
             disabled={!isComplete}
             loading={pending}
-            loadingLabel="Sending your request"
+            loadingLabel={t("me.capability.picker.sendingRequest")}
             onPress={() => onRequest(asks, answers)}
           >
-            Ask to be approved
+            {t("me.capability.screen.askToBeApproved")}
           </Button>
           <Text className="mt-2 text-xs leading-5 text-text-muted">
-            We review this before it switches on. Choosing a skill on its own does not open this work.
+            {t("me.capability.picker.reviewNote")}
           </Text>
         </View>
       )}
@@ -186,12 +187,13 @@ function RegistrationAnswerField({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const t = useT();
   if (question.kind === "BOOLEAN") {
     return (
       <Field label={question.label} required={question.isRequired} showOptional={!question.isRequired}>
         <Select
           value={value}
-          placeholder="Choose one"
+          placeholder={t("me.capability.picker.chooseOne")}
           options={[
             { value: "true", label: "Yes" },
             { value: "false", label: "No" },

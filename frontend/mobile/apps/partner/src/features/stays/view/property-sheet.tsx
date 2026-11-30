@@ -1,4 +1,4 @@
-import { Button, Dialog, Input, Text } from "@vsolve/mobile-ui";
+import { Button, Dialog, Input, Text, useT } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Image, Pressable, ScrollView, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,12 +39,13 @@ export function PropertySheet({
   onOpenChange: (open: boolean) => void;
   editingProperty?: StayProperty | null;
 }) {
+  const t = useT();
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title={editingProperty ? "Edit Stay Details" : "Add a Property"}
-      description="List your hostel, co-living space, PG, or serviced apartment."
+      description={t("screens.listYourHostelCoLivingSpace")}
     >
       {open ? (
         <PropertySheetContent
@@ -64,6 +65,7 @@ function PropertySheetContent({
   editingProperty?: StayProperty | null;
   onOpenChange: (open: boolean) => void;
 }) {
+  const tr = useT();
   const qc = useQueryClient();
 
   // Queries
@@ -271,7 +273,7 @@ function PropertySheetContent({
         {/* Property Type / Variant */}
         {!isEditing && propertyTypes.length > 0 ? (
           <View>
-            <Text className="text-xs font-semibold text-text">Type of property *</Text>
+            <Text className="text-xs font-semibold text-text">{tr("screens.typeOfProperty")}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-2">
               <View className="flex-row gap-2">
                 {propertyTypes.map((t) => {
@@ -307,31 +309,31 @@ function PropertySheetContent({
 
         {/* Title */}
         <View>
-          <Text className="text-xs font-semibold text-text">Property name *</Text>
+          <Text className="text-xs font-semibold text-text">{tr("screens.propertyName")}</Text>
           <Input
             value={title}
             onChangeText={setTitle}
-            placeholder="e.g. Lakeview PG for working women"
+            placeholder={tr("stays.property.namePlaceholder")}
             className="mt-1.5"
           />
         </View>
 
         {/* Location */}
         <View>
-          <Text className="text-xs font-semibold text-text">Location *</Text>
-          <Text className="text-[11px] text-text-muted">Area and city guests search by.</Text>
+          <Text className="text-xs font-semibold text-text">{tr("screens.location2")}</Text>
+          <Text className="text-xs text-text-muted">{tr("stays.property.locationDescription")}</Text>
           <Input
             value={locationText}
             onChangeText={setUserLocationText}
-            placeholder="e.g. Madhapur, Hyderabad"
+            placeholder={tr("stays.property.locationPlaceholder")}
             className="mt-1.5"
           />
         </View>
 
         {/* Tenant Preference */}
         <View>
-          <Text className="text-xs font-semibold text-text">Who can stay here?</Text>
-          <Text className="text-[11px] text-text-muted">Helps guests self-filter before enquiring.</Text>
+          <Text className="text-xs font-semibold text-text">{tr("stays.property.tenantLabel")}</Text>
+          <Text className="text-xs text-text-muted">{tr("screens.helpsGuestsSelfFilterBeforeEnquiring")}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-2">
             <View className="flex-row gap-1.5">
               {TENANT_PREFERENCES.map((pref) => {
@@ -357,7 +359,7 @@ function PropertySheetContent({
         {/* Dynamic Schema Questions */}
         {Object.keys(schemaProps).length > 0 ? (
           <View className="flex-col gap-2 rounded-xl border border-line bg-surface-muted p-3">
-            <Text className="text-xs font-bold text-text">Property Details</Text>
+            <Text className="text-xs font-bold text-text">{tr("screens.propertyDetails")}</Text>
             {Object.entries(schemaProps).map(([key, prop]: [string, any]) => {
               const label = key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
               const val = schemaAnswers[key] || "";
@@ -365,7 +367,7 @@ function PropertySheetContent({
               if (prop?.enum && Array.isArray(prop.enum)) {
                 return (
                   <View key={key} className="mt-1">
-                    <Text className="text-[11px] font-semibold text-text">{label}</Text>
+                    <Text className="text-xs font-semibold text-text">{label}</Text>
                     <View className="flex-row flex-wrap gap-1.5 mt-1">
                       {prop.enum.map((opt: string) => {
                         const on = val === opt;
@@ -379,7 +381,7 @@ function PropertySheetContent({
                               on ? "border-navy-900 bg-navy-900" : "border-line bg-surface"
                             }`}
                           >
-                            <Text className={`text-[11px] ${on ? "text-white font-bold" : "text-text"}`}>
+                            <Text className={`text-xs ${on ? "text-white font-bold" : "text-text"}`}>
                               {opt}
                             </Text>
                           </Pressable>
@@ -392,7 +394,7 @@ function PropertySheetContent({
 
               return (
                 <View key={key} className="mt-1">
-                  <Text className="text-[11px] font-semibold text-text">{label}</Text>
+                  <Text className="text-xs font-semibold text-text">{label}</Text>
                   <Input
                     value={val}
                     onChangeText={(t) => setSchemaAnswers((prev) => ({ ...prev, [key]: t }))}
@@ -408,7 +410,7 @@ function PropertySheetContent({
         {/* Amenities Checklist */}
         {amenityOptions.length > 0 ? (
           <View className="flex-col gap-2">
-            <Text className="text-xs font-semibold text-text">Amenities & Inclusions</Text>
+            <Text className="text-xs font-semibold text-text">{tr("screens.amenitiesInclusions")}</Text>
             <View className="flex-row flex-wrap gap-1.5">
               {amenityOptions.map((opt: { key: string; label: string }) => {
                 const checked = Boolean(amenities[opt.key]);
@@ -435,10 +437,9 @@ function PropertySheetContent({
 
         {/* Photos */}
         <View className="flex-col gap-2">
-          <Text className="text-xs font-semibold text-text">Building & common area photos</Text>
-          <Text className="text-[11px] text-text-muted">
-            Entrance, kitchen, street. Up to {MAX_PHOTOS} photos, 10 MB each.
-          </Text>
+          <Text className="text-xs font-semibold text-text">{tr("stays.property.photosLabel")}</Text>
+          <Text className="text-xs text-text-muted">
+            {tr("screens.entranceKitchenStreetUpToPhotos", { MAXPHOTOS: MAX_PHOTOS })}</Text>
 
           <View className="flex-row flex-wrap gap-2">
             {photos.map((p, index) => (
@@ -449,12 +450,12 @@ function PropertySheetContent({
                 <Image source={{ uri: p.uri }} className="h-full w-full" resizeMode="cover" />
                 {index === 0 ? (
                   <View className="absolute left-1 top-1 rounded bg-navy-900 px-1 py-0.5">
-                    <Text className="text-[9px] font-bold text-white uppercase">Cover</Text>
+                    <Text className="text-xs font-bold text-white uppercase">{tr("me.capability.insuranceForm.coverLabel")}</Text>
                   </View>
                 ) : null}
                 {p.uploading ? (
                   <View className="absolute inset-x-0 bottom-0 bg-navy-900/80 py-0.5 items-center">
-                    <Text className="text-[9px] text-white">Uploading…</Text>
+                    <Text className="text-xs text-white">{tr("apply.upload.phase.uploading")}</Text>
                   </View>
                 ) : null}
                 <Pressable
@@ -472,7 +473,7 @@ function PropertySheetContent({
                 className="h-20 w-20 items-center justify-center rounded-lg border-2 border-dashed border-line bg-surface-muted"
               >
                 <Camera size={20} color={THEME_COLORS.zinc500} />
-                <Text className="mt-1 text-[10px] font-semibold text-text-muted">Add photo</Text>
+                <Text className="mt-1 text-xs font-semibold text-text-muted">{tr("rentals.ads.addPhoto")}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -480,11 +481,11 @@ function PropertySheetContent({
 
         {/* Description */}
         <View>
-          <Text className="text-xs font-semibold text-text">Description</Text>
+          <Text className="text-xs font-semibold text-text">{tr("rentals.ads.description")}</Text>
           <Input
             value={description}
             onChangeText={setDescription}
-            placeholder="What makes it a good place to stay — meals, Wi-Fi, what's nearby."
+            placeholder={tr("stays.property.descriptionPlaceholder")}
             multiline
             numberOfLines={3}
             className="mt-1.5 min-h-[4.5rem] py-2"
@@ -493,11 +494,11 @@ function PropertySheetContent({
 
         {/* House Rules */}
         <View>
-          <Text className="text-xs font-semibold text-text">House rules</Text>
+          <Text className="text-xs font-semibold text-text">{tr("stays.card.houseRules")}</Text>
           <Input
             value={houseRules}
             onChangeText={setHouseRules}
-            placeholder="Gate time, visitors, smoking, quiet hours."
+            placeholder={tr("stays.card.houseRulesPlaceholder")}
             multiline
             numberOfLines={2}
             className="mt-1.5 min-h-[3.5rem] py-2"
@@ -506,7 +507,7 @@ function PropertySheetContent({
 
         {/* Minimum stay */}
         <View>
-          <Text className="text-xs font-semibold text-text">Minimum stay (nights/months)</Text>
+          <Text className="text-xs font-semibold text-text">{tr("screens.minimumStayNightsMonths")}</Text>
           <Input
             value={minStay}
             onChangeText={setMinStay}

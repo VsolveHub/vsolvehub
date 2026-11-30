@@ -3,7 +3,7 @@
 
 import type { Schemas } from "@vsolve/api-client";
 import { useMobileLogout } from "@vsolve/mobile-core";
-import { Logo, Text } from "@vsolve/mobile-ui";
+import { Logo, Text, useT } from "@vsolve/mobile-ui";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import {
@@ -31,6 +31,7 @@ export function DesktopMobileHandoff({
   phone,
   name,
 }: DesktopMobileHandoffProps) {
+  const t = useT();
   const router = useRouter();
   const signOut = useMobileLogout();
   const partnerName = name || application?.display_name || "Partner";
@@ -139,7 +140,7 @@ export function DesktopMobileHandoff({
                   color: "#34d399",
                 }}
               >
-                Registration Approved • Mobile Portal Active
+                {t("screens.registrationApprovedMobilePortalActive")}
               </Text>
             </View>
           </View>
@@ -148,7 +149,7 @@ export function DesktopMobileHandoff({
           <View style={{ flexDirection: "row", alignItems: "center", columnGap: 12 }}>
             <Pressable cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Application & Documents"
+              accessibilityLabel={t("screens.applicationDocuments")}
               onPress={() => router.push("/apply/documents")}
               style={({ pressed }) => ({
                 height: 36,
@@ -170,13 +171,13 @@ export function DesktopMobileHandoff({
                   color: "#ffffff",
                 }}
               >
-                Application & Documents
+                {t("screens.applicationDocuments")}
               </Text>
             </Pressable>
 
             <Pressable cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Sign Out"
+              accessibilityLabel={t("common.signOut")}
               onPress={() => void signOut()}
               style={({ pressed }) => ({
                 height: 36,
@@ -198,7 +199,7 @@ export function DesktopMobileHandoff({
                   color: "#cbd5e1",
                 }}
               >
-                Sign Out
+                {t("common.signOut")}
               </Text>
             </Pressable>
           </View>
@@ -247,14 +248,14 @@ export function DesktopMobileHandoff({
                 <Smartphone size={13} color="#fcd34d" />
                 <Text
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: "900",
                     letterSpacing: 0.6,
                     textTransform: "uppercase",
                     color: "#fcd34d",
                   }}
                 >
-                  Mobile-Only Partner App
+                  {t("screens.mobileOnlyPartnerApp")}
                 </Text>
               </View>
 
@@ -274,12 +275,12 @@ export function DesktopMobileHandoff({
                 <CheckCircle2 size={13} color="#6ee7b7" />
                 <Text
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: "700",
                     color: "#6ee7b7",
                   }}
                 >
-                  Desktop Registration Complete
+                  {t("screens.desktopRegistrationComplete")}
                 </Text>
               </View>
             </View>
@@ -295,7 +296,7 @@ export function DesktopMobileHandoff({
                   color: "#ffffff",
                 }}
               >
-                Partner Work & Dispatches are{"\n"}
+                {t("screens.partnerWorkDispatchesAre")}{"\n"}
                 <Text
                   style={{
                     color: "#fcd34d",
@@ -309,7 +310,7 @@ export function DesktopMobileHandoff({
                       : {}),
                   }}
                 >
-                  Mobile-Only
+                  {t("screens.mobileOnly")}
                 </Text>
               </Text>
 
@@ -320,7 +321,7 @@ export function DesktopMobileHandoff({
                   color: "#cbd5e1",
                 }}
               >
-                Your registration and KYC verification are completed. Daily operations—including live dispatches, real-time navigation, job acceptance, customer calls, and instant payouts—operate exclusively through the VSOLVE Partner Mobile App.
+                {t("screens.yourRegistrationAndKycVerificationAre")}
               </Text>
             </View>
 
@@ -395,8 +396,8 @@ export function DesktopMobileHandoff({
                         }}
                       >
                         <ShieldCheck size={11} color="#6ee7b7" />
-                        <Text style={{ fontSize: 10, fontWeight: "800", color: "#6ee7b7" }}>
-                          Verified
+                        <Text style={{ fontSize: 12, fontWeight: "800", color: "#6ee7b7" }}>
+                          {t("me.home.verified")}
                         </Text>
                       </View>
                     </View>
@@ -405,8 +406,8 @@ export function DesktopMobileHandoff({
                 </View>
 
                 <View style={{ alignItems: "flex-end", rowGap: 2 }}>
-                  <Text style={{ fontSize: 11, fontWeight: "500", color: "#94a3b8" }}>
-                    Trade Category
+                  <Text style={{ fontSize: 12, fontWeight: "500", color: "#94a3b8" }}>
+                    {t("screens.tradeCategory")}
                   </Text>
                   <Text style={{ fontSize: 12, fontWeight: "700", color: "#fcd34d" }}>
                     {trackLabel}
@@ -428,11 +429,11 @@ export function DesktopMobileHandoff({
                     rowGap: 4,
                   }}
                 >
-                  <Text style={{ fontSize: 10, fontWeight: "700", textTransform: "uppercase", color: "#94a3b8" }}>
-                    Onboarding
+                  <Text style={{ fontSize: 12, fontWeight: "700", textTransform: "uppercase", color: "#94a3b8" }}>
+                    {t("screens.onboarding")}
                   </Text>
                   <Text style={{ fontSize: 12, fontWeight: "900", color: "#34d399" }}>
-                    Approved
+                    {t("apply.documents.status.approved")}
                   </Text>
                 </View>
 
@@ -448,11 +449,11 @@ export function DesktopMobileHandoff({
                     rowGap: 4,
                   }}
                 >
-                  <Text style={{ fontSize: 10, fontWeight: "700", textTransform: "uppercase", color: "#94a3b8" }}>
-                    Documents
+                  <Text style={{ fontSize: 12, fontWeight: "700", textTransform: "uppercase", color: "#94a3b8" }}>
+                    {t("apply.steps.documents")}
                   </Text>
                   <Text style={{ fontSize: 12, fontWeight: "900", color: "#ffffff" }}>
-                    KYC Verified
+                    {t("screens.kycVerified")}
                   </Text>
                 </View>
 
@@ -468,11 +469,11 @@ export function DesktopMobileHandoff({
                     rowGap: 4,
                   }}
                 >
-                  <Text style={{ fontSize: 10, fontWeight: "700", textTransform: "uppercase", color: "#94a3b8" }}>
-                    Dispatch Radar
+                  <Text style={{ fontSize: 12, fontWeight: "700", textTransform: "uppercase", color: "#94a3b8" }}>
+                    {t("screens.dispatchRadar")}
                   </Text>
                   <Text style={{ fontSize: 12, fontWeight: "900", color: "#22d3ee" }}>
-                    Mobile App Ready
+                    {t("screens.mobileAppReady")}
                   </Text>
                 </View>
               </View>
@@ -495,7 +496,7 @@ export function DesktopMobileHandoff({
                   >
                     <User size={14} color="#6ee7b7" />
                     <Text style={{ fontSize: 12, fontWeight: "700", color: "#6ee7b7" }}>
-                      View Partner Profile →
+                      {t("screens.viewPartnerProfile")}
                     </Text>
                   </Pressable>
 
@@ -505,13 +506,13 @@ export function DesktopMobileHandoff({
                   >
                     <FileText size={14} color="#fcd34d" />
                     <Text style={{ fontSize: 12, fontWeight: "700", color: "#fcd34d" }}>
-                      Review Registered Documents & Agreements →
+                      {t("screens.reviewRegisteredDocumentsAgreements")}
                     </Text>
                   </Pressable>
                 </View>
 
-                <Text style={{ fontSize: 11, color: "#94a3b8" }}>
-                  Desktop view is restricted to registration, profile & documents.
+                <Text style={{ fontSize: 12, color: "#94a3b8" }}>
+                  {t("screens.desktopViewIsRestrictedToRegistration")}
                 </Text>
               </View>
             </View>
@@ -592,7 +593,7 @@ export function DesktopMobileHandoff({
                   zIndex: 2,
                 }}
               >
-                Scan to Open on Mobile
+                {t("screens.scanToOpenOnMobile")}
               </Text>
 
               <Text
@@ -606,7 +607,7 @@ export function DesktopMobileHandoff({
                   zIndex: 2,
                 }}
               >
-                Scan this QR code with your phone camera to download the VSOLVE Partner App or open directly on your mobile browser.
+                {t("screens.scanThisQrCodeWithYour")}
               </Text>
 
               {/* Styled SVG QR Code */}
@@ -710,7 +711,7 @@ export function DesktopMobileHandoff({
                 >
                   <Download size={15} color="#34d399" />
                   <Text style={{ fontSize: 12, fontWeight: "700", color: "#ffffff" }}>
-                    Android APK / Google Play
+                    {t("screens.androidApkGooglePlay")}
                   </Text>
                 </View>
 
@@ -730,15 +731,15 @@ export function DesktopMobileHandoff({
                 >
                   <Download size={15} color="#38bdf8" />
                   <Text style={{ fontSize: 12, fontWeight: "700", color: "#ffffff" }}>
-                    iOS App Store (TestFlight)
+                    {t("screens.iosAppStoreTestflight")}
                   </Text>
                 </View>
               </View>
 
               <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6, marginTop: 20, zIndex: 2 }}>
                 <View style={{ width: 6, height: 6, borderRadius: 9999, backgroundColor: "#34d399" }} />
-                <Text style={{ fontSize: 11, fontWeight: "500", color: "#94a3b8" }}>
-                  Compatible with Android 10+ and iOS 15+
+                <Text style={{ fontSize: 12, fontWeight: "500", color: "#94a3b8" }}>
+                  {t("screens.compatibleWithAndroid10AndIos")}
                 </Text>
               </View>
             </View>

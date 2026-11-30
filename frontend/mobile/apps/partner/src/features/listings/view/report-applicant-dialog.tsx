@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Button, ChoiceChips, Text } from "@vsolve/mobile-ui";
+import { Button, ChoiceChips, Text, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
 import { Flag, X } from "lucide-react-native";
 import type { PartnerApplication } from "../model";
 
@@ -41,6 +41,7 @@ export function ReportApplicantDialog({
   isPending,
   error,
 }: ReportApplicantDialogProps) {
+  const t = useT();
   if (!app) return null;
 
   const candidateName =
@@ -58,24 +59,23 @@ export function ReportApplicantDialog({
           <View className="flex-row items-center justify-between border-b border-line pb-3">
             <View className="flex-row items-center gap-2">
               <Flag size={18} color="#f87000" />
-              <Text className="text-base font-bold text-text">Report Candidate</Text>
+              <Text className="text-base font-bold text-text">{t("listings.report.title")}</Text>
             </View>
-            <Pressable hitSlop={12} accessibilityRole="button" accessibilityLabel="Close report dialog" onPress={onClose} className="p-1">
+            <Pressable hitSlop={12} accessibilityRole="button" accessibilityLabel={t("screens.closeReportDialog")} onPress={onClose} className="p-1">
               <X size={18} color="#756c5e" />
             </Pressable>
           </View>
 
           <ScrollView className="my-3" showsVerticalScrollIndicator={false}>
             <Text className="text-xs text-text-muted">
-              Reporting candidate <Text className="font-bold text-text">{candidateName}</Text>. This
-              logs an abuse case for the trust & safety team to review.
+              {t("listings.report.descriptionPrefix")}{" "}<Text className="font-bold text-text">{candidateName}</Text>{t("listings.report.descriptionSuffix")}
             </Text>
 
             <View className="mt-4 gap-3">
               <View>
-                <Text className="mb-2 text-xs font-semibold text-text">Select Reason</Text>
+                <Text className="mb-2 text-xs font-semibold text-text">{t("screens.selectReason")}</Text>
                 <ChoiceChips
-                  label="Report Reason"
+                  label={t("screens.reportReason")}
                   name="applicant-report-reason"
                   options={REPORT_REASONS}
                   value={reason}
@@ -85,13 +85,14 @@ export function ReportApplicantDialog({
               </View>
 
               <View>
-                <Text className="mb-1 text-xs font-semibold text-text">Additional Details</Text>
+                <Text className="mb-1 text-xs font-semibold text-text">{t("listings.report.detailsLabel")}</Text>
                 <TextInput
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
                   value={detail}
                   onChangeText={onDetailChange}
                   multiline
                   numberOfLines={3}
-                  placeholder="Explain why this candidate submission violates policy..."
+                  placeholder={t("listings.report.detailsPlaceholder")}
                   placeholderTextColor="rgba(107,101,96,0.6)"
                   className="min-h-20 rounded-xl border border-line bg-canvas p-3 text-xs text-text"
                 />
@@ -111,7 +112,7 @@ export function ReportApplicantDialog({
               className="flex-1"
               disabled={isPending}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant="primary"

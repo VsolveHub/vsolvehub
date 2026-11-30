@@ -1,5 +1,5 @@
 import type { MobileOtpFlow } from "@vsolve/mobile-core";
-import { OtpForm, Text } from "@vsolve/mobile-ui";
+import { OtpForm, Text, useT } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { HelpCircle } from "lucide-react-native";
 import { useCallback, useEffect, useRef, type ComponentRef } from "react";
@@ -37,6 +37,7 @@ export function MobileLogin({
   flow: MobileOtpFlow;
   onHelp: () => void;
 }) {
+  const t = useT();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const layout = loginLayout(width, height);
@@ -114,7 +115,7 @@ export function MobileLogin({
               <Pressable
                 cssInterop={false}
                 accessibilityRole="link"
-                accessibilityLabel="Partner Helpdesk Contact"
+                accessibilityLabel={t("screens.partnerHelpdeskContact")}
                 onPress={onHelp}
                 style={({ pressed }) => ({
                   minHeight: 44,
@@ -141,8 +142,8 @@ export function MobileLogin({
         style={{ position: "absolute", top: insets.top + LOGO_TOP_GAP, left: 16, height: LOGO_PILL_HEIGHT }}
       >
         <Image source={LOGO_MARK} style={{ width: 22, height: 22 }} contentFit="contain" accessible={false} />
-        <Text className="text-[15px] font-extrabold tracking-tight text-navy-900" accessibilityLabel="V Solve Hub">
-          V Solve <Text className="text-[#EA580C]">Hub</Text>
+        <Text className="text-[15px] font-extrabold tracking-tight text-navy-900" accessibilityLabel={t("screens.vSolveHub")}>
+          {t("screens.vSolve")}{" "}<Text className="text-[#EA580C]">{t("screens.hub")}</Text>
         </Text>
       </View>
     </View>

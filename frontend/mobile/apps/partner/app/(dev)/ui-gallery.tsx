@@ -9,7 +9,7 @@ import {
   EmptyState,
   ErrorState,
   Field,
-  Header,
+  AppHeader,
   Input,
   Screen,
   Text,
@@ -20,7 +20,7 @@ export default function UiGallery() {
   if (!__DEV__) return <Redirect href="/" />;
   return (
     <Screen scroll>
-      <Header title="UI gallery" />
+      <AppHeader title="UI gallery" />
       <View className="gap-4 p-4">
         <Text className="text-base font-semibold text-text">Buttons</Text>
         <Button>Continue</Button>

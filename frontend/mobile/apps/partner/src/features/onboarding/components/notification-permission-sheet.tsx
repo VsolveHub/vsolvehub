@@ -1,4 +1,4 @@
-import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 import { enablePush } from "@vsolve/mobile-core";
 import Svg, { G, Path } from "react-native-svg";
 import { useState } from "react";
@@ -23,6 +23,7 @@ export function NotificationPermissionSheet({
   onClose,
   onGranted,
 }: NotificationPermissionSheetProps) {
+  const t = useT();
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, Platform.OS === "ios" ? 34 : 16);
   const [requesting, setRequesting] = useState(false);
@@ -51,7 +52,7 @@ export function NotificationPermissionSheet({
       <View style={styles.overlay}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Dismiss sheet"
+          accessibilityLabel={t("screens.dismissSheet")}
           onPress={onClose}
           style={StyleSheet.absoluteFill}
         />
@@ -107,16 +108,16 @@ export function NotificationPermissionSheet({
           </View>
 
           {/* Title and Subtitle */}
-          <Text style={styles.title}>Turn on notifications?</Text>
+          <Text style={styles.title}>{t("screens.turnOnNotifications")}</Text>
           <Text style={styles.body}>
-            Know the moment your application{"\n"}is approved.
+            {t("screens.knowTheMomentYourApplication")}{"\n"}{t("screens.isApproved")}
           </Text>
 
           {/* Action Buttons */}
           <View style={styles.actions}>
             <Pressable cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Allow notifications"
+              accessibilityLabel={t("screens.allowNotifications")}
               disabled={requesting}
               onPress={handleAllow}
               style={({ pressed }) => [
@@ -127,17 +128,17 @@ export function NotificationPermissionSheet({
               {requesting ? (
                 <ActivityIndicator color="#ffffff" size="small" />
               ) : (
-                <Text style={styles.allowButtonText}>Allow notifications</Text>
+                <Text style={styles.allowButtonText}>{t("screens.allowNotifications")}</Text>
               )}
             </Pressable>
 
             <Pressable cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Not now"
+              accessibilityLabel={t("work.jobAlerts.notNow")}
               onPress={onClose}
               style={({ pressed }) => [styles.notNowButton, pressed ? { opacity: 0.6 } : null]}
             >
-              <Text style={styles.notNowText}>Not now</Text>
+              <Text style={styles.notNowText}>{t("work.jobAlerts.notNow")}</Text>
             </Pressable>
           </View>
         </View>

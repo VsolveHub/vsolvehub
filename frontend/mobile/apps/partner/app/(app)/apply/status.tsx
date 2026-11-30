@@ -1,5 +1,5 @@
 import { ApiRequestError } from "@vsolve/api-client";
-import { ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
+import { ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
 import { Redirect } from "expo-router";
 import { View } from "react-native";
 
@@ -18,6 +18,7 @@ const NEEDS_STATUS_SCREEN = new Set(["DECLINED", "REJECTED"]);
  * no dates, and an in-review partner never reached the overview.
  */
 export default function StatusRoute() {
+  const t = useT();
   const application = usePartnerApplication();
   const missing = application.error instanceof ApiRequestError && application.error.status === 404;
 
@@ -25,7 +26,7 @@ export default function StatusRoute() {
     return (
       <View className="items-center justify-center gap-3 py-16">
         <Spinner size="sm" />
-        <Text className="text-sm text-text-secondary">Loading your application…</Text>
+        <Text className="text-sm text-text-secondary">{t("screens.loadingYourApplication")}</Text>
       </View>
     );
   }
@@ -33,9 +34,9 @@ export default function StatusRoute() {
   if (application.isError && !missing) {
     return (
       <ErrorState
-        title="We could not load your application"
-        message="Nothing you have saved is lost. Check your connection and try again."
-        actionLabel="Try again"
+        title={t("apply.editor.loadError.title")}
+        message={t("apply.editor.loadError.message")}
+        actionLabel={t("common.tryAgain")}
         onAction={() => void application.refetch()}
       />
     );

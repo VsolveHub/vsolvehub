@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/notifications/view/notification-panel.tsx
-import { Button, EmptyState, Sheet, Text, cn } from "@vsolve/mobile-ui";
+import { Button, EmptyState, Sheet, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
@@ -54,6 +54,7 @@ function NotificationPanelBody({
   workspaceKeys: readonly string[];
   unreadCount: number | null;
 }) {
+  const t = useT();
   const feed = useNotificationFeed(open);
   const markRead = useMarkNotificationRead();
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
@@ -70,9 +71,9 @@ function NotificationPanelBody({
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Notifications"
+      title={t("notifications.bell.ariaLabel.unknown")}
       backdrop={false}
-      description="Updates about your bookings, jobs and activity"
+      description={t("screens.updatesAboutYourBookingsJobsAnd")}
       footer={
         <View className="flex-row items-center justify-between w-full">
           {hasUnread ? (
@@ -80,13 +81,13 @@ function NotificationPanelBody({
               variant="ghost"
               size="sm"
               loading={markRead.isPending}
-              loadingLabel="Marking read..."
+              loadingLabel={t("screens.markingRead")}
               onPress={() => {
                 setDismissedAll(true);
                 markRead.mutate({ all: true });
               }}
             >
-              Mark all read
+              {t("notifications.panel.markAllRead")}
             </Button>
           ) : (
             <View />
@@ -97,18 +98,18 @@ function NotificationPanelBody({
             onPress={() => onOpenChange(false)}
             className="px-4"
           >
-            Close
+            {t("common.close")}
           </Button>
         </View>
       }
     >
       <View>
         {markRead.isError ? (
-          <Text className="mb-2 text-sm text-danger-text">We could not mark that as read. It is still unread.</Text>
+          <Text className="mb-2 text-sm text-danger-text">{t("screens.weCouldNotMarkThatAs")}</Text>
         ) : null}
         <AsyncSection
           state={state}
-          label="Loading your notifications"
+          label={t("notifications.panel.loading")}
           isEmpty={(page) =>
             dismissedAll || page.results.filter((item) => !dismissedIds.has(item.id)).length === 0
           }
@@ -120,8 +121,8 @@ function NotificationPanelBody({
           empty={
             <EmptyState
               compact
-              title="Nothing to read yet"
-              description="Vsolve tells you here when a job is confirmed, when a customer answers, and when money moves. There is nothing you need to do."
+              title={t("notifications.panel.empty.title")}
+              description={t("notifications.panel.empty.description")}
             />
           }
         >
@@ -149,7 +150,7 @@ function NotificationPanelBody({
                 ))}
                 {page.next === null ? null : (
                   <Text className="text-sm leading-6 text-text-secondary mt-1">
-                    Only your most recent notices are shown here. Older ones stay on the job they belong to.
+                    {t("notifications.panel.truncated")}
                   </Text>
                 )}
               </ScrollView>
@@ -172,6 +173,7 @@ function NotificationRow({
   onOpened: () => void;
   onMarkRead: () => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const href = targetHref(notification.target, workspaceKeys);
   const unread = isUnread(notification);
@@ -185,7 +187,7 @@ function NotificationRow({
       )}
     >
       <View className="flex-row items-center justify-between">
-        <Text className={cn("text-sm flex-1", unread ? "font-bold text-navy-950" : "font-semibold text-text")}>
+        <Text className={cn("text-sm flex-1", unread ? "font-bold text-navy-900" : "font-semibold text-text")}>
           {notification.title}
         </Text>
         {unread ? (
@@ -205,7 +207,7 @@ function NotificationRow({
               router.push(href as never);
             }}
           >
-            <Text className="text-xs font-bold text-brand">Open</Text>
+            <Text className="text-xs font-bold text-brand">{t("notifications.row.open")}</Text>
           </Pressable>
         ) : null}
         {unread ? (
@@ -215,7 +217,7 @@ function NotificationRow({
             className="py-1"
             onPress={onMarkRead}
           >
-            <Text className="text-xs font-semibold text-text-secondary">Mark read</Text>
+            <Text className="text-xs font-semibold text-text-secondary">{t("notifications.row.markRead")}</Text>
           </Pressable>
         ) : null}
       </View>

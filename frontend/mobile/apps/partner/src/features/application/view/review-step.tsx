@@ -225,7 +225,7 @@ export function ReviewStep() {
     return (
       <View style={styles.loadingContainer}>
         <Spinner size="sm" />
-        <Text style={styles.loadingText}>Loading your application summary…</Text>
+        <Text style={styles.loadingText}>{t("apply.review.loading")}</Text>
       </View>
     );
   }
@@ -233,9 +233,9 @@ export function ReviewStep() {
   if (query.isError && !isMissing) {
     return (
       <ErrorState
-        title="We could not load your application"
-        message="Nothing you have saved is lost. Check your connection and try again."
-        actionLabel="Try again"
+        title={t("apply.editor.loadError.title")}
+        message={t("apply.editor.loadError.message")}
+        actionLabel={t("common.tryAgain")}
         onAction={() => void query.refetch()}
       />
     );
@@ -243,15 +243,15 @@ export function ReviewStep() {
 
   if (application === null) {
     return (
-      <StepFrame title="Agree & send">
+      <StepFrame title={t("screens.agreeSend")}>
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>You have not started your application yet.</Text>
+          <Text style={styles.emptyText}>{t("apply.review.notStarted.body")}</Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push("/apply/about")}
             style={styles.startButton}
           >
-            <Text style={styles.startButtonText}>Start your application</Text>
+            <Text style={styles.startButtonText}>{t("apply.overview.notStarted.title")}</Text>
           </Pressable>
         </View>
       </StepFrame>
@@ -291,7 +291,7 @@ export function ReviewStep() {
 
       {/* Main Step Frame matching reference images */}
       <StepFrame
-        title="Agree & send"
+        title={t("screens.agreeSend")}
         description={editable ? "Check your details, accept the agreements and send." : undefined}
       >
         {/* Definition List of Application Steps */}
@@ -303,16 +303,16 @@ export function ReviewStep() {
             <>
               <View style={styles.summaryRow}>
                 <View style={styles.summaryLeftCol}>
-                  <Text style={styles.summaryLabel}>About you</Text>
+                  <Text style={styles.summaryLabel}>{t("apply.steps.about")}</Text>
                   <Text style={styles.summaryValue}>{displayName || "Not set"}</Text>
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Edit about you"
+                  accessibilityLabel={t("screens.editAboutYou")}
                   onPress={() => router.push("/apply/about")}
                   hitSlop={8}
                 >
-                  <Text style={styles.editLink}>Edit</Text>
+                  <Text style={styles.editLink}>{t("common.edit")}</Text>
                 </Pressable>
               </View>
 
@@ -325,18 +325,18 @@ export function ReviewStep() {
             <>
               <View style={styles.summaryRow}>
                 <View style={styles.summaryLeftCol}>
-                  <Text style={styles.summaryLabel}>Your work</Text>
+                  <Text style={styles.summaryLabel}>{t("home.workHome.title")}</Text>
                   <Text style={styles.summaryValue}>
                     {`${application.skill_codes.length} trades · ${application.service_variant_ids.length} job types`}
                   </Text>
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Edit your work"
+                  accessibilityLabel={t("screens.editYourWork")}
                   onPress={() => router.push("/apply/work")}
                   hitSlop={8}
                 >
-                  <Text style={styles.editLink}>Edit</Text>
+                  <Text style={styles.editLink}>{t("common.edit")}</Text>
                 </Pressable>
               </View>
 
@@ -344,7 +344,7 @@ export function ReviewStep() {
 
               <View style={styles.summaryRow}>
                 <View style={styles.summaryLeftCol}>
-                  <Text style={styles.summaryLabel}>Where you work</Text>
+                  <Text style={styles.summaryLabel}>{t("apply.steps.areas")}</Text>
                   {areaNames.length > 0 ? (
                     <Text style={styles.summaryValue}>{areaNames.join(", ")}</Text>
                   ) : null}
@@ -360,11 +360,11 @@ export function ReviewStep() {
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Edit where you work"
+                  accessibilityLabel={t("screens.editWhereYouWork")}
                   onPress={() => router.push("/apply/areas" as never)}
                   hitSlop={8}
                 >
-                  <Text style={styles.editLink}>Edit</Text>
+                  <Text style={styles.editLink}>{t("common.edit")}</Text>
                 </Pressable>
               </View>
 
@@ -372,7 +372,7 @@ export function ReviewStep() {
 
               <View style={styles.summaryRow}>
                 <View style={styles.summaryLeftCol}>
-                  <Text style={styles.summaryLabel}>Your hours</Text>
+                  <Text style={styles.summaryLabel}>{t("apply.steps.schedule")}</Text>
                   <Text style={styles.summaryValue}>
                     {application.service_area_ids.length === 0 &&
                     (application.requested_postal_codes?.length ?? 0) > 0
@@ -385,11 +385,11 @@ export function ReviewStep() {
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Edit your hours"
+                  accessibilityLabel={t("screens.editYourHours")}
                   onPress={() => router.push("/apply/schedule")}
                   hitSlop={8}
                 >
-                  <Text style={styles.editLink}>Edit</Text>
+                  <Text style={styles.editLink}>{t("common.edit")}</Text>
                 </Pressable>
               </View>
 
@@ -400,7 +400,7 @@ export function ReviewStep() {
           {/* Row 2: Documents */}
           <View style={styles.summaryRow}>
             <View style={styles.summaryLeftCol}>
-              <Text style={styles.summaryLabel}>Documents</Text>
+              <Text style={styles.summaryLabel}>{t("apply.steps.documents")}</Text>
               <View style={styles.badgeRow}>
                 {requiredDocumentKinds(application).map((kind) => {
                   const doc = currentDocument(application, kind);
@@ -417,11 +417,11 @@ export function ReviewStep() {
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Edit documents"
+              accessibilityLabel={t("screens.editDocuments")}
               onPress={() => router.push("/apply/documents")}
               hitSlop={8}
             >
-              <Text style={styles.editLink}>Edit</Text>
+              <Text style={styles.editLink}>{t("common.edit")}</Text>
             </Pressable>
           </View>
         </View>
@@ -429,7 +429,7 @@ export function ReviewStep() {
         {/* Blocker Card: "Still needed before you can send:" */}
         {editable && outstanding.length > 0 ? (
           <View style={styles.outstandingCard}>
-            <Text style={styles.outstandingTitle}>Still needed before you can send:</Text>
+            <Text style={styles.outstandingTitle}>{t("screens.stillNeededBeforeYouCanSend")}</Text>
             <View style={styles.outstandingList}>
               {outstanding.map((req) => (
                 <Pressable
@@ -449,7 +449,7 @@ export function ReviewStep() {
         {/* Agreements Section */}
         {editable ? (
           <View style={styles.agreementsSection}>
-            <Text style={styles.agreementsHeading}>Agreements</Text>
+            <Text style={styles.agreementsHeading}>{t("apply.steps.consent")}</Text>
 
             {requiredConsents.map((doc) => {
               const key = consentKey(doc.purpose, doc.document_version);
@@ -477,8 +477,7 @@ export function ReviewStep() {
                       onPress={() => toggleConsent(doc.purpose, doc.document_version)}
                     >
                       <Text style={styles.agreementText}>
-                        I agree to the {doc.title}
-                      </Text>
+                        {t("apply.consent.iAgreeTo", { title: doc.title })}</Text>
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"
@@ -486,7 +485,7 @@ export function ReviewStep() {
                       onPress={() => setSelectedConsentDoc(doc)}
                       hitSlop={6}
                     >
-                      <Text style={styles.readDocumentLink}>Read document</Text>
+                      <Text style={styles.readDocumentLink}>{t("apply.consent.readDocument")}</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -515,7 +514,7 @@ export function ReviewStep() {
                   onPress={() => setDeclared(!declared)}
                 >
                   <Text style={styles.agreementText}>
-                    The details and documents I&apos;ve given are true.
+                    {t("screens.theDetailsAndDocumentsIVe")}
                   </Text>
                 </Pressable>
               </View>
@@ -530,9 +529,9 @@ export function ReviewStep() {
               <Bell size={20} color="#f87000" strokeWidth={2} />
             </View>
             <View style={styles.notificationTextContainer}>
-              <Text style={styles.notificationTitle}>Get notified about your application</Text>
+              <Text style={styles.notificationTitle}>{t("screens.getNotifiedAboutYourApplication")}</Text>
               <Text style={styles.notificationSubtitle}>
-                We&apos;ll tell you when it&apos;s reviewed, approved or needs a change.
+                {t("screens.weLlTellYouWhenIt")}
               </Text>
             </View>
           </View>
@@ -540,11 +539,11 @@ export function ReviewStep() {
             <Pressable
               cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Notification status On"
+              accessibilityLabel={t("screens.notificationStatusOn")}
               onPress={handleToggleNotifications}
               style={styles.onBadgePill}
             >
-              <Text style={styles.onBadgeText}>On</Text>
+              <Text style={styles.onBadgeText}>{t("screens.on")}</Text>
             </Pressable>
           </View>
         </View>
@@ -562,11 +561,11 @@ export function ReviewStep() {
             <View style={styles.modalHeader}>
               <View style={{ flex: 1, paddingRight: 8 }}>
                 <Text style={styles.modalTitle}>{selectedConsentDoc?.title}</Text>
-                <Text style={styles.modalVersion}>Version {selectedConsentDoc?.document_version}</Text>
+                <Text style={styles.modalVersion}>{t("screens.version", { documentversion: selectedConsentDoc?.document_version ?? "" })}</Text>
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Close document"
+                accessibilityLabel={t("screens.closeDocument")}
                 onPress={() => setSelectedConsentDoc(null)}
                 style={styles.modalCloseButton}
               >
@@ -576,9 +575,9 @@ export function ReviewStep() {
 
             <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={true}>
               <Text style={styles.docBodyText}>
-                By accepting this agreement, you acknowledge that you have read and agreed to comply with VSolve Hub&apos;s partner terms, service quality standards, and platform policies.
+                {t("screens.byAcceptingThisAgreementYouAcknowledge")}
                 {"\n\n"}
-                Document URL: {selectedConsentDoc?.document_url || "https://vsolvehub.com/terms"}
+                {t("screens.documentUrl")}{" "}{selectedConsentDoc?.document_url || "https://vsolvehub.com/terms"}
               </Text>
             </ScrollView>
 
@@ -592,7 +591,7 @@ export function ReviewStep() {
                   }}
                   style={styles.modalAcceptButton}
                 >
-                  <Text style={styles.modalAcceptButtonText}>Accept Agreement</Text>
+                  <Text style={styles.modalAcceptButtonText}>{t("screens.acceptAgreement")}</Text>
                 </Pressable>
               ) : (
                 <Pressable
@@ -600,7 +599,7 @@ export function ReviewStep() {
                   onPress={() => setSelectedConsentDoc(null)}
                   style={styles.modalDismissButton}
                 >
-                  <Text style={styles.modalDismissButtonText}>Close</Text>
+                  <Text style={styles.modalDismissButtonText}>{t("common.close")}</Text>
                 </Pressable>
               )}
             </View>
@@ -658,7 +657,7 @@ function EmployerRows({ application }: { application: Schemas["PartnerApplicatio
           onPress={() => router.push(href as never)}
           hitSlop={8}
         >
-          <Text style={styles.editLink}>Edit</Text>
+          <Text style={styles.editLink}>{t("common.edit")}</Text>
         </Pressable>
       </View>
       <View style={styles.summaryDivider} />

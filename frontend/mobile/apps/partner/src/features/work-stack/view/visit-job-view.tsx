@@ -1,7 +1,7 @@
 // Ported from frontend/apps/partner/features/work-stack/view/visit-job-view.tsx
 import { serverClock } from "@vsolve/api-client";
 import { describeError, useServerCountdown } from "@vsolve/query/native";
-import { ErrorState, Text, cn, formatMoney } from "@vsolve/mobile-ui";
+import { ErrorState, Text, cn, formatMoney, useT } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
@@ -97,6 +97,7 @@ function jobTitleText(visit: PartnerVisit): string {
    --------------------------------------------------------------------------- */
 
 function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; readonly gate: WaitingGate | null; readonly commands: Commands }) {
+  const t = useT();
   const verify = useVerifyStartOtp();
   // The area this screen really has (under the app's own header), measured, not the phone's height.
   const [areaHeight, setAreaHeight] = useState(0);
@@ -125,15 +126,15 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
 
   let footer: React.ReactNode = null;
   if (canGoEnRoute(visit)) {
-    footer = <BigAction tone="secondary" icon="go" label="I am on my way" disabled={commands.busy} onPress={() => commands.enRoute.mutate(versioned)} />;
+    footer = <BigAction tone="secondary" icon="go" label={t("work.visitJob.onMyWay")} disabled={commands.busy} onPress={() => commands.enRoute.mutate(versioned)} />;
   } else if (canArrive(visit)) {
-    footer = <SlideToConfirm label="Slide: I have arrived" disabled={commands.busy} onConfirm={() => commands.arrived.mutate(versioned)} />;
+    footer = <SlideToConfirm label={t("screens.slideIHaveArrived")} disabled={commands.busy} onConfirm={() => commands.arrived.mutate(versioned)} />;
   } else if (canStartWork(visit)) {
     footer = (
       <BigAction
         tone="success"
         icon="power"
-        label="Start work"
+        label={t("work.visitJob.startWork")}
         disabled={code.length < MIN_CODE_DIGITS || verify.isPending}
         onPress={() => verify.mutate({ bookingId: visit.id, expectedVersion: visit.version, code })}
       />
@@ -165,7 +166,7 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
       </View>
 
       {areaHeight > 0 ? (
-        <JobSheet key={visit.status} accessibilityLabel="Job details" containerHeight={areaHeight} initialSnap={startSnap as 0 | 1} footer={footer}>
+        <JobSheet key={visit.status} accessibilityLabel={t("work.engagementDetail.disclosure.jobDetails")} containerHeight={areaHeight} initialSnap={startSnap as 0 | 1} footer={footer}>
         {commands.error ? <CommandFailure error={commands.error} /> : null}
         {verify.error ? <CommandFailure error={verify.error} /> : null}
 
@@ -173,7 +174,7 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
           <View className="gap-4">
             <View>
               <Text className="text-xl font-extrabold text-text">{contact ? `Ask ${contact.firstName} for the start code` : "Ask the customer for the start code"}</Text>
-              <Text className="mt-1 text-sm leading-5 text-text-secondary">Type the digits they read out to begin the work.</Text>
+              <Text className="mt-1 text-sm leading-5 text-text-secondary">{t("screens.typeTheDigitsTheyReadOut")}</Text>
             </View>
             <CodeBoxes value={code} onChange={setCode} error={verify.isError} />
           </View>
@@ -206,7 +207,7 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
               {contact !== null ? <CallButton name={contact.firstName} phone={contact.phone} /> : null}
             </View>
             {visit.customer_unavailable_wait_started_at === null ? (
-              <SecondaryAction icon="later" label="Nobody is here" consequence="Starts a paid wait. You keep the job." disabled={commands.busy} onPress={() => commands.unavailable.mutate(versioned)} />
+              <SecondaryAction icon="later" label={t("work.visitJob.nobodyHere")} consequence={t("work.visitJob.nobodyHereConsequence")} disabled={commands.busy} onPress={() => commands.unavailable.mutate(versioned)} />
             ) : null}
           </View>
         ) : (
@@ -216,7 +217,7 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
         {atDoor ? null : <ServiceDetails visit={visit} />}
 
         <View className="gap-2">
-          <SectionTitle>Need help?</SectionTitle>
+          <SectionTitle>{t("apply.help.title")}</SectionTitle>
           <BookingSupport reference={visit.id}>
             {canAbort(visit) || canRelease(visit) ? <ReleaseAction visit={visit} /> : null}
           </BookingSupport>
@@ -235,11 +236,12 @@ function useStartsIn(start: string): string | null {
 
 /** The small card over the map. Hidden once the start time has passed. */
 function StartsInCard({ start }: { readonly start: string }) {
+  const t = useT();
   const startsIn = useStartsIn(start);
   if (startsIn === null) return null;
   return (
     <View accessibilityLabel={`Starts in ${startsIn}`} className="items-end rounded-2xl bg-surface px-3.5 py-2 shadow-md">
-      <Text className="text-[0.625rem] font-bold uppercase tracking-[0.06em] text-text-muted">Starts in</Text>
+      <Text className="text-xs font-bold uppercase tracking-[0.06em] text-text-muted">{t("screens.startsIn")}</Text>
       <Text className="text-lg font-extrabold text-text">{startsIn}</Text>
     </View>
   );
@@ -250,11 +252,12 @@ function StartsInCard({ start }: { readonly start: string }) {
  * area. The countdown carries it, so the screen is never empty.
  */
 function StartsInHero({ visit, locationOff, onTurnOnLocation }: { readonly visit: PartnerVisit; readonly locationOff: boolean; readonly onTurnOnLocation: () => void }) {
+  const t = useT();
   const startsIn = useStartsIn(visit.scheduled_start);
   const area = visit.approximate_area?.trim() || null;
   return (
     <View className="absolute inset-0 bg-navy-900 px-5 pt-16">
-      <Text className="text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-navy-200">{startsIn === null ? "Start time" : "Starts in"}</Text>
+      <Text className="text-xs font-bold uppercase tracking-[0.08em] text-navy-200">{startsIn === null ? "Start time" : "Starts in"}</Text>
       <Text className="mt-1 text-[2.5rem] font-extrabold leading-tight tracking-[-0.025em] text-surface">
         {startsIn ?? clockTime(visit.scheduled_start) ?? "Time pending"}
       </Text>
@@ -269,7 +272,7 @@ function StartsInHero({ visit, locationOff, onTurnOnLocation }: { readonly visit
           className="mt-4 min-h-11 flex-row items-center gap-2 self-start rounded-full bg-surface px-4 active:opacity-80"
         >
           <Pictogram name="distance" size="sm" className="text-action-secondary" />
-          <Text className="text-sm font-bold text-text">Turn on location to see the map</Text>
+          <Text className="text-sm font-bold text-text">{t("screens.turnOnLocationToSeeThe")}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -277,15 +280,16 @@ function StartsInHero({ visit, locationOff, onTurnOnLocation }: { readonly visit
 }
 
 function SectionTitle({ children }: { readonly children: string }) {
-  return <Text className="text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-text-muted">{children}</Text>;
+  return <Text className="text-xs font-bold uppercase tracking-[0.08em] text-text-muted">{children}</Text>;
 }
 
 /** The plan for a booked job, one line per step, on the server's times. */
 function NextSteps({ visit }: { readonly visit: PartnerVisit }) {
+  const t = useT();
   const steps = visitTimeline(visit);
   return (
     <View className="gap-3">
-      <SectionTitle>What happens next</SectionTitle>
+      <SectionTitle>{t("apply.overview.preview.title")}</SectionTitle>
       <View>
         {steps.map((step, index) => (
           <NextStepRow key={step.key} step={step} start={visit.scheduled_start} last={index === steps.length - 1} />
@@ -326,15 +330,16 @@ function addressLine(address: NonNullable<PartnerVisit["site_address"]>): string
 }
 
 function CallButton({ name, phone }: { readonly name: string; readonly phone: string }) {
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Call ${name}`}
       onPress={() => void Linking.openURL(`tel:${phone}`)}
-      className="h-14 flex-1 flex-row items-center justify-center gap-2 rounded-[18px] border border-line-strong bg-surface active:bg-surface-sunken"
+      className="min-h-14 flex-1 flex-row items-center justify-center gap-2 rounded-[18px] border border-line-strong bg-surface active:bg-surface-sunken"
     >
       <Pictogram name="call" size="md" className="text-action-secondary" />
-      <Text numberOfLines={1} className="text-base font-bold text-text">Call {name}</Text>
+      <Text className="text-base font-bold text-text">{t("proposal.screens.mode.call", { name })}</Text>
     </Pressable>
   );
 }
@@ -344,6 +349,7 @@ function CallButton({ name, phone }: { readonly name: string; readonly phone: st
  * says when they arrive, so there is nothing to draw here.
  */
 function LocationBlock({ visit }: { readonly visit: PartnerVisit }) {
+  const t = useT();
   const address = visit.site_address;
   if (address === null) return null;
 
@@ -358,10 +364,10 @@ function LocationBlock({ visit }: { readonly visit: PartnerVisit }) {
           <Pictogram name="site" size="md" className="text-success-text" />
         </View>
         <View className="min-w-0 flex-1">
-          <Text className="text-[0.6875rem] font-bold uppercase tracking-[0.06em] text-text-muted">Customer address</Text>
+          <Text className="text-xs font-bold uppercase tracking-[0.06em] text-text-muted">{t("screens.customerAddress")}</Text>
           <Text className="mt-0.5 text-base font-extrabold leading-snug text-text">{address.line1}</Text>
           {address.line2.trim() !== "" ? <Text className="text-sm leading-5 text-text">{address.line2}</Text> : null}
-          {address.landmark.trim() !== "" ? <Text className="text-sm leading-5 text-text-secondary">Near {address.landmark}</Text> : null}
+          {address.landmark.trim() !== "" ? <Text className="text-sm leading-5 text-text-secondary">{t("screens.near2", { landmark: address.landmark })}</Text> : null}
           {locality !== "" ? <Text className="text-sm leading-5 text-text-secondary">{locality}</Text> : null}
         </View>
       </View>
@@ -369,12 +375,12 @@ function LocationBlock({ visit }: { readonly visit: PartnerVisit }) {
         {navigate !== null ? (
           <Pressable
             accessibilityRole="link"
-            accessibilityLabel="Navigate with Google Maps"
+            accessibilityLabel={t("screens.navigateWithGoogleMaps")}
             onPress={() => void Linking.openURL(navigate)}
-            className="h-14 flex-1 flex-row items-center justify-center gap-2 rounded-[18px] bg-action-secondary active:opacity-90"
+            className="min-h-14 flex-1 flex-row items-center justify-center gap-2 rounded-[18px] bg-action-secondary active:opacity-90"
           >
             <Pictogram name="go" size="md" className="text-surface" />
-            <Text className="text-base font-bold text-surface">Navigate</Text>
+            <Text className="text-base font-bold text-surface">{t("screens.navigate")}</Text>
           </Pressable>
         ) : null}
         {contact !== null ? <CallButton name={contact.firstName} phone={contact.phone} /> : null}
@@ -388,6 +394,7 @@ function LocationBlock({ visit }: { readonly visit: PartnerVisit }) {
    --------------------------------------------------------------------------- */
 
 function WorkStage({ visit }: { readonly visit: PartnerVisit }) {
+  const t = useT();
   const status = STATUS_COPY[visit.status];
   const money = visit.earning ?? visit.estimated_earning;
   const contact = visitContact(visit);
@@ -402,7 +409,7 @@ function WorkStage({ visit }: { readonly visit: PartnerVisit }) {
           {canAbort(visit) ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="More options"
+              accessibilityLabel={t("screens.moreOptions")}
               accessibilityState={{ expanded: menuOpen }}
               onPress={() => setMenuOpen((open) => !open)}
               className="h-11 w-11 items-center justify-center rounded-2xl bg-surface/13"
@@ -411,7 +418,7 @@ function WorkStage({ visit }: { readonly visit: PartnerVisit }) {
             </Pressable>
           ) : null}
         </View>
-        <Text className="mt-5 text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-navy-200">Service visit</Text>
+        <Text className="mt-5 text-xs font-bold uppercase tracking-[0.08em] text-navy-200">{t("work.visitJob.eyebrow")}</Text>
         <JobTitle visit={visit} />
         {money ? (
           <View className="mt-4 w-[60%]">
@@ -494,19 +501,20 @@ function HeroFact({ icon, label, value }: { readonly icon: PictogramName; readon
     <View className="min-w-0 flex-row items-center gap-2.5 rounded-card border border-surface/15 bg-surface/10 px-3 py-2.5">
       <Pictogram name={icon} size="md" className="shrink-0 text-action" />
       <View className="min-w-0 flex-1">
-        <Text className="text-[0.625rem] font-bold uppercase tracking-[0.06em] text-navy-200">{label}</Text>
-        <Text numberOfLines={1} className="text-base font-extrabold text-surface">{value}</Text>
+        <Text className="text-xs font-bold uppercase tracking-[0.06em] text-navy-200">{label}</Text>
+        <Text className="text-base font-extrabold text-surface">{value}</Text>
       </View>
     </View>
   );
 }
 
 function ServiceDetails({ visit }: { readonly visit: PartnerVisit }) {
+  const t = useT();
   return (
     <View className="gap-4">
       {visit.requirements.length > 0 ? (
         <View className="gap-2">
-          <SectionTitle>Bring with you</SectionTitle>
+          <SectionTitle>{t("work.visitJob.bringWithYou")}</SectionTitle>
           <View className="flex-row flex-wrap gap-2">
             {visit.requirements.map((requirement) => (
               <Text key={requirement} className="rounded-full border border-line bg-surface-sunken px-3 py-1.5 text-xs font-semibold capitalize text-text-secondary">
@@ -523,7 +531,7 @@ function ServiceDetails({ visit }: { readonly visit: PartnerVisit }) {
             <View key={line.line_id} className="flex-row items-center gap-2.5">
               <Pictogram name="yes" size="sm" className="shrink-0 text-success-text" />
               <Text className="min-w-0 flex-1 text-sm font-semibold leading-5 text-text">{line.service_label}</Text>
-              {line.quantity > 1 ? <Text className="shrink-0 text-xs font-bold text-text-secondary">Qty {line.quantity}</Text> : null}
+              {line.quantity > 1 ? <Text className="shrink-0 text-xs font-bold text-text-secondary">{t("work.visitJob.qty", { quantity: line.quantity })}</Text> : null}
             </View>
           ))
         ) : (
@@ -604,6 +612,7 @@ const TASK_CHOICES: readonly { readonly value: TaskChoice; readonly icon: Pictog
  * stopped job (`ABORTED`) opens straight on the per-task choices, because "all done" is not true.
  */
 function JobReport({ visit }: { readonly visit: PartnerVisit }) {
+  const t = useT();
   const submit = useSubmitCompletion();
   const upload = useUploadCompletionPhoto(visit.id);
   const stopped = visit.status === "ABORTED";
@@ -678,15 +687,15 @@ function JobReport({ visit }: { readonly visit: PartnerVisit }) {
       {photo === null ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Add a photo of the finished work, optional"
+          accessibilityLabel={t("screens.addAPhotoOfTheFinished")}
           disabled={busy}
           onPress={() => void takePhoto()}
           className="min-h-16 flex-row items-center gap-3 rounded-[18px] border border-dashed border-line-strong bg-surface-sunken px-4 py-3"
         >
           <Pictogram name="photo" size="lg" className="text-action-secondary" />
           <View className="min-w-0 flex-1">
-            <Text className="text-base font-bold text-text">Add a photo of the finished work</Text>
-            <Text className="text-xs text-text-muted">Optional. It helps if the customer has a question later.</Text>
+            <Text className="text-base font-bold text-text">{t("screens.addAPhotoOfTheFinished2")}</Text>
+            <Text className="text-xs text-text-muted">{t("screens.optionalItHelpsIfTheCustomer")}</Text>
           </View>
         </Pressable>
       ) : (
@@ -695,12 +704,12 @@ function JobReport({ visit }: { readonly visit: PartnerVisit }) {
           <View className="min-w-0 flex-1">
             <Text className="text-sm font-bold text-text">{photoSent ? "Photo added" : "Photo ready"}</Text>
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => void takePhoto()}>
-              <Text className="text-sm font-semibold text-action-secondary">Take it again</Text>
+              <Text className="text-sm font-semibold text-action-secondary">{t("screens.takeItAgain")}</Text>
             </Pressable>
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Remove the photo"
+            accessibilityLabel={t("screens.removeThePhoto")}
             disabled={busy}
             onPress={() => {
               setPhoto(null);
@@ -713,11 +722,11 @@ function JobReport({ visit }: { readonly visit: PartnerVisit }) {
         </View>
       )}
       {cameraRefused ? (
-        <Text className="text-xs text-text-muted">The camera is off for this app. You can send the report without a photo.</Text>
+        <Text className="text-xs text-text-muted">{t("screens.theCameraIsOffForThis")}</Text>
       ) : null}
       {upload.isError ? (
         <Text className="text-sm font-semibold text-danger-text">
-          The photo did not upload. Tap send again to send the report without it, or take it again.
+          {t("screens.thePhotoDidNotUploadTap")}
         </Text>
       ) : null}
 
@@ -732,8 +741,8 @@ function JobReport({ visit }: { readonly visit: PartnerVisit }) {
           />
           <SecondaryAction
             icon="later"
-            label="Some work was not done"
-            consequence="Tap what happened on each task."
+            label={t("screens.someWorkWasNotDone")}
+            consequence={t("screens.tapWhatHappenedOnEachTask")}
             disabled={busy}
             onPress={() => setItemised(true)}
           />
@@ -823,7 +832,7 @@ function JobReport({ visit }: { readonly visit: PartnerVisit }) {
           />
           {stopped ? null : (
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => setItemised(false)} className="items-center py-1">
-              <Text className="text-sm font-semibold text-action-secondary">Everything was done after all</Text>
+              <Text className="text-sm font-semibold text-action-secondary">{t("screens.everythingWasDoneAfterAll")}</Text>
             </Pressable>
           )}
         </>
@@ -832,7 +841,7 @@ function JobReport({ visit }: { readonly visit: PartnerVisit }) {
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ selected: damage, disabled: busy }}
-        accessibilityLabel="There was damage or a safety problem at this site"
+        accessibilityLabel={t("screens.thereWasDamageOrASafety")}
         disabled={busy}
         onPress={() => setDamage((current) => !current)}
         className={cn(
@@ -909,13 +918,14 @@ function SecondaryAction({
 }
 
 function StatusMedallion({ status }: { readonly status: VisitStatus }) {
+  const t = useT();
   const copy = STATUS_COPY[status];
   return (
     <View accessibilityLiveRegion="polite" className={cn("min-h-14 flex-row items-center gap-3 rounded-card border px-3.5 py-3", MEDALLION_TONE[copy.tone])}>
       <View className="h-10 w-10 shrink-0 items-center justify-center rounded-full border border-current/20">
         <Pictogram name={STATUS_PICTOGRAM[status]} size="md" />
       </View>
-      <Text className="text-sm font-bold">Current status: {copy.label}</Text>
+      <Text className="text-sm font-bold">{t("screens.currentStatus", { label: copy.label })}</Text>
     </View>
   );
 }

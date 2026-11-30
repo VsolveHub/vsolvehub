@@ -146,9 +146,9 @@ const te: Catalog = {
   "notifications.panel.loading": "మీ నోటిఫికేషన్లు లోడ్ అవుతున్నాయి",
   "notifications.panel.empty.title": "ఇంకా చదవడానికి ఏమీ లేదు",
   "notifications.panel.empty.description":
-    "పని నిర్ధారించినప్పుడు, కస్టమర్ సమాధానం ఇచ్చినప్పుడు, డబ్బు జమ అయినప్పుడు Vsolve ఇక్కడ మీకు చెబుతుంది. మీరు చేయాల్సినది ఏమీ లేదు.",
+    "పని కన్ఫర్మ్ అయినప్పుడు, కస్టమర్ జవాబు ఇచ్చినప్పుడు, డబ్బు వచ్చినప్పుడు Vsolve ఇక్కడ చెప్తుంది. మీరు ఏమీ చేయక్కర్లేదు.",
   "notifications.panel.truncated":
-    "ఇక్కడ మీ తాజా నోటీసులు మాత్రమే చూపబడతాయి. పాతవి ఆ పనికి సంబంధించిన పేజీలో ఉంటాయి.",
+    "ఇక్కడ మీ కొత్త నోటీసులు మాత్రమే కనిపిస్తాయి. పాతవి ఆ పని పేజీలోనే ఉంటాయి.",
   "notifications.row.unreadSr": "చదవలేదు. ",
   "notifications.row.clearTitle": "నోటిఫికేషన్ తీసివేయండి",
   "notifications.row.clearAriaLabel": "నోటిఫికేషన్ తీసివేయండి: {title}",
@@ -158,35 +158,35 @@ const te: Catalog = {
   "notifications.row.openSr": ": {title}",
   "notifications.markReadRefusal.notFound.title": "ఆ నోటీసు ఇక్కడ లేదు",
   "notifications.markReadRefusal.notFound.message":
-    "అది మరోచోట చదివారు, లేదా తీసివేయబడింది. ఇప్పుడు వేచి ఉన్నది ఏమిటో చూడటానికి ఈ పేనెల్‌ని మూసి, మళ్ళీ తెరవండి.",
+    "అది వేరే చోట చదివారు, లేదా క్లియర్ అయింది. ఇప్పుడు ఏం ఉందో చూడటానికి ఈ ప్యానెల్ మూసి మళ్ళీ తెరవండి.",
   "notifications.markReadRefusal.generic.title": "మేము దాన్ని చదివినట్లు చేయలేకపోయాం",
   "notifications.markReadRefusal.generic.message":
     "ఏమీ మారలేదు, నోటీసు ఇంకా ఇక్కడే ఉంది. ఒక్క నిమిషంలో మళ్ళీ ప్రయత్నించండి.",
 
   "notifications.liveBooking.timer.label": "స్పందించడానికి సమయం",
   "notifications.liveBooking.timer.expired": "ఈ వ్యవధి ముగిసింది. పని ముందుకు వెళ్ళి ఉండవచ్చు.",
-  "notifications.liveBooking.timer.running": "టైమర్ ముగిసేలోపు అంగీకరించండి లేదా తిరస్కరించండి.",
+  "notifications.liveBooking.timer.running": "టైమర్ అయిపోయే లోపు ఒప్పుకోండి లేదా వద్దనండి.",
   "notifications.liveBooking.waitingCount":
     "{count} మరింత వేచి ఉన్నాయి — దీనికి సమాధానం ఇచ్చాక తర్వాతది తెరుచుకుంటుంది.",
-  "notifications.liveBooking.decline": "తిరస్కరించండి",
-  "notifications.liveBooking.accept": "అంగీకరించండి",
-  "notifications.liveBooking.accepting": "అంగీకరిస్తోంది",
-  "notifications.liveBooking.loadingServiceDetails": "సేవ వివరాలు లోడ్ అవుతున్నాయి…",
-  "notifications.liveBooking.service": "సేవ",
+  "notifications.liveBooking.decline": "వద్దు",
+  "notifications.liveBooking.accept": "ఒప్పుకోండి",
+  "notifications.liveBooking.accepting": "ఒప్పుకుంటోంది",
+  "notifications.liveBooking.loadingServiceDetails": "సర్వీస్ వివరాలు లోడ్ అవుతున్నాయి…",
+  "notifications.liveBooking.service": "సర్వీస్",
 
-  "notifications.offerPopup.title": "కొత్త బుకింగ్ అభ్యర్థన",
+  "notifications.offerPopup.title": "కొత్త బుకింగ్ రిక్వెస్ట్",
   "notifications.offerPopup.description":
-    "ఇప్పుడే ఒక కస్టమర్ బుక్ చేశారు. పనిని తీసుకోవడానికి అంగీకరించండి లేదా వదిలేయడానికి తిరస్కరించండి.",
+    "ఇప్పుడే ఒక కస్టమర్ బుక్ చేశారు. పని తీసుకోవాలంటే ఒప్పుకోండి, వద్దనుకుంటే వద్దు నొక్కండి.",
   "notifications.offerPopup.actionNeeded.title": "ఇప్పుడే చర్య అవసరం",
   "notifications.offerPopup.actionNeeded.message":
     "ఈ ఆఫర్ త్వరలో గడువు ముగుస్తుంది. మీరు వేచి ఉంటే మరో పార్ట్‌నర్ దీన్ని తీసుకోవచ్చు.",
   "notifications.offerPopup.detailsUnavailable":
-    "మేము సేవ వివరాలను లోడ్ చేయలేకపోయాం. మీరు ఇప్పటికీ అంగీకరించవచ్చు లేదా తిరస్కరించవచ్చు, లేదా పూర్తి బుకింగ్‌ని చూడటానికి Work తెరవండి.",
+    "సర్వీస్ వివరాలు లోడ్ కాలేదు. అయినా మీరు ఒప్పుకోవచ్చు లేదా వద్దనవచ్చు, లేదా పూర్తి బుకింగ్ చూడటానికి Work తెరవండి.",
   "notifications.offerPopup.youReceive": "మీకు వచ్చేది (అంచనా)",
   "notifications.offerPopup.updateError": "ఈ ఆఫర్‌ని అప్‌డేట్ చేయలేకపోయాం",
 
   "notifications.fixedVisit.youReceive": "మీకు వచ్చేది",
-  "notifications.fixedVisit.service": "సేవ",
+  "notifications.fixedVisit.service": "సర్వీస్",
   "notifications.fixedVisit.area": "ప్రాంతం",
   "notifications.fixedVisit.when": "ఎప్పుడు",
   "notifications.fixedVisit.onSite": "సైట్‌లో",
@@ -206,35 +206,35 @@ const te: Catalog = {
   "notifications.invitationPopup.alert.message.fixedVisit":
     "ఈ విజిట్‌ని ఇతర నిపుణులకు కూడా ఆఫర్ చేశారు. టైమర్ ముగిసేలోపు స్పందించండి.",
   "notifications.invitationPopup.alert.message.open":
-    "కింద సేవను చూసి స్పందించడానికి అంగీకరించండి, లేదా స్లాట్‌ని వదిలేయడానికి తిరస్కరించండి.",
-  "notifications.invitationPopup.aboutService": "సేవ గురించి",
+    "కింద సర్వీస్ చూసి, స్పందించాలంటే ఒప్పుకోండి, లేదా స్లాట్ వదిలేయాలంటే వద్దనండి.",
+  "notifications.invitationPopup.aboutService": "సర్వీస్ గురించి",
   "notifications.invitationPopup.detailsError.title": "పూర్తి వివరాలు లోడ్ చేయలేకపోయాం",
   "notifications.invitationPopup.detailsError.message":
-    "మీరు ఇప్పటికీ కింద అంగీకరించవచ్చు లేదా తిరస్కరించవచ్చు. అవసరమైతే పూర్తి ఎంక్వైరీ కోసం Work తెరవండి.",
+    "అయినా మీరు కింద ఒప్పుకోవచ్చు లేదా వద్దనవచ్చు. కావాలంటే పూర్తి ఎంక్వైరీ కోసం Work తెరవండి.",
   "notifications.invitationPopup.updateError.enquiry": "ఈ ఎంక్వైరీని అప్‌డేట్ చేయలేకపోయాం",
 
   "presence.status.checking.label": "చూస్తున్నాం",
-  "presence.status.checking.detail": "మీరు ఇంకా ఆన్‌లైన్‌లో ఉన్నారా అని నిర్ధారిస్తున్నాం.",
+  "presence.status.checking.detail": "మీరు ఇంకా ఆన్‌లైన్‌లో ఉన్నారో లేదో చూస్తున్నాం.",
   "presence.status.offline.label": "ఆఫ్‌లైన్",
   "presence.status.offline.detail": "మీరు ఆన్‌లైన్‌కి వెళ్ళే వరకు మీకు ఏ పనులూ ఆఫర్ చేయబడవు.",
   "presence.status.connecting.label": "ఆన్‌లైన్‌కి వెళ్తోంది",
   "presence.status.connecting.detail":
-    "మీ లోకేషన్‌ని మాతో నిర్ధారిస్తున్నాం. మీకు ఇంకా పనులు రావడం లేదు.",
+    "మీ లొకేషన్ కన్ఫర్మ్ చేస్తున్నాం. మీకు ఇంకా పనులు రావడం లేదు.",
   "presence.status.online.label": "ఆన్‌లైన్",
   "presence.status.online.detail": "ఇప్పుడు మీ ప్రాంతంలో మీకు పనులు ఆఫర్ చేయవచ్చు.",
   "presence.status.stale.label": "కనెక్షన్ తెగిపోయింది",
   "presence.status.stale.detail":
-    "మీ ఫోన్ నుండి ఇప్పుడే మాకు సమాచారం రాలేదు, కాబట్టి మీకు పనులు ఆఫర్ కాకపోవచ్చు. మీ సిగ్నల్‌ని చూడండి.",
+    "కొంతసేపటి నుంచి మీ ఫోన్ నుంచి మాకు సిగ్నల్ రాలేదు, అందుకే మీకు పనులు రాకపోవచ్చు. మీ సిగ్నల్ చూసుకోండి.",
   "presence.status.locationDenied.label": "లోకేషన్ కావాలి",
   "presence.status.locationDenied.detail":
     "దగ్గర్లో పనులు ఆఫర్ చేయడానికి మీ లోకేషన్ కావాలి. ఈ సైట్ కోసం లోకేషన్‌ని అనుమతించి, మళ్ళీ ఆన్‌లైన్‌కి వెళ్ళండి.",
   "presence.status.unknown.label": "ఖచ్చితంగా తెలియదు",
   "presence.status.unknown.detail":
-    "మీరు ఆన్‌లైన్‌లో ఉన్నారా అని మేము నిర్ధారించలేకపోయాం. దీన్ని నమ్మకండి — ఒక్క నిమిషంలో మళ్ళీ చూడండి.",
+    "మీరు ఆన్‌లైన్‌లో ఉన్నారో లేదో కన్ఫర్మ్ కాలేదు. దీన్ని నమ్మకండి — కాసేపట్లో మళ్ళీ చూడండి.",
 
   "presence.panel.heading": "మీ లభ్యత",
   "presence.panel.consentNotice":
-    "ఆన్‌లైన్‌కి వెళ్ళే ముందు పార్ట్‌నర్ అగ్రిమెంట్లను అంగీకరించండి — మీ లోకేషన్‌తో పాటు మీరు అంగీకరించిన వెర్షన్‌ని మేము రికార్డ్ చేస్తాం.",
+    "ఆన్‌లైన్‌కి వెళ్ళే ముందు పార్ట్‌నర్ అగ్రిమెంట్లు ఒప్పుకోండి — మీరు ఏ వెర్షన్ ఒప్పుకున్నారో మీ లొకేషన్‌తో పాటు రికార్డ్ చేస్తాం.",
   "presence.panel.areasError.title": "మేము మీ ప్రాంతాలను లోడ్ చేయలేకపోయాం",
   "presence.panel.areasError.message": "మీరు ఆన్‌లైన్‌లో లేరు. మీ కనెక్షన్‌ని చూసి మళ్ళీ ప్రయత్నించండి.",
   "presence.panel.restoring": "మీ చివరి సెషన్‌ని చూస్తున్నాం…",
@@ -246,7 +246,7 @@ const te: Catalog = {
     "మీరు ఆన్‌లైన్‌లో ఉన్నప్పుడు, దగ్గర్లో పని అందించడానికి మేము ఒక సాధారణ లోకేషన్‌ని ఉంచుతాం. మీరు ఆఫ్‌లైన్‌కి వెళ్ళిన వెంటనే అది ఆగిపోతుంది.",
 
   "presence.driver.availabilityLabel": "లభ్యత",
-  "presence.driver.consentNotice": "ఆన్‌లైన్‌కి వెళ్ళే ముందు పార్ట్‌నర్ అగ్రిమెంట్లను అంగీకరించండి.",
+  "presence.driver.consentNotice": "ఆన్‌లైన్‌కి వెళ్ళే ముందు పార్ట్‌నర్ అగ్రిమెంట్లు ఒప్పుకోండి.",
   "presence.driver.goOfflineAria": "ఆఫ్‌లైన్‌కి వెళ్ళండి",
   "presence.driver.goOnlineAria": "ఆన్‌లైన్‌కి వెళ్ళండి",
   "presence.driver.tapToGoOffline": "ఆఫ్‌లైన్‌కి వెళ్ళడానికి నొక్కండి",
@@ -259,94 +259,94 @@ const te: Catalog = {
   "presence.areaPicker.empty": "సర్వీస్ ఏరియాలు అందుబాటులో లేవు.",
   "presence.areaPicker.highDemand": "డిమాండ్ ఎక్కువగా ఉంది",
 
-  "presence.account.loading": "మీ ఖాతా లోడ్ అవుతోంది…",
+  "presence.account.loading": "మీ అకౌంట్ లోడ్ అవుతోంది…",
 };
 
 const hi: Catalog = {
-  "notifications.bell.ariaLabel.unknown": "सूचनाएं",
-  "notifications.bell.ariaLabel.none": "सूचनाएं, कुछ भी अपठित नहीं",
-  "notifications.bell.ariaLabel.count": "सूचनाएं, {count} अपठित",
+  "notifications.bell.ariaLabel.unknown": "नोटिफ़िकेशन",
+  "notifications.bell.ariaLabel.none": "नोटिफ़िकेशन, कोई नया नहीं",
+  "notifications.bell.ariaLabel.count": "नोटिफ़िकेशन, {count} नए",
 
-  "notifications.panel.title": "सूचनाएं",
+  "notifications.panel.title": "नोटिफ़िकेशन",
   "notifications.panel.markAllRead": "सभी को पढ़ा हुआ चिह्नित करें",
   "notifications.panel.markingAllRead": "सभी को पढ़ा हुआ चिह्नित किया जा रहा है",
-  "notifications.panel.loading": "आपकी सूचनाएं लोड हो रही हैं",
+  "notifications.panel.loading": "आपके नोटिफ़िकेशन लोड हो रहे हैं",
   "notifications.panel.empty.title": "अभी पढ़ने के लिए कुछ नहीं है",
   "notifications.panel.empty.description":
-    "जब कोई काम कन्फ़र्म होता है, कोई ग्राहक जवाब देता है, या पैसा आता है, तो Vsolve आपको यहां बताता है। आपको कुछ करने की ज़रूरत नहीं है।",
+    "जब कोई काम कन्फर्म होता है, कस्टमर जवाब देता है, या पैसा आता है, तो Vsolve आपको यहां बताता है। आपको कुछ करने की ज़रूरत नहीं है।",
   "notifications.panel.truncated":
-    "यहां सिर्फ़ आपकी हाल की सूचनाएं दिखाई गई हैं। पुरानी सूचनाएं उसी काम के पेज पर रहती हैं।",
+    "यहां सिर्फ़ आपके नए नोटिफ़िकेशन दिखते हैं। पुराने उसी काम के पेज पर रहते हैं।",
   "notifications.row.unreadSr": "अपठित। ",
-  "notifications.row.clearTitle": "सूचना हटाएं",
-  "notifications.row.clearAriaLabel": "सूचना हटाएं: {title}",
+  "notifications.row.clearTitle": "नोटिफ़िकेशन हटाएं",
+  "notifications.row.clearAriaLabel": "नोटिफ़िकेशन हटाएं: {title}",
   "notifications.row.markRead": "पढ़ा हुआ चिह्नित करें",
   "notifications.row.markReadSr": ": {title}",
   "notifications.row.open": "खोलें",
   "notifications.row.openSr": ": {title}",
-  "notifications.markReadRefusal.notFound.title": "वह सूचना अब यहां नहीं है",
+  "notifications.markReadRefusal.notFound.title": "वो नोटिफ़िकेशन अब यहां नहीं है",
   "notifications.markReadRefusal.notFound.message":
     "इसे कहीं और पढ़ा गया है, या हटा दिया गया है। अभी क्या इंतज़ार में है, यह देखने के लिए इस पैनल को बंद करें और फिर से खोलें।",
   "notifications.markReadRefusal.generic.title": "हम उसे पढ़ा हुआ चिह्नित नहीं कर सके",
   "notifications.markReadRefusal.generic.message":
-    "कुछ नहीं बदला है, सूचना अभी भी यहां है। एक पल में फिर से कोशिश करें।",
+    "कुछ नहीं बदला, नोटिफ़िकेशन अभी भी यहां है। थोड़ी देर में फिर कोशिश करें।",
 
   "notifications.liveBooking.timer.label": "जवाब देने का समय",
   "notifications.liveBooking.timer.expired": "यह विंडो बंद हो गई है। यह काम किसी और को मिल गया होगा।",
-  "notifications.liveBooking.timer.running": "टाइमर खत्म होने से पहले स्वीकार करें या अस्वीकार करें।",
+  "notifications.liveBooking.timer.running": "टाइमर खत्म होने से पहले मंज़ूर करें या मना करें।",
   "notifications.liveBooking.waitingCount":
     "{count} और इंतज़ार में हैं — इसका जवाब देने पर अगला खुलेगा।",
-  "notifications.liveBooking.decline": "अस्वीकार करें",
-  "notifications.liveBooking.accept": "स्वीकार करें",
-  "notifications.liveBooking.accepting": "स्वीकार किया जा रहा है",
-  "notifications.liveBooking.loadingServiceDetails": "सेवा का विवरण लोड हो रहा है…",
-  "notifications.liveBooking.service": "सेवा",
+  "notifications.liveBooking.decline": "मना करें",
+  "notifications.liveBooking.accept": "मंज़ूर करें",
+  "notifications.liveBooking.accepting": "मंज़ूर किया जा रहा है",
+  "notifications.liveBooking.loadingServiceDetails": "सर्विस की जानकारी लोड हो रही है…",
+  "notifications.liveBooking.service": "सर्विस",
 
   "notifications.offerPopup.title": "नई बुकिंग रिक्वेस्ट",
   "notifications.offerPopup.description":
-    "एक ग्राहक ने अभी बुक किया है। काम लेने के लिए स्वीकार करें या छोड़ने के लिए अस्वीकार करें।",
+    "एक कस्टमर ने अभी बुक किया है। काम लेने के लिए मंज़ूर करें, या छोड़ने के लिए मना करें।",
   "notifications.offerPopup.actionNeeded.title": "अभी कार्रवाई ज़रूरी है",
   "notifications.offerPopup.actionNeeded.message":
     "यह ऑफ़र जल्द ही खत्म हो जाएगा। आपके इंतज़ार करने पर कोई और पार्टनर इसे ले सकता है।",
   "notifications.offerPopup.detailsUnavailable":
-    "हम सेवा का विवरण लोड नहीं कर सके। आप अभी भी स्वीकार या अस्वीकार कर सकते हैं, या पूरी बुकिंग देखने के लिए Work खोलें।",
+    "सर्विस की जानकारी लोड नहीं हो सकी। आप फिर भी मंज़ूर या मना कर सकते हैं, या पूरी बुकिंग देखने के लिए Work खोलें।",
   "notifications.offerPopup.youReceive": "आपको मिलेगा (अनुमानित)",
   "notifications.offerPopup.updateError": "इस ऑफ़र को अपडेट नहीं कर सके",
 
   "notifications.fixedVisit.youReceive": "आपको मिलेगा",
-  "notifications.fixedVisit.service": "सेवा",
+  "notifications.fixedVisit.service": "सर्विस",
   "notifications.fixedVisit.area": "क्षेत्र",
   "notifications.fixedVisit.when": "कब",
   "notifications.fixedVisit.onSite": "साइट पर",
   "notifications.fixedVisit.durationMinutes": "{minutes} मिनट",
   "notifications.fixedVisit.note":
-    "ग्राहक ने यह समय चुना है। लें या छोड़ें — शेड्यूल करने के लिए कुछ नहीं है।",
+    "कस्टमर ने यह समय चुना है। लें या छोड़ें — शेड्यूल करने को कुछ नहीं है।",
 
   "notifications.invitationPopup.description.fixedVisit":
-    "आपके पास एक ग्राहक ने विज़िट का समय बुक किया है।",
+    "आपके पास एक कस्टमर ने विज़िट का समय बुक किया है।",
   "notifications.invitationPopup.description.open":
-    "एक ग्राहक आपके जवाब का इंतज़ार कर रहा है। सेवा देखें और जवाब दें।",
+    "एक कस्टमर आपके जवाब का इंतज़ार कर रहा है। सर्विस देखें और जवाब दें।",
   "notifications.invitationPopup.decline.fixedVisit": "इस बार छोड़ दें",
   "notifications.invitationPopup.accepting.fixedVisit": "लिया जा रहा है",
   "notifications.invitationPopup.accept.fixedVisit": "यह विज़िट लें",
   "notifications.invitationPopup.alert.title.fixedVisit": "जो पहले ले, उसे मिलेगा",
-  "notifications.invitationPopup.alert.title.open": "नई ग्राहक पूछताछ",
+  "notifications.invitationPopup.alert.title.open": "नई कस्टमर पूछताछ",
   "notifications.invitationPopup.alert.message.fixedVisit":
     "यह विज़िट दूसरे पेशेवरों को भी ऑफ़र की गई है। टाइमर खत्म होने से पहले जवाब दें।",
   "notifications.invitationPopup.alert.message.open":
-    "नीचे सेवा देखकर जवाब देने के लिए स्वीकार करें, या स्लॉट छोड़ने के लिए अस्वीकार करें।",
-  "notifications.invitationPopup.aboutService": "सेवा के बारे में",
-  "notifications.invitationPopup.detailsError.title": "पूरा विवरण लोड नहीं हो सका",
+    "नीचे सर्विस देखें, जवाब देने के लिए मंज़ूर करें, या स्लॉट छोड़ने के लिए मना करें।",
+  "notifications.invitationPopup.aboutService": "सर्विस के बारे में",
+  "notifications.invitationPopup.detailsError.title": "पूरी जानकारी लोड नहीं हो सकी",
   "notifications.invitationPopup.detailsError.message":
-    "आप अभी भी नीचे स्वीकार या अस्वीकार कर सकते हैं। ज़रूरत हो तो पूरी पूछताछ के लिए Work खोलें।",
+    "आप फिर भी नीचे मंज़ूर या मना कर सकते हैं। ज़रूरत हो तो पूरी एन्क्वायरी के लिए Work खोलें।",
   "notifications.invitationPopup.updateError.enquiry": "इस पूछताछ को अपडेट नहीं कर सके",
 
   "presence.status.checking.label": "जांच रहे हैं",
-  "presence.status.checking.detail": "आप अब भी ऑनलाइन हैं या नहीं, इसकी पुष्टि की जा रही है।",
+  "presence.status.checking.detail": "देख रहे हैं कि आप अभी भी ऑनलाइन हैं या नहीं।",
   "presence.status.offline.label": "ऑफ़लाइन",
   "presence.status.offline.detail": "ऑनलाइन जाने तक आपको कोई काम ऑफ़र नहीं किया जाएगा।",
   "presence.status.connecting.label": "ऑनलाइन जा रहे हैं",
   "presence.status.connecting.detail":
-    "हम आपकी लोकेशन की पुष्टि कर रहे हैं। आपको अभी काम नहीं मिल रहे हैं।",
+    "आपकी लोकेशन कन्फर्म कर रहे हैं। अभी आपको काम नहीं मिल रहे।",
   "presence.status.online.label": "ऑनलाइन",
   "presence.status.online.detail": "अभी आपके क्षेत्र में आपको काम ऑफ़र किए जा सकते हैं।",
   "presence.status.stale.label": "कनेक्शन टूट गया",
@@ -357,11 +357,11 @@ const hi: Catalog = {
     "आपके पास के काम दिखाने के लिए हमें आपकी लोकेशन चाहिए। इस साइट के लिए लोकेशन की अनुमति दें, फिर से ऑनलाइन जाएं।",
   "presence.status.unknown.label": "पता नहीं",
   "presence.status.unknown.detail":
-    "हम पुष्टि नहीं कर सके कि आप ऑनलाइन हैं या नहीं। इस पर भरोसा न करें — एक पल में फिर से जांचें।",
+    "आप ऑनलाइन हैं या नहीं, यह कन्फर्म नहीं हो सका। इस पर भरोसा न करें — थोड़ी देर में फिर देखें।",
 
   "presence.panel.heading": "आपकी उपलब्धता",
   "presence.panel.consentNotice":
-    "ऑनलाइन जाने से पहले पार्टनर एग्रीमेंट स्वीकार करें — हम आपकी लोकेशन के साथ यह भी रिकॉर्ड करते हैं कि आपने किस वर्शन को स्वीकार किया।",
+    "ऑनलाइन जाने से पहले पार्टनर एग्रीमेंट मंज़ूर करें — आपने कौन सा वर्शन मंज़ूर किया, यह हम आपकी लोकेशन के साथ रिकॉर्ड करते हैं।",
   "presence.panel.areasError.title": "हम आपके क्षेत्र लोड नहीं कर सके",
   "presence.panel.areasError.message": "आप ऑनलाइन नहीं हैं। अपना कनेक्शन देखें और फिर से कोशिश करें।",
   "presence.panel.restoring": "आपका पिछला सेशन जांचा जा रहा है…",
@@ -373,7 +373,7 @@ const hi: Catalog = {
     "जब तक आप ऑनलाइन हैं, हम आपको पास का काम दिखाने के लिए एक अनुमानित लोकेशन रखते हैं। ऑफ़लाइन जाते ही यह बंद हो जाता है।",
 
   "presence.driver.availabilityLabel": "उपलब्धता",
-  "presence.driver.consentNotice": "ऑनलाइन जाने से पहले पार्टनर एग्रीमेंट स्वीकार करें।",
+  "presence.driver.consentNotice": "ऑनलाइन जाने से पहले पार्टनर एग्रीमेंट मंज़ूर करें।",
   "presence.driver.goOfflineAria": "ऑफ़लाइन जाएं",
   "presence.driver.goOnlineAria": "ऑनलाइन जाएं",
   "presence.driver.tapToGoOffline": "ऑफ़लाइन जाने के लिए टैप करें",
@@ -386,7 +386,7 @@ const hi: Catalog = {
   "presence.areaPicker.empty": "कोई सर्विस एरिया उपलब्ध नहीं है।",
   "presence.areaPicker.highDemand": "ज़्यादा डिमांड है",
 
-  "presence.account.loading": "आपका खाता लोड हो रहा है…",
+  "presence.account.loading": "आपका अकाउंट लोड हो रहा है…",
 };
 
 export const catalogsByLocale: Record<Locale, Catalog> = {

@@ -1,4 +1,4 @@
-import { Button, Dialog, Input, Text } from "@vsolve/mobile-ui";
+import { Button, Dialog, Input, Text, useT } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { ScrollView, View, Pressable } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -73,12 +73,13 @@ function MobileTimePickerModal({
   value: string;
   onChange: (val: string) => void;
 }) {
+  const t = useT();
   const { hour12, minute, pm } = parts(value || "10:00");
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title={label}>
       <View className="py-2">
-        <Text className="text-[11px] font-bold uppercase tracking-wider text-text-muted">Hour</Text>
+        <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">{t("common.timePicker.hour")}</Text>
         <View className="mt-2 flex-row flex-wrap gap-1.5">
           {HOURS.map((h) => {
             const on = h === hour12;
@@ -87,7 +88,7 @@ function MobileTimePickerModal({
                 key={h}
                 hitSlop={6}
                 onPress={() => onChange(toValue(h, minute, pm))}
-                className={`h-9 w-11 items-center justify-center rounded-lg ${
+                className={`min-h-9 w-11 items-center justify-center rounded-lg ${
                   on ? "bg-navy-900" : "bg-surface-muted"
                 }`}
               >
@@ -97,8 +98,8 @@ function MobileTimePickerModal({
           })}
         </View>
 
-        <Text className="mt-4 text-[11px] font-bold uppercase tracking-wider text-text-muted">
-          Minutes
+        <Text className="mt-4 text-xs font-bold uppercase tracking-wider text-text-muted">
+          {t("common.timePicker.minutes")}
         </Text>
         <View className="mt-2 flex-row gap-2">
           {MINUTES.map((m) => {
@@ -108,7 +109,7 @@ function MobileTimePickerModal({
                 key={m}
                 hitSlop={6}
                 onPress={() => onChange(toValue(hour12, m, pm))}
-                className={`flex-1 h-9 items-center justify-center rounded-lg ${
+                className={`flex-1 min-h-9 items-center justify-center rounded-lg ${
                   on ? "bg-navy-900" : "bg-surface-muted"
                 }`}
               >
@@ -128,7 +129,7 @@ function MobileTimePickerModal({
                 key={p}
                 hitSlop={8}
                 onPress={() => onChange(toValue(hour12, minute, p === "PM"))}
-                className={`flex-1 h-8 items-center justify-center rounded-md ${
+                className={`flex-1 min-h-8 items-center justify-center rounded-md ${
                   on ? "bg-surface shadow-xs" : ""
                 }`}
               >
@@ -141,7 +142,7 @@ function MobileTimePickerModal({
         </View>
 
         <Button variant="primary" onPress={onClose} className="mt-4">
-          <Text className="font-bold text-white">Done · {clockText(value || "10:00")}</Text>
+          <Text className="font-bold text-white">{t("screens.done", { clockText: clockText(value || "10:00") })}</Text>
         </Button>
       </View>
     </Dialog>
@@ -157,12 +158,13 @@ export function VisitingHoursSheet({
   onOpenChange: (open: boolean) => void;
   property: StayProperty | null;
 }) {
+  const t = useT();
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Visiting hours"
-      description="Guests choose one of these times for “Schedule a visit”. Several guests can pick the same time; you accept or decline each one."
+      title={t("stays.visitingHours.heading")}
+      description={t("stays.visitingHours.intro")}
     >
       {open && property ? (
         <VisitingHoursSheetContent
@@ -179,6 +181,7 @@ function VisitingHoursSheetContent({
 }: {
   property: StayProperty;
 }) {
+  const t = useT();
   const qc = useQueryClient();
   const [enabled, setEnabled] = useState(property.visits_enabled ?? true);
   const [rows, setRows] = useState<SlotRow[]>(() =>
@@ -279,8 +282,8 @@ function VisitingHoursSheetContent({
             {/* Toggle Visits */}
             <View className="flex-row items-center justify-between rounded-xl border border-line bg-surface-muted p-3">
               <View className="flex-1 pr-2">
-                <Text className="text-sm font-bold text-text">Allow property visits</Text>
-                <Text className="text-xs text-text-muted">Turn off during renovations or holidays</Text>
+                <Text className="text-sm font-bold text-text">{t("screens.allowPropertyVisits")}</Text>
+                <Text className="text-xs text-text-muted">{t("screens.turnOffDuringRenovationsOrHolidays")}</Text>
               </View>
               <Pressable
                 hitSlop={8}
@@ -288,7 +291,7 @@ function VisitingHoursSheetContent({
                   setSaved(false);
                   setEnabled((prev) => !prev);
                 }}
-                className={`h-8 flex-row items-center gap-1.5 rounded-full px-3 ${
+                className={`min-h-8 flex-row items-center gap-1.5 rounded-full px-3 ${
                   enabled ? "bg-emerald-100 border border-emerald-300" : "bg-surface border border-line"
                 }`}
               >
@@ -321,7 +324,7 @@ function VisitingHoursSheetContent({
                             isOpen ? "border-navy-900 bg-navy-900" : "border-line bg-surface"
                           }`}
                         >
-                          {isOpen ? <Text className="text-[10px] text-white font-bold">✓</Text> : null}
+                          {isOpen ? <Text className="text-xs text-white font-bold">✓</Text> : null}
                         </View>
                         <Text className={`text-sm font-bold ${isOpen ? "text-navy-900" : "text-text-muted"}`}>
                           {name}
@@ -332,7 +335,7 @@ function VisitingHoursSheetContent({
                         <View className="flex-row items-center gap-1">
                           <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel="Add a time slot"
+                            accessibilityLabel={t("screens.addATimeSlot")}
                             hitSlop={10}
                             onPress={() => addSlot(weekday)}
                             className="size-7 items-center justify-center rounded-full bg-surface-muted"
@@ -341,7 +344,7 @@ function VisitingHoursSheetContent({
                           </Pressable>
                           <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel="Copy these hours to every day"
+                            accessibilityLabel={t("screens.copyTheseHoursToEveryDay")}
                             hitSlop={10}
                             onPress={() => copyToAllDays(weekday)}
                             className="size-7 items-center justify-center rounded-full bg-surface-muted"
@@ -353,7 +356,7 @@ function VisitingHoursSheetContent({
                     </View>
 
                     {!isOpen ? (
-                      <Text className="text-xs text-text-muted pl-6">Unavailable</Text>
+                      <Text className="text-xs text-text-muted pl-6">{t("stays.visitingHours.unavailable")}</Text>
                     ) : (
                       <View className="flex-col gap-2 pl-6 pt-1">
                         {daySlots.map((row) => (
@@ -367,7 +370,7 @@ function VisitingHoursSheetContent({
                                   value: row.start,
                                 })
                               }
-                              className="h-8 flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-2.5"
+                              className="min-h-8 flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-2.5"
                             >
                               <Clock size={12} color={THEME_COLORS.zinc500} />
                               <Text className="text-xs font-bold text-navy-900">
@@ -386,19 +389,19 @@ function VisitingHoursSheetContent({
                                   value: row.end,
                                 })
                               }
-                              className="h-8 flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-2.5"
+                              className="min-h-8 flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-2.5"
                             >
                               <Clock size={12} color={THEME_COLORS.zinc500} />
                               <Text className="text-xs font-bold text-navy-900">{clockText(row.end)}</Text>
                             </Pressable>
 
-                            <Text className="text-[11px] text-text-muted">
+                            <Text className="text-xs text-text-muted">
                               {durationText(row.start, row.end)}
                             </Text>
 
                             <Pressable
                               accessibilityRole="button"
-                              accessibilityLabel="Remove this time slot"
+                              accessibilityLabel={t("screens.removeThisTimeSlot")}
                               hitSlop={10}
                               onPress={() => {
                                 setSaved(false);
@@ -419,9 +422,9 @@ function VisitingHoursSheetContent({
 
             {/* Days off */}
             <View className="flex-col gap-2 rounded-xl border border-line bg-surface p-3">
-              <Text className="text-sm font-bold text-text">Days off</Text>
+              <Text className="text-sm font-bold text-text">{t("rentals.hours.daysOffTitle")}</Text>
               <Text className="text-xs text-text-muted">
-                No visits on these dates, whatever weekly hours say.
+                {t("screens.noVisitsOnTheseDatesWhatever")}
               </Text>
 
               <View className="flex-row flex-wrap gap-1.5">
@@ -448,7 +451,7 @@ function VisitingHoursSheetContent({
                 <Input
                   value={newBlocked}
                   onChangeText={setNewBlocked}
-                  placeholder="YYYY-MM-DD"
+                  placeholder={t("screens.yyyyMmDd")}
                   className="flex-1 h-9 text-xs"
                 />
                 <Button
@@ -468,13 +471,13 @@ function VisitingHoursSheetContent({
                   }}
                   className="h-9 px-3"
                 >
-                  <Text className="text-xs font-semibold text-text">Add day off</Text>
+                  <Text className="text-xs font-semibold text-text">{t("rentals.hours.addDayOff")}</Text>
                 </Button>
               </View>
             </View>
 
             {error ? <Text className="text-xs text-rose-600">{error}</Text> : null}
-            {saved ? <Text className="text-xs text-emerald-600">Visiting hours saved.</Text> : null}
+            {saved ? <Text className="text-xs text-emerald-600">{t("stays.visitingHours.saved")}</Text> : null}
 
             <Button
               variant="primary"

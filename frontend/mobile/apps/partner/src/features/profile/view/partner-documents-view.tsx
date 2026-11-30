@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/profile/view/partner-documents-view.tsx
 import type { Schemas } from "@vsolve/api-client";
-import { Badge, Button, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, ErrorState, Skeleton, Text, useT } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
@@ -67,6 +67,7 @@ function formatDay(iso: string | null | undefined): string {
  * `/me/documents` (which `/me/application` also opens).
  */
 export function PartnerDocumentsView() {
+  const t = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const applicationQuery = usePartnerApplication();
@@ -123,9 +124,9 @@ export function PartnerDocumentsView() {
   if (applicationQuery.isError || !applicationQuery.data) {
     return container(
       <ErrorState
-        title="We could not load your application records"
+        title={t("screens.weCouldNotLoadYourApplication")}
         message={describeError(applicationQuery.error, "read").message}
-        actionLabel="Try again"
+        actionLabel={t("common.tryAgain")}
         onAction={() => void applicationQuery.refetch()}
       />,
     );
@@ -138,9 +139,9 @@ export function PartnerDocumentsView() {
   return container(
     <>
       <View>
-        <Text className="text-2xl font-bold text-navy-900">Application & KYC Documents</Text>
+        <Text className="text-2xl font-bold text-navy-900">{t("screens.applicationKycDocuments")}</Text>
         <Text className="mt-1 text-sm text-text-secondary">
-          Official registration records, identity proofs, and regulatory verification on file.
+          {t("screens.officialRegistrationRecordsIdentityProofsAnd")}
         </Text>
       </View>
 
@@ -162,7 +163,7 @@ export function PartnerDocumentsView() {
             ["Status", STATUS[app.status] ?? app.status],
           ].map(([label, value]) => (
             <View key={label} className="w-1/2">
-              <Text className="text-[10px] font-semibold uppercase text-text-muted">{label}</Text>
+              <Text className="text-xs font-semibold uppercase text-text-muted">{label}</Text>
               <Text className="mt-0.5 text-xs font-bold text-navy-900">{value}</Text>
             </View>
           ))}
@@ -172,13 +173,13 @@ export function PartnerDocumentsView() {
       <View className="gap-3">
         <View>
           <Text className="text-base font-bold text-navy-900">{`Documents (${documents.length})`}</Text>
-          <Text className="text-xs text-text-secondary">Securely stored and checked by Operations</Text>
+          <Text className="text-xs text-text-secondary">{t("screens.securelyStoredAndCheckedByOperations")}</Text>
         </View>
         {documents.length === 0 ? (
           <View className="items-center rounded-2xl border border-dashed border-line bg-surface p-6">
-            <Text className="text-sm font-bold text-navy-900">No documents on file</Text>
+            <Text className="text-sm font-bold text-navy-900">{t("screens.noDocumentsOnFile")}</Text>
             <Text className="mt-1 text-center text-xs text-text-secondary">
-              No verification documents have been uploaded to this account yet.
+              {t("screens.noVerificationDocumentsHaveBeenUploaded")}
             </Text>
           </View>
         ) : (
@@ -198,28 +199,28 @@ export function PartnerDocumentsView() {
       <View className="gap-3 rounded-2xl border border-line bg-surface p-4">
         <Text className="text-sm font-bold text-navy-900">{`Signed Agreements & Legal Consents (${app.consents.length})`}</Text>
         {app.consents.length === 0 ? (
-          <Text className="text-xs italic text-text-secondary">No legal agreements recorded.</Text>
+          <Text className="text-xs italic text-text-secondary">{t("screens.noLegalAgreementsRecorded")}</Text>
         ) : (
           app.consents.map((consent) => (
             <View key={consent.id} className="flex-row items-center justify-between gap-3 border-t border-line pt-3">
               <View className="min-w-0 flex-1">
                 <Text className="text-xs font-bold text-navy-900">{purposeLabel(consent.purpose)}</Text>
-                <Text className="mt-0.5 text-[11px] text-text-muted">
+                <Text className="mt-0.5 text-xs text-text-muted">
                   {`Version ${consent.document_version} • Accepted on ${formatDay(consent.accepted_at)}`}
                 </Text>
               </View>
-              <Badge tone="success">Active</Badge>
+              <Badge tone="success">{t("me.language.activeBadge")}</Badge>
             </View>
           ))
         )}
       </View>
 
       <View className="gap-3 rounded-2xl border border-line bg-surface-sunken p-4">
-        <Text className="text-sm font-bold text-navy-900">Need to update verified documents?</Text>
+        <Text className="text-sm font-bold text-navy-900">{t("screens.needToUpdateVerifiedDocuments")}</Text>
         <Text className="text-xs leading-5 text-text-secondary">
           {`To renew an expired ID or update bank certificates, contact the Partner Operations desk at ${PARTNER_SUPPORT_PHONE_DISPLAY} (${PARTNER_SUPPORT_HOURS}).`}
         </Text>
-        <Button onPress={() => void Linking.openURL(`tel:${PARTNER_SUPPORT_PHONE}`)}>Call Support Desk</Button>
+        <Button onPress={() => void Linking.openURL(`tel:${PARTNER_SUPPORT_PHONE}`)}>{t("screens.callSupportDesk")}</Button>
       </View>
     </>,
   );
@@ -238,34 +239,35 @@ function DocumentCard({
   onView: () => void;
   onReupload: () => void;
 }) {
+  const t = useT();
   const meta = KIND[doc.kind] ?? OTHER_KIND;
   const rejected = doc.status === "REJECTED";
   return (
     <View className="gap-3 rounded-2xl border border-line bg-surface p-4">
       <View className="flex-row flex-wrap items-center gap-2">
         <Text className="text-sm font-bold text-navy-900">{meta.title}</Text>
-        {doc.status === "APPROVED" ? <Badge tone="success">Approved</Badge> : null}
-        {doc.status === "PENDING" ? <Badge tone="warning">Under Review</Badge> : null}
-        {rejected ? <Badge tone="danger">Rejected</Badge> : null}
+        {doc.status === "APPROVED" ? <Badge tone="success">{t("apply.documents.status.approved")}</Badge> : null}
+        {doc.status === "PENDING" ? <Badge tone="warning">{t("screens.underReview")}</Badge> : null}
+        {rejected ? <Badge tone="danger">{t("crew.documents.rejected")}</Badge> : null}
       </View>
       <Text className="text-xs text-text-secondary">{meta.subtitle}</Text>
-      <Text className="text-[11px] text-text-muted">
+      <Text className="text-xs text-text-muted">
         {`Uploaded: ${formatDay(doc.uploaded_at)} • Format: ${doc.content_type.split("/")[1]?.toUpperCase() || "DOC"} • Size: ${formatBytes(doc.size_bytes)}${doc.scan_status === "CLEAN" ? " • Scanned & Secure" : ""}`}
       </Text>
       <View className="flex-row flex-wrap gap-2">
-        <Button variant="outline" size="sm" loading={isOpening} loadingLabel="Opening" onPress={onView}>
-          View
+        <Button variant="outline" size="sm" loading={isOpening} loadingLabel={t("screens.opening")} onPress={onView}>
+          {t("screens.view")}
         </Button>
         {rejected ? (
           <Button size="sm" onPress={onReupload}>
-            Re-upload
+            {t("screens.reUpload")}
           </Button>
         ) : null}
       </View>
       {error ? <Text className="text-xs text-danger-text">{error}</Text> : null}
       {rejected ? (
         <View className="rounded-xl border border-rose-200 bg-rose-50 p-3">
-          <Text className="text-xs font-bold text-rose-950">Action Required: Document Needs Re-upload</Text>
+          <Text className="text-xs font-bold text-rose-950">{t("screens.actionRequiredDocumentNeedsReUpload")}</Text>
           <Text className="mt-0.5 text-xs text-rose-800">
             {doc.review_reason || "This document could not be verified by Operations. Please re-upload a clear and valid copy."}
           </Text>

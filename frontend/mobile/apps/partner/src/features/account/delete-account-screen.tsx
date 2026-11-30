@@ -1,5 +1,5 @@
 import { ApiRequestError } from "@vsolve/api-client";
-import { Text, useT } from "@vsolve/mobile-ui";
+import { Text, useT, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { useMobileLogout } from "@vsolve/mobile-core";
 import { useRouter } from "expo-router";
 import { Check, Trash2 } from "lucide-react-native";
@@ -202,6 +202,7 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
             {/* Type DELETE Input Box */}
             <View style={styles.inputWrapper}>
               <TextInput
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 value={confirmInput}
                 onChangeText={setConfirmInput}
                 placeholder="DELETE"
@@ -250,7 +251,7 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
             <View style={styles.buttonStack}>
               <Pressable cssInterop={false}
                 accessibilityRole="button"
-                accessibilityLabel="Delete my account"
+                accessibilityLabel={t("apply.account.delete.confirm")}
                 onPress={() => setStep("STEP_2_CONFIRM")}
                 style={({ pressed }) => [
                   styles.solidRedButton,
@@ -262,7 +263,7 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
 
               <Pressable cssInterop={false}
                 accessibilityRole="button"
-                accessibilityLabel="Keep my account"
+                accessibilityLabel={t("apply.account.delete.keep")}
                 onPress={() => router.back()}
                 style={({ pressed }) => [
                   styles.outlineButton,
@@ -277,7 +278,7 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
           {step === "STEP_2_CONFIRM" ? (
             <Pressable cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Delete my account"
+              accessibilityLabel={t("apply.account.delete.confirm")}
               disabled={!isConfirmed || isDeleting}
               onPress={handleDeleteSubmit}
               style={({ pressed }) => [
@@ -297,7 +298,7 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
           {step === "STEP_3_DONE" ? (
             <Pressable cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel="Done"
+              accessibilityLabel={t("common.done")}
               onPress={handleDone}
               style={({ pressed }) => [
                 styles.solidOrangeButton,

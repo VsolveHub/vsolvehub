@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/capability/view/capability-status-list.tsx
-import { Badge, Button, Card, cn, EmptyState, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, Card, cn, EmptyState, Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 
@@ -20,16 +20,17 @@ export interface CapabilityStatusListProps {
 }
 
 export function CapabilityStatusList({ state, onRetry, className }: CapabilityStatusListProps) {
+  const t = useT();
   return (
     <AsyncSection
       state={state}
-      label="Loading what you are approved for"
+      label={t("me.capability.statusList.loading")}
       onRetry={onRetry}
       isEmpty={(rows) => rows.length === 0}
       empty={
         <EmptyState
-          title="You have not asked for any specialist work yet"
-          description="Workforce and project work need approval before they switch on. Everything else on your account works as it does today."
+          title={t("me.capability.statusList.emptyTitle")}
+          description={t("me.capability.statusList.emptyDescription")}
         />
       }
     >
@@ -69,12 +70,13 @@ function CapabilityStatusCard({ row }: { row: CapabilityStatusRow }) {
 }
 
 function DecidedAt({ presentation }: { presentation: CapabilityPresentation }) {
+  const t = useT();
   if (presentation.decidedAt === null || presentation.isWaiting) return null;
   const parsed = Date.parse(presentation.decidedAt);
   if (Number.isNaN(parsed)) return null;
   return (
     <Text className="mt-2 text-xs text-text-muted">
-      Decided{" "}
+      {t("me.capability.statusList.decidedLabel")}{" "}
       {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(parsed)}
       {presentation.decisionReasonCode ? ` · reference ${presentation.decisionReasonCode}` : ""}
     </Text>
@@ -88,6 +90,7 @@ function CapabilityActionControl({
   presentation: CapabilityPresentation;
   variant?: "primary" | "secondary";
 }) {
+  const t = useT();
   const router = useRouter();
   const action = presentation.action;
 
@@ -97,7 +100,7 @@ function CapabilityActionControl({
     case "WAIT":
       return (
         <Text className="mt-3 text-sm text-text-muted">
-          Nothing to do right now. We will message you when this moves.
+          {t("me.capability.action.waitMessage")}
         </Text>
       );
     case "FIX":

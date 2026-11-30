@@ -1,4 +1,4 @@
-import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 
 import { openSupportCall, openSupportEmail } from "@/features/support/contact";
@@ -15,6 +15,7 @@ import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { NavyHeaderLayout } from "@/features/onboarding/components/navy-header-layout";
 
 export function HelpSupportScreen() {
+  const t = useT();
   const router = useRouter();
 
   const handleOpenUrl = async (url: string) => {
@@ -27,8 +28,8 @@ export function HelpSupportScreen() {
 
   return (
     <NavyHeaderLayout
-      title="How can we help?"
-      subtitle="Get in touch with our team or find answers to common questions."
+      title={t("screens.howCanWeHelp")}
+      subtitle={t("screens.getInTouchWithOurTeam")}
       onBack={() => router.back()}
     >
       <View style={styles.container}>
@@ -37,7 +38,7 @@ export function HelpSupportScreen() {
           {/* Row 1: WhatsApp */}
           <Pressable cssInterop={false}
             accessibilityRole="button"
-            accessibilityLabel="Chat on WhatsApp"
+            accessibilityLabel={t("screens.chatOnWhatsapp")}
             onPress={() => handleOpenUrl("https://wa.me/918008765832")}
             style={({ pressed }) => [styles.rowCard, pressed ? styles.rowCardPressed : null]}
           >
@@ -46,8 +47,8 @@ export function HelpSupportScreen() {
                 <MessageCircle size={20} color="#16a34a" strokeWidth={2.4} />
               </View>
               <View style={styles.rowInfo}>
-                <Text style={styles.rowTitle}>Chat on WhatsApp</Text>
-                <Text style={styles.rowSubtitle}>Get quick answers</Text>
+                <Text style={styles.rowTitle}>{t("screens.chatOnWhatsapp")}</Text>
+                <Text style={styles.rowSubtitle}>{t("screens.getQuickAnswers")}</Text>
               </View>
             </View>
             <ChevronRight size={18} color="#94a3b8" />
@@ -56,7 +57,7 @@ export function HelpSupportScreen() {
           {/* Row 2: Call support */}
           <Pressable cssInterop={false}
             accessibilityRole="button"
-            accessibilityLabel="Call support"
+            accessibilityLabel={t("screens.callSupport2")}
             onPress={openSupportCall}
             style={({ pressed }) => [styles.rowCard, pressed ? styles.rowCardPressed : null]}
           >
@@ -65,8 +66,8 @@ export function HelpSupportScreen() {
                 <Phone size={18} color="#00112e" strokeWidth={2.2} />
               </View>
               <View style={styles.rowInfo}>
-                <Text style={styles.rowTitle}>Call support</Text>
-                <Text style={styles.rowSubtitle}>Speak to our team</Text>
+                <Text style={styles.rowTitle}>{t("screens.callSupport2")}</Text>
+                <Text style={styles.rowSubtitle}>{t("screens.speakToOurTeam")}</Text>
               </View>
             </View>
             <ChevronRight size={18} color="#94a3b8" />
@@ -75,7 +76,7 @@ export function HelpSupportScreen() {
           {/* Row 3: Email us */}
           <Pressable cssInterop={false}
             accessibilityRole="button"
-            accessibilityLabel="Email us"
+            accessibilityLabel={t("screens.emailUs")}
             onPress={() => openSupportEmail()}
             style={({ pressed }) => [styles.rowCard, pressed ? styles.rowCardPressed : null]}
           >
@@ -84,8 +85,8 @@ export function HelpSupportScreen() {
                 <Mail size={18} color="#00112e" strokeWidth={2.2} />
               </View>
               <View style={styles.rowInfo}>
-                <Text style={styles.rowTitle}>Email us</Text>
-                <Text style={styles.rowSubtitle}>We usually reply within 24 hours</Text>
+                <Text style={styles.rowTitle}>{t("screens.emailUs")}</Text>
+                <Text style={styles.rowSubtitle}>{t("screens.weUsuallyReplyWithin24Hours")}</Text>
               </View>
             </View>
             <ChevronRight size={18} color="#94a3b8" />
@@ -94,7 +95,7 @@ export function HelpSupportScreen() {
           {/* Row 4: FAQs */}
           <Pressable cssInterop={false}
             accessibilityRole="button"
-            accessibilityLabel="FAQs"
+            accessibilityLabel={t("screens.faqs")}
             onPress={() => handleOpenUrl("https://vsolvehub.com/faqs")}
             style={({ pressed }) => [styles.rowCard, pressed ? styles.rowCardPressed : null]}
           >
@@ -103,8 +104,8 @@ export function HelpSupportScreen() {
                 <HelpCircle size={18} color="#00112e" strokeWidth={2.2} />
               </View>
               <View style={styles.rowInfo}>
-                <Text style={styles.rowTitle}>FAQs</Text>
-                <Text style={styles.rowSubtitle}>Browse common questions</Text>
+                <Text style={styles.rowTitle}>{t("screens.faqs")}</Text>
+                <Text style={styles.rowSubtitle}>{t("screens.browseCommonQuestions")}</Text>
               </View>
             </View>
             <ChevronRight size={18} color="#94a3b8" />
@@ -117,9 +118,9 @@ export function HelpSupportScreen() {
             <Users size={22} color="#00112e" strokeWidth={2} />
           </View>
           <View style={styles.bottomInfoText}>
-            <Text style={styles.bottomTitle}>We&apos;re here to help</Text>
-            <Text style={styles.bottomSubtitle}>Real people. Real support.</Text>
-            <Text style={styles.bottomHours}>Monday – Friday, 9am – 6pm.</Text>
+            <Text style={styles.bottomTitle}>{t("screens.weReHereToHelp")}</Text>
+            <Text style={styles.bottomSubtitle}>{t("screens.realPeopleRealSupport")}</Text>
+            <Text style={styles.bottomHours}>{t("screens.mondayFriday9am6pm")}</Text>
           </View>
         </View>
       </View>

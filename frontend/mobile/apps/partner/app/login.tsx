@@ -4,7 +4,7 @@
 import { ApiRequestError } from "@vsolve/api-client";
 import { safeNextPath } from "@vsolve/query/native";
 import { useAuthStore, useMobileOtpFlow } from "@vsolve/mobile-core";
-import { Card, OtpForm, Text } from "@vsolve/mobile-ui";
+import { Card, OtpForm, Text, useT } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   CheckCircle2,
@@ -24,6 +24,7 @@ import { LOGIN_COPY } from "@/features/session/model/login-copy";
 import { MobileLogin } from "@/features/session/view/mobile-login";
 
 export default function LoginScreen() {
+  const t = useT();
   const router = useRouter();
   const params = useLocalSearchParams<{ next?: string; phone?: string; switch?: string }>();
   const { width } = useWindowDimensions();
@@ -82,7 +83,7 @@ export default function LoginScreen() {
   if (status === "loading") {
     return (
       <View className="flex-1 items-center justify-center bg-canvas">
-        <Text className="text-text-secondary">Checking your session…</Text>
+        <Text className="text-text-secondary">{t("common.checkingSession")}</Text>
       </View>
     );
   }
@@ -114,7 +115,7 @@ export default function LoginScreen() {
           }}
         >
           <Text style={{ fontSize: 18, fontWeight: "900", color: "#00112e", marginBottom: 6 }}>
-            Already Signed In
+            {t("screens.alreadySignedIn")}
           </Text>
           <Text style={{ fontSize: 13, color: "#756c5e", textAlign: "center", marginBottom: 20 }}>
             {goingToApplication ? "Taking you to your application…" : "Taking you to your workspace…"}
@@ -154,7 +155,7 @@ export default function LoginScreen() {
               })}
             >
               <Text style={{ fontSize: 13, fontWeight: "700", color: "#00112e" }}>
-                Sign in with a different number
+                {t("screens.signInWithADifferentNumber")}
               </Text>
             </Pressable>
           </View>
@@ -223,7 +224,7 @@ export default function LoginScreen() {
                 >
                   <View style={{ width: 8, height: 8, borderRadius: 9999, backgroundColor: "#059669" }} />
                   <Text style={{ fontSize: 12, fontWeight: "700", color: "#00112e" }}>
-                    Partner Onboarding Portal
+                    {t("screens.partnerOnboardingPortal")}
                   </Text>
                 </View>
 
@@ -242,7 +243,7 @@ export default function LoginScreen() {
                 >
                   <Sparkles size={13} color="#d97706" />
                   <Text style={{ fontSize: 12, fontWeight: "700", color: "#92400e" }}>
-                    Desktop Registration
+                    {t("screens.desktopRegistration")}
                   </Text>
                 </View>
               </View>
@@ -258,7 +259,7 @@ export default function LoginScreen() {
                     color: "#00112e",
                   }}
                 >
-                  Register & Verify as a Partner on Desktop
+                  {t("screens.registerVerifyAsAPartnerOn")}
                 </Text>
                 <Text
                   style={{
@@ -268,7 +269,7 @@ export default function LoginScreen() {
                     maxWidth: 500,
                   }}
                 >
-                  Enter your mobile number to register as a new partner or continue your document verification. Once approved, live dispatches operate exclusively on our Partner Mobile App.
+                  {t("screens.enterYourMobileNumberToRegister")}
                 </Text>
               </View>
 
@@ -289,11 +290,11 @@ export default function LoginScreen() {
                   <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
                     <ShieldCheck size={16} color="#059669" />
                     <Text style={{ fontSize: 13, fontWeight: "700", color: "#00112e" }}>
-                      KYC & Document Review
+                      {t("screens.kycDocumentReview")}
                     </Text>
                   </View>
                   <Text style={{ fontSize: 12, lineHeight: 18, color: "#453f37" }}>
-                    Fast 24-hour verification for Government ID, Address Proof & bank accounts.
+                    {t("screens.fast24HourVerificationForGovernment")}
                   </Text>
                 </View>
 
@@ -312,11 +313,11 @@ export default function LoginScreen() {
                   <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
                     <Smartphone size={16} color="#2563eb" />
                     <Text style={{ fontSize: 13, fontWeight: "700", color: "#00112e" }}>
-                      Mobile App Operations
+                      {t("screens.mobileAppOperations")}
                     </Text>
                   </View>
                   <Text style={{ fontSize: 12, lineHeight: 18, color: "#453f37" }}>
-                    Daily job requests, turn-by-turn navigation, and customer chat run on phone.
+                    {t("screens.dailyJobRequestsTurnByTurn")}
                   </Text>
                 </View>
               </View>
@@ -326,14 +327,14 @@ export default function LoginScreen() {
                 <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
                   <CheckCircle2 size={15} color="#059669" />
                   <Text style={{ fontSize: 12, fontWeight: "600", color: "#756c5e" }}>
-                    15,000+ Verified Partners
+                    {t("screens.15000VerifiedPartners")}
                   </Text>
                 </View>
                 <Text style={{ color: "#a89f90" }}>•</Text>
                 <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
                   <CheckCircle2 size={15} color="#059669" />
                   <Text style={{ fontSize: 12, fontWeight: "600", color: "#756c5e" }}>
-                    Direct Bank Deposits
+                    {t("screens.directBankDeposits")}
                   </Text>
                 </View>
               </View>
@@ -354,7 +355,7 @@ export default function LoginScreen() {
               }}
             >
               {/* Navy Header Banner with subtle ambient glow and pill badge */}
-              <View className="relative overflow-hidden bg-[#00112e] px-6 py-7">
+              <View className="relative overflow-hidden bg-navy-900 px-6 py-7">
                 {/* Ambient Orange Glow in Top Right */}
                 <View
                   pointerEvents="none"
@@ -370,8 +371,8 @@ export default function LoginScreen() {
                 />
 
                 <View className="self-start rounded-full border border-white/10 bg-white/10 px-2.5 py-0.5 mb-3">
-                  <Text className="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">
-                    PARTNER SIGN IN
+                  <Text className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                    {t("screens.partnerSignIn")}
                   </Text>
                 </View>
 
@@ -396,7 +397,7 @@ export default function LoginScreen() {
             {/* Helpdesk Contact Link Below Card (Navigates in the SAME TAB) */}
             <Pressable cssInterop={false}
               accessibilityRole="link"
-              accessibilityLabel="Partner Helpdesk Contact"
+              accessibilityLabel={t("screens.partnerHelpdeskContact")}
               onPress={() => router.push("/contact")}
               style={({ pressed }) => ({
                 marginTop: 20,

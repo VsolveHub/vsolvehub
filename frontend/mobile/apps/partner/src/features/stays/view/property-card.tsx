@@ -1,4 +1,4 @@
-import { Badge, Button, Card, Dialog, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, Card, Dialog, Text, useT } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Image, Pressable, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -54,6 +54,7 @@ export function PropertyCard({
   onVisitingHours: (property: StayProperty) => void;
   onManagePhotos?: (property: StayProperty) => void;
 }) {
+  const t = useT();
   const qc = useQueryClient();
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [confirmPauseOpen, setConfirmPauseOpen] = useState(false);
@@ -141,7 +142,7 @@ export function PropertyCard({
           ) : (
             <View className="h-52 w-full items-center justify-center">
               <Text className="text-3xl">🏢</Text>
-              <Text className="mt-1 text-xs text-text-muted">No photos yet</Text>
+              <Text className="mt-1 text-xs text-text-muted">{t("screens.noPhotosYet")}</Text>
             </View>
           )}
 
@@ -151,7 +152,7 @@ export function PropertyCard({
               <Pressable
                 hitSlop={8}
                 onPress={handlePrev}
-                accessibilityLabel="Previous photo"
+                accessibilityLabel={t("stays.carousel.previous")}
                 style={{ transform: [{ translateY: -16 }] }}
                 className="absolute left-2.5 top-1/2 size-8 rounded-full bg-white/90 items-center justify-center shadow-xs z-20 active:bg-white"
               >
@@ -161,7 +162,7 @@ export function PropertyCard({
               <Pressable
                 hitSlop={8}
                 onPress={handleNext}
-                accessibilityLabel="Next photo"
+                accessibilityLabel={t("stays.carousel.next")}
                 style={{ transform: [{ translateY: -16 }] }}
                 className="absolute right-2.5 top-1/2 size-8 rounded-full bg-white/90 items-center justify-center shadow-xs z-20 active:bg-white"
               >
@@ -170,7 +171,7 @@ export function PropertyCard({
 
               {/* Photo counter pill */}
               <View className="absolute bottom-2.5 left-2.5 rounded-full bg-black/60 px-2.5 py-0.5 z-20">
-                <Text className="text-[11px] font-semibold text-white">
+                <Text className="text-xs font-semibold text-white">
                   {activePhotoIndex + 1} / {photoSlides.length}
                 </Text>
               </View>
@@ -182,12 +183,12 @@ export function PropertyCard({
             {property.listing_status === "PAUSED" ? (
               <View className="rounded-full bg-black/60 px-2.5 py-1">
                 <Text className="text-xs font-semibold text-white">
-                  Paused — hidden from guests
+                  {t("stays.status.paused")}
                 </Text>
               </View>
             ) : property.listing_status === "LIVE" ? (
               <View className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1">
-                <Text className="text-xs font-semibold text-emerald-700">Live</Text>
+                <Text className="text-xs font-semibold text-emerald-700">{t("rentals.assetCard.live")}</Text>
               </View>
             ) : (
               <Badge tone={status.tone}>{status.label}</Badge>
@@ -203,7 +204,7 @@ export function PropertyCard({
             {property.location_text ? (
               <View className="flex-row items-center gap-1">
                 <MapPin size={13} color="#71717a" />
-                <Text className="text-xs text-text-secondary font-medium" numberOfLines={1}>
+                <Text className="text-xs text-text-secondary font-medium">
                   {property.location_text}
                 </Text>
               </View>
@@ -213,7 +214,7 @@ export function PropertyCard({
               {cheapest !== null
                 ? `From ${formatPaise(cheapest)} ${ratePeriodSuffix(property.price_period)} · `
                 : ""}
-              {totalAvailableRooms} of {totalRoomUnits} rooms available
+              {totalAvailableRooms} of {totalRoomUnits} {t("screens.roomsAvailable")}
             </Text>
 
             {note ? (
@@ -239,7 +240,7 @@ export function PropertyCard({
                 <Pressable
                   disabled={act.isPending || activeRooms.length === 0}
                   onPress={() => act.mutate("publish")}
-                  className="rounded-xl bg-[#f87000] px-4 py-2 items-center justify-center active:opacity-90 shadow-xs"
+                  className="rounded-xl bg-signal-500 px-4 py-2 items-center justify-center active:opacity-90 shadow-xs"
                 >
                   <Text className="text-xs font-bold text-white">
                     {act.isPending ? "Publishing…" : "Publish"}
@@ -253,7 +254,7 @@ export function PropertyCard({
                   onPress={() => setConfirmPauseOpen(true)}
                   className="rounded-xl border border-line bg-surface px-4 py-2 items-center justify-center active:bg-surface-hover shadow-xs"
                 >
-                  <Text className="text-xs font-semibold text-navy-900">Pause</Text>
+                  <Text className="text-xs font-semibold text-navy-900">{t("stays.card.pause")}</Text>
                 </Pressable>
               ) : null}
 
@@ -261,9 +262,9 @@ export function PropertyCard({
                 <Pressable
                   disabled={act.isPending}
                   onPress={() => act.mutate("resume")}
-                  className="rounded-xl bg-[#f87000] px-4 py-2 items-center justify-center active:opacity-90 shadow-xs"
+                  className="rounded-xl bg-signal-500 px-4 py-2 items-center justify-center active:opacity-90 shadow-xs"
                 >
-                  <Text className="text-xs font-bold text-white">Resume</Text>
+                  <Text className="text-xs font-bold text-white">{t("stays.card.resume")}</Text>
                 </Pressable>
               ) : null}
 
@@ -273,14 +274,14 @@ export function PropertyCard({
                     onPress={() => onManageRooms(property)}
                     className="rounded-xl border border-line bg-surface px-4 py-2 items-center justify-center active:bg-surface-hover shadow-xs"
                   >
-                    <Text className="text-xs font-semibold text-navy-900">Rooms</Text>
+                    <Text className="text-xs font-semibold text-navy-900">{t("stays.card.rooms")}</Text>
                   </Pressable>
 
                   <Pressable
                     onPress={() => onEditDetails(property)}
                     className="rounded-xl border border-line bg-surface px-4 py-2 items-center justify-center active:bg-surface-hover shadow-xs"
                   >
-                    <Text className="text-xs font-semibold text-navy-900">Edit details</Text>
+                    <Text className="text-xs font-semibold text-navy-900">{t("crew.roster.editDetails")}</Text>
                   </Pressable>
                 </>
               ) : (
@@ -289,7 +290,7 @@ export function PropertyCard({
                   onPress={() => act.mutate("restore")}
                   className="rounded-xl border border-line bg-surface px-4 py-2 items-center justify-center active:bg-surface-hover shadow-xs"
                 >
-                  <Text className="text-xs font-semibold text-navy-900">Restore</Text>
+                  <Text className="text-xs font-semibold text-navy-900">{t("stays.card.restore")}</Text>
                 </Pressable>
               )}
             </View>
@@ -301,14 +302,14 @@ export function PropertyCard({
                   onPress={() => onManagePhotos?.(property)}
                   className="rounded-xl border border-line bg-surface px-4 py-2 items-center justify-center active:bg-surface-hover shadow-xs"
                 >
-                  <Text className="text-xs font-semibold text-navy-900">Building photos</Text>
+                  <Text className="text-xs font-semibold text-navy-900">{t("stays.card.buildingPhotos")}</Text>
                 </Pressable>
 
                 <Pressable
                   onPress={() => onVisitingHours(property)}
                   className="rounded-xl border border-line bg-surface px-4 py-2 items-center justify-center active:bg-surface-hover shadow-xs"
                 >
-                  <Text className="text-xs font-semibold text-navy-900">Visiting hours</Text>
+                  <Text className="text-xs font-semibold text-navy-900">{t("stays.visitingHours.heading")}</Text>
                 </Pressable>
               </View>
             ) : null}
@@ -320,7 +321,7 @@ export function PropertyCard({
                 className="self-start pt-1"
               >
                 <Text className="text-xs font-semibold text-text-muted active:text-text">
-                  Archive
+                  {t("crew.roster.archive")}
                 </Text>
               </Pressable>
             ) : null}
@@ -333,12 +334,12 @@ export function PropertyCard({
       <Dialog
         open={confirmPauseOpen}
         onOpenChange={setConfirmPauseOpen}
-        title="Pause this stay?"
-        description="Guests won't be able to find or book this property while paused. Existing bookings continue normally."
+        title={t("screens.pauseThisStay")}
+        description={t("screens.guestsWonTBeAbleTo")}
       >
         <View className="flex-row justify-end gap-2 pt-3">
           <Button variant="ghost" size="sm" onPress={() => setConfirmPauseOpen(false)}>
-            <Text className="text-xs font-semibold text-text">Keep Live</Text>
+            <Text className="text-xs font-semibold text-text">{t("screens.keepLive")}</Text>
           </Button>
           <Button
             variant="primary"
@@ -357,12 +358,12 @@ export function PropertyCard({
       <Dialog
         open={confirmArchiveOpen}
         onOpenChange={setConfirmArchiveOpen}
-        title="Archive this property?"
-        description="Archiving hides the property from all guests. You can restore it later from your archived properties."
+        title={t("screens.archiveThisProperty")}
+        description={t("screens.archivingHidesThePropertyFromAll")}
       >
         <View className="flex-row justify-end gap-2 pt-3">
           <Button variant="ghost" size="sm" onPress={() => setConfirmArchiveOpen(false)}>
-            <Text className="text-xs font-semibold text-text">Cancel</Text>
+            <Text className="text-xs font-semibold text-text">{t("common.cancel")}</Text>
           </Button>
           <Button
             variant="primary"

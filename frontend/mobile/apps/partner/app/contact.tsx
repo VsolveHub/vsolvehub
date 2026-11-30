@@ -1,4 +1,4 @@
-import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 import * as WebBrowser from "expo-web-browser";
 import { Clock, Mail, MapPin, MessageCircle, Phone, ShieldCheck } from "lucide-react-native";
 import { Platform, Pressable, ScrollView, StatusBar, useWindowDimensions, View } from "react-native";
@@ -41,6 +41,7 @@ const CHANNELS = [
 ];
 
 export default function ContactScreen() {
+  const t = useT();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
   const insets = useSafeAreaInsets();
@@ -61,7 +62,7 @@ export default function ContactScreen() {
           <View className="flex-row items-center gap-1.5 rounded-full border border-slate-300 bg-slate-100 px-3.5 py-1 shadow-xs mb-3">
             <ShieldCheck size={14} color="#059669" />
             <Text className="text-xs font-bold text-navy-900">
-              Partner Support & Helpline
+              {t("screens.partnerSupportHelpline")}
             </Text>
           </View>
 
@@ -76,7 +77,7 @@ export default function ContactScreen() {
             }}
             className="text-center"
           >
-            Contact us
+            {t("screens.contactUs")}
           </Text>
 
           <Text
@@ -89,7 +90,7 @@ export default function ContactScreen() {
             }}
             className="text-center"
           >
-            Questions about becoming a partner or need help with your account? Reach our dedicated partner support team any day, 9am–9pm.
+            {t("screens.questionsAboutBecomingAPartnerOr")}
           </Text>
         </View>
 
@@ -137,9 +138,9 @@ export default function ContactScreen() {
               <Clock size={20} color="#7c3aed" />
             </View>
             <View className="flex-1">
-              <Text className="text-sm font-bold text-navy-900">Operating Hours</Text>
+              <Text className="text-sm font-bold text-navy-900">{t("screens.operatingHours")}</Text>
               <Text className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Monday through Sunday, 9:00 AM – 9:00 PM IST
+                {t("screens.mondayThroughSunday900Am")}
               </Text>
             </View>
           </View>
@@ -153,9 +154,9 @@ export default function ContactScreen() {
               <MapPin size={20} color="#0d9488" />
             </View>
             <View className="flex-1">
-              <Text className="text-sm font-bold text-navy-900">Partner Onboarding Hub</Text>
+              <Text className="text-sm font-bold text-navy-900">{t("screens.partnerOnboardingHub")}</Text>
               <Text className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Hitech City, Hyderabad, Telangana 500081
+                {t("screens.hitechCityHyderabadTelangana500081")}
               </Text>
             </View>
           </View>

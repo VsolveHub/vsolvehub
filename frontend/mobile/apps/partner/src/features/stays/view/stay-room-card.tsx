@@ -74,7 +74,7 @@ export function StayRoomCard({
         )}
         {photoCount > 1 ? (
           <View className="absolute bottom-2 right-2 rounded-md bg-navy-900/80 px-2 py-0.5">
-            <Text className="text-[11px] font-semibold text-white">
+            <Text className="text-xs font-semibold text-white">
               {photoCount} photos
             </Text>
           </View>
@@ -92,7 +92,7 @@ export function StayRoomCard({
       <View className="flex flex-1 flex-col gap-2 p-3.5">
         <View>
           <Text className="text-base font-bold text-text">{title}</Text>
-          <Text className="text-xs font-medium text-text-muted" numberOfLines={1}>
+          <Text className="text-xs font-medium text-text-muted">
             {subtitle}
           </Text>
         </View>
@@ -100,7 +100,7 @@ export function StayRoomCard({
         {location ? (
           <View className="flex-row items-center gap-1">
             <MapPin size={12} color={THEME_COLORS.muted} />
-            <Text className="text-xs text-text-muted" numberOfLines={1}>
+            <Text className="text-xs text-text-muted">
               {location}
             </Text>
           </View>
@@ -112,7 +112,7 @@ export function StayRoomCard({
               key={index}
               className={`rounded-full border px-2 py-0.5 ${CHIP_BG[chip.tone]}`}
             >
-              <Text className={`text-[11px] font-semibold ${CHIP_TEXT[chip.tone]}`}>
+              <Text className={`text-xs font-semibold ${CHIP_TEXT[chip.tone]}`}>
                 {chip.label}
               </Text>
             </View>

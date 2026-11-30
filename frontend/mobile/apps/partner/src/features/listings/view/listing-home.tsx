@@ -1,5 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Badge, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
+import { Badge, ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   ArrowRight,
@@ -72,6 +72,7 @@ function interviewTime(app: PartnerApplication): number {
 }
 
 export function ListingHome() {
+  const t = useT();
   const router = useRouter();
   const [now] = useState(() => new Date());
 
@@ -111,7 +112,7 @@ export function ListingHome() {
     return (
       <View className="flex-1 items-center justify-center p-8 bg-canvas">
         <Spinner size="lg" />
-        <Text className="mt-3 text-sm text-text-secondary">Loading your jobs…</Text>
+        <Text className="mt-3 text-sm text-text-secondary">{t("listings.home.loadingJobs")}</Text>
       </View>
     );
   }
@@ -121,9 +122,9 @@ export function ListingHome() {
     return (
       <View className="flex-1 justify-center p-6 bg-canvas">
         <ErrorState
-          title="Could not load jobs"
+          title={t("screens.couldNotLoadJobs")}
           message={failure instanceof Error ? failure.message : "Something went wrong"}
-          actionLabel="Retry"
+          actionLabel={t("common.retry")}
           onAction={onRefresh}
         />
       </View>
@@ -162,7 +163,7 @@ export function ListingHome() {
     >
       {/* Overview */}
       <View className="gap-0.5 px-0.5">
-        <Text className="text-xl font-semibold tracking-tight text-text">Dashboard</Text>
+        <Text className="text-xl font-semibold tracking-tight text-text">{t("screens.dashboard")}</Text>
         <Text className="text-sm text-text-secondary">
           {now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
         </Text>
@@ -172,14 +173,14 @@ export function ListingHome() {
         <View className="flex-row gap-3">
           <View className="flex-1">
             <TallyCard
-              label="Open jobs"
+              label={t("listings.home.openJobs")}
               value={h?.active_listings ?? open.length}
               icon={<Briefcase size={15} color="#756c5e" strokeWidth={1.8} />}
             />
           </View>
           <View className="flex-1">
             <TallyCard
-              label="New applicants"
+              label={t("listings.home.newApplicants")}
               value={h?.new_applications ?? toReview.length}
               icon={<Users size={15} color="#756c5e" strokeWidth={1.8} />}
             />
@@ -189,14 +190,14 @@ export function ListingHome() {
         <View className="flex-row gap-3">
           <View className="flex-1">
             <TallyCard
-              label="Shortlisted"
+              label={t("listings.applicant.step.shortlisted")}
               value={totals.shortlisted}
               icon={<User size={15} color="#756c5e" strokeWidth={1.8} />}
             />
           </View>
           <View className="flex-1">
             <TallyCard
-              label="Hired / connected"
+              label={t("listings.home.hiredConnected")}
               value={totals.connected}
               hint={`${totals.views} job views`}
               icon={<UserCheck size={15} color="#756c5e" strokeWidth={1.8} />}
@@ -216,16 +217,16 @@ export function ListingHome() {
           }}
           className="items-center gap-3 p-6 text-center"
         >
-          <Text className="text-base font-semibold text-text">No open jobs right now</Text>
+          <Text className="text-base font-semibold text-text">{t("listings.home.noOpenJobs")}</Text>
           <Text className="text-center text-xs text-text-secondary leading-relaxed">
-            Post a job in a couple of minutes. Matching candidates are told straight away.
+            {t("listings.home.noOpenJobsHint")}
           </Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push("/listings/post" as never)}
             className="mt-1 rounded-xl bg-signal-500 py-2.5 px-4 active:opacity-90"
           >
-            <Text className="text-xs font-semibold text-white">Post a job</Text>
+            <Text className="text-xs font-semibold text-white">{t("listings.header.postJob")}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -234,7 +235,7 @@ export function ListingHome() {
       {toReview.length > 0 ? (
         <View className="gap-2.5">
           <SectionHeader
-            title="New applicants to review"
+            title={t("listings.home.newApplicantsToReview")}
             icon={<Users size={15} color="#756c5e" strokeWidth={1.8} />}
             count={toReview.length}
           />
@@ -256,7 +257,7 @@ export function ListingHome() {
       {interviews.length > 0 ? (
         <View className="gap-2.5">
           <SectionHeader
-            title="Upcoming interviews"
+            title={t("screens.upcomingInterviews")}
             icon={<CalendarClock size={15} color="#756c5e" strokeWidth={1.8} />}
             count={interviews.length}
           />
@@ -288,7 +289,7 @@ export function ListingHome() {
         </View>
       ) : (
         <View className="px-1 py-1">
-          <Text className="text-xs text-text-secondary">No interviews booked.</Text>
+          <Text className="text-xs text-text-secondary">{t("listings.home.noInterviewsBooked")}</Text>
         </View>
       )}
 
@@ -296,7 +297,7 @@ export function ListingHome() {
       {withMatches.length > 0 ? (
         <View className="gap-2.5">
           <SectionHeader
-            title="Matching candidates you can invite"
+            title={t("listings.home.matchingCandidatesInvite")}
             icon={<UserPlus size={15} color="#756c5e" strokeWidth={1.8} />}
             count={totalMatchesCount}
           />
@@ -322,7 +323,7 @@ export function ListingHome() {
       {open.length > 0 ? (
         <View className="gap-2.5">
           <SectionHeader
-            title="Your open jobs"
+            title={t("listings.home.yourOpenJobs")}
             icon={<Briefcase size={15} color="#756c5e" strokeWidth={1.8} />}
             count={open.length}
           />
@@ -340,8 +341,7 @@ export function ListingHome() {
                   badge={
                     soon ? (
                       <Badge tone="warning">
-                        Ends in {Math.ceil((expires ?? 0) / DAY_MS)}d
-                      </Badge>
+                        {t("screens.endsInD", { value: Math.ceil((expires ?? 0) / DAY_MS) })}</Badge>
                     ) : null
                   }
                 />
@@ -359,7 +359,7 @@ export function ListingHome() {
           className="flex-row items-center justify-center gap-1.5 rounded-xl bg-signal-500 py-3.5 px-4 active:opacity-90"
         >
           <Plus size={16} color="#ffffff" strokeWidth={2.5} />
-          <Text className="text-sm font-semibold text-white">Post a job</Text>
+          <Text className="text-sm font-semibold text-white">{t("listings.header.postJob")}</Text>
         </Pressable>
 
         <Pressable
@@ -372,7 +372,7 @@ export function ListingHome() {
           }}
           className="flex-row items-center justify-center gap-1.5 rounded-xl py-3.5 px-4 active:bg-surface-hover"
         >
-          <Text className="text-sm font-semibold text-text">All jobs</Text>
+          <Text className="text-sm font-semibold text-text">{t("listings.home.allJobs")}</Text>
           <ArrowRight size={15} color="#071328" strokeWidth={2.2} />
         </Pressable>
       </View>
@@ -399,7 +399,7 @@ function TallyCard({
     >
       <View className="flex-row items-center gap-2">
         {icon}
-        <Text className="flex-1 text-[13px] font-medium text-text-secondary" numberOfLines={1}>
+        <Text className="flex-1 text-[13px] font-medium text-text-secondary">
           {label}
         </Text>
       </View>
@@ -410,7 +410,7 @@ function TallyCard({
         >
           {value}
         </Text>
-        <Text className="mt-1 text-[11px] text-text-muted" numberOfLines={1}>
+        <Text className="mt-1 text-xs text-text-muted">
           {hint ?? " "}
         </Text>
       </View>
@@ -425,7 +425,7 @@ function SectionHeader({ title, count }: { title: string; count: number; icon?: 
       <Text className="text-sm font-semibold text-text">{title}</Text>
       {count > 0 ? (
         <View className="h-5 min-w-5 items-center justify-center rounded-full bg-surface-sunken px-1.5">
-          <Text className="text-[11px] font-semibold text-text-secondary">{count}</Text>
+          <Text className="text-xs font-semibold text-text-secondary">{count}</Text>
         </View>
       ) : null}
     </View>
@@ -444,6 +444,7 @@ function ApplicantCard({
   role: string;
   meta: string;
 }) {
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
@@ -457,16 +458,16 @@ function ApplicantCard({
       className="flex-row items-center justify-between px-4 py-3.5 active:bg-surface-hover"
     >
       <View className="flex-1 pr-3">
-        <Text className="text-base font-semibold text-text" numberOfLines={1}>
+        <Text className="text-base font-semibold text-text">
           {name}
         </Text>
-        <Text className="mt-0.5 text-xs text-text-secondary" numberOfLines={1}>
+        <Text className="mt-0.5 text-xs text-text-secondary">
           {role}
         </Text>
         <Text className="mt-1.5 text-xs font-semibold text-text">{meta}</Text>
       </View>
       <View className="flex-row items-center gap-1">
-        <Text className="text-sm font-semibold text-navy-700">Review</Text>
+        <Text className="text-sm font-semibold text-navy-700">{t("listings.home.review")}</Text>
         <ArrowRight size={14} color="#1f3f80" strokeWidth={2.4} />
       </View>
     </Pressable>
@@ -489,6 +490,7 @@ function InterviewCard({
   badgeText: string;
   badgeTone: "success" | "warning" | "neutral";
 }) {
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
@@ -502,10 +504,10 @@ function InterviewCard({
       className="flex-row items-center justify-between px-4 py-3.5 active:bg-surface-hover"
     >
       <View className="flex-1 pr-3">
-        <Text className="text-base font-semibold text-text" numberOfLines={1}>
+        <Text className="text-base font-semibold text-text">
           {name}
         </Text>
-        <Text className="mt-0.5 text-xs text-text-secondary" numberOfLines={1}>
+        <Text className="mt-0.5 text-xs text-text-secondary">
           {sub}
         </Text>
         <View className="mt-1.5 flex-row items-center gap-2">
@@ -514,7 +516,7 @@ function InterviewCard({
         </View>
       </View>
       <View className="flex-row items-center gap-1">
-        <Text className="text-sm font-semibold text-navy-700">Details</Text>
+        <Text className="text-sm font-semibold text-navy-700">{t("common.details")}</Text>
         <ArrowRight size={14} color="#1f3f80" strokeWidth={2.4} />
       </View>
     </Pressable>
@@ -546,10 +548,10 @@ function MatchCandidateCard({
       className="flex-row items-center justify-between px-4 py-3.5 active:bg-surface-hover"
     >
       <View className="flex-1 pr-3">
-        <Text className="text-base font-semibold text-text" numberOfLines={1}>
+        <Text className="text-base font-semibold text-text">
           {title}
         </Text>
-        <Text className="mt-0.5 text-xs text-text-secondary" numberOfLines={1}>
+        <Text className="mt-0.5 text-xs text-text-secondary">
           {sub}
         </Text>
       </View>
@@ -575,6 +577,7 @@ function OpenJobCard({
   views: string;
   badge?: ReactNode;
 }) {
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
@@ -588,10 +591,10 @@ function OpenJobCard({
       className="flex-row items-center justify-between px-4 py-3.5 active:bg-surface-hover"
     >
       <View className="flex-1 pr-3">
-        <Text className="text-base font-semibold text-text" numberOfLines={1}>
+        <Text className="text-base font-semibold text-text">
           {title}
         </Text>
-        <Text className="mt-0.5 text-xs text-text-secondary" numberOfLines={1}>
+        <Text className="mt-0.5 text-xs text-text-secondary">
           {sub}
         </Text>
         <View className="mt-1 flex-row items-center gap-2">
@@ -600,7 +603,7 @@ function OpenJobCard({
         </View>
       </View>
       <View className="flex-row items-center gap-1">
-        <Text className="text-sm font-semibold text-navy-700">Open</Text>
+        <Text className="text-sm font-semibold text-navy-700">{t("notifications.row.open")}</Text>
         <ArrowRight size={14} color="#1f3f80" strokeWidth={2.4} />
       </View>
     </Pressable>

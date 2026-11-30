@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/crew-offer/view/live-offer-sheet.tsx
 import { describeError, useServerCountdown } from "@vsolve/query/native";
-import { Badge, Button, ConfirmAction, Sheet, Text, formatMoney } from "@vsolve/mobile-ui";
+import { Badge, Button, ConfirmAction, Sheet, Text, formatMoney, useT } from "@vsolve/mobile-ui";
 import { usePathname, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -23,6 +23,7 @@ import { CrewOfferDeclineDialog } from "./crew-offer-decline-dialog";
 import { CrewOfferOutcome } from "./crew-offer-outcome";
 
 export function LiveOfferSheet({ enabled = true }: { enabled?: boolean } = {}) {
+  const t = useT();
   const pathname = usePathname();
   const showsOffersAlready =
     pathname === "/work" ||
@@ -34,7 +35,7 @@ export function LiveOfferSheet({ enabled = true }: { enabled?: boolean } = {}) {
 
   if (answer !== null) {
     return (
-      <Sheet open onOpenChange={(next) => (next ? undefined : setAnswer(null))} title={answer.kind === "accepted" ? "Your answer" : "Passed"} footer={<Button onPress={() => setAnswer(null)}>Done</Button>}>
+      <Sheet open onOpenChange={(next) => (next ? undefined : setAnswer(null))} title={answer.kind === "accepted" ? "Your answer" : "Passed"} footer={<Button onPress={() => setAnswer(null)}>{t("common.done")}</Button>}>
         <CrewOfferOutcome answer={answer} />
       </Sheet>
     );
@@ -64,6 +65,7 @@ function OfferSheet({
   readonly onDismiss: () => void;
   readonly onAnswered: (answer: CrewOfferAnswer) => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [declining, setDeclining] = useState(false);
@@ -89,7 +91,7 @@ function OfferSheet({
   const busy = accept.isPending || decline.isPending;
 
   return (
-    <Sheet open onOpenChange={(next) => (next ? undefined : onDismiss())} title="New job">
+    <Sheet open onOpenChange={(next) => (next ? undefined : onDismiss())} title={t("work.crewOfferLiveSheet.newJob")}>
       <View className="gap-2">
         <View className="flex-row items-center justify-between">
           <Text className="text-xl font-bold text-text">{crewSizeLine(offer.headcount, offer.days)}</Text>
@@ -100,7 +102,7 @@ function OfferSheet({
           ) : null}
         </View>
         {whereWhen === "" ? null : <Text className="text-sm text-text-secondary">{whereWhen}</Text>}
-        <Text className="text-2xl font-extrabold text-text">{formatMoney(offer.lead_total_receipt_paise)} to you</Text>
+        <Text className="text-2xl font-extrabold text-text">{t("screens.toYou", { formatMoney: formatMoney(offer.lead_total_receipt_paise) })}</Text>
         <Text className="text-sm text-text-secondary">
           {crewMathsLine({
             leadDayReceiptPaise: offer.lead_day_receipt_paise,
@@ -112,15 +114,15 @@ function OfferSheet({
         {brief === null ? null : <Text className="text-sm font-semibold text-text">{brief}</Text>}
         {accept.error ? <Text className="text-sm text-danger-text">{describeError(accept.error, "mutation").message}</Text> : null}
         <View className="mt-1 flex-row gap-2">
-          <Button className="flex-1" disabled={busy} loading={accept.isPending} loadingLabel="Taking it" onPress={() => setConfirming(true)}>
-            Take it
+          <Button className="flex-1" disabled={busy} loading={accept.isPending} loadingLabel={t("notifications.invitationPopup.accepting.fixedVisit")} onPress={() => setConfirming(true)}>
+            {t("work.crewOfferLiveSheet.takeIt")}
           </Button>
           <Button variant="ghost" disabled={busy} onPress={() => setDeclining(true)}>
-            Pass
+            {t("work.crewOfferDecline.pass")}
           </Button>
         </View>
         <Pressable accessibilityRole="link" onPress={() => router.push(`/work/offers/${offer.invitation_id}` as never)}>
-          <Text className="text-xs font-semibold text-action-secondary">See the whole brief</Text>
+          <Text className="text-xs font-semibold text-action-secondary">{t("work.crewOfferLiveSheet.seeWholeBrief")}</Text>
         </Pressable>
       </View>
       <ConfirmAction
@@ -128,8 +130,8 @@ function OfferSheet({
         onOpenChange={setConfirming}
         title={acceptQuestion(offer)}
         consequence={ACCEPT_CONSEQUENCE}
-        confirmLabel="Yes, send them"
-        cancelLabel="Back"
+        confirmLabel={t("work.crewOfferLiveSheet.confirmSend")}
+        cancelLabel={t("common.back")}
         pending={accept.isPending}
         onConfirm={() =>
           accept.mutate(undefined, {

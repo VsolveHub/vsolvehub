@@ -1,4 +1,4 @@
-import { Button, Dialog, Input, QuantityStepper, Text } from "@vsolve/mobile-ui";
+import { Button, Dialog, Input, QuantityStepper, Text, useT } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Alert, Image, Pressable, ScrollView, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -87,6 +87,7 @@ function UnitSheetContent({
   editingUnit?: StayUnit | null;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useT();
   const qc = useQueryClient();
   const isEditing = Boolean(editingUnit);
   const style = property?.room_style ?? "MIXED";
@@ -278,11 +279,11 @@ function UnitSheetContent({
           <View className="flex-col gap-4 py-2">
             {/* Room Name & Suggestions */}
             <View>
-              <Text className="text-xs font-semibold text-text">Room Name *</Text>
+              <Text className="text-xs font-semibold text-text">{t("screens.roomName")}</Text>
               <Input
                 value={name}
                 onChangeText={setName}
-                placeholder="e.g. Deluxe Room or Double Sharing"
+                placeholder={t("screens.eGDeluxeRoomOrDouble")}
                 className="mt-1.5"
               />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-2">
@@ -330,9 +331,9 @@ function UnitSheetContent({
             {/* Room Numbers / Quantity (New Mode) */}
             {!isEditing ? (
               <View className="flex-col gap-2">
-                <Text className="text-xs font-semibold text-text">Room numbers (Optional)</Text>
-                <Text className="text-[11px] text-text-muted">
-                  One per room, separated by commas — e.g. 101, 102, 103.
+                <Text className="text-xs font-semibold text-text">{t("screens.roomNumbersOptional")}</Text>
+                <Text className="text-xs text-text-muted">
+                  {t("screens.onePerRoomSeparatedByCommas")}
                 </Text>
                 <Input
                   value={roomNumbersText}
@@ -343,23 +344,22 @@ function UnitSheetContent({
                 />
                 {splitRoomNumbers(roomNumbersText).length === 0 ? (
                   <View className="mt-2">
-                    <Text className="text-xs font-semibold text-text">Number of rooms *</Text>
+                    <Text className="text-xs font-semibold text-text">{t("screens.numberOfRooms")}</Text>
                     <View className="mt-1.5">
                       <QuantityStepper
                         value={quantity}
                         onChange={setQuantity}
                         min={1}
                         max={100}
-                        label="Number of rooms"
-                        decrementLabel="Decrease rooms"
-                        incrementLabel="Increase rooms"
+                        label={t("screens.numberOfRooms2")}
+                        decrementLabel={t("screens.decreaseRooms")}
+                        incrementLabel={t("screens.increaseRooms")}
                       />
                     </View>
                   </View>
                 ) : (
                   <Text className="text-xs text-text-muted font-medium">
-                    {splitRoomNumbers(roomNumbersText).length} room(s) of this type will be created.
-                  </Text>
+                    {t("screens.roomSOfThisTypeWill", { length: splitRoomNumbers(roomNumbersText).length })}</Text>
                 )}
               </View>
             ) : null}
@@ -368,36 +368,36 @@ function UnitSheetContent({
             <View className="flex-col gap-3">
               {style !== "SHARED" ? (
                 <View>
-                  <Text className="text-xs font-semibold text-text">Guests per room</Text>
-                  <Text className="text-[11px] text-text-muted mb-1.5">
-                    Most people one booking of this room can bring.
+                  <Text className="text-xs font-semibold text-text">{t("stays.rooms.guestsLabel")}</Text>
+                  <Text className="text-xs text-text-muted mb-1.5">
+                    {t("stays.rooms.guestsDescription")}
                   </Text>
                   <QuantityStepper
                     value={maxGuests}
                     onChange={setMaxGuests}
                     min={1}
                     max={10}
-                    label="Guests per room"
-                    decrementLabel="Decrease guests"
-                    incrementLabel="Increase guests"
+                    label={t("stays.rooms.guestsLabel")}
+                    decrementLabel={t("screens.decreaseGuests")}
+                    incrementLabel={t("screens.increaseGuests")}
                   />
                 </View>
               ) : null}
 
               {style !== "PRIVATE" ? (
                 <View>
-                  <Text className="text-xs font-semibold text-text">People sharing this room</Text>
-                  <Text className="text-[11px] text-text-muted mb-1.5">
-                    1 for single room, 2 for double sharing, etc.
+                  <Text className="text-xs font-semibold text-text">{t("stays.rooms.sharingLabel")}</Text>
+                  <Text className="text-xs text-text-muted mb-1.5">
+                    {t("screens.1ForSingleRoom2For")}
                   </Text>
                   <QuantityStepper
                     value={sharingCount}
                     onChange={setSharingCount}
                     min={1}
                     max={10}
-                    label="People sharing"
-                    decrementLabel="Decrease sharing"
-                    incrementLabel="Increase sharing"
+                    label={t("screens.peopleSharing")}
+                    decrementLabel={t("screens.decreaseSharing")}
+                    incrementLabel={t("screens.increaseSharing")}
                   />
                 </View>
               ) : null}
@@ -405,9 +405,9 @@ function UnitSheetContent({
 
             {/* Photos */}
             <View className="flex-col gap-2">
-              <Text className="text-xs font-semibold text-text">Room photos</Text>
-              <Text className="text-[11px] text-text-muted">
-                Show the bed, washroom and view. Up to 8 photos, 10 MB each.
+              <Text className="text-xs font-semibold text-text">{t("stays.photos.roomPhotos")}</Text>
+              <Text className="text-xs text-text-muted">
+                {t("screens.showTheBedWashroomAndView")}
               </Text>
 
               <View className="flex-row flex-wrap gap-2">
@@ -452,7 +452,7 @@ function UnitSheetContent({
                   className="h-20 w-20 items-center justify-center rounded-lg border-2 border-dashed border-line bg-surface-muted"
                 >
                   <Camera size={20} color={THEME_COLORS.zinc500} />
-                  <Text className="mt-1 text-[10px] font-semibold text-text-muted">
+                  <Text className="mt-1 text-xs font-semibold text-text-muted">
                     {uploadingPhotos ? "Uploading…" : "Add photo"}
                   </Text>
                 </Pressable>
@@ -463,13 +463,13 @@ function UnitSheetContent({
             {isEditing && (
               <View className="mt-2 flex-col gap-2 rounded-xl border border-line bg-surface-muted p-3">
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-xs font-bold text-text">Numbered Rooms</Text>
+                  <Text className="text-xs font-bold text-text">{t("screens.numberedRooms")}</Text>
                   <Pressable
                     onPress={() => setAddRoomOpen(true)}
                     className="flex-row items-center gap-1 rounded-lg bg-navy-50 px-2.5 py-1 border border-navy-200"
                   >
                     <Plus size={13} color={THEME_COLORS.navy900} />
-                    <Text className="text-xs font-semibold text-navy-900">Add Room (Look)</Text>
+                    <Text className="text-xs font-semibold text-navy-900">{t("screens.addRoomLook")}</Text>
                   </Pressable>
                 </View>
 
@@ -487,7 +487,7 @@ function UnitSheetContent({
                       onPress={handleAddIndividualRoom}
                       className="h-8 px-3"
                     >
-                      <Text className="text-xs font-bold text-white">Save</Text>
+                      <Text className="text-xs font-bold text-white">{t("common.save")}</Text>
                     </Button>
                     <Button
                       variant="ghost"
@@ -495,7 +495,7 @@ function UnitSheetContent({
                       onPress={() => setAddingRoomNum(false)}
                       className="h-8 px-2"
                     >
-                      <Text className="text-xs text-text-muted">Cancel</Text>
+                      <Text className="text-xs text-text-muted">{t("common.cancel")}</Text>
                     </Button>
                   </View>
                 ) : null}
@@ -512,7 +512,7 @@ function UnitSheetContent({
                       >
                         <View className="flex-1">
                           <Text className="text-sm font-bold text-text">{room.number}</Text>
-                          <Text className="text-[11px] text-text-muted">
+                          <Text className="text-xs text-text-muted">
                             {isBooked
                               ? `🔴 Booked ${room.occupant_name ? `· ${room.occupant_name}` : ""}`
                               : isAvailable
@@ -521,7 +521,7 @@ function UnitSheetContent({
                           </Text>
                           {editingUnit?.looks && editingUnit.looks.length > 1 ? (
                             <View className="self-start mt-1 rounded bg-navy-50 px-1.5 py-0.5 border border-navy-200">
-                              <Text className="text-[10px] font-semibold text-navy-800">
+                              <Text className="text-xs font-semibold text-navy-800">
                                 {editingUnit.looks.find((l) => l.id === room.look)?.name || "Main look"}
                               </Text>
                             </View>
@@ -536,7 +536,7 @@ function UnitSheetContent({
                               onPress={() => setReleaseRoom(room)}
                               className="h-7 px-2"
                             >
-                              <Text className="text-[11px] font-semibold text-text">Release</Text>
+                              <Text className="text-xs font-semibold text-text">{t("screens.release")}</Text>
                             </Button>
                           ) : (
                             <>
@@ -550,7 +550,7 @@ function UnitSheetContent({
                                 }`}
                               >
                                 <Text
-                                  className={`text-[11px] font-bold ${
+                                  className={`text-xs font-bold ${
                                     isAvailable ? "text-emerald-800" : "text-text-muted"
                                   }`}
                                 >
@@ -567,17 +567,17 @@ function UnitSheetContent({
                                 }}
                                 className="h-7 px-2"
                               >
-                                <Text className="text-[11px] font-semibold text-text">Book</Text>
+                                <Text className="text-xs font-semibold text-text">{t("screens.book")}</Text>
                               </Button>
 
                               {existingRooms.length > 1 ? (
                                 <Pressable
                                   accessibilityRole="button"
-                                  accessibilityLabel="Delete room"
+                                  accessibilityLabel={t("screens.deleteRoom")}
                                   hitSlop={8}
                                   onPress={() =>
                                     // A room delete cannot be undone, so it is never one tap.
-                                    Alert.alert("Delete room", "Delete this room? This cannot be undone.", [
+                                    Alert.alert(t("screens.deleteRoom"), t("screens.deleteThisRoomThisCannotBe"), [
                                       { text: "Cancel", style: "cancel" },
                                       {
                                         text: "Delete",
@@ -637,11 +637,11 @@ function UnitSheetContent({
         open={Boolean(offRoom)}
         onOpenChange={(o) => !o && setOffRoom(null)}
         title={offRoom ? `Turn off ${offRoom.number}?` : ""}
-        description="This room will no longer appear as available to customers."
+        description={t("stays.roomBlock.offBody")}
       >
         <View className="flex-row justify-end gap-2 pt-3">
           <Button variant="ghost" size="sm" onPress={() => setOffRoom(null)}>
-            <Text className="text-xs font-semibold text-text">Keep it on</Text>
+            <Text className="text-xs font-semibold text-text">{t("stays.roomBlock.keepOn")}</Text>
           </Button>
           <Button
             variant="primary"
@@ -654,7 +654,7 @@ function UnitSheetContent({
               }
             }}
           >
-            <Text className="text-xs font-bold text-white">Turn off</Text>
+            <Text className="text-xs font-bold text-white">{t("stays.roomBlock.turnOff")}</Text>
           </Button>
         </View>
       </Dialog>
@@ -663,7 +663,7 @@ function UnitSheetContent({
       <Dialog
         open={Boolean(bookingRoom)}
         onOpenChange={(o) => !o && setBookingRoom(null)}
-        title="Booking confirmed?"
+        title={t("stays.enquiry.bookingConfirmed")}
         description={
           bookingRoom
             ? `${bookingRoom.number} will show as Booked and stop appearing as available.`
@@ -671,16 +671,16 @@ function UnitSheetContent({
         }
       >
         <View className="py-2">
-          <Text className="text-xs font-semibold text-text">Guest&apos;s name (Optional)</Text>
+          <Text className="text-xs font-semibold text-text">{t("screens.guestSNameOptional")}</Text>
           <Input
             value={occupantName}
             onChangeText={setOccupantName}
-            placeholder="For your own reference"
+            placeholder={t("stays.roomBlock.guestNamePlaceholder")}
             className="mt-1.5"
           />
           <View className="flex-row justify-end gap-2 pt-4">
             <Button variant="ghost" size="sm" onPress={() => setBookingRoom(null)}>
-              <Text className="text-xs font-semibold text-text">Not yet</Text>
+              <Text className="text-xs font-semibold text-text">{t("stays.enquiry.notYet")}</Text>
             </Button>
             <Button
               variant="primary"
@@ -695,7 +695,7 @@ function UnitSheetContent({
                 }
               }}
             >
-              <Text className="text-xs font-bold text-white">Yes – Mark Booked</Text>
+              <Text className="text-xs font-bold text-white">{t("screens.yesMarkBooked")}</Text>
             </Button>
           </View>
         </View>
@@ -706,11 +706,11 @@ function UnitSheetContent({
         open={Boolean(releaseRoom)}
         onOpenChange={(o) => !o && setReleaseRoom(null)}
         title={releaseRoom ? `Make ${releaseRoom.number} available again?` : ""}
-        description="Use this when the guest has moved out or the booking fell through. Guests will see the room as available."
+        description={t("stays.roomBlock.releaseBody")}
       >
         <View className="flex-row justify-end gap-2 pt-3">
           <Button variant="ghost" size="sm" onPress={() => setReleaseRoom(null)}>
-            <Text className="text-xs font-semibold text-text">Cancel</Text>
+            <Text className="text-xs font-semibold text-text">{t("common.cancel")}</Text>
           </Button>
           <Button
             variant="primary"
@@ -723,7 +723,7 @@ function UnitSheetContent({
               }
             }}
           >
-            <Text className="text-xs font-bold text-white">Mark available</Text>
+            <Text className="text-xs font-bold text-white">{t("stays.roomBlock.markAvailable")}</Text>
           </Button>
         </View>
       </Dialog>

@@ -1,10 +1,9 @@
-import {
-  Badge,
+import { Badge,
   Button,
   Dialog,
   Input,
   Text,
-} from "@vsolve/mobile-ui";
+  useT } from "@vsolve/mobile-ui";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 import {
   Calendar,
@@ -78,6 +77,7 @@ function StayEnquiryDetailSheetContent({
   isPending: boolean;
   actionError?: string | null;
 }) {
+  const t = useT();
   const [declining, setDeclining] = useState(false);
   const [booking, setBooking] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
@@ -127,7 +127,7 @@ function StayEnquiryDetailSheetContent({
                 {enquiry.customer_phone ? (
                   <Text className="text-xs text-text-muted">{enquiry.customer_phone}</Text>
                 ) : (
-                  <Text className="text-xs italic text-text-muted">No phone provided</Text>
+                  <Text className="text-xs italic text-text-muted">{t("screens.noPhoneProvided")}</Text>
                 )}
               </View>
             </View>
@@ -140,20 +140,20 @@ function StayEnquiryDetailSheetContent({
                 className="h-8 gap-1.5 px-3"
               >
                 <Phone size={13} color={THEME_COLORS.navy900} />
-                <Text className="text-xs font-bold text-navy-900">Call</Text>
+                <Text className="text-xs font-bold text-navy-900">{t("rentals.home.call")}</Text>
               </Button>
             ) : null}
           </View>
 
           {/* Enquiry Details Grid */}
           <View className="rounded-xl border border-line bg-surface p-3">
-            <Text className="text-xs font-bold text-navy-900">Enquiry Details</Text>
+            <Text className="text-xs font-bold text-navy-900">{t("screens.enquiryDetails")}</Text>
 
             <View className="mt-2.5 flex-col gap-2">
               <View className="flex-row items-center justify-between py-1 border-b border-line/60">
                 <View className="flex-row items-center gap-1.5">
                   <Home size={13} color={THEME_COLORS.zinc500} />
-                  <Text className="text-xs text-text-muted">Property & Room</Text>
+                  <Text className="text-xs text-text-muted">{t("screens.propertyRoom")}</Text>
                 </View>
                 <Text className="text-xs font-semibold text-navy-900">
                   {enquiry.property?.title || enquiry.property_title || "Stay"} ·{" "}
@@ -164,7 +164,7 @@ function StayEnquiryDetailSheetContent({
               <View className="flex-row items-center justify-between py-1 border-b border-line/60">
                 <View className="flex-row items-center gap-1.5">
                   <Calendar size={13} color={THEME_COLORS.zinc500} />
-                  <Text className="text-xs text-text-muted">Move-in date</Text>
+                  <Text className="text-xs text-text-muted">{t("screens.moveInDate")}</Text>
                 </View>
                 <Text className="text-xs font-semibold text-navy-900">
                   {enquiry.check_in || "Flexible"}
@@ -174,15 +174,15 @@ function StayEnquiryDetailSheetContent({
               <View className="flex-row items-center justify-between py-1 border-b border-line/60">
                 <View className="flex-row items-center gap-1.5">
                   <Clock size={13} color={THEME_COLORS.zinc500} />
-                  <Text className="text-xs text-text-muted">Stay duration</Text>
+                  <Text className="text-xs text-text-muted">{t("screens.stayDuration")}</Text>
                 </View>
                 <Text className="text-xs font-semibold text-navy-900">{durationStr}</Text>
               </View>
 
               <View className="flex-row items-center justify-between py-1">
-                <Text className="text-xs text-text-muted">Status</Text>
+                <Text className="text-xs text-text-muted">{t("money.earnings.table.status")}</Text>
                 <Badge tone={badge.tone}>
-                  <Text className="text-[11px] font-bold">{badge.label}</Text>
+                  <Text className="text-xs font-bold">{badge.label}</Text>
                 </Badge>
               </View>
             </View>
@@ -193,18 +193,17 @@ function StayEnquiryDetailSheetContent({
             <View className="rounded-xl border border-line bg-surface p-3">
               <View className="flex-row items-center gap-1.5">
                 <MessageSquare size={13} color={THEME_COLORS.zinc500} />
-                <Text className="text-xs font-bold text-navy-900">Message from Guest</Text>
+                <Text className="text-xs font-bold text-navy-900">{t("screens.messageFromGuest")}</Text>
               </View>
               <Text className="mt-2 text-xs leading-relaxed text-text">
-                &ldquo;{enquiry.message}&rdquo;
-              </Text>
+                {t("screens.text", { message: enquiry.message })}</Text>
             </View>
           ) : null}
 
           {/* Host Response Note if closed */}
           {enquiry.host_response ? (
             <View className="rounded-xl border border-line bg-surface-muted p-3">
-              <Text className="text-xs font-semibold text-text-muted">Your Note to Guest</Text>
+              <Text className="text-xs font-semibold text-text-muted">{t("screens.yourNoteToGuest")}</Text>
               <Text className="mt-1 text-xs text-text">{enquiry.host_response}</Text>
             </View>
           ) : null}
@@ -212,14 +211,14 @@ function StayEnquiryDetailSheetContent({
           {/* Inline Action Forms */}
           {booking ? (
             <View className="flex-col gap-2 rounded-xl border border-line bg-surface-muted p-3">
-              <Text className="text-sm font-bold text-navy-900">Mark Room Booked</Text>
+              <Text className="text-sm font-bold text-navy-900">{t("screens.markRoomBooked")}</Text>
               <Text className="text-xs text-text-muted">
-                Which room is being booked? We will reserve it and decrement available count.
+                {t("screens.whichRoomIsBeingBookedWe")}
               </Text>
 
               {rooms.length === 0 ? (
                 <Text className="text-xs italic text-amber-700">
-                  No rooms found for this property. You can still confirm the booking.
+                  {t("screens.noRoomsFoundForThisProperty")}
                 </Text>
               ) : (
                 <View className="flex-col gap-1.5">
@@ -254,7 +253,7 @@ function StayEnquiryDetailSheetContent({
                   disabled={isPending}
                   onPress={() => setBooking(false)}
                 >
-                  <Text className="text-xs font-semibold text-text">Not yet</Text>
+                  <Text className="text-xs font-semibold text-text">{t("stays.enquiry.notYet")}</Text>
                 </Button>
                 <Button
                   variant="primary"
@@ -273,14 +272,14 @@ function StayEnquiryDetailSheetContent({
           {/* Not Available Sub-View */}
           {declining ? (
             <View className="flex-col gap-2 rounded-xl border border-line bg-surface-muted p-3">
-              <Text className="text-sm font-bold text-navy-900">Not Available</Text>
+              <Text className="text-sm font-bold text-navy-900">{t("screens.notAvailable")}</Text>
               <Text className="text-xs text-text-muted">
-                Note for the guest (e.g. The room is taken until March).
+                {t("screens.noteForTheGuestEG")}
               </Text>
               <Input
                 value={note}
                 onChangeText={setNote}
-                placeholder="e.g. Sorry, all beds are occupied."
+                placeholder={t("screens.eGSorryAllBedsAre")}
                 multiline
                 numberOfLines={2}
                 className="min-h-[3.5rem] py-2 text-xs"
@@ -292,7 +291,7 @@ function StayEnquiryDetailSheetContent({
                   disabled={isPending}
                   onPress={() => setDeclining(false)}
                 >
-                  <Text className="text-xs font-semibold text-text">Back</Text>
+                  <Text className="text-xs font-semibold text-text">{t("common.back")}</Text>
                 </Button>
                 <Button
                   variant="primary"
@@ -320,7 +319,7 @@ function StayEnquiryDetailSheetContent({
                     onPress={() => setDeclining(true)}
                     className="h-8 px-3"
                   >
-                    <Text className="text-xs font-semibold text-text">Not available</Text>
+                    <Text className="text-xs font-semibold text-text">{t("stays.enquiryStatus.declined")}</Text>
                   </Button>
                   <Button
                     variant="primary"
@@ -334,7 +333,7 @@ function StayEnquiryDetailSheetContent({
                     }}
                     className="h-8 px-3"
                   >
-                    <Text className="text-xs font-bold text-white">Mark Room Booked</Text>
+                    <Text className="text-xs font-bold text-white">{t("screens.markRoomBooked")}</Text>
                   </Button>
                 </>
               ) : status === "CONFIRMED" ? (
@@ -345,7 +344,7 @@ function StayEnquiryDetailSheetContent({
                   onPress={() => setCancelConfirmOpen(true)}
                   className="h-8 px-3 border-rose-300"
                 >
-                  <Text className="text-xs font-semibold text-rose-700">Cancel Booking</Text>
+                  <Text className="text-xs font-semibold text-rose-700">{t("screens.cancelBooking")}</Text>
                 </Button>
               ) : (
                 <Button
@@ -354,7 +353,7 @@ function StayEnquiryDetailSheetContent({
                   onPress={() => onOpenChange(false)}
                   className="h-8 px-3"
                 >
-                  <Text className="text-xs font-semibold text-text">Close</Text>
+                  <Text className="text-xs font-semibold text-text">{t("common.close")}</Text>
                 </Button>
               )}
             </View>
@@ -366,12 +365,12 @@ function StayEnquiryDetailSheetContent({
       <Dialog
         open={cancelConfirmOpen}
         onOpenChange={setCancelConfirmOpen}
-        title="Cancel this booking?"
-        description="The guest's booking record will be cancelled and the room marked available again."
+        title={t("screens.cancelThisBooking")}
+        description={t("screens.theGuestSBookingRecordWill")}
       >
         <View className="flex-row justify-end gap-2 pt-3">
           <Button variant="ghost" size="sm" onPress={() => setCancelConfirmOpen(false)}>
-            <Text className="text-xs font-semibold text-text">Keep Booking</Text>
+            <Text className="text-xs font-semibold text-text">{t("screens.keepBooking")}</Text>
           </Button>
           <Button
             variant="primary"
@@ -381,7 +380,7 @@ function StayEnquiryDetailSheetContent({
               onCancelBooking(enquiry.id);
             }}
           >
-            <Text className="text-xs font-bold text-white">Yes – Cancel Booking</Text>
+            <Text className="text-xs font-bold text-white">{t("screens.yesCancelBooking")}</Text>
           </Button>
         </View>
       </Dialog>

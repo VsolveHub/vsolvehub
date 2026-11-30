@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/crew/view/crew-document-uploader.tsx
 import { describeError } from "@vsolve/query/native";
-import { Badge, Button, ErrorState, Sheet, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, ErrorState, Sheet, Text, useT } from "@vsolve/mobile-ui";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
@@ -23,6 +23,7 @@ const STATUS_TONE = {
 };
 
 export function CrewDocumentUploader({ row }: { readonly row: CrewRow }) {
+  const t = useT();
   const upload = useUploadCrewDocument();
   const [activeKind, setActiveKind] = useState<CrewDocumentKind | null>(null);
   const [chooserKind, setChooserKind] = useState<CrewDocumentKind | null>(null);
@@ -109,8 +110,8 @@ export function CrewDocumentUploader({ row }: { readonly row: CrewRow }) {
   return (
     <View className="gap-3">
       <DocumentSlot
-        label="Government ID"
-        hint="Aadhaar, voter ID, driving licence or passport. Required before they can be assigned."
+        label={t("crew.documents.governmentId")}
+        hint={t("crew.documents.governmentIdHint")}
         required
         state={stateFor("GOVERNMENT_ID")}
         busy={activeKind === "GOVERNMENT_ID"}
@@ -122,7 +123,7 @@ export function CrewDocumentUploader({ row }: { readonly row: CrewRow }) {
         <DocumentSlot
           key={option.kind}
           label={option.label}
-          hint="If you have it."
+          hint={t("crew.documents.ifYouHaveIt")}
           state={stateFor(option.kind)}
           busy={activeKind === option.kind}
           percent={percent}
@@ -130,28 +131,28 @@ export function CrewDocumentUploader({ row }: { readonly row: CrewRow }) {
           onPick={() => setChooserKind(option.kind)}
         />
       ))}
-      {localProblem ? <ErrorState inline severity="warning" title="We cannot send that file" message={localProblem} /> : null}
+      {localProblem ? <ErrorState inline severity="warning" title={t("crew.documents.cannotSendTitle")} message={localProblem} /> : null}
       {permissionDenied ? (
         <ErrorState
           inline
-          title="Permission denied"
-          message="Allow camera or photo access to send this document."
-          actionLabel="Open settings"
+          title={t("screens.permissionDenied")}
+          message={t("screens.allowCameraOrPhotoAccessTo")}
+          actionLabel={t("screens.openSettings")}
           onAction={() => void Linking.openSettings()}
         />
       ) : null}
       {upload.isError ? (
-        <ErrorState inline title="The upload did not finish" message={describeError(upload.error, "mutation").message} />
+        <ErrorState inline title={t("apply.upload.failure.unknownTitle")} message={describeError(upload.error, "mutation").message} />
       ) : null}
-      <Sheet open={chooserKind !== null} onOpenChange={(open) => { if (!open) setChooserKind(null); }} title="Add a document">
+      <Sheet open={chooserKind !== null} onOpenChange={(open) => { if (!open) setChooserKind(null); }} title={t("screens.addADocument")}>
         <Pressable accessibilityRole="button" onPress={() => void takePhoto()} className="min-h-11 justify-center">
-          <Text className="text-base text-text">Take photo</Text>
+          <Text className="text-base text-text">{t("screens.takePhoto")}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => void choosePhoto()} className="min-h-11 justify-center">
-          <Text className="text-base text-text">Choose photo</Text>
+          <Text className="text-base text-text">{t("screens.choosePhoto")}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => void choosePdf()} className="min-h-11 justify-center">
-          <Text className="text-base text-text">Choose PDF</Text>
+          <Text className="text-base text-text">{t("screens.choosePdf")}</Text>
         </Pressable>
       </Sheet>
     </View>
@@ -177,6 +178,7 @@ function DocumentSlot({
   disabled: boolean;
   onPick: () => void;
 }) {
+  const t = useT();
   const badge = state ? STATUS_TONE[state.status as keyof typeof STATUS_TONE] : undefined;
   const canReplace = state?.status !== "APPROVED";
   return (
@@ -185,7 +187,7 @@ function DocumentSlot({
         <View className="min-w-0 flex-1">
           <Text className="text-sm font-semibold text-text">
             {label}
-            {required ? <Text className="text-xs text-text-muted"> (required)</Text> : null}
+            {required ? <Text className="text-xs text-text-muted"> {t("crew.documents.required")}</Text> : null}
           </Text>
           <Text className="mt-0.5 text-xs leading-5 text-text-secondary">{hint}</Text>
         </View>
@@ -194,7 +196,7 @@ function DocumentSlot({
       {state?.status === "REJECTED" && state.reason ? (
         <Text className="mt-2 rounded-control bg-danger-surface px-2.5 py-2 text-xs leading-5 text-danger-text">{state.reason}</Text>
       ) : null}
-      {busy ? <Text className="mt-2 text-xs text-text-secondary">Sending… {percent}%</Text> : null}
+      {busy ? <Text className="mt-2 text-xs text-text-secondary">{t("crew.documents.sending", { percent })}</Text> : null}
       {!busy && canReplace ? (
         <Button variant="outline" className="mt-2" disabled={disabled} onPress={onPick}>
           {state ? "Replace" : "Choose file"}

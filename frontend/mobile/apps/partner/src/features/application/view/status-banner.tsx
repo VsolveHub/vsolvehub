@@ -2,7 +2,7 @@
 // 100% accurate layout, typography, status badges, and 4-stop stepper.
 
 import type { Schemas } from "@vsolve/api-client";
-import { Text } from "@vsolve/mobile-ui";
+import { Text, useT } from "@vsolve/mobile-ui";
 import { Check, Clock } from "lucide-react-native";
 import { View } from "react-native";
 
@@ -67,6 +67,7 @@ const SUBMITTED_AT = new Intl.DateTimeFormat("en-IN", {
 });
 
 export function ApplicationStatusTracker({ application }: ApplicationStatusTrackerProps) {
+  const t = useT();
   const presentation = applicationStatusPresentation(application.status);
   const stage = trackerStage(application.status);
   const isWaiting = application.status === "SUBMITTED" || application.status === "UNDER_REVIEW";
@@ -94,7 +95,7 @@ export function ApplicationStatusTracker({ application }: ApplicationStatusTrack
         </View>
 
         {/* 4-stop stepper, joined by a line that fills as the application moves on */}
-        <View accessibilityLabel="Application progress" style={{ flexDirection: "row" }}>
+        <View accessibilityLabel={t("screens.applicationProgress")} style={{ flexDirection: "row" }}>
           {STOPS.map((stop, index) => {
             const isDone = index < stage;
             const isCurrent = index === stage;
@@ -138,7 +139,7 @@ export function ApplicationStatusTracker({ application }: ApplicationStatusTrack
                     {isDone ? (
                       <Check size={13} color="#ffffff" strokeWidth={3} />
                     ) : (
-                      <Text style={{ fontSize: 11, fontWeight: "700", color: isCurrent ? "#ffffff" : "#756c5e" }}>
+                      <Text style={{ fontSize: 12, fontWeight: "700", color: isCurrent ? "#ffffff" : "#756c5e" }}>
                         {index + 1}
                       </Text>
                     )}
@@ -196,7 +197,7 @@ export function ApplicationStatusTracker({ application }: ApplicationStatusTrack
           <Text style={{ fontSize: 14, color: "#453f37", lineHeight: 20 }}>{presentation.next}</Text>
           {isWaiting && application.submitted_at ? (
             <Text style={{ fontSize: 12, color: "#756c5e" }}>
-              Submitted on{" "}
+              {t("screens.submittedOn")}{" "}
               <Text style={{ fontWeight: "700", color: "#453f37" }}>
                 {SUBMITTED_AT.format(new Date(application.submitted_at))}
               </Text>

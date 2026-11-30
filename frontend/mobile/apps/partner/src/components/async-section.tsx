@@ -1,7 +1,7 @@
 // Ported from frontend/apps/partner/components/async-section.tsx
 import { ApiClientError, ApiNetworkError } from "@vsolve/api-client";
 import { categorizeError } from "@vsolve/query/native";
-import { EmptyState, ErrorState, SkeletonRegion } from "@vsolve/mobile-ui";
+import { EmptyState, ErrorState, SkeletonRegion, useT } from "@vsolve/mobile-ui";
 import type { ReactNode } from "react";
 
 export type AsyncFailure = "offline" | "forbidden" | "server" | "unavailable";
@@ -82,6 +82,7 @@ export function AsyncSection<T>({
   onRetry?: () => void;
   children: (data: T) => ReactNode;
 }) {
+  const t = useT();
   if (state.status === "loading") {
     return (
       <SkeletonRegion loading label={label}>
@@ -103,7 +104,7 @@ export function AsyncSection<T>({
     );
   }
   if (isEmpty?.(state.data) === true) {
-    return <>{empty ?? <EmptyState title="Nothing here yet" description="This will fill up as work arrives." />}</>;
+    return <>{empty ?? <EmptyState title={t("common.asyncSection.empty.title")} description={t("common.asyncSection.empty.description")} />}</>;
   }
   return <>{children(state.data)}</>;
 }

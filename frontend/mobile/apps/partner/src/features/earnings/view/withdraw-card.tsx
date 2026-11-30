@@ -45,14 +45,14 @@ function Progress({ withdrawal }: { withdrawal: Withdrawal }) {
   if (withdrawal.status === "FAILED") return null;
   const reached = STEPS.indexOf(withdrawal.status);
   return (
-    <View className="mt-3 flex-row items-center gap-1.5" accessibilityLabel="Withdrawal progress">
+    <View className="mt-3 flex-row items-center gap-1.5" accessibilityLabel={t("screens.withdrawalProgress")}>
       {STEPS.map((step, index) => (
         <View key={step} className="flex-1 flex-col gap-1">
           <View
             className={`h-1.5 rounded-full ${index <= reached ? "bg-emerald-500" : "bg-line"}`}
           />
           <Text
-            className={`text-[0.625rem] font-semibold ${
+            className={`text-xs font-semibold ${
               index <= reached ? "text-text" : "text-text-muted"
             }`}
           >

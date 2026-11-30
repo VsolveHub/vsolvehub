@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, Card, COLOR_TOKENS, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, Card, COLOR_TOKENS, ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   ArrowRight,
@@ -45,6 +45,7 @@ function time(value: string | undefined): number {
  * Answers "who is coming today, what is due back, and what do I have free".
  */
 export function RentalHome() {
+  const t = useT();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [now] = useState(() => new Date());
@@ -96,14 +97,14 @@ export function RentalHome() {
           setReturnChoiceBooking(found);
         }
       } else {
-        Alert.alert("Success", "Booking status updated successfully.");
+        Alert.alert(t("screens.success"), t("screens.bookingStatusUpdatedSuccessfully"));
       }
     },
     onError: (err: Error, vars) => {
       if (vars.action === "handover") {
         setServerHandoverError(err?.message || "Invalid handover PIN. Please check with customer.");
       } else {
-        Alert.alert("Action Failed", err?.message || "Could not complete booking action.");
+        Alert.alert(t("screens.actionFailed"), err?.message || "Could not complete booking action.");
       }
     },
   });
@@ -147,7 +148,7 @@ export function RentalHome() {
     return (
       <View className="flex-1 items-center justify-center gap-3 bg-canvas p-6 py-20">
         <Spinner size="lg" />
-        <Text className="text-xs text-text-muted">Loading your rentals…</Text>
+        <Text className="text-xs text-text-muted">{t("rentals.home.loading")}</Text>
       </View>
     );
   }
@@ -157,7 +158,7 @@ export function RentalHome() {
     return (
       <View className="flex-1 bg-canvas p-6 justify-center">
         <ErrorState
-          title="Could not load rentals dashboard"
+          title={t("screens.couldNotLoadRentalsDashboard")}
           message={failure instanceof Error ? failure.message : "Failed to load rentals"}
           onAction={onRefresh}
         />
@@ -176,15 +177,15 @@ export function RentalHome() {
 
       {/* 3 Top Tallies */}
       <View className="flex-row gap-2">
-        <Tally label="Live pieces" value={pieces} />
-        <Tally label="Booked now" value={booked} tone="text-warning-text" />
-        <Tally label="Available" value={free} tone="text-success-text" />
+        <Tally label={t("rentals.home.livePieces")} value={pieces} />
+        <Tally label={t("rentals.home.bookedNow")} value={booked} tone="text-warning-text" />
+        <Tally label={t("rentals.home.available")} value={free} tone="text-success-text" />
       </View>
 
       {/* Pickups today & Returns today */}
       <View className="gap-4">
         <Group
-          title="Pickups today"
+          title={t("rentals.home.pickupsToday")}
           icon={<PackageOpen size={16} color={COLOR_TOKENS.textMuted} />}
           empty="No one is collecting an item today."
           rows={pickups}
@@ -192,7 +193,7 @@ export function RentalHome() {
           onSelectBooking={(b) => setDetailBooking(b)}
         />
         <Group
-          title="Returns today"
+          title={t("rentals.home.returnsToday")}
           icon={<PackageCheck size={16} color={COLOR_TOKENS.textMuted} />}
           empty="No items are due back today."
           rows={returns}
@@ -208,7 +209,7 @@ export function RentalHome() {
 
       {/* Next 7 days */}
       <Group
-        title="Next 7 days"
+        title={t("rentals.home.next7Days")}
         empty="No pickups booked for the coming week."
         rows={upcoming}
         when={(b) => dateLabel(b.start_date)}
@@ -223,14 +224,14 @@ export function RentalHome() {
           className="flex-1 flex-row items-center justify-center gap-1.5 py-3"
         >
           <Plus size={16} color={COLOR_TOKENS.textInverse} />
-          <Text className="text-xs font-bold text-white">Add an item</Text>
+          <Text className="text-xs font-bold text-white">{t("proposal.screens.items.addItem")}</Text>
         </Button>
         <Button
           variant="outline"
           onPress={() => router.push("/rentals/bookings" as never)}
           className="flex-1 flex-row items-center justify-center gap-1.5 py-3"
         >
-          <Text className="text-xs font-bold text-navy-900">See all bookings</Text>
+          <Text className="text-xs font-bold text-navy-900">{t("rentals.home.seeAllBookings")}</Text>
           <ArrowRight size={14} color={COLOR_TOKENS.text} />
         </Button>
       </View>
@@ -248,7 +249,7 @@ export function RentalHome() {
         }}
         onReturn={(b) => {
           Alert.alert(
-            "Confirm Equipment Return",
+            t("screens.confirmEquipmentReturn"),
             `Has ${b.asset?.title || "the equipment"} been returned safely?`,
             [
               { text: "Cancel", style: "cancel" },
@@ -390,6 +391,7 @@ function Group({
   late?: (b: PartnerRentalBooking) => boolean;
   onSelectBooking: (b: PartnerRentalBooking) => void;
 }) {
+  const t = useT();
   return (
     <View className="gap-2">
       <View className="flex-row items-center gap-2 px-0.5">
@@ -397,7 +399,7 @@ function Group({
         <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">{title}</Text>
         {rows.length > 0 ? (
           <View className="rounded-full bg-surface-muted px-2 py-0.5">
-            <Text className="text-[10px] font-bold text-text-muted">{rows.length}</Text>
+            <Text className="text-xs font-bold text-text-muted">{rows.length}</Text>
           </View>
         ) : null}
       </View>
@@ -418,17 +420,17 @@ function Group({
                 onPress={() => onSelectBooking(b)}
                 className="min-w-0 flex-1 pr-2 active:opacity-70"
               >
-                <Text className="text-sm font-bold text-navy-900" numberOfLines={1}>
+                <Text className="text-sm font-bold text-navy-900">
                   {b.asset?.title ?? "Rental item"}
                 </Text>
-                <Text className="mt-0.5 text-xs text-text-secondary" numberOfLines={1}>
+                <Text className="mt-0.5 text-xs text-text-secondary">
                   {b.customer_name || "Customer"}
                   {(b.quantity ?? 1) > 1 ? ` · ${b.quantity} pieces` : ""}
                 </Text>
                 <View className="mt-1 flex-row items-center gap-1.5">
                   {late?.(b) ? (
                     <Badge tone="danger">
-                      <Text className="text-[10px] font-bold text-white">{when(b)}</Text>
+                      <Text className="text-xs font-bold text-white">{when(b)}</Text>
                     </Badge>
                   ) : (
                     <Text className="text-xs font-semibold text-navy-900">{when(b)}</Text>
@@ -446,7 +448,7 @@ function Group({
                   className="h-8 flex-row items-center gap-1 px-3"
                 >
                   <Phone size={12} color={COLOR_TOKENS.text} />
-                  <Text className="text-xs font-semibold text-navy-900">Call</Text>
+                  <Text className="text-xs font-semibold text-navy-900">{t("rentals.home.call")}</Text>
                 </Button>
               ) : null}
             </Card>

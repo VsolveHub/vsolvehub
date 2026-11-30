@@ -1,4 +1,4 @@
-import { Badge, Button, COLOR_TOKENS, Dialog, Text, Timeline, TimelineEvent } from "@vsolve/mobile-ui";
+import { Badge, Button, COLOR_TOKENS, Dialog, Text, Timeline, TimelineEvent, useT } from "@vsolve/mobile-ui";
 import { Alert, Linking, ScrollView, View } from "react-native";
 import { Calendar, Clock, Phone, User } from "lucide-react-native";
 import { DeliverySection } from "./delivery-section";
@@ -29,6 +29,7 @@ export function RentalBookingDetailSheet({
   onDisputeDeposit: (booking: PartnerRentalBooking) => void;
   onCancelBooking: (booking: PartnerRentalBooking) => void;
 }) {
+  const t = useT();
   if (!booking) return null;
 
   const badge = getRentalBookingStatusBadge(booking.status);
@@ -132,7 +133,7 @@ export function RentalBookingDetailSheet({
     if (booking.customer_phone) {
       void Linking.openURL(`tel:${booking.customer_phone}`);
     } else {
-      Alert.alert("Contact Unavailable", "Customer phone number is not available.");
+      Alert.alert(t("screens.contactUnavailable"), t("screens.customerPhoneNumberIsNotAvailable"));
     }
   };
 
@@ -145,20 +146,20 @@ export function RentalBookingDetailSheet({
     >
       <ScrollView className="max-h-[75vh] gap-4 py-2" showsVerticalScrollIndicator={false}>
         <View className="flex-row items-center justify-between border-b border-line/60 pb-3">
-          <Text className="text-xs font-semibold text-text-muted">Current Lifecycle</Text>
+          <Text className="text-xs font-semibold text-text-muted">{t("screens.currentLifecycle")}</Text>
           <Badge tone={badge.tone}>{badge.label}</Badge>
         </View>
 
         {/* Customer Info Card */}
         <View className="gap-2 rounded-2xl border border-line bg-surface p-3.5">
           <Text className="text-xs font-bold uppercase tracking-wider text-text-secondary">
-            Renter Details
+            {t("screens.renterDetails")}
           </Text>
           <View className="flex-row items-center justify-between gap-3">
             <View className="flex-1 min-w-0 flex-col gap-0.5">
               <View className="flex-row items-center gap-2">
                 <User size={15} color={COLOR_TOKENS.text} />
-                <Text className="flex-1 text-sm font-bold text-navy-900" numberOfLines={1}>
+                <Text className="flex-1 text-sm font-bold text-navy-900">
                   {booking.customer_name || "Customer"}
                 </Text>
               </View>
@@ -176,7 +177,7 @@ export function RentalBookingDetailSheet({
                 className="h-8 shrink-0 flex-row items-center gap-1.5 px-3"
               >
                 <Phone size={12} color={COLOR_TOKENS.action} />
-                <Text className="text-xs font-semibold text-white">Call</Text>
+                <Text className="text-xs font-semibold text-white">{t("rentals.home.call")}</Text>
               </Button>
             ) : null}
           </View>
@@ -188,34 +189,33 @@ export function RentalBookingDetailSheet({
         {/* Schedule */}
         <View className="gap-2 rounded-2xl border border-line bg-canvas p-3.5">
           <Text className="text-xs font-bold uppercase tracking-wider text-text-secondary">
-            Schedule & Units
+            {t("screens.scheduleUnits")}
           </Text>
           <View className="flex-row items-center gap-2">
             <Calendar size={14} color={COLOR_TOKENS.textMuted} />
             <Text className="text-xs text-text-secondary">
-              Period: <Text className="font-bold text-navy-900">{booking.start_date} → {booking.end_date}</Text>
+              {t("screens.period")}{" "}<Text className="font-bold text-navy-900">{booking.start_date} → {booking.end_date}</Text>
             </Text>
           </View>
           <View className="flex-row items-center gap-2">
             <Clock size={14} color={COLOR_TOKENS.textMuted} />
             <Text className="text-xs text-text-secondary">
-              Units: <Text className="font-bold text-navy-900">{booking.quantity ?? 1} unit(s)</Text>
+              {t("screens.units")}{" "}<Text className="font-bold text-navy-900">{booking.quantity ?? 1} {t("screens.unitS")}</Text>
             </Text>
           </View>
           {booking.notes ? (
             <Text className="mt-1 text-xs italic text-text-muted">
-              Notes: &quot;{booking.notes}&quot;
-            </Text>
+              {t("screens.notes", { notes: booking.notes })}</Text>
           ) : null}
         </View>
 
         {/* Financial Breakdown */}
         <View className="gap-2 rounded-2xl border border-line bg-surface p-3.5">
           <Text className="text-xs font-bold uppercase tracking-wider text-text-secondary">
-            Financials
+            {t("screens.financials")}
           </Text>
           <View className="flex-row justify-between">
-            <Text className="text-xs text-text-secondary">Rental Charges</Text>
+            <Text className="text-xs text-text-secondary">{t("screens.rentalCharges")}</Text>
             <Text className="text-xs font-bold text-navy-900 tabular-nums">
               {formatPaise((booking.price_paise ?? 0) + (booking.platform_fee_paise ?? 0))}
             </Text>
@@ -223,7 +223,7 @@ export function RentalBookingDetailSheet({
           {(booking.platform_fee_paise ?? 0) > 0 ? (
             <View className="flex-row justify-between">
               <Text className="text-xs text-text-secondary">
-                Platform fee ({booking.platform_fee_percent ?? 0}%)
+                {t("screens.platformFee")}{booking.platform_fee_percent ?? 0}%)
               </Text>
               <Text className="text-xs font-bold text-navy-900 tabular-nums">
                 {formatPaise(booking.platform_fee_paise ?? 0)}
@@ -231,13 +231,13 @@ export function RentalBookingDetailSheet({
             </View>
           ) : null}
           <View className="flex-row justify-between">
-            <Text className="text-xs text-text-secondary">Security Deposit</Text>
+            <Text className="text-xs text-text-secondary">{t("screens.securityDeposit")}</Text>
             <Text className="text-xs font-bold text-success-text tabular-nums">
               {formatPaise(booking.deposit?.amount_paise ?? booking.deposit_paise ?? 0)}
             </Text>
           </View>
           <View className="flex-row justify-between">
-            <Text className="text-xs text-text-secondary">Deposit Status</Text>
+            <Text className="text-xs text-text-secondary">{t("screens.depositStatus")}</Text>
             <Text className="text-xs font-bold text-navy-900">
               {booking.deposit?.status || "HELD"}
             </Text>
@@ -245,11 +245,11 @@ export function RentalBookingDetailSheet({
 
           {/* W-093: Invoice Notice */}
           <View className="mt-2 rounded-xl border border-dashed border-line bg-surface-muted p-3">
-            <Text className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-              Invoice
+            <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+              {t("workspaces.invoice.title")}
             </Text>
             <Text className="mt-1 text-xs leading-relaxed text-text-secondary">
-              The tax invoice for this booking is not shared with Partner accounts yet. The amounts above are what the customer was charged.
+              {t("workspaces.invoice.notShared")}
             </Text>
           </View>
         </View>
@@ -257,9 +257,9 @@ export function RentalBookingDetailSheet({
         {/* W-104: Booking Lifecycle Timeline */}
         <View className="gap-2.5 rounded-2xl border border-line bg-canvas p-3.5">
           <Text className="text-xs font-bold uppercase tracking-wider text-text-secondary">
-            Lifecycle Timeline
+            {t("screens.lifecycleTimeline")}
           </Text>
-          <Timeline label="Rental booking milestone history">
+          <Timeline label={t("screens.rentalBookingMilestoneHistory")}>
             {timelineEvents.map((evt, idx) => (
               <TimelineEvent
                 key={`${evt.title}-${idx}`}
@@ -284,7 +284,7 @@ export function RentalBookingDetailSheet({
               }}
               className="w-full py-2.5"
             >
-              <Text className="font-bold text-white">Confirm Handover (Requires PIN)</Text>
+              <Text className="font-bold text-white">{t("screens.confirmHandoverRequiresPin")}</Text>
             </Button>
           ) : null}
 
@@ -297,7 +297,7 @@ export function RentalBookingDetailSheet({
               }}
               className="w-full py-2.5"
             >
-              <Text className="font-bold text-white">Confirm Return</Text>
+              <Text className="font-bold text-white">{t("screens.confirmReturn")}</Text>
             </Button>
           ) : null}
 
@@ -311,7 +311,7 @@ export function RentalBookingDetailSheet({
                 }}
                 className="flex-1 py-2.5"
               >
-                <Text className="font-bold text-danger-text">Claim Damage</Text>
+                <Text className="font-bold text-danger-text">{t("screens.claimDamage")}</Text>
               </Button>
               <Button
                 variant="primary"
@@ -321,7 +321,7 @@ export function RentalBookingDetailSheet({
                 }}
                 className="flex-1 py-2.5"
               >
-                <Text className="font-bold text-white">Release Deposit</Text>
+                <Text className="font-bold text-white">{t("screens.releaseDeposit")}</Text>
               </Button>
             </View>
           ) : null}
@@ -335,7 +335,7 @@ export function RentalBookingDetailSheet({
               }}
               className="w-full py-2.5"
             >
-              <Text className="font-semibold text-text-secondary">Cancel Booking</Text>
+              <Text className="font-semibold text-text-secondary">{t("screens.cancelBooking")}</Text>
             </Button>
           ) : null}
         </View>

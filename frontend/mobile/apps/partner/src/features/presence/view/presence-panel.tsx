@@ -7,7 +7,7 @@ import {
   SERVICES_DISABLED,
   TIMEOUT,
 } from "@vsolve/mobile-core";
-import { Badge, Button, Card, Dialog, ErrorState, Spinner, Text, cn } from "@vsolve/mobile-ui";
+import { Badge, Button, Card, Dialog, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
 import { ChevronDown, MapPin, Power } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Linking, Pressable, View } from "react-native";
@@ -47,10 +47,11 @@ function AreaPickerButton({
   disabled: boolean;
   onPress: () => void;
 }) {
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Select service area"
+      accessibilityLabel={t("screens.selectServiceArea")}
       disabled={disabled}
       onPress={onPress}
       className={cn(
@@ -61,10 +62,10 @@ function AreaPickerButton({
       <View className="flex-row items-center gap-2.5">
         <MapPin size={18} color="#64748B" />
         <View className="min-w-0">
-          <Text className="text-[0.6875rem] font-bold uppercase tracking-[0.06em] text-text-muted">
-            Working in
+          <Text className="text-xs font-bold uppercase tracking-[0.06em] text-text-muted">
+            {t("screens.workingIn")}
           </Text>
-          <Text numberOfLines={1} className="text-sm font-bold text-text">
+          <Text className="text-sm font-bold text-text">
             {areaName ?? "Choose your area…"}
           </Text>
         </View>
@@ -109,6 +110,7 @@ export function PresencePanel({
   consentVersion: string | null;
   variant?: "default" | "driver";
 }) {
+  const t = useT();
   const reference = useApplicationReference();
   const presence = usePartnerPresence();
   const goOnline = useGoOnline();
@@ -263,7 +265,7 @@ export function PresencePanel({
         inline
         title={PRESENCE_COPY.location_denied.label}
         message={PRESENCE_COPY.location_denied.detail}
-        actionLabel="Open settings"
+        actionLabel={t("screens.openSettings")}
         onAction={() => void Linking.openSettings()}
       />
     ) : locationProblem !== null ? (
@@ -271,7 +273,7 @@ export function PresencePanel({
         inline
         title={LOCATION_PROBLEM_COPY[locationProblem].title}
         message={LOCATION_PROBLEM_COPY[locationProblem].message}
-        actionLabel="Try again"
+        actionLabel={t("common.tryAgain")}
         onAction={() => void placeOnline()}
       />
     ) : offlineFailed !== null ? (
@@ -280,7 +282,7 @@ export function PresencePanel({
 
   const controls =
     isRestoring ? (
-      <Text className="py-4 text-sm text-text-secondary">Checking your last session…</Text>
+      <Text className="py-4 text-sm text-text-secondary">{t("presence.panel.restoring")}</Text>
     ) : sessionId === null ? (
       <View className="gap-3">
         <AreaPickerButton
@@ -294,12 +296,12 @@ export function PresencePanel({
           loadingLabel={locating ? "Finding your location" : "Going online"}
           onPress={() => void handleGoOnline()}
         >
-          Go online
+          {t("presence.panel.goOnline")}
         </Button>
       </View>
     ) : (
-      <Button variant="outline" block loading={goOffline.isPending} loadingLabel="Going offline" onPress={() => void handleGoOffline()}>
-        Go offline
+      <Button variant="outline" block loading={goOffline.isPending} loadingLabel={t("presence.panel.goingOffline")} onPress={() => void handleGoOffline()}>
+        {t("presence.panel.goOffline")}
       </Button>
     );
 
@@ -309,7 +311,7 @@ export function PresencePanel({
         <View className="gap-4">
           <View className="flex-row items-start justify-between gap-3">
             <View className="min-w-0 flex-1">
-              <Text className="text-[0.6875rem] font-bold uppercase tracking-wider text-text-muted">Availability</Text>
+              <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">{t("presence.driver.availabilityLabel")}</Text>
               <Text className="mt-0.5 text-sm font-medium text-text">{copy.detail}</Text>
             </View>
             <Badge tone={TONE[status]} dot>
@@ -318,16 +320,16 @@ export function PresencePanel({
           </View>
           {consentVersion === null ? (
             <Text className="rounded-card border border-line bg-surface-sunken px-3 py-2 text-sm text-text-secondary">
-              Accept the Partner agreements before going online.
+              {t("presence.driver.consentNotice")}
             </Text>
           ) : null}
           {reference.isError ? (
-            <ErrorState inline title="We could not load your areas" message="You are not online. Check your connection and try again." actionLabel="Try again" onAction={reference.refetch} />
+            <ErrorState inline title={t("presence.panel.areasError.title")} message={t("presence.panel.areasError.message")} actionLabel={t("common.tryAgain")} onAction={reference.refetch} />
           ) : null}
           {goOnline.isError ? <GoOnlineFailure error={goOnline.error} /> : null}
           {locationBlock}
           {isRestoring ? (
-            <Text className="py-6 text-center text-sm text-text-secondary">Checking your last session…</Text>
+            <Text className="py-6 text-center text-sm text-text-secondary">{t("presence.panel.restoring")}</Text>
           ) : (
             <View className="items-center gap-4">
               {sessionId === null ? (
@@ -376,7 +378,7 @@ export function PresencePanel({
       ) : (
         <Card className="p-5">
           <View className="flex-row items-center justify-between gap-3">
-            <Text className="text-base font-bold text-text">Your availability</Text>
+            <Text className="text-base font-bold text-text">{t("presence.panel.heading")}</Text>
             <Badge tone={TONE[status]} dot>
               {copy.label}
             </Badge>
@@ -384,17 +386,17 @@ export function PresencePanel({
           <Text className="mt-2 text-sm leading-6 text-text-secondary">{copy.detail}</Text>
           {consentVersion === null ? (
             <Text className="mt-4 rounded-card border border-line bg-surface-sunken p-3 text-sm text-text-secondary">
-              Accept the Partner agreements before going online — we record which version you agreed to alongside your location.
+              {t("presence.panel.consentNotice")}
             </Text>
           ) : null}
           {reference.isError ? (
-            <ErrorState inline title="We could not load your areas" message="You are not online. Check your connection and try again." actionLabel="Try again" onAction={reference.refetch} />
+            <ErrorState inline title={t("presence.panel.areasError.title")} message={t("presence.panel.areasError.message")} actionLabel={t("common.tryAgain")} onAction={reference.refetch} />
           ) : null}
           {goOnline.isError ? <GoOnlineFailure error={goOnline.error} /> : null}
           {locationBlock}
           <View className="mt-4">{controls}</View>
           <Text className="mt-3 text-xs leading-5 text-text-muted">
-            While you are online we keep a coarse location so we can offer you nearby work. It stops the moment you go offline.
+            {t("presence.panel.locationNote")}
           </Text>
         </Card>
       )}
@@ -402,12 +404,12 @@ export function PresencePanel({
       <Dialog
         open={explainLocation}
         onOpenChange={setExplainLocation}
-        title="Allow location"
-        description="We use your location to offer you jobs near you. Your phone will ask you to allow it next."
+        title={t("screens.allowLocation")}
+        description={t("screens.weUseYourLocationToOffer")}
         footer={
           <>
             <Button variant="outline" onPress={() => setExplainLocation(false)}>
-              Not now
+              {t("work.jobAlerts.notNow")}
             </Button>
             <Button
               onPress={() => {
@@ -416,18 +418,18 @@ export function PresencePanel({
                 setTimeout(() => void placeOnline(), 350);
               }}
             >
-              Allow location
+              {t("screens.allowLocation")}
             </Button>
           </>
         }
       >
-        <Text className="text-sm text-text-secondary">Your location is used only while you are online.</Text>
+        <Text className="text-sm text-text-secondary">{t("screens.yourLocationIsUsedOnlyWhile")}</Text>
       </Dialog>
 
-      <Dialog open={openAreaModal} onOpenChange={setOpenAreaModal} title="Choose Service Area" description="Select the operational area where you want to receive on-duty job offers.">
+      <Dialog open={openAreaModal} onOpenChange={setOpenAreaModal} title={t("presence.areaPicker.dialogTitle")} description={t("presence.areaPicker.dialogDescription")}>
         <View className="gap-2">
           {reference.serviceAreas.length === 0 ? (
-            <Text className="py-6 text-center text-sm text-text-secondary">No service areas available.</Text>
+            <Text className="py-6 text-center text-sm text-text-secondary">{t("presence.areaPicker.empty")}</Text>
           ) : (
             reference.serviceAreas.map((area) => (
               <Pressable
@@ -440,7 +442,7 @@ export function PresencePanel({
                 className="rounded-card border border-line p-3"
               >
                 <Text className="text-sm font-bold text-navy-900">{area.id === areaId ? "✓ " : ""}{area.name}</Text>
-                <Text className="text-xs text-text-secondary">High booking demand</Text>
+                <Text className="text-xs text-text-secondary">{t("presence.areaPicker.highDemand")}</Text>
               </Pressable>
             ))
           )}

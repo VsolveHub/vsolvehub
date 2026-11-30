@@ -1,4 +1,4 @@
-import { Badge, Button, Card, COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, Card, COLOR_TOKENS, Text, useT } from "@vsolve/mobile-ui";
 import { Alert, Linking, Pressable, View } from "react-native";
 import { Calendar, ChevronRight, Phone, User } from "lucide-react-native";
 
@@ -25,13 +25,14 @@ export function RentalBookingCard({
   onCancelBooking?: (booking: PartnerRentalBooking) => void;
   onViewDetails?: (booking: PartnerRentalBooking) => void;
 }) {
+  const t = useT();
   const badge = getRentalBookingStatusBadge(booking.status);
 
   const handleCall = () => {
     if (booking.customer_phone) {
       void Linking.openURL(`tel:${booking.customer_phone}`);
     } else {
-      Alert.alert("Contact Unavailable", "Customer phone number is not available.");
+      Alert.alert(t("screens.contactUnavailable"), t("screens.customerPhoneNumberIsNotAvailable"));
     }
   };
 
@@ -45,7 +46,7 @@ export function RentalBookingCard({
         <View className="border-b border-line/60 pb-3">
           <View className="flex-row items-center justify-between gap-2">
             <Text className="text-xs font-semibold text-text-muted">
-              Order #{booking.booking_code || booking.id.slice(0, 8).toUpperCase()}
+              {t("screens.order")}{booking.booking_code || booking.id.slice(0, 8).toUpperCase()}
             </Text>
             <Badge tone={badge.tone}>{badge.label}</Badge>
           </View>
@@ -71,7 +72,7 @@ export function RentalBookingCard({
                 className="h-8 flex-row items-center gap-1.5 px-3"
               >
                 <Phone size={12} color={COLOR_TOKENS.action} />
-                <Text className="text-xs font-semibold text-white">Call Renter</Text>
+                <Text className="text-xs font-semibold text-white">{t("screens.callRenter")}</Text>
               </Button>
             ) : null}
           </View>
@@ -79,21 +80,21 @@ export function RentalBookingCard({
           <View className="flex-row items-center gap-2">
             <Calendar size={14} color={COLOR_TOKENS.textMuted} />
             <Text className="text-xs text-text-muted">
-              {booking.start_date} → {booking.end_date} ({booking.quantity ?? 1} unit)
+              {booking.start_date} → {booking.end_date} ({booking.quantity ?? 1} {t("screens.unit")}
             </Text>
           </View>
         </View>
 
         <View className="mt-3.5 flex-row items-center justify-between rounded-lg bg-surface-muted p-2.5">
           <View>
-            <Text className="text-[11px] text-text-muted">Total Rent</Text>
+            <Text className="text-xs text-text-muted">{t("screens.totalRent")}</Text>
             <Text className="text-sm font-bold text-text tabular-nums">
               {formatPaise((booking.price_paise ?? 0) + (booking.platform_fee_paise ?? 0))}
             </Text>
           </View>
 
           <View className="items-end">
-            <Text className="text-[11px] text-text-muted">Security Deposit</Text>
+            <Text className="text-xs text-text-muted">{t("screens.securityDeposit")}</Text>
             <Text className="text-sm font-bold text-success-text tabular-nums">
               {formatPaise(booking.deposit?.amount_paise ?? booking.deposit_paise ?? 0)}
             </Text>
@@ -104,11 +105,11 @@ export function RentalBookingCard({
         <View className="mt-3.5 border-t border-line/60 pt-3">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="View booking details"
+            accessibilityLabel={t("screens.viewBookingDetails")}
             onPress={() => onViewDetails?.(booking)}
-            className="h-10 w-full flex-row items-center justify-center gap-1.5 rounded-xl border border-line bg-surface active:bg-surface-sunken"
+            className="min-h-10 w-full flex-row items-center justify-center gap-1.5 rounded-xl border border-line bg-surface active:bg-surface-sunken"
           >
-            <Text className="text-xs font-bold text-navy-900">View booking</Text>
+            <Text className="text-xs font-bold text-navy-900">{t("rentals.bookings.viewBooking")}</Text>
             <ChevronRight size={14} color="#00112e" />
           </Pressable>
         </View>

@@ -1,11 +1,13 @@
 import { AreasStep } from "@/features/application/view/areas-step";
 import { ApplicationEditor } from "@/features/application/view/application-editor";
 
+import { useT } from "@vsolve/mobile-ui";
 export default function AreasPage() {
+  const t = useT();
   return (
     <ApplicationEditor
-      title="Where you work"
-      description="Pick the areas you can travel to. You will only get jobs inside them."
+      title={t("apply.steps.areas")}
+      description={t("screens.pickTheAreasYouCanTravel")}
     >
       <AreasStep />
     </ApplicationEditor>

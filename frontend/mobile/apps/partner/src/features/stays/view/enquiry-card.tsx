@@ -1,4 +1,4 @@
-import { Badge, Button, Card, Text } from "@vsolve/mobile-ui";
+import { Badge, Button, Card, Text, useT } from "@vsolve/mobile-ui";
 import { Linking, Pressable, View } from "react-native";
 import { Calendar, ChevronRight, Phone, User } from "lucide-react-native";
 
@@ -19,6 +19,7 @@ export function EnquiryCard({
   enquiry: StayEnquiry;
   onSelect: (enquiry: StayEnquiry) => void;
 }) {
+  const t = useT();
   const badge = getEnquiryStatusBadge(enquiry.status);
   const status = (enquiry.status ?? "").toUpperCase();
   const isOpen = OPEN_STATUSES.has(status);
@@ -53,7 +54,7 @@ export function EnquiryCard({
         </View>
 
         {/* Property & Room unit */}
-        <Text className="text-xs text-text-muted" numberOfLines={1}>
+        <Text className="text-xs text-text-muted">
           {enquiry.property?.title || enquiry.property_title || "Stay Property"} ·{" "}
           {enquiry.unit?.name || enquiry.unit_name || "Room"}
         </Text>
@@ -62,14 +63,13 @@ export function EnquiryCard({
         <View className="flex-row items-center gap-1.5">
           <Calendar size={13} color={THEME_COLORS.zinc500} />
           <Text className="text-xs text-text-secondary">
-            From {enquiry.check_in} · {durationStr} · {guestsStr}
-          </Text>
+            {t("screens.from", { checkin: enquiry.check_in, durationStr, guestsStr })}</Text>
         </View>
 
         {/* Estimate if exists */}
         {enquiry.total_quote_paise ? (
           <View className="flex-row items-center gap-1">
-            <Text className="text-xs text-text-muted">Estimate:</Text>
+            <Text className="text-xs text-text-muted">{t("screens.estimate")}</Text>
             <Text className="text-xs font-bold text-action">
               {formatPaise(enquiry.total_quote_paise)}
             </Text>
@@ -79,9 +79,8 @@ export function EnquiryCard({
         {/* Message preview */}
         {enquiry.message ? (
           <View className="mt-0.5 rounded-lg bg-surface-muted p-2">
-            <Text className="text-xs text-text-muted" numberOfLines={2}>
-              &ldquo;{enquiry.message}&rdquo;
-            </Text>
+            <Text className="text-xs text-text-muted">
+              {t("screens.text", { message: enquiry.message })}</Text>
           </View>
         ) : null}
       </Pressable>
@@ -92,7 +91,7 @@ export function EnquiryCard({
           onPress={() => onSelect(enquiry)}
           className="flex-row items-center gap-1"
         >
-          <Text className="text-xs font-semibold text-navy-900">Details</Text>
+          <Text className="text-xs font-semibold text-navy-900">{t("common.details")}</Text>
           <ChevronRight size={13} color={THEME_COLORS.navy900} />
         </Pressable>
 
@@ -104,7 +103,7 @@ export function EnquiryCard({
             className="h-8 flex-row items-center gap-1.5 px-3"
           >
             <Phone size={12} color={THEME_COLORS.white} />
-            <Text className="text-xs font-bold text-white">Call</Text>
+            <Text className="text-xs font-bold text-white">{t("rentals.home.call")}</Text>
           </Button>
         ) : null}
       </View>

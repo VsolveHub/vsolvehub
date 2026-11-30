@@ -232,13 +232,13 @@ export default function ApplyLayout() {
                   source={logoMark}
                   style={{ width: 30, height: 30 }}
                   resizeMode="contain"
-                  accessibilityLabel="VSolve Hub"
+                  accessibilityLabel={t("screens.vsolveHub")}
                 />
               </View>
             ) : isSideScreen ? (
               <Pressable cssInterop={false}
                 accessibilityRole="button"
-                accessibilityLabel="Go back"
+                accessibilityLabel={t("common.goBack")}
                 onPress={() => {
                   if (router.canGoBack()) {
                     router.back();
@@ -257,7 +257,7 @@ export default function ApplyLayout() {
               <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
                 <Pressable cssInterop={false}
                   accessibilityRole="button"
-                  accessibilityLabel="Go back"
+                  accessibilityLabel={t("common.goBack")}
                   onPress={() => {
                     const target = dockConfig?.backHref || back?.href || "/apply";
                     router.push(target as any);
@@ -271,14 +271,14 @@ export default function ApplyLayout() {
                 </Pressable>
                 <Pressable cssInterop={false}
                   accessibilityRole="button"
-                  accessibilityLabel="VSolve Hub overview"
+                  accessibilityLabel={t("screens.vsolveHubOverview")}
                   onPress={() => router.push("/apply" as any)}
                 >
                   <Image
                     source={logoMark}
                     style={{ width: 30, height: 30 }}
                     resizeMode="contain"
-                    accessibilityLabel="VSolve Hub"
+                    accessibilityLabel={t("screens.vsolveHub")}
                   />
                 </Pressable>
               </View>
@@ -295,7 +295,7 @@ export default function ApplyLayout() {
             <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
               <Pressable cssInterop={false}
                 accessibilityRole="button"
-                accessibilityLabel="View application steps"
+                accessibilityLabel={t("screens.viewApplicationSteps")}
                 onPress={() => setStepSheetOpen(true)}
                 style={({ pressed }) => [
                   styles.headerIconButton,
@@ -307,7 +307,7 @@ export default function ApplyLayout() {
 
               <Pressable cssInterop={false}
                 accessibilityRole="button"
-                accessibilityLabel="Notifications"
+                accessibilityLabel={t("notifications.bell.ariaLabel.unknown")}
                 onPress={() => setNotificationsOpen(true)}
                 style={({ pressed }) => [
                   styles.headerIconButton,
@@ -319,7 +319,7 @@ export default function ApplyLayout() {
 
               <Pressable cssInterop={false}
                 accessibilityRole="button"
-                accessibilityLabel="Partner profile & options"
+                accessibilityLabel={t("screens.partnerProfileOptions")}
                 onPress={() => setProfileModalOpen(true)}
                 style={({ pressed }) => [
                   styles.avatarBadgeNavy,
@@ -398,7 +398,7 @@ export default function ApplyLayout() {
                 {/* Left: Back */}
                 <Pressable cssInterop={false}
                   accessibilityRole="button"
-                  accessibilityLabel="Back"
+                  accessibilityLabel={t("common.back")}
                   onPress={() => {
                     const target = dockConfig?.backHref || back?.href || "/apply";
                     router.push(target as any);
@@ -474,7 +474,7 @@ export default function ApplyLayout() {
               cssInterop={false}
               style={StyleSheet.absoluteFill}
               onPress={() => setStepSheetOpen(false)}
-              accessibilityLabel="Dismiss steps dialog"
+              accessibilityLabel={t("screens.dismissStepsDialog")}
             />
             <View
               style={[
@@ -488,7 +488,7 @@ export default function ApplyLayout() {
                 <Pressable
                   cssInterop={false}
                   accessibilityRole="button"
-                  accessibilityLabel="Close steps sheet"
+                  accessibilityLabel={t("screens.closeStepsSheet")}
                   onPress={() => setStepSheetOpen(false)}
                   style={({ pressed }) => [
                     styles.sheetCloseButtonSquare,
@@ -563,7 +563,7 @@ export default function ApplyLayout() {
               cssInterop={false}
               style={StyleSheet.absoluteFill}
               onPress={() => setNotificationsOpen(false)}
-              accessibilityLabel="Dismiss notifications dialog"
+              accessibilityLabel={t("screens.dismissNotificationsDialog")}
             />
             <View
               style={[
@@ -577,7 +577,7 @@ export default function ApplyLayout() {
                 <Pressable
                   cssInterop={false}
                   accessibilityRole="button"
-                  accessibilityLabel="Close notifications sheet"
+                  accessibilityLabel={t("screens.closeNotificationsSheet")}
                   onPress={() => setNotificationsOpen(false)}
                   style={({ pressed }) => [
                     styles.notificationCloseIconButton,

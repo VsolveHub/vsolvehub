@@ -3,8 +3,7 @@ import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react-native";
-import {
-  Button,
+import { Button,
   Dialog,
   Disclosure,
   ErrorState,
@@ -16,7 +15,7 @@ import {
   Textarea,
   cn,
   formatMoney,
-} from "@vsolve/mobile-ui";
+  useT } from "@vsolve/mobile-ui";
 
 import { Pictogram } from "@/features/work-stack/view/pictogram";
 import {
@@ -92,6 +91,7 @@ export function CommercialEstimateComposer({
   onSend,
   notice,
 }: CommercialEstimateComposerProps) {
+  const t = useT();
   const [draft, setDraft] = useState<CommercialEstimateDraft>(EMPTY_COMMERCIAL_ESTIMATE);
   // The saved draft loads asynchronously on a phone. Until it has, autosave stays off so the
   // empty form cannot overwrite it, and a draft that arrives after the vendor started typing
@@ -179,7 +179,7 @@ export function CommercialEstimateComposer({
       {notice}
       <ModeChooser value={draft.mode} onChange={chooseMode} />
       {attempted && errors.mode ? (
-        <ErrorState inline title="Choose how you are pricing" message={errors.mode} severity="error" />
+        <ErrorState inline title={t("proposal.commercialComposer.choosePricingTitle")} message={errors.mode} severity="error" />
       ) : null}
       {draft.mode === "ITEM_WISE" ? (
         <ItemLines
@@ -286,16 +286,16 @@ export function CommercialEstimateComposer({
         onOpenChange={(open) => {
           if (!open) setPendingMode(null);
         }}
-        title="Change pricing method?"
+        title={t("proposal.commercialComposer.changeMethodTitle")}
         footer={
           <>
-            <Button variant="ghost" onPress={() => setPendingMode(null)}>Keep current method</Button>
-            <Button variant="danger" onPress={() => { if (pendingMode !== null) applyMode(pendingMode); }}>Change and clear rows</Button>
+            <Button variant="ghost" onPress={() => setPendingMode(null)}>{t("proposal.commercialComposer.keepMethod")}</Button>
+            <Button variant="danger" onPress={() => { if (pendingMode !== null) applyMode(pendingMode); }}>{t("proposal.commercialComposer.changeAndClear")}</Button>
           </>
         }
       >
         <Text className="text-sm leading-6 text-text-secondary">
-          The priced rows in the current method will be cleared. Materials and named charges stay.
+          {t("proposal.commercialComposer.changeMethodBody")}
         </Text>
       </Dialog>
     </View>
@@ -303,10 +303,11 @@ export function CommercialEstimateComposer({
 }
 
 function ModeChooser({ value, onChange }: { value: EstimateMode | null; onChange: (mode: EstimateMode) => void }) {
+  const t = useT();
   return (
     <View className="rounded-card border border-line bg-surface p-4">
-      <Text className="text-sm font-extrabold text-text">How are you pricing this?</Text>
-      <Text className="mt-1 text-sm leading-5 text-text-secondary">Choose one method. The estimate cannot mix both.</Text>
+      <Text className="text-sm font-extrabold text-text">{t("proposal.ratecard.step.mode")}</Text>
+      <Text className="mt-1 text-sm leading-5 text-text-secondary">{t("proposal.commercialComposer.chooseOneMethod")}</Text>
       <View className="mt-3 flex-row gap-2">
         {([
           ["ITEM_WISE", "Item-wise", "Price each task or unit"],
@@ -323,7 +324,7 @@ function ModeChooser({ value, onChange }: { value: EstimateMode | null; onChange
             >
               <Text className="text-sm font-extrabold text-text">{label}</Text>
               <Text className="mt-1 text-xs leading-4 text-text-muted">{description}</Text>
-              {selected ? <Text className="mt-auto pt-2 text-xs font-bold text-success-text">Selected</Text> : null}
+              {selected ? <Text className="mt-auto pt-2 text-xs font-bold text-success-text">{t("proposal.screens.mode.selected")}</Text> : null}
             </Pressable>
           );
         })}
@@ -358,102 +359,106 @@ function AddLineButton({ children, onClick }: { children: string; onClick: () =>
 }
 
 function ItemLines({ lines, errors, disabled, onChange, onAdd }: { lines: readonly ItemLineDraft[]; errors: Readonly<Record<string, string>>; disabled: boolean; onChange: (lines: readonly ItemLineDraft[]) => void; onAdd: () => void }) {
+  const t = useT();
   const patch = (index: number, next: Partial<ItemLineDraft>) => onChange(lines.map((line, position) => (position === index ? { ...line, ...next } : line)));
   return (
     <View className="flex-col gap-2">
-      <SectionHeader title="Item-wise work" count={lines.length} />
+      <SectionHeader title={t("proposal.commercialComposer.itemWiseWork")} count={lines.length} />
       {lines.map((line, index) => (
         <View key={line.id} className={cn("rounded-card border bg-surface p-3", errors[`item-${index}`] ? "border-danger-line" : "border-line")}>
           <View className="flex-row items-start gap-2">
             <View className="min-w-0 flex-1 flex-row flex-wrap gap-2">
-              <View className="min-w-[45%] flex-1"><Field label="Category"><Input value={line.category} onChangeText={(value) => patch(index, { category: value })} editable={!disabled} /></Field></View>
-              <View className="min-w-[45%] flex-1"><Field label="Item or task"><Input value={line.title} onChangeText={(value) => patch(index, { title: value })} editable={!disabled} /></Field></View>
+              <View className="min-w-[45%] flex-1"><Field label={t("proposal.commercialComposer.field.category")}><Input value={line.category} onChangeText={(value) => patch(index, { category: value })} editable={!disabled} /></Field></View>
+              <View className="min-w-[45%] flex-1"><Field label={t("proposal.commercialComposer.field.itemOrTask")}><Input value={line.title} onChangeText={(value) => patch(index, { title: value })} editable={!disabled} /></Field></View>
             </View>
             <RemoveButton label={`Remove ${line.title || `item ${index + 1}`}`} onClick={() => onChange(lines.filter((_, position) => position !== index))} />
           </View>
           <View className="mt-2 flex-row flex-wrap gap-2">
             <View className="min-w-[28%] flex-1">
-              <Field label="Unit">
+              <Field label={t("proposal.ratecard.sheet.unit")}>
                 <Select value={line.unit} options={ESTIMATE_UNITS.map((unit) => ({ value: unit.value, label: unit.label }))} onChange={(event) => patch(index, { unit: event.target.value as ItemLineDraft["unit"] })} disabled={disabled} />
               </Field>
             </View>
-            <View className="min-w-[28%] flex-1"><Field label="Quantity"><Input keyboardType="decimal-pad" value={line.quantity} onChangeText={(value) => patch(index, { quantity: value })} editable={!disabled} /></Field></View>
-            <View className="min-w-[28%] flex-1"><Field label="Rate ₹"><Input keyboardType="decimal-pad" value={paiseToRupeeInput(line.ratePaise)} onChangeText={(value) => patch(index, { ratePaise: rupeesToPaise(value) })} editable={!disabled} /></Field></View>
+            <View className="min-w-[28%] flex-1"><Field label={t("proposal.screens.items.quantity")}><Input keyboardType="decimal-pad" value={line.quantity} onChangeText={(value) => patch(index, { quantity: value })} editable={!disabled} /></Field></View>
+            <View className="min-w-[28%] flex-1"><Field label={t("proposal.commercialComposer.field.rate")}><Input keyboardType="decimal-pad" value={paiseToRupeeInput(line.ratePaise)} onChangeText={(value) => patch(index, { ratePaise: rupeesToPaise(value) })} editable={!disabled} /></Field></View>
           </View>
           <LineAmount amount={itemLineAmount(line)} />
           {errors[`item-${index}`] ? <Text accessibilityRole="alert" className="mt-2 text-sm text-danger-text">{errors[`item-${index}`]}</Text> : null}
         </View>
       ))}
       {errors.lines ? <Text accessibilityRole="alert" className="text-sm text-danger-text">{errors.lines}</Text> : null}
-      <AddLineButton onClick={onAdd}>Add work</AddLineButton>
+      <AddLineButton onClick={onAdd}>{t("proposal.tap.addWork")}</AddLineButton>
     </View>
   );
 }
 
 function LabourLines({ lines, errors, disabled, onChange, onAdd }: { lines: readonly LabourLineDraft[]; errors: Readonly<Record<string, string>>; disabled: boolean; onChange: (lines: readonly LabourLineDraft[]) => void; onAdd: () => void }) {
+  const t = useT();
   const patch = (index: number, next: Partial<LabourLineDraft>) => onChange(lines.map((line, position) => (position === index ? { ...line, ...next } : line)));
   return (
     <View className="flex-col gap-2">
-      <SectionHeader title="Labour-wise work" count={lines.length} />
+      <SectionHeader title={t("proposal.commercialComposer.labourWiseWork")} count={lines.length} />
       {lines.map((line, index) => (
         <View key={line.id} className={cn("rounded-card border bg-surface p-3", errors[`labour-${index}`] ? "border-danger-line" : "border-line")}>
           <View className="flex-row items-start gap-2">
             <View className="min-w-0 flex-1 flex-row flex-wrap gap-2">
-              <View className="min-w-[45%] flex-1"><Field label="Role or trade"><Input value={line.role} onChangeText={(value) => patch(index, { role: value })} editable={!disabled} /></Field></View>
-              <View className="min-w-[45%] flex-1"><Field label="Team (optional)"><Input value={line.team} onChangeText={(value) => patch(index, { team: value })} editable={!disabled} /></Field></View>
+              <View className="min-w-[45%] flex-1"><Field label={t("proposal.commercialComposer.field.role")}><Input value={line.role} onChangeText={(value) => patch(index, { role: value })} editable={!disabled} /></Field></View>
+              <View className="min-w-[45%] flex-1"><Field label={t("proposal.commercialComposer.field.team")}><Input value={line.team} onChangeText={(value) => patch(index, { team: value })} editable={!disabled} /></Field></View>
             </View>
             <RemoveButton label={`Remove ${line.role || `role ${index + 1}`}`} onClick={() => onChange(lines.filter((_, position) => position !== index))} />
           </View>
           <View className="mt-2 flex-row flex-wrap gap-2">
-            <View className="min-w-[28%] flex-1"><Field label="Members"><Input keyboardType="number-pad" value={String(line.memberCount)} onChangeText={(value) => patch(index, { memberCount: Number(value) })} editable={!disabled} /></Field></View>
-            <View className="min-w-[28%] flex-1"><Field label="Days"><Input keyboardType="number-pad" value={String(line.dayCount)} onChangeText={(value) => patch(index, { dayCount: Number(value) })} editable={!disabled} /></Field></View>
-            <View className="min-w-[28%] flex-1"><Field label="Rate/day ₹"><Input keyboardType="decimal-pad" value={paiseToRupeeInput(line.ratePaisePerDay)} onChangeText={(value) => patch(index, { ratePaisePerDay: rupeesToPaise(value) })} editable={!disabled} /></Field></View>
+            <View className="min-w-[28%] flex-1"><Field label={t("proposal.screens.labour.members")}><Input keyboardType="number-pad" value={String(line.memberCount)} onChangeText={(value) => patch(index, { memberCount: Number(value) })} editable={!disabled} /></Field></View>
+            <View className="min-w-[28%] flex-1"><Field label={t("proposal.ratecard.days")}><Input keyboardType="number-pad" value={String(line.dayCount)} onChangeText={(value) => patch(index, { dayCount: Number(value) })} editable={!disabled} /></Field></View>
+            <View className="min-w-[28%] flex-1"><Field label={t("proposal.commercialComposer.field.ratePerDay")}><Input keyboardType="decimal-pad" value={paiseToRupeeInput(line.ratePaisePerDay)} onChangeText={(value) => patch(index, { ratePaisePerDay: rupeesToPaise(value) })} editable={!disabled} /></Field></View>
           </View>
           <LineAmount amount={labourLineAmount(line)} />
           {errors[`labour-${index}`] ? <Text accessibilityRole="alert" className="mt-2 text-sm text-danger-text">{errors[`labour-${index}`]}</Text> : null}
         </View>
       ))}
       {errors.lines ? <Text accessibilityRole="alert" className="text-sm text-danger-text">{errors.lines}</Text> : null}
-      <AddLineButton onClick={onAdd}>Add labour role</AddLineButton>
+      <AddLineButton onClick={onAdd}>{t("proposal.commercialComposer.addLabourRole")}</AddLineButton>
     </View>
   );
 }
 
 function MaterialLines({ lines, errors, disabled, onChange, onAdd }: { lines: readonly MaterialLineDraft[]; errors: Readonly<Record<string, string>>; disabled: boolean; onChange: (lines: readonly MaterialLineDraft[]) => void; onAdd: () => void }) {
+  const t = useT();
   const patch = (index: number, next: Partial<MaterialLineDraft>) => onChange(lines.map((line, position) => (position === index ? { ...line, ...next } : line)));
   return (
     <View className="flex-col gap-2">
-      <SectionHeader title="Materials paid as an advance" count={lines.length} />
+      <SectionHeader title={t("proposal.commercialComposer.materialsAdvance")} count={lines.length} />
       {lines.map((line, index) => (
         <View key={line.id} className={cn("rounded-card border bg-surface p-3", errors[`material-${index}`] ? "border-danger-line" : "border-line")}>
           <View className="flex-row items-start gap-2">
-            <View className="min-w-0 flex-1"><Field label="Material"><Input value={line.title} onChangeText={(value) => patch(index, { title: value })} editable={!disabled} /></Field></View>
+            <View className="min-w-0 flex-1"><Field label={t("proposal.ratecard.sheet.material")}><Input value={line.title} onChangeText={(value) => patch(index, { title: value })} editable={!disabled} /></Field></View>
             <RemoveButton label={`Remove ${line.title || `material ${index + 1}`}`} onClick={() => onChange(lines.filter((_, position) => position !== index))} />
           </View>
           <View className="mt-2 flex-row flex-wrap gap-2">
-            <View className="min-w-[28%] flex-1"><Field label="Quantity"><Input keyboardType="decimal-pad" value={line.quantity} onChangeText={(value) => patch(index, { quantity: value })} editable={!disabled} /></Field></View>
-            <View className="min-w-[28%] flex-1"><Field label="Unit"><Input value={line.unit} onChangeText={(value) => patch(index, { unit: value })} editable={!disabled} /></Field></View>
-            <View className="min-w-[28%] flex-1"><Field label="Rate ₹"><Input keyboardType="decimal-pad" value={paiseToRupeeInput(line.ratePaise)} onChangeText={(value) => patch(index, { ratePaise: rupeesToPaise(value) })} editable={!disabled} /></Field></View>
+            <View className="min-w-[28%] flex-1"><Field label={t("proposal.screens.items.quantity")}><Input keyboardType="decimal-pad" value={line.quantity} onChangeText={(value) => patch(index, { quantity: value })} editable={!disabled} /></Field></View>
+            <View className="min-w-[28%] flex-1"><Field label={t("proposal.ratecard.sheet.unit")}><Input value={line.unit} onChangeText={(value) => patch(index, { unit: value })} editable={!disabled} /></Field></View>
+            <View className="min-w-[28%] flex-1"><Field label={t("proposal.commercialComposer.field.rate")}><Input keyboardType="decimal-pad" value={paiseToRupeeInput(line.ratePaise)} onChangeText={(value) => patch(index, { ratePaise: rupeesToPaise(value) })} editable={!disabled} /></Field></View>
           </View>
           <LineAmount amount={materialLineAmount(line)} />
           {errors[`material-${index}`] ? <Text accessibilityRole="alert" className="mt-2 text-sm text-danger-text">{errors[`material-${index}`]}</Text> : null}
         </View>
       ))}
-      <AddLineButton onClick={onAdd}>Add material</AddLineButton>
+      <AddLineButton onClick={onAdd}>{t("proposal.commercialComposer.addMaterial")}</AddLineButton>
     </View>
   );
 }
 
 function OtherCharges({ charges, errors, disabled, onChange, onAdd }: { charges: readonly OtherChargeDraft[]; errors: Readonly<Record<string, string>>; disabled: boolean; onChange: (rows: readonly OtherChargeDraft[]) => void; onAdd: () => void }) {
+  const t = useT();
   const patch = (index: number, next: Partial<OtherChargeDraft>) => onChange(charges.map((line, position) => (position === index ? { ...line, ...next } : line)));
   return (
     <View className="flex-col gap-2">
-      <SectionHeader title="Named charges" count={charges.length} />
+      <SectionHeader title={t("proposal.commercialComposer.namedCharges")} count={charges.length} />
       {charges.map((charge, index) => (
         <View key={charge.id} className={cn("rounded-card border bg-surface p-3", errors[`charge-${index}`] ? "border-danger-line" : "border-line")}>
           <View className="flex-row items-end gap-2">
             <View className="min-w-0 flex-1">
-              <Field label="Charge type">
+              <Field label={t("proposal.commercialComposer.field.chargeType")}>
                 <Select
                   value={charge.code}
                   options={CHARGE_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
@@ -471,18 +476,19 @@ function OtherCharges({ charges, errors, disabled, onChange, onAdd }: { charges:
             <RemoveButton label={`Remove ${charge.label || `charge ${index + 1}`}`} onClick={() => onChange(charges.filter((_, position) => position !== index))} />
           </View>
           <View className="mt-2 flex-row gap-2">
-            <View className="flex-1"><Field label="Visible label"><Input value={charge.label} onChangeText={(value) => patch(index, { label: value })} editable={!disabled} /></Field></View>
-            <View className="w-28"><Field label="Amount ₹"><Input keyboardType="decimal-pad" value={paiseToRupeeInput(charge.amountPaise)} onChangeText={(value) => patch(index, { amountPaise: rupeesToPaise(value) })} editable={!disabled} /></Field></View>
+            <View className="flex-1"><Field label={t("proposal.commercialComposer.field.visibleLabel")}><Input value={charge.label} onChangeText={(value) => patch(index, { label: value })} editable={!disabled} /></Field></View>
+            <View className="w-28"><Field label={t("proposal.commercialComposer.field.amount")}><Input keyboardType="decimal-pad" value={paiseToRupeeInput(charge.amountPaise)} onChangeText={(value) => patch(index, { amountPaise: rupeesToPaise(value) })} editable={!disabled} /></Field></View>
           </View>
           {errors[`charge-${index}`] ? <Text accessibilityRole="alert" className="mt-2 text-sm text-danger-text">{errors[`charge-${index}`]}</Text> : null}
         </View>
       ))}
-      <AddLineButton onClick={onAdd}>Add named charge</AddLineButton>
+      <AddLineButton onClick={onAdd}>{t("proposal.commercialComposer.addNamedCharge")}</AddLineButton>
     </View>
   );
 }
 
 function Installments({ rows, serviceSubtotal, allocated, error, disabled, onChange, onAdd }: { rows: readonly InstallmentDraft[]; serviceSubtotal: number | null; allocated: number; error?: string; disabled: boolean; onChange: (rows: readonly InstallmentDraft[]) => void; onAdd: () => void }) {
+  const t = useT();
   const patch = (index: number, next: Partial<InstallmentDraft>) => onChange(rows.map((row, position) => (position === index ? { ...row, ...next } : row)));
   const move = (index: number, direction: -1 | 1) => {
     const target = index + direction;
@@ -498,22 +504,22 @@ function Installments({ rows, serviceSubtotal, allocated, error, disabled, onCha
   const remaining = serviceSubtotal === null ? null : serviceSubtotal - allocated;
   return (
     <View className={cn("rounded-card border bg-surface p-4", error ? "border-danger-line" : "border-line")}>
-      <Text className="text-sm font-extrabold text-text">Payment installments</Text>
-      <Text className="mt-1 text-sm leading-5 text-text-secondary">The customer pays these one at a time. Materials are funded separately.</Text>
+      <Text className="text-sm font-extrabold text-text">{t("proposal.screens.installments.title")}</Text>
+      <Text className="mt-1 text-sm leading-5 text-text-secondary">{t("proposal.commercialComposer.installments.body")}</Text>
       <View className="mt-3 flex-row gap-2 rounded-control bg-surface-sunken p-3">
         <View className="flex-1">
-          <Text className="text-xs text-text-muted">Allocated</Text>
+          <Text className="text-xs text-text-muted">{t("proposal.screens.installments.allocated")}</Text>
           <Text className="font-bold text-text">{formatMoney(allocated)}</Text>
         </View>
         <View className="flex-1">
-          <Text className="text-xs text-text-muted">Still to allocate</Text>
+          <Text className="text-xs text-text-muted">{t("proposal.screens.installments.stillToAllocate")}</Text>
           <Text className={remaining === 0 ? "font-bold text-success-text" : "font-bold text-warning-text"}>{remaining === null ? "—" : formatMoney(remaining)}</Text>
         </View>
       </View>
       {rows.map((row, index) => (
         <View key={row.id} className="mt-3 rounded-control border border-line p-3">
           <View className="flex-row items-center justify-between gap-2">
-            <Text className="text-xs font-bold uppercase text-text-muted">Installment {index + 1}</Text>
+            <Text className="text-xs font-bold uppercase text-text-muted">{t("screens.installment")}{" "}{index + 1}</Text>
             <View className="flex-row">
               <Pressable accessibilityLabel={`Move installment ${index + 1} up`} disabled={index === 0 || disabled} onPress={() => move(index, -1)} className="h-11 w-11 items-center justify-center disabled:opacity-40"><ChevronUp size={16} color="#00112e" /></Pressable>
               <Pressable accessibilityLabel={`Move installment ${index + 1} down`} disabled={index === rows.length - 1 || disabled} onPress={() => move(index, 1)} className="h-11 w-11 items-center justify-center disabled:opacity-40"><ChevronDown size={16} color="#00112e" /></Pressable>
@@ -521,38 +527,39 @@ function Installments({ rows, serviceSubtotal, allocated, error, disabled, onCha
             </View>
           </View>
           <View className="flex-row gap-2">
-            <View className="flex-1"><Field label="Title"><Input value={row.title} onChangeText={(value) => patch(index, { title: value })} editable={!disabled} /></Field></View>
-            <View className="w-28"><Field label="Service amount ₹"><Input keyboardType="decimal-pad" value={paiseToRupeeInput(row.amountPaise)} onChangeText={(value) => patch(index, { amountPaise: rupeesToPaise(value) })} editable={!disabled} /></Field></View>
+            <View className="flex-1"><Field label={t("proposal.commercialComposer.installments.fieldTitle")}><Input value={row.title} onChangeText={(value) => patch(index, { title: value })} editable={!disabled} /></Field></View>
+            <View className="w-28"><Field label={t("proposal.commercialComposer.installments.fieldAmount")}><Input keyboardType="decimal-pad" value={paiseToRupeeInput(row.amountPaise)} onChangeText={(value) => patch(index, { amountPaise: rupeesToPaise(value) })} editable={!disabled} /></Field></View>
           </View>
           <View className="mt-2 gap-2">
-            <Field label="What the customer receives"><Input value={row.deliverable} onChangeText={(value) => patch(index, { deliverable: value })} editable={!disabled} /></Field>
-            <Field label="Expected by (optional)"><Input placeholder="YYYY-MM-DD" value={row.endsOn ?? ""} onChangeText={(value) => patch(index, { endsOn: value || null })} editable={!disabled} /></Field>
+            <Field label={t("proposal.screens.preview.customerReceives")}><Input value={row.deliverable} onChangeText={(value) => patch(index, { deliverable: value })} editable={!disabled} /></Field>
+            <Field label={t("proposal.commercialComposer.installments.fieldExpectedBy")}><Input placeholder={t("screens.yyyyMmDd")} value={row.endsOn ?? ""} onChangeText={(value) => patch(index, { endsOn: value || null })} editable={!disabled} /></Field>
           </View>
-          {serviceSubtotal !== null && row.amountPaise !== null ? <Text className="mt-2 text-xs text-text-muted">{Math.round((row.amountPaise / serviceSubtotal) * 100)}% of Partner service amount</Text> : null}
+          {serviceSubtotal !== null && row.amountPaise !== null ? <Text className="mt-2 text-xs text-text-muted">{t("screens.ofPartnerServiceAmount", { value: Math.round((row.amountPaise / serviceSubtotal) * 100) })}</Text> : null}
         </View>
       ))}
       {rows.length === 1 && serviceSubtotal !== null ? (
-        <Button variant="ghost" size="sm" className="mt-2" onPress={() => patch(0, { amountPaise: serviceSubtotal, title: rows[0]?.title || "Completion" })}>Allocate the full service amount</Button>
+        <Button variant="ghost" size="sm" className="mt-2" onPress={() => patch(0, { amountPaise: serviceSubtotal, title: rows[0]?.title || "Completion" })}>{t("proposal.commercialComposer.installments.allocateFull")}</Button>
       ) : null}
       {error ? <Text accessibilityRole="alert" className="mt-2 text-sm text-danger-text">{error}</Text> : null}
-      <View className="mt-3"><AddLineButton onClick={onAdd}>Add installment</AddLineButton></View>
+      <View className="mt-3"><AddLineButton onClick={onAdd}>{t("proposal.commercialComposer.installments.add")}</AddLineButton></View>
     </View>
   );
 }
 
 function ScopeSection({ draft, error, disabled, onChange }: { draft: CommercialEstimateDraft; error?: string; disabled: boolean; onChange: (draft: CommercialEstimateDraft) => void }) {
+  const t = useT();
   const [customIn, setCustomIn] = useState("");
   const [customOut, setCustomOut] = useState("");
   const toggle = (list: readonly string[], line: string) => (list.includes(line) ? list.filter((entry) => entry !== line) : [...list, line]);
   return (
     <View className={cn("rounded-card border bg-surface p-4", error ? "border-danger-line" : "border-line")}>
-      <Text className="text-sm font-extrabold text-text">What you will do</Text>
-      <Text className="mt-1 text-sm leading-5 text-text-secondary">The first thing the customer reads. A sentence or two, in your words.</Text>
-      <Textarea className="mt-2" maxLength={2000} placeholder="Full strip-out, waterproofing, wall and floor tiling with your tiles, plumbing rerouted for the new shower…" value={draft.scopeSummary} onChangeText={(value) => onChange({ ...draft, scopeSummary: value })} editable={!disabled} />
+      <Text className="text-sm font-extrabold text-text">{t("proposal.tap.section.work")}</Text>
+      <Text className="mt-1 text-sm leading-5 text-text-secondary">{t("proposal.commercialComposer.scope.body")}</Text>
+      <Textarea className="mt-2" maxLength={2000} placeholder={t("proposal.commercialComposer.scope.placeholder")} value={draft.scopeSummary} onChangeText={(value) => onChange({ ...draft, scopeSummary: value })} editable={!disabled} />
       {error ? <Text accessibilityRole="alert" className="mt-1 text-sm text-danger-text">{error}</Text> : null}
       <View className="mt-4 gap-4">
         <View>
-          <Text className="text-xs font-extrabold uppercase tracking-[0.06em] text-success-text">Included</Text>
+          <Text className="text-xs font-extrabold uppercase tracking-[0.06em] text-success-text">{t("proposal.commercialComposer.scope.included")}</Text>
           <View className="mt-2 flex-row flex-wrap gap-1.5">
             {INCLUSION_CHOICES.map((choice) => {
               const on = draft.inclusions.includes(choice.label);
@@ -562,10 +569,10 @@ function ScopeSection({ draft, error, disabled, onChange }: { draft: CommercialE
               <Chip key={line} on disabled={disabled} onClick={() => onChange({ ...draft, inclusions: draft.inclusions.filter((entry) => entry !== line) })}>{`✓ ${line} ×`}</Chip>
             ))}
           </View>
-          <CustomLine value={customIn} onChange={setCustomIn} placeholder="Add something else you include" disabled={disabled} onAdd={() => { const line = customIn.trim(); if (line) { onChange({ ...draft, inclusions: [...draft.inclusions, line] }); setCustomIn(""); } }} />
+          <CustomLine value={customIn} onChange={setCustomIn} placeholder={t("proposal.commercialComposer.scope.addIncluded")} disabled={disabled} onAdd={() => { const line = customIn.trim(); if (line) { onChange({ ...draft, inclusions: [...draft.inclusions, line] }); setCustomIn(""); } }} />
         </View>
         <View>
-          <Text className="text-xs font-extrabold uppercase tracking-[0.06em] text-text-muted">Not included</Text>
+          <Text className="text-xs font-extrabold uppercase tracking-[0.06em] text-text-muted">{t("proposal.ratecard.terms.notIncluded")}</Text>
           <View className="mt-2 flex-row flex-wrap gap-1.5">
             {EXCLUSION_CHOICES.map((choice) => {
               const on = draft.exclusions.includes(choice.sentence);
@@ -575,7 +582,7 @@ function ScopeSection({ draft, error, disabled, onChange }: { draft: CommercialE
               <Chip key={line} on tone="muted" disabled={disabled} onClick={() => onChange({ ...draft, exclusions: draft.exclusions.filter((entry) => entry !== line) })}>{`✗ ${line} ×`}</Chip>
             ))}
           </View>
-          <CustomLine value={customOut} onChange={setCustomOut} placeholder="Add something you do not include" disabled={disabled} onAdd={() => { const line = customOut.trim(); if (line) { onChange({ ...draft, exclusions: [...draft.exclusions.filter((entry) => entry.trim() !== ""), line] }); setCustomOut(""); } }} />
+          <CustomLine value={customOut} onChange={setCustomOut} placeholder={t("proposal.commercialComposer.scope.addExcluded")} disabled={disabled} onAdd={() => { const line = customOut.trim(); if (line) { onChange({ ...draft, exclusions: [...draft.exclusions.filter((entry) => entry.trim() !== ""), line] }); setCustomOut(""); } }} />
         </View>
       </View>
     </View>
@@ -591,25 +598,27 @@ function Chip({ on, tone = "success", disabled, onClick, children }: { on: boole
 }
 
 function CustomLine({ value, onChange, placeholder, disabled, onAdd }: { value: string; onChange: (value: string) => void; placeholder: string; disabled: boolean; onAdd: () => void }) {
+  const t = useT();
   return (
     <View className="mt-2 flex-row gap-2">
       <View className="flex-1"><Input value={value} placeholder={placeholder} maxLength={200} editable={!disabled} onChangeText={onChange} onSubmitEditing={onAdd} /></View>
-      <Button variant="outline" size="sm" disabled={disabled || value.trim() === ""} onPress={onAdd}>Add</Button>
+      <Button variant="outline" size="sm" disabled={disabled || value.trim() === ""} onPress={onAdd}>{t("apply.areas.addPin")}</Button>
     </View>
   );
 }
 
 function Terms({ draft, disabled, onChange }: { draft: CommercialEstimateDraft; disabled: boolean; onChange: (draft: CommercialEstimateDraft) => void }) {
+  const t = useT();
   return (
-    <Disclosure summary="Estimate terms" hint="Warranty and validity">
+    <Disclosure summary="Estimate terms" hint={t("proposal.commercialComposer.terms.hint")}>
       <View className="flex-col gap-3 pt-3">
-        <Field label="Warranty" description="On workmanship, in your words. A blank here shows as “not stated” beside estimates that have one.">
+        <Field label={t("proposal.screens.sheet.warranty")} description={t("proposal.commercialComposer.terms.warrantyHint")}>
           <Textarea value={draft.warrantyTerms} onChangeText={(value) => onChange({ ...draft, warrantyTerms: value })} editable={!disabled} />
         </Field>
-        <Field label="Estimate valid until" description="The customer sees how many days are left.">
-          <Input placeholder="YYYY-MM-DD" value={draft.validUntil?.slice(0, 10) ?? ""} onChangeText={(value) => onChange({ ...draft, validUntil: value ? new Date(`${value}T23:59:59`).toISOString() : null })} editable={!disabled} />
+        <Field label={t("proposal.commercialComposer.terms.validUntil")} description={t("proposal.commercialComposer.terms.validUntilHint")}>
+          <Input placeholder={t("screens.yyyyMmDd")} value={draft.validUntil?.slice(0, 10) ?? ""} onChangeText={(value) => onChange({ ...draft, validUntil: value ? new Date(`${value}T23:59:59`).toISOString() : null })} editable={!disabled} />
         </Field>
-        <Text className="text-xs leading-5 text-text-muted">The PDF is an Estimate/Quotation, not a tax invoice.</Text>
+        <Text className="text-xs leading-5 text-text-muted">{t("proposal.commercialComposer.terms.notInvoice")}</Text>
       </View>
     </Disclosure>
   );
@@ -620,6 +629,7 @@ function LineAmount({ amount }: { amount: number | null }) {
 }
 
 function FinancialDock({ draft, preview, previewIsCurrent, isChecking, previewError, blocked, isSubmitting, onSend, onPreview }: { draft: CommercialEstimateDraft; preview?: ProposalFinancialSummary; previewIsCurrent: boolean; isChecking: boolean; previewError: unknown; blocked: boolean; isSubmitting: boolean; onSend: () => void; onPreview: () => void }) {
+  const t = useT();
   const localLines = selectedLineSubtotal(draft);
   const localCharges = authorizedChargeSubtotal(draft);
   const localMaterials = materialSubtotal(draft);
@@ -629,42 +639,43 @@ function FinancialDock({ draft, preview, previewIsCurrent, isChecking, previewEr
       {previewIsCurrent && preview ? (
         <Disclosure summary="Server-checked total" hint={formatMoney(preview.customer_total_paise)}>
           <View className="flex-row flex-wrap gap-y-1 pt-2">
-            <Text className="w-1/2 text-xs text-text-muted">Selected-mode subtotal</Text>
+            <Text className="w-1/2 text-xs text-text-muted">{t("proposal.commercialComposer.dock.subtotal")}</Text>
             <Text className="w-1/2 text-right text-xs text-text">{formatMoney(preview.line_subtotal_paise)}</Text>
-            <Text className="w-1/2 text-xs text-text-muted">Authorized charges</Text>
+            <Text className="w-1/2 text-xs text-text-muted">{t("proposal.commercialComposer.dock.charges")}</Text>
             <Text className="w-1/2 text-right text-xs text-text">{formatMoney(preview.authorized_charges_paise)}</Text>
-            <Text className="w-1/2 text-xs text-text-muted">Tax</Text>
+            <Text className="w-1/2 text-xs text-text-muted">{t("proposal.ratecard.review.tax")}</Text>
             <Text className="w-1/2 text-right text-xs text-text">{formatMoney(preview.partner_service_tax_paise)}</Text>
-            <Text className="w-1/2 text-xs text-text-muted">Platform charge</Text>
+            <Text className="w-1/2 text-xs text-text-muted">{t("proposal.commercialComposer.dock.platform")}</Text>
             <Text className="w-1/2 text-right text-xs text-text">{formatMoney(preview.platform_fee_paise + preview.platform_fee_tax_paise)}</Text>
-            <Text className="w-1/2 text-xs font-bold text-text">Customer total</Text>
+            <Text className="w-1/2 text-xs font-bold text-text">{t("proposal.ratecard.review.customerTotal")}</Text>
             <Text className="w-1/2 text-right text-xs font-bold text-text">{formatMoney(preview.customer_total_paise)}</Text>
-            <Text className="w-1/2 text-xs font-bold text-success-text">You receive</Text>
+            <Text className="w-1/2 text-xs font-bold text-success-text">{t("notifications.fixedVisit.youReceive")}</Text>
             <Text className="w-1/2 text-right text-xs font-bold text-success-text">{formatMoney(preview.partner_net_paise)}</Text>
           </View>
         </Disclosure>
       ) : (
         <View className="flex-row items-baseline justify-between gap-3">
-          <Text className="text-xs font-bold uppercase text-text-muted">Provisional total</Text>
+          <Text className="text-xs font-bold uppercase text-text-muted">{t("proposal.commercialComposer.dock.provisional")}</Text>
           <Text className="text-2xl font-bold text-text">{localTotal === null ? "—" : formatMoney(localTotal)}</Text>
         </View>
       )}
-      {isChecking ? <Text className="mt-2 text-xs text-text-muted">Checking tax, fees and totals with Vsolve…</Text> : null}
-      {previewError ? <ErrorState inline className="mt-2" title="We could not check this estimate" message="Your draft is saved. Review the highlighted fields or try the preview again." severity="error" /> : null}
+      {isChecking ? <Text className="mt-2 text-xs text-text-muted">{t("proposal.ratecard.review.checking")}</Text> : null}
+      {previewError ? <ErrorState inline className="mt-2" title={t("proposal.ratecard.review.couldNotCheck")} message={t("proposal.commercialComposer.dock.errorMessage")} severity="error" /> : null}
       <View className="mt-3 flex-row gap-2">
-        <Button size="lg" variant="outline" onPress={onPreview}>Preview as customer</Button>
-        <View className="flex-1"><Button block size="lg" disabled={blocked || !previewIsCurrent} loading={isSubmitting} loadingLabel="Sending estimate" onPress={onSend}>Send estimate</Button></View>
+        <Button size="lg" variant="outline" onPress={onPreview}>{t("proposal.ratecard.previewAsCustomer")}</Button>
+        <View className="flex-1"><Button block size="lg" disabled={blocked || !previewIsCurrent} loading={isSubmitting} loadingLabel={t("proposal.ratecard.sendingEstimate")} onPress={onSend}>{t("proposal.ratecard.sendEstimate")}</Button></View>
       </View>
-      {!blocked && !previewIsCurrent && !isChecking ? <Text className="mt-2 text-center text-xs text-warning-text">A current server total is required before sending.</Text> : null}
+      {!blocked && !previewIsCurrent && !isChecking ? <Text className="mt-2 text-center text-xs text-warning-text">{t("proposal.commercialComposer.dock.needsTotal")}</Text> : null}
     </View>
   );
 }
 
 function PresetPicker({ open, picker, mode, work, materials, onClose, onCustom, onWork, onMaterial }: { open: boolean; picker: Picker; mode: EstimateMode | null; work: ReturnType<typeof workPresetsFor>; materials: ReturnType<typeof materialPresetsFor>; onClose: () => void; onCustom: () => void; onWork: (label: string) => void; onMaterial: (label: string, unit: string) => void }) {
+  const t = useT();
   const isMaterial = picker === "material";
   const rows = isMaterial ? materials : work;
   return (
-    <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }} title={isMaterial ? "Add material" : mode === "LABOUR_WISE" ? "Add labour role" : "Add from your usual lines"} description="Names and units only. You set every price — your rate card fills these in once it is published." footer={<Button variant="ghost" onPress={onClose}>Cancel</Button>}>
+    <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }} title={isMaterial ? "Add material" : mode === "LABOUR_WISE" ? "Add labour role" : "Add from your usual lines"} description={t("proposal.commercialComposer.picker.description")} footer={<Button variant="ghost" onPress={onClose}>{t("common.cancel")}</Button>}>
       <View className="flex-row flex-wrap gap-2">
         {rows.map((preset) => (
           <Pressable key={preset.code} onPress={() => (isMaterial ? onMaterial(preset.label, "unit" in preset ? preset.unit : "") : onWork(preset.label))} className="min-h-20 w-[48%] flex-row items-center gap-3 rounded-card border border-line bg-surface p-3">
@@ -675,7 +686,7 @@ function PresetPicker({ open, picker, mode, work, materials, onClose, onCustom, 
           </Pressable>
         ))}
       </View>
-      <Button block variant="outline" className="mt-3" onPress={onCustom}>Add a custom line</Button>
+      <Button block variant="outline" className="mt-3" onPress={onCustom}>{t("proposal.commercialComposer.picker.custom")}</Button>
     </Sheet>
   );
 }

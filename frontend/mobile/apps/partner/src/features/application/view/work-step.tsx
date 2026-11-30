@@ -88,29 +88,29 @@ export function WorkStep({ mainCategories: catalogCategories, services }: WorkSt
   return (
     <View>
       <Text className="text-sm font-bold text-navy-900">
-        Select Your Trades <Text className="text-danger-text">*</Text>
+        {t("apply.work.legend")}{" "}<Text className="text-danger-text">*</Text>
       </Text>
       <Text className="mt-1 text-xs leading-5 text-text-muted">
-        Choose your main categories, then pick the job types you want under each one.
+        {t("apply.work.hint")}
       </Text>
 
       {reference.isPending ? (
         <View className="mt-3 flex-row items-center gap-2 py-4">
           <Spinner size="sm" />
-          <Text className="text-sm text-text-secondary">Loading categories…</Text>
+          <Text className="text-sm text-text-secondary">{t("apply.work.loading")}</Text>
         </View>
       ) : reference.isError ? (
         <ErrorState
           className="mt-3"
           inline
-          title="Could not load categories"
-          message="Check your connection and try again."
-          actionLabel="Try again"
+          title={t("apply.work.loadError.title")}
+          message={t("apply.common.checkConnectionAndRetry")}
+          actionLabel={t("common.tryAgain")}
           onAction={reference.refetch}
         />
       ) : mainCategories.length === 0 ? (
         <Text className="mt-3 rounded-control border border-line bg-surface p-4 text-sm text-text-secondary">
-          No categories are currently open for registration.
+          {t("apply.work.empty")}
         </Text>
       ) : (
         <View className="mt-3 flex-col gap-4">
@@ -145,8 +145,8 @@ export function WorkStep({ mainCategories: catalogCategories, services }: WorkSt
                   categoryServices.length > 0 ? (
                     <View className="ml-1 flex-col gap-2 border-l-2 border-line pl-3">
                       <View className="flex-row items-center justify-between gap-2">
-                        <Text className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                          Job types
+                        <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                          {t("apply.work.jobTypes")}
                         </Text>
                         {!isReadOnly ? (
                           <Pressable
@@ -205,7 +205,7 @@ export function WorkStep({ mainCategories: catalogCategories, services }: WorkSt
                     </View>
                   ) : (
                     <Text className="ml-1 border-l-2 border-line pl-3 text-xs leading-5 text-text-secondary">
-                      No bookable job types are open for this category yet.
+                      {t("apply.work.noBookableTypes")}
                     </Text>
                   )
                 ) : null}
@@ -217,11 +217,11 @@ export function WorkStep({ mainCategories: catalogCategories, services }: WorkSt
 
       {selectedCategories.length === 0 ? (
         <Text className="mt-3 text-xs font-semibold text-danger-text">
-          * Please select at least one category to proceed.
+          {t("apply.work.selectCategoryError")}
         </Text>
       ) : selectableServices.length > 0 && selectedServiceCount === 0 ? (
         <Text className="mt-3 text-xs font-semibold text-danger-text">
-          * Please select at least one job type under your chosen categories.
+          {t("apply.work.selectJobTypeError")}
         </Text>
       ) : null}
     </View>

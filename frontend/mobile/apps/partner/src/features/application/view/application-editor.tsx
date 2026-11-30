@@ -65,12 +65,13 @@ export interface ApplicationEditorProps {
 }
 
 export function ApplicationEditor(props: ApplicationEditorProps) {
+  const t = useT();
   const query = usePartnerApplication();
   const isMissing = query.error instanceof ApiRequestError && query.error.status === 404;
 
   if (query.isPending) {
     return (
-      <View accessibilityLabel="Loading your application" style={{ flexDirection: "column", rowGap: 16 }}>
+      <View accessibilityLabel={t("apply.editor.loadingAriaLabel")} style={{ flexDirection: "column", rowGap: 16 }}>
         <View style={{ flexDirection: "column", rowGap: 8 }}>
           <Skeleton className="h-7 w-2/3" />
           <Skeleton className="h-4 w-full" />
@@ -87,9 +88,9 @@ export function ApplicationEditor(props: ApplicationEditorProps) {
   if (query.isError && !isMissing) {
     return (
       <ErrorState
-        title="We could not load your application"
-        message="Nothing you have saved is lost. Check your connection and try again."
-        actionLabel="Try again"
+        title={t("apply.editor.loadError.title")}
+        message={t("apply.editor.loadError.message")}
+        actionLabel={t("common.tryAgain")}
         onAction={() => void query.refetch()}
       />
     );
