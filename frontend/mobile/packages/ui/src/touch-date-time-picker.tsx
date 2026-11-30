@@ -106,7 +106,7 @@ export function TouchDatePicker({
                       </Text>
                       {item.sublabel ? (
                         <Text
-                          className={`text-[11px] font-medium mt-0.5 ${
+                          className={`text-xs font-medium mt-0.5 ${
                             item.disabled ? "text-danger-text" : "text-text-muted"
                           }`}
                         >

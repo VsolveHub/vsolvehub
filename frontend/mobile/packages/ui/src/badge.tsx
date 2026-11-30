@@ -38,13 +38,15 @@ export function Badge({ tone = "neutral", dot = false, children, className }: Ba
   return (
     <View
       className={cn(
-        "flex-row items-center gap-1.5 self-start rounded-full px-2.5 py-1",
+        // At most 60% of the row: beside a title, the title keeps the rest and wraps between words
+        // instead of being squeezed into "Custo / m fur…". A long label wraps inside the badge.
+        "max-w-[60%] flex-row items-center gap-1.5 self-start rounded-full px-2.5 py-1",
         tones[tone],
         className,
       )}
     >
       {dot ? <View className={cn("h-1.5 w-1.5 rounded-full bg-current", ink[tone])} /> : null}
-      <Text className={cn("text-xs font-semibold", ink[tone])}>{children}</Text>
+      <Text className={cn("shrink text-xs font-semibold", ink[tone])}>{children}</Text>
     </View>
   );
 }

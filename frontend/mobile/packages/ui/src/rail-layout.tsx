@@ -33,7 +33,7 @@ export interface RailHeadlineProps {
 export function RailHeadline({ eyebrow, value, unit, footnote, className }: RailHeadlineProps) {
   return (
     <View className={cn("rounded-card bg-navy-900 p-5", className)}>
-      <Text className="text-[0.6875rem] font-bold uppercase text-action">{eyebrow}</Text>
+      <Text className="text-xs font-bold uppercase text-action">{eyebrow}</Text>
       <Text className="mt-2.5 text-[2.75rem] font-extrabold tabular-nums text-text-inverse">{value}</Text>
       {unit ? <Text className="text-sm text-navy-200">{unit}</Text> : null}
       {footnote ? <Text className="mt-2 text-sm text-navy-200">{footnote}</Text> : null}

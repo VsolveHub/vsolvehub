@@ -1,0 +1,626 @@
+{
+  "apps/customer/app/(tabs)/_layout.tsx": {
+    "hex-colour": 10,
+    "off-theme-colour": 4,
+    "small-text": 2,
+    "off-scale-text": 2
+  },
+  "apps/customer/src/features/access/view/visit-tracker.tsx": {
+    "hex-colour": 7
+  },
+  "apps/customer/src/features/account/view/account-home.tsx": {
+    "hex-colour": 4
+  },
+  "apps/customer/src/features/account/view/address-book.tsx": {
+    "hex-colour": 14
+  },
+  "apps/customer/src/features/account/view/coins-screen.tsx": {
+    "hex-colour": 1
+  },
+  "apps/customer/src/features/account/view/desktop-account-nav.tsx": {
+    "hex-colour": 4,
+    "off-scale-text": 2
+  },
+  "apps/customer/src/features/account/view/logout-button.tsx": {
+    "hex-colour": 1
+  },
+  "apps/customer/src/features/account/view/privacy-screen.tsx": {
+    "hex-colour": 7
+  },
+  "apps/customer/src/features/account/view/profile-editor.tsx": {
+    "hex-colour": 3
+  },
+  "apps/customer/src/features/account/view/push-preferences-screen.tsx": {
+    "hex-colour": 3
+  },
+  "apps/customer/src/features/account/view/referral-screen.tsx": {
+    "hex-colour": 2
+  },
+  "apps/customer/src/features/account/view/sessions-screen.tsx": {
+    "hex-colour": 4
+  },
+  "apps/customer/src/features/account/view/wallet-screen.tsx": {
+    "hex-colour": 1
+  },
+  "apps/customer/src/features/assistant/view/assistant-launcher.tsx": {
+    "small-text": 2,
+    "hex-colour": 2
+  },
+  "apps/customer/src/features/assistant/view/assistant-screen.tsx": {
+    "hex-colour": 1
+  },
+  "apps/customer/src/features/assistant/view/welcome-hero.tsx": {
+    "hex-colour": 1
+  },
+  "apps/customer/src/features/booking/view/address-stage.tsx": {
+    "small-text": 1,
+    "off-scale-text": 3
+  },
+  "apps/customer/src/features/booking/view/mobile-screen.tsx": {
+    "off-scale-text": 4,
+    "small-text": 1
+  },
+  "apps/customer/src/features/booking/view/parts/chip-group.tsx": {
+    "off-scale-text": 1
+  },
+  "apps/customer/src/features/booking/view/parts/counter-card.tsx": {
+    "off-scale-text": 1
+  },
+  "apps/customer/src/features/booking/view/parts/date-sheet.tsx": {
+    "small-text": 2,
+    "off-scale-text": 3
+  },
+  "apps/customer/src/features/booking/view/parts/picker-row.tsx": {
+    "off-scale-text": 2
+  },
+  "apps/customer/src/features/booking/view/parts/segmented.tsx": {
+    "off-scale-text": 1
+  },
+  "apps/customer/src/features/booking/view/parts/time-sheet.tsx": {
+    "off-scale-text": 1
+  },
+  "apps/customer/src/features/booking/view/preferred-start-picker.tsx": {
+    "off-theme-colour": 1
+  },
+  "apps/customer/src/features/bookings/view/visit-start-code.tsx": {
+    "off-theme-colour": 4
+  },
+  "apps/customer/src/features/browse/split-browse-shell.tsx": {
+    "hex-colour": 1
+  },
+  "apps/customer/src/features/catalog/view/diwali-scene-svg.tsx": {
+    "hex-colour": 16
+  },
+  "apps/customer/src/features/catalog/view/grouped-category-modal.tsx": {
+    "hex-colour": 13
+  },
+  "apps/customer/src/features/catalog/view/hero-banner-carousel.tsx": {
+    "hex-colour": 2
+  },
+  "apps/customer/src/features/catalog/view/homepage-sections.tsx": {
+    "hex-colour": 3
+  },
+  "apps/customer/src/features/catalog/view/reviews-marquee.tsx": {
+    "hex-colour": 12
+  },
+  "apps/customer/src/features/catalog/view/service-detail-sections.tsx": {
+    "hex-colour": 2
+  },
+  "apps/customer/src/features/catalog/view/tile-desktop-split-pane.tsx": {
+    "hex-colour": 10,
+    "off-scale-text": 20,
+    "small-text": 3
+  },
+  "apps/customer/src/features/crew/view/crew-composer.tsx": {
+    "hex-colour": 5
+  },
+  "apps/customer/src/features/crew/view/occasion-screen.tsx": {
+    "hex-colour": 2
+  },
+  "apps/customer/src/features/crew/view/work-picker-screen.tsx": {
+    "hex-colour": 1
+  },
+  "apps/customer/src/features/engagement/view/engagement-screen.tsx": {
+    "hex-colour": 2
+  },
+  "apps/customer/src/features/listings/theme-colors.ts": {
+    "hex-colour": 12
+  },
+  "apps/customer/src/features/listings/view/already-applied-card.tsx": {
+    "hex-colour": 1
+  },
+  "apps/customer/src/features/listings/view/apply-sheet.tsx": {
+    "hex-colour": 1
+  },
+  "apps/customer/src/features/listings/view/desktop-listing-detail.tsx": {
+    "hex-colour": 49,
+    "off-theme-colour": 41,
+    "small-text": 5,
+    "off-scale-text": 5,
+    "line-limit": 1
+  },
+  "apps/customer/src/features/listings/view/desktop-listings-browse.tsx": {
+    "hex-colour": 73,
+    "off-theme-colour": 39,
+    "off-scale-text": 14,
+    "small-text": 1
+  },
+  "apps/customer/src/features/listings/view/desktop-my-applications.tsx": {
+    "hex-colour": 37,
+    "off-theme-colour": 27,
+    "small-text": 2,
+    "off-scale-text": 2
+  },
+  "apps/customer/src/features/listings/view/hiring-progress.tsx": {
+    "hex-colour": 2
+  },
+  "apps/customer/src/features/listings/view/job-card.tsx": {
+    "hex-colour": 11
+  },
+  "apps/customer/src/features/listings/view/listing-detail-screen.tsx": {
+    "line-limit": 1,
+    "hex-colour": 1
+  },
+  "apps/customer/src/features/listings/view/listings-browse-screen.tsx": {
+    "hex-colour": 1
+  },
+  "apps/customer/src/features/listings/view/match-card.tsx": {
+    "hex-colour": 1
+  },
+  "apps/customer/src/features/notifications/view/notification-sheet.tsx": {
+    "hex-colour": 7
+  },
+  "apps/customer/src/features/ratings/view/service-feedback-dialog.tsx": {
+    "hex-colour": 4
+  },
+  "apps/customer/src/features/rentals/view/desktop-rental-detail.tsx": {
+    "hex-colour": 54,
+    "off-theme-colour": 42,
+    "small-text": 3,
+    "off-scale-text": 3
+  },
+  "apps/customer/src/features/rentals/view/desktop-rentals-browse.tsx": {
+    "hex-colour": 54,
+    "off-theme-colour": 37,
+    "small-text": 3,
+    "off-scale-text": 3
+  },
+  "apps/customer/src/features/rentals/view/rental-booking-card.tsx": {
+    "hex-colour": 2
+  },
+  "apps/customer/src/features/rentals/view/rentals-browse-screen.tsx": {
+    "hex-colour": 1
+  },
+  "apps/customer/src/features/requirement/model/fit-out-services.ts": {
+    "hex-colour": 12
+  },
+  "apps/customer/src/features/session/view/customer-bottom-nav.tsx": {
+    "hex-colour": 2,
+    "small-text": 1
+  },
+  "apps/customer/src/features/session/view/desktop-site-footer.tsx": {
+    "hex-colour": 3
+  },
+  "apps/customer/src/features/stays/theme-colors.ts": {
+    "hex-colour": 18
+  },
+  "apps/customer/src/features/stays/view/desktop-stay-detail.tsx": {
+    "hex-colour": 49,
+    "small-text": 9,
+    "off-scale-text": 9,
+    "off-theme-colour": 71
+  },
+  "apps/customer/src/features/stays/view/desktop-stays-browse.tsx": {
+    "hex-colour": 88,
+    "off-theme-colour": 34,
+    "small-text": 6,
+    "off-scale-text": 6
+  },
+  "apps/customer/src/features/stays/view/stays-browse-screen.tsx": {
+    "hex-colour": 1
+  },
+  "apps/partner/app/(app)/(tabs)/_layout.tsx": {
+    "hex-colour": 9
+  },
+  "apps/partner/app/(app)/apply/_layout.tsx": {
+    "hex-colour": 98
+  },
+  "apps/partner/app/(dev)/ui-gallery.tsx": {
+    "untranslated-text": 18
+  },
+  "apps/partner/app/_layout.tsx": {
+    "hex-colour": 1
+  },
+  "apps/partner/app/benefits.tsx": {
+    "hex-colour": 22,
+    "off-theme-colour": 27
+  },
+  "apps/partner/app/contact.tsx": {
+    "hex-colour": 14,
+    "off-theme-colour": 11
+  },
+  "apps/partner/app/how-it-works.tsx": {
+    "off-theme-colour": 37,
+    "hex-colour": 25
+  },
+  "apps/partner/app/index.tsx": {
+    "hex-colour": 75,
+    "off-theme-colour": 140,
+    "small-text": 29,
+    "off-scale-text": 29
+  },
+  "apps/partner/app/login.tsx": {
+    "hex-colour": 37,
+    "off-theme-colour": 2
+  },
+  "apps/partner/app/trades.tsx": {
+    "off-theme-colour": 40,
+    "hex-colour": 12
+  },
+  "apps/partner/src/components/marketing-footer.tsx": {
+    "hex-colour": 5,
+    "off-theme-colour": 16
+  },
+  "apps/partner/src/components/marketing-header.tsx": {
+    "hex-colour": 50,
+    "off-scale-text": 1,
+    "off-theme-colour": 5
+  },
+  "apps/partner/src/features/account/delete-account-screen.tsx": {
+    "hex-colour": 29
+  },
+  "apps/partner/src/features/application/view/about-step.tsx": {
+    "hex-colour": 15
+  },
+  "apps/partner/src/features/application/view/application-editor.tsx": {
+    "hex-colour": 5
+  },
+  "apps/partner/src/features/application/view/application-overview.tsx": {
+    "hex-colour": 81
+  },
+  "apps/partner/src/features/application/view/application-status-screen.tsx": {
+    "hex-colour": 63
+  },
+  "apps/partner/src/features/application/view/areas-step.tsx": {
+    "hex-colour": 33
+  },
+  "apps/partner/src/features/application/view/availability-editor.tsx": {
+    "hex-colour": 4
+  },
+  "apps/partner/src/features/application/view/consent-step.tsx": {
+    "hex-colour": 28
+  },
+  "apps/partner/src/features/application/view/document-upload.tsx": {
+    "hex-colour": 16
+  },
+  "apps/partner/src/features/application/view/documents-step.tsx": {
+    "hex-colour": 32
+  },
+  "apps/partner/src/features/application/view/employer-about-step.tsx": {
+    "hex-colour": 1
+  },
+  "apps/partner/src/features/application/view/employer-business-step.tsx": {
+    "hex-colour": 5,
+    "system-popup": 1
+  },
+  "apps/partner/src/features/application/view/employer-contact-step.tsx": {
+    "hex-colour": 3
+  },
+  "apps/partner/src/features/application/view/help-sheet.tsx": {
+    "hex-colour": 3
+  },
+  "apps/partner/src/features/application/view/hiring-as-step.tsx": {
+    "hex-colour": 4
+  },
+  "apps/partner/src/features/application/view/profile-preview.tsx": {
+    "hex-colour": 35
+  },
+  "apps/partner/src/features/application/view/review-step.tsx": {
+    "hex-colour": 52
+  },
+  "apps/partner/src/features/application/view/selectable-row.tsx": {
+    "hex-colour": 12
+  },
+  "apps/partner/src/features/application/view/status-banner.tsx": {
+    "hex-colour": 36
+  },
+  "apps/partner/src/features/capability/view/demand-list.tsx": {
+    "hex-colour": 1
+  },
+  "apps/partner/src/features/capability/view/express-progress.tsx": {
+    "hex-colour": 1
+  },
+  "apps/partner/src/features/capability/view/registration-plan.tsx": {
+    "hex-colour": 2
+  },
+  "apps/partner/src/features/crew/view/crew-roster.tsx": {
+    "hex-colour": 4
+  },
+  "apps/partner/src/features/dispatch/view/dispatch-offer-screen.tsx": {
+    "off-theme-colour": 16
+  },
+  "apps/partner/src/features/earnings/view/earnings-panel.tsx": {
+    "hex-colour": 2
+  },
+  "apps/partner/src/features/earnings/view/payout-account-card.tsx": {
+    "off-theme-colour": 5
+  },
+  "apps/partner/src/features/earnings/view/withdraw-card.tsx": {
+    "off-theme-colour": 6
+  },
+  "apps/partner/src/features/enquiry/view/clarification-thread.tsx": {
+    "hex-colour": 9
+  },
+  "apps/partner/src/features/enquiry/view/customer-card.tsx": {
+    "hex-colour": 3
+  },
+  "apps/partner/src/features/enquiry/view/enquiry-detail-screen.tsx": {
+    "off-scale-text": 1
+  },
+  "apps/partner/src/features/enquiry/view/fixed-time-offer.tsx": {
+    "off-scale-text": 1
+  },
+  "apps/partner/src/features/enquiry/view/site-address.tsx": {
+    "hex-colour": 4
+  },
+  "apps/partner/src/features/enquiry/view/visit-now-card.tsx": {
+    "off-scale-text": 2
+  },
+  "apps/partner/src/features/help/view/help-support-screen.tsx": {
+    "hex-colour": 23
+  },
+  "apps/partner/src/features/listings/theme-colors.ts": {
+    "hex-colour": 14
+  },
+  "apps/partner/src/features/listings/use-plan-purchase.ts": {
+    "system-popup": 2
+  },
+  "apps/partner/src/features/listings/view/applicant-card.tsx": {
+    "system-popup": 1,
+    "hex-colour": 13
+  },
+  "apps/partner/src/features/listings/view/interview-dialog.tsx": {
+    "hex-colour": 10,
+    "off-theme-colour": 3
+  },
+  "apps/partner/src/features/listings/view/job-matches.tsx": {
+    "system-popup": 2,
+    "off-theme-colour": 3,
+    "hex-colour": 9
+  },
+  "apps/partner/src/features/listings/view/listing-applicants-screen.tsx": {
+    "system-popup": 10,
+    "hex-colour": 1
+  },
+  "apps/partner/src/features/listings/view/listing-card.tsx": {
+    "hex-colour": 26
+  },
+  "apps/partner/src/features/listings/view/listing-home.tsx": {
+    "hex-colour": 28,
+    "off-scale-text": 2
+  },
+  "apps/partner/src/features/listings/view/partner-listings-screen.tsx": {
+    "system-popup": 9,
+    "hex-colour": 15
+  },
+  "apps/partner/src/features/listings/view/post-job-wizard.tsx": {
+    "off-scale-text": 10,
+    "hex-colour": 22,
+    "system-popup": 1
+  },
+  "apps/partner/src/features/listings/view/post-listing-sheet.tsx": {
+    "system-popup": 3
+  },
+  "apps/partner/src/features/listings/view/report-applicant-dialog.tsx": {
+    "hex-colour": 2
+  },
+  "apps/partner/src/features/listings/view/subscription-dialog.tsx": {
+    "hex-colour": 3,
+    "off-theme-colour": 3
+  },
+  "apps/partner/src/features/notifications/view/job-alerts-banner.tsx": {
+    "off-theme-colour": 1
+  },
+  "apps/partner/src/features/notifications/view/partner-push-preferences-screen.tsx": {
+    "hex-colour": 8,
+    "off-theme-colour": 14
+  },
+  "apps/partner/src/features/notifications/view/push-diagnostics-modal.tsx": {
+    "off-theme-colour": 9,
+    "hex-colour": 11
+  },
+  "apps/partner/src/features/onboarding/components/brand-header.tsx": {
+    "hex-colour": 10
+  },
+  "apps/partner/src/features/onboarding/components/navy-header-layout.tsx": {
+    "hex-colour": 9
+  },
+  "apps/partner/src/features/onboarding/components/notification-permission-sheet.tsx": {
+    "hex-colour": 17
+  },
+  "apps/partner/src/features/onboarding/components/onboarding-stepper.tsx": {
+    "hex-colour": 13
+  },
+  "apps/partner/src/features/onboarding/components/profile-menu-sheet.tsx": {
+    "hex-colour": 27
+  },
+  "apps/partner/src/features/onboarding/components/status-timeline.tsx": {
+    "hex-colour": 17
+  },
+  "apps/partner/src/features/onboarding/components/sticky-footer.tsx": {
+    "hex-colour": 12
+  },
+  "apps/partner/src/features/presence/view/presence-panel.tsx": {
+    "hex-colour": 7
+  },
+  "apps/partner/src/features/profile/view/partner-documents-view.tsx": {
+    "hex-colour": 2,
+    "off-theme-colour": 4
+  },
+  "apps/partner/src/features/profile/view/profile-screen.tsx": {
+    "hex-colour": 30
+  },
+  "apps/partner/src/features/proposal/view/commercial-estimate-composer.tsx": {
+    "hex-colour": 4,
+    "off-scale-text": 1
+  },
+  "apps/partner/src/features/proposal/view/estimate-preview-sheet.tsx": {
+    "off-scale-text": 1,
+    "hex-colour": 1
+  },
+  "apps/partner/src/features/rentals/view/delivery-section.tsx": {
+    "system-popup": 2,
+    "off-theme-colour": 13
+  },
+  "apps/partner/src/features/rentals/view/partner-rentals-screen.tsx": {
+    "system-popup": 8
+  },
+  "apps/partner/src/features/rentals/view/pickup-hours-card.tsx": {
+    "system-popup": 2,
+    "off-theme-colour": 9
+  },
+  "apps/partner/src/features/rentals/view/rental-action-dialogs.tsx": {
+    "line-limit": 1
+  },
+  "apps/partner/src/features/rentals/view/rental-ad-card.tsx": {
+    "off-theme-colour": 11,
+    "hex-colour": 5
+  },
+  "apps/partner/src/features/rentals/view/rental-ad-sheet.tsx": {
+    "system-popup": 7,
+    "off-theme-colour": 6,
+    "hex-colour": 1
+  },
+  "apps/partner/src/features/rentals/view/rental-booking-card.tsx": {
+    "system-popup": 1,
+    "hex-colour": 1
+  },
+  "apps/partner/src/features/rentals/view/rental-booking-detail-sheet.tsx": {
+    "system-popup": 1
+  },
+  "apps/partner/src/features/rentals/view/rental-home.tsx": {
+    "system-popup": 3
+  },
+  "apps/partner/src/features/session/view/desktop-mobile-handoff.tsx": {
+    "hex-colour": 102
+  },
+  "apps/partner/src/features/session/view/language-picker.tsx": {
+    "hex-colour": 24
+  },
+  "apps/partner/src/features/session/view/me-home.tsx": {
+    "off-theme-colour": 24,
+    "hex-colour": 18
+  },
+  "apps/partner/src/features/session/view/mobile-login.tsx": {
+    "hex-colour": 4,
+    "off-scale-text": 1
+  },
+  "apps/partner/src/features/stays/theme-colors.ts": {
+    "hex-colour": 17
+  },
+  "apps/partner/src/features/stays/view/add-room-sheet.tsx": {
+    "off-theme-colour": 3
+  },
+  "apps/partner/src/features/stays/view/guest-preview.tsx": {
+    "off-theme-colour": 3
+  },
+  "apps/partner/src/features/stays/view/partner-stays-screen.tsx": {
+    "off-theme-colour": 2
+  },
+  "apps/partner/src/features/stays/view/property-card.tsx": {
+    "hex-colour": 3,
+    "off-theme-colour": 5
+  },
+  "apps/partner/src/features/stays/view/property-sheet.tsx": {
+    "off-theme-colour": 1
+  },
+  "apps/partner/src/features/stays/view/stay-enquiry-detail-sheet.tsx": {
+    "off-theme-colour": 5
+  },
+  "apps/partner/src/features/stays/view/stay-home.tsx": {
+    "hex-colour": 57,
+    "off-theme-colour": 4
+  },
+  "apps/partner/src/features/stays/view/stay-reservation-detail-sheet.tsx": {
+    "off-theme-colour": 9
+  },
+  "apps/partner/src/features/stays/view/stay-room-card.tsx": {
+    "off-theme-colour": 4
+  },
+  "apps/partner/src/features/stays/view/stay-summary-cards.tsx": {
+    "hex-colour": 6,
+    "off-theme-colour": 2
+  },
+  "apps/partner/src/features/stays/view/unit-sheet.tsx": {
+    "off-theme-colour": 5,
+    "system-popup": 1
+  },
+  "apps/partner/src/features/stays/view/visit-card.tsx": {
+    "off-theme-colour": 3
+  },
+  "apps/partner/src/features/stays/view/visiting-hours-sheet.tsx": {
+    "off-theme-colour": 8
+  },
+  "apps/partner/src/features/work-stack/view/all-work.tsx": {
+    "off-scale-text": 2
+  },
+  "apps/partner/src/features/work-stack/view/booking-support.tsx": {
+    "hex-colour": 3
+  },
+  "apps/partner/src/features/work-stack/view/code-boxes.tsx": {
+    "off-scale-text": 1
+  },
+  "apps/partner/src/features/work-stack/view/engagement-job-view.tsx": {
+    "off-scale-text": 2
+  },
+  "apps/partner/src/features/work-stack/view/pictogram.tsx": {
+    "hex-colour": 20
+  },
+  "apps/partner/src/features/work-stack/view/problem-sheet.tsx": {
+    "hex-colour": 1
+  },
+  "apps/partner/src/features/work-stack/view/release-action.tsx": {
+    "hex-colour": 1
+  },
+  "apps/partner/src/features/work-stack/view/visit-area-map.native.tsx": {
+    "hex-colour": 2
+  },
+  "apps/partner/src/features/work-stack/view/visit-area-map.web.tsx": {
+    "hex-colour": 7
+  },
+  "apps/partner/src/features/work-stack/view/visit-job-view.tsx": {
+    "line-limit": 1,
+    "off-scale-text": 2
+  },
+  "apps/partner/src/features/work-stack/view/visit-route-map.native.tsx": {
+    "hex-colour": 2
+  },
+  "apps/partner/src/features/work-stack/view/visit-route-map.web.tsx": {
+    "hex-colour": 6
+  },
+  "apps/partner/src/features/work-stack/view/work-home.tsx": {
+    "off-scale-text": 9
+  },
+  "packages/ui/src/button.tsx": {
+    "hex-colour": 3
+  },
+  "packages/ui/src/dialog.tsx": {
+    "hex-colour": 1
+  },
+  "packages/ui/src/input.tsx": {
+    "hex-colour": 2
+  },
+  "packages/ui/src/logo.tsx": {
+    "off-scale-text": 1,
+    "hex-colour": 2
+  },
+  "packages/ui/src/rail-layout.tsx": {
+    "off-scale-text": 5
+  },
+  "packages/ui/src/section-band.tsx": {
+    "off-scale-text": 1
+  },
+  "packages/ui/src/spinner.tsx": {
+    "hex-colour": 1
+  }
+}

@@ -66,7 +66,7 @@ export function QuantityStepper({
             onPress={() => onChange(Math.max(min, value - 1))}
             className={cn(
               "items-center justify-center rounded-control border border-line-strong bg-surface active:bg-surface-hover",
-              isSm ? "h-9 w-9" : "h-10 w-10",
+              isSm ? "min-h-9 w-9" : "min-h-10 w-10",
               (disabled || atMin) && "opacity-40",
             )}
           >
@@ -88,7 +88,7 @@ export function QuantityStepper({
             onPress={() => onChange(max === undefined ? value + 1 : Math.min(max, value + 1))}
             className={cn(
               "items-center justify-center rounded-control border border-line-strong bg-surface active:bg-surface-hover",
-              isSm ? "h-9 w-9" : "h-10 w-10",
+              isSm ? "min-h-9 w-9" : "min-h-10 w-10",
               (disabled || atMax) && "opacity-40",
             )}
           >

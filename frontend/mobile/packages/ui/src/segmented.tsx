@@ -47,7 +47,7 @@ export function SegmentCount({ value, selected = false }: { value: number; selec
         selected ? "bg-action" : "bg-warm-200",
       )}
     >
-      <Text className={cn("text-[0.6875rem] font-extrabold", selected ? "text-action-text" : "text-warm-600")}>
+      <Text className={cn("text-xs font-extrabold", selected ? "text-action-text" : "text-warm-600")}>
         {value}
       </Text>
     </View>

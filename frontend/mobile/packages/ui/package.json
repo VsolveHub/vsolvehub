@@ -9,7 +9,7 @@
     "./src/*": "./src/*"
   },
   "scripts": {
-    "lint": "eslint src --max-warnings 0",
+    "lint": "node ../../scripts/ui-guard.mjs ui && eslint src --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "jest"
   },

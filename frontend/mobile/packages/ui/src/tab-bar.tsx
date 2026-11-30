@@ -48,7 +48,7 @@ export function TabBar({
       accessibilityLabel={label}
       className={cn(
         "flex-row items-end justify-around border-t px-2 pt-3",
-        partner ? "rounded-t-[1.75rem] border-transparent bg-navy-900" : "border-line bg-[#FAF9F7]",
+        partner ? "rounded-t-[1.75rem] border-transparent bg-navy-900" : "border-line bg-warm-50",
       )}
       style={{ paddingBottom: Math.max(10, insets.bottom) }}
     >
@@ -65,7 +65,7 @@ export function TabBar({
             {item.icon}
             <Text
               className={cn(
-                "text-[0.65rem] font-semibold tracking-wide",
+                "text-xs font-semibold tracking-wide",
                 partner ? (active ? "text-surface" : "text-white/45") : active ? "text-action" : "text-text-muted",
               )}
             >

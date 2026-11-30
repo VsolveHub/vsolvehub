@@ -76,7 +76,7 @@ export function MultiChoiceChips({
               {option.label}
             </Text>
             {option.description ? (
-              <Text className="text-[10px] text-text-muted mt-0.5">{option.description}</Text>
+              <Text className="text-xs text-text-muted mt-0.5">{option.description}</Text>
             ) : null}
           </Pressable>
         );

@@ -104,9 +104,27 @@ function familyFor(
   return "PlusJakartaSans_400Regular";
 }
 
+/**
+ * How far the phone's own text-size setting may enlarge app text (owner decision 2026-11-30:
+ * no truncation on any phone). Android allows up to 2x; past 1.3x a 360dp-wide phone cannot fit
+ * a card's words at all, and Android then breaks them mid-word ("Custo / m"). 1.3x still honours
+ * a large-text setting. A screen can pass its own `maxFontSizeMultiplier` to a Text.
+ */
+export const MAX_FONT_SCALE = 1.3;
+
 export type TextProps = RNTextProps & { className?: string };
 
-export function Text({ className, style, ...props }: TextProps) {
+/** English text from a model or a variable, in the partner's language when the catalog has it. */
+function localize(children: TextProps["children"], translate: ((text: string) => string | null) | undefined) {
+  if (!translate) return children;
+  if (typeof children === "string") return translate(children) ?? children;
+  if (Array.isArray(children)) {
+    return children.map((child) => (typeof child === "string" ? (translate(child) ?? child) : child));
+  }
+  return children;
+}
+
+export function Text({ className, style, maxFontSizeMultiplier = MAX_FONT_SCALE, children, ...props }: TextProps) {
   const translator = useTranslator();
   const locale = translator?.locale;
   const flat = StyleSheet.flatten(style);
@@ -129,5 +147,14 @@ export function Text({ className, style, ...props }: TextProps) {
     ...(isWeb ? { fontWeight: weight } : null),
     ...(tabular ? { fontVariant: ["tabular-nums"] } : null),
   };
-  return <RNText className={className} style={[style, textStyle]} {...props} />;
+  return (
+    <RNText
+      className={className}
+      style={[style, textStyle]}
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
+      {...props}
+    >
+      {localize(children, translator?.translateText)}
+    </RNText>
+  );
 }

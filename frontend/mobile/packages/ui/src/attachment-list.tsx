@@ -49,7 +49,7 @@ export function AttachmentList({ items, label, onRemove, onRetry, empty, classNa
             )}
           >
             <View className="min-w-0 flex-1">
-              <Text className="text-sm font-semibold text-text" numberOfLines={1}>
+              <Text className="text-sm font-semibold text-text">
                 {item.name}
               </Text>
               {item.status === "failed" ? (
