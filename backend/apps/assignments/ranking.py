@@ -59,6 +59,8 @@ class ExclusionReason(models.TextChoices):
     PUSH_SUBSCRIPTION_STALE = "PUSH_SUBSCRIPTION_STALE", "Push subscription is stale"
     LOCATION_STALE = "location_stale", "Location fix is stale"
     ALREADY_BOOKED = "already_booked", "Already booked at the requested time"
+    #: Paused from instant and same-day offers after missed visits (`fulfilment.visit_clock`).
+    INSTANT_PAUSED = "instant_paused", "Paused from instant jobs after missed visits"
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +158,7 @@ def _exclusions_for(  # noqa: PLR0912
     booked_ids: frozenset[UUID],
     freshness_cutoff: datetime | None = None,
     unit_id: UUID | None = None,
+    now: datetime | None = None,
 ) -> tuple[str, ...]:
     reasons: list[str] = []
     application = getattr(candidate, "application", None)
@@ -167,7 +170,10 @@ def _exclusions_for(  # noqa: PLR0912
     if str(candidate.id) in attempted:
         reasons.append(ExclusionReason.ALREADY_ATTEMPTED)
 
-    if require_online:
+    paused_until = candidate.instant_paused_until
+    if require_online and paused_until is not None and paused_until > (now or timezone.now()):
+        reasons.append(ExclusionReason.INSTANT_PAUSED)
+    elif require_online:
         if feature_push_gated:
             if candidate.id not in active_shift_ids:
                 reasons.append(ExclusionReason.NO_ACTIVE_SHIFT)
@@ -381,6 +387,7 @@ def evaluate_unit_candidates(unit: FulfilmentUnit) -> UnitRanking:
             if feature_push_gated
             else None,
             unit_id=unit.id,
+            now=now,
         )
         if not exclusions:
             logger.info(

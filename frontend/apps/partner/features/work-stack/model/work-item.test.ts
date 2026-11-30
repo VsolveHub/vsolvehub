@@ -228,6 +228,7 @@ function job(overrides: Partial<PartnerVisit> = {}): PartnerVisit {
     arrived_at: null,
     customer_unavailable_wait_started_at: null,
     late_declared_at: null,
+    assignment_acknowledged_at: null,
     work_tasks: [],
     evidence: [],
     active_amendment: null,

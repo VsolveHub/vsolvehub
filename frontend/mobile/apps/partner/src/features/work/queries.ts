@@ -219,7 +219,8 @@ function useSimpleWorkCommand(
   path:
     | "/api/v1/partner/bookings/{booking_id}/en-route/"
     | "/api/v1/partner/bookings/{booking_id}/arrived/"
-    | "/api/v1/partner/bookings/{booking_id}/customer-unavailable/",
+    | "/api/v1/partner/bookings/{booking_id}/customer-unavailable/"
+    | "/api/v1/partner/bookings/{booking_id}/confirm-attendance/",
   action: string,
 ) {
   const cache = useWorkCommandCache();
@@ -245,6 +246,14 @@ function useSimpleWorkCommand(
 
 export function useMarkEnRoute() {
   return useSimpleWorkCommand("/api/v1/partner/bookings/{booking_id}/en-route/", "en-route");
+}
+
+/** "Yes, I'll be there": the answer to the evening-before question (`visit_clock`). */
+export function useConfirmAttendance() {
+  return useSimpleWorkCommand(
+    "/api/v1/partner/bookings/{booking_id}/confirm-attendance/",
+    "confirm-attendance",
+  );
 }
 
 export function useMarkArrived() {

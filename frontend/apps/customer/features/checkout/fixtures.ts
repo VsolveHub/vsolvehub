@@ -40,9 +40,22 @@ export function cart(overrides: Partial<Schemas["Cart"]> = {}) {
     version: 3,
     items: [cartItem()],
     estimate: {
+      visits: [
+        {
+          key: "visit-1",
+          label: "Switch & socket",
+          cart_item_ids: ["item-1"],
+          subtotal: { amount_paise: 24_900, currency: "INR" },
+          minimum_visit_topup: { amount_paise: 0, currency: "INR" },
+          platform_fee: { amount_paise: 2_900, currency: "INR" },
+          tax: { amount_paise: 4_241, currency: "INR" },
+          total: { amount_paise: 27_800, currency: "INR" },
+        },
+      ],
       subtotal: { amount_paise: 24_900, currency: "INR" },
       minimum_visit_topup: { amount_paise: 0, currency: "INR" },
       platform_fee: { amount_paise: 2_900, currency: "INR" },
+      platform_fee_per_visit: { amount_paise: 2_900, currency: "INR" },
       tax: { amount_paise: 4_241, currency: "INR" },
       total: { amount_paise: 27_800, currency: "INR" },
     },

@@ -80,6 +80,16 @@ const VISIT_STATUS_TONES: Record<VisitStatus, BadgeTone> = {
   CANCELLED: "neutral",
 };
 
-export function VisitStatusBadge({ status }: { status: VisitStatus }) {
+/** Booked or on the way, but the server has declared it late: no longer "Booked". */
+export function isVisitLate(visit: { status: VisitStatus; late_declared_at?: string | null }): boolean {
+  return (visit.status === "CONFIRMED" || visit.status === "EN_ROUTE") && visit.late_declared_at != null;
+}
+
+export const LATE_VISIT_DESCRIPTION =
+  "Your professional has not started yet. You can wait, reschedule for free, or cancel for a full " +
+  "refund. If nobody comes by the end of the day, we cancel and refund it in full automatically.";
+
+export function VisitStatusBadge({ status, late = false }: { status: VisitStatus; late?: boolean }) {
+  if (late) return <Badge tone="danger">Running late</Badge>;
   return <Badge tone={VISIT_STATUS_TONES[status]}>{VISIT_STATUS_LABELS[status]}</Badge>;
 }

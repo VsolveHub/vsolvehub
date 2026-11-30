@@ -62,6 +62,7 @@ class MobileOtpVerifyView(APIView):
                 challenge_id=data["challenge_id"],
                 phone_number=data["phone_number"],
                 code=data["code"],
+                whatsapp_updates=data.get("whatsapp_updates"),
             )
         except OtpVerificationError as exc:
             raise InvalidOtpApiError from exc

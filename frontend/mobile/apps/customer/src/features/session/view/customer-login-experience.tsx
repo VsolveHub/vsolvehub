@@ -2,7 +2,7 @@
 // Redesigned to 100% exact parity with the V Solve Hub mobile login popup reference image
 import { webBaseUrl, type MobileOtpFlow } from "@vsolve/mobile-core";
 import { LoginReferralInput } from "./login-referral-input";
-import { COLOR_TOKENS, ErrorState, Logo, Text, cn, formatDuration, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ErrorState, Logo, Text, WhatsAppUpdatesSwitch, cn, formatDuration, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { ChevronDown, ChevronRight, LayoutGrid, X } from "lucide-react-native";
@@ -177,6 +177,13 @@ export function CustomerLoginForm({
           />
 
           <LoginReferralInput />
+
+          <WhatsAppUpdatesSwitch
+            value={flow.whatsAppUpdates}
+            onValueChange={flow.setWhatsAppUpdates}
+            label="Get booking updates on WhatsApp from V Solve Hub"
+            hint="Booking confirmations and visit updates. You can turn this off any time in your profile."
+          />
 
           <Pressable
             accessibilityRole="button"

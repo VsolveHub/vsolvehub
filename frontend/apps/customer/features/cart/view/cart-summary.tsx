@@ -5,6 +5,9 @@ import { buttonStyles, cn, formatMoney } from "@vsolve/ui";
 
 import type { Cart } from "@/features/checkout/queries";
 
+type CartVisit = NonNullable<Cart["estimate"]>["visits"][number];
+type CartLine = Cart["items"][number];
+
 /**
  * What the cart costs, and the one action that follows from it.
  *
@@ -24,13 +27,15 @@ import type { Cart } from "@/features/checkout/queries";
  * and naming what is still to come is honest. Showing this as a final price and then producing
  * a different one at checkout is the thing that makes people abandon a booking.
  *
- * ## Every service is named
+ * ## One row per professional
  *
- * One "Services" line hid which of them cost what, which is the first question anybody has when
- * a total surprises them. Each cart line is listed by name, then the services total, then each
- * charge on top of it, then the amount payable. Nothing is folded: the gap between what the work
- * costs and what is due is exactly the thing customers ask about, so it is itemised rather than
- * left to be derived.
+ * Every professional's trip is a visit priced on its own — its own minimum visit charge and its
+ * own platform fee (`apps.pricing.visit_price`). So the summary lists one row per visit, named as
+ * the slot picker and the checkout name it, with that visit's total; opening a row shows what it
+ * is made of: each service, the top-up if one applies, the platform fee, and the GST inside.
+ * Which services share a professional is the server's answer (`estimate.visits`), never derived
+ * here. The flat fee is stated per visit under the rows, so a second professional's fee is never
+ * a surprise at checkout.
  *
  * The visit top-up appears only when it is charged. A ₹0 line is not a charge, and asking
  * somebody to work out that it means nothing is worse than not showing it.
@@ -61,65 +66,38 @@ export function CartSummary({
           exact amount is confirmed at checkout before you pay.
         </p>
       ) : (
-        <dl className="mt-5 space-y-3 text-sm">
-          {cart.items.map((item) => (
-            <div key={item.id} className="flex items-baseline justify-between gap-3">
-              <dt className="min-w-0 text-text-secondary">
-                {item.service_name}
-                {item.quantity > 1 ? (
-                  <span className="font-semibold text-navy-700"> × {item.quantity}</span>
-                ) : null}
-              </dt>
-              <dd data-numeric className="shrink-0 font-semibold text-navy-900">
-                {item.amount === null || item.amount === undefined
-                  ? "—"
-                  : formatMoney(item.amount.amount_paise)}
-              </dd>
-            </div>
-          ))}
+        <div className="mt-5 text-sm">
+          <ul className="divide-y divide-line/70">
+            {estimate.visits.map((visit) => (
+              <li key={visit.key}>
+                <VisitRow visit={visit} items={cart.items} />
+              </li>
+            ))}
+          </ul>
 
-          <div className="flex items-baseline justify-between gap-3 border-t border-line/80 pt-3">
-            <dt className="font-bold text-navy-900">Subtotal</dt>
-            <dd data-numeric className="font-bold text-navy-900">
-              {formatMoney(estimate.subtotal.amount_paise)}
-            </dd>
-          </div>
-
-          {estimate.minimum_visit_topup.amount_paise > 0 ? (
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-text-secondary">
-                Minimum visit charge
-                <span className="block text-xs text-text-muted">
-                  Applied because the work is under the minimum
-                </span>
-              </dt>
-              <dd data-numeric className="font-semibold text-navy-900">
-                {formatMoney(estimate.minimum_visit_topup.amount_paise)}
-              </dd>
-            </div>
-          ) : null}
-
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-text-secondary">Platform fee</dt>
-            <dd data-numeric className="font-semibold text-navy-900">
-              {formatMoney(estimate.platform_fee.amount_paise)}
-            </dd>
-          </div>
-
-          <div className="flex items-baseline justify-between gap-3 border-t border-line/80 pt-3">
-            <dt className="font-extrabold text-navy-900 text-base">Amount to pay</dt>
-            <dd data-numeric className="text-xl font-extrabold text-navy-900">
+          <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-line/80 pt-3">
+            <span className="text-base font-extrabold text-navy-900">Amount to pay</span>
+            <span data-numeric className="text-xl font-extrabold text-navy-900">
               {formatMoney(estimate.total.amount_paise)}
-            </dd>
+            </span>
+          </div>
+          <div className="mt-1 flex items-baseline justify-between gap-3">
+            <span className="text-xs font-medium text-text-muted">Includes GST</span>
+            <span data-numeric className="text-xs font-medium text-text-muted">
+              {formatMoney(estimate.tax.amount_paise)}
+            </span>
           </div>
 
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-xs font-medium text-text-muted">Includes GST</dt>
-            <dd data-numeric className="text-xs font-medium text-text-muted">
-              {formatMoney(estimate.tax.amount_paise)}
-            </dd>
-          </div>
-        </dl>
+          {estimate.platform_fee_per_visit ? (
+            <p className="mt-3 rounded-lg bg-surface-sunken px-3 py-2 text-xs leading-relaxed text-text-secondary">
+              Platform fee: {formatMoney(estimate.platform_fee_per_visit.amount_paise)} per
+              professional visit.
+              {estimate.visits.length > 1
+                ? ` Your cart needs ${estimate.visits.length} professionals, so ${estimate.visits.length} visits.`
+                : null}
+            </p>
+          ) : null}
+        </div>
       )}
 
       <div ref={inlineButtonRef} className="mt-6">
@@ -132,6 +110,70 @@ export function CartSummary({
           : "Your cart is saved and will still be here after you log in."}
       </p>
     </aside>
+  );
+}
+
+/**
+ * One professional's visit: the heading and its total, opening to what the total is made of.
+ * A native disclosure, so it works with a keyboard and a screen reader and needs no script.
+ */
+function VisitRow({ visit, items }: { visit: CartVisit; items: CartLine[] }) {
+  const lines = items.filter((item) => visit.cart_item_ids.includes(item.id));
+  return (
+    <details className="group py-2.5">
+      <summary className="flex cursor-pointer list-none items-baseline justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 font-semibold text-navy-900 underline decoration-dotted decoration-text-muted underline-offset-4">
+          {visit.label}
+        </span>
+        <span data-numeric className="shrink-0 font-bold text-navy-900">
+          {formatMoney(visit.total.amount_paise)}
+        </span>
+      </summary>
+      <dl className="mt-2.5 space-y-2 rounded-lg bg-surface-sunken px-3 py-2.5 text-xs">
+        {lines.map((item) => (
+          <div key={item.id} className="flex items-baseline justify-between gap-3">
+            <dt className="min-w-0 text-text-secondary">
+              {item.service_name}
+              {item.quantity > 1 ? (
+                <span className="font-semibold text-navy-700"> × {item.quantity}</span>
+              ) : null}
+            </dt>
+            <dd data-numeric className="shrink-0 font-semibold text-navy-900">
+              {item.amount === null || item.amount === undefined
+                ? "—"
+                : formatMoney(item.amount.amount_paise)}
+            </dd>
+          </div>
+        ))}
+        {visit.minimum_visit_topup.amount_paise > 0 ? (
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-text-secondary">
+              Minimum visit charge
+              <span className="block text-text-muted">The work is under the minimum for a visit</span>
+            </dt>
+            <dd data-numeric className="font-semibold text-navy-900">
+              {formatMoney(visit.minimum_visit_topup.amount_paise)}
+            </dd>
+          </div>
+        ) : null}
+        <div className="flex items-baseline justify-between gap-3">
+          <dt className="text-text-secondary">Platform fee</dt>
+          <dd data-numeric className="font-semibold text-navy-900">
+            {formatMoney(visit.platform_fee.amount_paise)}
+          </dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-3 border-t border-line/70 pt-2">
+          <dt className="font-bold text-navy-900">Visit total</dt>
+          <dd data-numeric className="font-bold text-navy-900">
+            {formatMoney(visit.total.amount_paise)}
+          </dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-3">
+          <dt className="text-text-muted">Includes GST</dt>
+          <dd data-numeric className="text-text-muted">{formatMoney(visit.tax.amount_paise)}</dd>
+        </div>
+      </dl>
+    </details>
   );
 }
 

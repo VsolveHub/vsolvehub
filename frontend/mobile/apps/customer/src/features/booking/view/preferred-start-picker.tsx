@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import type { WindowsView } from "../adapters";
+import { noStartsMessage } from "../adapters/windows";
 
 export interface PreferredStartPickerProps {
   windows: WindowsView;
@@ -33,12 +34,8 @@ export function PreferredStartPicker({
   });
 
   if (bookableDays.length === 0) {
-    return (
-      <EmptyState
-        title="No start times are open right now"
-        description="Every slot in the next few days is either past or outside working hours for this area. Nothing has been booked."
-      />
-    );
+    const message = noStartsMessage(windows.days);
+    return <EmptyState title={message.title} description={message.description} />;
   }
 
   const day = dayIndex === null ? null : bookableDays[dayIndex];

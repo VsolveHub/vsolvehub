@@ -1,5 +1,60 @@
 # API Contract Changelog
 
+## 1.122.0 - Every professional visit priced on its own; booking updates on WhatsApp and SMS; the visit clock
+
+Additive for clients, with one pricing change. Built after the 30 November 2026 production smoke
+test: no customer had WhatsApp updates (the opt-in existed only on the website), bookings from
+weeks earlier still read "Booked", and a cart with two professionals carried one platform fee.
+
+**Pricing — one rule for the cart, the plan and the quote (`apps.pricing.visit_price`)**
+
+- **Changed** the platform fee is charged per professional visit (a `FIXED` fee of ₹29 is ₹29 on
+  every `PlanUnit`), not once per booking split across its visits. The minimum visit charge was
+  already per visit; the cart estimate now applies it per visit too, so the cart and the checkout
+  agree.
+- **Added** `visits` (`CartVisitEstimate[]`: `key`, `label`, `cart_item_ids`, `subtotal`,
+  `minimum_visit_topup`, `platform_fee`, `tax`, `total`) and `platform_fee_per_visit` (`CartMoney`,
+  null for a percentage fee) on `CartPriceSummary` (`estimate` of `GET /cart/`). `key` and `label`
+  are the slot picker's `scheduling_group_key` and heading. The existing totals are the sums.
+
+**WhatsApp opt-in with a consent receipt (`identity.services.set_whatsapp_updates`)**
+
+- **Added** optional `whatsapp_updates` (boolean, nullable) on `OtpVerify` (`POST /auth/otp/verify/`
+  and `POST /auth/mobile/otp/verify/`): the sign-in screen's switch. Applied only to a person who has
+  never made a WhatsApp choice; omitted or null changes nothing.
+- **Added** optional write-only `consent_source` (`settings` | `checkout` | `booking_page`) on
+  `PUT /auth/privacy/preferences/`. A `WHATSAPP`/`whatsapp-updates` choice now also records (on) or
+  withdraws (off) a `ConsentReceipt` with that source.
+
+**Booking status link (`carts.tracking`)**
+
+- **Added** `GET /track/{code}/` (no authentication, 60/min per IP, `Cache-Control: no-store`,
+  `X-Robots-Tag: noindex`) → `TrackedBooking` (`booking_group_id`, `visits[]` with `service`,
+  `starts_at`, `arrival_window_minutes`, `stage`, `professional_first_name`). Never an address,
+  phone number, start code or price. 404 for an unknown code and for a booking that ended more than
+  7 days ago. The code is `BookingGroup.tracking_code`, made the first time a message needs it.
+
+**The visit clock (`fulfilment.visit_clock`)**
+
+- **Added** `POST /partner/bookings/{booking_id}/confirm-attendance/` (`VersionedCommandSerializer`,
+  `Idempotency-Key`) → `PartnerBooking`: "Yes, I'll be there".
+- **Added** `assignment_acknowledged_at` on `PartnerBooking`; `instant_paused_until` on
+  `PartnerProfile` (`GET /partner/me/`) and `PartnerPresence`.
+- Behaviour: a late visit now notifies both sides; a visit not started by the end of its day is
+  cancelled as a partner no-show with a full refund (refund reason `partner_no_show`), recorded as a
+  `VISIT_NO_SHOW` standing event, and opens a `LATE_NO_SHOW` Operations case; a second no-show in 30
+  days pauses the partner from instant and same-day offers for 7 days, a third also opens a review
+  case. Partners are asked to confirm tomorrow's visits from 19:00; unconfirmed visits are flagged to
+  Operations 3 hours before. Visits started 6+ hours ago with no report open a `PARTIAL_WORK` case.
+
+**Operations**
+
+- **Added** `GET /operations/notification-health/?hours=24` → `NotificationHealth` (`since`, `rows[]`
+  per template code and channel: `total`, `sent`, `pending`, `failed`, `suppressed`,
+  `problem_share`, `needs_attention`, `suppressed_reasons`, `delivery_problems`).
+
+Migrations: `carts.0011_bookinggroup_tracking_code`, `partners.0033_visit_no_show_and_instant_pause`.
+
 ## 1.121.0 - Each "How it works" step has its own photo
 
 Additive for clients. A service page's "How it works" steps all showed the same default photos;

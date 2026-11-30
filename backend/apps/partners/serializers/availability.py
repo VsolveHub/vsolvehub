@@ -170,6 +170,11 @@ class PartnerPresenceSessionRequestSerializer(serializers.Serializer[dict[str, o
 
 class PartnerPresenceSerializer(serializers.ModelSerializer[PartnerOnlineSession]):
     server_now = serializers.SerializerMethodField()
+    #: Online, but no instant or same-day offers until then, after missed visits
+    #: (`fulfilment.visit_clock`). Null, or in the past, when there is no pause.
+    instant_paused_until = serializers.DateTimeField(
+        source="partner.instant_paused_until", read_only=True, allow_null=True
+    )
 
     class Meta:
         model = PartnerOnlineSession
@@ -179,6 +184,7 @@ class PartnerPresenceSerializer(serializers.ModelSerializer[PartnerOnlineSession
             "started_at",
             "last_persisted_heartbeat_at",
             "server_now",
+            "instant_paused_until",
         )
         read_only_fields = fields
 

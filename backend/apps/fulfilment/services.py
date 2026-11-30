@@ -126,6 +126,7 @@ class BookingCommand:
     MARK_ARRIVED = "MARK_ARRIVED"
     CUSTOMER_UNAVAILABLE_WAIT_STARTED = "CUSTOMER_UNAVAILABLE_WAIT_STARTED"
     DECLARE_LATE = "DECLARE_LATE"
+    CONFIRM_ATTENDANCE = "CONFIRM_ATTENDANCE"
     START_WORK = "START_WORK"
     ABORT_WORK = "ABORT_WORK"
     SUBMIT_COMPLETION = "SUBMIT_COMPLETION"
@@ -535,7 +536,9 @@ def operations_assisted_outage_start(
 @transaction.atomic
 def declare_booking_late(*, booking_id: UUID) -> Booking | None:
     """Watchdog step: flag an overdue Partner once. Never cancels or reschedules by itself —
-    it only unlocks the fee-free cancel/reschedule path for the Customer."""
+    it unlocks the fee-free cancel/reschedule path for the Customer, tells both sides
+    (`visit_notices.notify_visit_late`) and records the lateness against the partner's standing.
+    A visit still not started at the end of its day is settled by `visit_clock`."""
 
     _group, unit, booking = locked_booking_context(booking_id)
     if booking.late_declared_at is not None:
@@ -553,6 +556,18 @@ def declare_booking_late(*, booking_id: UUID) -> Booking | None:
         to_status=booking.status,
         reason="partner_overdue",
     )
+    from apps.fulfilment.visit_notices import notify_visit_late  # noqa: PLC0415 - imports services
+    from apps.partners.models import PartnerStandingEvent  # noqa: PLC0415
+    from apps.partners.standing import record_event  # noqa: PLC0415
+
+    record_event(
+        partner=booking.partner,
+        kind=PartnerStandingEvent.Kind.VISIT_LATE,
+        source_kind="booking",
+        source_id=booking.id,
+        reason="Late for a booked visit",
+    )
+    notify_visit_late(booking=booking)
     return booking
 
 

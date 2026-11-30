@@ -34,6 +34,7 @@ import { isInAppMapAvailable, useAreaCenter, usePartnerPosition, useVisitRoute }
 import { formatStartsIn, visitTimeline, type TimelineStep } from "../model/visit-timeline";
 import { BookingSupport } from "./booking-support";
 import { CodeBoxes } from "./code-boxes";
+import { ConfirmAttendanceCard } from "./confirm-attendance-card";
 import { CompletionRating } from "./completion-rating";
 import { JobSheet, SHEET_SNAPS } from "./job-sheet";
 import { Pictogram, type PictogramName } from "./pictogram";
@@ -189,6 +190,8 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
             </Text>
           </View>
         )}
+
+        <ConfirmAttendanceCard visit={visit} />
 
         {booked ? <NextSteps visit={visit} /> : null}
 

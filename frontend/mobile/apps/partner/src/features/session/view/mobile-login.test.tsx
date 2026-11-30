@@ -39,6 +39,8 @@ const flow = {
   failure: null,
   developmentCode: null,
   codeLength: 6,
+  whatsAppUpdates: true,
+  setWhatsAppUpdates: jest.fn(),
 } as unknown as MobileOtpFlow;
 
 function renderAt(width: number, height: number) {

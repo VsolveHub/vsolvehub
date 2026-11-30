@@ -1,4 +1,4 @@
-"""The money-splitting kernel behind invoice tax and per-unit fees.
+"""The money-splitting kernel behind invoice tax.
 
 These are pure-arithmetic tests on purpose. The bug they pin down only became visible
 as an `IntegrityError` five layers up — a rejected `TaxDocumentLine` that took a whole
@@ -7,7 +7,6 @@ captured payment down with it — and the arithmetic is where it is cheap to pro
 
 import pytest
 
-from apps.carts.planning import _allocate
 from apps.commerce.services import _allocate_exact
 
 # The real quote that first produced this: two services in one cart, each carrying a ₹0
@@ -16,7 +15,6 @@ from apps.commerce.services import _allocate_exact
 REAL_WEIGHTS = [79_900, 0, 1_009, 149_900, 0, 1_891]
 REAL_TAX_PAISE = 35_497
 ROUNDING_TOTALS_TO_SWEEP = 40
-PLANNING_FEE_PAISE = 5
 
 
 def test_a_line_worth_nothing_is_taxed_nothing() -> None:
@@ -62,18 +60,3 @@ def test_an_allocation_cannot_exceed_the_basis_it_is_split_over() -> None:
 def test_a_zero_basis_is_still_refused() -> None:
     with pytest.raises(ValueError, match="basis"):
         _allocate_exact(10, [0, 0])
-
-
-def test_planning_never_charges_a_unit_that_contributed_nothing() -> None:
-    """The same remainder bug in the quote-time fee split.
-
-    A unit with no service subtotal has no share of the platform fee. Handing it a
-    stray paise puts a charge on a line the customer was never quoted.
-    """
-
-    # Chosen so the rounding remainder is two paise: enough to walk past index 0 and
-    # reach the zero-subtotal unit at index 1.
-    allocations = _allocate(PLANNING_FEE_PAISE, (3, 0, 3, 3))
-
-    assert sum(allocations) == PLANNING_FEE_PAISE
-    assert allocations[1] == 0

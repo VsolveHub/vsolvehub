@@ -5,6 +5,7 @@ import { Button, ErrorState, OtpForm, Spinner } from "@vsolve/ui";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { readPendingReferral } from "@/features/referral/pending-referral";
+import { SignInWhatsAppSwitch, readSignInWhatsAppChoice } from "@/features/session/whatsapp-sign-in";
 import { getApiClient } from "@/lib/api/browser";
 import { useCustomerSession } from "@/features/session/queries";
 
@@ -38,6 +39,7 @@ export function LoginStage({ summary }: LoginStageProps) {
 
   const flow = useOtpFlow(getApiClient(), {
     getReferralCode: readPendingReferral,
+    getWhatsAppUpdates: readSignInWhatsAppChoice,
     // The verify mutation writes the session into the cache and tells sibling
     // tabs; this returns the customer to what they were doing.
     onAuthenticated: () => {
@@ -105,6 +107,7 @@ export function LoginStage({ summary }: LoginStageProps) {
         ) : (
           <OtpForm
             {...flow}
+            phoneExtra={<SignInWhatsAppSwitch />}
             heading="Enter your mobile number"
             headingLevel={3}
             description="We will text you a code. No password to remember."

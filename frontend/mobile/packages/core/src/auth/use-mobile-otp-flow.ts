@@ -18,6 +18,12 @@ import { logAuthFailure } from "./log-auth-failure";
 export interface MobileOtpFlowOptions {
   intendedRole?: "partner";
   getReferralCode?: () => string | null | undefined;
+  /**
+   * Show the "Get updates on WhatsApp" switch and send its answer with the code. The server
+   * applies it only to a person who has never made a WhatsApp choice, so it can start on without
+   * ever undoing someone's earlier "off" (`identity.services.verify_login_otp`).
+   */
+  offerWhatsAppUpdates?: boolean;
 }
 
 export interface MobileOtpFlow {
@@ -43,6 +49,9 @@ export interface MobileOtpFlow {
   isExpired: boolean;
   codeLength: number;
   reset: () => void;
+  /** The sign-in screen's WhatsApp switch; meaningful only with `offerWhatsAppUpdates`. */
+  whatsAppUpdates: boolean;
+  setWhatsAppUpdates: (value: boolean) => void;
 }
 
 const DEFAULT_CODE_LENGTH = 6;
@@ -71,6 +80,7 @@ export function useMobileOtpFlow(options?: MobileOtpFlowOptions): MobileOtpFlow 
   const [failure, setFailure] = useState<OtpFailure | null>(null);
   const [isRequesting, setRequesting] = useState(false);
   const [isVerifying, setVerifying] = useState(false);
+  const [whatsAppUpdates, setWhatsAppUpdates] = useState(true);
 
   const reset = useCallback(() => {
     setPhase("phone");
@@ -158,6 +168,7 @@ export function useMobileOtpFlow(options?: MobileOtpFlowOptions): MobileOtpFlow 
                 ...(options?.getReferralCode?.()?.trim()
                   ? { referral_code: options.getReferralCode()!.trim() }
                   : {}),
+                ...(options?.offerWhatsAppUpdates ? { whatsapp_updates: whatsAppUpdates } : {}),
               },
             }),
           )) as { session_token?: string } | undefined;
@@ -191,7 +202,7 @@ export function useMobileOtpFlow(options?: MobileOtpFlowOptions): MobileOtpFlow 
         }
       })();
     },
-    [challengeId, code, codeLength, isVerifying, options, phone],
+    [challengeId, code, codeLength, isVerifying, options, phone, whatsAppUpdates],
   );
 
   const resendInSeconds =
@@ -237,6 +248,8 @@ export function useMobileOtpFlow(options?: MobileOtpFlowOptions): MobileOtpFlow 
       isExpired,
       codeLength,
       reset,
+      whatsAppUpdates,
+      setWhatsAppUpdates,
     }),
     [
       challengeId,
@@ -258,6 +271,7 @@ export function useMobileOtpFlow(options?: MobileOtpFlowOptions): MobileOtpFlow 
       phoneError,
       resendInSeconds,
       reset,
+      whatsAppUpdates,
     ],
   );
 }

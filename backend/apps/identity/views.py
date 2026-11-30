@@ -163,6 +163,7 @@ class OtpVerifyView(APIView):
                 phone_number=data["phone_number"],
                 code=data["code"],
                 referral_code=data.get("referral_code", ""),
+                whatsapp_updates=data.get("whatsapp_updates"),
             )
         except AccountBlockedError as exc:
             raise AccountBlockedApiError from exc
@@ -491,9 +492,13 @@ class CommunicationPreferenceView(APIView):
     def put(self, request: Request) -> Response:
         serializer = CommunicationPreferenceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
         preference = set_communication_preference(
             user=cast(User, request.user),
-            **serializer.validated_data,
+            channel=data["channel"],
+            purpose=data["purpose"],
+            is_enabled=data["is_enabled"],
+            source=data.get("consent_source", "settings"),
         )
         return Response(CommunicationPreferenceSerializer(preference).data)
 

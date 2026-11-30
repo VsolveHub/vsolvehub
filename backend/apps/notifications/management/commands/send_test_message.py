@@ -49,13 +49,25 @@ class Command(BaseCommand):
             raise CommandError("Set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID first.")
         body: dict[str, Any]
         if template:
-            route = route_for(template)
-            if route is None or route.channel != NotificationIntent.Channel.WHATSAPP:
+            route = route_for(template, NotificationIntent.Channel.WHATSAPP)
+            if route is None:
                 raise CommandError(f"{template} is not a WhatsApp template in channel_plan.")
             body = {"name": template, "language": {"code": settings.WHATSAPP_TEMPLATE_LANGUAGE}}
+            components: list[dict[str, Any]] = []
             if route.variables:
                 parameters = [{"type": "text", "text": _SAMPLE} for _ in route.variables]
-                body["components"] = [{"type": "body", "parameters": parameters}]
+                components.append({"type": "body", "parameters": parameters})
+            if route.button is not None and settings.WHATSAPP_LINK_BUTTONS_ENABLED:
+                components.append(
+                    {
+                        "type": "button",
+                        "sub_type": "url",
+                        "index": "0",
+                        "parameters": [{"type": "text", "text": _SAMPLE}],
+                    }
+                )
+            if components:
+                body["components"] = components
         else:
             body = {"name": "hello_world", "language": {"code": "en_US"}}
         url = (
@@ -85,8 +97,8 @@ class Command(BaseCommand):
             raise CommandError("WhatsApp test message was not accepted.")
 
     def _sms(self, *, to: str, template: str) -> None:
-        route = route_for(template) if template else None
-        if route is None or route.channel != NotificationIntent.Channel.SMS:
+        route = route_for(template, NotificationIntent.Channel.SMS) if template else None
+        if route is None:
             raise CommandError("--template must be an SMS template code from channel_plan.")
         template_id = str(settings.MSG91_TEMPLATE_IDS.get(template, "") or "")
         if not template_id:

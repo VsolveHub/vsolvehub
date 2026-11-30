@@ -20,6 +20,7 @@ import requests
 from django.conf import settings
 
 from apps.identity.models import CommunicationPreference, User
+from apps.identity.services import WHATSAPP_UPDATES_PURPOSE
 
 from .channel_plan import route_for
 from .models import NotificationDelivery, NotificationIntent
@@ -39,8 +40,8 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 PROVIDER: Final[str] = "meta_whatsapp"
-#: The preference purpose a person opts in to. The customer and partner sites know this slug.
-OPT_IN_PURPOSE: Final[str] = "whatsapp-updates"
+#: The preference purpose a person opts in to; owned by `identity`, which records the consent.
+OPT_IN_PURPOSE: Final[str] = WHATSAPP_UPDATES_PURPOSE
 #: Meta allows far more; a value this long is a bug upstream, not a message anyone wants.
 MAX_VALUE_LENGTH: Final[int] = 500
 
@@ -73,8 +74,8 @@ def has_opted_in(user: User) -> bool:
 def build_payload(intent: NotificationIntent) -> dict[str, Any]:
     """Meta's request body for one recorded intent. The template name is the template code."""
 
-    route = route_for(intent.template_code)
-    if route is None or route.channel != NotificationIntent.Channel.WHATSAPP:
+    route = route_for(intent.template_code, NotificationIntent.Channel.WHATSAPP)
+    if route is None:
         raise WhatsAppPayloadError(f"No WhatsApp route for {intent.template_code}.")
     context = cast(dict[str, Any], intent.context or {})
     values: list[str] = []
@@ -87,10 +88,28 @@ def build_payload(intent: NotificationIntent) -> dict[str, Any]:
         "name": intent.template_code,
         "language": {"code": settings.WHATSAPP_TEMPLATE_LANGUAGE},
     }
+    components: list[dict[str, Any]] = []
     if values:
-        template["components"] = [
+        components.append(
             {"type": "body", "parameters": [{"type": "text", "text": value} for value in values]}
-        ]
+        )
+    if route.button is not None and settings.WHATSAPP_LINK_BUTTONS_ENABLED:
+        # The template's one URL button ends in this value (`channel_plan.LinkButton`). Off until
+        # the templates on Meta carry the button: a parameter for a button the approved
+        # template does not have is refused, and the message with it.
+        suffix = clean_value(context.get(route.button.value), max_length=MAX_VALUE_LENGTH)
+        if not suffix:
+            raise WhatsAppPayloadError(f"{intent.template_code} needs {route.button.value}.")
+        components.append(
+            {
+                "type": "button",
+                "sub_type": "url",
+                "index": "0",
+                "parameters": [{"type": "text", "text": suffix}],
+            }
+        )
+    if components:
+        template["components"] = components
     return {
         "messaging_product": "whatsapp",
         "recipient_type": "individual",

@@ -657,6 +657,41 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
         "Check the work and confirm",
         "{partner_name} has finished your {service}. Confirm it, or tell us if something is wrong.",
     ),
+    # ---- The visit clock (`fulfilment.visit_clock`) ---------------------------------------------
+    "customer_visit_late": (
+        "{partner_name} is running late",
+        "Your {service} visit has not started yet. You can wait, reschedule for free, or cancel "
+        "for a full refund.",
+    ),
+    "customer_booking_cancelled": (
+        "Booking cancelled: {service}",
+        "A refund of ₹{refund_amount} has been started. It usually reaches you in 5-7 working "
+        "days.",
+    ),
+    "customer_visit_no_show": (
+        "Your professional did not come",
+        "We are sorry. Your {service} visit is cancelled and a full refund of ₹{refund_amount} "
+        "has been started.",
+    ),
+    "partner_visit_late": (
+        "You are late for {service}",
+        "The visit was due at {time}. Tap On my way now, or release the job so we can send "
+        "someone else.",
+    ),
+    "partner_visit_confirm_tomorrow": (
+        "Tomorrow at {time}: {service}",
+        "Tell us now if you will go. If you cannot, release the job so we can find someone else "
+        "in time.",
+    ),
+    "partner_job_missed": (
+        "Missed job: {service}",
+        "The visit on {when} did not start, so it was cancelled and the customer refunded. "
+        "{standing}",
+    ),
+    "partner_visit_report_due": (
+        "Finish {service}",
+        "This visit started hours ago and has no report yet. Open the job and tell us how it went.",
+    ),
 }
 
 

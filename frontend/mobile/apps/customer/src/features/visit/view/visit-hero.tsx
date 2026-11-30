@@ -2,7 +2,7 @@ import { Text } from "@vsolve/mobile-ui";
 import { View } from "react-native";
 
 import type { Visit } from "../queries";
-import { VISIT_STATUS_DESCRIPTIONS } from "./visit-status";
+import { LATE_VISIT_DESCRIPTION, VISIT_STATUS_DESCRIPTIONS, isVisitLate } from "./visit-status";
 
 /**
  * The one line that says what is happening, in the professional's name when we have it.
@@ -33,7 +33,7 @@ export function VisitHero({ visit }: { visit: Visit }) {
   return (
     <View accessibilityLiveRegion="polite">
       <Text className="text-xl font-extrabold leading-tight text-text">{headline(visit)}</Text>
-      <Text className="mt-1 text-sm leading-6 text-text-secondary">{VISIT_STATUS_DESCRIPTIONS[visit.status]}</Text>
+      <Text className="mt-1 text-sm leading-6 text-text-secondary">{isVisitLate(visit) ? LATE_VISIT_DESCRIPTION : VISIT_STATUS_DESCRIPTIONS[visit.status]}</Text>
     </View>
   );
 }

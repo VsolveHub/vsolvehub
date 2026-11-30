@@ -9,7 +9,7 @@ import { useWorkStack } from "../queries";
 import { WorkCard } from "./work-home";
 
 const SECTIONS: readonly { readonly title: string; readonly urgencies: readonly WorkUrgency[] }[] = [
-  { title: "Needs you", urgencies: ["live", "needs_price"] },
+  { title: "Needs you", urgencies: ["live", "late", "needs_price"] },
   { title: "In hand", urgencies: ["doing"] },
   { title: "Waiting on the customer", urgencies: ["answered"] },
   { title: "Done", urgencies: ["settled", "not_chosen", "closed"] },
@@ -23,7 +23,7 @@ const FILTERS: readonly {
   { value: "all", label: "All", urgencies: null },
   { value: "offers", label: "Offers", urgencies: ["live"] },
   { value: "enquiries", label: "Enquiries", urgencies: ["needs_price"] },
-  { value: "in_progress", label: "In progress", urgencies: ["doing"] },
+  { value: "in_progress", label: "In progress", urgencies: ["late", "doing"] },
   { value: "waiting", label: "Waiting", urgencies: ["answered"] },
   { value: "done", label: "Done", urgencies: ["settled", "closed", "not_chosen"] },
 ];

@@ -58,6 +58,7 @@ from apps.fulfilment.services import (
     mark_en_route,
     record_customer_contact_attempt,
 )
+from apps.fulfilment.visit_clock import confirm_attendance
 from apps.identity.models import User
 from apps.locations.routing import RoutingError, compute_route
 from apps.partners.models import PartnerProfile
@@ -350,6 +351,32 @@ class PartnerAbortView(_PartnerCommandView):
             booking_id=booking.id,
             partner_id=profile.id,
             reason=data["reason"],
+            expected_version=data["expected_version"],
+            idempotency_key=key,
+        )
+
+
+class PartnerConfirmAttendanceView(_PartnerCommandView):
+    """ "Yes, I'll be there": the answer to the evening-before question (`visit_clock`)."""
+
+    operation = "fulfilment.confirm_attendance"
+
+    @extend_schema(
+        tags=[FULFILMENT_TAG],
+        operation_id="partner_booking_confirm_attendance",
+        parameters=[IDEMPOTENCY_KEY_HEADER],
+        request=VersionedCommandSerializer,
+        responses={200: PartnerBookingSerializer, **_ERRORS_4XX},
+    )
+    def post(self, request: Request, booking_id: UUID) -> Response:
+        return super().post(request, booking_id)
+
+    def run(
+        self, *, booking: Booking, profile: PartnerProfile, data: dict[str, Any], key: str
+    ) -> None:
+        confirm_attendance(
+            booking_id=booking.id,
+            partner_id=profile.id,
             expected_version=data["expected_version"],
             idempotency_key=key,
         )

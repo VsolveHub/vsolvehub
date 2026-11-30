@@ -1,5 +1,6 @@
 from django.urls import path
 
+from apps.carts.tracking_views import BookingStatusView
 from apps.carts.views import (
     AssistedCheckoutView,
     BookingGroupCancelView,
@@ -27,6 +28,7 @@ from apps.carts.views import (
 )
 
 urlpatterns = [
+    path("track/<str:code>/", BookingStatusView.as_view()),
     path("booking-groups/", BookingGroupCollectionView.as_view()),
     path("booking-groups/<uuid:group_id>/", BookingGroupDetailView.as_view()),
     path(

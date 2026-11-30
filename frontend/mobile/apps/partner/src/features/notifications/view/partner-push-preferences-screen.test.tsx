@@ -21,6 +21,8 @@ jest.mock("@vsolve/mobile-core", () => ({
   // Expo Go: OneSignal cannot run, so the phone reports push as unavailable.
   pushPermission: async () => "unavailable",
   enablePush: jest.fn(async () => "unavailable"),
+  useWhatsAppUpdates: () => ({ data: true, isPending: false }),
+  useSetWhatsAppUpdates: () => ({ mutate: jest.fn(), isPending: false, isError: false }),
 }));
 
 jest.mock("expo-blur", () => ({

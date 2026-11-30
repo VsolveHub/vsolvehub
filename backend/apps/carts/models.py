@@ -546,6 +546,9 @@ class BookingGroup(models.Model):
         max_length=24, choices=CancellationReason.choices, blank=True
     )
     cancellation_feedback = models.CharField(max_length=500, blank=True)
+    #: The code at the end of the booking's public status link (`carts.tracking`). Made the first
+    #: time a message needs it, then kept, so every message about this booking carries one link.
+    tracking_code = models.CharField(max_length=12, unique=True, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

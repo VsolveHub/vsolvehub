@@ -151,6 +151,13 @@ class PartnerStandingEvent(models.Model):
         #: record rather than a verdict: no threshold acts on it yet, because the owner has not
         #: said how many abandoned projects make a pattern.
         PROJECT_ABANDONED = "PROJECT_ABANDONED", "The vendor stopped working on a project"
+        #: A booked home visit nobody started by the end of its day (`fulfilment.visit_clock`).
+        #: Unlike the kinds above, it has an owner-approved consequence (30 November 2026): see
+        #: `partners.standing.visit_no_show_consequence`.
+        VISIT_NO_SHOW = "VISIT_NO_SHOW", "The professional did not come to a booked home visit"
+        #: A booked home visit declared late (`fulfilment.services.declare_booking_late`). A
+        #: record only: lateness alone has no consequence.
+        VISIT_LATE = "VISIT_LATE", "The professional was late for a booked home visit"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     partner = models.ForeignKey(

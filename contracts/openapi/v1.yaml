@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.121.0
+  version: 1.122.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -8956,6 +8956,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
+  /api/v1/operations/notification-health/:
+    get:
+      operationId: operations_notification_health
+      description: '`GET /operations/notification-health/?hours=24` — Operations only.'
+      parameters:
+      - in: query
+        name: hours
+        schema:
+          type: integer
+        description: How far back to look, 1 to 336. Default 24.
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationHealth'
+          description: ''
   /api/v1/operations/offers/{offer_id}/revoke/:
     post:
       operationId: operations_offer_revoke
@@ -15185,6 +15206,73 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/SubmitCompletionRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerBooking'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/partner/bookings/{booking_id}/confirm-attendance/:
+    post:
+      operationId: partner_booking_confirm_attendance
+      description: '"Yes, I''ll be there": the answer to the evening-before question
+        (`visit_clock`).'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Stable opaque key for this logical command. Reuse it only when
+          retrying the identical request; using it with a different payload returns
+          409.
+        required: true
+      - in: path
+        name: booking_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Fulfilment
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedCommandRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VersionedCommandRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VersionedCommandRequest'
         required: true
       security:
       - cookieAuth: []
@@ -23990,6 +24078,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
+  /api/v1/track/{code}/:
+    get:
+      operationId: booking_status_link_retrieve
+      description: '`GET /track/{code}/`, signed in or not. Unknown and expired codes
+        answer the same 404.'
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - Bookings
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackedBooking'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: No booking has this link, or it ended more than 7 days ago.
 components:
   schemas:
     A1TaskLine:
@@ -26085,18 +26201,29 @@ components:
 
         Named `estimate` on the wire and nowhere called a quote. A `Quote` needs an address and a
         chosen arrival window and is the only number anybody is held to; this applies the same
-        policy and the same arithmetic to what a cart actually knows, so the two agree unless
-        something real differs.
+        per-visit rule (`apps.pricing.visit_price`) to what a cart actually knows, so the two agree
+        unless something real differs.
 
+        `visits` is the breakdown, one entry per professional; the top-level figures are their sums.
         `minimum_visit_topup` is published rather than folded into the subtotal, because a customer
-        who sees a ₹49 floor added to a ₹29 job is owed the reason.
+        who sees a ₹49 floor added to a ₹29 job is owed the reason. `platform_fee_per_visit` is the
+        flat fee every visit carries, published so the fee can be stated before checkout; null when
+        the fee is a percentage of the visit instead.
       properties:
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartVisitEstimate'
         subtotal:
           $ref: '#/components/schemas/CartMoney'
         minimum_visit_topup:
           $ref: '#/components/schemas/CartMoney'
         platform_fee:
           $ref: '#/components/schemas/CartMoney'
+        platform_fee_per_visit:
+          allOf:
+          - $ref: '#/components/schemas/CartMoney'
+          nullable: true
         tax:
           $ref: '#/components/schemas/CartMoney'
         total:
@@ -26104,9 +26231,11 @@ components:
       required:
       - minimum_visit_topup
       - platform_fee
+      - platform_fee_per_visit
       - subtotal
       - tax
       - total
+      - visits
     CartSuggestions:
       type: object
       description: |-
@@ -26125,6 +26254,43 @@ components:
       required:
       - cart_version
       - suggestions
+    CartVisitEstimate:
+      type: object
+      description: |-
+        One professional's visit in the cart, priced on its own.
+
+        `key` is the same `scheduling_group_key` the slot picker and the plan-set command use, and
+        `label` the same heading, so a client can line the cart's visits up with the checkout's
+        without deciding for itself which services share a professional.
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        cart_item_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        subtotal:
+          $ref: '#/components/schemas/CartMoney'
+        minimum_visit_topup:
+          $ref: '#/components/schemas/CartMoney'
+        platform_fee:
+          $ref: '#/components/schemas/CartMoney'
+        tax:
+          $ref: '#/components/schemas/CartMoney'
+        total:
+          $ref: '#/components/schemas/CartMoney'
+      required:
+      - cart_item_ids
+      - key
+      - label
+      - minimum_visit_topup
+      - platform_fee
+      - subtotal
+      - tax
+      - total
     CascadeProgress:
       type: object
       description: |-
@@ -27099,6 +27265,16 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
         is_enabled:
           type: boolean
+        consent_source:
+          allOf:
+          - $ref: '#/components/schemas/ConsentSourceEnum'
+          writeOnly: true
+          description: |-
+            Where the choice was made: settings (the default), checkout or booking_page.
+
+            * `settings` - Settings
+            * `checkout` - Checkout
+            * `booking_page` - Booking page
       required:
       - channel
       - purpose
@@ -27431,6 +27607,16 @@ components:
       required:
       - policy_version
       - purpose
+    ConsentSourceEnum:
+      enum:
+      - settings
+      - checkout
+      - booking_page
+      type: string
+      description: |-
+        * `settings` - Settings
+        * `checkout` - Checkout
+        * `booking_page` - Booking page
     ContactMessageAccepted:
       type: object
       properties:
@@ -33535,6 +33721,13 @@ components:
           writeOnly: true
           description: Applied only when this verification creates a new account.
           maxLength: 32
+        whatsapp_updates:
+          type: boolean
+          writeOnly: true
+          nullable: true
+          description: The sign-in screen's 'Get booking updates on WhatsApp' switch.
+            Applied only to a person who has never made a WhatsApp choice; omitted
+            or null changes nothing.
       required:
       - challenge_id
       - code
@@ -33765,6 +33958,61 @@ components:
       - read_at
       - target
       - title
+    NotificationHealth:
+      type: object
+      properties:
+        since:
+          type: string
+          format: date-time
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationHealthRow'
+      required:
+      - rows
+      - since
+    NotificationHealthRow:
+      type: object
+      properties:
+        template_code:
+          type: string
+        channel:
+          type: string
+        total:
+          type: integer
+        sent:
+          type: integer
+        pending:
+          type: integer
+        failed:
+          type: integer
+        suppressed:
+          type: integer
+        problem_share:
+          type: number
+          format: double
+        needs_attention:
+          type: boolean
+        suppressed_reasons:
+          type: object
+          additionalProperties:
+            type: integer
+        delivery_problems:
+          type: object
+          additionalProperties:
+            type: integer
+      required:
+      - channel
+      - delivery_problems
+      - failed
+      - needs_attention
+      - pending
+      - problem_share
+      - sent
+      - suppressed
+      - suppressed_reasons
+      - template_code
+      - total
     NotificationPage:
       type: object
       description: |-
@@ -38127,6 +38375,13 @@ components:
           writeOnly: true
           description: Applied only when this verification creates a new account.
           maxLength: 32
+        whatsapp_updates:
+          type: boolean
+          writeOnly: true
+          nullable: true
+          description: The sign-in screen's 'Get booking updates on WhatsApp' switch.
+            Applied only to a person who has never made a WhatsApp choice; omitted
+            or null changes nothing.
       required:
       - challenge_id
       - code
@@ -38752,6 +39007,11 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        assignment_acknowledged_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         work_tasks:
           type: array
           items:
@@ -38812,6 +39072,7 @@ components:
       - allowed_actions
       - approximate_area
       - arrived_at
+      - assignment_acknowledged_at
       - customer_first_name
       - customer_phone
       - customer_unavailable_wait_started_at
@@ -40438,8 +40699,14 @@ components:
           type: string
           format: date-time
           readOnly: true
+        instant_paused_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
       required:
       - id
+      - instant_paused_until
       - last_persisted_heartbeat_at
       - server_now
       - service_area_id
@@ -40491,7 +40758,9 @@ components:
         anyone else: no reviewer, no internal review notes, no other Partner's areas.
         `approval_status` is published because it decides whether they can work at
         all, and a Partner is entitled to know that without reading it off a rejected
-        request.
+        request. `instant_paused_until` likewise: a partner paused from instant offers
+        after missed visits (`fulfilment.visit_clock`) is told until when, not left to
+        wonder why the offers stopped.
       properties:
         id:
           type: string
@@ -40533,6 +40802,11 @@ components:
         default_location_text:
           type: string
           readOnly: true
+        instant_paused_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
       required:
       - approval_status
       - biography
@@ -40541,6 +40815,7 @@ components:
       - experience_years
       - has_payout_account
       - id
+      - instant_paused_until
       - member_since
       - phone_number
       - service_areas
@@ -51491,6 +51766,32 @@ components:
           maxLength: 2000
       required:
       - reason_code
+    StageEnum:
+      enum:
+      - AWAITING_PAYMENT
+      - FINDING_PROFESSIONAL
+      - BOOKED
+      - LATE
+      - ON_THE_WAY
+      - ARRIVED
+      - IN_PROGRESS
+      - WORK_DONE
+      - COMPLETED
+      - UNDER_REVIEW
+      - CANCELLED
+      type: string
+      description: |-
+        * `AWAITING_PAYMENT` - AWAITING_PAYMENT
+        * `FINDING_PROFESSIONAL` - FINDING_PROFESSIONAL
+        * `BOOKED` - BOOKED
+        * `LATE` - LATE
+        * `ON_THE_WAY` - ON_THE_WAY
+        * `ARRIVED` - ARRIVED
+        * `IN_PROGRESS` - IN_PROGRESS
+        * `WORK_DONE` - WORK_DONE
+        * `COMPLETED` - COMPLETED
+        * `UNDER_REVIEW` - UNDER_REVIEW
+        * `CANCELLED` - CANCELLED
     StageEvidence:
       type: object
       description: |-
@@ -52944,6 +53245,46 @@ components:
         * `STAY_HOST` - List my property
         * `RENTAL_OWNER` - Rent out items
         * `EMPLOYER` - Hire staff
+    TrackedBooking:
+      type: object
+      description: |-
+        Where a booking stands, for anyone holding its status link.
+
+        Only what the booking's messages already said: never the address, a phone number, the start
+        code or what was paid. `booking_group_id` is for the signed-in "Manage booking" link; on its own
+        it opens nothing.
+      properties:
+        booking_group_id:
+          type: string
+          format: uuid
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrackedVisit'
+      required:
+      - booking_group_id
+      - visits
+    TrackedVisit:
+      type: object
+      properties:
+        service:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        arrival_window_minutes:
+          type: integer
+        stage:
+          $ref: '#/components/schemas/StageEnum'
+        professional_first_name:
+          type: string
+          nullable: true
+      required:
+      - arrival_window_minutes
+      - professional_first_name
+      - service
+      - stage
+      - starts_at
     TransferQuoteRequest:
       type: object
       description: The replacement's price for one unfinished milestone.

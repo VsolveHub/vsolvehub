@@ -37,6 +37,7 @@ from apps.fulfilment.services import (
     is_partner_late,
     locked_booking_context,
 )
+from apps.fulfilment.visit_notices import notify_customer_booking_cancelled
 from apps.identity.models import User
 
 from .base import (
@@ -253,6 +254,14 @@ def _release_booking_reservation(booking: Booking) -> None:
         reservation.release()
 
 
+def _tell_customer_of_refund(*, booking: Booking, refunds: list[Refund]) -> None:
+    """The Customer hears the visit is cancelled and how much is coming back, on every channel."""
+
+    notify_customer_booking_cancelled(
+        booking=booking, refund_paise=sum(refund.amount_paise for refund in refunds)
+    )
+
+
 def _cancel_locked_unit(
     *,
     group: BookingGroup,
@@ -296,6 +305,7 @@ def _cancel_locked_unit(
         extra_booking_fields={"cancelled_at": timezone.now(), "cancellation_reason": reason},
     )
     _release_booking_reservation(booking)
+    _tell_customer_of_refund(booking=booking, refunds=refunds)
     return booking, refunds, fee_paise
 
 
@@ -412,6 +422,7 @@ def operations_cancel_booking(
         extra_booking_fields={"cancelled_at": timezone.now(), "cancellation_reason": reason},
     )
     _release_booking_reservation(booking)
+    _tell_customer_of_refund(booking=booking, refunds=refunds)
     return booking, refunds
 
 

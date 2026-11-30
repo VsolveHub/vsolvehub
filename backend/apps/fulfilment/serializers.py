@@ -578,6 +578,7 @@ class PartnerBookingSerializer(serializers.ModelSerializer[Booking]):
             "arrived_at",
             "customer_unavailable_wait_started_at",
             "late_declared_at",
+            "assignment_acknowledged_at",
             "work_tasks",
             "evidence",
             "active_amendment",

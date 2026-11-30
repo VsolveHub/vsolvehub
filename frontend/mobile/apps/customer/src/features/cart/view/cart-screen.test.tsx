@@ -57,9 +57,22 @@ const CART = {
     },
   ],
   estimate: {
+    visits: [
+      {
+        key: "visit-1",
+        label: "Carpenter",
+        cart_item_ids: ["line-1"],
+        subtotal: { amount_paise: 29900 },
+        minimum_visit_topup: { amount_paise: 0 },
+        platform_fee: { amount_paise: 2900 },
+        tax: { amount_paise: 5003 },
+        total: { amount_paise: 32800 },
+      },
+    ],
     subtotal: { amount_paise: 29900 },
     minimum_visit_topup: { amount_paise: 0 },
     platform_fee: { amount_paise: 2900 },
+    platform_fee_per_visit: { amount_paise: 2900 },
     tax: { amount_paise: 5003 },
     total: { amount_paise: 32800 },
   },

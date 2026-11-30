@@ -30,6 +30,7 @@ import { collectedDirectlyPaise, settledDayCount } from "./day-chip";
  */
 export type WorkUrgency =
   | "live"
+  | "late"
   | "needs_price"
   | "doing"
   | "answered"
@@ -714,9 +715,17 @@ const SETTLED_VISIT_STATUS: ReadonlySet<VisitStatus> = new Set<VisitStatus>([
   "PARTIALLY_COMPLETED",
 ]);
 
-function visitUrgency(status: VisitStatus): WorkUrgency {
-  if (SETTLED_VISIT_STATUS.has(status)) return "settled";
-  if (status === "CANCELLED") return "closed";
+/** Booked or on the way, but the server has declared it late: it needs the partner now. */
+function isLate(job: PartnerVisit): boolean {
+  return (job.status === "CONFIRMED" || job.status === "EN_ROUTE") && job.late_declared_at != null;
+}
+
+function visitUrgency(job: PartnerVisit): WorkUrgency {
+  if (SETTLED_VISIT_STATUS.has(job.status)) return "settled";
+  if (job.status === "CANCELLED") return "closed";
+  // A visit whose time has passed must not read "Booked": the server's late flag, never the
+  // browser's clock (`fulfilment.visit_clock`).
+  if (isLate(job)) return "late";
   return "doing";
 }
 
@@ -738,7 +747,7 @@ function fromJobs(jobs: readonly PartnerVisit[], t: ReturnType<typeof useT>): Wo
           : job.earning === null
             ? t("work.workItem.amount.estPayout")
             : t("work.workItem.amount.youEarned"),
-      urgency: visitUrgency(job.status),
+      urgency: visitUrgency(job),
       respondsBy: null,
       whenIso: job.scheduled_start,
       // A real slot on the availability grid, unlike an enquiry's requested day.
@@ -752,7 +761,7 @@ function fromJobs(jobs: readonly PartnerVisit[], t: ReturnType<typeof useT>): Wo
       // that table is already the one truth the job list and the job detail
       // screen both read, and a card here saying something different for the
       // same status would be a third, disagreeing, vocabulary.
-      ...named(jobTitle(job, t), t(STATUS_COPY[job.status].labelKey)),
+      ...named(jobTitle(job, t), t(isLate(job) ? "work.visitStatus.late" : STATUS_COPY[job.status].labelKey)),
     }));
 }
 
@@ -773,12 +782,13 @@ function fromJobs(jobs: readonly PartnerVisit[], t: ReturnType<typeof useT>): Wo
  */
 const URGENCY_RANK: Record<WorkUrgency, number> = {
   live: 0,
-  needs_price: 1,
-  doing: 2,
-  answered: 3,
-  not_chosen: 4,
-  closed: 5,
-  settled: 6,
+  late: 1,
+  needs_price: 2,
+  doing: 3,
+  answered: 4,
+  not_chosen: 5,
+  closed: 6,
+  settled: 7,
 };
 
 /**

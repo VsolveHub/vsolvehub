@@ -40,6 +40,8 @@ export interface OtpFormProps {
   description?: string;
   verifyLabel?: string;
   footer?: ReactNode;
+  /** Shown under the phone number, before Send code (the WhatsApp opt-in). */
+  phoneExtra?: ReactNode;
   className?: string;
 }
 
@@ -72,6 +74,7 @@ export function OtpForm({
   description,
   verifyLabel = "Verify and continue",
   footer,
+  phoneExtra,
   className,
 }: OtpFormProps) {
   const codeRef = useRef<any>(null);
@@ -109,6 +112,7 @@ export function OtpForm({
               onChangeText={onPhoneChange}
             />
           </Field>
+          {phoneExtra}
           <Button size="lg" block disabled={!canRequest} loading={isRequesting} loadingLabel="Sending code" onPress={() => onRequestCode()}>
             Send code
           </Button>

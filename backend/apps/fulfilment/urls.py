@@ -41,6 +41,7 @@ from apps.fulfilment.views import (
     PartnerBookingCollectionView,
     PartnerBookingDetailView,
     PartnerBookingRouteView,
+    PartnerConfirmAttendanceView,
     PartnerContactAttemptView,
     PartnerCustomerUnavailableView,
     PartnerEnRouteView,
@@ -180,6 +181,11 @@ urlpatterns = [
         "partner/bookings/<uuid:booking_id>/abort/",
         PartnerAbortView.as_view(),
         name="partner-booking-abort",
+    ),
+    path(
+        "partner/bookings/<uuid:booking_id>/confirm-attendance/",
+        PartnerConfirmAttendanceView.as_view(),
+        name="partner-booking-confirm-attendance",
     ),
     path(
         "partner/bookings/<uuid:booking_id>/release/",

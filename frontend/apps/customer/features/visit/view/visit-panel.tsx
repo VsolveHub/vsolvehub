@@ -31,7 +31,7 @@ import {
 } from "../queries";
 import { CompletionDecision } from "./completion-decision";
 import { VisitActions } from "./visit-actions";
-import { VISIT_STATUS_DESCRIPTIONS, VisitStatusBadge } from "./visit-status";
+import { LATE_VISIT_DESCRIPTION, VISIT_STATUS_DESCRIPTIONS, VisitStatusBadge, isVisitLate } from "./visit-status";
 
 /**
  * Confirm and Report sit side by side.
@@ -219,9 +219,13 @@ export function VisitPanel({
           <article className="rounded-card border border-line bg-surface p-5 shadow-xs">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                {unit !== null ? <UnitStatusBadge unit={unit} /> : <VisitStatusBadge status={data.status} />}
+                {unit !== null && !isVisitLate(data) ? (
+                  <UnitStatusBadge unit={unit} />
+                ) : (
+                  <VisitStatusBadge status={data.status} late={isVisitLate(data)} />
+                )}
                 <p className="mt-2 text-sm leading-6 text-text-secondary">
-                  {VISIT_STATUS_DESCRIPTIONS[data.status]}
+                  {isVisitLate(data) ? LATE_VISIT_DESCRIPTION : VISIT_STATUS_DESCRIPTIONS[data.status]}
                 </p>
               </div>
             </div>

@@ -65,6 +65,12 @@ export interface OtpFlowOptions {
    */
   getReferralCode?: () => string | null;
   /**
+   * The sign-in screen's "Get booking updates on WhatsApp" switch, read at verify time. Django
+   * applies it only to a person who has never made a WhatsApp choice, so it can start on without
+   * undoing anyone's earlier "off". `null` (or no getter) sends nothing.
+   */
+  getWhatsAppUpdates?: () => boolean | null;
+  /**
    * Digits required before this hook will spend a request.
    *
    * Django validates with libphonenumber against region IN and remains the only
@@ -345,6 +351,7 @@ export function useOtpFlow(apiClient: ApiClient, options: OtpFlowOptions = {}): 
     deviceIdentifier,
     deviceLabel,
     getReferralCode,
+    getWhatsAppUpdates,
     minimumPhoneDigits = 10,
     codeLength: fallbackCodeLength = 6,
     intendedRole,
@@ -516,6 +523,7 @@ export function useOtpFlow(apiClient: ApiClient, options: OtpFlowOptions = {}): 
     setCodeError(null);
 
     const referralCode = getReferralCode?.() ?? null;
+    const whatsAppUpdates = getWhatsAppUpdates?.() ?? null;
     verifyOtp.mutate(
       {
         challenge_id: challengeId,
@@ -524,6 +532,7 @@ export function useOtpFlow(apiClient: ApiClient, options: OtpFlowOptions = {}): 
         ...(deviceIdentifier ? { device_identifier: deviceIdentifier } : {}),
         ...(deviceLabel ? { device_label: deviceLabel } : {}),
         ...(referralCode ? { referral_code: referralCode } : {}),
+        ...(whatsAppUpdates !== null ? { whatsapp_updates: whatsAppUpdates } : {}),
       },
       {
         onSuccess: (session) => {
@@ -568,6 +577,7 @@ export function useOtpFlow(apiClient: ApiClient, options: OtpFlowOptions = {}): 
     deviceIdentifier,
     deviceLabel,
     getReferralCode,
+    getWhatsAppUpdates,
     intendedRole,
     isExpired,
     phone,

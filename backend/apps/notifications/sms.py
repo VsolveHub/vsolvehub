@@ -40,8 +40,8 @@ def is_configured() -> bool:
 def sms_values(intent: NotificationIntent) -> dict[str, object]:
     """The template's variables by name, each one line of at most 30 characters."""
 
-    route = route_for(intent.template_code)
-    if route is None or route.channel != NotificationIntent.Channel.SMS:
+    route = route_for(intent.template_code, NotificationIntent.Channel.SMS)
+    if route is None:
         raise SmsPayloadError(f"No SMS route for {intent.template_code}.")
     context = cast(dict[str, Any], intent.context or {})
     values: dict[str, object] = {}

@@ -4,10 +4,15 @@ Every notice here is an in-app notice: it lands in the feed, and `apps.mobile` c
 person's phone and browser. Each carries an idempotency key, so a replayed command or a second
 sweep never says the same thing twice.
 
-- The Partner hears when a booking is paid for and therefore real, and, for a visit booked well
-  ahead, when it is time to leave.
+- The Partner hears when a booking is paid for and therefore real, the evening before a visit
+  (asked to confirm they will go), for a visit booked well ahead when it is time to leave, when
+  they are late, when a job they missed was cancelled, and when a started visit has no report.
 - The Customer hears when their professional sets off, arrives, and reports the work done — the
-  last one is the prompt to confirm it, which until now nothing sent.
+  last one is the prompt to confirm it, which until now nothing sent — and when the professional
+  is late, never comes, or the booking is cancelled with a refund.
+
+Customer notices target the `BOOKING_GROUP`, which is what gives their WhatsApp and SMS copies
+the booking's status link (`notifications.channel_router`); partner notices target the `BOOKING`.
 """
 
 import logging
@@ -21,9 +26,15 @@ from apps.commerce.models import Booking
 from apps.notifications.services import request_notification
 
 __all__ = [
+    "notify_customer_booking_cancelled",
     "notify_customer_booking_confirmed",
     "notify_customer_of_visit_step",
     "notify_partner_booking_confirmed",
+    "notify_partner_confirm_tomorrow",
+    "notify_partner_report_due",
+    "notify_visit_late",
+    "notify_visit_no_show",
+    "rupees",
     "send_time_to_leave_reminders",
 ]
 
@@ -52,6 +63,13 @@ def _clock(at: datetime) -> str:
 def _when(at: datetime) -> str:
     local = timezone.localtime(at)
     return f"{local:%a} {local.day} {local:%b}, {_clock(at)}"
+
+
+def rupees(paise: int) -> str:
+    """An amount as the messages write it after "₹" or "Rs": "2,500" or "460.50"."""
+
+    whole, rest = divmod(paise, 100)
+    return f"{whole:,}" if rest == 0 else f"{whole:,}.{rest:02d}"
 
 
 def _service_label(booking: Booking) -> str:
@@ -203,3 +221,137 @@ def send_time_to_leave_reminders(*, now: datetime | None = None) -> int:
         )
         sent += 1
     return sent
+
+
+def _customer_target(booking: Booking) -> dict[str, str] | None:
+    unit = booking.fulfilment_unit
+    if unit is None:
+        return None
+    return {"target_kind": "BOOKING_GROUP", "target_id": str(unit.booking_group_id)}
+
+
+def _partner_target(booking: Booking) -> dict[str, str]:
+    return {"target_kind": "BOOKING", "target_id": str(booking.id)}
+
+
+def notify_visit_late(*, booking: Booking) -> None:
+    """Declared late: the Customer hears their options, the Partner is told to move."""
+
+    target = _customer_target(booking)
+    if target is not None:
+        _notify(
+            recipient_id=booking.customer_id,
+            purpose="booking.visit_late",
+            audience="CUSTOMER",
+            template_code="customer_visit_late",
+            context={
+                "partner_name": _partner_name(booking),
+                "service": _service_label(booking),
+                **target,
+            },
+            idempotency_key=f"visit-late:{booking.id}",
+        )
+    if booking.partner.user_id is not None:
+        _notify(
+            recipient_id=booking.partner.user_id,
+            purpose="partner.visit_late",
+            audience="PARTNER",
+            template_code="partner_visit_late",
+            context={
+                "service": _service_label(booking),
+                "time": _clock(booking.scheduled_start),
+                **_partner_target(booking),
+            },
+            idempotency_key=f"partner-visit-late:{booking.id}",
+        )
+
+
+def notify_customer_booking_cancelled(*, booking: Booking, refund_paise: int) -> None:
+    """A paid visit was cancelled with money going back. Nothing is sent without a refund."""
+
+    target = _customer_target(booking)
+    if target is None or refund_paise <= 0:
+        return
+    _notify(
+        recipient_id=booking.customer_id,
+        purpose="booking.cancelled",
+        audience="CUSTOMER",
+        template_code="customer_booking_cancelled",
+        context={
+            "service": _service_label(booking),
+            "refund_amount": rupees(refund_paise),
+            **target,
+        },
+        idempotency_key=f"booking-cancelled:{booking.id}",
+    )
+
+
+def notify_visit_no_show(*, booking: Booking, refund_paise: int, standing: str) -> None:
+    """Nobody came: the Customer hears it was cancelled and refunded, the Partner that they did.
+
+    `standing` is the sentence saying what this miss means for the Partner
+    (`visit_clock.standing_sentence`).
+    """
+
+    target = _customer_target(booking)
+    if target is not None:
+        _notify(
+            recipient_id=booking.customer_id,
+            purpose="booking.visit_no_show",
+            audience="CUSTOMER",
+            template_code="customer_visit_no_show",
+            context={
+                "service": _service_label(booking),
+                "refund_amount": rupees(refund_paise),
+                **target,
+            },
+            idempotency_key=f"visit-no-show:{booking.id}",
+        )
+    if booking.partner.user_id is not None:
+        _notify(
+            recipient_id=booking.partner.user_id,
+            purpose="partner.job_missed",
+            audience="PARTNER",
+            template_code="partner_job_missed",
+            context={
+                "service": _service_label(booking),
+                "when": _when(booking.scheduled_start),
+                "standing": standing,
+                **_partner_target(booking),
+            },
+            idempotency_key=f"partner-job-missed:{booking.id}",
+        )
+
+
+def notify_partner_confirm_tomorrow(*, booking: Booking) -> None:
+    """The evening before: ask the Partner to confirm they will go, or release the job in time."""
+
+    if booking.partner.user_id is None:
+        return
+    _notify(
+        recipient_id=booking.partner.user_id,
+        purpose="partner.visit_confirm_tomorrow",
+        audience="PARTNER",
+        template_code="partner_visit_confirm_tomorrow",
+        context={
+            "service": _service_label(booking),
+            "time": _clock(booking.scheduled_start),
+            **_partner_target(booking),
+        },
+        idempotency_key=f"visit-confirm-tomorrow:{booking.id}",
+    )
+
+
+def notify_partner_report_due(*, booking: Booking) -> None:
+    """A visit was started hours ago and never reported: the Partner is asked to finish it."""
+
+    if booking.partner.user_id is None:
+        return
+    _notify(
+        recipient_id=booking.partner.user_id,
+        purpose="partner.visit_report_due",
+        audience="PARTNER",
+        template_code="partner_visit_report_due",
+        context={"service": _service_label(booking), **_partner_target(booking)},
+        idempotency_key=f"visit-report-due:{booking.id}",
+    )

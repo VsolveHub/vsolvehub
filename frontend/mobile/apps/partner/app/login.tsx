@@ -4,7 +4,7 @@
 import { ApiRequestError } from "@vsolve/api-client";
 import { safeNextPath } from "@vsolve/query/native";
 import { useAuthStore, useMobileOtpFlow } from "@vsolve/mobile-core";
-import { Card, OtpForm, Text, useT } from "@vsolve/mobile-ui";
+import { Card, OtpForm, Text, WhatsAppUpdatesSwitch, useT } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   CheckCircle2,
@@ -41,7 +41,7 @@ export default function LoginScreen() {
   const status = useAuthStore((state) => state.status);
   const signedIn = status === "signedIn";
   const application = usePartnerApplication({ enabled: signedIn });
-  const flow = useMobileOtpFlow();
+  const flow = useMobileOtpFlow({ offerWhatsAppUpdates: true });
   const next = safeNextPath(typeof params.next === "string" ? params.next : null);
   const missing = application.error instanceof ApiRequestError && application.error.status === 404;
   const knowsWhereToGo = !application.isPending || missing;
@@ -388,6 +388,14 @@ export default function LoginScreen() {
               <View className="p-6 sm:p-7">
                 <OtpForm
                   {...flow}
+                  phoneExtra={
+                    <WhatsAppUpdatesSwitch
+                      value={flow.whatsAppUpdates}
+                      onValueChange={flow.setWhatsAppUpdates}
+                      label={t("auth.whatsappUpdates.label")}
+                      hint={t("auth.whatsappUpdates.hint")}
+                    />
+                  }
                   heading={flow.phase === "code" ? LOGIN_COPY.codeHeading : "Your mobile number"}
                   verifyLabel={flow.phase === "code" ? LOGIN_COPY.verify : "Send code"}
                 />
