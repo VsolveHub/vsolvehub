@@ -68,7 +68,7 @@ export function QuickSearchDialog({
         })),
       ).concat([
         { group: "Quick actions", label: "Book for a customer", href: "/operations/home-services?tab=book" },
-        { group: "Quick actions", label: "Crew documents to verify", href: "/reviews?tab=crew-documents" },
+        { group: "Quick actions", label: "Crew documents to verify", href: "/operations/partners?mode=crew-documents" },
         { group: "Quick actions", label: "Partner withdrawals", href: "/operations/payouts?tab=withdrawals" },
       ]),
     [],

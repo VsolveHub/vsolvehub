@@ -138,9 +138,7 @@ describe("the workspaces", () => {
       "/operations/rentals",
       "/operations/stays",
       "/operations/listings",
-      // Partners (working hours are edited on a partner's record; crew documents are a tab on
-      // Applications)
-      "/reviews",
+      // Partners (Applications, All partners and Crew documents are unified on /operations/partners)
       "/operations/partners",
       "/operations/areas",
       "/operations/area-requests",
@@ -177,12 +175,12 @@ describe("the workspaces", () => {
   });
 
   it("marks a workspace on its sub-routes too", async () => {
-    route.pathname = "/reviews/application-1";
+    route.pathname = "/operations/partners";
     client.GET.mockResolvedValue(ok(sessionState()));
     renderShell();
 
     const current = await screen.findAllByRole("link", { current: "page" });
-    expect(current[0]).toHaveAttribute("href", "/reviews");
+    expect(current[0]).toHaveAttribute("href", "/operations/partners");
   });
 });
 

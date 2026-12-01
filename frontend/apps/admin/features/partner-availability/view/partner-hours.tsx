@@ -25,49 +25,53 @@ function hours(rule: { starts_at?: string; ends_at?: string; startsAt?: string; 
   return `${start}–${end}${overnight ? " (next day)" : ""}`;
 }
 
-/** The week as it stands, one line per day, per area. */
+/** The week as it stands: one bordered card per area, one cell per day. */
 function WeekView({ schedule }: { schedule: PartnerScheduleRead }) {
   const areaName = new Map(schedule.service_areas.map((area) => [area.id, area.name]));
   const areaIds = [...new Set(schedule.rules.map((rule) => rule.service_area_id))];
 
   if (schedule.rules.length === 0) {
     return (
-      <p className="rounded-control bg-warning-surface p-3 text-sm text-warning-text">
+      <p className="rounded-control bg-warning-surface p-3 text-xs text-warning-text">
         No working hours set. This partner gets no scheduled jobs until hours are added.
       </p>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {areaIds.map((areaId) => (
-        <div key={areaId}>
-          {areaIds.length > 1 || schedule.service_areas.length > 1 ? (
-            <p className="mb-1 text-xs font-semibold uppercase text-text-muted">
-              {areaName.get(areaId) ?? "Service area"}
-            </p>
-          ) : null}
-          <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+        <div
+          key={areaId}
+          className="space-y-2.5 rounded-control border border-line bg-surface p-3"
+        >
+          <p className="text-xs font-bold text-text">{areaName.get(areaId) ?? "Service area"}</p>
+          <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
             {WEEKDAYS.map((day, weekday) => {
               const ranges = schedule.rules.filter(
                 (rule) => rule.service_area_id === areaId && rule.weekday === weekday,
               );
               return (
-                <div key={day} className="contents">
-                  <dt className="text-text-secondary">{day}</dt>
-                  <dd className={ranges.length ? "text-text" : "text-text-muted"}>
-                    {ranges.length ? ranges.map(hours).join(", ") : "Off"}
-                  </dd>
+                <div
+                  key={day}
+                  className="flex items-center justify-between gap-1 rounded border border-line bg-canvas px-2.5 py-1.5"
+                >
+                  <div>
+                    <span className="font-semibold text-text-secondary">{day}:</span>
+                    <span className="ml-1 font-semibold tabular-nums text-text">
+                      {ranges.length ? ranges.map(hours).join(", ") : "Off"}
+                    </span>
+                  </div>
                 </div>
               );
             })}
-          </dl>
+          </div>
         </div>
       ))}
       {schedule.exceptions.length > 0 ? (
         <div>
           <p className="mb-1 text-xs font-semibold uppercase text-text-muted">One-off changes</p>
-          <ul className="space-y-0.5 text-sm">
+          <ul className="space-y-0.5 text-xs">
             {schedule.exceptions.map((exception) => (
               <li key={`${exception.service_area_id}-${exception.date}`}>
                 {exception.date}:{" "}
@@ -329,9 +333,13 @@ export function PartnerHours({ partnerId }: { partnerId: string }) {
           Working hours
         </h3>
         {!editing && schedule.data ? (
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-            Edit working hours
-          </Button>
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="text-xs font-bold text-text-link hover:underline"
+          >
+            Edit hours
+          </button>
         ) : null}
       </div>
       {schedule.isPending ? (

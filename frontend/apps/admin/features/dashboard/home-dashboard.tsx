@@ -140,7 +140,7 @@ const QUICK_ACTIONS: { label: string; hint: string; href: string; icon: LucideIc
   { label: "Find a booking", hint: "Search visits, status & assignment", href: "/operations/home-services", icon: Search },
   { label: "Refund a payment", hint: "Order-level & visit refunds", href: "/finance", icon: RotateCcw },
   { label: "Credit a customer's wallet", hint: "Goodwill credits & adjustments", href: "/operations/loyalty", icon: Wallet },
-  { label: "Approve partners", hint: "Review pending KYC & trades", href: "/reviews", icon: UserCheck },
+  { label: "Approve partners", hint: "Review pending KYC & trades", href: "/operations/partners?mode=review", icon: UserCheck },
   { label: "Kill switches", hint: "Pause SMS, payouts or bookings", href: "/operations/kill-switches", icon: ToggleLeft },
 ];
 
@@ -318,7 +318,7 @@ export function PartnerApplications({ nowMs }: { nowMs: number }) {
                 : "No applications waiting"}
           </p>
         </div>
-        <Link href="/reviews" className={CARD_LINK}>
+        <Link href="/operations/partners?mode=review" className={CARD_LINK}>
           Review all →
         </Link>
       </div>
@@ -326,7 +326,7 @@ export function PartnerApplications({ nowMs }: { nowMs: number }) {
       {!queue.isPending && !queue.isError && allRows.length > 0 ? (
         <div className="grid grid-cols-1 gap-2 px-4 pb-3.5 min-[420px]:grid-cols-3 sm:gap-2.5 sm:px-5">
           <Link
-            href="/reviews"
+            href="/operations/partners?mode=review"
             className="min-w-0 rounded-control border border-line bg-surface-sunken/70 px-3 py-2.5 transition-all hover:border-line-strong hover:bg-surface"
           >
             <span className="flex items-center gap-1.5 text-xs font-medium text-text-secondary sm:text-xs">
@@ -342,7 +342,7 @@ export function PartnerApplications({ nowMs }: { nowMs: number }) {
           </Link>
 
           <Link
-            href="/reviews"
+            href="/operations/partners?mode=review"
             className="min-w-0 rounded-control border border-line bg-surface-sunken/70 px-3 py-2.5 transition-all hover:border-line-strong hover:bg-surface"
           >
             <span className="block truncate text-xs font-medium text-text-secondary sm:text-xs">
@@ -355,7 +355,7 @@ export function PartnerApplications({ nowMs }: { nowMs: number }) {
           </Link>
 
           <Link
-            href="/reviews"
+            href="/operations/partners?mode=review"
             className="min-w-0 rounded-control border border-line bg-surface-sunken/70 px-3 py-2.5 transition-all hover:border-line-strong hover:bg-surface"
           >
             <span className="flex items-center gap-1.5 text-xs font-medium text-text-secondary sm:text-xs">
@@ -417,7 +417,7 @@ export function PartnerApplications({ nowMs }: { nowMs: number }) {
             return (
               <li key={row.id} className="flex flex-1 flex-col">
                 <Link
-                  href="/reviews"
+                  href="/operations/partners?mode=review"
                   className="group flex min-h-[60px] flex-1 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover sm:gap-3.5 sm:px-5"
                 >
                   <span
@@ -453,7 +453,7 @@ export function PartnerApplications({ nowMs }: { nowMs: number }) {
               Oldest {oldestDays} days
             </span>
           ) : (
-            <Link href="/reviews" className="shrink-0 font-semibold text-text-link hover:underline">
+            <Link href="/operations/partners?mode=review" className="shrink-0 font-semibold text-text-link hover:underline">
               Open queue →
             </Link>
           )}

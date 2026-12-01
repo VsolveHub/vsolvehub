@@ -1,11 +1,13 @@
 "use client";
 
-import type { Schemas } from "@vsolve/api-client";
+import { useQueryClient } from "@tanstack/react-query";
+import { ApiRequestError, type Schemas } from "@vsolve/api-client";
+import { describeError, queryKeys } from "@vsolve/query";
 import { Badge, Button, ErrorState, Textarea } from "@vsolve/ui";
 import { AlertCircle, Check, Eye, EyeOff, X } from "lucide-react";
 import { useState } from "react";
 
-import { isSelfReview, useRevealDocument, useReviewDocument } from "../queries";
+import { isClaimedElsewhere, isSelfReview, useRevealDocument, useReviewDocument } from "../queries";
 
 type Document = Schemas["PartnerDocument"];
 
@@ -40,6 +42,7 @@ export function DocumentReveal({
   applicationId,
   canReview,
 }: DocumentRevealProps) {
+  const queryClient = useQueryClient();
   const reveal = useRevealDocument();
   const review = useReviewDocument();
 
@@ -49,10 +52,23 @@ export function DocumentReveal({
   const [reviewError, setReviewError] = useState<string | null>(null);
 
   const isPdf = document.content_type === "application/pdf";
+  const isPendingReview = document.status === "PENDING";
+  const isApproved = document.status === "APPROVED";
+  const isRejected = document.status === "REJECTED";
+  const canReveal = canReview && isPendingReview;
 
   async function handleReveal() {
-    const access = await reveal.mutateAsync(document.id).catch(() => null);
-    if (access) setReviewUrl(access.review_url);
+    if (!canReveal) return;
+    try {
+      const access = await reveal.mutateAsync(document.id);
+      setReviewUrl(access.review_url);
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 409) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.operations.partnerApplication(applicationId),
+        });
+      }
+    }
   }
 
   function handleHide() {
@@ -69,6 +85,8 @@ export function DocumentReveal({
         decision: "APPROVED",
       });
       setIsRejecting(false);
+      setReviewUrl(null);
+      reveal.reset();
     } catch {
       setReviewError("Could not approve this document. Please try again.");
     }
@@ -89,14 +107,12 @@ export function DocumentReveal({
       });
       setIsRejecting(false);
       setReason("");
+      setReviewUrl(null);
+      reveal.reset();
     } catch {
       setReviewError("Could not record rejection. Please try again.");
     }
   }
-
-  const isPendingReview = document.status === "PENDING";
-  const isApproved = document.status === "APPROVED";
-  const isRejected = document.status === "REJECTED";
 
   return (
     <div className="rounded-card border border-line bg-surface p-4 shadow-sm">
@@ -151,23 +167,39 @@ export function DocumentReveal({
 
       {/* Document Reveal / Preview Area */}
       {reviewUrl === null ? (
-        <div className="mt-3 flex items-center justify-between">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void handleReveal()}
-            loading={reveal.isPending}
-            loadingLabel="Opening…"
-            className="flex items-center gap-1.5"
-          >
-            <Eye className="h-3.5 w-3.5" />
-            <span>Reveal document</span>
-          </Button>
+        isPendingReview ? (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!canReveal}
+              title={
+                canReveal
+                  ? "Open short-lived document preview"
+                  : "Claim this application before revealing its documents"
+              }
+              onClick={() => void handleReveal()}
+              loading={reveal.isPending}
+              loadingLabel="Opening…"
+              className="flex items-center gap-1.5"
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span>Reveal document</span>
+            </Button>
 
-          <p className="text-xs text-text-muted">
-            Access is recorded for audit.
+            <p className="text-xs text-text-muted">
+              {canReveal
+                ? "Access is recorded for audit."
+                : "Claim this application to reveal and review."}
+            </p>
+          </div>
+        ) : (
+          <p className="mt-3 text-xs text-text-muted">
+            {isApproved
+              ? "Verified and approved — review preview closes once decided."
+              : "Rejected — awaiting replacement upload from the partner."}
           </p>
-        </div>
+        )
       ) : (
         <div className="mt-3 rounded-control border border-line p-2 bg-surface-sunken">
           {isPdf ? (
@@ -203,15 +235,26 @@ export function DocumentReveal({
         <ErrorState
           inline
           className="mt-3"
+          severity={
+            reveal.error instanceof ApiRequestError && reveal.error.status === 409
+              ? "warning"
+              : "error"
+          }
           title={
             isSelfReview(reveal.error)
               ? "You cannot open your own record"
-              : "We could not open that document"
+              : isClaimedElsewhere(reveal.error)
+                ? "Claim required to open this document"
+                : reveal.error instanceof ApiRequestError && reveal.error.status === 409
+                  ? "This document is no longer pending review"
+                  : "We could not open that document"
           }
           message={
             isSelfReview(reveal.error)
               ? "This is your own Partner application. Someone else has to review it."
-              : "Nothing was disclosed. Try again or check storage access."
+              : reveal.error instanceof ApiRequestError && reveal.error.status === 409
+                ? describeError(reveal.error, "mutation").message
+                : "Nothing was disclosed. Try again or check storage access."
           }
         />
       ) : null}

@@ -114,17 +114,17 @@ describe("CrewVerificationWorkspace", () => {
     render(<CrewVerificationWorkspace />, { wrapper });
 
     expect(await screen.findByText("Asha Rao")).toBeInTheDocument();
-    expect(screen.getByText(/cannot mark them as checked/i)).toBeInTheDocument();
+    expect(screen.getByText(/verifies individual crew member IDs/i)).toBeInTheDocument();
     expect(screen.getByText(/has not sent any identity documents/i)).toBeInTheDocument();
-    expect(screen.getByText(/nothing uploaded/i)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /open documents/i })).not.toBeInTheDocument();
+    expect(screen.getByText("Waiting")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^verify id$/i })).not.toBeInTheDocument();
   });
 
   it("approves a document a reviewer could actually open", async () => {
     respondWith([{ ...ROW, documents_pending: 1 }]);
     render(<CrewVerificationWorkspace />, { wrapper });
 
-    fireEvent.click(await screen.findByRole("button", { name: /open documents/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^verify id$/i }));
 
     expect(await screen.findByText("Government identity")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /open the file/i })).toHaveAttribute(
@@ -151,7 +151,7 @@ describe("CrewVerificationWorkspace", () => {
     respondWith([{ ...ROW, documents_pending: 1 }], [{ ...DOCUMENT, review_url: null }]);
     render(<CrewVerificationWorkspace />, { wrapper });
 
-    fireEvent.click(await screen.findByRole("button", { name: /open documents/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^verify id$/i }));
 
     expect(await screen.findByText(/cannot be opened/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^approve$/i })).toBeDisabled();
@@ -163,14 +163,14 @@ describe("CrewVerificationWorkspace", () => {
     render(<CrewVerificationWorkspace />, { wrapper });
 
     fireEvent.click(await screen.findByRole("tab", { name: /checked/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /^withdraw$/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^withdraw check$/i }));
 
-    expect(screen.getByRole("button", { name: /^withdraw check$/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^confirm withdrawal$/i })).toBeDisabled();
 
     fireEvent.change(screen.getByRole("textbox", { name: /why are you withdrawing/i }), {
       target: { value: "Their ID expired last month" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /^withdraw check$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^confirm withdrawal$/i }));
 
     await waitFor(() => expect(client.POST).toHaveBeenCalledTimes(1));
     expect(client.POST).toHaveBeenCalledWith(

@@ -154,6 +154,41 @@ describe("document review actions", () => {
   it("does not show approve button if document is already approved", () => {
     renderReveal(document({ status: "APPROVED" }), true);
     expect(screen.queryByRole("button", { name: /approve document/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /reveal document/i })).not.toBeInTheDocument();
+  });
+
+  it("disables Reveal document when application is not claimed by the reviewer", () => {
+    renderReveal(document({ status: "PENDING" }), false);
+    const revealBtn = screen.getByRole("button", { name: /reveal document/i });
+    expect(revealBtn).toBeDisabled();
+    fireEvent.click(revealBtn);
+    expect(api.calls).toEqual([]);
+  });
+
+  it("surfaces a clear conflict message when reveal returns 409", async () => {
+    api.setResponse(() =>
+      Promise.resolve({
+        error: {
+          error: {
+            code: "partner_review_ownership_conflict",
+            message: "Claim this Partner application before reviewing its documents.",
+            details: null,
+            retryable: false,
+            request_id: null,
+          },
+        },
+        response: new Response(null, { status: 409 }),
+      }),
+    );
+
+    renderReveal(document({ status: "PENDING" }), true);
+    fireEvent.click(screen.getByRole("button", { name: /reveal document/i }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        /Claim required to open this document/i,
+      ),
+    );
   });
 });
 

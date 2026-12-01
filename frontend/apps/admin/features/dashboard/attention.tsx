@@ -182,7 +182,7 @@ export function useAttentionItems(): { items: Item[]; loading: boolean } {
       count: withdrawalsPage ? withdrawalsPage.results.length : null,
       more: Boolean(withdrawalsPage?.next),
     },
-    { label: "Crew documents to check", hint: "Pending crew member verification documents", href: "/reviews?tab=crew-documents", count: crew.data?.memberships?.length ?? null },
+    { label: "Crew documents to check", hint: "Pending crew member verification documents", href: "/operations/partners?mode=crew-documents", count: crew.data?.memberships?.length ?? null },
     { label: "Custom work items to review", hint: "Scope additions awaiting rate check", href: "/operations/requests?tab=item-reviews", count: customItems.data?.reviews?.length ?? null },
     {
       label: "Rental listings to review",

@@ -21,7 +21,6 @@ import {
   Upload,
   User,
   UserX,
-  UserCheck,
   Users,
   Wallet,
   Wrench,
@@ -73,9 +72,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Partners",
     links: [
-      // Applications and crew documents: both "check a partner's papers" queues, as two tabs.
-      { href: "/reviews", label: "Applications", icon: UserCheck },
-      { href: "/operations/partners", label: "All partners", icon: Users },
+      // Applications, all partners and crew documents unified into one Partners workspace.
+      { href: "/operations/partners", label: "Partners", icon: Users },
       { href: "/operations/areas", label: "Service areas", icon: MapPin },
       { href: "/operations/area-requests", label: "Area requests", icon: MapPinCheck },
       { href: "/operations/coverage", label: "Coverage", icon: Globe },

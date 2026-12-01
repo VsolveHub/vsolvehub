@@ -6,7 +6,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Badge, Button, Spinner, Textarea, formatDate } from "@vsolve/ui";
 import {
   AlertTriangle,
-  ArrowRight,
   CheckCircle2,
   ExternalLink,
   MapPin,
@@ -221,24 +220,17 @@ export function PartnerProfileDrawer({
 
                 <Link
                   href={
-                    partner?.display_name
-                      ? `/reviews?applicant=${encodeURIComponent(partner.display_name)}`
-                      : "/reviews"
+                    partnerId
+                      ? `/operations/partners?partner=${encodeURIComponent(partnerId)}`
+                      : partner?.display_name
+                        ? `/operations/partners?q=${encodeURIComponent(partner.display_name)}`
+                        : "/operations/partners"
                   }
                   target="_blank"
                   className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-text hover:bg-surface-sunken"
                 >
                   <ExternalLink className="size-3.5" />
-                  View Application Review
-                </Link>
-
-                <Link
-                  href="/operations/partners"
-                  target="_blank"
-                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-text hover:bg-surface-sunken"
-                >
-                  <ArrowRight className="size-3.5" />
-                  Open in Directory
+                  Open in Partners
                 </Link>
               </div>
             ) : (
