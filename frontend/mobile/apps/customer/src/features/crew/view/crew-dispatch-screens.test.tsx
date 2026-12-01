@@ -1,4 +1,5 @@
 import { fireEvent, render } from "@testing-library/react-native";
+import { Linking } from "react-native";
 
 import type { RateTermsView } from "../adapters";
 import { isFullScreenCrewPhase } from "./crew-dispatch-panel";
@@ -58,17 +59,18 @@ test("the waiting screen says who has the offer and that nothing is charged", as
   expect(onCancel).toHaveBeenCalledTimes(1);
 });
 
-test("nobody free offers a wider search, quotes, or cancelling", async () => {
+test("nobody free offers a wider search, talking to us, or cancelling", async () => {
+  // Owner, 1 Dec 2026: "Get quotes instead" led nowhere for a crew (partners have no crew quote
+  // form), so the middle choice is a person, told which request this is.
+  const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
   const onSearchWider = jest.fn();
-  const onGetQuotes = jest.fn();
   const onCancel = jest.fn();
   const screen = await render(
     <NoCrewScreen
       serviceName="Event staff"
-      dayRateLabel="₹900"
       onBack={jest.fn()}
       onSearchWider={onSearchWider}
-      onGetQuotes={onGetQuotes}
+      talkToUsMessage="Hi V Solve Hub, no one was free for my request: Event staff (req-1)."
       onCancel={onCancel}
       isPending={false}
     />,
@@ -76,12 +78,17 @@ test("nobody free offers a wider search, quotes, or cancelling", async () => {
 
   expect(screen.getByText("No one free at this rate")).toBeTruthy();
   expect(screen.getByText("Nothing charged.")).toBeTruthy();
+  expect(screen.queryByText("Get quotes instead")).toBeNull();
 
   await fireEvent.press(screen.getByText("Search wider (same rate)"));
-  await fireEvent.press(screen.getByText("Get quotes instead"));
+  await fireEvent.press(screen.getByText("Talk to us"));
   await fireEvent.press(screen.getByText("Cancel"));
 
   expect(onSearchWider).toHaveBeenCalledTimes(1);
-  expect(onGetQuotes).toHaveBeenCalledTimes(1);
   expect(onCancel).toHaveBeenCalledTimes(1);
+  expect(openURL).toHaveBeenCalledTimes(1);
+  const url = decodeURIComponent(String(openURL.mock.calls[0]?.[0]));
+  expect(url).toContain("https://wa.me/");
+  expect(url).toContain("Event staff (req-1)");
+  openURL.mockRestore();
 });

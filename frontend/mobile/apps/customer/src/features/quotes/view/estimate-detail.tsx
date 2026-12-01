@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Pressable, RefreshControl, ScrollView, Share, View } from "react-native";
 
 import { useRequirement } from "@/features/requirement/queries";
+import { TalkToUs, requestSupportMessage } from "@/features/support/view/talk-to-us";
 import { estimateConfirmHref, estimateQuestionsHref, requestQuotesHref } from "@/lib/routes";
 
 import {
@@ -63,11 +64,11 @@ export function EstimateDetail({
   const card = cards.find((entry) => entry.proposalId === proposalId) ?? null;
   const canChoose = !blocksNewSelection(selectionQuery.data ?? null);
   const supportAction = (
-    <Link href="/account/messages" asChild>
-      <Pressable accessibilityRole="button" className={buttonStyles({ variant: "outline" })}>
-        <Text className="text-sm font-semibold text-text">Talk to us about this</Text>
-      </Pressable>
-    </Link>
+    <TalkToUs
+      variant="outline"
+      label="Talk to us about this"
+      message={requestSupportMessage(requirementId)}
+    />
   );
 
   if (access.isPending) {

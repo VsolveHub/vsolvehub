@@ -133,8 +133,10 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     # the request is untouched and name the ways out without picking one.
     "m2_rate_card_exhausted": (
         "No partner available right now",
+        # "talk to us", not "get quotes instead": the screens stopped offering quotes for a crew
+        # on 1 Dec 2026, because partners have no crew quote form (owner).
         "Nobody accepted your job at the published rate. Nothing has been charged — open it to "
-        "search wider, get quotes instead, or cancel.",
+        "search wider, talk to us, or cancel.",
     ),
     # ---- A5: visit-first projects --------------------------------------------------------
     "m2_invitation_received": (

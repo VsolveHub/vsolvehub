@@ -1,17 +1,23 @@
 // Ported from frontend/apps/customer/features/crew/view/mobile/no-crew-screen.tsx
-import { Button, Disclosure, Text } from "@vsolve/mobile-ui";
+import { Button, Text } from "@vsolve/mobile-ui";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { MobileScreen } from "@/features/booking/view/mobile-screen";
+import { TalkToUs } from "@/features/support/view/talk-to-us";
 
-/** Nobody accepted at the published rate: search wider, get quotes, or cancel. Nothing charged. */
+/**
+ * Nobody accepted at the published rate: search wider, talk to us, or cancel. Nothing charged.
+ *
+ * "Get quotes instead" used to be the middle choice. Partners have no crew quote form, so it led
+ * nowhere (owner, 1 Dec 2026).
+ */
 export interface NoCrewScreenProps {
   serviceName: string;
-  dayRateLabel: string;
   onBack: () => void;
   onSearchWider: () => void;
-  onGetQuotes: () => void;
+  /** What "Talk to us" opens the support chat with: which request this is. */
+  talkToUsMessage: string;
   onCancel?: () => void;
   isPending: boolean;
   notice?: ReactNode;
@@ -19,10 +25,9 @@ export interface NoCrewScreenProps {
 
 export function NoCrewScreen({
   serviceName,
-  dayRateLabel,
   onBack,
   onSearchWider,
-  onGetQuotes,
+  talkToUsMessage,
   onCancel,
   isPending,
   notice,
@@ -43,9 +48,7 @@ export function NoCrewScreen({
         <Button block onPress={onSearchWider} loading={isPending} loadingLabel="Widening the search">
           Search wider (same rate)
         </Button>
-        <Button block variant="secondary" onPress={onGetQuotes} disabled={isPending}>
-          Get quotes instead
-        </Button>
+        <TalkToUs block message={talkToUsMessage} />
         {onCancel !== undefined ? (
           <Button block variant="ghost" onPress={onCancel} disabled={isPending}>
             Cancel
@@ -53,11 +56,9 @@ export function NoCrewScreen({
         ) : null}
       </View>
 
-      <Disclosure summary="What “quotes instead” means">
-        <Text className="text-sm leading-6 text-text-secondary">
-          {`Professionals send their own price instead of the published ${dayRateLabel} per person per day. It is slower, and nothing is charged to ask for one.`}
-        </Text>
-      </Disclosure>
+      <Text className="text-center text-sm leading-6 text-text-secondary">
+        Our team can help you find a crew. Nothing is charged to ask.
+      </Text>
     </MobileScreen>
   );
 }

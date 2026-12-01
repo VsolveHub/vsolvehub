@@ -362,7 +362,7 @@ export function useCancelBooking() {
 }
 
 /* --------------------------------------------------------------------------
-   Nobody accepted — the Customer's three ways out
+   Nobody accepted — the Customer's two commands (the third way out is "Talk to us")
    -------------------------------------------------------------------------- */
 
 export interface RateCardRecoveryInput {
@@ -370,7 +370,7 @@ export interface RateCardRecoveryInput {
 }
 
 /**
- * The three commands reachable from `EXHAUSTED`, and nothing else.
+ * The two commands reachable from `EXHAUSTED`, and nothing else.
  *
  * They share a factory because they share a shape — one path parameter, one
  * stable key, the same two invalidations — and differ only in which door they
@@ -378,14 +378,13 @@ export interface RateCardRecoveryInput {
  * string: "cancel my request" and "keep looking" would then be one typo apart on
  * the wire, and the server could not describe their refusals separately.
  *
- * `retry: false` on all three for the reason the rest of this file uses it: each
+ * `retry: false` on both for the reason the rest of this file uses it: each
  * refusal here is a state the Customer has to read — the cascade restarted under
  * them, a lead accepted while they were deciding — and none changes on a resend.
  */
 function useRateCardRecovery(
   path:
     | "/api/v1/requirements/{requirement_id}/rate-card/retry/"
-    | "/api/v1/requirements/{requirement_id}/rate-card/quotes/"
     | "/api/v1/requirements/{requirement_id}/rate-card/cancel/",
   scope: string,
 ) {
@@ -434,13 +433,9 @@ export function useRetryCrewSearch() {
   );
 }
 
-/** Take quotes instead. The transition that used to happen without being asked. */
-export function useChooseQuotesInstead() {
-  return useRateCardRecovery(
-    "/api/v1/requirements/{requirement_id}/rate-card/quotes/",
-    "m2-rate-card-quotes",
-  );
-}
+// No "take quotes instead" command here. `rate-card/quotes/` still exists on the server, but the
+// screens stopped offering it on 1 Dec 2026 (owner): partners have no crew quote form, so the
+// quote flow it switched to reached nobody who could answer. "Talk to us" took its place.
 
 /**
  * Stop looking and close the request. Free, and the server proves it rather than

@@ -18,6 +18,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 
 import { useAddresses } from "@/features/addresses/queries";
+import { TalkToUs, requestSupportMessage } from "@/features/support/view/talk-to-us";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { toEngagementLists } from "@/features/engagement/adapters";
 import { useEngagements } from "@/features/engagement/queries";
@@ -137,11 +138,11 @@ export function RequestDetail({ requirementId }: { requirementId: string }) {
   const crewPhase = rateQuery.data === undefined ? null : bookingPhase(rateQuery.data);
 
   const support = (
-    <Link href="/account/messages" asChild>
-      <Pressable className={buttonStyles({ variant: "outline" })}>
-        <Text className="text-sm font-semibold text-text">Talk to us about this</Text>
-      </Pressable>
-    </Link>
+    <TalkToUs
+      variant="outline"
+      label="Talk to us about this"
+      message={requestSupportMessage(requirementId)}
+    />
   );
 
   if (isCrewRequest && draft !== null && isFullScreenCrewPhase(crewPhase)) {

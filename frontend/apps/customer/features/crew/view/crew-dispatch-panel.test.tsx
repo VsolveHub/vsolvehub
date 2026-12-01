@@ -246,3 +246,27 @@ describe("request-detail crew payment", () => {
     expect(screen.queryByRole("button", { name: /& confirm/ })).not.toBeInTheDocument();
   });
 });
+
+describe("nobody accepted", () => {
+  // Owner, 1 Dec 2026: "Get quotes instead" led nowhere for a crew — partners have
+  // no crew quote form — so the way out is a person, told which request it is.
+  it("offers Talk to us with the request reference, and no quotes", async () => {
+    client.GET.mockResolvedValue(
+      ok(
+        state({
+          booking: { ...booking(), status: "EXHAUSTED", hold_expires_at: null },
+          booking_fee: null,
+          checkout_available: false,
+        }),
+      ),
+    );
+    render(<CrewDispatchPanel requirementId="req-1" serviceName="Car drivers" />, { wrapper });
+
+    const talk = await screen.findByRole("link", { name: "Talk to us" });
+    expect(talk.getAttribute("href")).toContain("https://wa.me/");
+    expect(decodeURIComponent(talk.getAttribute("href") ?? "")).toContain("Car drivers (req-1)");
+    expect(screen.getByRole("button", { name: "Search wider (same rate)" })).toBeInTheDocument();
+    expect(screen.queryByText(/quotes instead/i)).not.toBeInTheDocument();
+    expect(client.POST).not.toHaveBeenCalled();
+  });
+});

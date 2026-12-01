@@ -8,6 +8,7 @@ import {
 import {
   M2_FRESHNESS,
   m2QueryKeys,
+  m2RateCardKeys,
   readRequirementList,
   shouldRetryM2Read,
   type ProbableDuplicate,
@@ -299,6 +300,13 @@ export function useSaveRequirement() {
       ),
     onSuccess: (draft: RequirementDraft) => {
       queryClient.setQueryData(m2QueryKeys.requirements.detail(draft.id), draft);
+      // The published rate is priced from the saved draft — its service area
+      // comes from the address — so every save re-prices it. Without this the
+      // crew booking screen kept the answer it read in the instant between
+      // creating the draft and saving its address ("we do not have a
+      // serviceable address"), and showed it until a reload or a tab switch.
+      // Prefix match: clears the sized previews nested under the state key.
+      void queryClient.invalidateQueries({ queryKey: m2RateCardKeys.state(draft.id) });
     },
     onError: (error, input) => {
       // The screen is out of date rather than the Customer being wrong. Re-read

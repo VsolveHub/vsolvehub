@@ -56,8 +56,8 @@ GET /api/v1/requirements/{id}/rate-card/
 1. Sign in as a Customer. Open the catalog and go to a **workforce** service —
    one whose `request_archetypes` contains `A3_TIME_BLOCK` (the seed's helpers /
    day-labour service).
-2. The primary action must read **Book a crew**, with **Get quotes instead**
-   beside it as the outline button.
+2. The only action must read **Book a crew**. There is **no Get quotes instead**
+   (removed 1 Dec 2026: partners have no crew quote form, so it led nowhere).
    - On an **A5** service there must be exactly one action, **Tell us what you
      need**. If "Book a crew" appears on a project service, the archetype gate is
      wrong.
@@ -383,7 +383,8 @@ On a confirmed booking, **On the first day** offers exactly two controls.
 2. **No published card.** Delete the effective `RateCard` for the area and skill,
    then open `/requests/book/{slug}` and price a preset. The screen must say **we
    do not have a published day rate for this yet**, in the server's own
-   `unavailable_reason`, offer **Get quotes instead**, and **print no number
+   `unavailable_reason`, offer **Talk to us** (a WhatsApp chat with support,
+   message already typed) and **Browse other services**, and **print no number
    anywhere**. There must be no book control at all.
 3. A request that never used the instant path must show **only** the quote
    surface — never an empty crew panel above it, which would imply a crew is

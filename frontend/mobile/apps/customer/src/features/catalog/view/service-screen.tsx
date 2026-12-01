@@ -648,11 +648,10 @@ function BookingActions({ service }: { service: ServiceDetail }) {
   return (
     <View className="gap-3">
       {service.request_archetypes.includes(A3_TIME_BLOCK) ? (
-        <>
-          <PrimaryLink label="Book a crew" href={bookCrewHref(service.slug)} arrow />
-          <SecondaryLink label="Get quotes instead" href={`/requests/new/${service.slug}`} />
-        </>
-      ) : service.request_archetypes.length > 0 && service.bookable_variant_id ? (
+        // Book a crew only. No "Get quotes instead": partners have no crew quote form yet, so a
+        // crew quote request reaches nobody who can answer it (owner, 1 Dec 2026).
+        <PrimaryLink label="Book a crew" href={bookCrewHref(service.slug)} arrow />
+      ) :service.request_archetypes.length > 0 && service.bookable_variant_id ? (
         <>
           <PrimaryLink label="Book at the fixed price" href={`/book/${service.slug}`} arrow />
           <SecondaryLink label="Get a free quote after a site visit" href={`/requests/new/${service.slug}`} />
@@ -867,6 +866,11 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
                     The exact price is confirmed before you pay, once you have told us what the job involves.
                   </Text>
                 </>
+              ) : service.request_archetypes.includes(A3_TIME_BLOCK) ? (
+                <Text className="text-sm leading-relaxed text-text-secondary">
+                  Booked at our published day rate. You see the full price before you book, and nothing is charged
+                  until a supervisor accepts.
+                </Text>
               ) : (
                 <Text className="text-sm leading-relaxed text-text-secondary">
                   This work is priced per job. Tell us what you need and verified professionals will send you their own

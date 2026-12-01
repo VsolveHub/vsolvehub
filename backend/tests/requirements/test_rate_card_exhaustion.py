@@ -7,6 +7,7 @@ that it empties the leads' inboxes, and that each way out refuses from anywhere 
 """
 
 from datetime import timedelta
+from http import HTTPStatus
 
 import pytest
 from django.utils import timezone
@@ -15,6 +16,7 @@ from apps.requirements import booking_fees, crew_dispatch, matching
 from apps.requirements.exceptions import RequirementTransitionError
 from apps.requirements.models import (
     CustomerRequirement,
+    M2AccessPrice,
     RateCard,
     RateCardBooking,
     VendorInvitation,
@@ -57,7 +59,10 @@ def _booking(
         "inclusions": [],
         "total_customer_paise": 540_000,
         "lead_receipt_paise": 510_000,
-        "booking_fee_paise": 5_000,
+        # The fee component over the whole booking, 5_000 x 3 people x 2 days, so the row passes
+        # `requirements_rate_card_booking_reconciles` (total = lead receipt + fee). It said 5_000,
+        # which the constraint refused, and every test in this file failed in setup.
+        "booking_fee_paise": 30_000,
         "wave": 1,
     }
     fields.update(overrides)
@@ -139,6 +144,23 @@ def test_choosing_quotes_hands_over_and_records_who_decided(world: M2World) -> N
     booking.refresh_from_db()
     assert booking.status == RateCardBooking.Status.FELL_BACK
     assert booking.fallback_reason_code == "customer_chose_quotes"
+
+
+def test_the_quote_page_reads_without_an_unlock_price(world: M2World) -> None:
+    """Regression, 1 Dec 2026: after "Get quotes instead" the request page reads the unlock state.
+
+    With no A3 unlock price loaded that read answered `500 internal_error` (the price's refusal is
+    not a `PolicyUnavailableError`, so the optional read let it escape), and the page showed "That
+    did not go through" under a switch that had in fact worked. Unset is `price_paise: null`.
+    """
+    requirement, _booking_row = _exhausted(world=world)
+    crew_dispatch.choose_quote_flow(requirement_id=requirement.id, actor=world.customer)
+    assert not M2AccessPrice.objects.filter(kind=M2AccessPrice.Kind.A3_QUOTE_UNLOCK).exists()
+
+    response = world.customer_client.get(f"/api/v1/requirements/{requirement.id}/unlock/")
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.json()["price_paise"] is None
 
 
 @pytest.mark.parametrize(

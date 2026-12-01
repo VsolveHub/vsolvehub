@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { MobileScreen } from "@/features/booking/view/mobile-screen";
 import { toRateTermsView, type RateDisclosureView } from "../../adapters";
 import { PriceSummary } from "../price-summary";
+import { RatePricing } from "../rate-pricing";
 import { RateTermsLink } from "../rate-terms-sheet";
 
 /**
@@ -16,7 +17,7 @@ import { RateTermsLink } from "../rate-terms-sheet";
  * explanation — inclusions, overtime, add-ons, the cancellation window, the
  * wage-money promise — lives in `RateTermsSheet` now, not repeated here.
  *
- * `rate` is either a fully priced view or `null`, and `null` renders nothing
+ * `rate` is either a fully priced view or `null`, and `null` renders a spinner
  * rather than a panel with a blank number: a labelled row reading "—" looks
  * like a priced booking that came to nothing.
  */
@@ -71,7 +72,11 @@ export function RateScreen({
 
         {unavailable !== undefined ? (
           unavailable
-        ) : rate === null ? null : (
+        ) : rate === null ? (
+          // Being worked out. The caller passes `unavailable` for every settled
+          // answer without a price, so a null rate here is always a read in flight.
+          <RatePricing className="py-16" />
+        ) : (
           <div className="flex flex-col gap-3" aria-busy={isStale || undefined}>
             {summary}
 

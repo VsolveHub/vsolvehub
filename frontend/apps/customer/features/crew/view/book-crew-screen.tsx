@@ -15,7 +15,6 @@ import {
   Input,
   RailLayout,
   Select,
-  Skeleton,
   buttonStyles,
   cn,
   useIsWideScreen,
@@ -25,6 +24,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { BROWSE_HREF, requestHref } from "@/lib/routes";
+import { TalkToUs } from "@/features/support/view/talk-to-us";
 import { preferredAddressId, useAddresses } from "@/features/addresses/queries";
 import {
   toDraftIntent,
@@ -101,6 +101,7 @@ import { RateScreen } from "./mobile/rate-screen";
 import { OccasionFields, OccasionScreen } from "./occasion-screen";
 import { PresetQuestions, requiredAnswersPresent } from "./preset-questions";
 import { PriceSummary } from "./price-summary";
+import { RatePricing } from "./rate-pricing";
 import { RateTermsLink } from "./rate-terms-sheet";
 import { WorkPickerScreen, WorkTypeIcon } from "./work-picker-screen";
 
@@ -324,6 +325,12 @@ export function BookCrewScreen({ service, variant }: BookCrewScreenProps) {
   const state = previewQuery.data ?? null;
   const rate = state === null ? null : toRateDisclosureView(state.preview);
   const unavailable = state === null ? null : toRateUnavailableView(state.preview);
+  /**
+   * No figures on screen and a fresh read in flight — show the spinner, not a
+   * verdict. Saving the draft re-prices it (`useSaveRequirement`), and the
+   * answer held until then can be one taken before the address was saved.
+   */
+  const isPricing = rate === null && previewQuery.isFetching;
 
   const today = todayIso();
   const formComplete =
@@ -788,11 +795,21 @@ export function BookCrewScreen({ service, variant }: BookCrewScreenProps) {
           ) : undefined
         }
         unavailable={
-          rate === null && state !== null && !previewQuery.isFetching ? (
+          rate !== null || previewQuery.isFetching ? undefined : previewQuery.isError ? (
+            <ErrorState
+              title="We could not read the rate"
+              message={describeError(previewQuery.error, "read").message}
+              severity="error"
+              actionLabel="Try again"
+              onAction={() => void previewQuery.refetch()}
+              reference={describeError(previewQuery.error, "read").reference}
+              inline
+            />
+          ) : state !== null ? (
             <RateUnavailable
               reason={unavailable?.reason ?? null}
               isIncompletePreset={isPresetIncomplete(state.preview)}
-              serviceSlug={service.slug}
+              serviceName={service.name}
             />
           ) : undefined
         }
@@ -1109,6 +1126,7 @@ export function BookCrewScreen({ service, variant }: BookCrewScreenProps) {
                 previewQuery.isFetching ||
                 (size !== null && settledSize !== null && !sameSize(size, settledSize))
               }
+              isPricing={isPricing}
               placeholder={placeholderFor({
                 hasAddress: effectiveAddressId !== null,
                 hasSize: size !== null,
@@ -1786,25 +1804,32 @@ function RailFooterNotices({
 function TrimmedRateRail({
   rate,
   isStale,
+  isPricing,
   placeholder,
   footer,
 }: {
   rate: ReturnType<typeof toRateDisclosureView>;
   isStale: boolean;
+  /** No figures yet and a read in flight: a spinner, never a stale verdict. */
+  isPricing: boolean;
   placeholder: string;
   footer: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-3">
       <div
-        aria-busy={isStale || undefined}
+        aria-busy={isStale || isPricing || undefined}
         className={cn(
           "rounded-card border border-line bg-surface p-4 transition-opacity duration-fast",
-          isStale && "opacity-60",
+          isStale && rate !== null && "opacity-60",
         )}
       >
         {rate === null ? (
-          <p className="text-sm leading-6 text-text-secondary">{placeholder}</p>
+          isPricing ? (
+            <RatePricing className="py-4" />
+          ) : (
+            <p className="text-sm leading-6 text-text-secondary">{placeholder}</p>
+          )
         ) : (
           <>
             <PriceSummary
@@ -1876,17 +1901,12 @@ function RailFooter({
   isBooking: boolean;
   onBook: () => void;
 }) {
-  // First load only. A re-price keeps the previous figures and dims them, which
-  // `RateRail` handles — swapping to a skeleton on every stepper press would be
-  // the flicker the debounce exists to avoid.
-  if (previewQuery.isPending && previewQuery.fetchStatus === "fetching") {
-    return (
-      <div aria-busy="true">
-        <span className="sr-only">Working out the published rate</span>
-        <Skeleton className="h-12 w-full" />
-      </div>
-    );
-  }
+  // No figures yet and a read in flight: the rail card above is showing the
+  // spinner, so nothing here — in particular no "no published day rate" from a
+  // read taken before the draft was saved. A re-price of figures already on
+  // screen keeps them and dims them instead; swapping to a spinner on every
+  // stepper press would be the flicker the debounce exists to avoid.
+  if (rate === null && previewQuery.isFetching) return null;
 
   if (previewQuery.isError) {
     return (
@@ -1910,7 +1930,7 @@ function RailFooter({
       <RateUnavailable
         reason={toRateUnavailableView(state.preview)?.reason ?? null}
         isIncompletePreset={isPresetIncomplete(state.preview)}
-        serviceSlug={service.slug}
+        serviceName={service.name}
       />
     );
   }
@@ -1931,8 +1951,8 @@ function RailFooter({
           severity="error"
           // No retry control. Every refusal reachable here is a state the
           // Customer has to read — an unpriced city, a service with no instant
-          // dispatch — and none of them changes on a resend. The quote flow is
-          // the honest next step.
+          // dispatch — and none of them changes on a resend. The copy points
+          // to a person ("talk to us") instead.
           inline
         />
       ) : null}
@@ -1960,17 +1980,18 @@ function RailFooter({
  * Two branches because the recoveries are opposite. An incomplete preset is the
  * Customer's own draft and they can fix it by scrolling left; an unpriced city
  * or an unconfigured service is not something anybody on this screen can change,
- * and the honest degradation is the quote flow, which is still built and still
- * works. **Neither branch prints a number.**
+ * so the way out is a person: "Talk to us". It used to be "Get quotes instead",
+ * which no partner could answer — there is no crew quote form (owner, 1 Dec
+ * 2026). **Neither branch prints a number.**
  */
 function RateUnavailable({
   reason,
   isIncompletePreset,
-  serviceSlug,
+  serviceName,
 }: {
   reason: string | null;
   isIncompletePreset: boolean;
-  serviceSlug: string;
+  serviceName: string;
 }) {
   if (isIncompletePreset) {
     return (
@@ -1991,16 +2012,14 @@ function RateUnavailable({
       <p className="mt-1 text-sm leading-6 text-text-secondary">
         {reason ??
           "We have not published a day rate for this work in this area, so we cannot book a crew instantly here."}{" "}
-        We will not guess a price. You can describe the job instead and get quotes
-        from professionals — that costs nothing to send.
+        We will not guess a price. Nothing has been sent and nothing is charged —
+        talk to us and we will help you arrange it.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Link
-          href={`/requests/new/${serviceSlug}`}
-          className={buttonStyles({ variant: "primary" })}
-        >
-          Get quotes instead
-        </Link>
+        <TalkToUs
+          variant="primary"
+          message={`Hi V Solve Hub, I want to book ${serviceName}, but there is no published day rate for my area. Can you help?`}
+        />
         <Link href={BROWSE_HREF} className={buttonStyles({ variant: "ghost" })}>
           Browse other services
         </Link>
@@ -2012,7 +2031,7 @@ function RateUnavailable({
 /** The sentence under a refused booking. Named refusals first, generic last. */
 function bookFailureCopy(error: unknown): string {
   if (isRateCardUnavailable(error)) {
-    return "We do not have a published day rate for this work in this area, so we cannot book a crew instantly. Nothing has been sent and nothing is charged — describing the job and collecting quotes still works.";
+    return "We do not have a published day rate for this work in this area, so we cannot book a crew instantly. Nothing has been sent and nothing is charged — talk to us and we will help you arrange it.";
   }
   if (isLifecycleUnsupported(error)) {
     return "We do not take crew bookings for this service yet. Nothing has been sent and nothing is charged.";

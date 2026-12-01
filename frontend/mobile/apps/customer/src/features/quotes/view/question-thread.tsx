@@ -1,11 +1,12 @@
 // Ported from frontend/apps/customer/features/quotes/view/question-thread-screen.tsx
 import { describeError } from "@vsolve/query/native";
-import { COLOR_TOKENS, ErrorState, Skeleton, Text, Textarea, buttonStyles, cn } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ErrorState, Skeleton, Text, Textarea, cn } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { TalkToUs, requestSupportMessage } from "@/features/support/view/talk-to-us";
 import { requestEstimateHref, requestQuotesHref } from "@/lib/routes";
 
 import type { QuestionView } from "../adapters";
@@ -30,11 +31,11 @@ export function QuestionThread({ requirementId, proposalId }: { requirementId: s
   const ask = useAskVendorQuestion();
   const card = access.list?.cards.find((entry) => entry.proposalId === proposalId) ?? null;
   const supportAction = (
-    <Link href="/account/messages" asChild>
-      <Pressable accessibilityRole="button" className={buttonStyles({ variant: "outline" })}>
-        <Text className="text-sm font-semibold text-text">Talk to us about this</Text>
-      </Pressable>
-    </Link>
+    <TalkToUs
+      variant="outline"
+      label="Talk to us about this"
+      message={requestSupportMessage(requirementId)}
+    />
   );
 
   return (

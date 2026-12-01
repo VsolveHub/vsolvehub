@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
+import { TalkToUs, requestSupportMessage } from "@/features/support/view/talk-to-us";
 import { useRequirement } from "@/features/requirement/queries";
 import { titleForSlug } from "@/features/requirement/view/my-requests-screen";
 import { estimateConfirmHref, estimateQuestionsHref, requestQuotesHref } from "@/lib/routes";
@@ -98,9 +99,11 @@ export function EstimateDetailScreen({
   const card = cards.find((entry) => entry.proposalId === proposalId) ?? null;
   const canChoose = !blocksNewSelection(selectionQuery.data ?? null);
   const supportAction = (
-    <Link href="/account/messages" className={buttonStyles({ variant: "outline" })}>
-      Talk to us about this
-    </Link>
+    <TalkToUs
+      variant="outline"
+      label="Talk to us about this"
+      message={requestSupportMessage(requirementId)}
+    />
   );
 
   if (access.isPending) {
