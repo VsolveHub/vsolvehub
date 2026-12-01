@@ -3,6 +3,8 @@
 import { buttonStyles } from "@vsolve/ui";
 import Link from "next/link";
 
+import { TalkToUs, requestSupportMessage } from "@/features/support/view/talk-to-us";
+
 import { toRequestRows } from "../adapters";
 import { useMyRequests, type RequirementSummary } from "../queries";
 import { RequestsList } from "./requests-list";
@@ -55,10 +57,12 @@ export function MyRequestsScreen() {
       error={query.error}
       onRetry={() => void query.refetch()}
       hrefFor={(requirementId) => `/requests/${requirementId}`}
-      supportActionFor={() => (
-        <Link href="/account/messages" className={buttonStyles({ variant: "outline" })}>
-          Talk to us about this
-        </Link>
+      supportActionFor={(requirementId) => (
+        <TalkToUs
+          variant="outline"
+          label="Talk to us about this"
+          message={requestSupportMessage(requirementId)}
+        />
       )}
       startAction={
         <Link href="/requests/new" className={buttonStyles({ variant: "primary" })}>

@@ -21,6 +21,7 @@ from apps.identity.models import User
 from apps.partners.exceptions import PartnerDomainError
 from apps.partners.selectors import partner_profile_for_user
 from apps.requirements.exceptions import (
+    AccessPriceUnavailableError,
     PolicyUnavailableError,
     RequirementDomainError,
     RequirementNotFoundError,
@@ -110,10 +111,15 @@ def _optional_policy(read: Any) -> Any:
     whole screen because one optional number is unset would hide a request the Customer can still
     see the rest of, so the field arrives `null` and the UI renders nothing where it would have
     rendered a promise.
+
+    An unloaded access price is the same kind of unset and is caught with it. It is a sibling of
+    `PolicyUnavailableError`, not a subclass, so the A3 unlock read used to let it escape as a
+    `500` — the error under "Now collecting quotes" on every request that switched to quotes in a
+    deployment with no A3 unlock price (1 Dec 2026).
     """
     try:
         return read()
-    except PolicyUnavailableError:
+    except (PolicyUnavailableError, AccessPriceUnavailableError):
         return None
 
 

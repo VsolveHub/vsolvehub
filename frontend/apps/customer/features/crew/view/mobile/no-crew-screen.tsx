@@ -1,39 +1,41 @@
 "use client";
 
-import { Button, Disclosure } from "@vsolve/ui";
+import { Button } from "@vsolve/ui";
 import type { ReactNode } from "react";
 
 import { MobileScreen } from "@/features/booking/view/mobile-screen";
+import { TalkToUs } from "@/features/support/view/talk-to-us";
 
 /**
  * A3 · 2 — Nobody accepted.
  *
  * The cascade ran out. Three real choices, ranked and quiet: search wider
- * keeps the published rate and costs nothing, quotes hands pricing to
- * professionals and is slower, and cancel is last because it is destructive.
- * There is no fourth, pay-more button — the A3 day rate is a published card
- * above a statutory wage floor, and a "boost" control would advertise a rate
- * nobody could enforce.
+ * keeps the published rate and costs nothing, talk to us puts a person on it,
+ * and cancel is last because it is destructive. There is no fourth, pay-more
+ * button — the A3 day rate is a published card above a statutory wage floor,
+ * and a "boost" control would advertise a rate nobody could enforce.
+ *
+ * "Get quotes instead" used to be the middle choice. Partners have no crew
+ * quote form, so it led nowhere (owner, 1 Dec 2026).
  */
 
 export interface NoCrewScreenProps {
   serviceName: string;
-  dayRateLabel: string;
   onBack: () => void;
   onSearchWider: () => void;
-  onGetQuotes: () => void;
+  /** What "Talk to us" opens the support chat with: which request this is. */
+  talkToUsMessage: string;
   onCancel?: () => void;
   isPending: boolean;
-  /** Refusals from any of the three commands. */
+  /** Refusals from search wider and cancel. */
   notice?: ReactNode;
 }
 
 export function NoCrewScreen({
   serviceName,
-  dayRateLabel,
   onBack,
   onSearchWider,
-  onGetQuotes,
+  talkToUsMessage,
   onCancel,
   isPending,
   notice,
@@ -54,9 +56,7 @@ export function NoCrewScreen({
         <Button block onClick={onSearchWider} loading={isPending} loadingLabel="Widening the search">
           Search wider (same rate)
         </Button>
-        <Button block variant="secondary" onClick={onGetQuotes} disabled={isPending}>
-          Get quotes instead
-        </Button>
+        <TalkToUs block message={talkToUsMessage} />
         {onCancel !== undefined ? (
           <Button block variant="ghost" onClick={onCancel} disabled={isPending}>
             Cancel
@@ -64,10 +64,9 @@ export function NoCrewScreen({
         ) : null}
       </div>
 
-      <Disclosure summary="What &ldquo;quotes instead&rdquo; means">
-        Professionals send their own price instead of the published {dayRateLabel} per
-        person per day. It is slower, and nothing is charged to ask for one.
-      </Disclosure>
+      <p className="text-center text-sm leading-6 text-text-secondary">
+        Our team can help you find a crew. Nothing is charged to ask.
+      </p>
     </MobileScreen>
   );
 }

@@ -246,15 +246,9 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
             "Open the job for the address and their number, and name the crew for day one.",
         ),
     ),
-    # Customer · Medium priority
-    "m2_rate_card_exhausted": (
-        Route(
-            WHATSAPP,
-            "V Solve Hub: No partner available right now\n\nNobody accepted your job at the "
-            "published rate. Nothing has been charged — open it to search wider, get quotes "
-            "instead, or cancel.",
-        ),
-    ),
+    # `m2_rate_card_exhausted` ("no one free at this rate") is deliberately not here: owner, 1 Dec
+    # 2026. With nobody in reach it fires milliseconds after the Customer books, while they are
+    # still on the screen that says so, and a WhatsApp for it is noise. In-app and push only.
     # Partner · Medium priority
     "m2_shift_attendance_disputed_partner": (
         Route(

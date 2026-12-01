@@ -54,6 +54,16 @@ export const SUPPORT = {
   },
 } as const;
 
+/**
+ * Where a "Talk to us" button goes: a WhatsApp chat with the support line, opened with `message`
+ * already typed so the team knows what it is about, or the Contact page when no line is published.
+ */
+export function talkToUsTarget(message: string): { href: string; external: boolean } {
+  const phone = SUPPORT.phone;
+  if (phone === null) return { href: "/contact", external: false };
+  return { href: `${phone.whatsappHref}?text=${encodeURIComponent(message)}`, external: true };
+}
+
 /** "Asha Rao, Grievance Officer" once named; "our Grievance Officer" until then. */
 export function grievanceOfficerLabel(): string {
   const { name, designation } = SUPPORT.grievanceOfficer;

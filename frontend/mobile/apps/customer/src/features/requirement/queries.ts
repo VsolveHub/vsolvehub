@@ -7,6 +7,7 @@ import {
 import {
   M2_FRESHNESS,
   m2QueryKeys,
+  m2RateCardKeys,
   readRequirementList,
   shouldRetryM2Read,
   type ProbableDuplicate,
@@ -298,6 +299,10 @@ export function useSaveRequirement() {
       ),
     onSuccess: (draft: RequirementDraft) => {
       queryClient.setQueryData(m2QueryKeys.requirements.detail(draft.id), draft);
+      // As on web: the published rate is priced from the saved draft, so every
+      // save re-prices it. Without this the crew rate screen kept a read taken
+      // before the address was saved ("no serviceable address").
+      void queryClient.invalidateQueries({ queryKey: m2RateCardKeys.state(draft.id) });
     },
     onError: (error, input) => {
       // The screen is out of date rather than the Customer being wrong. Re-read

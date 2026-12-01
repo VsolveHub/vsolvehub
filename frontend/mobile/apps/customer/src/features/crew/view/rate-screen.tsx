@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/crew/view/mobile/rate-screen.tsx
-import { Button } from "@vsolve/mobile-ui";
+import { Button, Spinner, Text } from "@vsolve/mobile-ui";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
@@ -55,7 +55,20 @@ export function RateScreen({
 
         {unavailable !== undefined ? (
           unavailable
-        ) : rate === null ? null : (
+        ) : rate === null ? (
+          // As on web: being worked out. The caller passes `unavailable` for
+          // every settled answer without a price, so this is a read in flight.
+          <View
+            accessibilityRole="progressbar"
+            accessibilityLabel="Working out your live rate"
+            className="items-center gap-3 py-16"
+          >
+            <Spinner size="lg" />
+            <Text className="text-sm font-medium text-text-secondary">
+              Working out your live rate…
+            </Text>
+          </View>
+        ) : (
           <View className="gap-3" accessibilityState={{ busy: isStale }}>
             {summary}
 

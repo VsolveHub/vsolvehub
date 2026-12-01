@@ -247,7 +247,6 @@ export interface RateCardRecoveryInput {
 function useRateCardRecovery(
   path:
     | "/api/v1/requirements/{requirement_id}/rate-card/retry/"
-    | "/api/v1/requirements/{requirement_id}/rate-card/quotes/"
     | "/api/v1/requirements/{requirement_id}/rate-card/cancel/",
   scope: string,
 ) {
@@ -283,13 +282,8 @@ export function useRetryCrewSearch() {
   );
 }
 
-/** Move the request to the quote flow: professionals send their own prices. */
-export function useChooseQuotesInstead() {
-  return useRateCardRecovery(
-    "/api/v1/requirements/{requirement_id}/rate-card/quotes/",
-    "m2-rate-card-quotes",
-  );
-}
+// As on web: no "take quotes instead" command. The screens stopped offering it on 1 Dec 2026
+// (owner) because partners have no crew quote form; "Talk to us" took its place.
 
 /** Close the request after nobody accepted. Nothing has been charged. */
 export function useCancelUnmatchedRequest() {
