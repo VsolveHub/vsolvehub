@@ -11,6 +11,7 @@ import { Pictogram, type PictogramName } from "@/components/pictogram";
 import { CompletionRating } from "@/features/ratings/view/completion-rating";
 import { SiteAddress } from "@/features/visit/view/site-address";
 import { STATUS_COPY, type StatusTone } from "@/features/work/model/status";
+import { RunningLateCard } from "@/features/work-stack/view/running-late-card";
 import {
   canAbort,
   canArrive,
@@ -18,7 +19,9 @@ import {
   canRelease,
   canReportCompletion,
   canStartWork,
+  isVisitLate,
   useAbortWork,
+  useConfirmAttendance,
   useMarkArrived,
   useMarkCustomerUnavailable,
   useMarkEnRoute,
@@ -106,7 +109,7 @@ export function VisitJobView({ visit }: { readonly visit: PartnerVisit }) {
           <span className="sr-only">{t("common.back")}</span>
         </button>
           <span className="rounded-full border border-surface/25 bg-surface/12 px-3 py-1 text-xs font-bold uppercase tracking-[0.05em] text-surface">
-            {t(status.labelKey)}
+            {isVisitLate(visit) ? t("work.visitStatus.late") : t(status.labelKey)}
           </span>
         </div>
 
@@ -161,7 +164,11 @@ export function VisitJobView({ visit }: { readonly visit: PartnerVisit }) {
           </div>
 
           <div className="flex flex-col gap-3">
+        <ConfirmAttendanceCard visit={visit} />
+
         {gate !== null ? <GateNotice gate={gate} /> : null}
+
+        <RunningLateCard visit={visit} />
 
         {canGoEnRoute(visit) ? (
           <BigAction
@@ -1126,4 +1133,41 @@ function durationLabel(minutes: number, t: ReturnType<typeof useT>): string {
   if (hours === 0) return t("work.visitJob.duration.minutes", { minutes: remaining });
   if (remaining === 0) return t("work.visitJob.duration.hours", { hours });
   return t("work.visitJob.duration.hoursMinutes", { hours, minutes: remaining });
+}
+
+/**
+ * "Will you go to this job?" — asked on every booked visit the partner has not confirmed. The
+ * evening-before message links here. "Yes" stops Operations chasing the visit; handing it back
+ * (below, no penalty) lets a replacement be found while there is still time.
+ */
+function ConfirmAttendanceCard({ visit }: { readonly visit: PartnerVisit }) {
+  const t = useT();
+  const confirm = useConfirmAttendance();
+  if (visit.status !== "CONFIRMED") return null;
+  if (visit.assignment_acknowledged_at != null) {
+    return (
+      <p className="rounded-card bg-success-surface px-4 py-3 text-sm font-semibold text-success-text">
+        {t("work.confirmAttendance.done")}
+      </p>
+    );
+  }
+  return (
+    <Card className="flex flex-col gap-3 p-4">
+      <h2 className="text-base font-bold text-text">{t("work.confirmAttendance.title")}</h2>
+      <p className="text-sm leading-relaxed text-text-secondary">{t("work.confirmAttendance.body")}</p>
+      <button
+        type="button"
+        className={buttonStyles({ size: "lg", className: "w-full" })}
+        disabled={confirm.isPending}
+        onClick={() => confirm.mutate({ bookingId: visit.id, expectedVersion: visit.version })}
+      >
+        {t("work.confirmAttendance.yes")}
+      </button>
+      {confirm.error ? (
+        <p role="alert" className="text-xs text-danger-text">
+          {describeError(confirm.error, "mutation").message}
+        </p>
+      ) : null}
+    </Card>
+  );
 }

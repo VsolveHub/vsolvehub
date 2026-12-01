@@ -28,7 +28,7 @@ export function CustomerLoginSheet({
   onSuccess?: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const flow = useMobileOtpFlow({ getReferralCode: readPendingReferral });
+  const flow = useMobileOtpFlow({ getReferralCode: readPendingReferral, offerWhatsAppUpdates: true });
   const router = useRouter();
   const status = useAuthStore((state) => state.status);
   const wasOpenRef = useRef(open);

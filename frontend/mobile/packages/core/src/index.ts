@@ -10,6 +10,13 @@ export { useMobileOtpFlow } from "./auth/use-mobile-otp-flow";
 export type { MobileOtpFlow } from "./auth/use-mobile-otp-flow";
 export { useMobileLogout } from "./auth/use-mobile-logout";
 
+export {
+  WHATSAPP_UPDATES_PURPOSE,
+  useSetWhatsAppUpdates,
+  useWhatsAppUpdates,
+} from "./notifications/whatsapp-updates";
+export type { WhatsAppChoiceSource } from "./notifications/whatsapp-updates";
+
 export { getApiClient } from "./api/client";
 export type { MobileApiClient, ExtendedHttpMethods } from "./api/client";
 

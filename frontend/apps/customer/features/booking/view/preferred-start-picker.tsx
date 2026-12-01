@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ChoiceCard } from "./choice-card";
 import type { WindowsView } from "../adapters";
+import { noStartsMessage } from "../adapters/windows";
 
 /**
  * When the customer would like **one visit** to start.
@@ -62,8 +63,8 @@ export function PreferredStartPicker({
   if (bookableDays.length === 0) {
     return (
       <EmptyState
-        title="No start times are open right now"
-        description="Every slot in the next few days is either past or outside working hours for this area. Nothing has been booked."
+        title={noStartsMessage(windows.days).title}
+        description={noStartsMessage(windows.days).description}
       />
     );
   }

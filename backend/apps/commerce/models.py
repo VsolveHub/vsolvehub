@@ -114,6 +114,13 @@ class Booking(models.Model):
     # and an unacknowledged job near the visit is flagged for Operations re-dispatch.
     assignment_acknowledged_at = models.DateTimeField(null=True, blank=True)
     needs_redispatch = models.BooleanField(default=False)
+    # Running late (`apps.fulfilment.more_time`): a later arrival the Customer, or Operations
+    # after speaking to them, agreed to. "On my way" and "Arrived" stay open until then plus
+    # `M1_MORE_TIME_GRACE_MINUTES` (`apps.fulfilment.gates`). Cleared by a reschedule.
+    arrival_extended_until = models.DateTimeField(null=True, blank=True)
+    # Set when the partner handed the visit back too late for a replacement search: until then
+    # the Customer picks a new time or a refund; after it, the visit is refunded in full.
+    customer_choice_until = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

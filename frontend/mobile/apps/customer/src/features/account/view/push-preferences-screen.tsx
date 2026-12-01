@@ -1,8 +1,14 @@
 // Ported from frontend/apps/customer/features/account/view/push-preferences.tsx
 import { useEffect, useState } from "react";
 import { describeError } from "@vsolve/query/native";
-import { COLOR_TOKENS, Badge, Button, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
-import { enablePush, pushPermission, type PushPermission } from "@vsolve/mobile-core";
+import { COLOR_TOKENS, Badge, Button, ErrorState, Skeleton, Text, WhatsAppUpdatesSwitch } from "@vsolve/mobile-ui";
+import {
+  enablePush,
+  pushPermission,
+  useSetWhatsAppUpdates,
+  useWhatsAppUpdates,
+  type PushPermission,
+} from "@vsolve/mobile-core";
 import { AlertCircle, AlertTriangle, CheckCircle, ShieldAlert } from "lucide-react-native";
 import { Switch, View } from "react-native";
 
@@ -94,6 +100,7 @@ export function PushPreferencesScreen({ embedded = false }: { embedded?: boolean
 
   const content = (
     <View className="gap-4">
+      <WhatsAppSettings />
       <View>
         <Text className="text-lg font-bold text-navy-900">Push Notifications</Text>
         <Text className="mt-1 text-sm text-text-secondary">
@@ -234,3 +241,27 @@ export function PushPreferencesScreen({ embedded = false }: { embedded?: boolean
   );
 }
 
+/** WhatsApp updates, on or off: the same opt-in sign-in and checkout ask for, changeable here. */
+function WhatsAppSettings() {
+  const choice = useWhatsAppUpdates();
+  const save = useSetWhatsAppUpdates();
+
+  return (
+    <View className="gap-2">
+      <Text className="text-lg font-bold text-navy-900">WhatsApp and SMS</Text>
+      <Text className="text-sm text-text-secondary">
+        Every booking step comes by SMS. Turn on WhatsApp to get them there too, with a link to
+        track your booking.
+      </Text>
+      <WhatsAppUpdatesSwitch
+        value={choice.data === true}
+        disabled={choice.isPending || save.isPending}
+        onValueChange={(value) => save.mutate({ enabled: value, source: "settings" })}
+        label="Get booking updates on WhatsApp from V Solve Hub"
+      />
+      {save.isError ? (
+        <Text className="text-xs text-danger-text">{describeError(save.error, "mutation").message}</Text>
+      ) : null}
+    </View>
+  );
+}

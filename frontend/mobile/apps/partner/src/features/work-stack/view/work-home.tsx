@@ -74,7 +74,11 @@ function WorkStack() {
   const stack = useWorkStack();
   const performance = usePartnerPerformance();
   const needsYou = stack.items.filter(
-    (item) => item.urgency === "live" || item.urgency === "needs_price" || item.urgency === "doing",
+    (item) =>
+      item.urgency === "live" ||
+      item.urgency === "late" ||
+      item.urgency === "needs_price" ||
+      item.urgency === "doing",
   );
 
   return (
@@ -216,6 +220,7 @@ export function WorkCard({ item }: { item: WorkItem }) {
     case "closed":
       return <OutcomeCard item={item} />;
     case "doing":
+    case "late":
       return <DoingCard item={item} />;
   }
 }
@@ -371,6 +376,7 @@ function LiveOfferCard({ item }: { item: WorkItem }) {
 
 const STATE_TONE: Record<WorkItem["urgency"], "warning" | "action" | "info" | "neutral" | "success"> = {
   live: "warning",
+  late: "warning",
   needs_price: "action",
   doing: "info",
   answered: "neutral",

@@ -24,6 +24,7 @@ const WINDOW = {
   startLabel: "10:00 am",
   isAvailable: true,
   unavailableLabel: null,
+  unavailableReason: null,
   durationLabel: "about 1 hr",
   scarcityLabel: null,
 };

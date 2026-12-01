@@ -33,7 +33,7 @@ import { WorkCard } from "./work-home";
 /** The section each urgency belongs under, and the order the sections run in. */
 const SECTIONS: readonly { readonly id: string; readonly titleKey: string; readonly urgencies: readonly WorkUrgency[] }[] =
   [
-    { id: "needsYou", titleKey: "work.allWork.section.needsYou", urgencies: ["live", "needs_price"] },
+    { id: "needsYou", titleKey: "work.allWork.section.needsYou", urgencies: ["live", "late", "needs_price"] },
     { id: "inHand", titleKey: "work.allWork.section.inHand", urgencies: ["doing"] },
     { id: "waitingOnCustomer", titleKey: "work.allWork.section.waitingOnCustomer", urgencies: ["answered"] },
     // `not_chosen` and `closed` used to have no section to render into on this
@@ -58,7 +58,7 @@ const FILTERS: readonly { readonly value: string; readonly labelKey: string; rea
     { value: "all", labelKey: "work.allWork.filter.all", urgencies: null },
     { value: "offers", labelKey: "work.allWork.filter.offers", urgencies: ["live"] },
     { value: "enquiries", labelKey: "work.allWork.filter.enquiries", urgencies: ["needs_price"] },
-    { value: "in_progress", labelKey: "work.allWork.filter.inProgress", urgencies: ["doing"] },
+    { value: "in_progress", labelKey: "work.allWork.filter.inProgress", urgencies: ["late", "doing"] },
     { value: "waiting", labelKey: "work.allWork.filter.waiting", urgencies: ["answered"] },
     { value: "done", labelKey: "work.allWork.filter.done", urgencies: ["settled", "closed", "not_chosen"] },
   ];

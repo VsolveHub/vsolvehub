@@ -25,13 +25,14 @@ import { BookingSupport } from "@/features/support/view/booking-support";
 import {
   canRequestStartOtp,
   canRespondToCompletion,
+  isChoosingAfterHandBack,
   useRequestStartOtp,
   useVisit,
   type Visit,
 } from "../queries";
 import { CompletionDecision } from "./completion-decision";
 import { VisitActions } from "./visit-actions";
-import { VISIT_STATUS_DESCRIPTIONS, VisitStatusBadge } from "./visit-status";
+import { LATE_VISIT_DESCRIPTION, VISIT_STATUS_DESCRIPTIONS, VisitStatusBadge, isVisitLate } from "./visit-status";
 
 /**
  * Confirm and Report sit side by side.
@@ -219,9 +220,13 @@ export function VisitPanel({
           <article className="rounded-card border border-line bg-surface p-5 shadow-xs">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                {unit !== null ? <UnitStatusBadge unit={unit} /> : <VisitStatusBadge status={data.status} />}
+                {unit !== null && !isVisitLate(data) ? (
+                  <UnitStatusBadge unit={unit} />
+                ) : (
+                  <VisitStatusBadge status={data.status} late={isVisitLate(data)} />
+                )}
                 <p className="mt-2 text-sm leading-6 text-text-secondary">
-                  {VISIT_STATUS_DESCRIPTIONS[data.status]}
+                  {isVisitLate(data) ? LATE_VISIT_DESCRIPTION : VISIT_STATUS_DESCRIPTIONS[data.status]}
                 </p>
               </div>
             </div>
@@ -239,10 +244,12 @@ export function VisitPanel({
             ) : null}
 
             {data.status === "RECOVERY_REQUIRED" ? (
-              <p className="mt-4 rounded-control bg-surface-sunken p-3 text-sm leading-6 text-text-secondary">
-                Your professional had to step back. We are assigning someone else now — if we cannot,
-                this visit is cancelled and refunded in full automatically.
-              </p>
+              isChoosingAfterHandBack(data) ? null : (
+                <p className="mt-4 rounded-control bg-surface-sunken p-3 text-sm leading-6 text-text-secondary">
+                  Your professional had to step back. We are assigning someone else now — if we cannot,
+                  this visit is cancelled and refunded in full automatically.
+                </p>
+              )
             ) : (
               <section className="mt-6" aria-labelledby="visit-professional">
                 <h2 id="visit-professional" className="text-xs font-semibold uppercase tracking-wide text-text-muted">

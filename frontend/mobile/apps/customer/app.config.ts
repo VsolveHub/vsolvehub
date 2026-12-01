@@ -107,6 +107,10 @@ export default ({ config }: ConfigContext): ExpoConfig =>
           { scheme: "https", host: "www.vsolvehub.com", pathPrefix: "/catalog" },
           { scheme: "https", host: "www.vsolvehub.com", pathPrefix: "/book" },
           { scheme: "https", host: "www.vsolvehub.com", pathPrefix: "/cart" },
+          // A booking's status link, in every WhatsApp and SMS about it (`carts.tracking`): sent as
+          // `/t?c=<code>` (DLT needs the code in the query); `/t/<code>` for links sent before.
+          { scheme: "https", host: "www.vsolvehub.com", path: "/t" },
+          { scheme: "https", host: "www.vsolvehub.com", pathPrefix: "/t/" },
         ],
         category: ["BROWSABLE", "DEFAULT"],
       },

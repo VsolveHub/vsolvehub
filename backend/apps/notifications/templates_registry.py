@@ -631,7 +631,8 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     ),
     "customer_booking_confirmed": (
         "Booking confirmed: {service}",
-        "Payment received. {partner_name} will visit on {when}. Open the booking for details.",
+        "We have received your payment of ₹{paid_amount}. {partner_name} will visit on {when}. "
+        "Open the booking for the receipt and details.",
     ),
     "partner_visit_time_to_leave": (
         "Time to leave for {service}",
@@ -651,11 +652,79 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     ),
     "customer_visit_arrived": (
         "{partner_name} has arrived",
-        "Open your booking for the start code, and share it when you are ready to begin.",
+        "They are here for your {service}. Open your booking for the start code, and share it when "
+        "you are ready to begin.",
     ),
     "customer_visit_work_submitted": (
         "Check the work and confirm",
         "{partner_name} has finished your {service}. Confirm it, or tell us if something is wrong.",
+    ),
+    # ---- The visit clock (`fulfilment.visit_clock`) ---------------------------------------------
+    "customer_visit_late": (
+        "{partner_name} is running late",
+        "Your {service} visit at {time} has not started yet. You can wait, reschedule for free, or "
+        "cancel for a full refund.",
+    ),
+    "customer_booking_cancelled": (
+        "Booking cancelled: {service}",
+        "A refund of ₹{refund_amount} has been started. It usually reaches you in 5-7 working "
+        "days.",
+    ),
+    "customer_visit_no_show": (
+        "Your professional did not come",
+        "We are sorry. Your {service} visit is cancelled and a full refund of ₹{refund_amount} "
+        "has been started.",
+    ),
+    "partner_visit_late": (
+        "You are late for {service}",
+        "The visit was due at {time}. Tap On my way now, or release the job so we can send "
+        "someone else.",
+    ),
+    "partner_visit_confirm_tomorrow": (
+        "Tomorrow at {time}: {service}",
+        "Tell us now if you will go. If you cannot, release the job so we can find someone else "
+        "in time.",
+    ),
+    "partner_job_missed": (
+        "Missed job: {service}",
+        "The visit on {when} did not start, so it was cancelled and the customer refunded. "
+        "{standing}",
+    ),
+    "partner_visit_report_due": (
+        "Finish {service}",
+        "This visit started hours ago and has no report yet. Open the job and tell us how it went.",
+    ),
+    # ---- Running late (`fulfilment.more_time`) ---------------------------------------------------
+    "customer_partner_running_late": (
+        "{partner_name} is running late",
+        "They will now reach you by {time} for your {service}. You can wait, pick a new time for "
+        "free, or cancel for a full refund.",
+    ),
+    "customer_more_time_request": (
+        "{partner_name} needs more time",
+        "They can reach you by {time} for your {service}. Allow it, or pick a new time or cancel "
+        "for free. Please answer by {reply_by}.",
+    ),
+    "customer_partner_cant_come": (
+        "Your professional cannot come",
+        "Pick a new time for your {service} for free, or get a full refund. If we do not hear "
+        "from you by {time}, we refund you in full automatically.",
+    ),
+    "customer_visit_checking_on_partner": (
+        "We are checking on {partner_name}",
+        "They have not set off for your {service} yet. We are calling them and will update you.",
+    ),
+    "partner_more_time_allowed": (
+        "The customer will wait",
+        "Reach them by {time} for {service}. Tap On my way when you set off.",
+    ),
+    "partner_more_time_expired": (
+        "No answer from the customer",
+        "They did not answer about {service}. Call them, or hand the job back.",
+    ),
+    "partner_visit_set_off_now": (
+        "Set off for {service}",
+        "It starts at {time}. Tap On my way, or tell the customer if you are running late.",
     ),
 }
 

@@ -18,7 +18,7 @@ from typing import Any
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from apps.notifications.channel_plan import PLAN, Route
+from apps.notifications.channel_plan import DLT_TAGS, PLAN, Route
 from apps.notifications.models import NotificationIntent
 
 _PLACEHOLDER = re.compile(r"\{([a-z0-9_]+)\}")
@@ -31,8 +31,20 @@ def whatsapp_body(route: Route) -> str:
     return _PLACEHOLDER.sub(lambda _match: "{{" + str(next(counter)) + "}}", route.text)
 
 
+def channel_routes(channel: str) -> dict[str, Route]:
+    """Every notice's route on one channel, by template code, in the plan's order."""
+
+    return {
+        code: route for code, routes in PLAN.items() for route in routes if route.channel == channel
+    }
+
+
 def dlt_text(route: Route) -> str:
-    return _PLACEHOLDER.sub("{#var#}", route.text)
+    """The text as registered on DLT: each value as its specific tag (`channel_plan.DLT_TAGS`)."""
+
+    return _PLACEHOLDER.sub(
+        lambda match: f"{{#{DLT_TAGS.get(match.group(1), 'var')}#}}", route.text
+    )
 
 
 def msg91_text(route: Route) -> str:
@@ -53,11 +65,7 @@ class Command(BaseCommand):
             self._sms()
 
     def _whatsapp(self) -> None:
-        routes = {
-            code: route
-            for code, route in PLAN.items()
-            if route.channel == NotificationIntent.Channel.WHATSAPP
-        }
+        routes = channel_routes(NotificationIntent.Channel.WHATSAPP)
         self.stdout.write(
             f"=== WhatsApp: {len(routes)} templates · category UTILITY · language "
             f"{settings.WHATSAPP_TEMPLATE_LANGUAGE}\n"
@@ -70,14 +78,15 @@ class Command(BaseCommand):
                     f"{{{{{index}}}}} = {name}" for index, name in enumerate(route.variables, 1)
                 )
                 self.stdout.write(f"[values: {samples}]")
+            if route.button is not None:
+                self.stdout.write(
+                    f'[button: URL "{route.button.label}" -> {route.button.url_base}{{{{1}}}} '
+                    f"(dynamic), {{{{1}}}} = {route.button.value}]"
+                )
             self.stdout.write("")
 
     def _sms(self) -> None:
-        routes = {
-            code: route
-            for code, route in PLAN.items()
-            if route.channel == NotificationIntent.Channel.SMS
-        }
+        routes = channel_routes(NotificationIntent.Channel.SMS)
         self.stdout.write(f"=== SMS: {len(routes)} templates\n")
         for code, route in routes.items():
             self.stdout.write(f"--- code: {code}")

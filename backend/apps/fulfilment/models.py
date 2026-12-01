@@ -382,6 +382,86 @@ class CustomerContactAttempt(models.Model):
         return f"{self.booking_id}:{self.attempted_at.isoformat()}"
 
 
+class MoreTimeBlock(models.TextChoices):
+    """Why a partner cannot ask for more time right now (`apps.fulfilment.more_time`). The apps
+    word each one."""
+
+    NOT_LIVE = "NOT_LIVE", "The visit is not waiting for the partner"
+    NOT_YET = "NOT_YET", "On my way has not opened yet"
+    WAITING_FOR_CUSTOMER = "WAITING_FOR_CUSTOMER", "Waiting for the customer to answer"
+    NO_ASKS_LEFT = "NO_ASKS_LEFT", "Already asked as many times as allowed"
+    TOO_LATE_TODAY = "TOO_LATE_TODAY", "Too late in the day to come later"
+
+
+class MoreTimeRequest(models.Model):
+    """A late arrival time, said by the partner or agreed through Operations
+    (`apps.fulfilment.more_time`).
+
+    One row per ask, kept as the record of who said what and when. Only an ask the Customer had
+    to answer is ever `PENDING`, and only one per visit at a time.
+    """
+
+    class Status(models.TextChoices):
+        #: The new time still fits the visit's window: the Customer is told, nothing to answer.
+        TOLD = "TOLD", "Customer told"
+        PENDING = "PENDING", "Waiting for the customer"
+        ALLOWED = "ALLOWED", "Customer agreed to wait"
+        #: The Customer cancelled or moved the visit instead of waiting.
+        DECLINED = "DECLINED", "Customer cancelled or moved the visit"
+        EXPIRED = "EXPIRED", "Customer did not answer in time"
+        #: Overtaken: the visit was handed back, cancelled, or Operations agreed a time instead.
+        WITHDRAWN = "WITHDRAWN", "No longer needed"
+
+    class AskedBy(models.TextChoices):
+        PARTNER = "PARTNER", "Partner"
+        OPERATIONS = "OPERATIONS", "Operations"
+
+    class AnsweredVia(models.TextChoices):
+        APP = "APP", "App or website"
+        STATUS_LINK = "STATUS_LINK", "Status link"
+        OPERATIONS = "OPERATIONS", "Operations"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    booking = models.ForeignKey(
+        Booking, on_delete=models.PROTECT, related_name="more_time_requests"
+    )
+    asked_by = models.CharField(max_length=12, choices=AskedBy.choices)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    #: How much later than the promised arrival (or than now, once that has passed).
+    minutes = models.PositiveSmallIntegerField()
+    arrive_by = models.DateTimeField()
+    #: Operations' note of the call that agreed it; empty for a partner's ask.
+    reason = models.CharField(max_length=240, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices)
+    #: When an unanswered `PENDING` ask closes.
+    expires_at = models.DateTimeField(null=True, blank=True)
+    answered_at = models.DateTimeField(null=True, blank=True)
+    answered_via = models.CharField(max_length=12, choices=AnsweredVia.choices, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("booking",),
+                condition=models.Q(status="PENDING"),
+                name="fulfilment_one_pending_more_time_request",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("status", "expires_at"), name="fulfilment_more_time_due_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.booking_id}:{self.status}:{self.arrive_by.isoformat()}"
+
+
 class CompletionSubmission(models.Model):
     """Partner completion submission.
 

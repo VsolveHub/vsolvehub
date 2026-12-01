@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import {
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -14,6 +14,7 @@ import { BlurView } from "expo-blur";
 
 import { cn } from "./cn";
 import { Text } from "./text";
+import { useKeyboardHeight } from "./use-keyboard-height";
 
 interface BaseProps {
   open: boolean;
@@ -104,7 +105,11 @@ export function Dialog({
   className,
 }: BaseProps) {
   const { height: windowHeight } = useWindowDimensions();
-  const maxDialogHeight = Math.min(windowHeight - 64, Math.floor(windowHeight * 0.85));
+  const keyboardHeight = useKeyboardHeight();
+  const maxDialogHeight = Math.min(
+    windowHeight - keyboardHeight - 64,
+    Math.floor(windowHeight * 0.85),
+  );
 
   return (
     <Modal
@@ -120,10 +125,9 @@ export function Dialog({
           onPress={dismissable ? () => onOpenChange(false) : undefined}
           accessibilityLabel="Close dialog backdrop"
         />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 16 : 0}
+        <View
           className="flex-1 items-center justify-center px-4"
+          style={{ paddingBottom: keyboardHeight }}
           pointerEvents="box-none"
         >
           <View
@@ -150,17 +154,26 @@ export function Dialog({
             {children ? <View className="mt-4 min-h-0" style={{ flexShrink: 1 }}>{children}</View> : null}
             {footer ? <View className="mt-4 shrink-0 flex-row justify-end gap-2 border-t border-line/60 pt-3">{footer}</View> : null}
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </View>
     </Modal>
   );
 }
 
+/**
+ * A bottom sheet. Its content scrolls when it is taller than the sheet may be, and the sheet sits
+ * on top of the keyboard while one is open (`useKeyboardHeight`), so the field being typed in and
+ * the button under it stay in view.
+ */
 export function Sheet(props: BaseProps) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
+  const keyboardHeight = useKeyboardHeight();
   const { open, onOpenChange, title, description, children, footer, dismissable = true, className, backdrop = true } = props;
-  const maxSheetHeight = Math.min(windowHeight - Math.max(insets.top, 24) - 24, Math.floor(windowHeight * 0.85));
+  const maxSheetHeight = Math.min(
+    windowHeight - keyboardHeight - Math.max(insets.top, 24) - 24,
+    Math.floor(windowHeight * 0.85),
+  );
 
   return (
     <Modal
@@ -184,16 +197,13 @@ export function Sheet(props: BaseProps) {
             style={StyleSheet.absoluteFill}
           />
         ) : null}
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          className="justify-end"
-          pointerEvents="box-none"
-        >
+        <View className="justify-end" style={{ paddingBottom: keyboardHeight }} pointerEvents="box-none">
           <View
             className={cn("rounded-t-card bg-surface px-5 pt-3 flex-col", !backdrop && "border-t border-line shadow-2xl", className)}
             style={{
               maxHeight: maxSheetHeight,
-              paddingBottom: Math.max(16, insets.bottom),
+              // The keyboard covers the home indicator, so its inset is only needed without one.
+              paddingBottom: keyboardHeight > 0 ? 12 : Math.max(16, insets.bottom),
             }}
           >
             <View className="mb-2 h-1.5 w-12 self-center rounded-full bg-line-strong/60" />
@@ -204,10 +214,19 @@ export function Sheet(props: BaseProps) {
               </View>
               {dismissable ? <CloseButton onPress={() => onOpenChange(false)} /> : null}
             </View>
-            {children ? <View className="mt-3">{children}</View> : null}
-            {footer ? <View className="mt-3 pt-2 border-t border-line/40">{footer}</View> : null}
+            {children ? (
+              <ScrollView
+                className="mt-3"
+                style={{ flexShrink: 1 }}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+              >
+                {children}
+              </ScrollView>
+            ) : null}
+            {footer ? <View className="mt-3 shrink-0 pt-2 border-t border-line/40">{footer}</View> : null}
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </View>
     </Modal>
   );

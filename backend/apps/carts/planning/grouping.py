@@ -103,7 +103,7 @@ def _build_sequential_groups(
     items: tuple[PlanningItem, ...],
     *,
     rules: dict[frozenset[UUID], ServiceCompatibilityRule],
-    area: ServiceArea,
+    area: ServiceArea | None,
     starts_at: datetime,
     require_capacity: bool = True,
 ) -> tuple[tuple[PlanningItem, ...], ...]:
@@ -123,6 +123,8 @@ def _build_sequential_groups(
     falling back to independent visits at the chosen start, so nothing is promised
     here that cannot be delivered.
     """
+    if require_capacity and area is None:
+        raise ValueError("Checking a Partner's capacity needs the service area.")
     groups: list[tuple[PlanningItem, ...]] = []
     for item in items:
         placed = False
@@ -137,7 +139,8 @@ def _build_sequential_groups(
                     mode=ServiceCompatibilityRule.Mode.SAME_PARTNER_SEQUENTIAL,
                 )
                 and (
-                    not require_capacity
+                    area is None
+                    or not require_capacity
                     or _eligible_partner_ids(
                         items=candidate,
                         area=area,
@@ -234,10 +237,42 @@ def _group_label(items: tuple[PlanningItem, ...]) -> str:
     return str(service.name)
 
 
+def visit_item_groups(
+    *,
+    cart: Cart,
+    area: ServiceArea | None = None,
+    at: datetime | None = None,
+) -> tuple[tuple[PlanningItem, ...], ...]:
+    """The cart's items split into the visits the Customer books: one tuple per professional.
+
+    The grouping `scheduling_groups` publishes, with the planning items themselves rather than
+    their ids, so the cart estimate can price each visit (`carts.pricing_preview`). Capacity is
+    never part of it, so no service area is needed: a cart is grouped the same way before the
+    Customer has given an address as after.
+    """
+
+    items = _planning_items(cart)
+    at = timezone.now() if at is None else at
+    rules = _current_rules(items, at=at)
+    return _build_sequential_groups(
+        _order_items_by_dependencies(items, rules=rules),
+        rules=rules,
+        area=area,
+        starts_at=at,
+        require_capacity=False,
+    )
+
+
+def scheduling_group_label(group: tuple[PlanningItem, ...]) -> str:
+    """The heading one visit is shown under, on the cart, the slot picker and the checkout."""
+
+    return _group_label(group)
+
+
 def scheduling_groups(
     *,
     cart: Cart,
-    area: ServiceArea,
+    area: ServiceArea | None = None,
     at: datetime | None = None,
 ) -> tuple[SchedulingGroup, ...]:
     """How this cart splits into separately-schedulable visits.
@@ -262,16 +297,7 @@ def scheduling_groups(
     rules, and the first time the two disagreed the Customer would be offered a
     visit the planner refuses to build.
     """
-    items = _planning_items(cart)
-    at = timezone.now() if at is None else at
-    rules = _current_rules(items, at=at)
-    grouped = _build_sequential_groups(
-        _order_items_by_dependencies(items, rules=rules),
-        rules=rules,
-        area=area,
-        starts_at=at,
-        require_capacity=False,
-    )
+    grouped = visit_item_groups(cart=cart, area=area, at=at)
     return tuple(
         SchedulingGroup(
             key=scheduling_group_key(entry.item.id for entry in group),

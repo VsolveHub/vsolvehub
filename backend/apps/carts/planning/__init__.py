@@ -42,10 +42,11 @@ from .grouping import (
     _order_items_by_dependencies,
     cart_suggestion_service_ids,
     scheduling_group_key,
+    scheduling_group_label,
     scheduling_groups,
+    visit_item_groups,
 )
 from .pricing import (
-    _allocate,
     _has_cross_visit_conflict,
     _policy_snapshot,
     _price_alternative,
@@ -62,7 +63,6 @@ __all__ = [
     "SchedulingGroup",
     "UnitInput",
     "_all_pairs_have_mode",
-    "_allocate",
     "_build_sequential_groups",
     "_cancellation_snapshot",
     "_candidate_alternatives",
@@ -87,5 +87,7 @@ __all__ = [
     "create_plan_quote",
     "resolve_cart_service_area",
     "scheduling_group_key",
+    "scheduling_group_label",
     "scheduling_groups",
+    "visit_item_groups",
 ]

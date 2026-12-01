@@ -30,7 +30,8 @@ from apps.partners.selectors import partner_available_during
 from apps.pricing.models import TaskRate
 
 MIN_PARALLEL_UNITS = 2
-UnitInput = tuple[tuple["PlanningItem", ...], datetime, int, int, int, tuple[UUID, ...]]
+#: (items, starts_at, duration_minutes, task_subtotal_paise, eligible_partner_ids) for one unit.
+UnitInput = tuple[tuple["PlanningItem", ...], datetime, int, int, tuple[UUID, ...]]
 
 
 @dataclass(frozen=True, slots=True)

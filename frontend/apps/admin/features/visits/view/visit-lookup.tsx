@@ -37,10 +37,12 @@ import {
 import { isUuid } from "@/features/shared/identifiers";
 
 import {
+  MORE_TIME_STATUS_LABEL,
   VISIT_STATUS_LABEL,
   useAssistedStart,
   useCancelVisit,
   useConfirmReplacement,
+  useGiveMoreTime,
   useVisit,
   visitActions,
   type OperationsBooking,
@@ -264,6 +266,7 @@ function VisitRecord({ booking }: { booking: OperationsBooking }) {
       {booking.fulfilment_unit_id && NEEDS_DISPATCH_HELP.has(booking.status) ? (
         <VisitDispatch unitId={booking.fulfilment_unit_id} />
       ) : null}
+      <RunningLate booking={booking} />
       {booking.operations_cancellation ? (
         <CancelVisit
           booking={booking}
@@ -300,6 +303,104 @@ function VisitRecord({ booking }: { booking: OperationsBooking }) {
         )}
       </Card>
     </>
+  );
+}
+
+/**
+ * Running late (`apps.fulfilment.more_time`): every "can you wait?" on this visit and how it ended,
+ * and — after you have spoken to the customer — a later arrival they agreed to. Giving more time
+ * reopens the partner's "On my way"; the start code at the door still decides the start.
+ */
+function RunningLate({ booking }: { booking: OperationsBooking }) {
+  const give = useGiveMoreTime();
+  const [minutes, setMinutes] = useState<number | null>(null);
+  const [reason, setReason] = useState("");
+  const options = booking.more_time_options;
+  const asks = booking.more_time_requests;
+
+  if (asks.length === 0 && options.length === 0 && !booking.customer_choice_until) return null;
+
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold text-text">Running late</h2>
+      {booking.customer_choice_until ? (
+        <p className="mt-2 text-sm text-warning-text">
+          The partner handed this visit back too late for a search. The customer is choosing a new
+          time or a refund until {when(booking.customer_choice_until)}; after that it is refunded in
+          full automatically.
+        </p>
+      ) : null}
+      {booking.arrival_extended_until ? (
+        <p className="mt-2 text-sm text-text-secondary">
+          Agreed later arrival: by {when(booking.arrival_extended_until)}
+        </p>
+      ) : null}
+      {asks.length > 0 ? (
+        <ol className="mt-3 space-y-2">
+          {asks.map((ask) => (
+            <li key={ask.id} className="text-sm">
+              <span className="text-text">
+                {ask.asked_by === "OPERATIONS" ? "Operations" : "Partner"}: reach by {when(ask.arrive_by)}
+              </span>
+              <span className="ml-2 text-text-secondary">
+                {MORE_TIME_STATUS_LABEL[ask.status] ?? ask.status} · asked {when(ask.created_at)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {options.length > 0 ? (
+        <div className="mt-4 space-y-3">
+          <p className="text-sm text-text-secondary">
+            Spoke to the customer and they will wait? Record the time they agreed to.
+          </p>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Later arrival">
+            {options.map((option) => (
+              <Button
+                key={option.minutes}
+                variant={minutes === option.minutes ? "primary" : "outline"}
+                aria-pressed={minutes === option.minutes}
+                onClick={() => setMinutes(option.minutes)}
+              >
+                {`By ${when(option.arrive_by)}`}
+              </Button>
+            ))}
+          </div>
+          <Field label="How the customer agreed">
+            <Textarea
+              value={reason}
+              maxLength={240}
+              placeholder="Customer agreed on a call"
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </Field>
+          {give.error ? (
+            <p role="alert" className="text-sm text-danger-text">
+              {friendlyErrorMessage(give.error)}
+            </p>
+          ) : null}
+          <Button
+            disabled={minutes === null || reason.trim().length === 0}
+            loading={give.isPending}
+            loadingLabel="Saving"
+            onClick={() =>
+              minutes !== null &&
+              give.mutate(
+                { bookingId: booking.id, minutes, reason: reason.trim(), expectedVersion: booking.version },
+                {
+                  onSuccess: () => {
+                    setMinutes(null);
+                    setReason("");
+                  },
+                },
+              )
+            }
+          >
+            Give more time
+          </Button>
+        </div>
+      ) : null}
+    </Card>
   );
 }
 

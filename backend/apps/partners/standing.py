@@ -27,6 +27,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from django.conf import settings
 from django.utils import timezone
 
 from apps.catalog.models import M2VariantConfiguration
@@ -165,3 +166,44 @@ def pattern_reached(
     if policy is None or threshold is None:
         return False
     return event_count(partner=partner, kind=kind, since=policy.window_start(at=at)) >= threshold
+
+
+@dataclass(frozen=True, slots=True)
+class NoShowConsequence:
+    """What a partner's latest missed home visit means for them, by the owner's rule."""
+
+    #: Missed visits inside `M1_NO_SHOW_WINDOW_DAYS`, the latest included.
+    no_shows_in_window: int
+    #: No instant or same-day offers until then; `None` when this miss does not pause them.
+    pause_until: datetime | None
+    #: Whether Operations must now review the partner.
+    needs_review: bool
+
+
+def visit_no_show_consequence(
+    *, partner: PartnerProfile, at: datetime | None = None
+) -> NoShowConsequence:
+    """The owner's rule for missed home visits (30 November 2026), read after the miss is recorded.
+
+    First miss inside the window: a warning, nothing more. Second: no instant or same-day offers
+    for `M1_NO_SHOW_PAUSE_DAYS`. Third and beyond: the pause again, and an Operations review —
+    a person decides about suspension, never this function. The numbers are settings so the
+    owner can move them without a release.
+    """
+
+    now = at or timezone.now()
+    count = event_count(
+        partner=partner,
+        kind=PartnerStandingEvent.Kind.VISIT_NO_SHOW,
+        since=now - timedelta(days=settings.M1_NO_SHOW_WINDOW_DAYS),
+    )
+    pause_until = (
+        now + timedelta(days=settings.M1_NO_SHOW_PAUSE_DAYS)
+        if count >= settings.M1_NO_SHOW_PAUSE_AT
+        else None
+    )
+    return NoShowConsequence(
+        no_shows_in_window=count,
+        pause_until=pause_until,
+        needs_review=count >= settings.M1_NO_SHOW_REVIEW_AT,
+    )

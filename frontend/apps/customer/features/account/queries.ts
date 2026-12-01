@@ -93,6 +93,8 @@ export interface PreferenceInput {
   channel: PreferenceChannel;
   purpose: string;
   isEnabled: boolean;
+  /** Where the choice was made; kept on the WhatsApp consent receipt. Defaults to settings. */
+  consentSource?: "settings" | "checkout" | "booking_page";
 }
 
 /**
@@ -120,6 +122,7 @@ export function useSetCommunicationPreference() {
             channel: input.channel,
             purpose: input.purpose,
             is_enabled: input.isEnabled,
+            ...(input.consentSource ? { consent_source: input.consentSource } : {}),
           },
         }),
       ),

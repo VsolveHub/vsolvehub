@@ -5,6 +5,8 @@
     python manage.py whatsapp_templates submit            # every template not yet on Meta
     python manage.py whatsapp_templates submit --only customer_booking_confirmed,job_invite
     python manage.py whatsapp_templates submit --resubmit-rejected  # after rewording one
+    python manage.py whatsapp_templates submit --update --only customer_booking_confirmed
+        # send the current text and buttons as an edit of a template already on Meta
 
 Every template comes from `notifications.channel_plan`, so what Meta approves is exactly what the
 code sends: the name is the template code, the body is the route's text with `{{1}}`, `{{2}}` …,
@@ -25,8 +27,11 @@ import requests
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.notifications.channel_plan import PLAN, Route
-from apps.notifications.management.commands.channel_templates import whatsapp_body
+from apps.notifications.channel_plan import Route
+from apps.notifications.management.commands.channel_templates import (
+    channel_routes,
+    whatsapp_body,
+)
 from apps.notifications.models import NotificationIntent
 
 #: An example per variable name, as Meta's reviewers will read it. Realistic values get templates
@@ -52,6 +57,7 @@ SAMPLE_VALUES: Final[dict[str, str]] = {
     "host_name": "Lakshmi",
     "job_title": "AC technician",
     "mode": "in person",
+    "paid_amount": "2,500",
     "partner_name": "Ravi",
     "pin": "4821",
     "place": "Kukatpally, Hyderabad",
@@ -59,6 +65,9 @@ SAMPLE_VALUES: Final[dict[str, str]] = {
     "quote_amount": "450",
     "reason": "The photo is blurred",
     "refund_amount": "2,500",
+    "target_id": "3f2b8c1e-5d4a-4f6b-9c2d-7e8a1b0c4d5f",
+    "time": "9:00 am",
+    "tracking_code": "K7Q2MX9A3P",
     "response_text": "Yes, a room is free from the 20th",
     "service": "AC service",
     "start_date": "18 Nov 2026",
@@ -73,11 +82,7 @@ SAMPLE_VALUES: Final[dict[str, str]] = {
 
 
 def whatsapp_routes() -> dict[str, Route]:
-    return {
-        code: route
-        for code, route in PLAN.items()
-        if route.channel == NotificationIntent.Channel.WHATSAPP
-    }
+    return channel_routes(NotificationIntent.Channel.WHATSAPP)
 
 
 def template_request(code: str, route: Route) -> dict[str, Any]:
@@ -86,11 +91,27 @@ def template_request(code: str, route: Route) -> dict[str, Any]:
     body: dict[str, Any] = {"type": "BODY", "text": whatsapp_body(route)}
     if route.variables:
         body["example"] = {"body_text": [[SAMPLE_VALUES[name] for name in route.variables]]}
+    components: list[dict[str, Any]] = [body]
+    if route.button is not None:
+        button = route.button
+        components.append(
+            {
+                "type": "BUTTONS",
+                "buttons": [
+                    {
+                        "type": "URL",
+                        "text": button.label,
+                        "url": f"{button.url_base}{{{{1}}}}",
+                        "example": [f"{button.url_base}{SAMPLE_VALUES[button.value]}"],
+                    }
+                ],
+            }
+        )
     return {
         "name": code,
         "language": settings.WHATSAPP_TEMPLATE_LANGUAGE,
         "category": "UTILITY",
-        "components": [body],
+        "components": components,
     }
 
 
@@ -106,6 +127,14 @@ class Command(BaseCommand):
             action="store_true",
             help="Also send the current text of REJECTED templates back for review.",
         )
+        parser.add_argument(
+            "--update",
+            action="store_true",
+            help=(
+                "Send the current text and buttons of the --only templates as an edit, whatever "
+                "their status (adding the link button to an approved template, for one)."
+            ),
+        )
 
     def handle(self, *_args: Any, **options: Any) -> None:
         routes = whatsapp_routes()
@@ -115,6 +144,8 @@ class Command(BaseCommand):
             if unknown:
                 raise CommandError(f"Not WhatsApp templates in channel_plan: {sorted(unknown)}")
             routes = {code: route for code, route in routes.items() if code in wanted}
+        if options["update"] and not options["only"]:
+            raise CommandError("--update edits approved templates; name them with --only.")
         if options["action"] == "submit" and options["dry_run"]:
             for code, route in routes.items():
                 self.stdout.write(f"--- {code}\n{template_request(code, route)}\n")
@@ -124,7 +155,12 @@ class Command(BaseCommand):
         if options["action"] == "status":
             self._status(routes, existing)
         else:
-            self._submit(routes, existing, resubmit_rejected=bool(options["resubmit_rejected"]))
+            self._submit(
+                routes,
+                existing,
+                resubmit_rejected=bool(options["resubmit_rejected"]),
+                update=bool(options["update"]),
+            )
 
     def _url(self) -> str:
         account = settings.WHATSAPP_BUSINESS_ACCOUNT_ID
@@ -185,6 +221,7 @@ class Command(BaseCommand):
         existing: dict[str, dict[str, Any]],
         *,
         resubmit_rejected: bool,
+        update: bool = False,
     ) -> None:
         sent = skipped = failed = 0
         for code, route in routes.items():
@@ -192,7 +229,9 @@ class Command(BaseCommand):
             request = template_request(code, route)
             if current is None:
                 url = self._url()
-            elif resubmit_rejected and current.get("status") == "REJECTED" and current.get("id"):
+            elif current.get("id") and (
+                update or (resubmit_rejected and current.get("status") == "REJECTED")
+            ):
                 # An edit takes the components (and category) only; name and language stay.
                 url = self._edit_url(str(current["id"]))
                 request = {key: request[key] for key in ("category", "components")}

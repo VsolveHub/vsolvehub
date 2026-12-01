@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useBookingGroup } from "@/features/bookings/queries";
 import { useVisit } from "@/features/visit/queries";
 import { VisitPanel } from "@/features/visit/view/visit-panel";
-import { VisitStatusBadge } from "@/features/visit/view/visit-status";
+import { VisitStatusBadge, isVisitLate } from "@/features/visit/view/visit-status";
 
 export function BookingVisit({ groupId, bookingId }: { groupId: string; bookingId: string }) {
   const router = useRouter();
@@ -50,7 +50,9 @@ export function BookingVisit({ groupId, bookingId }: { groupId: string; bookingI
         />
       }
     >
-      {visitQuery.data ? <VisitStatusBadge status={visitQuery.data.status} /> : null}
+      {visitQuery.data ? (
+        <VisitStatusBadge status={visitQuery.data.status} late={isVisitLate(visitQuery.data)} />
+      ) : null}
       <VisitPanel bookingId={bookingId} groupId={groupId} />
     </Screen>
   );

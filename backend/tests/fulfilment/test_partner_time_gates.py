@@ -282,7 +282,8 @@ def test_projection_publishes_the_gates_and_only_the_actions_open_now() -> None:
         "arrival_closes_at": _closes(booked).isoformat(),
     }
     assert before["allowed_actions"] == ["PARTNER_RELEASE"]
-    assert at_open["allowed_actions"] == ["MARK_EN_ROUTE", "PARTNER_RELEASE"]
+    # "Running late" opens with "On my way" (`more_time`): telling early is what we want.
+    assert at_open["allowed_actions"] == ["MARK_EN_ROUTE", "PARTNER_RELEASE", "REQUEST_MORE_TIME"]
 
 
 # --------------------------------------------------------------------------------------------

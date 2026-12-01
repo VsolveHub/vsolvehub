@@ -9,6 +9,9 @@ import type { Catalog, Locale } from "@vsolve/mobile-ui";
  */
 
 const en: Catalog = {
+  "notifications.whatsapp.heading": "WhatsApp and SMS",
+  "notifications.whatsapp.hint": "Job confirmations, reminders and changes. Important ones also come by SMS.",
+  "notifications.whatsapp.saveError": "We could not save that. Try again.",
   "notifications.bell.ariaLabel.unknown": "Notifications",
   "notifications.bell.ariaLabel.none": "Notifications, nothing unread",
   "notifications.bell.ariaLabel.count": "Notifications, {count} unread",
@@ -133,9 +136,14 @@ const en: Catalog = {
   "presence.areaPicker.highDemand": "High booking demand",
 
   "presence.account.loading": "Loading your account…",
+  "presence.paused.title": "No instant jobs until {date}",
+  "presence.paused.body": "You missed booked jobs, so instant offers are paused for now. Jobs booked ahead still come to you.",
 };
 
 const te: Catalog = {
+  "notifications.whatsapp.heading": "WhatsApp మరియు SMS",
+  "notifications.whatsapp.hint": "పని కన్ఫర్మేషన్లు, గుర్తుచేయడాలు, మార్పులు. ముఖ్యమైనవి SMSలో కూడా వస్తాయి.",
+  "notifications.whatsapp.saveError": "సేవ్ కాలేదు. మళ్లీ ప్రయత్నించండి.",
   "notifications.bell.ariaLabel.unknown": "నోటిఫికేషన్లు",
   "notifications.bell.ariaLabel.none": "నోటిఫికేషన్లు, ఏదీ చదవనివి లేవు",
   "notifications.bell.ariaLabel.count": "నోటిఫికేషన్లు, {count} చదవనివి",
@@ -260,9 +268,14 @@ const te: Catalog = {
   "presence.areaPicker.highDemand": "డిమాండ్ ఎక్కువగా ఉంది",
 
   "presence.account.loading": "మీ అకౌంట్ లోడ్ అవుతోంది…",
+  "presence.paused.title": "{date} వరకు ఇన్‌స్టంట్ పనులు రావు",
+  "presence.paused.body": "మీరు బుక్ అయిన పనులకు వెళ్లలేదు, అందుకే ఇన్‌స్టంట్ ఆఫర్లు కొంతకాలం ఆపాము. ముందుగా బుక్ అయిన పనులు మాత్రం వస్తాయి.",
 };
 
 const hi: Catalog = {
+  "notifications.whatsapp.heading": "WhatsApp और SMS",
+  "notifications.whatsapp.hint": "काम की पुष्टि, याद दिलाना और बदलाव। ज़रूरी बातें SMS पर भी आती हैं।",
+  "notifications.whatsapp.saveError": "सेव नहीं हुआ। फिर से कोशिश करें।",
   "notifications.bell.ariaLabel.unknown": "नोटिफ़िकेशन",
   "notifications.bell.ariaLabel.none": "नोटिफ़िकेशन, कोई नया नहीं",
   "notifications.bell.ariaLabel.count": "नोटिफ़िकेशन, {count} नए",
@@ -387,6 +400,8 @@ const hi: Catalog = {
   "presence.areaPicker.highDemand": "ज़्यादा डिमांड है",
 
   "presence.account.loading": "आपका अकाउंट लोड हो रहा है…",
+  "presence.paused.title": "{date} तक इंस्टेंट काम नहीं मिलेंगे",
+  "presence.paused.body": "आप बुक हुए कामों पर नहीं गए, इसलिए इंस्टेंट ऑफर अभी रोके गए हैं। पहले से बुक काम आपको मिलते रहेंगे।",
 };
 
 export const catalogsByLocale: Record<Locale, Catalog> = {

@@ -20,7 +20,9 @@ META_BODY_MAX = 1024
 
 @pytest.mark.parametrize("code", sorted(whatsapp_routes()))
 def test_every_value_has_an_example(code: str) -> None:
-    missing = set(whatsapp_routes()[code].variables) - set(SAMPLE_VALUES)
+    route = whatsapp_routes()[code]
+    needed = set(route.variables) | ({route.button.value} if route.button else set())
+    missing = needed - set(SAMPLE_VALUES)
 
     assert not missing, f"{code} has no example for {sorted(missing)}"
 
@@ -33,10 +35,20 @@ def test_the_request_is_the_text_the_code_sends(code: str) -> None:
 
     assert request["name"] == code
     assert request["category"] == "UTILITY"
-    [body] = request["components"]
+    body, *rest = request["components"]
     assert body["text"] == whatsapp_body(route)
     assert len(body["text"]) <= META_BODY_MAX
     if route.variables:
         assert len(body["example"]["body_text"][0]) == len(route.variables)
     else:
         assert "example" not in body
+    if route.button is None:
+        assert rest == []
+    else:
+        [buttons] = rest
+        [button] = buttons["buttons"]
+        assert buttons["type"] == "BUTTONS"
+        assert button["type"] == "URL"
+        assert button["text"] == route.button.label
+        assert button["url"] == route.button.url_base + "{{1}}"
+        assert button["example"] == [route.button.url_base + SAMPLE_VALUES[route.button.value]]

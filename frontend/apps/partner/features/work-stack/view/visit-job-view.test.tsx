@@ -44,6 +44,8 @@ function confirmedVisit(overrides: Partial<PartnerVisit> = {}): PartnerVisit {
     arrived_at: null,
     customer_unavailable_wait_started_at: null,
     late_declared_at: null,
+    assignment_acknowledged_at: null,
+    more_time: null,
     work_tasks: [],
     evidence: [],
     active_amendment: null,
@@ -181,7 +183,7 @@ describe("the clocked steps and the door (contract 1.82.0)", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/“I am on my way” opens at/);
   });
 
-  it("tells the Partner a closed window needs support rather than hiding the step", () => {
+  it("says a closed window has closed rather than hiding the step", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-08-20T11:00:00Z"));
 
@@ -190,7 +192,31 @@ describe("the clocked steps and the door (contract 1.82.0)", () => {
     );
 
     expect(screen.queryByRole("button", { name: "I have arrived" })).not.toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(/closed at .* Contact support/);
+    expect(screen.getByRole("status")).toHaveTextContent(/“I have arrived” closed at/);
+  });
+
+  it("offers asking the customer for more time once the window has closed (1 Dec 2026)", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-20T11:00:00Z"));
+
+    renderVisit(
+      confirmedVisit({
+        status: "EN_ROUTE",
+        allowed_actions: ["PARTNER_RELEASE", "REQUEST_MORE_TIME"],
+        more_time: {
+          can_ask: true,
+          blocked_reason: null,
+          options: [{ minutes: 30, arrive_by: "2026-08-20T11:30:00Z", needs_customer_ok: true }],
+          asks_left: 2,
+          pending: null,
+          latest: null,
+          extended_until: null,
+        },
+      }),
+    );
+
+    expect(screen.getByRole("heading", { name: "Ask the customer for more time" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ask for more time" })).toBeInTheDocument();
   });
 
   it("keeps the address locked, with the unlock time, until the server sends it", () => {

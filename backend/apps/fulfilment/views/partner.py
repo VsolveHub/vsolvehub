@@ -34,12 +34,14 @@ from apps.fulfilment.amendments import propose_scope_amendment
 from apps.fulfilment.evidence import record_work_evidence, request_work_evidence_upload
 from apps.fulfilment.exceptions import RoutingUnavailableApiError, SiteDetailsLockedApiError
 from apps.fulfilment.gates import booking_gates, discloses_site_details
+from apps.fulfilment.more_time import ask_for_more_time
 from apps.fulfilment.otp import verify_start_otp
 from apps.fulfilment.serializers import (
     CustomerContactAttemptRequestSerializer,
     EvidenceFinalizeRequestSerializer,
     EvidenceUploadGrantSerializer,
     EvidenceUploadRequestSerializer,
+    MoreTimeAskRequestSerializer,
     PartnerBookingListQuerySerializer,
     PartnerBookingPageSerializer,
     PartnerBookingSerializer,
@@ -58,6 +60,7 @@ from apps.fulfilment.services import (
     mark_en_route,
     record_customer_contact_attempt,
 )
+from apps.fulfilment.visit_clock import confirm_attendance
 from apps.identity.models import User
 from apps.locations.routing import RoutingError, compute_route
 from apps.partners.models import PartnerProfile
@@ -355,6 +358,32 @@ class PartnerAbortView(_PartnerCommandView):
         )
 
 
+class PartnerConfirmAttendanceView(_PartnerCommandView):
+    """ "Yes, I'll be there": the answer to the evening-before question (`visit_clock`)."""
+
+    operation = "fulfilment.confirm_attendance"
+
+    @extend_schema(
+        tags=[FULFILMENT_TAG],
+        operation_id="partner_booking_confirm_attendance",
+        parameters=[IDEMPOTENCY_KEY_HEADER],
+        request=VersionedCommandSerializer,
+        responses={200: PartnerBookingSerializer, **_ERRORS_4XX},
+    )
+    def post(self, request: Request, booking_id: UUID) -> Response:
+        return super().post(request, booking_id)
+
+    def run(
+        self, *, booking: Booking, profile: PartnerProfile, data: dict[str, Any], key: str
+    ) -> None:
+        confirm_attendance(
+            booking_id=booking.id,
+            partner_id=profile.id,
+            expected_version=data["expected_version"],
+            idempotency_key=key,
+        )
+
+
 class PartnerReleaseView(_PartnerCommandView):
     """Give the job back, with a reason and no penalty attached.
 
@@ -595,3 +624,35 @@ class PartnerEvidenceFinalizeView(APIView):
                 work_task_id=serializer.validated_data.get("work_task_id"),
             )
         return Response(WorkEvidenceSerializer(evidence).data, status=status.HTTP_201_CREATED)
+
+
+class PartnerMoreTimeView(_PartnerCommandView):
+    """ "Running late": the partner says how much later they will come (`more_time`).
+
+    Inside what the visit allows the Customer is told; past it they are asked whether to wait,
+    and the answer reopens "On my way" and "Arrived". Never cancels anything.
+    """
+
+    operation = "fulfilment.partner_more_time"
+    request_serializer = MoreTimeAskRequestSerializer
+
+    @extend_schema(
+        tags=[FULFILMENT_TAG],
+        operation_id="partner_booking_more_time",
+        parameters=[IDEMPOTENCY_KEY_HEADER],
+        request=MoreTimeAskRequestSerializer,
+        responses={200: PartnerBookingSerializer, **_ERRORS_4XX},
+    )
+    def post(self, request: Request, booking_id: UUID) -> Response:
+        return super().post(request, booking_id)
+
+    def run(
+        self, *, booking: Booking, profile: PartnerProfile, data: dict[str, Any], key: str
+    ) -> None:
+        ask_for_more_time(
+            booking_id=booking.id,
+            partner_id=profile.id,
+            minutes=data["minutes"],
+            expected_version=data["expected_version"],
+            idempotency_key=key,
+        )

@@ -10,8 +10,21 @@ import re
 import pytest
 
 from apps.mobile.push_templates import registered_push_template_codes
-from apps.notifications.channel_plan import PLAN, Route
+from apps.notifications.channel_plan import (
+    DLT_MAX_VALUES,
+    DLT_TAGS,
+    LINK_VALUES,
+    PLAN,
+    PUSH_NOTICE_VALUES,
+    STATUS_LINK,
+    TWO_PART_SMS,
+    LinkButton,
+    Route,
+    route_for,
+    routes_for,
+)
 from apps.notifications.management.commands.channel_templates import (
+    channel_routes,
     dlt_text,
     msg91_text,
     whatsapp_body,
@@ -19,13 +32,41 @@ from apps.notifications.management.commands.channel_templates import (
 from apps.notifications.models import NotificationIntent
 from apps.notifications.templates_registry import _TEMPLATES, registered_template_codes
 
+WHATSAPP = NotificationIntent.Channel.WHATSAPP
+SMS = NotificationIntent.Channel.SMS
+
 _PLACEHOLDER = re.compile(r"\{([a-z0-9_]+)\}")
 _ENDS_WITH_A_VALUE = re.compile(r"\}[\s.!?,;:)\"']*$")
 
 #: The split agreed in the notification channel plan, less `job_invite`, which Meta classed as
-#: marketing (14 Nov 2026) and now stays in-app and push only.
-WHATSAPP_ROUTES = 71
-SMS_ROUTES = 7
+#: marketing (14 Nov 2026), plus the visit clock's five notices (1 Dec 2026).
+WHATSAPP_ROUTES = 79
+#: The five moments a booking must reach a phone without data — confirmed, on the way, arrived,
+#: late, cancelled (and its no-show form) — plus the partner's side of each (1 Dec 2026).
+SMS_ROUTES = 17
+#: One SMS segment of plain GSM text. Longer is billed as two.
+SMS_SEGMENT = 160
+#: Realistic value lengths for the segment check; anything not named is 12 characters.
+_TYPICAL_LENGTH = {
+    "service": 18,
+    "partner_name": 8,
+    "when": 18,
+    "time": 8,
+    "tracking_code": 10,
+    "refund_amount": 6,
+    # The SMS-only values (`channel_plan.LINK_VALUES`): a whole link at its real length.
+    "paid_amount": 6,
+    "booking": len("AC service on Tue 2 Dec, 9:00 am"),
+    "status_url": len("https://www.vsolvehub.com/t?c=K7Q2MX9A3P"),
+    "receipt_url": len("https://www.vsolvehub.com/t?c=K7Q2MX9A3P&receipt=1"),
+    "jobs_url": len("https://partner.vsolvehub.com/work/all"),
+}
+#: Two GSM parts: what the one long receipt SMS may run to.
+SMS_TWO_PARTS = 306
+
+ALL_ROUTES = [(code, route) for code, routes in PLAN.items() for route in routes]
+SMS_ROUTE_IDS = [code for code, route in ALL_ROUTES if route.channel == SMS]
+WHATSAPP_ROUTE_IDS = [code for code, route in ALL_ROUTES if route.channel == WHATSAPP]
 
 
 def _source_values(code: str) -> set[str]:
@@ -34,14 +75,29 @@ def _source_values(code: str) -> set[str]:
     if code in registered_template_codes():
         title, body = _TEMPLATES[code]
         return set(_PLACEHOLDER.findall(f"{title} {body}"))
-    return set()  # A push-only notice: its copy has no values.
+    return set(PUSH_NOTICE_VALUES.get(code, ()))  # a push-only notice: its documented values
+
+
+def _values(route: Route) -> set[str]:
+    values = set(route.variables)
+    if route.button is not None:
+        values.add(route.button.value)
+    return values
 
 
 def test_the_plan_has_the_agreed_split() -> None:
-    channels = [route.channel for route in PLAN.values()]
+    channels = [route.channel for _code, route in ALL_ROUTES]
 
-    assert channels.count(NotificationIntent.Channel.WHATSAPP) == WHATSAPP_ROUTES
-    assert channels.count(NotificationIntent.Channel.SMS) == SMS_ROUTES
+    assert channels.count(WHATSAPP) == WHATSAPP_ROUTES
+    assert channels.count(SMS) == SMS_ROUTES
+
+
+@pytest.mark.parametrize("code", sorted(PLAN))
+def test_a_notice_has_at_most_one_route_per_channel(code: str) -> None:
+    channels = [route.channel for route in routes_for(code)]
+
+    assert channels
+    assert len(channels) == len(set(channels))
 
 
 @pytest.mark.parametrize("code", sorted(PLAN))
@@ -51,45 +107,134 @@ def test_every_route_is_a_notice_that_exists(code: str) -> None:
 
 @pytest.mark.parametrize("code", sorted(PLAN))
 def test_every_route_asks_only_for_values_its_notice_carries(code: str) -> None:
-    missing = set(PLAN[code].variables) - _source_values(code)
+    for route in routes_for(code):
+        missing = _values(route) - _source_values(code) - set(LINK_VALUES)
 
-    assert not missing, f"{code} needs {sorted(missing)}, which its notice is never written with"
+        assert not missing, (
+            f"{code} needs {sorted(missing)}, which its notice is never written with"
+        )
 
 
 @pytest.mark.parametrize("code", sorted(PLAN))
 def test_every_text_starts_with_the_brand_and_not_a_value(code: str) -> None:
     # Meta refuses a template whose body starts with a variable.
-    assert PLAN[code].text.startswith("V Solve Hub: ")
+    for route in routes_for(code):
+        assert route.text.startswith("V Solve Hub: ")
 
 
-@pytest.mark.parametrize("code", sorted(PLAN))
-def test_no_text_ends_with_a_value(code: str) -> None:
+@pytest.mark.parametrize("code", sorted(set(WHATSAPP_ROUTE_IDS)))
+def test_no_whatsapp_text_ends_with_a_value(code: str) -> None:
     # Meta refuses a template whose body ends with a variable, and a value followed only by
     # punctuation ("... on {when}.") counts as ending with it: eight templates were refused so.
-    assert not _ENDS_WITH_A_VALUE.search(PLAN[code].text)
+    # DLT has no such rule, which is why an SMS may end with its status link's code.
+    route = route_for(code, WHATSAPP)
+
+    assert route is not None
+    assert not _ENDS_WITH_A_VALUE.search(route.text)
 
 
-@pytest.mark.parametrize(
-    "code",
-    sorted(code for code, r in PLAN.items() if r.channel == NotificationIntent.Channel.SMS),
-)
-def test_sms_texts_fit_one_dlt_template(code: str) -> None:
-    text = PLAN[code].text
+@pytest.mark.parametrize("code", sorted(set(SMS_ROUTE_IDS)))
+def test_sms_texts_fit_one_dlt_template_and_one_segment(code: str) -> None:
+    route = route_for(code, SMS)
+    assert route is not None
+    text = route.text
 
     assert "\n" not in text
-    # Plain GSM text: a curly quote or a dash would make it a Unicode SMS at twice the cost.
+    # Plain GSM text: a curly quote, a dash or ₹ would make it a Unicode SMS at twice the cost.
     assert text.isascii()
+    typical = _PLACEHOLDER.sub(lambda match: "x" * _TYPICAL_LENGTH.get(match.group(1), 12), text)
+    limit = SMS_TWO_PARTS if code in TWO_PART_SMS else SMS_SEGMENT
+    assert len(typical) <= limit, f"{code} is {len(typical)} characters with typical values"
+    # Airtel's three values per template, without a separate justification.
+    assert len(route.variables) <= DLT_MAX_VALUES, f"{code} has {len(route.variables)} values"
+
+
+@pytest.mark.parametrize("code", sorted(set(SMS_ROUTE_IDS)))
+def test_every_booking_sms_carries_its_link(code: str) -> None:
+    route = route_for(code, SMS)
+    assert route is not None
+    if code.startswith("customer_"):
+        assert route.text.endswith(("{status_url}", "{receipt_url}"))
+    if code.startswith("partner_"):
+        assert route.text.endswith("{jobs_url}")
+
+
+@pytest.mark.parametrize("code", sorted(set(SMS_ROUTE_IDS)))
+def test_every_sms_value_has_a_specific_dlt_tag(code: str) -> None:
+    # Airtel checks typed tags against the value; a free-text `{#var#}` is not used (1 Dec 2026).
+    route = route_for(code, SMS)
+    assert route is not None
+    for value in route.variables:
+        assert value in DLT_TAGS, f"{code} sends {value}, which has no specific DLT tag"
+        assert dlt_text(route).count("{#var#}") == 0
+
+
+def test_link_buttons_are_on_whatsapp_only_and_end_in_a_link_value() -> None:
+    buttons = [(code, route) for code, route in ALL_ROUTES if route.button is not None]
+
+    assert buttons
+    for code, route in buttons:
+        assert route.channel == WHATSAPP, code
+        assert route.button is not None
+        assert route.button.value in LINK_VALUES, code
+        assert route.button.url_base.startswith("https://"), code
+
+
+def test_customer_booking_messages_track_and_partner_ones_open_the_job() -> None:
+    for code in (
+        "customer_booking_confirmed",
+        "customer_visit_late",
+        "customer_booking_cancelled",
+        "customer_visit_no_show",
+        "customer_visit_work_submitted",
+    ):
+        route = route_for(code, WHATSAPP)
+        assert route is not None and route.button is not None
+        assert route.button.value == "tracking_code"
+    for code in (
+        "partner_booking_confirmed",
+        "partner_visit_late",
+        "partner_visit_confirm_tomorrow",
+    ):
+        route = route_for(code, WHATSAPP)
+        assert route is not None and route.button is not None
+        assert route.button.value == "target_id"
+
+
+def test_a_notice_outside_the_plan_has_no_routes() -> None:
+    assert routes_for("not_a_notice") == ()
+    assert route_for("not_a_notice", SMS) is None
+
+
+def test_channel_routes_lists_every_route_on_one_channel() -> None:
+    assert len(channel_routes(WHATSAPP)) == WHATSAPP_ROUTES
+    assert len(channel_routes(SMS)) == SMS_ROUTES
 
 
 def test_whatsapp_numbers_values_in_order_and_repeats_take_their_own_number() -> None:
-    route = Route(NotificationIntent.Channel.WHATSAPP, "V Solve Hub: {a} and {b}, then {a}.")
+    route = Route(WHATSAPP, "V Solve Hub: {a} and {b}, then {a}.")
 
     assert route.variables == ("a", "b", "a")
     assert whatsapp_body(route) == "V Solve Hub: {{1}} and {{2}}, then {{3}}."
 
 
 def test_sms_text_converts_to_dlt_and_msg91_forms() -> None:
-    route = Route(NotificationIntent.Channel.SMS, "V Solve Hub: {partner_name} has arrived.")
+    route = Route(SMS, "V Solve Hub: {partner_name} comes at {time}. Track: {status_url}")
 
-    assert dlt_text(route) == "V Solve Hub: {#var#} has arrived."
-    assert msg91_text(route) == "V Solve Hub: ##partner_name## has arrived."
+    assert (
+        dlt_text(route) == "V Solve Hub: {#alphanumeric#} comes at {#alphanumeric#}. Track: {#url#}"
+    )
+    assert msg91_text(route) == (
+        "V Solve Hub: ##partner_name## comes at ##time##. Track: ##status_url##"
+    )
+
+
+def test_a_button_does_not_change_the_body_numbering() -> None:
+    route = Route(
+        WHATSAPP,
+        "V Solve Hub: {service} is booked.",
+        button=LinkButton("Track booking", STATUS_LINK, "tracking_code"),
+    )
+
+    assert route.variables == ("service",)
+    assert whatsapp_body(route) == "V Solve Hub: {{1}} is booked."

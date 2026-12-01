@@ -29,7 +29,7 @@ export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ next?: string }>();
   const status = useAuthStore((state) => state.status);
-  const flow = useMobileOtpFlow({ getReferralCode: readPendingReferral });
+  const flow = useMobileOtpFlow({ getReferralCode: readPendingReferral, offerWhatsAppUpdates: true });
   const next = safeNextPath(typeof params.next === "string" ? params.next : null);
   useEffect(() => {
     if (status !== "signedIn") return;

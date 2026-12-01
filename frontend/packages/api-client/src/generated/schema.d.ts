@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.121.0)
- * Checksum: 8fcc30f7e77a97d5
+ * Source:   contracts/openapi/v1.yaml (version 1.123.0)
+ * Checksum: 37ab5a7c996a6f24
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -532,6 +532,28 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["booking_completion_dispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{booking_id}/more-time/allow/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description "Yes, I will wait": the Customer agrees to the later time their professional asked for.
+         *
+         *     The same answer the status link gives in one tap (`carts.tracking_views`). A request id that
+         *     is not one of this Customer's open questions answers 404, whatever the reason.
+         */
+        post: operations["booking_more_time_allow"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3005,6 +3027,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/bookings/{booking_id}/more-time/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Operations records a later arrival the Customer agreed to on the phone (`more_time`).
+         *
+         *     Moves no money, so no step-up; the operator and their note go on the visit's history.
+         */
+        post: operations["operations_booking_more_time"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/bookings/{booking_id}/recover/": {
         parameters: {
             query?: never;
@@ -3748,6 +3791,23 @@ export interface paths {
         };
         /** @description Operations touches across every request in the last thirty days, by action, with the mean per touched request. `M2-AC-810` measures against this. */
         get: operations["m2_operations_touch_rollup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/notification-health/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET /operations/notification-health/?hours=24` — Operations only. */
+        get: operations["operations_notification_health"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6255,6 +6315,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/partner/bookings/{booking_id}/confirm-attendance/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description "Yes, I'll be there": the answer to the evening-before question (`visit_clock`). */
+        post: operations["partner_booking_confirm_attendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/partner/bookings/{booking_id}/contact-attempts/": {
         parameters: {
             query?: never;
@@ -6352,6 +6429,28 @@ export interface paths {
          *     through the API server buys nothing and costs availability.
          */
         post: operations["partner_booking_evidence_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/bookings/{booking_id}/more-time/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description "Running late": the partner says how much later they will come (`more_time`).
+         *
+         *     Inside what the visit allows the Customer is told; past it they are asked whether to wait,
+         *     and the answer reopens "On my way" and "Arrived". Never cancels anything.
+         */
+        post: operations["partner_booking_more_time"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9805,6 +9904,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/track/{code}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET /track/{code}/`, signed in or not. Unknown and expired codes answer the same 404. */
+        get: operations["booking_status_link_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{code}/more-time/{request_id}/allow/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description `POST /track/{code}/more-time/{request_id}/allow/`: "Yes, I will wait", from the link.
+         *
+         *     The one thing the status link can do without signing in (`carts.tracking`). A code and a
+         *     question that do not belong together answer the same 404 as an unknown code; a closed question
+         *     answers 400 with what the Customer can do instead.
+         */
+        post: operations["booking_status_link_allow_more_time"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9962,9 +10101,10 @@ export interface components {
          *     * `ABORT_WORK` - ABORT_WORK
          *     * `SUBMIT_COMPLETION` - SUBMIT_COMPLETION
          *     * `PARTNER_RELEASE` - PARTNER_RELEASE
+         *     * `REQUEST_MORE_TIME` - REQUEST_MORE_TIME
          * @enum {string}
          */
-        AllowedActionsEnum: "MARK_EN_ROUTE" | "MARK_ARRIVED" | "CUSTOMER_UNAVAILABLE_WAIT_STARTED" | "START_WORK" | "ABORT_WORK" | "SUBMIT_COMPLETION" | "PARTNER_RELEASE";
+        AllowedActionsEnum: "MARK_EN_ROUTE" | "MARK_ARRIVED" | "CUSTOMER_UNAVAILABLE_WAIT_STARTED" | "START_WORK" | "ABORT_WORK" | "SUBMIT_COMPLETION" | "PARTNER_RELEASE" | "REQUEST_MORE_TIME";
         AmendmentApprovalResult: {
             amendment: components["schemas"]["ScopeAmendment"];
             /** Format: uuid */
@@ -10670,16 +10810,21 @@ export interface components {
          *
          *     Named `estimate` on the wire and nowhere called a quote. A `Quote` needs an address and a
          *     chosen arrival window and is the only number anybody is held to; this applies the same
-         *     policy and the same arithmetic to what a cart actually knows, so the two agree unless
-         *     something real differs.
+         *     per-visit rule (`apps.pricing.visit_price`) to what a cart actually knows, so the two agree
+         *     unless something real differs.
          *
+         *     `visits` is the breakdown, one entry per professional; the top-level figures are their sums.
          *     `minimum_visit_topup` is published rather than folded into the subtotal, because a customer
-         *     who sees a ₹49 floor added to a ₹29 job is owed the reason.
+         *     who sees a ₹49 floor added to a ₹29 job is owed the reason. `platform_fee_per_visit` is the
+         *     flat fee every visit carries, published so the fee can be stated before checkout; null when
+         *     the fee is a percentage of the visit instead.
          */
         CartPriceSummary: {
+            visits: components["schemas"]["CartVisitEstimate"][];
             subtotal: components["schemas"]["CartMoney"];
             minimum_visit_topup: components["schemas"]["CartMoney"];
             platform_fee: components["schemas"]["CartMoney"];
+            platform_fee_per_visit: components["schemas"]["CartMoney"] | null;
             tax: components["schemas"]["CartMoney"];
             total: components["schemas"]["CartMoney"];
         };
@@ -10693,6 +10838,23 @@ export interface components {
         CartSuggestions: {
             cart_version: number;
             suggestions: components["schemas"]["ServiceCard"][];
+        };
+        /**
+         * @description One professional's visit in the cart, priced on its own.
+         *
+         *     `key` is the same `scheduling_group_key` the slot picker and the plan-set command use, and
+         *     `label` the same heading, so a client can line the cart's visits up with the checkout's
+         *     without deciding for itself which services share a professional.
+         */
+        CartVisitEstimate: {
+            key: string;
+            label: string;
+            cart_item_ids: string[];
+            subtotal: components["schemas"]["CartMoney"];
+            minimum_visit_topup: components["schemas"]["CartMoney"];
+            platform_fee: components["schemas"]["CartMoney"];
+            tax: components["schemas"]["CartMoney"];
+            total: components["schemas"]["CartMoney"];
         };
         /**
          * @description How far the crew search has got, while it is still running.
@@ -11078,6 +11240,14 @@ export interface components {
             channel: components["schemas"]["ChannelEnum"];
             purpose: string;
             is_enabled?: boolean;
+            /**
+             * @description Where the choice was made: settings (the default), checkout or booking_page.
+             *
+             *     * `settings` - Settings
+             *     * `checkout` - Checkout
+             *     * `booking_page` - Booking page
+             */
+            consent_source?: components["schemas"]["ConsentSourceEnum"];
         };
         /**
          * @description * `SIZE_1_10` - 1-10
@@ -11207,6 +11377,13 @@ export interface components {
             purpose: string;
             policy_version: string;
         };
+        /**
+         * @description * `settings` - Settings
+         *     * `checkout` - Checkout
+         *     * `booking_page` - Booking page
+         * @enum {string}
+         */
+        ConsentSourceEnum: "settings" | "checkout" | "booking_page";
         ContactMessageAccepted: {
             readonly reference: string;
         };
@@ -11845,6 +12022,9 @@ export interface components {
             /** Format: date-time */
             readonly late_declared_at: string | null;
             /** Format: date-time */
+            readonly customer_choice_until: string | null;
+            readonly more_time: components["schemas"]["CustomerMoreTime"];
+            /** Format: date-time */
             readonly cancelled_at: string | null;
             readonly cancellation_reason: string;
             readonly work_tasks: components["schemas"]["WorkTask"][];
@@ -11876,6 +12056,18 @@ export interface components {
          * @enum {string}
          */
         CustomerEligibilityEnum: "ALL_CUSTOMERS" | "NEW_CUSTOMER" | "EXISTING_CUSTOMER" | "REACTIVATED_CUSTOMER";
+        /**
+         * @description Running late, as the Customer sees it.
+         *
+         *     `pending` is a question for them — "they can reach by 11:15, will you wait?" — answered with
+         *     `booking_more_time_allow`. `arriving_by` is the latest time the professional said, or that the
+         *     Customer agreed to, while they have not arrived; `null` otherwise.
+         */
+        CustomerMoreTime: {
+            pending: components["schemas"]["MoreTimeRequest"] | null;
+            /** Format: date-time */
+            arriving_by: string | null;
+        };
         /**
          * @description A full quote or estimate, for a Customer who has paid to read it.
          *
@@ -13654,6 +13846,8 @@ export interface components {
             device_label?: string;
             /** @description Applied only when this verification creates a new account. */
             referral_code?: string;
+            /** @description The sign-in screen's 'Get booking updates on WhatsApp' switch. Applied only to a person who has never made a WhatsApp choice; omitted or null changes nothing. */
+            whatsapp_updates?: boolean | null;
         };
         /**
          * @description * `IN_PERSON` - In person
@@ -13735,6 +13929,70 @@ export interface components {
          * @enum {string}
          */
         MoneyTotalKindEnum: "money" | "count" | "percent";
+        MoreTimeAllowRequestRequest: {
+            /** Format: uuid */
+            request_id: string;
+        };
+        /**
+         * @description * `APP` - App or website
+         *     * `STATUS_LINK` - Status link
+         *     * `OPERATIONS` - Operations
+         * @enum {string}
+         */
+        MoreTimeAnsweredViaEnum: "APP" | "STATUS_LINK" | "OPERATIONS";
+        /** @description How many minutes later: one of `more_time.options[].minutes`. */
+        MoreTimeAskRequestRequest: {
+            expected_version: number;
+            minutes: number;
+        };
+        /**
+         * @description * `PARTNER` - Partner
+         *     * `OPERATIONS` - Operations
+         * @enum {string}
+         */
+        MoreTimeAskedByEnum: "PARTNER" | "OPERATIONS";
+        /**
+         * @description * `NOT_LIVE` - The visit is not waiting for the partner
+         *     * `NOT_YET` - On my way has not opened yet
+         *     * `WAITING_FOR_CUSTOMER` - Waiting for the customer to answer
+         *     * `NO_ASKS_LEFT` - Already asked as many times as allowed
+         *     * `TOO_LATE_TODAY` - Too late in the day to come later
+         * @enum {string}
+         */
+        MoreTimeBlockEnum: "NOT_LIVE" | "NOT_YET" | "WAITING_FOR_CUSTOMER" | "NO_ASKS_LEFT" | "TOO_LATE_TODAY";
+        MoreTimeOption: {
+            minutes: number;
+            /** Format: date-time */
+            arrive_by: string;
+            needs_customer_ok: boolean;
+        };
+        /** @description One "running late" ask (`apps.fulfilment.more_time`): who, until when, what came of it. */
+        MoreTimeRequest: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly asked_by: components["schemas"]["MoreTimeAskedByEnum"];
+            readonly minutes: number;
+            /** Format: date-time */
+            readonly arrive_by: string;
+            readonly status: components["schemas"]["MoreTimeRequestStatusEnum"];
+            /** Format: date-time */
+            readonly expires_at: string | null;
+            /** Format: date-time */
+            readonly answered_at: string | null;
+            readonly answered_via: components["schemas"]["MoreTimeAnsweredViaEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description * `TOLD` - Customer told
+         *     * `PENDING` - Waiting for the customer
+         *     * `ALLOWED` - Customer agreed to wait
+         *     * `DECLINED` - Customer cancelled or moved the visit
+         *     * `EXPIRED` - Customer did not answer in time
+         *     * `WITHDRAWN` - No longer needed
+         * @enum {string}
+         */
+        MoreTimeRequestStatusEnum: "TOLD" | "PENDING" | "ALLOWED" | "DECLINED" | "EXPIRED" | "WITHDRAWN";
         /**
          * @description One in-app notice as a person reads it.
          *
@@ -13753,6 +14011,29 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly read_at: string | null;
+        };
+        NotificationHealth: {
+            /** Format: date-time */
+            since: string;
+            rows: components["schemas"]["NotificationHealthRow"][];
+        };
+        NotificationHealthRow: {
+            template_code: string;
+            channel: string;
+            total: number;
+            sent: number;
+            pending: number;
+            failed: number;
+            suppressed: number;
+            /** Format: double */
+            problem_share: number;
+            needs_attention: boolean;
+            suppressed_reasons: {
+                [key: string]: number;
+            };
+            delivery_problems: {
+                [key: string]: number;
+            };
         };
         /**
          * @description The cursor page envelope.
@@ -13980,6 +14261,12 @@ export interface components {
             readonly customer_unavailable_wait_started_at: string | null;
             /** Format: date-time */
             readonly late_declared_at: string | null;
+            /** Format: date-time */
+            readonly arrival_extended_until: string | null;
+            /** Format: date-time */
+            readonly customer_choice_until: string | null;
+            readonly more_time_requests: components["schemas"]["MoreTimeRequest"][];
+            readonly more_time_options: components["schemas"]["MoreTimeOption"][];
             /** Format: date-time */
             readonly cancelled_at: string | null;
             readonly cancellation_reason: string;
@@ -14463,6 +14750,12 @@ export interface components {
         OperationsDocumentReviewRequest: {
             decision: components["schemas"]["OperationsDocumentReviewDecisionEnum"];
             /** @default  */
+            reason: string;
+        };
+        /** @description One of `more_time_options[].minutes`, and how the Customer agreed. */
+        OperationsMoreTimeRequestRequest: {
+            expected_version: number;
+            minutes: number;
             reason: string;
         };
         OperationsPartnerActivity: {
@@ -15353,6 +15646,8 @@ export interface components {
             device_label?: string;
             /** @description Applied only when this verification creates a new account. */
             referral_code?: string;
+            /** @description The sign-in screen's 'Get booking updates on WhatsApp' switch. Applied only to a person who has never made a WhatsApp choice; omitted or null changes nothing. */
+            whatsapp_updates?: boolean | null;
         };
         OutcomeInputRequest: {
             /** Format: uuid */
@@ -15597,6 +15892,8 @@ export interface components {
             readonly customer_unavailable_wait_started_at: string | null;
             /** Format: date-time */
             readonly late_declared_at: string | null;
+            /** Format: date-time */
+            readonly assignment_acknowledged_at: string | null;
             readonly work_tasks: components["schemas"]["WorkTask"][];
             readonly evidence: components["schemas"]["WorkEvidence"][];
             readonly active_amendment: components["schemas"]["ScopeAmendment"] | null;
@@ -15604,6 +15901,7 @@ export interface components {
             readonly earning: components["schemas"]["PartnerBookingEarning"] | null;
             readonly gates: components["schemas"]["PartnerBookingGates"];
             readonly allowed_actions: components["schemas"]["AllowedActionsEnum"][];
+            readonly more_time: components["schemas"]["PartnerMoreTime"] | null;
             readonly site_address: components["schemas"]["PartnerSiteAddress"] | null;
             readonly directions_url: string | null;
             readonly customer_first_name: string | null;
@@ -16159,6 +16457,23 @@ export interface components {
             view_count?: number;
         };
         /**
+         * @description Running late, as the partner's job screen needs it (`apps.fulfilment.more_time`).
+         *
+         *     `blocked_reason` is `null` when `options` can be asked for now; otherwise why not, for the app
+         *     to word. `pending` is the question the Customer has not answered yet; `latest` the last one
+         *     that settled; `extended_until` the later arrival the Customer agreed to, if any.
+         */
+        PartnerMoreTime: {
+            can_ask: boolean;
+            blocked_reason: (components["schemas"]["MoreTimeBlockEnum"] | components["schemas"]["NullEnum"]) | null;
+            options: components["schemas"]["MoreTimeOption"][];
+            asks_left: number;
+            pending: components["schemas"]["MoreTimeRequest"] | null;
+            latest: components["schemas"]["MoreTimeRequest"] | null;
+            /** Format: date-time */
+            extended_until: string | null;
+        };
+        /**
          * @description The account, masked, plus when it becomes usable.
          *
          *     `effective_from` is published because it is the honest explanation for why a freshly added
@@ -16227,6 +16542,8 @@ export interface components {
             readonly last_persisted_heartbeat_at: string;
             /** Format: date-time */
             readonly server_now: string;
+            /** Format: date-time */
+            readonly instant_paused_until: string | null;
         };
         PartnerPresenceHeartbeatRequest: {
             /** Format: uuid */
@@ -16255,7 +16572,9 @@ export interface components {
          *     anyone else: no reviewer, no internal review notes, no other Partner's areas.
          *     `approval_status` is published because it decides whether they can work at
          *     all, and a Partner is entitled to know that without reading it off a rejected
-         *     request.
+         *     request. `instant_paused_until` likewise: a partner paused from instant offers
+         *     after missed visits (`fulfilment.visit_clock`) is told until when, not left to
+         *     wonder why the offers stopped.
          */
         PartnerProfile: {
             /** Format: uuid */
@@ -16271,6 +16590,8 @@ export interface components {
             readonly member_since: string;
             readonly has_payout_account: boolean;
             readonly default_location_text: string;
+            /** Format: date-time */
+            readonly instant_paused_until: string | null;
         };
         /**
          * @description The host's own view: every room (inactive too), the Operations note and the listing switch.
@@ -20686,6 +21007,22 @@ export interface components {
             note: string;
         };
         /**
+         * @description * `AWAITING_PAYMENT` - AWAITING_PAYMENT
+         *     * `FINDING_PROFESSIONAL` - FINDING_PROFESSIONAL
+         *     * `BOOKED` - BOOKED
+         *     * `LATE` - LATE
+         *     * `ON_THE_WAY` - ON_THE_WAY
+         *     * `ARRIVED` - ARRIVED
+         *     * `IN_PROGRESS` - IN_PROGRESS
+         *     * `WORK_DONE` - WORK_DONE
+         *     * `COMPLETED` - COMPLETED
+         *     * `UNDER_REVIEW` - UNDER_REVIEW
+         *     * `CANCELLED` - CANCELLED
+         *     * `NEEDS_YOUR_CHOICE` - NEEDS_YOUR_CHOICE
+         * @enum {string}
+         */
+        StageEnum: "AWAITING_PAYMENT" | "FINDING_PROFESSIONAL" | "BOOKED" | "LATE" | "ON_THE_WAY" | "ARRIVED" | "IN_PROGRESS" | "WORK_DONE" | "COMPLETED" | "UNDER_REVIEW" | "CANCELLED" | "NEEDS_YOUR_CHOICE";
+        /**
          * @description What the vendor showed, as both parties read it.
          *
          *     `object_key` is **not** published. It is a storage path, and publishing one turns every
@@ -21335,6 +21672,38 @@ export interface components {
          * @enum {string}
          */
         TrackEnum: "SERVICES" | "STAY_HOST" | "RENTAL_OWNER" | "EMPLOYER";
+        /**
+         * @description Where a booking stands, for anyone holding its status link.
+         *
+         *     Only what the booking's messages already said: never the address, a phone number, the start
+         *     code or what was paid. `booking_group_id` is for the signed-in "Manage booking" link; on its own
+         *     it opens nothing.
+         */
+        TrackedBooking: {
+            /** Format: uuid */
+            booking_group_id: string;
+            visits: components["schemas"]["TrackedVisit"][];
+        };
+        /** @description A late professional's "can you wait until …?". `answer_by` is when it closes. */
+        TrackedQuestion: {
+            /** Format: uuid */
+            request_id: string;
+            /** Format: date-time */
+            arrive_by: string;
+            /** Format: date-time */
+            answer_by: string | null;
+        };
+        TrackedVisit: {
+            service: string;
+            /** Format: date-time */
+            starts_at: string;
+            arrival_window_minutes: number;
+            stage: components["schemas"]["StageEnum"];
+            professional_first_name: string | null;
+            /** Format: date-time */
+            arriving_by: string | null;
+            question: components["schemas"]["TrackedQuestion"] | null;
+        };
         /** @description The replacement's price for one unfinished milestone. */
         TransferQuoteRequest: {
             /** Format: uuid */
@@ -23440,6 +23809,68 @@ export interface operations {
                 "application/json": components["schemas"]["DisputeCompletionRequestRequest"];
                 "application/x-www-form-urlencoded": components["schemas"]["DisputeCompletionRequestRequest"];
                 "multipart/form-data": components["schemas"]["DisputeCompletionRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerBooking"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    booking_more_time_allow: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoreTimeAllowRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MoreTimeAllowRequestRequest"];
+                "multipart/form-data": components["schemas"]["MoreTimeAllowRequestRequest"];
             };
         };
         responses: {
@@ -28484,6 +28915,76 @@ export interface operations {
             };
         };
     };
+    operations_booking_more_time: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperationsMoreTimeRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OperationsMoreTimeRequestRequest"];
+                "multipart/form-data": components["schemas"]["OperationsMoreTimeRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsBooking"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     operations_booking_recover_partner: {
         parameters: {
             query?: never;
@@ -30423,6 +30924,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    operations_notification_health: {
+        parameters: {
+            query?: {
+                /** @description How far back to look, 1 to 336. Default 24. */
+                hours?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationHealth"];
                 };
             };
         };
@@ -36322,6 +36845,68 @@ export interface operations {
             };
         };
     };
+    partner_booking_confirm_attendance: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionedCommandRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["VersionedCommandRequest"];
+                "multipart/form-data": components["schemas"]["VersionedCommandRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerBooking"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     partner_booking_contact_attempt: {
         parameters: {
             query?: never;
@@ -36587,6 +37172,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvidenceUploadGrant"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_booking_more_time: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Stable opaque key for this logical command. Reuse it only when retrying the identical request; using it with a different payload returns 409. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoreTimeAskRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MoreTimeAskRequestRequest"];
+                "multipart/form-data": components["schemas"]["MoreTimeAskRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerBooking"];
                 };
             };
             400: {
@@ -44387,6 +45034,75 @@ export interface operations {
                     "application/pdf": string;
                 };
             };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    booking_status_link_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackedBooking"];
+                };
+            };
+            /** @description No booking has this link, or it ended more than 7 days ago. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    booking_status_link_allow_more_time: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackedBooking"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No open question with this id on this booking's link. */
             404: {
                 headers: {
                     [name: string]: unknown;

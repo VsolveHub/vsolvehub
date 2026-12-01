@@ -26,6 +26,7 @@ import { useAddCartItem, useCart, useCartSuggestions, useMergeCart, useRemoveCar
 import { MergeDialog } from "@/features/checkout/view/merge-dialog";
 import { useIsDesktop } from "@/lib/responsive";
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
+import { CartPaymentSummary } from "./cart-payment-summary";
 import { CartSuggestions } from "./cart-suggestions";
 
 function TrashIcon() {
@@ -486,59 +487,15 @@ export function CartScreen() {
             {/* Right Column: Payment summary card */}
             <View className="w-[380px] shrink-0">
               <View className="rounded-2xl border border-line bg-white p-6 shadow-xs">
-                <Text className="text-lg font-bold text-navy-900">Payment summary</Text>
-
-                <View className="mt-5 gap-3.5">
-                  {cart.items.map((item) => (
-                    <View key={item.id} className="flex-row items-center justify-between">
-                      <Text className="text-sm text-navy-900 flex-1 mr-2">{item.service_name}</Text>
-                      <Text className="text-sm font-bold text-navy-900 tabular-nums">
-                        {item.amount ? formatMoney(item.amount.amount_paise) : "—"}
-                      </Text>
-                    </View>
-                  ))}
-
+                <View>
                   {estimate ? (
-                    <>
-                      <View className="flex-row items-center justify-between pt-1">
-                        <Text className="text-sm font-semibold text-navy-900">Subtotal</Text>
-                        <Text className="text-sm font-bold text-navy-900 tabular-nums">
-                          {formatMoney(estimate.subtotal.amount_paise)}
-                        </Text>
-                      </View>
-
-                      {estimate.minimum_visit_topup.amount_paise > 0 ? (
-                        <View className="flex-row items-center justify-between">
-                          <Text className="text-sm text-text-muted">Minimum visit charge</Text>
-                          <Text className="text-sm font-bold text-navy-900 tabular-nums">
-                            {formatMoney(estimate.minimum_visit_topup.amount_paise)}
-                          </Text>
-                        </View>
-                      ) : null}
-
-                      <View className="flex-row items-center justify-between">
-                        <Text className="text-sm text-text-muted">Platform fee</Text>
-                        <Text className="text-sm font-bold text-navy-900 tabular-nums">
-                          {formatMoney(estimate.platform_fee.amount_paise)}
-                        </Text>
-                      </View>
-
-                      <View className="border-t border-line pt-4 mt-1">
-                        <View className="flex-row items-baseline justify-between">
-                          <Text className="text-base font-bold text-navy-900">Amount to pay</Text>
-                          <Text className="text-2xl font-extrabold text-navy-900 tabular-nums">
-                            {formatMoney(estimate.total.amount_paise)}
-                          </Text>
-                        </View>
-                        <View className="flex-row items-center justify-between mt-1">
-                          <Text className="text-xs text-text-muted">Includes GST</Text>
-                          <Text className="text-xs font-semibold text-text-muted tabular-nums">
-                            {formatMoney(estimate.tax.amount_paise)}
-                          </Text>
-                        </View>
-                      </View>
-                    </>
-                  ) : null}
+                    <CartPaymentSummary estimate={estimate} items={cart.items} />
+                  ) : (
+                    <Text className="text-sm leading-relaxed text-text-secondary">
+                      We could not work out a price for this cart just now. The exact amount is
+                      confirmed at checkout before you pay.
+                    </Text>
+                  )}
                 </View>
 
                 {/* Desktop continue button: checkout when signed in, log in first otherwise */}
@@ -628,47 +585,10 @@ export function CartScreen() {
           }}
         />
 
-        {/* Payment Summary Card */}
+        {/* Payment summary: one row per professional, each opening to its breakdown */}
         {estimate ? (
           <View className="mt-2 rounded-2xl border border-line bg-surface p-5 shadow-2xs">
-            <Text className="text-base font-bold text-navy-900 mb-3">Payment summary</Text>
-            <View className="gap-2.5">
-              <View className="flex-row justify-between gap-3">
-                <Text className="min-w-0 flex-1 text-sm text-text-secondary">Subtotal</Text>
-                <Text className="shrink-0 text-sm font-semibold text-navy-900">
-                  {formatMoney(estimate.subtotal.amount_paise)}
-                </Text>
-              </View>
-
-              {estimate.minimum_visit_topup.amount_paise > 0 ? (
-                <View className="flex-row justify-between gap-3">
-                  <View className="min-w-0 flex-1">
-                    <Text className="text-sm text-text-secondary">Minimum visit charge</Text>
-                    <Text className="text-xs text-text-muted">Applied for minimum visit requirement</Text>
-                  </View>
-                  <Text className="shrink-0 text-sm font-semibold text-navy-900">
-                    {formatMoney(estimate.minimum_visit_topup.amount_paise)}
-                  </Text>
-                </View>
-              ) : null}
-
-              <View className="flex-row justify-between gap-3">
-                <Text className="min-w-0 flex-1 text-sm text-text-secondary">Platform fee</Text>
-                <Text className="shrink-0 text-sm font-semibold text-navy-900">
-                  {formatMoney(estimate.platform_fee.amount_paise)}
-                </Text>
-              </View>
-
-              <View className="flex-row justify-between gap-3 pt-2.5 border-t border-line/70">
-                <View className="min-w-0 flex-1">
-                  <Text className="text-base font-bold text-navy-900">Estimated Total</Text>
-                  <Text className="text-xs text-text-muted">Includes GST ({formatMoney(estimate.tax.amount_paise)})</Text>
-                </View>
-                <Text className="shrink-0 text-lg font-extrabold text-action-strong">
-                  {formatMoney(estimate.total.amount_paise)}
-                </Text>
-              </View>
-            </View>
+            <CartPaymentSummary estimate={estimate} items={cart.items} />
           </View>
         ) : null}
 

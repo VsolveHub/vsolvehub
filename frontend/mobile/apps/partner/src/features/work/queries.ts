@@ -219,7 +219,8 @@ function useSimpleWorkCommand(
   path:
     | "/api/v1/partner/bookings/{booking_id}/en-route/"
     | "/api/v1/partner/bookings/{booking_id}/arrived/"
-    | "/api/v1/partner/bookings/{booking_id}/customer-unavailable/",
+    | "/api/v1/partner/bookings/{booking_id}/customer-unavailable/"
+    | "/api/v1/partner/bookings/{booking_id}/confirm-attendance/",
   action: string,
 ) {
   const cache = useWorkCommandCache();
@@ -245,6 +246,56 @@ function useSimpleWorkCommand(
 
 export function useMarkEnRoute() {
   return useSimpleWorkCommand("/api/v1/partner/bookings/{booking_id}/en-route/", "en-route");
+}
+
+/** "Yes, I'll be there": the answer to the evening-before question (`visit_clock`). */
+export function useConfirmAttendance() {
+  return useSimpleWorkCommand(
+    "/api/v1/partner/bookings/{booking_id}/confirm-attendance/",
+    "confirm-attendance",
+  );
+}
+
+export interface MoreTimeInput extends VersionedInput {
+  /** One of `visit.more_time.options[].minutes`. */
+  minutes: number;
+}
+
+/**
+ * "Running late": the partner says how much later they will reach (`more_time`).
+ *
+ * Inside what the visit allows the customer is only told; past it they are asked to wait, and
+ * their yes reopens "On my way". The key carries the minutes: a different choice is a new ask.
+ */
+export function useRequestMoreTime() {
+  const cache = useWorkCommandCache();
+
+  return useMutation({
+    mutationFn: (input: MoreTimeInput) =>
+      request(() =>
+        getApiClient().POST("/api/v1/partner/bookings/{booking_id}/more-time/", {
+          params: {
+            path: { booking_id: input.bookingId },
+            header: {
+              "Idempotency-Key": workCommandKey(
+                `more-time:${input.minutes}`,
+                input.bookingId,
+                input.expectedVersion,
+              ),
+            },
+          },
+          body: { expected_version: input.expectedVersion, minutes: input.minutes },
+        }),
+      ),
+    onSuccess: cache.apply,
+    onError: (_error, input) => cache.refetch(input.bookingId),
+    retry: false,
+  });
+}
+
+/** Whether the visit is late: booked or on the way, and the server has said so. */
+export function isVisitLate(visit: PartnerVisit): boolean {
+  return (visit.status === "CONFIRMED" || visit.status === "EN_ROUTE") && visit.late_declared_at != null;
 }
 
 export function useMarkArrived() {

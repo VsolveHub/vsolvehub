@@ -1,5 +1,5 @@
 import type { MobileOtpFlow } from "@vsolve/mobile-core";
-import { OtpForm, Text, useT } from "@vsolve/mobile-ui";
+import { OtpForm, Text, WhatsAppUpdatesSwitch, useT } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { HelpCircle } from "lucide-react-native";
 import { useCallback, useEffect, useRef, type ComponentRef } from "react";
@@ -105,6 +105,14 @@ export function MobileLogin({
             >
               <OtpForm
                 {...flow}
+                phoneExtra={
+                  <WhatsAppUpdatesSwitch
+                    value={flow.whatsAppUpdates}
+                    onValueChange={flow.setWhatsAppUpdates}
+                    label={t("auth.whatsappUpdates.label")}
+                    hint={t("auth.whatsappUpdates.hint")}
+                  />
+                }
                 canRequest={!flow.isRequesting && flow.resendInSeconds === 0}
                 className="max-w-none"
                 heading={isCodeStep ? LOGIN_COPY.codeHeading : LOGIN_COPY.heading}

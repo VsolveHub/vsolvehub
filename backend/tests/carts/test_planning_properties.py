@@ -12,7 +12,6 @@ from apps.carts.models import CartItem, ServiceCompatibilityRule
 from apps.carts.planning import (
     PlanningItem,
     ProposedAlternative,
-    _allocate,
     _candidate_alternatives,
     _rule_for,
 )
@@ -138,16 +137,3 @@ def test_randomized_partitions_are_complete_disjoint_bounded_and_deterministic()
                             assert rule is not None
                             assert rule.mode == ServiceCompatibilityRule.Mode.PARALLEL_ALLOWED
                             assert rule.dependency == (ServiceCompatibilityRule.Dependency.NONE)
-
-
-def test_randomized_paise_allocation_is_exact_stable_and_bounded() -> None:
-    rng = random.Random(20260802)  # noqa: S311 - deterministic property generation
-    for _case in range(PROPERTY_CASES):
-        weights = tuple(rng.randint(1, 100_000) for _ in range(rng.randint(1, 8)))
-        total = rng.randint(0, 1_000_000)
-        allocations = _allocate(total, weights)
-        assert allocations == _allocate(total, weights)
-        assert sum(allocations) == total
-        denominator = sum(weights)
-        for allocation, weight in zip(allocations, weights, strict=True):
-            assert abs(allocation - total * weight / denominator) <= 1

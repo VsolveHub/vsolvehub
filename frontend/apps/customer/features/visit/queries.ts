@@ -281,6 +281,40 @@ export function useRescheduleVisit() {
 }
 
 /**
+ * "Yes, I'll wait": the customer agrees to the later time their professional asked for
+ * (`apps.fulfilment.more_time`). Waiting moves no money; they can still move or cancel for free.
+ */
+export function useAllowMoreTime() {
+  const cache = useVisitCommandCache();
+
+  return useMutation({
+    mutationFn: (input: { bookingId: string; requestId: string }) =>
+      request(() =>
+        getApiClient().POST("/api/v1/bookings/{booking_id}/more-time/allow/", {
+          params: {
+            path: { booking_id: input.bookingId },
+            header: {
+              "Idempotency-Key": getStableIdempotencyKey(`visit-more-time:${input.requestId}`),
+            },
+          },
+          body: { request_id: input.requestId },
+        }),
+      ),
+    onSuccess: cache.applyVisit,
+    onError: (_error, input) => cache.refetchVisit(input.bookingId),
+    retry: false,
+  });
+}
+
+/**
+ * The professional handed the visit back too late to find someone else: the customer picks a new
+ * time (free, with someone else) or a full refund, until `customer_choice_until`.
+ */
+export function isChoosingAfterHandBack(visit: Visit): boolean {
+  return visit.status === "RECOVERY_REQUIRED" && visit.customer_choice_until != null;
+}
+
+/**
  * Asks for the code the Partner will need.
  *
  * Not idempotent and deliberately not keyed: each request retires the previous

@@ -110,21 +110,44 @@ class CartMoneySerializer(serializers.Serializer[dict[str, object]]):
     currency = serializers.CharField()
 
 
+class CartVisitEstimateSerializer(serializers.Serializer[dict[str, object]]):
+    """One professional's visit in the cart, priced on its own.
+
+    `key` is the same `scheduling_group_key` the slot picker and the plan-set command use, and
+    `label` the same heading, so a client can line the cart's visits up with the checkout's
+    without deciding for itself which services share a professional.
+    """
+
+    key = serializers.CharField()
+    label = serializers.CharField()  # type: ignore[assignment]
+    cart_item_ids = serializers.ListField(child=serializers.UUIDField())
+    subtotal = CartMoneySerializer()
+    minimum_visit_topup = CartMoneySerializer()
+    platform_fee = CartMoneySerializer()
+    tax = CartMoneySerializer()
+    total = CartMoneySerializer()
+
+
 class CartPriceSummarySerializer(serializers.Serializer[dict[str, object]]):
     """What the cart costs right now, as an estimate.
 
     Named `estimate` on the wire and nowhere called a quote. A `Quote` needs an address and a
     chosen arrival window and is the only number anybody is held to; this applies the same
-    policy and the same arithmetic to what a cart actually knows, so the two agree unless
-    something real differs.
+    per-visit rule (`apps.pricing.visit_price`) to what a cart actually knows, so the two agree
+    unless something real differs.
 
+    `visits` is the breakdown, one entry per professional; the top-level figures are their sums.
     `minimum_visit_topup` is published rather than folded into the subtotal, because a customer
-    who sees a ₹49 floor added to a ₹29 job is owed the reason.
+    who sees a ₹49 floor added to a ₹29 job is owed the reason. `platform_fee_per_visit` is the
+    flat fee every visit carries, published so the fee can be stated before checkout; null when
+    the fee is a percentage of the visit instead.
     """
 
+    visits = CartVisitEstimateSerializer(many=True)
     subtotal = CartMoneySerializer()
     minimum_visit_topup = CartMoneySerializer()
     platform_fee = CartMoneySerializer()
+    platform_fee_per_visit = CartMoneySerializer(allow_null=True)
     tax = CartMoneySerializer()
     total = CartMoneySerializer()
 
@@ -158,10 +181,25 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
         def money(paise: int) -> dict[str, object]:
             return {"amount_paise": paise, "currency": summary.currency}
 
+        per_visit_fee = summary.platform_fee_per_visit_paise
         return {
+            "visits": [
+                {
+                    "key": visit.key,
+                    "label": visit.label,
+                    "cart_item_ids": list(visit.cart_item_ids),
+                    "subtotal": money(visit.price.task_subtotal_paise),
+                    "minimum_visit_topup": money(visit.price.minimum_adjustment_paise),
+                    "platform_fee": money(visit.price.platform_fee_paise),
+                    "tax": money(visit.price.tax_paise),
+                    "total": money(visit.price.total_paise),
+                }
+                for visit in summary.visits
+            ],
             "subtotal": money(summary.task_subtotal_paise),
             "minimum_visit_topup": money(summary.minimum_visit_adjustment_paise),
             "platform_fee": money(summary.platform_fee_paise),
+            "platform_fee_per_visit": None if per_visit_fee is None else money(per_visit_fee),
             "tax": money(summary.tax_paise),
             "total": money(summary.total_paise),
         }

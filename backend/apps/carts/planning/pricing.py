@@ -2,8 +2,9 @@
 
 Takes a `ProposedAlternative` from `grouping`, lays its units out on the clock,
 proves the whole shape can be staffed by *distinct* Partners, and turns it into
-`PricedUnit`s: task subtotal, minimum-visit top-up, the allocated share of the
-platform fee, and tax. An alternative that cannot be delivered comes back as
+`PricedUnit`s, each priced as one professional's visit by
+`apps.pricing.visit_price.price_visit`: task subtotal, minimum-visit top-up, that
+visit's own platform fee, and tax. An alternative that cannot be delivered comes back as
 `None`, which is how the planner drops it.
 
 Also holds the two derivations a persisted plan row is built from: the
@@ -27,6 +28,7 @@ from apps.carts.models import FulfilmentPlan
 from apps.locations.models import ServiceArea
 from apps.locations.services import check_serviceability
 from apps.pricing.models import CancellationPolicy, PricingPolicy
+from apps.pricing.visit_price import price_visit
 
 from .base import PricedUnit, ProposedAlternative, UnitInput, _eligible_partner_ids
 
@@ -61,7 +63,7 @@ def _has_cross_visit_conflict(unit_inputs: list[UnitInput]) -> bool:
         (starts_at, starts_at + timedelta(minutes=duration + settings.M1_TURNAROUND_MINUTES))
         for _, starts_at, duration, *_ in unit_inputs
     ]
-    eligible = [entry[5] for entry in unit_inputs]
+    eligible = [entry[4] for entry in unit_inputs]
     indices = range(len(unit_inputs))
     for size in range(2, len(unit_inputs) + 1):
         for subset in combinations(indices, size):
@@ -76,22 +78,6 @@ def _has_cross_visit_conflict(unit_inputs: list[UnitInput]) -> bool:
             if len(union) < size:
                 return True
     return False
-
-
-def _allocate(total: int, weights: tuple[int, ...]) -> tuple[int, ...]:
-    denominator = sum(weights)
-    if total == 0:
-        return tuple(0 for _weight in weights)
-    if denominator <= 0:
-        raise ValueError("Money allocation requires a positive service subtotal.")
-    allocations = [total * weight // denominator for weight in weights]
-    # Only a unit that contributed to the basis can absorb a rounding paise. Handing one
-    # to a zero-subtotal unit puts a charge on a line the Customer was never quoted, and
-    # is the same defect that made `_allocate_exact` tax a ₹0 invoice line.
-    carriers = [index for index, weight in enumerate(weights) if weight > 0]
-    for position in range(total - sum(allocations)):
-        allocations[carriers[position % len(carriers)]] += 1
-    return tuple(allocations)
 
 
 def _unit_schedule(
@@ -160,40 +146,27 @@ def _price_alternative(
         if not eligible:
             return None
         task_subtotal = sum(item.subtotal_paise for item in group)
-        minimum_adjustment = max(0, policy.minimum_service_subtotal_paise - task_subtotal)
-        unit_inputs.append(
-            (group, starts_at, duration, task_subtotal, minimum_adjustment, eligible)
-        )
+        unit_inputs.append((group, starts_at, duration, task_subtotal, eligible))
     if _has_cross_visit_conflict(unit_inputs):
         return None
-    service_totals = tuple(entry[3] + entry[4] for entry in unit_inputs)
-    service_total = sum(service_totals)
-    fee = (
-        policy.platform_fee_value
-        if policy.platform_fee_mode == PricingPolicy.PlatformFeeMode.FIXED
-        else service_total * policy.platform_fee_value // 10_000
-    )
-    allocations = _allocate(fee, service_totals)
     priced: list[PricedUnit] = []
-    for position, (entry, allocation) in enumerate(
-        zip(unit_inputs, allocations, strict=True),
-        start=1,
+    for position, (group, starts_at, duration, task_subtotal, eligible) in enumerate(
+        unit_inputs, start=1
     ):
-        group, starts_at, duration, task_subtotal, minimum_adjustment, eligible = entry
-        total = task_subtotal + minimum_adjustment + allocation
-        tax = (
-            total * policy.gst_rate_basis_points + (10_000 + policy.gst_rate_basis_points) // 2
-        ) // (10_000 + policy.gst_rate_basis_points)
+        # Every unit is one professional's trip, so each is priced as a visit of its own: its
+        # own minimum visit charge and its own platform fee. A carpenter and a plumber are two
+        # visits and two fees, exactly as the cart estimate showed them (`price_visit`).
+        price = price_visit(task_subtotal_paise=task_subtotal, policy=policy)
         priced.append(
             PricedUnit(
                 items=group,
                 starts_at=starts_at,
                 duration_minutes=duration,
                 task_subtotal_paise=task_subtotal,
-                minimum_adjustment_paise=minimum_adjustment,
-                platform_fee_allocation_paise=allocation,
-                tax_paise=tax,
-                total_paise=total,
+                minimum_adjustment_paise=price.minimum_adjustment_paise,
+                platform_fee_allocation_paise=price.platform_fee_paise,
+                tax_paise=price.tax_paise,
+                total_paise=price.total_paise,
                 eligible_partner_ids=eligible,
                 reason_codes=(f"unit_{position}", *proposal.reasons),
             )

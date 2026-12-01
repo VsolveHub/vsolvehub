@@ -19,6 +19,7 @@ import {
 import { HelperBot } from "@/features/assistant/view/welcome-hero";
 import { NotificationBell } from "@/features/notifications/view/notification-bell";
 import { readPendingReferral } from "@/features/referral/pending-referral";
+import { SignInWhatsAppSwitch, readSignInWhatsAppChoice } from "@/features/session/whatsapp-sign-in";
 import { getApiClient } from "@/lib/api/browser";
 import { useCart } from "@/features/checkout/queries";
 
@@ -49,6 +50,7 @@ export function SiteHeader() {
   const guard = useAuthGuard(getApiClient());
   const flow = useOtpFlow(getApiClient(), {
     getReferralCode: readPendingReferral,
+    getWhatsAppUpdates: readSignInWhatsAppChoice,
     onAuthenticated: () => {
       setIsLoginOpen(false);
       void queryClient.invalidateQueries({ queryKey: queryKeys.booking.cart() });
@@ -270,6 +272,7 @@ export function SiteHeader() {
           </p>
           <OtpForm
             {...flow}
+            phoneExtra={<SignInWhatsAppSwitch />}
             heading="Your mobile number"
             headingLevel={2}
             description="We will text you a code. There is no password."

@@ -17,6 +17,7 @@ import {
   RotateCcw,
   ShieldCheck,
   ToggleLeft,
+  BellRing,
   Upload,
   User,
   UserX,
@@ -118,6 +119,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "System",
     links: [
       { href: "/operations/kill-switches", label: "Kill switches", icon: ToggleLeft },
+      { href: "/operations/notification-health", label: "Notification health", icon: BellRing },
       { href: "/operations/profile", label: "My profile", icon: User },
     ],
   },

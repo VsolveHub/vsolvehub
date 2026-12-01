@@ -28,6 +28,7 @@ import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
 import { Image } from "expo-image";
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useServiceDetail } from "@/features/catalog/client-queries";
+import { BookingUpdatesConfirm } from "./booking-updates-confirm";
 import { AddressSheet } from "./address-sheet";
 import { BoltIcon, ClockIcon, DetailRow, PhoneIcon, PinIcon } from "./detail-row";
 import { OrderSummary } from "./order-summary";
@@ -92,6 +93,8 @@ export function CheckoutScreen() {
   const router = useRouter();
   const status = useAuthStore((state) => state.status);
   const [loginOpen, setLoginOpen] = useState(false);
+  // Where this booking's updates go, OK'd by the customer before Confirm booking unlocks.
+  const [updatesConfirmed, setUpdatesConfirmed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const profileQuery = useCustomerProfile(status === "signedIn");
@@ -293,6 +296,7 @@ export function CheckoutScreen() {
   }
 
   function handleConfirmBooking() {
+    if (needsUpdatesOk) return;
     if (quote) {
       createCheckout.mutate(quote.id, {
         onSuccess: (result) => {
@@ -430,6 +434,16 @@ export function CheckoutScreen() {
   const isPricing = createPlanSet.isPending || createQuote.isPending;
   const isConfirming = createCheckout.isPending || isPricing;
   const phoneNumber = profileQuery.data?.phone_number ?? null;
+  const needsUpdatesOk = phoneNumber !== null && !updatesConfirmed;
+  const updatesBlock =
+    phoneNumber !== null ? (
+      <BookingUpdatesConfirm
+        phone={phoneNumber}
+        confirmed={updatesConfirmed}
+        onConfirmed={() => setUpdatesConfirmed(true)}
+        onChange={() => setUpdatesConfirmed(false)}
+      />
+    ) : null;
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -467,9 +481,9 @@ export function CheckoutScreen() {
                         <PhoneIcon />
                         <View className="min-w-0 flex-1">
                           <Text className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                            Send booking details to
+                            Booking updates
                           </Text>
-                          <Text className="mt-1 text-sm font-bold text-navy-900">{phoneNumber}</Text>
+                          <View className="mt-2">{updatesBlock}</View>
                         </View>
                       </View>
                     </View>
@@ -704,6 +718,7 @@ export function CheckoutScreen() {
                     <Button
                       size="lg"
                       variant="primary"
+                      disabled={needsUpdatesOk}
                       loading={isConfirming}
                       loadingLabel={isPricing ? "Working out your price" : "Confirming"}
                       onPress={handleConfirmBooking}
@@ -712,7 +727,7 @@ export function CheckoutScreen() {
                     </Button>
                   ) : (
                     <Pressable
-                      disabled={!isScheduled || isPricing || groupsQuery.isError}
+                      disabled={!isScheduled || isPricing || groupsQuery.isError || needsUpdatesOk}
                       onPress={handleConfirmBooking}
                       className="w-full items-center justify-center rounded-xl bg-surface-sunken py-3.5"
                     >
@@ -729,6 +744,11 @@ export function CheckoutScreen() {
                   {quote === null && !isPricing ? (
                     <Text className="mt-1 text-center text-xs text-text-secondary">
                       Pick an address and a time for every visit to continue.
+                    </Text>
+                  ) : null}
+                  {needsUpdatesOk ? (
+                    <Text className="mt-1 text-center text-xs font-semibold text-text-secondary">
+                      Tap OK under Booking updates to continue.
                     </Text>
                   ) : null}
 
@@ -786,7 +806,9 @@ export function CheckoutScreen() {
   // One confirm action, pinned to the bottom with the amount beside it. It is enabled exactly when
   // the old inline button was: a live quote, or every visit timed and nothing still pricing.
   const hasActiveQuote = quote !== null && quote.status === "ACTIVE";
-  const canConfirm = hasActiveQuote ? !isConfirming : isScheduled && !isPricing && !groupsQuery.isError;
+  const canConfirm =
+    !needsUpdatesOk &&
+    (hasActiveQuote ? !isConfirming : isScheduled && !isPricing && !groupsQuery.isError);
 
   return (
     <Screen
@@ -802,10 +824,14 @@ export function CheckoutScreen() {
           amount={hasActiveQuote && quote ? formatMoney(quote.total.amount_paise) : undefined}
           caption={
             hasActiveQuote && quote
-              ? undefined
+              ? needsUpdatesOk
+                ? "Tap OK under Booking updates to continue."
+                : undefined
               : isPricing
                 ? "Working out your price…"
-                : "Pick an address and a time for every visit to continue."
+                : needsUpdatesOk && isScheduled
+                  ? "Tap OK under Booking updates to continue."
+                  : "Pick an address and a time for every visit to continue."
           }
         >
           <Button
@@ -826,12 +852,8 @@ export function CheckoutScreen() {
         <View className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xs">
           {/* Phone */}
           {phoneNumber ? (
-            <DetailRow
-              icon={<PhoneIcon />}
-              label="Send booking details to"
-              isFirst
-            >
-              <Text className="text-sm font-normal text-text-secondary">{phoneNumber}</Text>
+            <DetailRow icon={<PhoneIcon />} label="Booking updates" isFirst>
+              {updatesBlock}
             </DetailRow>
           ) : null}
 
