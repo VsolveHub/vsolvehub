@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Customer", robots: { index: false, f
 export default async function CustomerPage({ params }: { params: Promise<{ customerId: string }> }) {
   const { customerId } = await params;
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+    <div className="flex w-full max-w-4xl flex-col gap-4">
       <Link href="/operations/customers" className="text-sm font-semibold text-text-link hover:underline">
         ← All customers
       </Link>

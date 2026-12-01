@@ -7,8 +7,22 @@ export type HomePeriod = "today" | "7d" | "30d";
 
 export const PERIOD_LABELS: Record<HomePeriod, string> = {
   today: "Today",
-  "7d": "Last 7 days",
-  "30d": "Last 30 days",
+  "7d": "7 days",
+  "30d": "30 days",
+};
+
+/** Subtitle right under "Business overview". */
+export const OVERVIEW_SUBTITLES: Record<HomePeriod, string> = {
+  today: "All services, today",
+  "7d": "All services, last 7 days",
+  "30d": "All services, last 30 days",
+};
+
+/** Plain previous-window suffix for KPI card footnotes ("4 the week before"). */
+export const PREVIOUS_WINDOW_LABELS: Record<HomePeriod, string> = {
+  today: "yesterday",
+  "7d": "the week before",
+  "30d": "the 30 days before",
 };
 
 /** What the comparison is against, in the operator's words. */

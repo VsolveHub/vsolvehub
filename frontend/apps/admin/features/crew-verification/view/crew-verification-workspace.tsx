@@ -14,6 +14,8 @@ import {
 } from "@vsolve/ui";
 import { useMemo, useState } from "react";
 
+import { chipStripStyles } from "@/features/money/service-tabs";
+
 import {
   useCorrectCrewGender,
   useCrewVerificationQueue,
@@ -105,7 +107,7 @@ export function CrewVerificationWorkspace() {
       <div
         role="tablist"
         aria-label="Crew document queues"
-        className="mt-6 flex gap-1 border-b border-line"
+        className={chipStripStyles("mt-6 gap-1 border-b border-line pb-0")}
       >
         {TABS.map((entry) => (
           <button
@@ -119,8 +121,8 @@ export function CrewVerificationWorkspace() {
             }}
             className={
               tab === entry.state
-                ? "-mb-px min-h-11 border-b-2 border-action px-4 text-sm font-semibold text-text"
-                : "-mb-px min-h-11 border-b-2 border-transparent px-4 text-sm text-text-secondary hover:text-text"
+                ? "min-h-11 shrink-0 whitespace-nowrap border-b-2 border-action px-4 text-sm font-semibold text-text"
+                : "min-h-11 shrink-0 whitespace-nowrap border-b-2 border-transparent px-4 text-sm text-text-secondary hover:text-text"
             }
           >
             {entry.label}
@@ -155,7 +157,7 @@ export function CrewVerificationWorkspace() {
               </p>
             </div>
             {allRows.length > 0 ? (
-              <Field label="Search" className="w-full sm:w-72">
+              <Field label="Search" showOptional={false} className="w-full sm:w-72">
                 <Input
                   type="search"
                   value={search}

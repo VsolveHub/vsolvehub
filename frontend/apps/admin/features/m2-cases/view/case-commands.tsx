@@ -550,7 +550,7 @@ function EscalatePanel({ item }: { item: OperationsCase }) {
 
   return (
     <>
-      <Button variant="outline" onClick={() => setConfirming(true)}>
+      <Button variant="outline" className="shrink-0 whitespace-nowrap" onClick={() => setConfirming(true)}>
         Escalate to urgent
       </Button>
       <ConfirmAction

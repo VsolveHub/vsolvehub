@@ -30,17 +30,17 @@ export function StoryPreviewModal({ isOpen, story, onClose }: StoryPreviewModalP
       role="dialog"
       aria-modal="true"
       aria-label="Story preview"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#000817]/80 backdrop-blur-sm p-4 select-none"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/80 backdrop-blur-sm p-4 select-none"
     >
-      <div className="relative w-full max-w-[390px] h-[680px] rounded-[2.5rem] bg-[#00112e] overflow-hidden shadow-2xl border-4 border-navy-800/80 flex flex-col justify-between">
+      <div className="relative flex h-[min(680px,calc(100dvh-2rem))] w-full max-w-[390px] flex-col justify-between overflow-hidden rounded-[2.5rem] border-4 border-navy-800/80 bg-navy-900 shadow-2xl">
         {/* Top Vignette Gradient */}
-        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#000817]/90 via-[#00112e]/50 to-transparent pointer-events-none z-10" />
+        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-navy-950/90 via-navy-900/50 to-transparent pointer-events-none z-10" />
 
         {/* Top Progress Bar */}
         <div className="relative z-20 flex gap-1 px-4 pt-4">
           <div className="h-1 flex-1 bg-white/25 rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#f87000] transition-all duration-75 ease-linear rounded-full"
+              className="h-full bg-action transition-all duration-75 ease-linear rounded-full"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -49,7 +49,7 @@ export function StoryPreviewModal({ isOpen, story, onClose }: StoryPreviewModalP
         {/* Top Story Header */}
         <div className="relative z-20 flex items-center justify-between px-4 py-2 text-white">
           <div className="flex items-center gap-2.5">
-            <div className="size-8 rounded-full bg-[#f87000] text-white flex items-center justify-center shadow-xs">
+            <div className="size-8 rounded-full bg-action text-white flex items-center justify-center shadow-xs">
               <ShieldCheck className="size-4.5" />
             </div>
             <div className="flex flex-col">
@@ -57,12 +57,12 @@ export function StoryPreviewModal({ isOpen, story, onClose }: StoryPreviewModalP
                 <span className="text-white text-xs font-extrabold tracking-tight leading-none">
                   VSolve Safety
                 </span>
-                <span className="inline-flex items-center gap-1 bg-white/15 backdrop-blur-xs text-white/90 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                <span className="inline-flex items-center gap-1 bg-white/15 backdrop-blur-xs text-white/90 text-xs font-bold px-2 py-0.5 rounded-full">
                   <Clock className="size-2.5" />
                   {story.is_active ? "Live" : story.is_published ? "Expired" : "Draft"}
                 </span>
               </div>
-              <span className="text-white/70 text-[11px] font-medium truncate max-w-[170px] mt-0.5">
+              <span className="text-white/70 text-xs font-medium truncate max-w-[170px] mt-0.5">
                 {story.title || "Safety Standard"}
               </span>
             </div>
@@ -110,8 +110,8 @@ export function StoryPreviewModal({ isOpen, story, onClose }: StoryPreviewModalP
           )}
 
           {/* VSolve Exact Verified Pro Pill */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#f87000]/30 bg-[#fdf3ec] px-3.5 py-1.5 text-xs font-bold text-navy-900 shadow-sm mt-1 self-start">
-            <span className="flex size-4 items-center justify-center rounded-full bg-[#f87000] text-white">
+          <div className="inline-flex items-center gap-2 rounded-full border border-action/30 bg-action-surface px-3.5 py-1.5 text-xs font-bold text-navy-900 shadow-sm mt-1 self-start">
+            <span className="flex size-4 items-center justify-center rounded-full bg-action text-white">
               <svg viewBox="0 0 20 20" fill="currentColor" className="size-2.5">
                 <path
                   fillRule="evenodd"
@@ -120,7 +120,7 @@ export function StoryPreviewModal({ isOpen, story, onClose }: StoryPreviewModalP
                 />
               </svg>
             </span>
-            <span className="text-[#a94900] font-extrabold text-[11px] uppercase tracking-wide">
+            <span className="text-signal-700 font-extrabold text-xs uppercase tracking-wide">
               ID-Verified Professional Standard
             </span>
           </div>

@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function AccountDeletionsPage() {
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+    <div className="flex w-full flex-col">
       <PageHeader
         title="Account deletions"
         description="People who asked to delete their account, or for a copy of their data. Deletions run on their date by themselves; act here on holds, calls to keep an account, and data copies."

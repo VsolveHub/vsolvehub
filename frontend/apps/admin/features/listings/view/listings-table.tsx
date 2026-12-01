@@ -32,31 +32,29 @@ export function ListingsTable({
   onReinstate,
 }: ListingsTableProps) {
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm text-text-secondary">
-          <thead className="bg-surface-muted text-xs font-semibold uppercase tracking-wider text-text-muted">
+    <div className="lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:shadow-sm">
+      <div className="lg:overflow-x-auto">
+        <table className="block w-full text-left text-sm text-text-secondary lg:table">
+          <thead className="hidden bg-surface-muted text-xs font-semibold uppercase tracking-wider text-text-muted lg:table-header-group">
             <tr>
-              <th className="px-4 py-3.5">Listing Info</th>
-              <th className="px-4 py-3.5">Role & Compensation</th>
-              <th className="px-4 py-3.5">Contact Details</th>
-              <th className="px-4 py-3.5">Status</th>
-              <th className="px-4 py-3.5">Applications</th>
-              <th className="px-4 py-3.5">Created</th>
-              <th className="px-4 py-3.5 text-right">Moderation Actions</th>
+              <th className="px-3 py-3 xl:px-4">Listing Info</th>
+              <th className="px-3 py-3 xl:px-4">Role &amp; Compensation</th>
+              <th className="px-3 py-3 xl:px-4">Contact Details</th>
+              <th className="px-3 py-3 xl:px-4">Status &amp; Activity</th>
+              <th className="px-3 py-3 text-right xl:px-4">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="block space-y-3 lg:table-row-group lg:space-y-0 lg:divide-y lg:divide-line">
             {loading && listings.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-12 text-center text-text-muted">
+              <tr className="block rounded-xl border border-line bg-surface lg:table-row lg:rounded-none lg:border-0">
+                <td colSpan={5} className="block px-4 py-12 text-center text-text-muted lg:table-cell">
                   <RefreshCw className="mx-auto mb-2 size-6 animate-spin text-orange-600" />
                   Loading listings from operations catalog...
                 </td>
               </tr>
             ) : listings.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-12 text-center text-text-muted">
+              <tr className="block rounded-xl border border-line bg-surface lg:table-row lg:rounded-none lg:border-0">
+                <td colSpan={5} className="block px-4 py-12 text-center text-text-muted lg:table-cell">
                   <BriefcaseBusiness className="mx-auto mb-2 size-8 text-text-muted" />
                   No listings found matching the current filter.
                 </td>
@@ -71,28 +69,32 @@ export function ListingsTable({
                 const fields = listingFields(listing.structured_fields);
 
                 return (
-                  <tr key={listing.id} className="hover:bg-surface-hover">
-                    <td className="px-4 py-3.5">
+                  <tr
+                    key={listing.id}
+                    className="block space-y-2 rounded-xl border border-line bg-surface p-4 shadow-sm hover:bg-surface-hover lg:table-row lg:space-y-0 lg:rounded-none lg:border-0 lg:p-0 lg:shadow-none"
+                  >
+                    <td className="block pb-2 border-b border-line/60 lg:table-cell lg:border-b-0 lg:px-3 lg:py-3 xl:px-4">
                       <div className="flex flex-col gap-0.5">
                         <div className="flex items-center gap-1.5 font-semibold text-text">
                           {listing.is_premium && (
                             <span title="Featured / Premium Listing">
-                              <Crown className="size-4 text-amber-500 fill-amber-400" />
+                              <Crown className="size-4 shrink-0 text-amber-500 fill-amber-400" />
                             </span>
                           )}
                           <span>{listing.title}</span>
                         </div>
                         {listing.location_text && (
                           <div className="flex items-center gap-1 text-xs text-text-muted">
-                            <MapPin className="size-3 text-text-muted" />
+                            <MapPin className="size-3 shrink-0 text-text-muted" />
                             <span>{listing.location_text}</span>
                           </div>
                         )}
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="flex flex-col gap-1 text-xs">
+                    <td className="flex items-start justify-between gap-3 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
+                      <span className="text-xs font-medium text-text-muted lg:hidden">Role & Pay</span>
+                      <div className="flex flex-col items-end gap-1 text-xs lg:items-start">
                         {listing.salary_min_paise && listing.salary_min_paise > 0 ? (
                           <span className="font-semibold text-text">
                             {formatMoney(listing.salary_min_paise)}
@@ -106,7 +108,7 @@ export function ListingsTable({
                             {formatMoneyText(String(listing.salary_display || fields.salary_range || fields.pay_range))}
                           </span>
                         ) : null}
-                        <div className="flex flex-wrap items-center gap-1">
+                        <div className="flex flex-wrap justify-end gap-1 lg:justify-start">
                           {fields.role_type && (
                             <span className="rounded bg-surface-sunken px-1.5 py-0.5 font-medium text-text-secondary">
                               {String(fields.role_type)}
@@ -121,11 +123,12 @@ export function ListingsTable({
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="flex flex-col gap-0.5 text-xs text-text-secondary">
+                    <td className="flex items-start justify-between gap-3 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
+                      <span className="text-xs font-medium text-text-muted lg:hidden">Contact</span>
+                      <div className="flex flex-col items-end gap-0.5 text-xs text-text-secondary lg:items-start">
                         {listing.contact_phone ? (
                           <div className="flex items-center gap-1">
-                            <Phone className="size-3 text-text-muted" />
+                            <Phone className="size-3 shrink-0 text-text-muted" />
                             <span>{listing.contact_phone}</span>
                           </div>
                         ) : (
@@ -133,15 +136,16 @@ export function ListingsTable({
                         )}
                         {listing.contact_email && (
                           <div className="flex items-center gap-1 text-text-muted">
-                            <Mail className="size-3 text-text-muted" />
+                            <Mail className="size-3 shrink-0 text-text-muted" />
                             <span className="truncate max-w-[140px]">{listing.contact_email}</span>
                           </div>
                         )}
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="flex flex-col gap-1">
+                    <td className="flex items-start justify-between gap-3 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
+                      <span className="text-xs font-medium text-text-muted lg:hidden">Status</span>
+                      <div className="flex flex-col items-end gap-1 lg:items-start">
                         {isPending && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
                             <Clock className="size-3" />
@@ -165,9 +169,13 @@ export function ListingsTable({
                             {listing.status}
                           </span>
                         )}
+                        <span className="text-xs text-text-muted">
+                          <span className="font-semibold text-text">{listing.application_count}</span>{" "}
+                          candidates · {formatDate(listing.created_at)}
+                        </span>
                         {listing.moderation_reason && (
                           <span
-                            className="text-[11px] text-text-muted line-clamp-1"
+                            className="text-xs text-text-muted line-clamp-1"
                             title={listing.moderation_reason}
                           >
                             Note: {listing.moderation_reason}
@@ -176,19 +184,8 @@ export function ListingsTable({
                       </div>
                     </td>
 
-                    <td className="px-4 py-3.5">
-                      <span className="font-semibold text-text">
-                        {listing.application_count}
-                      </span>
-                      <span className="text-xs text-text-muted ml-1">candidates</span>
-                    </td>
-
-                    <td className="px-4 py-3.5 text-xs text-text-muted">
-                      {formatDate(listing.created_at)}
-                    </td>
-
-                    <td className="px-4 py-3.5 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
+                    <td className="block pt-2 border-t border-line/60 lg:table-cell lg:border-t-0 lg:px-3 lg:py-3 lg:text-right xl:px-4">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => onView(listing)}

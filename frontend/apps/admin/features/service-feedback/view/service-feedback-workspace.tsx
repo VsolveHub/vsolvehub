@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Spinner } from "@vsolve/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Select, Spinner } from "@vsolve/ui";
 import { useMemo, useState } from "react";
 
 import {
@@ -61,9 +61,9 @@ export function ServiceFeedbackWorkspace() {
             Worst platform score first. Partner and platform scores are kept apart on purpose.
           </p>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <Field label="Period" className="w-40">
-            <select
+        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end">
+          <Field label="Period" showOptional={false} className="w-full sm:w-44">
+            <Select
               value={days === null ? "all" : String(days)}
               /* Resolved back through the window list rather than parsed. `Number(value)` would
                  widen to `number` and let any integer become a period the list never offered. */
@@ -76,16 +76,16 @@ export function ServiceFeedbackWorkspace() {
                   )?.days ?? null,
                 )
               }
-              className="min-h-11 w-full rounded-control border border-line-strong bg-surface px-3 text-sm text-text"
+              className="text-sm"
             >
               {FEEDBACK_WINDOWS.map((window) => (
                 <option key={window.label} value={window.days === null ? "all" : window.days}>
                   {window.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
-          <Field label="Search service" className="w-full sm:w-64">
+          <Field label="Search service" showOptional={false} className="w-full sm:w-64">
             <Input
               type="search"
               value={search}
@@ -162,7 +162,7 @@ function ServiceCard({
 
   if (unattributed) {
     return (
-      <Card className="border-dashed border-line-strong bg-surface-sunken p-4">
+      <Card className="border-line-strong bg-surface-sunken p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-sm font-semibold text-text">Not attributed to a service</p>
           <p className="text-sm tabular-nums text-text-secondary">

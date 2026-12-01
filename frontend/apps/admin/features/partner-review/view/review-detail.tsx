@@ -425,7 +425,7 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
                 &ldquo;{application.change_request_message}&rdquo;
               </p>
               {application.status === "CHANGES_REQUIRED" ? (
-                <p className="mt-2 text-[11px] font-medium text-warning-text">
+                <p className="mt-2 text-xs font-medium text-warning-text">
                   Waiting for applicant to upload replacement documents or update application and resubmit.
                 </p>
               ) : null}
@@ -444,7 +444,7 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
         </h3>
 
         {application.track === "SERVICES" ? (
-          <div className="grid gap-3 sm:grid-cols-3 text-xs">
+          <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
             {/* Skills */}
             <div className="rounded-control bg-surface-sunken p-3 border border-line">
               <span className="font-bold text-text block mb-1.5">Trade Skills</span>
@@ -455,7 +455,7 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
                   {(application.skill_codes ?? []).map((skill) => (
                     <span
                       key={skill}
-                      className="rounded bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-text-secondary border border-line"
+                      className="rounded bg-surface px-1.5 py-0.5 text-xs font-semibold text-text-secondary border border-line"
                     >
                       {skill.replace(/_/g, " ")}
                     </span>
@@ -470,7 +470,7 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
               <span className="text-base font-extrabold text-navy-900">
                 {(application.service_variant_ids ?? []).length}
               </span>
-              <span className="text-text-muted text-[11px] ml-1">services enabled</span>
+              <span className="text-text-muted text-xs ml-1">services enabled</span>
             </div>
 
             {/* Service Areas */}
@@ -479,7 +479,7 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
               <span className="text-base font-extrabold text-navy-900">
                 {(application.service_area_ids ?? []).length}
               </span>
-              <span className="text-text-muted text-[11px] ml-1">service areas</span>
+              <span className="text-text-muted text-xs ml-1">service areas</span>
             </div>
           </div>
         ) : (
@@ -541,7 +541,7 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
                               });
                             }
                           }}
-                          className="text-[11px] font-semibold text-danger-text hover:underline ml-1"
+                          className="text-xs font-semibold text-danger-text hover:underline ml-1"
                           title="Remove area and convert to requested PIN"
                         >
                           {mismatch ? `Approve without ${name}` : "Remove"}
@@ -571,9 +571,9 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
                 <span className="font-bold text-text block">
                   Requested PIN Codes (Not Available)
                 </span>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border border-line rounded">
-                    <thead className="bg-surface-sunken border-b border-line text-text-secondary font-semibold">
+                <div className="md:overflow-x-auto">
+                  <table className="block w-full text-left text-xs md:table md:rounded md:border md:border-line">
+                    <thead className="hidden border-b border-line bg-surface-sunken font-semibold text-text-secondary md:table-header-group">
                       <tr>
                         <th className="p-2">PIN Code</th>
                         <th className="p-2">Live Status</th>
@@ -581,34 +581,44 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
                         <th className="p-2">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-line">
+                    <tbody className="block space-y-2 md:table-row-group md:space-y-0 md:divide-y md:divide-line">
                       {application.area_requests!.map((req) => (
-                        <tr key={req.id} className="hover:bg-surface-hover/50">
-                          <td className="p-2 font-mono font-bold text-text">
-                            {req.postal_code}
+                        <tr
+                          key={req.id}
+                          className="block rounded-control border border-line bg-surface p-3 hover:bg-surface-hover/50 md:table-row md:rounded-none md:border-0 md:bg-transparent md:p-0"
+                        >
+                          <td className="flex items-center justify-between gap-2 py-1 font-mono font-bold text-text md:table-cell md:p-2">
+                            <span className="font-sans font-medium text-text-secondary md:hidden">PIN Code</span>
+                            <span>{req.postal_code}</span>
                           </td>
-                          <td className="p-2">
-                            {req.status === "READY" ? (
-                              <Badge tone="success">
-                                Ready · now in {req.covering_area_name ?? "area"}
-                              </Badge>
-                            ) : req.status === "AREA_FULL" ? (
-                              <Badge tone="warning">Area full</Badge>
-                            ) : req.status === "WAITING" ? (
-                              <Badge tone="neutral">Waiting</Badge>
-                            ) : req.status === "DONE" ? (
-                              <Badge tone="success">Done</Badge>
-                            ) : req.status === "NOT_VALID" ? (
-                              <Badge tone="danger">Not valid</Badge>
-                            ) : (
-                              <Badge tone="neutral">{req.status}</Badge>
-                            )}
+                          <td className="flex items-center justify-between gap-2 py-1 md:table-cell md:p-2">
+                            <span className="font-medium text-text-secondary md:hidden">Live Status</span>
+                            <span>
+                              {req.status === "READY" ? (
+                                <Badge tone="success" className="rounded-md">
+                                  Ready · now in {req.covering_area_name ?? "area"}
+                                </Badge>
+                              ) : req.status === "AREA_FULL" ? (
+                                <Badge tone="warning" className="whitespace-nowrap">Area full</Badge>
+                              ) : req.status === "WAITING" ? (
+                                <Badge tone="neutral" className="whitespace-nowrap">Waiting</Badge>
+                              ) : req.status === "DONE" ? (
+                                <Badge tone="success" className="whitespace-nowrap">Done</Badge>
+                              ) : req.status === "NOT_VALID" ? (
+                                <Badge tone="danger" className="whitespace-nowrap">Not valid</Badge>
+                              ) : (
+                                <Badge tone="neutral" className="whitespace-nowrap">{req.status}</Badge>
+                              )}
+                            </span>
                           </td>
-                          <td className="p-2 text-text-secondary">
-                            {req.place ? `In our PIN list ✓ ${req.place}` : "Not in our PIN list ✗"}
+                          <td className="flex items-center justify-between gap-2 py-1 text-text-secondary md:table-cell md:p-2">
+                            <span className="font-medium text-text-secondary md:hidden">PIN Database</span>
+                            <span className="text-right md:text-left">
+                              {req.place ? `In our PIN list ✓ ${req.place}` : "Not in our PIN list ✗"}
+                            </span>
                           </td>
-                          <td className="p-2">
-                            <div className="flex items-center gap-2">
+                          <td className="mt-1 flex items-center justify-end gap-2 border-t border-line/60 pt-2 md:mt-0 md:table-cell md:border-t-0 md:p-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               {req.status === "READY" && isMine ? (
                                 <button
                                   type="button"
@@ -627,7 +637,7 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
                                       `PIN ${req.postal_code} is now covered by ${req.covering_area_name ?? "an active area"}. Please add this area to your application and resubmit.`,
                                     );
                                   }}
-                                  className="font-semibold text-action hover:underline text-[11px]"
+                                  className="font-semibold text-action hover:underline text-xs"
                                 >
                                   Send back to add it
                                 </button>
@@ -635,7 +645,7 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
 
                               <Link
                                 href={`/operations/areas?pin=${req.postal_code}`}
-                                className="font-semibold text-action hover:underline text-[11px]"
+                                className="font-semibold text-action hover:underline text-xs"
                               >
                                 Link PIN to area...
                               </Link>
@@ -658,7 +668,7 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
                                       });
                                     }
                                   }}
-                                  className="font-semibold text-danger-text hover:underline text-[11px]"
+                                  className="font-semibold text-danger-text hover:underline text-xs"
                                 >
                                   Mark not valid
                                 </button>
@@ -739,7 +749,7 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
               <History className="h-3.5 w-3.5" />
               <span>Review Audit Trail ({(application.transitions ?? []).length} events)</span>
             </span>
-            <span className="text-[11px] font-semibold text-text-secondary">
+            <span className="text-xs font-semibold text-text-secondary">
               {showHistory ? "Hide" : "Show"}
             </span>
           </button>
@@ -755,7 +765,7 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
                         {STATUS_LABELS[t.from_status] ?? t.from_status} →{" "}
                         {STATUS_LABELS[t.to_status] ?? t.to_status}
                       </span>
-                      <span className="text-text-muted text-[11px]">
+                      <span className="text-text-muted text-xs">
                         {new Intl.DateTimeFormat("en-IN", {
                           dateStyle: "short",
                           timeStyle: "short",
@@ -764,7 +774,7 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
                       </span>
                     </div>
                     {t.reason ? (
-                      <p className="mt-1 text-text-secondary font-mono text-[11px] bg-surface-sunken p-1.5 rounded">
+                      <p className="mt-1 text-text-secondary font-mono text-xs bg-surface-sunken p-1.5 rounded">
                         {t.reason}
                       </p>
                     ) : null}
@@ -796,7 +806,7 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
               <span>Review and decide on all pending documents above before making an approval decision.</span>
             </p>
           ) : rejectedDocs.length > 0 ? (
-            <p className="mt-2 text-xs font-medium text-danger-text flex items-center gap-1.5 bg-danger-bg p-2.5 rounded-control border border-danger-border">
+            <p className="mt-2 text-xs font-medium text-danger-text flex items-center gap-1.5 bg-danger-surface p-2.5 rounded-control border border-danger-line">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>A document was rejected. The Partner was notified and can upload a new one while you hold this review, or use &quot;Request changes&quot; to send it back. Declining closes the application for good.</span>
             </p>

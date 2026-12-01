@@ -89,7 +89,7 @@ export const NAV_GROUPS: NavGroup[] = [
     links: [
       { href: "/operations/customers", label: "All customers", icon: Contact },
       { href: "/operations/stories", label: "Safety stories", icon: ShieldCheck },
-      { href: "/operations/loyalty", label: "Wallet and rewards", icon: Coins },
+      { href: "/operations/loyalty", label: "Wallet and loyalty", icon: Coins },
       { href: "/operations/feedback", label: "Service feedback", icon: MessageSquareHeart },
       // Partners and customers both ask here; most people who delete an account are customers.
       { href: "/operations/account-deletions", label: "Account deletions", icon: UserX },

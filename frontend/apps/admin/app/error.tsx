@@ -33,7 +33,7 @@ export default function Error({
         Try again
       </button>
       {error.digest ? (
-        <p className="mt-6 text-[11px] text-gray-400">Reference: {error.digest}</p>
+        <p className="mt-6 text-xs text-gray-400">Reference: {error.digest}</p>
       ) : null}
     </div>
   );

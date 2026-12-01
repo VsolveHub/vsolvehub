@@ -1,10 +1,10 @@
 "use client";
 
-import { segmentStyles } from "@vsolve/ui";
 import { useState } from "react";
 
 import type { StepUpSession } from "@/features/finance/queries";
 import { StepUpGate } from "@/features/finance/view/step-up-gate";
+import { ServiceTabs } from "@/features/money/service-tabs";
 
 import { EarnRulesPanel } from "./earn-rules-panel";
 import { LoyaltyBoard } from "./loyalty-board";
@@ -28,21 +28,8 @@ export function LoyaltyWorkspace() {
   const needsStepUp = tab === "review";
 
   return (
-    <div className="mt-4">
-      <div role="tablist" aria-label="Wallet and loyalty sections" className="flex flex-wrap gap-1">
-        {TABS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.key}
-            className={segmentStyles({ selected: tab === item.key })}
-            onClick={() => setTab(item.key)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+    <div>
+      <ServiceTabs tabs={TABS} active={tab} onChange={setTab} label="Wallet and loyalty sections" />
 
       {needsStepUp ? (
         <div className="mt-4">

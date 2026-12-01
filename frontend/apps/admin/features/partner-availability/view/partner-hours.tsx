@@ -47,7 +47,7 @@ function WeekView({ schedule }: { schedule: PartnerScheduleRead }) {
               {areaName.get(areaId) ?? "Service area"}
             </p>
           ) : null}
-          <dl className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-1 text-sm">
+          <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
             {WEEKDAYS.map((day, weekday) => {
               const ranges = schedule.rules.filter(
                 (rule) => rule.service_area_id === areaId && rule.weekday === weekday,

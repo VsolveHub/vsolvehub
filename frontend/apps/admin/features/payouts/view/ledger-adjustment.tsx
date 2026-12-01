@@ -118,7 +118,7 @@ function BalanceChange({
   }
   const after = before + paise;
   return (
-    <dl className="grid grid-cols-2 gap-3 rounded-control border border-line p-3 text-sm">
+    <dl className="grid grid-cols-1 gap-3 rounded-control border border-line p-3 text-sm sm:grid-cols-2">
       <div>
         <dt className="text-xs text-text-muted">Available now</dt>
         <dd data-numeric className="font-semibold text-text">

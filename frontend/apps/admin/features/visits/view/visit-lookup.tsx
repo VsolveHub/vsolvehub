@@ -9,6 +9,7 @@ import {
   Dialog,
   ErrorState,
   Field,
+  Select,
   Spinner,
   Textarea,
   formatMoney,
@@ -69,15 +70,15 @@ export function VisitLookup() {
   const visit = useVisit(bookingId);
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6">
-      <header>
+    <div className="flex w-full min-w-0 max-w-6xl flex-col gap-5 sm:gap-6">
+      <header className="min-w-0">
         <Link
           href="/operations/home-services"
-          className="text-sm font-semibold text-text-link hover:underline"
+          className="inline-flex min-h-9 items-center text-sm font-semibold text-text-link hover:underline"
         >
           ← All home-service bookings
         </Link>
-        <h1 className="mt-2 text-2xl font-bold text-navy-900">Visit</h1>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-navy-900">Visit</h1>
       </header>
 
       {bookingId === null ? (
@@ -121,12 +122,12 @@ export function VisitLookup() {
 function VisitContacts({ booking }: { booking: OperationsBooking }) {
   const address = booking.site_address;
   return (
-    <Card className="p-5">
-      <h2 className="text-sm font-bold text-navy-900">Location and contacts</h2>
-      <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <dt className="text-text-muted">Visit address</dt>
-          <dd>
+    <Card padding="none" className="h-full min-w-0 p-4 sm:p-5">
+      <h2 className="text-base font-bold text-navy-900">Location and contacts</h2>
+      <div className="mt-3 flex flex-col gap-3 text-sm">
+        <div className="min-w-0 rounded-control border border-line bg-surface-sunken/60 p-3">
+          <p className="text-xs font-medium text-text-muted">Visit address</p>
+          <div className="mt-1 break-words text-text">
             {address === null ? (
               "—"
             ) : (
@@ -137,11 +138,11 @@ function VisitContacts({ booking }: { booking: OperationsBooking }) {
                     .join(", ")}
                 </span>
                 {address.landmark.trim() === "" ? null : (
-                  <span className="block text-text-secondary">
+                  <span className="mt-0.5 block text-xs text-text-secondary sm:text-sm">
                     Near {address.landmark}
                   </span>
                 )}
-                <span className="block">
+                <span className="mt-0.5 block">
                   {[
                     address.locality,
                     address.city,
@@ -153,7 +154,7 @@ function VisitContacts({ booking }: { booking: OperationsBooking }) {
                 </span>
                 {address.directions_url ? (
                   <a
-                    className="mt-1 inline-block underline"
+                    className="mt-1 inline-flex min-h-10 items-center text-xs font-semibold text-text-link hover:underline sm:min-h-8"
                     href={address.directions_url}
                     target="_blank"
                     rel="noreferrer"
@@ -163,95 +164,127 @@ function VisitContacts({ booking }: { booking: OperationsBooking }) {
                 ) : null}
               </>
             )}
-          </dd>
+          </div>
         </div>
-        <div>
-          <dt className="text-text-muted">Customer</dt>
-          <dd>
-            {booking.customer_name.trim() || "Name not given"} ·{" "}
-            <a className="underline" href={`tel:${booking.customer_phone}`}>
-              {booking.customer_phone}
-            </a>
-          </dd>
-        </div>
-        <div>
-          <dt className="text-text-muted">Partner</dt>
-          <dd>
-            {booking.partner_display_name} ·{" "}
-            <a className="underline" href={`tel:${booking.partner_phone}`}>
-              {booking.partner_phone}
-            </a>
-          </dd>
-        </div>
-      </dl>
+
+        <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="min-w-0 rounded-control border border-line bg-surface-sunken/60 px-3 py-2.5">
+            <dt className="text-xs font-medium text-text-muted">Customer</dt>
+            <dd className="mt-0.5 min-w-0">
+              <span className="block break-words font-medium text-text">
+                {booking.customer_name.trim() || "Name not given"}
+              </span>
+              <a
+                className="mt-0.5 inline-flex min-h-10 items-center break-all text-xs font-semibold text-text-link hover:underline sm:min-h-8"
+                href={`tel:${booking.customer_phone}`}
+              >
+                {booking.customer_phone}
+              </a>
+            </dd>
+          </div>
+          <div className="min-w-0 rounded-control border border-line bg-surface-sunken/60 px-3 py-2.5">
+            <dt className="text-xs font-medium text-text-muted">Partner</dt>
+            <dd className="mt-0.5 min-w-0">
+              <span className="block break-words font-medium text-text">
+                {booking.partner_display_name}
+              </span>
+              <a
+                className="mt-0.5 inline-flex min-h-10 items-center break-all text-xs font-semibold text-text-link hover:underline sm:min-h-8"
+                href={`tel:${booking.partner_phone}`}
+              >
+                {booking.partner_phone}
+              </a>
+            </dd>
+          </div>
+        </dl>
+      </div>
     </Card>
   );
 }
 
 function VisitRecord({ booking }: { booking: OperationsBooking }) {
   const actions = visitActions(booking);
+  const bottomAction = booking.operations_cancellation ? (
+    <CancelVisit
+      booking={booking}
+      preview={booking.operations_cancellation}
+    />
+  ) : REFUNDABLE_AFTER_WORK.has(booking.status) && booking.fulfilment_unit_id ? (
+    <RefundVisit booking={booking} />
+  ) : null;
+
   return (
     <>
-      <Card className="p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-lg font-bold text-navy-900">
-              {when(booking.scheduled_start)}
-            </p>
-            <p className="text-sm text-text-secondary">
-              Partner: {booking.partner_display_name} · about{" "}
-              {booking.estimated_duration_minutes} min
-            </p>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-stretch">
+        <Card padding="none" className="h-full min-w-0 p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2.5">
+            <div className="min-w-0">
+              <p className="text-base font-bold text-navy-900 sm:text-lg">
+                {when(booking.scheduled_start)}
+              </p>
+              <p className="mt-0.5 text-sm text-text-secondary">
+                Partner: {booking.partner_display_name} · about{" "}
+                {booking.estimated_duration_minutes} min
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+              <Badge
+                tone={
+                  booking.status === "RECOVERY_REQUIRED" ||
+                  booking.status === "DISPUTED"
+                    ? "danger"
+                    : "info"
+                }
+              >
+                {VISIT_STATUS_LABEL[booking.status ?? ""] ?? booking.status}
+              </Badge>
+              {booking.payout_hold ? (
+                <Badge tone="warning">Partner payout on hold</Badge>
+              ) : null}
+            </div>
           </div>
-          <div className="flex flex-col items-end gap-1">
-            <Badge
-              tone={
-                booking.status === "RECOVERY_REQUIRED" ||
-                booking.status === "DISPUTED"
-                  ? "danger"
-                  : "info"
-              }
-            >
-              {VISIT_STATUS_LABEL[booking.status ?? ""] ?? booking.status}
-            </Badge>
-            {booking.payout_hold ? (
-              <Badge tone="warning">Partner payout on hold</Badge>
-            ) : null}
-          </div>
-        </div>
-        {booking.cancellation_reason ? (
-          <p className="mt-2 text-sm text-text-secondary">
-            Cancelled: {booking.cancellation_reason}
-          </p>
-        ) : null}
-        <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-text-muted">On the way</dt>
-            <dd>{when(booking.en_route_at)}</dd>
-          </div>
-          <div>
-            <dt className="text-text-muted">Arrived</dt>
-            <dd>{when(booking.arrived_at)}</dd>
-          </div>
-          <div>
-            <dt className="text-text-muted">Fulfilment unit (for Dispatch)</dt>
-            <dd className="break-all font-mono text-xs">
-              {booking.fulfilment_unit_id ?? "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-text-muted">Order</dt>
-            <dd className="break-all font-mono text-xs">
-              {booking.order_id ?? "—"}
-            </dd>
-          </div>
-        </dl>
-      </Card>
 
-      <VisitContacts booking={booking} />
+          {booking.cancellation_reason ? (
+            <p className="mt-3 rounded-control border border-line bg-surface-sunken/70 px-3 py-2 text-sm text-text-secondary">
+              Cancelled: {booking.cancellation_reason}
+            </p>
+          ) : null}
+
+          <dl className="mt-4 grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
+            <div className="min-w-0 rounded-control border border-line bg-surface-sunken/60 px-3 py-2">
+              <dt className="text-xs font-medium text-text-muted">On the way</dt>
+              <dd className="mt-0.5 font-medium text-text" data-numeric>
+                {when(booking.en_route_at)}
+              </dd>
+            </div>
+            <div className="min-w-0 rounded-control border border-line bg-surface-sunken/60 px-3 py-2">
+              <dt className="text-xs font-medium text-text-muted">Arrived</dt>
+              <dd className="mt-0.5 font-medium text-text" data-numeric>
+                {when(booking.arrived_at)}
+              </dd>
+            </div>
+            <div className="min-w-0 rounded-control border border-line bg-surface-sunken/60 px-3 py-2">
+              <dt className="text-xs font-medium text-text-muted">
+                Fulfilment unit (for Dispatch)
+              </dt>
+              <dd className="mt-0.5 break-all font-mono text-xs leading-snug text-text">
+                {booking.fulfilment_unit_id ?? "—"}
+              </dd>
+            </div>
+            <div className="min-w-0 rounded-control border border-line bg-surface-sunken/60 px-3 py-2">
+              <dt className="text-xs font-medium text-text-muted">Order</dt>
+              <dd className="mt-0.5 break-all font-mono text-xs leading-snug text-text">
+                {booking.order_id ?? "—"}
+              </dd>
+            </div>
+          </dl>
+        </Card>
+
+        <VisitContacts booking={booking} />
+      </div>
 
       {actions.findReplacement ? (
-        <Card className="border-warning-line bg-warning-surface p-5 text-sm text-warning-text">
+        <Card className="border-warning-line bg-warning-surface p-4 text-sm text-warning-text sm:p-5">
           <p className="font-semibold">This visit needs a new partner.</p>
           <p className="mt-1">
             Run recovery or offer it to a partner under Dispatch below. Once a replacement
@@ -267,41 +300,46 @@ function VisitRecord({ booking }: { booking: OperationsBooking }) {
         <VisitDispatch unitId={booking.fulfilment_unit_id} />
       ) : null}
       <RunningLate booking={booking} />
-      {booking.operations_cancellation ? (
-        <CancelVisit
-          booking={booking}
-          preview={booking.operations_cancellation}
-        />
-      ) : REFUNDABLE_AFTER_WORK.has(booking.status) &&
-        booking.fulfilment_unit_id ? (
-        <RefundVisit booking={booking} />
-      ) : null}
 
-      <Card className="p-5">
-        <h2 className="text-base font-bold text-text">History</h2>
-        {booking.status_history.length === 0 ? (
-          <p className="mt-2 text-sm text-text-secondary">
-            No changes recorded yet.
-          </p>
-        ) : (
-          <ol className="mt-2 space-y-2">
-            {booking.status_history.map((entry) => (
-              <li key={entry.id} className="text-sm">
-                <span className="text-text">
-                  {VISIT_STATUS_LABEL[entry.from_status] ?? entry.from_status} →{" "}
-                  {VISIT_STATUS_LABEL[entry.to_status] ?? entry.to_status}
-                </span>
-                <span className="ml-2 text-text-secondary">
-                  {when(entry.created_at)}
-                </span>
-                {entry.reason ? (
-                  <p className="text-text-secondary">{entry.reason}</p>
-                ) : null}
-              </li>
-            ))}
-          </ol>
-        )}
-      </Card>
+      <div
+        className={
+          bottomAction
+            ? "grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:items-stretch"
+            : "flex flex-col gap-4"
+        }
+      >
+        {bottomAction}
+
+        <Card padding="none" className="h-full min-w-0 p-4 sm:p-5">
+          <h2 className="text-base font-bold text-text">History</h2>
+          {booking.status_history.length === 0 ? (
+            <p className="mt-2 text-sm text-text-secondary">
+              No changes recorded yet.
+            </p>
+          ) : (
+            <ol className="mt-3 divide-y divide-line">
+              {booking.status_history.map((entry) => (
+                <li key={entry.id} className="py-2.5 text-sm first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <span className="font-medium text-text">
+                      {VISIT_STATUS_LABEL[entry.from_status] ?? entry.from_status} →{" "}
+                      {VISIT_STATUS_LABEL[entry.to_status] ?? entry.to_status}
+                    </span>
+                    <span className="text-xs text-text-muted tabular-nums" data-numeric>
+                      {when(entry.created_at)}
+                    </span>
+                  </div>
+                  {entry.reason ? (
+                    <p className="mt-1 break-words text-xs text-text-secondary sm:text-sm">
+                      {entry.reason}
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+      </div>
     </>
   );
 }
@@ -321,7 +359,7 @@ function RunningLate({ booking }: { booking: OperationsBooking }) {
   if (asks.length === 0 && options.length === 0 && !booking.customer_choice_until) return null;
 
   return (
-    <Card className="p-5">
+    <Card padding="none" className="min-w-0 p-4 sm:p-5">
       <h2 className="text-base font-bold text-text">Running late</h2>
       {booking.customer_choice_until ? (
         <p className="mt-2 text-sm text-warning-text">
@@ -408,14 +446,17 @@ function ConfirmReplacement({ booking }: { booking: OperationsBooking }) {
   const confirm = useConfirmReplacement();
   const [open, setOpen] = useState(false);
   return (
-    <Card className="p-5">
+    <Card className="min-w-0 p-4 sm:p-5">
       <h2 className="text-base font-bold text-text">
         A replacement partner has accepted
       </h2>
       <p className="mt-1 text-sm text-text-secondary">
         Confirm to hand this visit to them. The customer keeps the same booking.
       </p>
-      <Button className="mt-3" onClick={() => setOpen(true)}>
+      <Button
+        className="mt-3 min-h-10 w-full sm:min-h-9 sm:w-auto"
+        onClick={() => setOpen(true)}
+      >
         Confirm replacement
       </Button>
       <ConfirmAction
@@ -452,7 +493,7 @@ function AssistedStart({ booking }: { booking: OperationsBooking }) {
   const [reason, setReason] = useState("");
   const needsStepUp = isStepUpRequired(start.error);
   return (
-    <Card className="p-5">
+    <Card className="min-w-0 p-4 sm:p-5">
       <h2 className="text-base font-bold text-text">
         Start without the customer&apos;s code
       </h2>
@@ -474,7 +515,7 @@ function AssistedStart({ booking }: { booking: OperationsBooking }) {
         />
       </Field>
       <Button
-        className="mt-3"
+        className="mt-3 min-h-10 w-full sm:min-h-9 sm:w-auto"
         variant="danger"
         disabled={reason.trim() === ""}
         loading={start.isPending}
@@ -520,13 +561,17 @@ function CancelVisit({
     : preview.refundable_paise;
 
   return (
-    <Card className="p-5">
+    <Card className="h-full min-w-0 p-4 sm:p-5">
       <h2 className="text-base font-bold text-text">Cancel and refund</h2>
       <p className="mt-1 text-sm text-text-secondary">
         Cancel this visit for the customer. The partner is released and the
         refund goes back the way they paid.
       </p>
-      <Button className="mt-3" variant="outline" onClick={() => setOpen(true)}>
+      <Button
+        className="mt-3 min-h-10 w-full sm:min-h-9 sm:w-auto"
+        variant="outline"
+        onClick={() => setOpen(true)}
+      >
         Cancel this visit
       </Button>
       {open ? (
@@ -654,7 +699,7 @@ function RefundVisit({ booking }: { booking: OperationsBooking }) {
   const needsStepUp = isStepUpRequired(refund.error);
 
   return (
-    <Card className="p-5">
+    <Card className="h-full min-w-0 p-4 sm:p-5">
       <h2 className="text-base font-bold text-text">Refund this visit</h2>
       <p className="mt-1 text-sm text-text-secondary">
         Refunds what the customer paid for this visit, back the way they paid.
@@ -668,7 +713,7 @@ function RefundVisit({ booking }: { booking: OperationsBooking }) {
         </p>
       ) : (
         <Button
-          className="mt-3"
+          className="mt-3 min-h-10 w-full sm:min-h-9 sm:w-auto"
           variant="outline"
           onClick={() => setOpen(true)}
         >
@@ -716,9 +761,9 @@ function RefundVisit({ booking }: { booking: OperationsBooking }) {
             {needsStepUp || session === null ? (
               <StepUpGate session={session} onSteppedUp={setSession} />
             ) : null}
-            <Field label="Why">
-              <select
-                className="min-h-10 w-full rounded-control border border-line bg-surface px-3 text-sm"
+            <Field label="Why" required>
+              <Select
+                className="text-sm"
                 value={reasonCode}
                 onChange={(event) => setReasonCode(event.target.value)}
               >
@@ -727,7 +772,7 @@ function RefundVisit({ booking }: { booking: OperationsBooking }) {
                     {entry.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             {refund.isError && !needsStepUp ? (
               <p role="alert" className="text-sm text-danger-text">
@@ -755,18 +800,20 @@ function VisitDispatch({ unitId }: { unitId: string }) {
   const [partner, setPartner] = useState<PickedPartner | null>(null);
 
   return (
-    <Card className="p-5">
-      <h2 className="text-base font-bold text-text">Dispatch</h2>
-      <div className="mt-3 flex flex-col gap-4">
-        <DispatchExplanation unitId={unitId} />
+    <section aria-labelledby="visit-dispatch-heading" className="flex min-w-0 flex-col gap-4">
+      <h2 id="visit-dispatch-heading" className="text-base font-bold text-text">
+        Dispatch
+      </h2>
+      <DispatchExplanation unitId={unitId} />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:items-stretch">
         <DispatchCommands unitId={unitId} unitVersion={unitVersion} />
-        <div className="border-t border-line pt-4">
-          <h3 className="text-sm font-bold text-text">Offer to a partner</h3>
-          <p className="mt-1 text-sm text-text-secondary">
+        <Card padding="none" className="flex h-full min-w-0 flex-col p-4 sm:p-5">
+          <h3 className="text-base font-bold text-text">Offer to a partner</h3>
+          <p className="mt-1 text-xs leading-5 text-text-secondary sm:text-sm sm:leading-6">
             When dispatch cannot place it, or the customer asked for someone.
             The partner still has to accept.
           </p>
-          <div className="mt-3 max-w-md">
+          <div className="mt-3 min-w-0">
             <PartnerPicker
               value={partner}
               onChange={(next) => {
@@ -783,22 +830,24 @@ function VisitDispatch({ unitId }: { unitId: string }) {
               Offer sent to {partner?.display_name}. It is theirs to accept.
             </p>
           ) : (
-            <Button
-              className="mt-3"
-              disabled={partner === null}
-              loading={offer.isPending}
-              loadingLabel="Sending the offer"
-              onClick={() =>
-                partner &&
-                offer.mutate({
-                  target: "fulfilment-unit",
-                  targetId: unitId,
-                  partnerId: partner.id,
-                })
-              }
-            >
-              Send offer
-            </Button>
+            <div className="mt-auto pt-4">
+              <Button
+                className="min-h-10 w-full sm:min-h-9 sm:w-auto"
+                disabled={partner === null}
+                loading={offer.isPending}
+                loadingLabel="Sending the offer"
+                onClick={() =>
+                  partner &&
+                  offer.mutate({
+                    target: "fulfilment-unit",
+                    targetId: unitId,
+                    partnerId: partner.id,
+                  })
+                }
+              >
+                Send offer
+              </Button>
+            </div>
           )}
           {offer.isError ? (
             <p role="alert" className="mt-2 text-sm text-danger-text">
@@ -807,8 +856,8 @@ function VisitDispatch({ unitId }: { unitId: string }) {
                 : friendlyErrorMessage(offer.error)}
             </p>
           ) : null}
-        </div>
+        </Card>
       </div>
-    </Card>
+    </section>
   );
 }

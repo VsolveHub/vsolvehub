@@ -39,7 +39,7 @@ export function ModerationQueue({
   });
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6">
+    <div className="flex w-full max-w-3xl flex-col gap-4">
       <h1 className="text-xl font-bold text-navy-900">{heading}</h1>
       <Field label="Reason" required>
         <Textarea value={reason} onChange={(event) => setReason(event.target.value)} />
@@ -83,6 +83,6 @@ export function ModerationQueue({
           </li>
         ))}
       </ul>
-    </main>
+    </div>
   );
 }

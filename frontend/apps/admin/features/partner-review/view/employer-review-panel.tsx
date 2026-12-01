@@ -320,7 +320,7 @@ export function EmployerChecklist({
             </div>
 
             {check.result && check.checked_at ? (
-              <p className="mt-1 text-[11px] text-text-muted">
+              <p className="mt-1 text-xs text-text-muted">
                 {check.checked_by_name || "A reviewer"} ·{" "}
                 <time dateTime={check.checked_at}>
                   {new Intl.DateTimeFormat("en-IN", {

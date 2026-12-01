@@ -189,12 +189,12 @@ export function AreaDetailDrawer({ areaId, onClose, initialPin = "" }: AreaDetai
 
             {/* Area Header & Info */}
             <div className="rounded-control border border-line bg-surface-sunken p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
                   <h3 className="font-extrabold text-base text-text">{area.name}</h3>
-                  <span className="text-xs text-text-muted font-mono">{area.slug}</span>
+                  <span className="text-xs text-text-muted font-mono break-all">{area.slug}</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {area.zone ? <Badge tone="neutral">{area.zone}</Badge> : null}
                   {area.state_code ? <Badge tone="neutral">{area.state_code}</Badge> : null}
                   <Badge tone={area.is_accepting_partners ? "success" : "warning"}>
@@ -213,17 +213,17 @@ export function AreaDetailDrawer({ areaId, onClose, initialPin = "" }: AreaDetai
                     disabled={updateMutation.isPending}
                     className="sr-only peer"
                   />
-                  <div className="w-9 h-5 bg-line peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-action"></div>
+                  <div className="w-9 h-5 bg-line peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-surface after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface after:border-line-strong after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-action"></div>
                 </label>
               </div>
 
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-line/60 text-center text-xs">
                 <div>
-                  <span className="block text-text-muted text-[10px] uppercase font-bold">Total Partners</span>
+                  <span className="block text-text-muted text-xs uppercase font-bold">Total Partners</span>
                   <span className="font-extrabold text-success-text text-base">{area.partner_count}</span>
                 </div>
                 <div>
-                  <span className="block text-text-muted text-[10px] uppercase font-bold">Active Services</span>
+                  <span className="block text-text-muted text-xs uppercase font-bold">Active Services</span>
                   <span className="font-extrabold text-text text-base">
                     {area.services_active_count} / {area.services_total_count}
                   </span>
@@ -241,7 +241,7 @@ export function AreaDetailDrawer({ areaId, onClose, initialPin = "" }: AreaDetai
               </div>
 
               {/* Add PIN Form */}
-              <form onSubmit={handleAddPin} className="flex flex-wrap gap-2">
+              <form onSubmit={handleAddPin} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                 <Input
                   value={newPin}
                   onChange={(e) => {
@@ -250,7 +250,7 @@ export function AreaDetailDrawer({ areaId, onClose, initialPin = "" }: AreaDetai
                   }}
                   placeholder="Enter 6-digit PIN"
                   maxLength={6}
-                  className="font-mono text-xs"
+                  className="font-mono text-xs sm:min-w-0 sm:flex-1"
                 />
                 <Button
                   variant="secondary"
@@ -262,7 +262,7 @@ export function AreaDetailDrawer({ areaId, onClose, initialPin = "" }: AreaDetai
                   Add PIN
                 </Button>
                 {needsPlace ? (
-                  <div className="flex w-full gap-2">
+                  <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
                     <Input
                       value={newCity}
                       onChange={(e) => setNewCity(e.target.value)}
@@ -343,7 +343,7 @@ export function AreaDetailDrawer({ areaId, onClose, initialPin = "" }: AreaDetai
                             <span className="font-bold text-xs uppercase tracking-wide text-text">
                               {trade}
                             </span>
-                            <span className="text-[11px] text-text-muted ml-2">
+                            <span className="text-xs text-text-muted ml-2">
                               ({activeCount} of {services.length} active)
                             </span>
                           </div>
@@ -353,7 +353,7 @@ export function AreaDetailDrawer({ areaId, onClose, initialPin = "" }: AreaDetai
                               type="button"
                               onClick={() => handleToggleCategory(services, !allActive)}
                               disabled={toggleServiceMutation.isPending}
-                              className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors flex items-center gap-1 border ${
+                              className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors flex items-center gap-1 border ${
                                 allActive
                                   ? "bg-surface-sunken text-danger-text hover:bg-danger-surface border-line hover:border-danger-line"
                                   : "bg-success-surface text-success-text hover:bg-success-surface/80 border border-success-line"
@@ -367,7 +367,7 @@ export function AreaDetailDrawer({ areaId, onClose, initialPin = "" }: AreaDetai
                                 type="button"
                                 onClick={() => handleToggleCategory(services, false)}
                                 disabled={toggleServiceMutation.isPending}
-                                className="px-2 py-0.5 rounded text-[11px] font-medium text-text-muted hover:text-danger-text hover:bg-danger-surface border border-transparent hover:border-danger-line transition-colors"
+                                className="px-2 py-0.5 rounded text-xs font-medium text-text-muted hover:text-danger-text hover:bg-danger-surface border border-transparent hover:border-danger-line transition-colors"
                                 title={`Disable all ${activeCount} currently active services`}
                               >
                                 Disable All
@@ -389,7 +389,7 @@ export function AreaDetailDrawer({ areaId, onClose, initialPin = "" }: AreaDetai
                               type="button"
                               onClick={() => handleToggleVariant(variant.variant_id, variant.is_active)}
                               disabled={toggleServiceMutation.isPending}
-                              className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors ${
+                              className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
                                 variant.is_active
                                   ? "bg-success-surface text-success-text hover:bg-success-surface/80 border border-success-line"
                                   : "bg-surface-sunken text-text-muted hover:text-text border border-line"

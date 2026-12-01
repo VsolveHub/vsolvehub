@@ -33,25 +33,31 @@ export function RewardRulesCard() {
       ) : settings.isError ? (
         <ErrorState inline severity="warning" title="Settings could not be loaded" message="Try again." />
       ) : (
-        <div className="mt-3 flex flex-wrap items-end gap-2">
-          <Field label="Waiting period (days, 0–90)">
-            <Input value={holdDays} onChange={(e) => setHoldDays(e.target.value)} />
-          </Field>
-          <Field
-            label="Max referral rewards per person per month"
-            description="0 = no limit. Extra rewards wait for next month."
-          >
-            <Input value={monthlyCap} onChange={(e) => setMonthlyCap(e.target.value)} />
-          </Field>
-          <Button
-            loading={save.isPending}
-            disabled={hold == null || hold > 90 || cap == null}
-            onClick={() =>
-              save.mutate({ reward_hold_days: hold ?? 7, referral_monthly_cap: cap ?? 0 })
-            }
-          >
-            Save
-          </Button>
+        <div className="mt-4 max-w-3xl">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+            <Field label="Waiting period (days, 0–90)" showOptional={false}>
+              <Input value={holdDays} onChange={(e) => setHoldDays(e.target.value)} />
+            </Field>
+            <Field
+              label="Max referral rewards per person per month"
+              showOptional={false}
+            >
+              <Input value={monthlyCap} onChange={(e) => setMonthlyCap(e.target.value)} />
+            </Field>
+            <Button
+              className="w-full whitespace-nowrap sm:w-auto"
+              loading={save.isPending}
+              disabled={hold == null || hold > 90 || cap == null}
+              onClick={() =>
+                save.mutate({ reward_hold_days: hold ?? 7, referral_monthly_cap: cap ?? 0 })
+              }
+            >
+              Save
+            </Button>
+          </div>
+          <p className="mt-2 text-xs text-text-secondary">
+            Monthly limit 0 = no limit; extra rewards wait for next month.
+          </p>
         </div>
       )}
     </Card>

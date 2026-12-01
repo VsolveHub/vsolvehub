@@ -1,22 +1,26 @@
 "use client";
 
 import { friendlyErrorMessage, usePagedList } from "@vsolve/query";
-import {
-  Badge,
-  Card,
-  EmptyState,
-  Field,
-  Input,
-  LoadMore,
-  formatMoney,
-} from "@vsolve/ui";
-import { ChevronRight, Phone } from "lucide-react";
-import Link from "next/link";
+import { Badge, Button, Card, EmptyState, cn, formatMoney } from "@vsolve/ui";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { useListingCounts } from "@/features/money/money-tab";
-import { filterChipStyles } from "@/features/money/service-tabs";
+import {
+  DATE_FIELD_INPUT,
+  DATE_FIELD_LABEL,
+  InlineSearchInput,
+  ListActionCell,
+  ListCardFooter,
+  ListCell,
+  ListColumnHeader,
+  ListContactCell,
+  ListLoadingSkeleton,
+  ListRow,
+  ListStatusCell,
+  ListTitleCell,
+  stageTabStyles,
+} from "@/features/shared/list-toolbar";
 import { useDebounced } from "@/features/shared/use-debounced";
 import { VISIT_STATUS_LABEL } from "@/features/visits/queries";
 
@@ -52,62 +56,56 @@ const STATUS_TONE: Record<string, "success" | "warning" | "danger" | "info" | "n
   CANCELLED: "neutral",
 };
 
-function Contact({ label, name, phone }: { label: string; name: string; phone: string }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-semibold uppercase text-text-muted">{label}</dt>
-      <dd className="truncate text-navy-900">{name || "—"}</dd>
-      {phone ? (
-        <dd>
-          <a className="inline-flex items-center gap-1 text-sm text-text-link" href={`tel:${phone}`}>
-            <Phone aria-hidden className="size-3" /> {phone}
-          </a>
-        </dd>
-      ) : null}
-    </div>
-  );
-}
+const BOOKING_GRID_COLS =
+  "xl:grid-cols-[minmax(0,1.85fr)_minmax(0,1.05fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.7fr)_minmax(0,1.1fr)_5rem]";
 
-function BookingCard({ row }: { row: HomeBookingRow }) {
+function BookingRow({ row }: { row: HomeBookingRow }) {
+  const href = `/operations/visits?id=${row.id}`;
+  const title = row.services.join(", ") || "Home service visit";
+
   return (
-    <Card className={row.is_late ? "border-danger-line" : undefined}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-semibold text-navy-900">{row.services.join(", ") || "Home service visit"}</p>
-          <p className="text-sm text-text-secondary">
-            {WHEN.format(new Date(row.scheduled_start))}
-            {row.area ? ` · ${row.area}` : ""}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {row.is_late ? <Badge tone="danger">Running late</Badge> : null}
-          {row.payout_hold ? <Badge tone="warning">Payout on hold</Badge> : null}
-          {row.needs_redispatch ? <Badge tone="warning">Needs a partner</Badge> : null}
-          <Badge tone={STATUS_TONE[row.status] ?? "neutral"}>
-            {VISIT_STATUS_LABEL[row.status] ?? row.status}
-          </Badge>
-        </div>
-      </div>
-      <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
-        <Contact label="Customer" name={row.customer_name} phone={row.customer_phone} />
-        <Contact label="Partner" name={row.partner_display_name} phone={row.partner_phone} />
-        <div>
-          <dt className="text-xs font-semibold uppercase text-text-muted">Visit price</dt>
-          <dd className="text-navy-900" data-numeric>
-            {formatMoney(row.total_paise)}
-          </dd>
-        </div>
-      </dl>
-      <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3">
-        <p className="truncate text-xs text-text-muted">Booking {row.id}</p>
-        <Link
-          href={`/operations/visits?id=${row.id}`}
-          className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-text-link hover:underline"
+    <ListRow
+      gridCols={BOOKING_GRID_COLS}
+      className={row.is_late ? "border-l-2 border-l-danger-text bg-danger-surface/20" : undefined}
+    >
+      <ListTitleCell href={href} title={title} area={row.area} id={row.id} />
+
+      <ListCell label="Scheduled">
+        <p
+          className={cn(
+            "text-xs leading-relaxed lg:text-[13px]",
+            row.is_late ? "font-semibold text-danger-text" : "text-text-secondary",
+          )}
         >
-          Open visit <ChevronRight aria-hidden className="size-4" />
-        </Link>
-      </div>
-    </Card>
+          {WHEN.format(new Date(row.scheduled_start))}
+        </p>
+      </ListCell>
+
+      <ListContactCell label="Customer" name={row.customer_name} phone={row.customer_phone} />
+      <ListContactCell
+        label="Partner"
+        name={row.partner_display_name}
+        phone={row.partner_phone}
+        emptyText="Not assigned"
+      />
+
+      <ListCell label="Visit price" className="xl:text-right">
+        <p data-numeric className="text-sm font-semibold text-text tabular-nums xl:text-[13px]">
+          {formatMoney(row.total_paise)}
+        </p>
+      </ListCell>
+
+      <ListStatusCell>
+        {row.is_late ? <Badge tone="danger">Running late</Badge> : null}
+        {row.payout_hold ? <Badge tone="warning">Payout on hold</Badge> : null}
+        {row.needs_redispatch ? <Badge tone="warning">Needs a partner</Badge> : null}
+        <Badge tone={STATUS_TONE[row.status] ?? "neutral"}>
+          {VISIT_STATUS_LABEL[row.status] ?? row.status}
+        </Badge>
+      </ListStatusCell>
+
+      <ListActionCell href={href} noun="visit" />
+    </ListRow>
   );
 }
 
@@ -137,75 +135,178 @@ export function HomeBookings() {
     }),
   );
   const rows = bookings.items;
+  const hasFilters = Boolean(group || late || search.trim() || dateFrom || dateTo);
+  // The stage counts are totals for the whole queue; with a search or dates on they would not
+  // match the list underneath, so they are hidden rather than shown wrong.
+  const showCounts = !q && !dateFrom && !dateTo;
+
+  const resetFilters = () => {
+    setGroup("");
+    setLate(false);
+    setSearch("");
+    setDateFrom("");
+    setDateTo("");
+  };
 
   return (
-    <section className="flex flex-col gap-4">
-      <div role="group" aria-label="Visits by stage" className="flex flex-wrap gap-2">
-        {STATUS_GROUPS.map((entry) => {
-          const count = counts?.[entry.key === "" ? "total" : entry.key];
-          return (
+    <section aria-label="Visits" className="flex flex-col">
+      <Card padding="none" className="overflow-hidden">
+        {/* Unified Toolbar: Stage pills + Search + Compact Date Range */}
+        <div className="flex flex-col gap-3 border-b border-line bg-surface p-4 sm:px-5">
+          <div role="group" aria-label="Visits by stage" className="flex min-w-0 flex-wrap items-center gap-1">
+            {STATUS_GROUPS.map((entry) => {
+              const count = showCounts ? counts?.[entry.key === "" ? "total" : entry.key] : undefined;
+              const selected = group === entry.key && !late;
+              return (
+                <button
+                  key={entry.key || "all"}
+                  type="button"
+                  aria-pressed={selected}
+                  className={stageTabStyles(selected)}
+                  onClick={() => {
+                    setLate(false);
+                    setGroup(entry.key);
+                  }}
+                >
+                  <span>{entry.label}</span>
+                  {typeof count === "number" ? (
+                    <span
+                      className={cn(
+                        "tabular-nums text-xs font-bold",
+                        selected ? "opacity-80" : "text-text-muted",
+                      )}
+                    >
+                      {count}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
             <button
-              key={entry.key || "all"}
               type="button"
-              aria-pressed={group === entry.key && !late}
-              className={filterChipStyles(group === entry.key && !late)}
+              aria-pressed={late}
+              className={stageTabStyles(late, "danger")}
               onClick={() => {
-                setLate(false);
-                setGroup(entry.key);
+                setGroup("");
+                setLate((value) => !value);
               }}
             >
-              {entry.label}
-              {typeof count === "number" ? <span className="ml-1.5 tabular-nums opacity-70">{count}</span> : null}
+              Running late
             </button>
-          );
-        })}
-        <button
-          type="button"
-          aria-pressed={late}
-          className={filterChipStyles(late)}
-          onClick={() => {
-            setGroup("");
-            setLate((value) => !value);
-          }}
-        >
-          Running late
-        </button>
-      </div>
+          </div>
 
-      <div className="grid gap-3 sm:grid-cols-[1fr_10rem_10rem]">
-        <Field label="Search">
-          <Input
-            value={search}
-            placeholder="Customer or partner name, phone, or booking id"
-            onChange={(event) => setSearch(event.target.value)}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto] lg:items-center">
+            <InlineSearchInput
+              label="Search visits"
+              placeholder="Customer or partner name, phone, or booking id…"
+              value={search}
+              onChange={setSearch}
+              onClear={() => setSearch("")}
+              className="sm:col-span-2 lg:col-span-1 lg:max-w-md"
+            />
+
+            <label className={DATE_FIELD_LABEL}>
+              <span className="shrink-0 font-semibold text-text-muted">From</span>
+              <input
+                type="date"
+                aria-label="Visit from"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setDateFrom(next);
+                  // A range that ends before it starts matches nothing: pull the end date back.
+                  if (next && dateTo && next > dateTo) setDateTo(next);
+                }}
+                className={DATE_FIELD_INPUT}
+              />
+            </label>
+
+            <label className={DATE_FIELD_LABEL}>
+              <span className="shrink-0 font-semibold text-text-muted">To</span>
+              <input
+                type="date"
+                aria-label="Visit to"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setDateTo(next);
+                  if (next && dateFrom && next < dateFrom) setDateFrom(next);
+                }}
+                className={DATE_FIELD_INPUT}
+              />
+            </label>
+
+            {dateFrom || dateTo ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setDateFrom("");
+                  setDateTo("");
+                }}
+                className="justify-self-start text-xs"
+              >
+                Clear dates
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Desktop Column Header */}
+        <ListColumnHeader gridCols={BOOKING_GRID_COLS}>
+          <span>Booking</span>
+          <span>Scheduled</span>
+          <span>Customer</span>
+          <span>Partner</span>
+          <span className="text-right">Visit price</span>
+          <span>Status</span>
+          <span className="sr-only">Action</span>
+        </ListColumnHeader>
+
+        {/* Body States */}
+        {bookings.isLoading ? (
+          <ListLoadingSkeleton label="Loading visits…" />
+        ) : bookings.error ? (
+          <p role="alert" className="px-4 py-5 text-sm text-danger-text sm:px-5">
+            {friendlyErrorMessage(bookings.error)}
+          </p>
+        ) : rows.length === 0 ? (
+          <EmptyState
+            compact
+            title="No visits"
+            description="Visits matching these filters appear here."
+            className="rounded-none border-0 py-10"
+            action={
+              hasFilters ? (
+                <Button size="sm" variant="outline" onClick={resetFilters}>
+                  Reset filters
+                </Button>
+              ) : undefined
+            }
           />
-        </Field>
-        <Field label="Visit from">
-          <Input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
-        </Field>
-        <Field label="Visit to">
-          <Input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
-        </Field>
-      </div>
+        ) : (
+          <ul className="divide-y divide-line">
+            {rows.map((row) => (
+              <BookingRow key={row.id} row={row} />
+            ))}
+          </ul>
+        )}
 
-      {bookings.isLoading ? <p className="text-sm text-text-secondary">Loading visits…</p> : null}
-      {bookings.error ? (
-        <p role="alert" className="text-sm text-danger-text">
-          {friendlyErrorMessage(bookings.error)}
-        </p>
-      ) : null}
-      {!bookings.isLoading && !bookings.error && rows.length === 0 ? (
-        <EmptyState title="No visits" description="Visits matching these filters appear here." />
-      ) : null}
-
-      <ul className="flex flex-col gap-3">
-        {rows.map((row) => (
-          <li key={row.id}>
-            <BookingCard row={row} />
-          </li>
-        ))}
-      </ul>
-      <LoadMore hasMore={bookings.hasMore} loading={bookings.loadingMore} onLoadMore={bookings.loadMore} />
+        {/* Footer */}
+        {!bookings.isLoading && !bookings.error && rows.length > 0 ? (
+          <ListCardFooter
+            count={rows.length}
+            noun="visit"
+            pluralNoun="visits"
+            query={q}
+            hasMore={bookings.hasMore}
+            loadingMore={bookings.loadingMore}
+            onLoadMore={bookings.loadMore}
+          />
+        ) : null}
+      </Card>
     </section>
   );
 }

@@ -18,22 +18,22 @@ export const metadata: Metadata = { title: "Partner applications" };
  */
 export default function ReviewsPage() {
   return (
-    <div className="-my-6 flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col">
-      <div className="shrink-0 px-4 py-6 sm:px-0 flex flex-wrap justify-between items-start gap-4">
+    <div className="flex flex-col lg:-my-6 lg:h-[calc(100dvh-4rem)] lg:min-h-0 lg:pt-6">
+      <div className="shrink-0">
         <PageHeader
           title="Partner applications"
           description="Verify partner KYC documents, inspect capabilities and trade coverage, request corrections, or approve partners to take work."
+          actions={
+            <Link href="/operations/partners" className="shrink-0">
+              <Button variant="outline" size="sm" className="flex items-center gap-1.5 whitespace-nowrap">
+                <Users className="h-4 w-4" />
+                <span>All partners directory</span>
+              </Button>
+            </Link>
+          }
         />
-        <div className="flex items-center gap-2">
-          <Link href="/operations/partners">
-            <Button variant="outline" size="sm" className="flex items-center gap-1.5">
-              <Users className="h-4 w-4" />
-              <span>All partners directory</span>
-            </Button>
-          </Link>
-        </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col px-4 sm:px-0">
+      <div className="flex min-h-0 flex-1 flex-col">
         <Suspense fallback={null}>
           <ApplicationsPage />
         </Suspense>

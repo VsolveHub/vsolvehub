@@ -66,10 +66,10 @@ function ActionCard({
   children: ReactNode;
 }) {
   return (
-    <Card className="p-5">
+    <Card padding="none" className="flex h-full flex-col p-5">
       <h3 className="text-sm font-semibold text-text">{title}</h3>
       <div className="mt-1 max-w-prose text-sm leading-6 text-text-secondary">{description}</div>
-      <div className="mt-4">{children}</div>
+      <div className="mt-4 flex flex-1 flex-col">{children}</div>
     </Card>
   );
 }
@@ -129,15 +129,16 @@ function RematchAction({ requirementId }: { requirementId: string }) {
     >
       <ReasonField value={reason} onChange={setReason} />
       {rematch.isError ? <Refusal error={rematch.error} /> : null}
-      <Button
-        className="mt-3"
-        disabled={!ready || rematch.isPending}
-        loading={rematch.isPending}
-        loadingLabel="Rematching"
-        onClick={() => rematch.mutate({ reason }, { onSuccess: () => setReason("") })}
-      >
-        Rematch this request
-      </Button>
+      <div className="mt-auto pt-3">
+        <Button
+          disabled={!ready || rematch.isPending}
+          loading={rematch.isPending}
+          loadingLabel="Rematching"
+          onClick={() => rematch.mutate({ reason }, { onSuccess: () => setReason("") })}
+        >
+          Rematch this request
+        </Button>
+      </div>
     </ActionCard>
   );
 }
@@ -182,17 +183,18 @@ function DeadlineAction({ requirementId }: { requirementId: string }) {
         <ReasonField value={reason} onChange={setReason} />
       </div>
       {extend.isError ? <Refusal error={extend.error} /> : null}
-      <Button
-        className="mt-3"
-        disabled={!ready || extend.isPending}
-        loading={extend.isPending}
-        loadingLabel="Extending"
-        onClick={() =>
-          extend.mutate({ extraHours: parsed, reason }, { onSuccess: () => setReason("") })
-        }
-      >
-        Extend by {hoursValid ? parsed : "…"} hours
-      </Button>
+      <div className="mt-auto pt-3">
+        <Button
+          disabled={!ready || extend.isPending}
+          loading={extend.isPending}
+          loadingLabel="Extending"
+          onClick={() =>
+            extend.mutate({ extraHours: parsed, reason }, { onSuccess: () => setReason("") })
+          }
+        >
+          Extend by {hoursValid ? parsed : "…"} hours
+        </Button>
+      </div>
     </ActionCard>
   );
 }
@@ -245,14 +247,15 @@ function ReclassifyAction({
       </div>
       {reclassify.isError ? <Refusal error={reclassify.error} /> : null}
 
-      <Button
-        className="mt-3"
-        variant="outline"
-        disabled={!ready || reclassify.isPending}
-        onClick={() => setConfirming(true)}
-      >
-        Reclassify…
-      </Button>
+      <div className="mt-auto pt-3">
+        <Button
+          variant="outline"
+          disabled={!ready || reclassify.isPending}
+          onClick={() => setConfirming(true)}
+        >
+          Reclassify…
+        </Button>
+      </div>
 
       <ConfirmAction
         open={confirming}
@@ -330,26 +333,27 @@ function RefundReviewAction({ requirementId }: { requirementId: string }) {
         />
       </div>
       {review.isError ? <Refusal error={review.error} /> : null}
-      <Button
-        className="mt-3"
-        disabled={!ready || review.isPending}
-        loading={review.isPending}
-        loadingLabel="Recording"
-        onClick={() => {
-          if (decision === "") return;
-          review.mutate(
-            { decision, reason },
-            {
-              onSuccess: () => {
-                setReason("");
-                setDecision("");
+      <div className="mt-auto pt-3">
+        <Button
+          disabled={!ready || review.isPending}
+          loading={review.isPending}
+          loadingLabel="Recording"
+          onClick={() => {
+            if (decision === "") return;
+            review.mutate(
+              { decision, reason },
+              {
+                onSuccess: () => {
+                  setReason("");
+                  setDecision("");
+                },
               },
-            },
-          );
-        }}
-      >
-        Record this review
-      </Button>
+            );
+          }}
+        >
+          Record this review
+        </Button>
+      </div>
     </ActionCard>
   );
 }

@@ -71,7 +71,7 @@ export function StayReservations() {
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-[1fr_14rem]">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
         <Field label="Search">
           <Input
             value={search}

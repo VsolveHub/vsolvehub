@@ -39,7 +39,7 @@ export function Select({ className, id, placeholder, children, ...props }: Selec
   const field = useFieldContext();
 
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <select
         id={id ?? field?.controlId}
         aria-invalid={field?.invalid || undefined}

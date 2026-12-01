@@ -186,10 +186,10 @@ export function EarnRulesPanel() {
       <Card padding="md">
         <h2 className="text-sm font-semibold">New earn rule</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <Field label="Name (customers see this)">
+          <Field label="Name (customers see this)" showOptional={false}>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Diwali bonus" />
           </Field>
-          <Field label="When">
+          <Field label="When" showOptional={false}>
             <Select
               value={trigger}
               onChange={(e) => {
@@ -206,7 +206,7 @@ export function EarnRulesPanel() {
               ))}
             </Select>
           </Field>
-          <Field label="Who">
+          <Field label="Who" showOptional={false}>
             <Select value={audience} onChange={(e) => setAudience(e.target.value as Audience)}>
               {Object.entries(AUDIENCE_LABEL).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -216,11 +216,11 @@ export function EarnRulesPanel() {
             </Select>
           </Field>
           {audience === "REACTIVATED_CUSTOMER" ? (
-            <Field label="Inactive for at least (days)">
+            <Field label="Inactive for at least (days)" showOptional={false}>
               <Input value={inactiveDays} onChange={(e) => setInactiveDays(e.target.value)} />
             </Field>
           ) : null}
-          <Field label="How many coins">
+          <Field label="How many coins" showOptional={false}>
             <Select
               value={mode}
               onChange={(e) => setMode(e.target.value as EarnMode)}
@@ -234,17 +234,18 @@ export function EarnRulesPanel() {
             </Select>
           </Field>
           {mode === "FLAT" ? (
-            <Field label="Coins">
+            <Field label="Coins" showOptional={false}>
               <Input value={coins} onChange={(e) => setCoins(e.target.value)} placeholder="100" />
             </Field>
           ) : null}
           <Field
             label="Usable after N completed bookings"
             description="0 = usable right away (booking coins still wait for the waiting period)."
+            showOptional={false}
           >
             <Input value={unlockAfter} onChange={(e) => setUnlockAfter(e.target.value)} />
           </Field>
-          <Field label="Coins expire on (optional)">
+          <Field label="Coins expire on">
             <Input type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} />
           </Field>
         </div>
@@ -253,8 +254,11 @@ export function EarnRulesPanel() {
           <div className="mt-4">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Tiers</h3>
             {tiers.map((row, index) => (
-              <div key={index} className="mt-2 flex flex-wrap items-end gap-2">
-                <Field label={fromLabel}>
+              <div
+                key={index}
+                className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+              >
+                <Field label={fromLabel} showOptional={false}>
                   <Input
                     value={row.from}
                     onChange={(e) =>
@@ -262,7 +266,7 @@ export function EarnRulesPanel() {
                     }
                   />
                 </Field>
-                <Field label={toLabel}>
+                <Field label={toLabel} showOptional={false}>
                   <Input
                     value={row.to}
                     onChange={(e) =>
@@ -270,7 +274,7 @@ export function EarnRulesPanel() {
                     }
                   />
                 </Field>
-                <Field label="Coins">
+                <Field label="Coins" showOptional={false}>
                   <Input
                     value={row.coins}
                     onChange={(e) =>

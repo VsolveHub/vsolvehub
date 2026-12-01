@@ -11,12 +11,10 @@ export const metadata: Metadata = {
 export default async function DashboardPage(props: { params: Promise<{ kind: string }> }) {
   const params = await props.params;
   return (
-    <>
+    <div className="flex w-full flex-col gap-6">
       <DashboardTabs />
-      <div className="mx-auto w-full max-w-6xl px-4 pt-6">
-        <DashboardPinStrip />
-      </div>
+      <DashboardPinStrip />
       <DashboardView kind={params.kind} />
-    </>
+    </div>
   );
 }

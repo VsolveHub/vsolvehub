@@ -12,8 +12,11 @@ export function PartnersWorkspace() {
   const [filters, setFilters] = useState<PartnerDirectoryFilters>({});
   // `?partner=` opens one record, from a link on the customer record.
   const params = useSearchParams();
-  const [selectedId, setSelectedId] = useState<string | null>(() => params.get("partner"));
+  const [selectedId, setSelectedId] = useState<string | null>(() => params?.get("partner") ?? null);
   const selectedIdRef = useRef<string | null>(selectedId);
+  // True only when this screen pushed the "detail open" history entry. A record opened from a
+  // `?partner=` link has none, so Back must close the detail, not leave the page.
+  const pushedRef = useRef(false);
 
   useEffect(() => {
     selectedIdRef.current = selectedId;
@@ -22,6 +25,7 @@ export function PartnersWorkspace() {
   useEffect(() => {
     const onPopState = () => {
       if (selectedIdRef.current !== null) {
+        pushedRef.current = false;
         setSelectedId(null);
       }
     };
@@ -35,6 +39,7 @@ export function PartnersWorkspace() {
     // twice, could stack two entries so Back needed two presses.
     if (selectedIdRef.current === null) {
       window.history.pushState({ detailOpen: true }, "", window.location.href);
+      pushedRef.current = true;
     }
     selectedIdRef.current = id;
     setSelectedId(id);
@@ -43,7 +48,7 @@ export function PartnersWorkspace() {
   return (
     <SplitView
       className="min-h-0 flex-1"
-      listPaneWidth="lg:w-[22rem] xl:w-[28rem]"
+      listPaneWidth="lg:w-[20rem] xl:w-[26rem]"
       listPane={
         <PartnerDirectory
           filters={filters}
@@ -54,7 +59,14 @@ export function PartnersWorkspace() {
       }
       detailPane={<PartnerRecord partnerId={selectedId} />}
       showDetailOnMobile={selectedId !== null}
-      onBack={() => window.history.back()}
+      onBack={() => {
+        if (pushedRef.current) {
+          window.history.back();
+        } else {
+          selectedIdRef.current = null;
+          setSelectedId(null);
+        }
+      }}
       mobileDetailTitle="Partners"
     />
   );

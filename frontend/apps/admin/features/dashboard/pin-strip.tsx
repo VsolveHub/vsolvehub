@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { hrefForMetric, humanize } from "./kind-dashboard";
@@ -49,9 +50,11 @@ export function DashboardPinStrip() {
   const handleSave = () => updatePreference.mutate(draft, { onSuccess: () => setEditing(false) });
 
   return (
-    <div className="mb-8 bg-surface-hover p-4 rounded-xl border border-line">
-      <div className="flex justify-between items-center mb-4 gap-3">
-        <h2 className="text-sm font-bold text-text-muted uppercase tracking-wider">Pinned metrics</h2>
+    <div className="mb-8 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted">Pinned metrics</h2>
+        </div>
         <Button
           variant="ghost"
           size="sm"
@@ -109,7 +112,7 @@ export function DashboardPinStrip() {
           </div>
         </fieldset>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           {pins.map((pin: string) => {
             const rawValue = allData[pin];
             const isMoney = pin.includes("paise");
@@ -124,15 +127,25 @@ export function DashboardPinStrip() {
                     : String(rawValue);
             const href = hrefForMetric("", pin) ?? hrefForMetric("overview", pin);
             const className =
-              "bg-surface rounded-lg p-4 border border-line flex flex-col justify-between transition-colors hover:bg-surface-hover/40";
+              "group flex flex-col justify-between rounded-control border border-line bg-surface-sunken/50 p-3.5 transition-all hover:border-line-strong hover:bg-surface hover:shadow-card sm:p-4";
             const body = (
               <>
                 <div>
-                  <span className="text-xs text-text-muted">{humanize(pin)}</span>
-                  <div className="text-xl font-bold text-text mt-1 break-words">{displayValue}</div>
+                  <span className="flex items-center justify-between gap-2 text-xs font-medium text-text-secondary">
+                    <span className="truncate">{humanize(pin)}</span>
+                    {href ? (
+                      <ArrowUpRight
+                        aria-hidden
+                        className="h-3.5 w-3.5 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-text-link"
+                      />
+                    ) : null}
+                  </span>
+                  <div className="mt-1.5 whitespace-nowrap text-lg font-bold tabular-nums text-text sm:text-xl" data-numeric>
+                    {displayValue}
+                  </div>
                 </div>
                 {href ? (
-                  <span className="mt-2 text-xs font-medium text-action">Open →</span>
+                  <span className="mt-2.5 text-xs font-semibold text-text-link">Open →</span>
                 ) : null}
               </>
             );

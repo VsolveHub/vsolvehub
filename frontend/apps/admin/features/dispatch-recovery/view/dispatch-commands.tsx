@@ -58,7 +58,7 @@ function OutcomeCard({
       : null;
 
   return (
-    <Card className="mt-5 p-5">
+    <Card className="mt-4 min-w-0 p-4 sm:mt-5 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-bold text-text">Done — this is where it stands now</h3>
         {status ? <Badge tone="info">{status.toLowerCase().replace(/_/g, " ")}</Badge> : null}
@@ -77,8 +77,14 @@ function OutcomeCard({
 
       {liveOfferId ? (
         <p className="mt-3 text-sm text-text-secondary">
-          Live offer <span data-numeric>{liveOfferId}</span> — copy this if the next
-          step is to revoke it.
+          Live offer{" "}
+          <span
+            data-numeric
+            className="mt-1 inline-block max-w-full break-all rounded border border-line bg-surface-sunken px-2 py-0.5 font-mono text-xs text-text sm:mt-0"
+          >
+            {liveOfferId}
+          </span>{" "}
+          — copy this if the next step is to revoke it.
         </p>
       ) : null}
 
@@ -142,7 +148,7 @@ export function DispatchCommands({
 
   if (!ready) {
     return (
-      <Card className="p-5">
+      <Card padding="none" className="h-full p-5">
         <h3 className="text-base font-bold text-text">Recovery commands</h3>
         <p className="mt-1 max-w-prose text-sm leading-6 text-text-secondary">
           Load a visit first. Every command here is guarded on the version that
@@ -154,21 +160,25 @@ export function DispatchCommands({
   }
 
   return (
-    <div>
-      <Card className="p-5">
+    <div className="h-full min-w-0">
+      <Card padding="none" className="flex h-full min-w-0 flex-col p-4 sm:p-5">
         <h3 className="text-base font-bold text-text">Recovery commands</h3>
-        <p className="mt-1 max-w-prose text-sm leading-6 text-text-secondary">
+        <p className="mt-1 max-w-prose text-xs leading-5 text-text-secondary sm:text-sm sm:leading-6">
           All three are recorded against your account with the reason you give,
           and are guarded on version{" "}
-          <span data-numeric>{unitVersion}</span> — the version you are looking
-          at. If the visit moves in the meantime the command is refused rather
-          than applied to a state you did not read.
+          <span data-numeric className="font-semibold text-text">
+            {unitVersion}
+          </span>{" "}
+          — the version you are looking at. If the visit moves in the meantime the
+          command is refused rather than applied to a state you did not read.
         </p>
 
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
           {ORDER.map((entry) => (
             <Button
               key={entry}
+              size="sm"
+              className="min-h-10 w-full justify-center whitespace-nowrap sm:min-h-9 sm:w-auto"
               variant={command === entry ? "primary" : "outline"}
               onClick={() => choose(entry)}
             >
@@ -178,14 +188,18 @@ export function DispatchCommands({
         </div>
 
         {command ? (
-          <div className="mt-5">
+          <div className="mt-5 border-t border-line pt-4">
             <p className="max-w-prose text-sm leading-6 text-text-secondary">
               {COMMANDS[command].consequence}
             </p>
 
             {command === "recover" ? (
               <p className="mt-3 text-sm text-text-secondary">
-                Addressed to the visit above — <span data-numeric>{maskId(unitId)}</span>.
+                Addressed to the visit above —{" "}
+                <span data-numeric className="font-mono font-medium text-text">
+                  {maskId(unitId)}
+                </span>
+                .
               </p>
             ) : (
               <Field
@@ -231,7 +245,7 @@ export function DispatchCommands({
             </Field>
 
             {reason !== "" ? (
-              <p className="mt-1 text-sm text-text-muted">
+              <p className="mt-1.5 text-xs text-text-muted sm:text-sm">
                 {REASONS.find((entry) => entry.value === reason)?.when}
               </p>
             ) : null}
@@ -255,7 +269,7 @@ export function DispatchCommands({
 
             {!confirming ? (
               <Button
-                className="mt-4"
+                className="mt-4 min-h-10 w-full sm:min-h-9 sm:w-auto"
                 variant="outline"
                 onClick={() => {
                   setSubmitted(true);
@@ -270,30 +284,30 @@ export function DispatchCommands({
       </Card>
 
       {command && confirming ? (
-        <Card className="mt-5 border-danger-line bg-danger-surface p-5">
+        <Card className="mt-4 min-w-0 border-danger-line bg-danger-surface p-4 sm:mt-5 sm:p-5">
           <h3 className="text-base font-bold text-danger-text">
             Confirm — there is no command that undoes this
           </h3>
 
-          <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
+          <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
             <dt className="text-text-muted">Command</dt>
-            <dd className="text-text">{COMMANDS[command].label}</dd>
+            <dd className="min-w-0 break-words text-text">{COMMANDS[command].label}</dd>
             <dt className="text-text-muted">{COMMANDS[command].targetLabel}</dt>
-            <dd className="text-text" data-numeric>
+            <dd className="min-w-0 break-all font-mono text-text" data-numeric>
               {maskId(target)}
             </dd>
             <dt className="text-text-muted">Guarded on version</dt>
-            <dd className="text-text" data-numeric>
+            <dd className="min-w-0 text-text" data-numeric>
               {unitVersion}
             </dd>
             <dt className="text-text-muted">Reason</dt>
-            <dd className="text-text">
+            <dd className="min-w-0 break-words text-text">
               {REASONS.find((entry) => entry.value === reason)?.label}
             </dd>
             {note.trim() ? (
               <>
                 <dt className="text-text-muted">Note</dt>
-                <dd className="text-text">{note.trim()}</dd>
+                <dd className="min-w-0 break-words text-text">{note.trim()}</dd>
               </>
             ) : null}
           </dl>
@@ -302,9 +316,17 @@ export function DispatchCommands({
             {COMMANDS[command].consequence}
           </p>
 
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap">
+            <Button
+              variant="ghost"
+              className="min-h-10 w-full sm:min-h-9 sm:w-auto"
+              onClick={() => setConfirming(false)}
+            >
+              Go back
+            </Button>
             <Button
               variant="danger"
+              className="min-h-10 w-full sm:min-h-9 sm:w-auto"
               loading={run.isPending}
               loadingLabel="Sending the command"
               onClick={() =>
@@ -321,9 +343,6 @@ export function DispatchCommands({
               }
             >
               {COMMANDS[command].label}
-            </Button>
-            <Button variant="ghost" onClick={() => setConfirming(false)}>
-              Go back
             </Button>
           </div>
         </Card>

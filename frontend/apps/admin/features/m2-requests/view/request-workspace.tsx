@@ -34,7 +34,7 @@ export function RequestWorkspace({ requirementId }: { requirementId: string }) {
       <div>
         <Link
           href="/operations/requests"
-          className="text-sm font-medium text-text-link hover:underline"
+          className="inline-flex min-h-10 items-center text-sm font-medium text-text-link hover:underline sm:min-h-0"
         >
           &larr; All queues
         </Link>

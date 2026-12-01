@@ -27,8 +27,11 @@ const client = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELE
 vi.mock("@/lib/api/browser", () => ({ getApiClient: () => client }));
 
 /** The route the shell believes it is on. Set per test. */
-const route = vi.hoisted(() => ({ pathname: "/" }));
-vi.mock("next/navigation", () => ({ usePathname: () => route.pathname }));
+const route = vi.hoisted(() => ({ pathname: "/", push: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => route.pathname,
+  useRouter: () => ({ push: route.push }),
+}));
 
 const { OperationsShell } = await import("./operations-shell");
 
@@ -158,6 +161,7 @@ describe("the workspaces", () => {
       "/operations/reports",
       // System
       "/operations/kill-switches",
+      "/operations/notification-health",
       "/operations/profile",
     ]);
   });
@@ -206,6 +210,103 @@ describe("the header", () => {
     renderShell();
 
     expect(await screen.findByRole("link", { name: "Ops Reviewer" })).toBeInTheDocument();
+  });
+});
+
+describe("the top bar", () => {
+  beforeEach(() => {
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function showModal() {
+        this.setAttribute("open", "");
+      };
+    }
+    if (!HTMLDialogElement.prototype.close) {
+      HTMLDialogElement.prototype.close = function close() {
+        this.removeAttribute("open");
+      };
+    }
+    route.push.mockReset();
+  });
+
+  it("opens the quick search from the search field and jumps on Enter", async () => {
+    client.GET.mockResolvedValue(ok(sessionState()));
+    renderShell();
+
+    fireEvent.click(await screen.findByRole("button", { name: /Find a screen, Ctrl K/i }));
+    const searchInput = await screen.findByRole("textbox", { name: "Find an Operations screen" });
+    fireEvent.change(searchInput, { target: { value: "Coverage" } });
+    fireEvent.keyDown(searchInput, { key: "Enter" });
+
+    expect(route.push).toHaveBeenCalledWith("/operations/coverage");
+  });
+
+  it("moves through the quick-search results with the arrow keys", async () => {
+    client.GET.mockResolvedValue(ok(sessionState()));
+    renderShell();
+
+    fireEvent.click(await screen.findByRole("button", { name: /Find a screen, Ctrl K/i }));
+    const searchInput = await screen.findByRole("textbox", { name: "Find an Operations screen" });
+    fireEvent.change(searchInput, { target: { value: "a" } });
+    const dialog = screen.getByRole("dialog");
+    const links = within(dialog).getAllByRole("link");
+    expect(links[0]).toHaveAttribute("aria-current", "true");
+
+    fireEvent.keyDown(searchInput, { key: "ArrowDown" });
+    expect(within(dialog).getAllByRole("link")[1]).toHaveAttribute("aria-current", "true");
+    fireEvent.keyDown(searchInput, { key: "ArrowUp" });
+    expect(within(dialog).getAllByRole("link")[0]).toHaveAttribute("aria-current", "true");
+  });
+
+  it("opens the quick search with Ctrl K from any page", async () => {
+    client.GET.mockResolvedValue(ok(sessionState()));
+    renderShell();
+    await screen.findByText("Queue");
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    expect(await screen.findByRole("textbox", { name: "Find an Operations screen" })).toBeInTheDocument();
+  });
+
+  it("keeps the account menu closed until asked, then offers profile and sign out", async () => {
+    client.GET.mockResolvedValue(ok(sessionState()));
+    renderShell();
+
+    const trigger = await screen.findByRole("button", { name: "Account menu" });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+    fireEvent.click(trigger);
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: /my profile/i })).toHaveAttribute(
+      "href",
+      "/operations/profile",
+    );
+    expect(within(menu).getByRole("menuitem", { name: /sign out/i })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("splits Operations (dev) into two lines and renders light-mode controls only", async () => {
+    client.GET.mockResolvedValue(
+      ok(
+        sessionState({
+          user: {
+            ...sessionState().user!,
+            display_name: "Operations (dev)",
+            full_name: "Nikhil",
+          },
+        }),
+      ),
+    );
+    renderShell();
+
+    const trigger = await screen.findByRole("button", { name: "Account menu" });
+    expect(within(trigger).getByText("N")).toBeInTheDocument();
+    expect(within(trigger).getByText("Operations")).toBeInTheDocument();
+    expect(within(trigger).getByText("dev")).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole("button", { name: /switch to dark mode|switch to light mode/i }),
+    ).not.toBeInTheDocument();
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { itemsToShow, pendingReviewCount } from "./attention";
+import { itemsToShow, pendingReviewCount, summariseAttention } from "./attention";
 
 describe("home attention strip", () => {
   it("counts only listings waiting on a decision", () => {
@@ -30,6 +30,21 @@ describe("home attention strip", () => {
       { label: "late visits", href: "/operations/dispatch", count: 3, tone: "urgent" },
     ]);
     expect(shown.map((item) => item.label)).toEqual(["late visits", "late cases", "applications"]);
+  });
+
+  it("summarises urgent and review work in one line for the page header", () => {
+    expect(
+      summariseAttention([
+        { label: "late visits", href: "/a", count: 10, tone: "urgent" },
+        { label: "late cases", href: "/b", count: 8, tone: "urgent" },
+        { label: "crew documents", href: "/c", count: 3 },
+      ]),
+    ).toBe("18 urgent items need you now · 3 waiting for review");
+    expect(summariseAttention([{ label: "one", href: "/a", count: 1, tone: "urgent" }])).toBe(
+      "1 urgent item needs you now",
+    );
+    expect(summariseAttention([{ label: "docs", href: "/c", count: 2 }])).toBe("2 items waiting for review");
+    expect(summariseAttention([])).toBeNull();
   });
 
   it("hides the needs-help row when no visit needs help", () => {

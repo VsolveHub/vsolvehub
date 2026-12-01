@@ -330,7 +330,7 @@ export function PayoutAccountReview({
             cooling period has passed.
           </p>
         </div>
-        <Field label="Show">
+        <Field label="Show" showOptional={false} className="w-full sm:w-auto sm:min-w-44">
           <Select
             value={status}
             onChange={(event) =>

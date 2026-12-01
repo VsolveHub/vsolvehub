@@ -95,7 +95,7 @@ function ReadingRow({ reading }: { reading: DeclineAlarmReading }) {
           <p className="mt-1 max-w-prose text-sm leading-6 text-text-secondary">{copy.sentence}</p>
         </div>
 
-        <div className="text-right">
+        <div className="text-left sm:text-right">
           <p className="text-2xl font-bold text-text" data-numeric>
             {basisPointsPercent(reading.rate_basis_points)}
           </p>
@@ -106,7 +106,7 @@ function ReadingRow({ reading }: { reading: DeclineAlarmReading }) {
         </div>
       </div>
 
-      <dl className="mt-3 m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      <dl className="mt-3 m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
         <dt className="text-text-secondary">Customer day rate</dt>
         <dd className="m-0 text-right font-medium text-text" data-numeric>
           {formatMoney(reading.customer_day_rate_paise)}

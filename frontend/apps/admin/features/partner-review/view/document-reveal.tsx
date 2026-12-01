@@ -1,7 +1,7 @@
 "use client";
 
 import type { Schemas } from "@vsolve/api-client";
-import { Badge, Button, ErrorState } from "@vsolve/ui";
+import { Badge, Button, ErrorState, Textarea } from "@vsolve/ui";
 import { AlertCircle, Check, Eye, EyeOff, X } from "lucide-react";
 import { useState } from "react";
 
@@ -140,7 +140,7 @@ export function DocumentReveal({
 
       {/* Rejection Reason if Rejected */}
       {isRejected && document.review_reason ? (
-        <div className="mt-2.5 rounded-control bg-danger-bg p-2.5 border border-danger-border text-xs text-danger-text">
+        <div className="mt-2.5 rounded-control bg-danger-surface p-2.5 border border-danger-line text-xs text-danger-text">
           <p className="font-bold flex items-center gap-1.5">
             <AlertCircle className="h-3.5 w-3.5" />
             Rejection reason given:
@@ -164,7 +164,7 @@ export function DocumentReveal({
             <span>Reveal document</span>
           </Button>
 
-          <p className="text-[11px] text-text-muted">
+          <p className="text-xs text-text-muted">
             Access is recorded for audit.
           </p>
         </div>
@@ -233,7 +233,7 @@ export function DocumentReveal({
                     type="button"
                     onClick={() => setReason(suggestion)}
                     className={[
-                      "rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors border",
+                      "rounded-full px-2 py-0.5 text-xs font-medium transition-colors border",
                       reason === suggestion
                         ? "bg-navy-900 text-white border-navy-900"
                         : "bg-surface text-navy-800 border-line hover:border-navy-400",
@@ -244,12 +244,13 @@ export function DocumentReveal({
                 ))}
               </div>
 
-              <textarea
+              <Textarea
+                aria-label="Rejection reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Type specific reason for applicant..."
                 rows={2}
-                className="w-full rounded border border-line bg-surface p-2 text-xs text-text focus:outline-none focus:border-signal-500"
+                className="min-h-16 p-2.5 text-xs focus:outline-none focus:border-signal-500"
               />
 
               <div className="flex items-center justify-end gap-2 mt-1">
@@ -307,7 +308,7 @@ export function DocumentReveal({
                       setReason("");
                     }}
                     disabled={review.isPending}
-                    className="flex items-center gap-1.5 text-danger-text hover:bg-danger-bg hover:border-danger-border"
+                    className="flex items-center gap-1.5 text-danger-text hover:bg-danger-surface hover:border-danger-line"
                   >
                     <X className="h-3.5 w-3.5" />
                     <span>Reject Document</span>
@@ -344,7 +345,7 @@ export function DocumentReveal({
 
         {/* Review Error Display */}
         {reviewError ? (
-          <div className="mt-2 text-xs font-semibold text-danger-text bg-danger-bg p-2 rounded border border-danger-border flex items-center justify-between">
+          <div className="mt-2 text-xs font-semibold text-danger-text bg-danger-surface p-2 rounded border border-danger-line flex items-center justify-between">
             <span>{reviewError}</span>
             <button
               type="button"

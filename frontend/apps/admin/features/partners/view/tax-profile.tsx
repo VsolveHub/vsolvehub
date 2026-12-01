@@ -45,7 +45,7 @@ export function TaxProfileSection({
   const verified = Boolean(profile.gstin_verified_at);
   return (
     <div className="space-y-3">
-      <dl className="grid grid-cols-2 gap-3 text-sm">
+      <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
         <div>
           <dt className="text-text-secondary">Type</dt>
           <dd className="font-medium text-text">{BUSINESS_TYPE[profile.business_type ?? ""] ?? profile.business_type}</dd>
