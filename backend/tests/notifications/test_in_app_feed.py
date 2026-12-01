@@ -12,6 +12,7 @@ thirty-six M2 events that were silently dead-lettering before this work.
 """
 
 import uuid
+from http import HTTPStatus
 from typing import Any
 
 import pytest
@@ -545,3 +546,40 @@ def test_marking_somebody_elses_notice_read_is_refused_by_the_endpoint() -> None
 
     assert response.status_code == HTTP_NOT_FOUND
     assert response.json()["error"]["code"] == "notification_not_found"
+
+
+# --------------------------------------------------------------------------------------------
+# Stored notices outlive their copy (1 December 2026)
+# --------------------------------------------------------------------------------------------
+
+
+def test_a_booking_confirmed_notice_written_before_the_amount_still_renders() -> None:
+    """The SMS says the amount; the in-app copy must not start needing it, or every booking
+    confirmed before the change stops rendering (it took the customer feed down)."""
+
+    rendered = render_notification(
+        template_code="customer_booking_confirmed",
+        context={"service": "AC service", "partner_name": "Ravi", "when": "Tue 1 Dec, 9:00 am"},
+    )
+
+    assert "Ravi" in rendered.body
+
+
+def test_the_feed_survives_a_notice_its_copy_can_no_longer_fill() -> None:
+    person = _user()
+    readable = _notice(person)
+    stale = _notice(
+        person,
+        template_code="m2_crew_offer_accepted",
+        purpose="m2.crew.offer_accepted",
+        context={"partner_name": "Anvaya Interiors", "headcount": "4 helpers"},
+    )
+    # As if written before the copy needed `headcount`.
+    NotificationIntent.objects.filter(id=stale.id).update(context={"partner_name": "Anvaya"})
+
+    response = _client(person).get("/api/v1/notifications/", {"audience": "customer"})
+
+    assert response.status_code == HTTPStatus.OK, response.content
+    ids = {row["id"] for row in response.json()["results"]}
+    assert {str(readable.id), str(stale.id)} <= ids
+    assert all("{" not in row["title"] + row["body"] for row in response.json()["results"])

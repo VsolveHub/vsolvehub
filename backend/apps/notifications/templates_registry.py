@@ -33,6 +33,7 @@ __all__ = [
     "assert_template_registered",
     "registered_template_codes",
     "render_notification",
+    "render_notification_leniently",
 ]
 
 
@@ -631,8 +632,7 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     ),
     "customer_booking_confirmed": (
         "Booking confirmed: {service}",
-        "We have received your payment of ₹{paid_amount}. {partner_name} will visit on {when}. "
-        "Open the booking for the receipt and details.",
+        "Payment received. {partner_name} will visit on {when}. Open the booking for details.",
     ),
     "partner_visit_time_to_leave": (
         "Time to leave for {service}",
@@ -652,8 +652,7 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     ),
     "customer_visit_arrived": (
         "{partner_name} has arrived",
-        "They are here for your {service}. Open your booking for the start code, and share it when "
-        "you are ready to begin.",
+        "Open your booking for the start code, and share it when you are ready to begin.",
     ),
     "customer_visit_work_submitted": (
         "Check the work and confirm",
@@ -744,6 +743,25 @@ def assert_template_registered(template_code: str) -> None:
 
     if template_code not in _TEMPLATES:
         raise UnknownTemplateError(template_code)
+
+
+class _Blank(dict[str, Any]):
+    def __missing__(self, key: str) -> str:
+        return ""
+
+
+def render_notification_leniently(
+    *, template_code: str, context: dict[str, Any]
+) -> RenderedNotification:
+    """Render with any missing value left blank: for the feed, so one stored notice written before
+    its copy changed cannot take the whole list down. The caller logs that it happened."""
+
+    assert_template_registered(template_code)
+    title_template, body_template = _TEMPLATES[template_code]
+    values = _Blank(context)
+    return RenderedNotification(
+        title=title_template.format_map(values), body=body_template.format_map(values)
+    )
 
 
 def render_notification(*, template_code: str, context: dict[str, Any]) -> RenderedNotification:

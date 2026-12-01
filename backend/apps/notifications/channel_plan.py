@@ -81,10 +81,14 @@ LINK_VALUES: Final[dict[str, str]] = {
     "booking": "'<service> on <when>' (or 'visit on <when>' when that is longer than 40)",
 }
 
-#: Notices sent as push only, which have no in-app copy to read their values from: the values
-#: their channel copies may use.
-PUSH_NOTICE_VALUES: Final[dict[str, tuple[str, ...]]] = {
+#: Values a notice carries that its in-app copy does not show, which its channel copies may use.
+#: A push-only notice has no in-app copy at all. An in-app copy must never start needing a value its
+#: notices did not always carry: the feed renders stored notices with today's copy (1 Dec 2026, the
+#: booking-confirmed amount took the customer feed down).
+NOTICE_EXTRA_VALUES: Final[dict[str, tuple[str, ...]]] = {
     "partner_job_cancelled": ("service", "when"),
+    "customer_booking_confirmed": ("paid_amount",),
+    "customer_visit_arrived": ("service",),
 }
 
 #: The DLT variable tag of every SMS value (Airtel, 2026: the tag sits in the text, and `{#var#}`

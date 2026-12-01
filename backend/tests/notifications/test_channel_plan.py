@@ -14,8 +14,8 @@ from apps.notifications.channel_plan import (
     DLT_MAX_VALUES,
     DLT_TAGS,
     LINK_VALUES,
+    NOTICE_EXTRA_VALUES,
     PLAN,
-    PUSH_NOTICE_VALUES,
     STATUS_LINK,
     TWO_PART_SMS,
     LinkButton,
@@ -74,8 +74,8 @@ def _source_values(code: str) -> set[str]:
 
     if code in registered_template_codes():
         title, body = _TEMPLATES[code]
-        return set(_PLACEHOLDER.findall(f"{title} {body}"))
-    return set(PUSH_NOTICE_VALUES.get(code, ()))  # a push-only notice: its documented values
+        return set(_PLACEHOLDER.findall(f"{title} {body}")) | set(NOTICE_EXTRA_VALUES.get(code, ()))
+    return set(NOTICE_EXTRA_VALUES.get(code, ()))  # a push-only notice: its documented values
 
 
 def _values(route: Route) -> set[str]:

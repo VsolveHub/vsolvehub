@@ -1,12 +1,20 @@
 """Kill switch projections and commands, and the in-app notification feed."""
 
+import logging
 from typing import Any
 
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.notifications.models import CustomerPushSubscription, KillSwitch, NotificationIntent
-from apps.notifications.templates_registry import render_notification
+from apps.notifications.templates_registry import (
+    NotificationTemplateError,
+    RenderedNotification,
+    render_notification,
+    render_notification_leniently,
+)
+
+logger = logging.getLogger(__name__)
 
 #: Context keys that name the thing a notice is about, in the order a link should prefer them.
 #:
@@ -86,11 +94,31 @@ class NotificationSerializer(serializers.ModelSerializer[NotificationIntent]):
         fields = ("id", "purpose", "title", "body", "target", "created_at", "read_at")
         read_only_fields = fields
 
+    def _rendered(self, obj: NotificationIntent) -> RenderedNotification:
+        """One render per row. A stored notice the current copy cannot fill is logged and shown with
+        that value blank, rather than failing the whole feed for everyone it belongs to."""
+
+        cache: dict[object, RenderedNotification] = self.context.setdefault("_rendered", {})
+        if obj.id not in cache:
+            try:
+                cache[obj.id] = render_notification(
+                    template_code=obj.template_code, context=obj.context
+                )
+            except NotificationTemplateError:
+                logger.exception(
+                    "notification_render_failed",
+                    extra={"template_code": obj.template_code, "intent_id": str(obj.id)},
+                )
+                cache[obj.id] = render_notification_leniently(
+                    template_code=obj.template_code, context=obj.context
+                )
+        return cache[obj.id]
+
     def get_title(self, obj: NotificationIntent) -> str:
-        return render_notification(template_code=obj.template_code, context=obj.context).title
+        return self._rendered(obj).title
 
     def get_body(self, obj: NotificationIntent) -> str:
-        return render_notification(template_code=obj.template_code, context=obj.context).body
+        return self._rendered(obj).body
 
     @extend_schema_field(NotificationTargetSerializer(allow_null=True))
     def get_target(self, obj: NotificationIntent) -> dict[str, Any] | None:
