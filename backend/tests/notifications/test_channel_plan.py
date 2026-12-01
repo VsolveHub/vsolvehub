@@ -57,10 +57,8 @@ _TYPICAL_LENGTH = {
     # The SMS-only values (`channel_plan.LINK_VALUES`): a whole link at its real length.
     "paid_amount": 6,
     "booking": len("AC service on Tue 2 Dec, 9:00 am"),
-    "status_url": len("https://www.vsolvehub.com/t/K7Q2MX9A3P"),
-    "receipt_url": len(
-        "https://www.vsolvehub.com/bookings/3f2b8c1e-5d4a-4f6b-9c2d-7e8a1b0c4d5f/receipt"
-    ),
+    "status_url": len("https://www.vsolvehub.com/t?c=K7Q2MX9A3P"),
+    "receipt_url": len("https://www.vsolvehub.com/t?c=K7Q2MX9A3P&receipt=1"),
     "jobs_url": len("https://partner.vsolvehub.com/work/all"),
 }
 #: Two GSM parts: what the one long receipt SMS may run to.

@@ -42,6 +42,7 @@ __all__ = [
     "OPEN_JOB",
     "PARTNER_WORK_LINK",
     "PLAN",
+    "STATUS_CTA",
     "STATUS_LINK",
     "TRACK_BOOKING",
     "LinkButton",
@@ -58,14 +59,16 @@ _PLACEHOLDER = re.compile(r"\{([a-z0-9_]+)\}")
 
 #: A booking's public status page; the code after it is `BookingGroup.tracking_code`. Written
 #: into the SMS texts as it is registered on DLT, and whitelisted there as a URL.
-STATUS_LINK: Final[str] = "https://www.vsolvehub.com/t/"
+STATUS_LINK: Final[str] = "https://www.vsolvehub.com/t?c="
 #: A Partner's jobs, which the Partner app opens directly.
 PARTNER_WORK_LINK: Final[str] = "https://partner.vsolvehub.com/work/all"
 #: One job, which the Partner app opens directly; the booking id follows.
 PARTNER_JOB_LINK: Final[str] = "https://partner.vsolvehub.com/work/jobs/"
-#: A booking's receipt, which the customer app opens directly (it claims `/bookings`); the
-#: booking group id and `/receipt` follow.
-RECEIPT_LINK: Final[str] = "https://www.vsolvehub.com/bookings/"
+#: Airtel registers a dynamic link by its fixed part, which must end in "?" (DLT, 2026): the code
+#: goes in the query string, and `https://www.vsolvehub.com/t?` is the one customer CTA. The receipt
+#: is the same page asked to lead with the receipt (`&receipt=1`), so it needs no CTA of its own.
+#: The older `/t/<code>` form still opens, for links already sent.
+STATUS_CTA: Final[str] = "https://www.vsolvehub.com/t?"
 
 #: Values a route may ask for that are not in the notice's own copy, and where each comes from
 #: (`channel_router._copy_context`).
@@ -73,7 +76,7 @@ LINK_VALUES: Final[dict[str, str]] = {
     "tracking_code": "the status-link code of the BOOKING_GROUP the notice targets",
     "target_id": "the Booking a partner booking notice targets",
     "status_url": "STATUS_LINK + tracking_code: the booking's status page",
-    "receipt_url": "RECEIPT_LINK + the BOOKING_GROUP + /receipt: the booking's receipt",
+    "receipt_url": "STATUS_LINK + tracking_code + &receipt=1: the status page, receipt first",
     "jobs_url": "PARTNER_WORK_LINK: the partner's jobs",
     "booking": "'<service> on <when>' (or 'visit on <when>' when that is longer than 40)",
 }

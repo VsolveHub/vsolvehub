@@ -67,17 +67,20 @@ function describeWindow(startsAt: string, windowMinutes: number): string {
 }
 
 /**
- * A booking's public status page: `https://www.vsolvehub.com/t/<code>`, the link in every WhatsApp
- * and SMS about it. Works signed out, like a courier tracking link, and shows only what those
+ * A booking's public status page: `https://www.vsolvehub.com/t?c=<code>` (and the older
+ * `/t/<code>`), the link in every WhatsApp and SMS about it. `showReceipt` is the payment SMS's
+ * link (`&receipt=1`): the same page, leading with the receipt. Works signed out, like a courier tracking link, and shows only what those
  * messages already said: each visit, its time, where it stands and the professional's first name.
  * Managing the booking goes through the signed-in booking page — except "Yes, I will wait", when a
  * late professional asks for more time (`apps.fulfilment.more_time`): that one tap works here. The
  * installed app opens these links itself; this page is for everyone else.
  */
-export function BookingStatusPage({ code }: { code: string }) {
+export function BookingStatusPage({ code, showReceipt = false }: { code: string; showReceipt?: boolean }) {
   const status = useQuery({
     queryKey: ["booking-status-link", code],
     queryFn: () => request(() => getApiClient().GET("/api/v1/track/{code}/", { params: { path: { code } } })),
+    // No code at all (a bare `/t?`): nothing to ask for; the page says the link is not valid.
+    enabled: code.trim().length > 0,
     refetchInterval: 60_000,
     retry: (count, error) => !(error instanceof ApiRequestError && error.status === 404) && count < 2,
   });
@@ -96,7 +99,12 @@ export function BookingStatusPage({ code }: { code: string }) {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-8">
       <h1 className="text-2xl font-extrabold text-navy-900">Your booking</h1>
-      {status.isPending ? (
+      {code.trim().length === 0 ? (
+        <EmptyState
+          title="This link is not complete"
+          description="Open the link from your message again, or find your bookings in your account."
+        />
+      ) : status.isPending ? (
         <div className="flex justify-center py-10">
           <Spinner />
         </div>
@@ -116,6 +124,20 @@ export function BookingStatusPage({ code }: { code: string }) {
         )
       ) : (
         <>
+          {showReceipt ? (
+            <section className="flex flex-col gap-2 rounded-card border border-success-line bg-success-surface p-4">
+              <h2 className="text-base font-bold text-navy-900">Payment received</h2>
+              <p className="text-sm text-text-secondary">
+                Your receipt shows what you paid and what it covers. Log in to see it.
+              </p>
+              <Link
+                href={`/bookings/${status.data.booking_group_id}/receipt`}
+                className={buttonStyles({ size: "lg", className: "w-full" })}
+              >
+                View your receipt
+              </Link>
+            </section>
+          ) : null}
           {status.data.visits.map((visit, index) => {
             const stage = STAGE_COPY[visit.stage];
             return (

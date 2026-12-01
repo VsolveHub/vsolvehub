@@ -42,7 +42,6 @@ from django.utils import timezone
 from .channel_plan import (
     LINK_VALUES,
     PARTNER_WORK_LINK,
-    RECEIPT_LINK,
     STATUS_LINK,
     Route,
     routes_for,
@@ -125,7 +124,7 @@ def _copy_context(source: NotificationIntent, route: Route) -> dict[str, object]
     context = dict(source.context or {})
     wanted = _route_values(route) & set(LINK_VALUES)
     if (
-        wanted & {"tracking_code", "status_url"}
+        wanted & {"tracking_code", "status_url", "receipt_url"}
         and not context.get("tracking_code")
         and context.get("target_kind") == "BOOKING_GROUP"
         and context.get("target_id")
@@ -164,9 +163,8 @@ def _sms_values(context: dict[str, object], wanted: set[str]) -> dict[str, str]:
     values: dict[str, str] = {}
     if "status_url" in wanted and context.get("tracking_code"):
         values["status_url"] = f"{STATUS_LINK}{context['tracking_code']}"
-    group = context.get("target_id") if context.get("target_kind") == "BOOKING_GROUP" else None
-    if "receipt_url" in wanted and group:
-        values["receipt_url"] = f"{RECEIPT_LINK}{group}/receipt"
+    if "receipt_url" in wanted and context.get("tracking_code"):
+        values["receipt_url"] = f"{STATUS_LINK}{context['tracking_code']}&receipt=1"
     if "jobs_url" in wanted:
         values["jobs_url"] = PARTNER_WORK_LINK
     if "booking" in wanted and (context.get("service") or context.get("when")):

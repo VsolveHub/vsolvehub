@@ -12,14 +12,15 @@ import { STAGE_COPY, clockTime, describeWindow, type TrackedBooking } from "./mo
 
 /**
  * A booking's public status page in the app, opened from the link in its WhatsApp and SMS messages
- * (`https://www.vsolvehub.com/t/<code>`).
+ * (`https://www.vsolvehub.com/t?c=<code>`, or the older `/t/<code>`). `showReceipt` is the payment
+ * SMS's link (`&receipt=1`): the same page, leading with the receipt.
  *
  * It shows only what the messages already said — each visit, its time, where it stands, the
  * professional's first name — and works signed out, like a courier tracking link. Doing anything
  * to the booking goes through the signed-in booking page, with one exception: "Yes, I will wait",
  * when a late professional asks for more time (`apps.fulfilment.more_time`).
  */
-export function BookingStatusScreen({ code }: { code: string }) {
+export function BookingStatusScreen({ code, showReceipt = false }: { code: string; showReceipt?: boolean }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const signedIn = useAuthStore((state) => state.status) === "signedIn";
@@ -39,7 +40,23 @@ export function BookingStatusScreen({ code }: { code: string }) {
       request(() => getApiClient().GET("/api/v1/track/{code}/", { params: { path: { code } } })),
     refetchInterval: 60_000,
     retry: (count, error) => !(error instanceof ApiRequestError && error.status === 404) && count < 2,
+    // No code at all (a bare `/t?`): nothing to ask for.
+    enabled: code.trim().length > 0,
   });
+
+  if (code.trim().length === 0) {
+    return (
+      <Screen contentClassName="p-4">
+        <EmptyState
+          title="This link is not complete"
+          description="Open the link from your message again, or find your bookings in the app."
+        />
+        <Button className="mt-4" variant="outline" onPress={() => router.replace("/activity" as never)}>
+          Open my bookings
+        </Button>
+      </Screen>
+    );
+  }
 
   if (status.isPending) {
     return (
@@ -74,10 +91,30 @@ export function BookingStatusScreen({ code }: { code: string }) {
 
   const booking: TrackedBooking = status.data;
   const manage = `/bookings/${booking.booking_group_id}`;
+  const receipt = `${manage}/receipt`;
 
   return (
     <Screen scroll contentClassName="gap-3 px-4 pb-8 pt-4">
       <Text className="text-2xl font-extrabold text-navy-900">Your booking</Text>
+      {showReceipt ? (
+        <View className="gap-2 rounded-2xl border border-success-line bg-success-surface p-4">
+          <Text className="text-base font-bold text-navy-900">Payment received</Text>
+          <Text className="text-sm text-text-secondary">
+            Your receipt shows what you paid and what it covers.
+          </Text>
+          <Button
+            size="lg"
+            block
+            onPress={() =>
+              signedIn
+                ? router.push(receipt as never)
+                : router.push(`/login?next=${encodeURIComponent(receipt)}` as never)
+            }
+          >
+            View your receipt
+          </Button>
+        </View>
+      ) : null}
       {booking.visits.map((visit, index) => {
         const stage = STAGE_COPY[visit.stage];
         return (

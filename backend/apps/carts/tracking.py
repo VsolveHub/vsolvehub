@@ -1,4 +1,7 @@
-"""A booking's public status link: `https://www.vsolvehub.com/t/<code>`.
+"""A booking's public status link: `https://www.vsolvehub.com/t?c=<code>` (and `/t/<code>`).
+
+The query form is what the messages send: Airtel's DLT whitelists a dynamic link by a fixed part
+ending in "?" (`notifications.channel_plan.STATUS_CTA`). The path form opens the same page.
 
 Every customer booking message on WhatsApp and SMS carries this link
 (`notifications.channel_plan.STATUS_LINK`), so a Customer can see where their booking stands from
