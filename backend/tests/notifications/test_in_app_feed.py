@@ -163,6 +163,9 @@ def test_every_registered_template_renders_from_its_documented_context() -> None
         "when": "Thu 5 Nov, 2:00 pm",
         "time": "2:00 pm",
         "booking_id": "VSH-1042",
+        # The visit clock and running late (`apps.fulfilment.visit_clock`, `.more_time`).
+        "standing": "If you miss another job within 30 days, you will not get instant jobs.",
+        "reply_by": "2:15 pm",
         # Stays (`apps.stay`): enquiries and visits.
         "property_title": "Lakeview 2BHK",
         "host_name": "Ravi",

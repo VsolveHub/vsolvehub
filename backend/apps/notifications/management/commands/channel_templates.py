@@ -18,7 +18,7 @@ from typing import Any
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from apps.notifications.channel_plan import PLAN, Route
+from apps.notifications.channel_plan import DLT_TAGS, PLAN, Route
 from apps.notifications.models import NotificationIntent
 
 _PLACEHOLDER = re.compile(r"\{([a-z0-9_]+)\}")
@@ -40,7 +40,11 @@ def channel_routes(channel: str) -> dict[str, Route]:
 
 
 def dlt_text(route: Route) -> str:
-    return _PLACEHOLDER.sub("{#var#}", route.text)
+    """The text as registered on DLT: each value as its specific tag (`channel_plan.DLT_TAGS`)."""
+
+    return _PLACEHOLDER.sub(
+        lambda match: f"{{#{DLT_TAGS.get(match.group(1), 'var')}#}}", route.text
+    )
 
 
 def msg91_text(route: Route) -> str:

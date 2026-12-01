@@ -28,9 +28,13 @@ TWO_PARTNERS: tuple[UUID, ...] = (uuid4(), uuid4())
 
 
 def _unit(*, starts_at: datetime, duration: int, eligible: tuple[UUID, ...]) -> UnitInput:
-    """One planner unit input. Only fields 1, 2 and 5 are read by the check."""
+    """One planner unit input. Only fields 1, 2 and 4 are read by the check.
 
-    return ((), starts_at, duration, 0, 0, eligible)
+    `UnitInput` is (items, start, duration, task subtotal, eligible) since the per-visit pricing
+    rule (1.122.0) priced each visit from its own subtotal instead of allocating a shared one.
+    """
+
+    return ((), starts_at, duration, 0, eligible)
 
 
 def test_back_to_back_visits_conflict_for_a_sole_eligible_partner() -> None:

@@ -59,16 +59,38 @@ _PLACEHOLDER = re.compile(r"\{([a-z0-9_]+)\}")
 #: A booking's public status page; the code after it is `BookingGroup.tracking_code`. Written
 #: into the SMS texts as it is registered on DLT, and whitelisted there as a URL.
 STATUS_LINK: Final[str] = "https://www.vsolvehub.com/t/"
-#: A Partner's jobs, which the Partner app opens directly. Fixed, so its DLT template needs no
-#: value for it.
+#: A Partner's jobs, which the Partner app opens directly.
 PARTNER_WORK_LINK: Final[str] = "https://partner.vsolvehub.com/work/all"
+#: One job, which the Partner app opens directly; the booking id follows.
+PARTNER_JOB_LINK: Final[str] = "https://partner.vsolvehub.com/work/jobs/"
 
-#: Values a route may ask for that are not in the notice's own copy, and where each comes from.
-#: `channel_router` adds `tracking_code` from the notice's `BOOKING_GROUP` target; `target_id` is
-#: the booking every partner booking notice is written about.
+#: Values a route may ask for that are not in the notice's own copy, and where each comes from
+#: (`channel_router._copy_context`). The SMS ones are made to fit their DLT tag (`DLT_TAGS`).
 LINK_VALUES: Final[dict[str, str]] = {
     "tracking_code": "the status-link code of the BOOKING_GROUP the notice targets",
     "target_id": "the Booking a partner booking notice targets",
+    "status_url": "STATUS_LINK + tracking_code: the booking's status page",
+    "job_url": "PARTNER_JOB_LINK + the booking a partner notice targets, else PARTNER_WORK_LINK",
+    "first_name": "the professional's first name, letters and digits only",
+    "hour": "the hour of the notice's `time`, 1-12",
+    "minute": "the minutes of the notice's `time`, two digits",
+    "ampm": "AM or PM, from the notice's `time`",
+}
+
+#: The DLT variable tag each SMS value is registered with (Airtel: the tag sits in the text).
+#: Typed tags are checked against the value when a message goes out — `numeric` digits only,
+#: `alphanumeric` letters and digits only, `url` a registered link — so every typed value is made
+#: to fit (`channel_router`). A value not listed would be the free-text `{#var#}`; none is used.
+DLT_TAGS: Final[dict[str, str]] = {
+    "first_name": "alphanumeric",
+    "hour": "numeric",
+    "minute": "numeric",
+    "ampm": "alphanumeric",
+    "status_url": "url",
+    "job_url": "url",
+    # Registered so before 1 Dec 2026 (`rental_out_for_delivery`). An item name with spaces may
+    # not pass Airtel's letters-and-digits check; re-register it value-free if those are refused.
+    "asset_title": "alphanumeric",
 }
 
 
@@ -85,9 +107,7 @@ class LinkButton:
 #: "Track booking" on every customer booking message: the booking's status page.
 TRACK_BOOKING: Final[LinkButton] = LinkButton("Track booking", STATUS_LINK, "tracking_code")
 #: "Open job" on every partner booking message: the job itself, in the Partner app.
-OPEN_JOB: Final[LinkButton] = LinkButton(
-    "Open job", "https://partner.vsolvehub.com/work/jobs/", "target_id"
-)
+OPEN_JOB: Final[LinkButton] = LinkButton("Open job", PARTNER_JOB_LINK, "target_id")
 
 
 @dataclass(frozen=True, slots=True)
@@ -469,8 +489,8 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
     "rental_overdue_return_customer": (
         Route(
             SMS,
-            "V Solve Hub: Your rental of {asset_title} was due back on {end_date}. Please return "
-            "it to the owner as soon as you can.",
+            "V Solve Hub: Your rental is past its return date. Please return it to the owner as "
+            "soon as you can.",
         ),
     ),
     # Owner · Medium priority
@@ -633,25 +653,24 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: Payment received. {service} is booked for {when} with {partner_name}. "
-            "Track: " + STATUS_LINK + "{tracking_code}",
+            "V Solve Hub: Payment received. Your booking with {first_name} is confirmed. See "
+            "the date and time: {status_url}",
         ),
     ),
     # Customer · High priority
     "customer_visit_en_route": (
         Route(
             SMS,
-            "V Solve Hub: {partner_name} is on the way for your {service}. Keep your phone "
-            "close. Track: " + STATUS_LINK + "{tracking_code}",
+            "V Solve Hub: {first_name} is on the way to you. Keep your phone close. Track: "
+            "{status_url}",
         ),
     ),
     # Customer · High priority
     "customer_visit_arrived": (
         Route(
             SMS,
-            "V Solve Hub: {partner_name} has arrived. Open the app for the start code. Status: "
-            + STATUS_LINK
-            + "{tracking_code}",
+            "V Solve Hub: {first_name} has arrived. Share your start code from the app when you "
+            "are ready. Status: {status_url}",
         ),
     ),
     # Customer · High priority
@@ -664,8 +683,8 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: {partner_name} is running late for your {service}. Wait, reschedule "
-            "free or cancel with full refund: " + STATUS_LINK + "{tracking_code}",
+            "V Solve Hub: {first_name} is running late. You can wait, pick a new time free, or "
+            "cancel with a full refund: {status_url}",
         ),
     ),
     # Customer · High priority. The partner said how late they will be, still inside the visit.
@@ -678,8 +697,8 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: {partner_name} is running late, now arriving by {time} for {service}. "
-            "Wait, move or cancel free: " + STATUS_LINK + "{tracking_code}",
+            "V Solve Hub: {first_name} is running late and will reach you by {hour}:{minute} "
+            "{ampm}. Wait, pick a new time or cancel free: {status_url}",
         ),
     ),
     # Customer · High priority. The partner needs more time than the visit allows: will they wait?
@@ -694,8 +713,8 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: {partner_name} can reach by {time} for your {service}. Allow it, pick a "
-            "new time or cancel free: " + STATUS_LINK + "{tracking_code}",
+            "V Solve Hub: {first_name} can reach you by {hour}:{minute} {ampm}. Will you wait? "
+            "Answer here, or pick a new time free: {status_url}",
         ),
     ),
     # Customer · High priority. Handed back too late to find someone: the Customer chooses.
@@ -709,8 +728,8 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: Your professional cannot come for {service}. Pick a new time free or "
-            "get a full refund: " + STATUS_LINK + "{tracking_code}",
+            "V Solve Hub: Your professional cannot come. Pick a new time for free or get a full "
+            "refund here: {status_url}",
         ),
     ),
     # Customer · High priority
@@ -723,8 +742,8 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: Your {service} booking is cancelled. Refund of Rs {refund_amount} "
-            "started, it takes 5-7 working days: " + STATUS_LINK + "{tracking_code}",
+            "V Solve Hub: Your booking is cancelled and your refund has started. It takes 5-7 "
+            "working days. Details: {status_url}",
         ),
     ),
     # Customer · High priority
@@ -737,8 +756,8 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: Sorry, your professional did not come for {service}. Visit "
-            "cancelled, Rs {refund_amount} refund started: " + STATUS_LINK + "{tracking_code}",
+            "V Solve Hub: Sorry, your professional did not come. The visit is cancelled and a "
+            "full refund has started: {status_url}",
         ),
     ),
     # Customer · High priority
@@ -777,8 +796,7 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: Job confirmed: {service} on {when}. The customer has paid. Open the "
-            "job: " + PARTNER_WORK_LINK,
+            "V Solve Hub: New job confirmed. The customer has paid. Details: {job_url}",
         ),
     ),
     # Partner · High priority
@@ -791,16 +809,16 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: You have {service} tomorrow at {time}. Tell us if you will go: "
-            + PARTNER_WORK_LINK,
+            "V Solve Hub: You have a job tomorrow at {hour}:{minute} {ampm}. Tell us if you "
+            "will go: {job_url}",
         ),
     ),
     # Partner · High priority
     "partner_visit_time_to_leave": (
         Route(
             SMS,
-            "V Solve Hub: Time to leave for {service}. The visit starts at {time}. Address and "
-            "route: " + PARTNER_WORK_LINK,
+            "V Solve Hub: Time to leave. Your job starts at {hour}:{minute} {ampm}. Address and "
+            "route: {job_url}",
         ),
     ),
     # Partner · High priority
@@ -813,16 +831,16 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: You are late for {service} at {time}. Start the trip now or release "
-            "the job: " + PARTNER_WORK_LINK,
+            "V Solve Hub: You are late for your {hour}:{minute} {ampm} job. Go now, or tell the "
+            "customer: {job_url}",
         ),
     ),
     # Partner · High priority
     "partner_job_cancelled": (
         Route(
             SMS,
-            "V Solve Hub: A job you were holding has been cancelled. Please do not travel to it. "
-            "Details: " + PARTNER_WORK_LINK,
+            "V Solve Hub: The customer cancelled a job you had. Please do not go. Your jobs: "
+            "{job_url}",
         ),
     ),
     # --- Stays -----------------------------------------------------------------------------------

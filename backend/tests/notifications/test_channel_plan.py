@@ -11,8 +11,8 @@ import pytest
 
 from apps.mobile.push_templates import registered_push_template_codes
 from apps.notifications.channel_plan import (
+    DLT_TAGS,
     LINK_VALUES,
-    PARTNER_WORK_LINK,
     PLAN,
     STATUS_LINK,
     LinkButton,
@@ -51,6 +51,13 @@ _TYPICAL_LENGTH = {
     "time": 8,
     "tracking_code": 10,
     "refund_amount": 6,
+    # The SMS values (`channel_plan.DLT_TAGS`): a full link is counted at its real length.
+    "first_name": 8,
+    "hour": 2,
+    "minute": 2,
+    "ampm": 2,
+    "status_url": len("https://www.vsolvehub.com/t/K7Q2MX9A3P"),
+    "job_url": len("https://partner.vsolvehub.com/work/jobs/3f2b8c1e-5d4a-4f6b-9c2d-7e8a1b0c4d5f"),
 }
 
 ALL_ROUTES = [(code, route) for code, routes in PLAN.items() for route in routes]
@@ -140,9 +147,19 @@ def test_every_booking_sms_carries_its_link(code: str) -> None:
     route = route_for(code, SMS)
     assert route is not None
     if code.startswith("customer_"):
-        assert STATUS_LINK + "{tracking_code}" in route.text
+        assert route.text.endswith("{status_url}")
     if code.startswith("partner_"):
-        assert route.text.endswith(PARTNER_WORK_LINK)
+        assert route.text.endswith("{job_url}")
+
+
+@pytest.mark.parametrize("code", sorted(set(SMS_ROUTE_IDS)))
+def test_every_sms_value_has_a_specific_dlt_tag(code: str) -> None:
+    # Airtel checks typed tags against the value; a free-text `{#var#}` is not used (1 Dec 2026).
+    route = route_for(code, SMS)
+    assert route is not None
+    for value in route.variables:
+        assert value in DLT_TAGS, f"{code} sends {value}, which has no specific DLT tag"
+        assert dlt_text(route).count("{#var#}") == 0
 
 
 def test_link_buttons_are_on_whatsapp_only_and_end_in_a_link_value() -> None:
@@ -195,10 +212,17 @@ def test_whatsapp_numbers_values_in_order_and_repeats_take_their_own_number() ->
 
 
 def test_sms_text_converts_to_dlt_and_msg91_forms() -> None:
-    route = Route(SMS, "V Solve Hub: {partner_name} has arrived.")
+    route = Route(SMS, "V Solve Hub: {first_name} comes at {hour}:{minute} {ampm}: {status_url}")
 
-    assert dlt_text(route) == "V Solve Hub: {#var#} has arrived."
-    assert msg91_text(route) == "V Solve Hub: ##partner_name## has arrived."
+    assert dlt_text(route) == (
+        "V Solve Hub: {#alphanumeric#} comes at {#numeric#}:{#numeric#} {#alphanumeric#}: {#url#}"
+    )
+    assert msg91_text(route) == (
+        "V Solve Hub: ##first_name## comes at ##hour##:##minute## ##ampm##: ##status_url##"
+    )
+    assert dlt_text(Route(SMS, "V Solve Hub: {partner_name} has arrived.")) == (
+        "V Solve Hub: {#var#} has arrived."
+    )
 
 
 def test_a_button_does_not_change_the_body_numbering() -> None:

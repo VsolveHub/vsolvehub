@@ -15,7 +15,7 @@ from uuid import UUID
 
 from django.conf import settings
 
-from .channel_plan import route_for
+from .channel_plan import DLT_TAGS, route_for
 from .models import NotificationDelivery, NotificationIntent
 from .outcomes import RETRY, SENT, SKIPPED, clean_value
 from .services import record_delivery_attempt
@@ -27,6 +27,8 @@ logger = logging.getLogger(__name__)
 
 #: A DLT template variable holds at most 30 characters.
 DLT_VARIABLE_MAX_LENGTH: Final[int] = 30
+#: A `{#url#}` value is a whole registered link; cutting it would send a broken one.
+DLT_URL_MAX_LENGTH: Final[int] = 120
 
 
 class SmsPayloadError(ValueError):
@@ -46,7 +48,8 @@ def sms_values(intent: NotificationIntent) -> dict[str, object]:
     context = cast(dict[str, Any], intent.context or {})
     values: dict[str, object] = {}
     for key in route.variables:
-        value = clean_value(context.get(key), max_length=DLT_VARIABLE_MAX_LENGTH)
+        limit = DLT_URL_MAX_LENGTH if DLT_TAGS.get(key) == "url" else DLT_VARIABLE_MAX_LENGTH
+        value = clean_value(context.get(key), max_length=limit)
         if not value:
             raise SmsPayloadError(f"{intent.template_code} needs {key}.")
         values[key] = value
