@@ -555,11 +555,11 @@ def _rebook_handed_back_visit(
             "needs_redispatch": False,
         },
     )
-    from apps.fulfilment.visit_notices import (  # noqa: PLC0415 - visit_notices imports services
-        notify_partner_booking_confirmed,
+    from apps.fulfilment.recovery_services import (  # noqa: PLC0415 - imports services
+        tell_both_sides_of_new_partner,
     )
 
-    notify_partner_booking_confirmed(booking=booking)
+    tell_both_sides_of_new_partner(booking)
     return booking
 
 

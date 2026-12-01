@@ -351,6 +351,8 @@ def test_a_new_time_after_a_hand_back_goes_to_somebody_else() -> None:
     assert any(
         notice.recipient_id == other.user_id for notice in _notices("partner_booking_confirmed")
     )
+    [changed] = _notices("customer_professional_changed")
+    assert changed.recipient_id == booked.customer.id
 
 
 # --- A new time is a new promise ---------------------------------------------------------------

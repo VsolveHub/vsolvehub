@@ -32,6 +32,7 @@ __all__ = [
     "notify_customer_more_time_request",
     "notify_customer_of_visit_step",
     "notify_customer_partner_cant_come",
+    "notify_customer_professional_changed",
     "notify_customer_running_late",
     "notify_partner_booking_confirmed",
     "notify_partner_confirm_tomorrow",
@@ -453,6 +454,27 @@ def notify_partner_more_time_expired(*, booking: Booking, key: str) -> None:
         template_code="partner_more_time_expired",
         context={"service": _service_label(booking), **_partner_target(booking)},
         idempotency_key=f"more-time-expired:{key}",
+    )
+
+
+def notify_customer_professional_changed(*, booking: Booking) -> None:
+    """A paid visit has a new professional: the Customer hears who is coming, for what and when."""
+
+    target = _customer_target(booking)
+    if target is None:
+        return
+    _notify(
+        recipient_id=booking.customer_id,
+        purpose="booking.professional_changed",
+        audience="CUSTOMER",
+        template_code="customer_professional_changed",
+        context={
+            "partner_name": _partner_name(booking),
+            "service": _service_label(booking),
+            "when": _when(booking.scheduled_start),
+            **target,
+        },
+        idempotency_key=f"professional-changed:{booking.id}:{booking.reservation_id}",
     )
 
 

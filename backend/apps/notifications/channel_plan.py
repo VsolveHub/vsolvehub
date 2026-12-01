@@ -754,6 +754,20 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
             "free or get a full refund: {status_url}",
         ),
     ),
+    # Customer · High priority. A paid visit has a new professional (a hand-back, replaced).
+    "customer_professional_changed": (
+        Route(
+            WHATSAPP,
+            "V Solve Hub: Your professional has changed\n\n{partner_name} will now come for your "
+            "{service} on {when}. Nothing else changes. Track your booking with the button below.",
+            button=TRACK_BOOKING,
+        ),
+        Route(
+            SMS,
+            "V Solve Hub: Your professional has changed. {partner_name} will now come for your "
+            "{service}. Track your booking: {status_url}",
+        ),
+    ),
     # Customer · High priority
     "customer_booking_cancelled": (
         Route(

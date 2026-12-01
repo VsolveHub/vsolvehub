@@ -709,6 +709,10 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
         "Pick a new time for your {service} for free, or get a full refund. If we do not hear "
         "from you by {time}, we refund you in full automatically.",
     ),
+    "customer_professional_changed": (
+        "Your professional has changed",
+        "{partner_name} will now come for your {service} on {when}. Nothing else changes.",
+    ),
     "customer_visit_checking_on_partner": (
         "We are checking on {partner_name}",
         "They have not set off for your {service} yet. We are calling them and will update you.",

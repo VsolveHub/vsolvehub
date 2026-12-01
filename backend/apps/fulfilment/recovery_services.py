@@ -160,7 +160,7 @@ def adopt_replacement_reservation(
         reservation.status = Reservation.Status.CONFIRMED
         reservation.released_at = None
         reservation.save(update_fields=("status", "released_at"))
-    return apply_transition(
+    adopted = apply_transition(
         group=group,
         unit=unit,
         booking=booking,
@@ -176,6 +176,24 @@ def adopt_replacement_reservation(
             "estimated_duration_minutes": unit.estimated_duration_minutes,
         },
     )
+    tell_both_sides_of_new_partner(adopted)
+    return adopted
+
+
+def tell_both_sides_of_new_partner(booking: Booking) -> None:
+    """A paid visit has a new professional: they hear the job is confirmed and paid for, and the
+    Customer hears who is coming now (owner decision, 1 December 2026). Every route to a new
+    partner on a paid visit calls this — automatic replacement, an accepted replacement offer,
+    Operations naming one, and the Customer picking a new time after a hand-back. Both notices
+    are keyed per hold, so a replay says nothing twice and a second replacement is told again."""
+
+    from apps.fulfilment.visit_notices import (  # noqa: PLC0415 - visit_notices imports services
+        notify_customer_professional_changed,
+        notify_partner_booking_confirmed,
+    )
+
+    notify_partner_booking_confirmed(booking=booking)
+    notify_customer_professional_changed(booking=booking)
 
 
 @transaction.atomic

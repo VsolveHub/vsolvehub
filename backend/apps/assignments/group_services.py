@@ -519,18 +519,22 @@ def directly_assign(*, unit: FulfilmentUnit) -> Reservation | None:
             continue
         _set_unit_status(unit, FulfilmentUnit.Status.HELD)
         _sync_group_state(group)
-        request_notification(
-            recipient_id=candidate.user_id,
-            purpose="partner.job_assigned",
-            channel="PUSH",
-            audience="PARTNER",
-            template_code="partner_job_assigned",
-            context={
-                "fulfilment_unit_id": str(unit.id),
-                "requested_start": unit.requested_start.isoformat(),
-            },
-            idempotency_key=f"direct-assign:{unit.id}:{candidate.id}",
-        )
+        if not post_booking_recovery:
+            # Before payment: "a customer is booking you, we will confirm once they pay". A
+            # replacement on a paid booking is told "the customer has paid" instead, when the
+            # booking adopts this hold (`recovery_services.adopt_replacement_reservation`).
+            request_notification(
+                recipient_id=candidate.user_id,
+                purpose="partner.job_assigned",
+                channel="PUSH",
+                audience="PARTNER",
+                template_code="partner_job_assigned",
+                context={
+                    "fulfilment_unit_id": str(unit.id),
+                    "requested_start": unit.requested_start.isoformat(),
+                },
+                idempotency_key=f"direct-assign:{unit.id}:{candidate.id}",
+            )
         return reservation
     if not post_booking_recovery:
         _compensate_group(group, terminal_status=BookingGroup.Status.REPLAN_REQUIRED)

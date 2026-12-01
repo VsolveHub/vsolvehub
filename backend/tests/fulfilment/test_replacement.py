@@ -30,6 +30,8 @@ from apps.fulfilment.recovery_services import (
     release_booking_partner,
     start_partner_recovery_offer,
 )
+from apps.fulfilment.replacement import attempt_booking_replacement
+from apps.notifications.models import NotificationIntent
 from apps.partners.models import PartnerProfile
 from tests.carts.test_fulfilment_planning import _partner
 from tests.fulfilment.conftest import BookedGroup, create_booked_group
@@ -223,3 +225,46 @@ def test_a_paused_area_sends_no_replacement_and_does_not_cancel_the_booking() ->
     assert not PartnerOffer.objects.filter(
         fulfilment_unit=booked.unit, status=PartnerOffer.Status.OFFERED
     ).exists()
+
+
+# --- Who is told when a paid visit gets a new professional (1 December 2026) --------------------
+
+
+def _notices(
+    template_code: str, channel: str = NotificationIntent.Channel.IN_APP
+) -> list[NotificationIntent]:
+    return list(NotificationIntent.objects.filter(template_code=template_code, channel=channel))
+
+
+def test_a_replacement_tells_the_partner_it_is_paid_and_the_customer_who_is_coming() -> None:
+    # The replacement is free before the hand-back, as on a real day: the search that the
+    # hand-back starts (through the outbox, or here directly) finds and assigns them.
+    booked = create_booked_group(key_prefix="replacement-notices")
+    replacement = _replacement_partner()
+    release_booking_partner(
+        booking_id=booked.booking.id,
+        partner_id=booked.partner.id,
+        reason="Something came up.",
+        expected_version=booked.booking.version,
+    )
+    attempt_booking_replacement(booking_id=booked.booking.id)
+    # A second pass (the sweep) changes nothing and says nothing twice.
+    attempt_booking_replacement(booking_id=booked.booking.id)
+
+    booking = Booking.objects.get(id=booked.booking.id)
+    assert booking.status == Booking.Status.CONFIRMED
+    assert booking.partner_id == replacement.id
+    [paid] = [
+        n for n in _notices("partner_booking_confirmed") if n.recipient_id == replacement.user_id
+    ]
+    assert paid.context["target_kind"] == "BOOKING"
+    [changed] = _notices("customer_professional_changed")
+    assert changed.recipient_id == booked.customer.id
+    assert changed.context["partner_name"] == replacement.display_name.split()[0]
+    assert changed.context["target_kind"] == "BOOKING_GROUP"
+    # Never the before-payment "a customer is booking you, we will confirm once they pay".
+    assert not [
+        n
+        for n in _notices("partner_job_assigned", NotificationIntent.Channel.PUSH)
+        if n.recipient_id == replacement.user_id
+    ]
