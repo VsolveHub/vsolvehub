@@ -15,6 +15,7 @@ import {
   canRelease,
   canReportCompletion,
   canStartWork,
+  isVisitLate,
   useMarkArrived,
   useMarkCustomerUnavailable,
   useMarkEnRoute,
@@ -39,6 +40,7 @@ import { CompletionRating } from "./completion-rating";
 import { JobSheet, SHEET_SNAPS } from "./job-sheet";
 import { Pictogram, type PictogramName } from "./pictogram";
 import { ReleaseAction } from "./release-action";
+import { RunningLateCard } from "./running-late-card";
 import { SlideToConfirm } from "./slide-to-confirm";
 import { VisitAreaMap } from "./visit-area-map";
 import { VisitRouteMap, describeRoute } from "./visit-route-map";
@@ -155,7 +157,14 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
       {/* Floating over the map. The app's own header already has Back. */}
       <View pointerEvents="box-none" className="absolute inset-x-0 top-0 flex-row items-start justify-between gap-2 px-4 pt-3">
         <View pointerEvents="box-none" className="items-start gap-2">
-          <Text className="rounded-full bg-surface px-4 py-2 text-xs font-extrabold uppercase tracking-[0.05em] text-text shadow-md">{status.label}</Text>
+          <Text
+            className={cn(
+              "rounded-full px-4 py-2 text-xs font-extrabold uppercase tracking-[0.05em] shadow-md",
+              isVisitLate(visit) ? "bg-danger-surface text-danger-text" : "bg-surface text-text",
+            )}
+          >
+            {isVisitLate(visit) ? t("work.visitStatus.late") : status.label}
+          </Text>
           {routeShown && !atDoor ? (
             <View accessibilityLiveRegion="polite" className="flex-row items-center gap-2 rounded-full bg-navy-900 px-4 py-2 shadow-md">
               <Pictogram name="time" size="sm" className="text-action" />
@@ -196,6 +205,8 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
         {booked ? <NextSteps visit={visit} /> : null}
 
         {showGateNotice && gate !== null ? <GateNotice gate={gate} /> : null}
+
+        <RunningLateCard visit={visit} />
 
         {atDoor ? (
           <View className="gap-3">
@@ -339,10 +350,10 @@ function CallButton({ name, phone }: { readonly name: string; readonly phone: st
       accessibilityRole="button"
       accessibilityLabel={`Call ${name}`}
       onPress={() => void Linking.openURL(`tel:${phone}`)}
-      className="min-h-14 flex-1 flex-row items-center justify-center gap-2 rounded-[18px] border border-line-strong bg-surface active:bg-surface-sunken"
+      className="min-h-14 min-w-0 flex-1 flex-row items-center justify-center gap-2 rounded-[18px] border border-line-strong bg-surface px-3 py-2 active:bg-surface-sunken"
     >
-      <Pictogram name="call" size="md" className="text-action-secondary" />
-      <Text className="text-base font-bold text-text">{t("proposal.screens.mode.call", { name })}</Text>
+      <Pictogram name="call" size="md" className="shrink-0 text-action-secondary" />
+      <Text className="min-w-0 shrink text-center text-base font-bold text-text">{t("proposal.screens.mode.call", { name })}</Text>
     </Pressable>
   );
 }
@@ -477,15 +488,21 @@ function navigationHref(visit: PartnerVisit): string | null {
 
 /** Why the next step is not on screen yet, and when it will be — instead of an error after a tap. */
 function GateNotice({ gate }: { readonly gate: WaitingGate }) {
-  const step = gate.action === "MARK_EN_ROUTE" ? "\u201cI am on my way\u201d" : "\u201cI have arrived\u201d";
+  const t = useT();
+  const step = gate.action === "MARK_EN_ROUTE" ? t("work.visitJob.gate.stepOnMyWay") : t("work.visitJob.gate.stepArrived");
   const opensAt = clockTime(gate.opensAt);
   const closesAt = clockTime(gate.closesAt);
+  const date = calendarDate(gate.opensAt);
   const copy =
     gate.state === "closed"
-      ? `${step} closed${closesAt === null ? "" : ` at ${closesAt}`}. Open Booking support below.`
+      ? closesAt === null
+        ? t("work.visitJob.gate.closedAtEnd", { step })
+        : t("work.visitJob.gate.closedAt", { step, time: closesAt })
       : gate.state === "opening"
-        ? `${step} is opening now\u2026`
-        : `${step} opens at ${opensAt ?? "the visit time"} on ${calendarDate(gate.opensAt)}. Come back then \u2014 we will also remind you.`;
+        ? t("work.visitJob.gate.opening", { step })
+        : opensAt === null
+          ? t("work.visitJob.gate.opensAtVisitTime", { step, date })
+          : t("work.visitJob.gate.opensAt", { step, time: opensAt, date });
   return (
     <Text
       accessibilityRole="text"

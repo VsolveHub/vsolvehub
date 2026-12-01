@@ -26,7 +26,12 @@ from apps.carts.models import BookingGroup, FulfilmentUnit
 from apps.commerce.models import Booking, Refund
 from apps.fulfilment.exceptions import BookingCommandInvalidApiError
 from apps.fulfilment.gates import arrival_was_time_checked, booking_gates
-from apps.fulfilment.models import BookingStatusHistory, CustomerContactAttempt, WorkSession
+from apps.fulfilment.models import (
+    BookingStatusHistory,
+    CustomerContactAttempt,
+    MoreTimeRequest,
+    WorkSession,
+)
 from apps.fulfilment.refunds import create_partial_refunds, refundable_unit_allocations
 from apps.fulfilment.services import (
     TERMINAL_BOOKING_STATUSES,
@@ -305,6 +310,10 @@ def _cancel_locked_unit(
         extra_booking_fields={"cancelled_at": timezone.now(), "cancellation_reason": reason},
     )
     _release_booking_reservation(booking)
+    # Cancelling is the Customer's answer to any "will you wait?" still open on this visit.
+    MoreTimeRequest.objects.filter(booking=booking, status=MoreTimeRequest.Status.PENDING).update(
+        status=MoreTimeRequest.Status.DECLINED, answered_at=timezone.now()
+    )
     _tell_customer_of_refund(booking=booking, refunds=refunds)
     return booking, refunds, fee_paise
 

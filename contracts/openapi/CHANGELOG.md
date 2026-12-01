@@ -1,5 +1,51 @@
 # API Contract Changelog
 
+## 1.123.0 - Running late: the partner says when, the customer decides
+
+Additive. Built after the 1 December 2026 smoke test, where a partner late for a 9:00 visit found
+the job locked at 10:30 ("On my way" closed) with only support phone numbers left.
+`apps.fulfilment.more_time` holds the rules.
+
+**Partner**
+
+- **Added** `POST /partner/bookings/{booking_id}/more-time/` (`partner_booking_more_time`), body
+  `{expected_version, minutes}`: "Running late". `minutes` is one of `more_time.options[].minutes`.
+  Inside what the visit allows the customer is told; past it they are asked whether to wait.
+- **Added** `more_time` on `PartnerBooking` (`PartnerMoreTime`, null without a unit): `can_ask`,
+  `blocked_reason` (`MoreTimeBlockEnum`: `NOT_LIVE` | `NOT_YET` | `WAITING_FOR_CUSTOMER` |
+  `NO_ASKS_LEFT` | `TOO_LATE_TODAY`, null when `can_ask`), `options` (`minutes`, `arrive_by`,
+  `needs_customer_ok`), `asks_left`, `pending`, `latest` (`MoreTimeRequest`) and
+  `extended_until`.
+- **Added** `REQUEST_MORE_TIME` to `allowed_actions`.
+- **Changed** `gates.en_route_closes_at` / `arrival_closes_at` move later when the customer agreed
+  to a later arrival (`extended_until` plus 15 minutes).
+
+**Customer**
+
+- **Added** `POST /bookings/{booking_id}/more-time/allow/` (`booking_more_time_allow`), body
+  `{request_id}`: "Yes, I will wait". 404 for a question that is not this customer's open one.
+- **Added** `more_time` on `CustomerBooking` (`CustomerMoreTime`): `pending` (the open question)
+  and `arriving_by` (the latest time the professional said or the customer agreed to).
+- **Added** `customer_choice_until` on `CustomerBooking`: set while the customer picks a new time or
+  a refund after their professional handed the visit back too late for a search. `reschedule_preview`
+  is available then, and the reschedule picks a different professional.
+- **Changed** a reschedule clears `late_declared_at`: a new time is a new promise.
+
+**Status link**
+
+- **Added** `POST /track/{code}/more-time/{request_id}/allow/`
+  (`booking_status_link_allow_more_time`): the same "Yes, I will wait" without signing in — the one
+  answer the status link takes. Throttled at 10/min.
+- **Added** `arriving_by` and `question` (`TrackedQuestion`: `request_id`, `arrive_by`,
+  `answer_by`) on each `TrackedVisit`, and the stage `NEEDS_YOUR_CHOICE`.
+
+**Operations**
+
+- **Added** `POST /operations/bookings/{booking_id}/more-time/` (`operations_booking_more_time`),
+  body `{expected_version, minutes, reason}`: a later arrival agreed with the customer by phone.
+- **Added** `arrival_extended_until`, `customer_choice_until`, `more_time_requests` and
+  `more_time_options` on `OperationsBooking`.
+
 ## 1.122.0 - Every professional visit priced on its own; booking updates on WhatsApp and SMS; the visit clock
 
 Additive for clients, with one pricing change. Built after the 30 November 2026 production smoke

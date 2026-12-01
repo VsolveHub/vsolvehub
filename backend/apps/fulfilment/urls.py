@@ -29,12 +29,14 @@ from apps.fulfilment.views import (
     CustomerBookingRescheduleWindowsView,
     CustomerCompletionConfirmView,
     CustomerCompletionDisputeView,
+    CustomerMoreTimeAllowView,
     CustomerQualityDisputeView,
     CustomerStartOtpView,
     OperationsAssistedStartView,
     OperationsBookingCollectionView,
     OperationsBookingDetailView,
     OperationsCancelBookingView,
+    OperationsMoreTimeView,
     OperationsRecoverBookingView,
     PartnerAbortView,
     PartnerArrivedView,
@@ -47,6 +49,7 @@ from apps.fulfilment.views import (
     PartnerEnRouteView,
     PartnerEvidenceFinalizeView,
     PartnerEvidenceUploadView,
+    PartnerMoreTimeView,
     PartnerProposeAmendmentView,
     PartnerReleaseView,
     PartnerStartOtpVerifyView,
@@ -70,6 +73,11 @@ urlpatterns = [
         "bookings/<uuid:booking_id>/reschedule/",
         CustomerBookingRescheduleView.as_view(),
         name="booking-reschedule",
+    ),
+    path(
+        "bookings/<uuid:booking_id>/more-time/allow/",
+        CustomerMoreTimeAllowView.as_view(),
+        name="booking-more-time-allow",
     ),
     path(
         "bookings/<uuid:booking_id>/start-otp/",
@@ -188,6 +196,11 @@ urlpatterns = [
         name="partner-booking-confirm-attendance",
     ),
     path(
+        "partner/bookings/<uuid:booking_id>/more-time/",
+        PartnerMoreTimeView.as_view(),
+        name="partner-booking-more-time",
+    ),
+    path(
         "partner/bookings/<uuid:booking_id>/release/",
         PartnerReleaseView.as_view(),
         name="partner-booking-release",
@@ -212,6 +225,11 @@ urlpatterns = [
         "operations/bookings/<uuid:booking_id>/cancel/",
         OperationsCancelBookingView.as_view(),
         name="operations-booking-cancel",
+    ),
+    path(
+        "operations/bookings/<uuid:booking_id>/more-time/",
+        OperationsMoreTimeView.as_view(),
+        name="operations-booking-more-time",
     ),
     path(
         "operations/bookings/<uuid:booking_id>/recover/",

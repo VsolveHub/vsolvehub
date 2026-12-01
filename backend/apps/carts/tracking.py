@@ -12,6 +12,12 @@ and the professional's first name. Never the address, a phone number, the start 
 paid. Doing anything to the booking — paying, cancelling, rescheduling, confirming the work — needs
 the Customer signed in, on the booking page the status page links to.
 
+**One exception: "Yes, I will wait."** When a late professional asks for more time
+(`fulfilment.more_time`), the Customer has minutes to answer, often from the message on a phone
+that is not signed in. Waiting moves no money and commits them to nothing — they can still move or
+cancel the visit free, and work begins only with their start code — so the page can take that one
+answer, for that one open question, by its id.
+
 ## The code
 
 `BookingGroup.tracking_code`: ten characters from a 32-letter alphabet without 0/O or 1/I (so a
@@ -43,6 +49,7 @@ __all__ = [
     "TRACKING_CODE_LENGTH",
     "TRACKING_LINK_DAYS",
     "TrackedBooking",
+    "TrackedQuestion",
     "TrackedVisit",
     "VisitStage",
     "booking_tracking_code",
@@ -70,6 +77,9 @@ class VisitStage:
     COMPLETED: Final[str] = "COMPLETED"
     UNDER_REVIEW: Final[str] = "UNDER_REVIEW"
     CANCELLED: Final[str] = "CANCELLED"
+    #: The professional handed the visit back too late for a search: the Customer picks a new
+    #: time or a refund, signed in.
+    NEEDS_YOUR_CHOICE: Final[str] = "NEEDS_YOUR_CHOICE"
 
     ALL: Final[tuple[str, ...]] = (
         AWAITING_PAYMENT,
@@ -83,6 +93,7 @@ class VisitStage:
         COMPLETED,
         UNDER_REVIEW,
         CANCELLED,
+        NEEDS_YOUR_CHOICE,
     )
     #: A visit in one of these is over; a booking whose visits are all over has ended.
     ENDED: Final[frozenset[str]] = frozenset({COMPLETED, CANCELLED})
@@ -118,6 +129,15 @@ _UNIT_STAGES: Final[dict[str, str]] = {
 
 
 @dataclass(frozen=True, slots=True)
+class TrackedQuestion:
+    """A late professional's "can you wait until …?", open for the Customer to answer."""
+
+    request_id: UUID
+    arrive_by: datetime
+    answer_by: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
 class TrackedVisit:
     """One visit as the public status page shows it."""
 
@@ -127,6 +147,10 @@ class TrackedVisit:
     stage: str
     #: The professional's first name, once one is booked; never more of them than that.
     professional_first_name: str | None
+    #: The later time the professional said, or the Customer agreed to, while not yet arrived.
+    arriving_by: datetime | None = None
+    #: The professional's open question, if they asked for more time than the visit allows.
+    question: TrackedQuestion | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,13 +224,41 @@ def _visit(unit: FulfilmentUnit, booking: Booking | None) -> TrackedVisit:
     stage = _BOOKING_STAGES.get(booking.status, VisitStage.BOOKED)
     if stage == VisitStage.BOOKED and booking.late_declared_at is not None:
         stage = VisitStage.LATE
+    if (
+        booking.status == Booking.Status.RECOVERY_REQUIRED
+        and booking.customer_choice_until is not None
+    ):
+        stage = VisitStage.NEEDS_YOUR_CHOICE
+    arriving_by, question = _running_late(booking)
     return TrackedVisit(
         service=_service_label(unit),
         starts_at=booking.scheduled_start,
         arrival_window_minutes=unit.arrival_window_minutes,
         stage=stage,
-        professional_first_name=None if stage == VisitStage.CANCELLED else _first_name(booking),
+        professional_first_name=(
+            None
+            if stage in (VisitStage.CANCELLED, VisitStage.NEEDS_YOUR_CHOICE)
+            else _first_name(booking)
+        ),
+        arriving_by=arriving_by,
+        question=question,
     )
+
+
+def _running_late(booking: Booking) -> tuple[datetime | None, TrackedQuestion | None]:
+    if booking.status not in (Booking.Status.CONFIRMED, Booking.Status.EN_ROUTE):
+        return None, None
+    requests = list(booking.more_time_requests.all())
+    said = [row.arrive_by for row in requests if row.status in ("TOLD", "ALLOWED")]
+    pending = next((row for row in requests if row.status == "PENDING"), None)
+    question = (
+        None
+        if pending is None
+        else TrackedQuestion(
+            request_id=pending.id, arrive_by=pending.arrive_by, answer_by=pending.expires_at
+        )
+    )
+    return (max(said) if said else None), question
 
 
 def tracked_booking(code: str, *, now: datetime | None = None) -> TrackedBooking | None:
@@ -225,7 +277,9 @@ def tracked_booking(code: str, *, now: datetime | None = None) -> TrackedBooking
     )
     bookings = {
         booking.fulfilment_unit_id: booking
-        for booking in Booking.objects.filter(fulfilment_unit__in=units).select_related("partner")
+        for booking in Booking.objects.filter(fulfilment_unit__in=units)
+        .select_related("partner")
+        .prefetch_related("more_time_requests")
     }
     visits = tuple(_visit(unit, bookings.get(unit.id)) for unit in units)
     if not visits:

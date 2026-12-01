@@ -28,10 +28,17 @@ from apps.notifications.services import request_notification
 __all__ = [
     "notify_customer_booking_cancelled",
     "notify_customer_booking_confirmed",
+    "notify_customer_checking_on_partner",
+    "notify_customer_more_time_request",
     "notify_customer_of_visit_step",
+    "notify_customer_partner_cant_come",
+    "notify_customer_running_late",
     "notify_partner_booking_confirmed",
     "notify_partner_confirm_tomorrow",
+    "notify_partner_more_time_allowed",
+    "notify_partner_more_time_expired",
     "notify_partner_report_due",
+    "notify_partner_set_off_now",
     "notify_visit_late",
     "notify_visit_no_show",
     "rupees",
@@ -151,7 +158,8 @@ def notify_partner_booking_confirmed(*, booking: Booking) -> None:
             "target_kind": "BOOKING",
             "target_id": str(booking.id),
         },
-        idempotency_key=f"booking-confirmed:{booking.id}",
+        # Per hold, not per visit: a partner who takes over a visit is told too.
+        idempotency_key=f"booking-confirmed:{booking.id}:{booking.reservation_id}",
     )
 
 
@@ -249,7 +257,7 @@ def notify_visit_late(*, booking: Booking) -> None:
                 "service": _service_label(booking),
                 **target,
             },
-            idempotency_key=f"visit-late:{booking.id}",
+            idempotency_key=f"visit-late:{booking.id}:{_start_key(booking)}",
         )
     if booking.partner.user_id is not None:
         _notify(
@@ -262,7 +270,7 @@ def notify_visit_late(*, booking: Booking) -> None:
                 "time": _clock(booking.scheduled_start),
                 **_partner_target(booking),
             },
-            idempotency_key=f"partner-visit-late:{booking.id}",
+            idempotency_key=f"partner-visit-late:{booking.id}:{_start_key(booking)}",
         )
 
 
@@ -354,4 +362,147 @@ def notify_partner_report_due(*, booking: Booking) -> None:
         template_code="partner_visit_report_due",
         context={"service": _service_label(booking), **_partner_target(booking)},
         idempotency_key=f"visit-report-due:{booking.id}",
+    )
+
+
+# ---- Running late (`fulfilment.more_time`) -----------------------------------------------------
+
+
+def _start_key(booking: Booking) -> str:
+    """The visit's current start, so a notice sent for one start time is sent again for the next."""
+
+    return f"{booking.scheduled_start:%Y%m%d%H%M}"
+
+
+def notify_customer_running_late(*, booking: Booking, arrive_by: datetime, key: str) -> None:
+    """The partner will be late but still inside what the visit allows: the Customer is told."""
+
+    target = _customer_target(booking)
+    if target is None:
+        return
+    _notify(
+        recipient_id=booking.customer_id,
+        purpose="booking.partner_running_late",
+        audience="CUSTOMER",
+        template_code="customer_partner_running_late",
+        context={
+            "partner_name": _partner_name(booking),
+            "service": _service_label(booking),
+            "time": _clock(arrive_by),
+            **target,
+        },
+        idempotency_key=f"running-late:{key}",
+    )
+
+
+def notify_customer_more_time_request(
+    *, booking: Booking, arrive_by: datetime, reply_by: datetime, key: str
+) -> None:
+    """The partner needs more time than the visit allows: the Customer is asked whether to wait."""
+
+    target = _customer_target(booking)
+    if target is None:
+        return
+    _notify(
+        recipient_id=booking.customer_id,
+        purpose="booking.more_time_request",
+        audience="CUSTOMER",
+        template_code="customer_more_time_request",
+        context={
+            "partner_name": _partner_name(booking),
+            "service": _service_label(booking),
+            "time": _clock(arrive_by),
+            "reply_by": _clock(reply_by),
+            **target,
+        },
+        idempotency_key=f"more-time-ask:{key}",
+    )
+
+
+def notify_partner_more_time_allowed(*, booking: Booking, arrive_by: datetime, key: str) -> None:
+    """The Customer (or Operations, after calling them) agreed to wait."""
+
+    if booking.partner.user_id is None:
+        return
+    _notify(
+        recipient_id=booking.partner.user_id,
+        purpose="partner.more_time_allowed",
+        audience="PARTNER",
+        template_code="partner_more_time_allowed",
+        context={
+            "service": _service_label(booking),
+            "time": _clock(arrive_by),
+            **_partner_target(booking),
+        },
+        idempotency_key=f"more-time-allowed:{key}",
+    )
+
+
+def notify_partner_more_time_expired(*, booking: Booking, key: str) -> None:
+    """The Customer did not answer in time: the partner should call them or hand the job back."""
+
+    if booking.partner.user_id is None:
+        return
+    _notify(
+        recipient_id=booking.partner.user_id,
+        purpose="partner.more_time_expired",
+        audience="PARTNER",
+        template_code="partner_more_time_expired",
+        context={"service": _service_label(booking), **_partner_target(booking)},
+        idempotency_key=f"more-time-expired:{key}",
+    )
+
+
+def notify_customer_partner_cant_come(*, booking: Booking, choose_by: datetime) -> None:
+    """The partner handed the visit back too late to find someone: the Customer chooses."""
+
+    target = _customer_target(booking)
+    if target is None:
+        return
+    _notify(
+        recipient_id=booking.customer_id,
+        purpose="booking.partner_cant_come",
+        audience="CUSTOMER",
+        template_code="customer_partner_cant_come",
+        context={"service": _service_label(booking), "time": _clock(choose_by), **target},
+        idempotency_key=f"cant-come:{booking.id}:{choose_by:%Y%m%d%H%M}",
+    )
+
+
+def notify_partner_set_off_now(*, booking: Booking) -> None:
+    """Shortly before an advance visit, still not "On my way": a firm reminder."""
+
+    if booking.partner.user_id is None:
+        return
+    _notify(
+        recipient_id=booking.partner.user_id,
+        purpose="partner.visit_set_off_now",
+        audience="PARTNER",
+        template_code="partner_visit_set_off_now",
+        context={
+            "service": _service_label(booking),
+            "time": _clock(booking.scheduled_start),
+            **_partner_target(booking),
+        },
+        idempotency_key=f"set-off-now:{booking.id}:{_start_key(booking)}",
+    )
+
+
+def notify_customer_checking_on_partner(*, booking: Booking) -> None:
+    """The visit is starting and the partner has not set off: the Customer hears we are on it."""
+
+    target = _customer_target(booking)
+    if target is None:
+        return
+    _notify(
+        recipient_id=booking.customer_id,
+        purpose="booking.checking_on_partner",
+        audience="CUSTOMER",
+        template_code="customer_visit_checking_on_partner",
+        context={
+            "partner_name": _partner_name(booking),
+            "service": _service_label(booking),
+            **target,
+        },
+        idempotency_key=f"checking-on-partner:{booking.id}:{_start_key(booking)}",
     )

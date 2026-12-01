@@ -248,6 +248,8 @@ REST_FRAMEWORK = {
         # The public booking status link (`carts.tracking`), keyed per IP. Far above anyone
         # refreshing their own booking; far below what guessing a 50-bit code would need.
         "booking_status_link": "60/min",
+        # "Yes, I will wait" from the status link: one tap per visit, so a tight limit.
+        "booking_status_answer": "10/min",
         "geocoding": "30/min",
         "serviceability": "60/min",
         # M2 abuse controls (`M2-BE-803`), enforced by `common.throttling.ScopedWriteThrottle`
@@ -403,6 +405,25 @@ M1_CONFIRM_TOMORROW_LOCAL_HOUR = env.int("M1_CONFIRM_TOMORROW_LOCAL_HOUR", defau
 #: A visit still unconfirmed this many hours before it starts goes to Operations to call the
 #: partner (`sweep_unacknowledged_assignments`).
 M1_UNCONFIRMED_VISIT_FLAG_HOURS = env.int("M1_UNCONFIRMED_VISIT_FLAG_HOURS", default=3)
+# Running late and asking for more time (`apps.fulfilment.more_time`). Owner-approved on
+# 1 December 2026: a late partner is never simply locked out — the Customer decides whether to
+# wait, and the end-of-day no-show stays the backstop.
+#: How much later than the promised arrival the partner may say they will come, in one ask.
+M1_MORE_TIME_MAX_MINUTES = env.int("M1_MORE_TIME_MAX_MINUTES", default=60)
+#: The choices the partner is offered, in minutes, up to the maximum above.
+M1_MORE_TIME_STEP_MINUTES = env.int("M1_MORE_TIME_STEP_MINUTES", default=15)
+#: After an agreed new time, "On my way" and "Arrived" stay open this much longer.
+M1_MORE_TIME_GRACE_MINUTES = env.int("M1_MORE_TIME_GRACE_MINUTES", default=15)
+#: How long the Customer has to answer "they can reach by 11:15, will you wait?".
+M1_MORE_TIME_REPLY_MINUTES = env.int("M1_MORE_TIME_REPLY_MINUTES", default=15)
+#: How many times a partner may ask for more time on one visit.
+M1_MORE_TIME_MAX_ASKS = env.int("M1_MORE_TIME_MAX_ASKS", default=2)
+#: A partner who hands a job back too late for a replacement search: the Customer picks a new
+#: time or a refund for this long, then is refunded in full automatically.
+M1_CANT_COME_CHOICE_HOURS = env.int("M1_CANT_COME_CHOICE_HOURS", default=2)
+#: A partner not "On my way" this long before an advance visit gets a firm reminder; at the start
+#: time Operations is asked to call them and the Customer is told we are checking.
+M1_SET_OFF_REMINDER_MINUTES = env.int("M1_SET_OFF_REMINDER_MINUTES", default=15)
 # 30: arrival (and en route) stay open until the scheduled end plus this grace, so a
 # late Partner can still arrive and finish rather than strand a paid visit.
 M1_ARRIVAL_CLOSE_GRACE_MINUTES = env.int("M1_ARRIVAL_CLOSE_GRACE_MINUTES", default=30)
@@ -451,7 +472,7 @@ M1_CANCELLATION_BAND_VERIFIED_ARRIVAL = "verified-arrival"
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.122.0",
+    "VERSION": "1.123.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -512,6 +533,11 @@ SPECTACULAR_SETTINGS = {
         "WorkTaskKindEnum": "apps.fulfilment.models.WorkTask.Kind",
         "WorkEvidenceKindEnum": "apps.fulfilment.models.WorkEvidence.Kind",
         "WorkOutcomeEnum": "apps.fulfilment.models.WorkOutcome.Outcome",
+        # Running late (1.123.0): `status` is the most reused field name, so named on arrival.
+        "MoreTimeRequestStatusEnum": "apps.fulfilment.models.MoreTimeRequest.Status",
+        "MoreTimeAskedByEnum": "apps.fulfilment.models.MoreTimeRequest.AskedBy",
+        "MoreTimeAnsweredViaEnum": "apps.fulfilment.models.MoreTimeRequest.AnsweredVia",
+        "MoreTimeBlockEnum": "apps.fulfilment.models.MoreTimeBlock",
         "BookingStatusEnum": "apps.commerce.models.Booking.Status",
         "ModeEnum": "apps.carts.models.ServiceCompatibilityRule.Mode",
         # Pinned when the host's enquiry view (with the guest's contact) became a second
@@ -1155,6 +1181,16 @@ CELERY_BEAT_SCHEDULE = {
     "sweep-completion-auto-finalize": {
         "task": "apps.fulfilment.tasks.sweep_completion_auto_finalize",
         "schedule": 300.0,
+    },
+    # Running late (`apps.fulfilment.more_time`): an unanswered "will you wait?" closes after
+    # M1_MORE_TIME_REPLY_MINUTES, so the sweep runs every minute.
+    "expire-more-time-requests": {
+        "task": "apps.fulfilment.tasks.expire_more_time_requests",
+        "schedule": 60.0,
+    },
+    "nudge-partners-not-on-the-way": {
+        "task": "apps.fulfilment.tasks.nudge_partners_not_on_the_way",
+        "schedule": 120.0,
     },
     "sweep-visit-time-to-leave-reminders": {
         "task": "apps.fulfilment.tasks.sweep_visit_time_to_leave_reminders",

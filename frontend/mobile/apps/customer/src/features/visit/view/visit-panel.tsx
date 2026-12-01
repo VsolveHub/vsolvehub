@@ -26,6 +26,7 @@ import { BookingSupport } from "@/features/support/view/booking-support";
 import {
   canRequestStartOtp,
   canRespondToCompletion,
+  isChoosingAfterHandBack,
   useApproveAmendment,
   useConfirmCompletion,
   useDeclineAmendment,
@@ -401,10 +402,12 @@ export function VisitPanel({
         ) : null}
 
         {data.status === "RECOVERY_REQUIRED" ? (
-          <Text className="mt-4 rounded-control bg-surface-sunken p-3 text-sm leading-6 text-text-secondary">
-            Your professional had to step back. We are assigning someone else now — if we cannot,
-            this visit is cancelled and refunded in full automatically.
-          </Text>
+          isChoosingAfterHandBack(data) ? null : (
+            <Text className="mt-4 rounded-control bg-surface-sunken p-3 text-sm leading-6 text-text-secondary">
+              Your professional had to step back. We are assigning someone else now — if we cannot,
+              this visit is cancelled and refunded in full automatically.
+            </Text>
+          )
         ) : (
           <View className="mt-6">
             <Text className="text-xs font-semibold uppercase tracking-wide text-text-muted">

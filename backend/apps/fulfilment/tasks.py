@@ -229,3 +229,21 @@ def ask_partners_to_confirm_tomorrow() -> int:
     """From the evening before, ask partners to confirm tomorrow's visits (`visit_clock`)."""
 
     return ask_partners_to_confirm_tomorrow_now()
+
+
+@shared_task
+def expire_more_time_requests() -> int:
+    """Close "will you wait?" questions the Customer did not answer in time (`more_time`)."""
+
+    from apps.fulfilment.more_time import expire_more_time_requests as expire_now  # noqa: PLC0415
+
+    return expire_now()
+
+
+@shared_task
+def nudge_partners_not_on_the_way() -> int:
+    """Remind partners not on the way shortly before a visit; at its start, Operations calls."""
+
+    from apps.fulfilment.more_time import nudge_partners_not_on_the_way as nudge  # noqa: PLC0415
+
+    return nudge()

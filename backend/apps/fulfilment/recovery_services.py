@@ -11,6 +11,7 @@ on `commerce.Booking`), rather than creating a second `Booking` for the same `Fu
 from uuid import UUID
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.assignments.group_services import create_manual_unit_offer
 from apps.assignments.models import PartnerOffer, Reservation
@@ -45,7 +46,13 @@ def release_booking_partner(
     idempotency_key: str = "",
 ) -> Booking:
     """The assigned Partner can no longer fulfil this Booking. Frees the held reservation
-    immediately so the Fulfilment Unit's time slot is not left stuck against them."""
+    immediately so the Fulfilment Unit's time slot is not left stuck against them.
+
+    Handed back after the visit's start time, without having arrived, it leaves a late mark
+    (`VISIT_LATE`, a record with no consequence) — owner-approved on 1 December 2026: saying so is
+    always better than staying silent until the end-of-day no-show (`visit_clock`), which is the
+    missed job. Too late for a search, the Customer then chooses (`replacement`).
+    """
 
     group, unit, booking = locked_booking_context(booking_id)
     if booking.partner_id != partner_id:
@@ -59,6 +66,7 @@ def release_booking_partner(
         )
     if not reason.strip():
         raise BookingCommandInvalidApiError(reason="A reason is required to release a Booking.")
+    handed_back_late = booking.arrived_at is None and timezone.now() >= booking.scheduled_start
     booking = apply_transition(
         group=group,
         unit=unit,
@@ -72,6 +80,15 @@ def release_booking_partner(
     reservation = Reservation.objects.select_for_update().get(id=booking.reservation_id)
     if reservation.status != Reservation.Status.RELEASED:
         reservation.release()
+    from apps.fulfilment.models import MoreTimeRequest  # noqa: PLC0415 - keeps this module light
+    from apps.fulfilment.more_time import (  # noqa: PLC0415 - more_time imports visit_clock
+        close_pending_more_time,
+        record_late_mark,
+    )
+
+    close_pending_more_time(booking=booking, status=MoreTimeRequest.Status.WITHDRAWN)
+    if handed_back_late:
+        record_late_mark(booking=booking, reason="Handed the job back after its start time")
     request_booking_replacement(booking)
     return booking
 

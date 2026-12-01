@@ -21,6 +21,15 @@ A visit that has been paid for and cannot be staffed is not allowed to sit in
 returns the money in full, with no cancellation fee — the Customer did not change their mind,
 the platform failed to staff what it sold — and touches only that one visit. The rest of the
 order is other work by other Partners and has nothing to do with this failure.
+
+## Too late to search: the Customer chooses
+
+Owner-approved on 1 December 2026. A partner who hands a visit back after the replacement
+deadline — usually at or after its start time, saying "I can't come" — used to leave the Customer
+an instant refund and nothing else. Now they choose for `M1_CANT_COME_CHOICE_HOURS`: a new time
+for free (`cancellation.reschedule`, with somebody else) or a full refund. Silence is the refund,
+when the time runs out. A visit where work had started is settled as before: what was done is
+owed, and that is not a choice to offer.
 """
 
 from datetime import datetime, timedelta
@@ -34,12 +43,14 @@ from apps.assignments.group_services import dispatch_unit
 from apps.assignments.models import PartnerOffer, Reservation
 from apps.carts.models import FulfilmentUnit
 from apps.commerce.models import Booking, Refund
+from apps.fulfilment.models import WorkSession
 from apps.fulfilment.recovery_services import adopt_replacement_reservation
 from apps.fulfilment.refunds import create_partial_refunds, refundable_unit_allocations
 from apps.fulfilment.services import (
     BookingCommand,
     apply_transition,
     locked_booking_context,
+    record_transition,
 )
 from apps.locations.pauses import is_area_paused
 from apps.notifications.services import request_notification
@@ -175,6 +186,30 @@ def settle_unstaffable_booking(*, booking_id: UUID) -> tuple[Booking, list[Refun
     return booking, refunds
 
 
+def _offer_customer_choice(*, booking: Booking, now: datetime) -> Booking:
+    """Too late to search: ask the Customer to pick a new time or take a full refund."""
+
+    from apps.fulfilment.visit_notices import (  # noqa: PLC0415 - visit_notices imports services
+        notify_customer_partner_cant_come,
+    )
+
+    choose_by = now + timedelta(hours=settings.M1_CANT_COME_CHOICE_HOURS)
+    booking.customer_choice_until = choose_by
+    booking.version += 1
+    booking.save(update_fields=("customer_choice_until", "version", "updated_at"))
+    record_transition(
+        booking=booking,
+        actor=None,
+        command=BookingCommand.OFFER_CUSTOMER_CHOICE,
+        from_status=booking.status,
+        to_status=booking.status,
+        reason="too_late_to_replace",
+        context={"choose_by": choose_by.isoformat()},
+    )
+    notify_customer_partner_cant_come(booking=booking, choose_by=choose_by)
+    return booking
+
+
 @transaction.atomic
 def attempt_booking_replacement(*, booking_id: UUID) -> Booking:  # noqa: PLR0911 - one exit per outcome
     """One pass at finding a replacement Partner. Safe to call as often as you like.
@@ -193,9 +228,18 @@ def attempt_booking_replacement(*, booking_id: UUID) -> Booking:  # noqa: PLR091
     group, unit, booking = locked_booking_context(booking_id)
     if booking.status != Booking.Status.RECOVERY_REQUIRED:
         return booking
+    now = timezone.now()
+    if booking.customer_choice_until is not None:
+        # The Customer is choosing a new time or a refund; once their time is up, the refund.
+        if now >= booking.customer_choice_until:
+            settled, _refunds = settle_unstaffable_booking(booking_id=booking.id)
+            return settled
+        return booking
     if PartnerOffer.objects.filter(fulfilment_unit=unit, status__in=_LIVE_OFFER_STATUSES).exists():
         return booking
-    if timezone.now() >= _replacement_deadline(unit):
+    if now >= _replacement_deadline(unit):
+        if not WorkSession.objects.filter(booking=booking).exists():
+            return _offer_customer_choice(booking=booking, now=now)
         settled, _refunds = settle_unstaffable_booking(booking_id=booking.id)
         return settled
     if is_area_paused(unit.service_area):

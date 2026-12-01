@@ -692,6 +692,38 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
         "Finish {service}",
         "This visit started hours ago and has no report yet. Open the job and tell us how it went.",
     ),
+    # ---- Running late (`fulfilment.more_time`) ---------------------------------------------------
+    "customer_partner_running_late": (
+        "{partner_name} is running late",
+        "They will now reach you by {time} for your {service}. You can wait, pick a new time for "
+        "free, or cancel for a full refund.",
+    ),
+    "customer_more_time_request": (
+        "{partner_name} needs more time",
+        "They can reach you by {time} for your {service}. Allow it, or pick a new time or cancel "
+        "for free. Please answer by {reply_by}.",
+    ),
+    "customer_partner_cant_come": (
+        "Your professional cannot come",
+        "Pick a new time for your {service} for free, or get a full refund. If we do not hear "
+        "from you by {time}, we refund you in full automatically.",
+    ),
+    "customer_visit_checking_on_partner": (
+        "We are checking on {partner_name}",
+        "They have not set off for your {service} yet. We are calling them and will update you.",
+    ),
+    "partner_more_time_allowed": (
+        "The customer will wait",
+        "Reach them by {time} for {service}. Tap On my way when you set off.",
+    ),
+    "partner_more_time_expired": (
+        "No answer from the customer",
+        "They did not answer about {service}. Call them, or hand the job back.",
+    ),
+    "partner_visit_set_off_now": (
+        "Set off for {service}",
+        "It starts at {time}. Tap On my way, or tell the customer if you are running late.",
+    ),
 }
 
 

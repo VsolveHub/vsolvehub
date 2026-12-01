@@ -35,6 +35,8 @@ from apps.fulfilment.models import (
     BookingStatusHistory,
     CompletionResponse,
     CompletionSubmission,
+    MoreTimeBlock,
+    MoreTimeRequest,
     ScopeAmendment,
     ScopeAmendmentLine,
     WorkEvidence,
@@ -260,6 +262,59 @@ class ReschedulePreviewSerializer(serializers.Serializer[Any]):
     earliest_start = serializers.DateTimeField()
 
 
+class MoreTimeRequestSerializer(serializers.ModelSerializer[MoreTimeRequest]):
+    """One "running late" ask (`apps.fulfilment.more_time`): who, until when, what came of it."""
+
+    class Meta:
+        model = MoreTimeRequest
+        fields = (
+            "id",
+            "asked_by",
+            "minutes",
+            "arrive_by",
+            "status",
+            "expires_at",
+            "answered_at",
+            "answered_via",
+            "created_at",
+        )
+        read_only_fields = fields
+
+
+class MoreTimeOptionSerializer(serializers.Serializer[Any]):
+    minutes = serializers.IntegerField()
+    arrive_by = serializers.DateTimeField()
+    #: The new time is past what the visit allows, so the Customer will be asked to wait.
+    needs_customer_ok = serializers.BooleanField()
+
+
+class CustomerMoreTimeSerializer(serializers.Serializer[Any]):
+    """Running late, as the Customer sees it.
+
+    `pending` is a question for them — "they can reach by 11:15, will you wait?" — answered with
+    `booking_more_time_allow`. `arriving_by` is the latest time the professional said, or that the
+    Customer agreed to, while they have not arrived; `null` otherwise.
+    """
+
+    pending = MoreTimeRequestSerializer(allow_null=True)
+    arriving_by = serializers.DateTimeField(allow_null=True)
+
+
+def _arriving_by(booking: Booking, requests: list[MoreTimeRequest]) -> Any:
+    if booking.status not in (Booking.Status.CONFIRMED, Booking.Status.EN_ROUTE):
+        return None
+    said = [
+        row
+        for row in requests
+        if row.status in (MoreTimeRequest.Status.TOLD, MoreTimeRequest.Status.ALLOWED)
+    ]
+    return max(row.arrive_by for row in said) if said else None
+
+
+def _requests_of(booking: Booking) -> list[MoreTimeRequest]:
+    return sorted(booking.more_time_requests.all(), key=lambda row: row.created_at, reverse=True)
+
+
 class CustomerBookingSerializer(serializers.ModelSerializer[Booking]):
     """One visit, as the Customer who paid for it sees it.
 
@@ -279,6 +334,7 @@ class CustomerBookingSerializer(serializers.ModelSerializer[Booking]):
     completion = serializers.SerializerMethodField()
     cancellation_preview = serializers.SerializerMethodField()
     reschedule_preview = serializers.SerializerMethodField()
+    more_time = serializers.SerializerMethodField()
     server_now = serializers.SerializerMethodField()
 
     class Meta:
@@ -295,6 +351,8 @@ class CustomerBookingSerializer(serializers.ModelSerializer[Booking]):
             "en_route_at",
             "arrived_at",
             "late_declared_at",
+            "customer_choice_until",
+            "more_time",
             "cancelled_at",
             "cancellation_reason",
             "work_tasks",
@@ -394,6 +452,16 @@ class CustomerBookingSerializer(serializers.ModelSerializer[Booking]):
             return None
         return ReschedulePreviewSerializer(preview_reschedule(unit=unit, booking=instance)).data
 
+    @extend_schema_field(CustomerMoreTimeSerializer)
+    def get_more_time(self, instance: Booking) -> Any:
+        requests = _requests_of(instance)
+        pending = next(
+            (row for row in requests if row.status == MoreTimeRequest.Status.PENDING), None
+        )
+        return CustomerMoreTimeSerializer(
+            {"pending": pending, "arriving_by": _arriving_by(instance, requests)}
+        ).data
+
     @extend_schema_field(serializers.DateTimeField())
     def get_server_now(self, _instance: Booking) -> str:
         return timezone.now().isoformat()
@@ -477,6 +545,26 @@ class PartnerBookingGatesSerializer(serializers.Serializer[dict[str, object]]):
     arrival_closes_at = serializers.DateTimeField()
 
 
+class PartnerMoreTimeSerializer(serializers.Serializer[Any]):
+    """Running late, as the partner's job screen needs it (`apps.fulfilment.more_time`).
+
+    `blocked_reason` is `null` when `options` can be asked for now; otherwise why not, for the app
+    to word. `pending` is the question the Customer has not answered yet; `latest` the last one
+    that settled; `extended_until` the later arrival the Customer agreed to, if any.
+    """
+
+    can_ask = serializers.BooleanField()
+    blocked_reason = serializers.ChoiceField(
+        choices=MoreTimeBlock.choices,
+        allow_null=True,
+    )
+    options = MoreTimeOptionSerializer(many=True)
+    asks_left = serializers.IntegerField()
+    pending = MoreTimeRequestSerializer(allow_null=True)
+    latest = MoreTimeRequestSerializer(allow_null=True)
+    extended_until = serializers.DateTimeField(allow_null=True)
+
+
 #: Every Partner command on a booked visit, named as the `BookingCommand` it records.
 PARTNER_BOOKING_ACTIONS = (
     "MARK_EN_ROUTE",
@@ -486,7 +574,14 @@ PARTNER_BOOKING_ACTIONS = (
     "ABORT_WORK",
     "SUBMIT_COMPLETION",
     "PARTNER_RELEASE",
+    "REQUEST_MORE_TIME",
 )
+
+
+def _more_time_state(booking: Booking, unit: Any) -> Any:
+    from apps.fulfilment.more_time import more_time_state  # noqa: PLC0415 - imports services
+
+    return more_time_state(booking=booking, unit=unit)
 
 
 def _partner_allowed_actions(booking: Booking, gates: BookingGates) -> list[str]:
@@ -516,6 +611,9 @@ def _partner_allowed_actions(booking: Booking, gates: BookingGates) -> list[str]
         actions.append("SUBMIT_COMPLETION")
     if status in RELEASABLE_BOOKING_STATUSES:
         actions.append("PARTNER_RELEASE")
+    unit = booking.fulfilment_unit
+    if unit is not None and _more_time_state(booking, unit).can_ask:
+        actions.append("REQUEST_MORE_TIME")
     return actions
 
 
@@ -555,6 +653,7 @@ class PartnerBookingSerializer(serializers.ModelSerializer[Booking]):
     earning = serializers.SerializerMethodField()
     gates = serializers.SerializerMethodField()
     allowed_actions = serializers.SerializerMethodField()
+    more_time = serializers.SerializerMethodField()
     site_address = serializers.SerializerMethodField()
     directions_url = serializers.SerializerMethodField()
     customer_first_name = serializers.SerializerMethodField()
@@ -586,6 +685,7 @@ class PartnerBookingSerializer(serializers.ModelSerializer[Booking]):
             "earning",
             "gates",
             "allowed_actions",
+            "more_time",
             "site_address",
             "directions_url",
             "customer_first_name",
@@ -621,6 +721,31 @@ class PartnerBookingSerializer(serializers.ModelSerializer[Booking]):
     )
     def get_allowed_actions(self, booking: Booking) -> list[str]:
         return _partner_allowed_actions(booking, self._gates(booking))
+
+    @extend_schema_field(PartnerMoreTimeSerializer(allow_null=True))
+    def get_more_time(self, booking: Booking) -> Any:
+        unit = booking.fulfilment_unit
+        if unit is None:
+            return None
+        state = _more_time_state(booking, unit)
+        return PartnerMoreTimeSerializer(
+            {
+                "can_ask": state.can_ask,
+                "blocked_reason": state.blocked,
+                "options": [
+                    {
+                        "minutes": option.minutes,
+                        "arrive_by": option.arrive_by,
+                        "needs_customer_ok": option.needs_customer_ok,
+                    }
+                    for option in state.options
+                ],
+                "asks_left": state.asks_left,
+                "pending": state.pending,
+                "latest": state.latest,
+                "extended_until": booking.arrival_extended_until,
+            }
+        ).data
 
     @extend_schema_field(PartnerSiteAddressSerializer(allow_null=True))
     def get_site_address(self, booking: Booking) -> dict[str, str] | None:
@@ -852,6 +977,8 @@ class OperationsBookingSerializer(serializers.ModelSerializer[Booking]):
     status_history = serializers.SerializerMethodField()
     operations_cancellation = serializers.SerializerMethodField()
     replacement_offer_id = serializers.SerializerMethodField()
+    more_time_requests = serializers.SerializerMethodField()
+    more_time_options = serializers.SerializerMethodField()
     server_now = serializers.SerializerMethodField()
 
     class Meta:
@@ -875,6 +1002,10 @@ class OperationsBookingSerializer(serializers.ModelSerializer[Booking]):
             "arrived_at",
             "customer_unavailable_wait_started_at",
             "late_declared_at",
+            "arrival_extended_until",
+            "customer_choice_until",
+            "more_time_requests",
+            "more_time_options",
             "cancelled_at",
             "cancellation_reason",
             "payout_hold",
@@ -903,6 +1034,31 @@ class OperationsBookingSerializer(serializers.ModelSerializer[Booking]):
     def get_site_address(self, instance: Booking) -> dict[str, str] | None:
         address = _visit_address(instance)
         return None if address is None else site_address_payload(address)
+
+    @extend_schema_field(MoreTimeRequestSerializer(many=True))
+    def get_more_time_requests(self, instance: Booking) -> Any:
+        return MoreTimeRequestSerializer(_requests_of(instance), many=True).data
+
+    @extend_schema_field(MoreTimeOptionSerializer(many=True))
+    def get_more_time_options(self, instance: Booking) -> Any:
+        """The later times Operations can agree for the Customer now; empty when none can be."""
+
+        from apps.fulfilment.more_time import operations_more_time_options  # noqa: PLC0415
+
+        unit = instance.fulfilment_unit
+        if unit is None:
+            return []
+        return MoreTimeOptionSerializer(
+            [
+                {
+                    "minutes": option.minutes,
+                    "arrive_by": option.arrive_by,
+                    "needs_customer_ok": option.needs_customer_ok,
+                }
+                for option in operations_more_time_options(booking=instance, unit=unit)
+            ],
+            many=True,
+        ).data
 
     @extend_schema_field(OperationsCancellationPreviewSerializer(allow_null=True))
     def get_operations_cancellation(self, instance: Booking) -> Any:
@@ -1088,6 +1244,23 @@ class DisputeCompletionRequestSerializer(VersionedCommandSerializer):
     disputed_outcome_ids = serializers.ListField(
         child=serializers.UUIDField(), required=False, allow_empty=True
     )
+
+
+class MoreTimeAskRequestSerializer(VersionedCommandSerializer):
+    """How many minutes later: one of `more_time.options[].minutes`."""
+
+    minutes = serializers.IntegerField(min_value=1)
+
+
+class MoreTimeAllowRequestSerializer(serializers.Serializer[dict[str, Any]]):
+    request_id = serializers.UUIDField()
+
+
+class OperationsMoreTimeRequestSerializer(VersionedCommandSerializer):
+    """One of `more_time_options[].minutes`, and how the Customer agreed."""
+
+    minutes = serializers.IntegerField(min_value=1)
+    reason = serializers.CharField(max_length=240)
 
 
 class RescheduleBookingRequestSerializer(VersionedCommandSerializer):

@@ -57,7 +57,17 @@ export const STAGE_COPY: Record<VisitStage, { label: string; tone: Tone; detail:
     tone: "neutral",
     detail: "This visit is cancelled. Any refund due has been started.",
   },
+  NEEDS_YOUR_CHOICE: {
+    label: "Your professional cannot come",
+    tone: "danger",
+    detail: "Pick a new time for free, or get a full refund. Log in to choose. If you do not choose, we refund you in full automatically.",
+  },
 };
+
+/** "9:45 am", in India time. */
+export function clockTime(iso: string): string {
+  return TIME.format(new Date(iso));
+}
 
 const DATE = new Intl.DateTimeFormat("en-IN", {
   weekday: "short",

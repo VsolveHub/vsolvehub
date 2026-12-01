@@ -35,6 +35,9 @@ _ALLOWED_VISIT = {
     "arrival_window_minutes",
     "stage",
     "professional_first_name",
+    # Running late (1 Dec 2026): a time the messages already said, and the open "will you wait?".
+    "arriving_by",
+    "question",
 }
 EXPIRED_DAYS = 8
 

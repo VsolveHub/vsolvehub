@@ -1,13 +1,14 @@
 import { ApiRequestError, request } from "@vsolve/api-client";
+import { describeError } from "@vsolve/query/native";
 import { getApiClient, useAuthStore } from "@vsolve/mobile-core";
 import { Badge, Button, EmptyState, ErrorState, Screen, Spinner, Text } from "@vsolve/mobile-ui";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Linking, View } from "react-native";
 
 import { SUPPORT } from "@/lib/support";
 
-import { STAGE_COPY, describeWindow, type TrackedBooking } from "./model";
+import { STAGE_COPY, clockTime, describeWindow, type TrackedBooking } from "./model";
 
 /**
  * A booking's public status page in the app, opened from the link in its WhatsApp and SMS messages
@@ -15,11 +16,23 @@ import { STAGE_COPY, describeWindow, type TrackedBooking } from "./model";
  *
  * It shows only what the messages already said — each visit, its time, where it stands, the
  * professional's first name — and works signed out, like a courier tracking link. Doing anything
- * to the booking goes through the signed-in booking page.
+ * to the booking goes through the signed-in booking page, with one exception: "Yes, I will wait",
+ * when a late professional asks for more time (`apps.fulfilment.more_time`).
  */
 export function BookingStatusScreen({ code }: { code: string }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const signedIn = useAuthStore((state) => state.status) === "signedIn";
+  const allow = useMutation({
+    mutationFn: (requestId: string) =>
+      request(() =>
+        getApiClient().POST("/api/v1/track/{code}/more-time/{request_id}/allow/", {
+          params: { path: { code, request_id: requestId } },
+        }),
+      ),
+    onSuccess: (data) => queryClient.setQueryData(["booking-status-link", code], data),
+    onError: () => void queryClient.invalidateQueries({ queryKey: ["booking-status-link", code] }),
+  });
   const status = useQuery({
     queryKey: ["booking-status-link", code],
     queryFn: () =>
@@ -76,6 +89,25 @@ export function BookingStatusScreen({ code }: { code: string }) {
             <Text className="text-sm text-text-secondary">
               {describeWindow(visit.starts_at, visit.arrival_window_minutes)}
             </Text>
+            {visit.arriving_by ? (
+              <Text className="text-sm font-semibold text-navy-900">{`Now arriving by ${clockTime(visit.arriving_by)}`}</Text>
+            ) : null}
+            {visit.question ? (
+              <View className="gap-2 rounded-xl border border-warning-line bg-warning-surface p-3">
+                <Text className="text-sm font-bold text-navy-900">
+                  {`${visit.professional_first_name ?? "Your professional"} can reach you by ${clockTime(visit.question.arrive_by)}. Will you wait?`}
+                </Text>
+                {visit.question.answer_by ? (
+                  <Text className="text-xs text-text-secondary">{`Please answer by ${clockTime(visit.question.answer_by)}. You can also pick a new time or cancel for free.`}</Text>
+                ) : null}
+                <Button loading={allow.isPending} loadingLabel="Saving" onPress={() => allow.mutate(visit.question!.request_id)}>
+                  Yes, I will wait
+                </Button>
+                {allow.error ? (
+                  <Text className="text-xs text-danger-text">{describeError(allow.error, "mutation").message}</Text>
+                ) : null}
+              </View>
+            ) : null}
             {visit.professional_first_name ? (
               <Text className="text-sm text-text-secondary">
                 Your professional: <Text className="font-semibold text-navy-900">{visit.professional_first_name}</Text>

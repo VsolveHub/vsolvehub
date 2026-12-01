@@ -1,8 +1,9 @@
 "use client";
 
 import { ApiRequestError, request, type Schemas } from "@vsolve/api-client";
+import { describeError } from "@vsolve/query";
 import { Badge, Button, EmptyState, ErrorState, Spinner, buttonStyles } from "@vsolve/ui";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { getApiClient } from "@/lib/api/browser";
@@ -49,6 +50,11 @@ const STAGE_COPY: Record<Stage, { label: string; tone: Tone; detail: string }> =
   COMPLETED: { label: "Completed", tone: "success", detail: "This visit is done. Thank you for booking." },
   UNDER_REVIEW: { label: "Under review", tone: "warning", detail: "Our team is looking into this visit and will contact you." },
   CANCELLED: { label: "Cancelled", tone: "neutral", detail: "This visit is cancelled. Any refund due has been started." },
+  NEEDS_YOUR_CHOICE: {
+    label: "Your professional cannot come",
+    tone: "danger",
+    detail: "Pick a new time for free, or get a full refund. Log in to choose. If you do not choose, we refund you in full automatically.",
+  },
 };
 
 const DATE = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
@@ -64,8 +70,9 @@ function describeWindow(startsAt: string, windowMinutes: number): string {
  * A booking's public status page: `https://www.vsolvehub.com/t/<code>`, the link in every WhatsApp
  * and SMS about it. Works signed out, like a courier tracking link, and shows only what those
  * messages already said: each visit, its time, where it stands and the professional's first name.
- * Managing the booking goes through the signed-in booking page. The installed app opens these
- * links itself; this page is for everyone else.
+ * Managing the booking goes through the signed-in booking page — except "Yes, I will wait", when a
+ * late professional asks for more time (`apps.fulfilment.more_time`): that one tap works here. The
+ * installed app opens these links itself; this page is for everyone else.
  */
 export function BookingStatusPage({ code }: { code: string }) {
   const status = useQuery({
@@ -73,6 +80,17 @@ export function BookingStatusPage({ code }: { code: string }) {
     queryFn: () => request(() => getApiClient().GET("/api/v1/track/{code}/", { params: { path: { code } } })),
     refetchInterval: 60_000,
     retry: (count, error) => !(error instanceof ApiRequestError && error.status === 404) && count < 2,
+  });
+  const queryClient = useQueryClient();
+  const allow = useMutation({
+    mutationFn: (requestId: string) =>
+      request(() =>
+        getApiClient().POST("/api/v1/track/{code}/more-time/{request_id}/allow/", {
+          params: { path: { code, request_id: requestId } },
+        }),
+      ),
+    onSuccess: (data) => queryClient.setQueryData(["booking-status-link", code], data),
+    onError: () => void queryClient.invalidateQueries({ queryKey: ["booking-status-link", code] }),
   });
 
   return (
@@ -107,6 +125,31 @@ export function BookingStatusPage({ code }: { code: string }) {
                 </Badge>
                 <h2 className="text-base font-bold text-navy-900">{visit.service}</h2>
                 <p className="text-sm text-text-secondary">{describeWindow(visit.starts_at, visit.arrival_window_minutes)}</p>
+                {visit.arriving_by ? (
+                  <p className="text-sm font-semibold text-navy-900">{`Now arriving by ${TIME.format(new Date(visit.arriving_by))}`}</p>
+                ) : null}
+                {visit.question ? (
+                  <div role="status" className="flex flex-col gap-2 rounded-control border border-warning-line bg-warning-surface p-3">
+                    <p className="text-sm font-bold text-navy-900">
+                      {`${visit.professional_first_name ?? "Your professional"} can reach you by ${TIME.format(new Date(visit.question.arrive_by))}. Will you wait?`}
+                    </p>
+                    {visit.question.answer_by ? (
+                      <p className="text-xs text-text-secondary">
+                        {`Please answer by ${TIME.format(new Date(visit.question.answer_by))}. You can also pick a new time or cancel for free.`}
+                      </p>
+                    ) : null}
+                    <Button
+                      loading={allow.isPending}
+                      loadingLabel="Saving"
+                      onClick={() => allow.mutate(visit.question!.request_id)}
+                    >
+                      Yes, I will wait
+                    </Button>
+                    {allow.error ? (
+                      <p className="text-xs text-danger-text">{describeError(allow.error, "mutation").message}</p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {visit.professional_first_name ? (
                   <p className="text-sm text-text-secondary">
                     Your professional: <span className="font-semibold text-text">{visit.professional_first_name}</span>

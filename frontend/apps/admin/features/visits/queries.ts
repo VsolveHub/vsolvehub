@@ -94,6 +94,42 @@ export function useCancelVisit() {
   });
 }
 
+/**
+ * A later arrival the customer agreed to on the phone (`apps.fulfilment.more_time`). `minutes` is
+ * one of `booking.more_time_options[].minutes`; the note says how the customer agreed.
+ */
+export function useGiveMoreTime() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { bookingId: string; minutes: number; reason: string; expectedVersion: number }) =>
+      request(() =>
+        getApiClient().POST("/api/v1/operations/bookings/{booking_id}/more-time/", {
+          params: {
+            path: { booking_id: input.bookingId },
+            header: {
+              "Idempotency-Key": getStableIdempotencyKey(
+                `visit-more-time:${input.bookingId}:${input.expectedVersion}:${input.minutes}`,
+              ),
+            },
+          },
+          body: { minutes: input.minutes, reason: input.reason, expected_version: input.expectedVersion },
+        }),
+      ),
+    onSuccess: (booking) => queryClient.setQueryData(visitKey(booking.id), booking),
+    retry: false,
+  });
+}
+
+/** How a "running late" question ended, in Operations' words. */
+export const MORE_TIME_STATUS_LABEL: Record<string, string> = {
+  TOLD: "Customer told",
+  PENDING: "Waiting for the customer",
+  ALLOWED: "Customer agreed to wait",
+  DECLINED: "Customer cancelled or moved it",
+  EXPIRED: "Customer did not answer",
+  WITHDRAWN: "No longer needed",
+};
+
 export const VISIT_STATUS_LABEL: Record<string, string> = {
   CONFIRMED: "Confirmed",
   EN_ROUTE: "Partner on the way",

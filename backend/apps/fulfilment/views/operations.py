@@ -31,6 +31,7 @@ from apps.commerce.models import Booking
 from apps.foundation.services import ResponseBody, execute_idempotent
 from apps.fulfilment import recovery_services
 from apps.fulfilment.cancellation import operations_cancel_booking
+from apps.fulfilment.more_time import operations_give_more_time
 from apps.fulfilment.otp import operations_assisted_start
 from apps.fulfilment.serializers import (
     LATE_STATUSES,
@@ -38,6 +39,7 @@ from apps.fulfilment.serializers import (
     OperationsBookingRowSerializer,
     OperationsBookingSerializer,
     OperationsCancelRequestSerializer,
+    OperationsMoreTimeRequestSerializer,
     RecoverBookingRequestSerializer,
 )
 from apps.identity.models import User
@@ -288,6 +290,49 @@ class OperationsRecoverBookingView(APIView):
         result = execute_idempotent(
             actor=operator,
             operation="fulfilment.operations_recover_partner",
+            key=key,
+            request_payload={"booking_id": str(booking.id), **serializer.validated_data},
+            command=command,
+        )
+        return _replayable(result, lambda: _operations_projection(booking.id))
+
+
+class OperationsMoreTimeView(APIView):
+    """Operations records a later arrival the Customer agreed to on the phone (`more_time`).
+
+    Moves no money, so no step-up; the operator and their note go on the visit's history.
+    """
+
+    permission_classes = (IsAuthenticated, IsOperationsUser)
+
+    @extend_schema(
+        tags=["Operations"],
+        operation_id="operations_booking_more_time",
+        parameters=[IDEMPOTENCY_KEY_HEADER],
+        request=OperationsMoreTimeRequestSerializer,
+        responses={200: OperationsBookingSerializer, 401: ApiErrorSerializer, **_ERRORS_4XX},
+    )
+    def post(self, request: Request, booking_id: UUID) -> Response:
+        serializer = OperationsMoreTimeRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        operator = cast(User, request.user)
+        booking = get_object_or_404(Booking, id=booking_id)
+        key = _required_key(request)
+
+        def command() -> tuple[int, ResponseBody]:
+            operations_give_more_time(
+                booking_id=booking.id,
+                operator=operator,
+                minutes=serializer.validated_data["minutes"],
+                reason=serializer.validated_data["reason"],
+                expected_version=serializer.validated_data["expected_version"],
+                idempotency_key=key,
+            )
+            return status.HTTP_200_OK, _operations_projection(booking.id)
+
+        result = execute_idempotent(
+            actor=operator,
+            operation="fulfilment.operations_more_time",
             key=key,
             request_payload={"booking_id": str(booking.id), **serializer.validated_data},
             command=command,

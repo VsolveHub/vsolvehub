@@ -37,10 +37,10 @@ _ENDS_WITH_A_VALUE = re.compile(r"\}[\s.!?,;:)\"']*$")
 
 #: The split agreed in the notification channel plan, less `job_invite`, which Meta classed as
 #: marketing (14 Nov 2026), plus the visit clock's five notices (1 Dec 2026).
-WHATSAPP_ROUTES = 76
+WHATSAPP_ROUTES = 79
 #: The five moments a booking must reach a phone without data — confirmed, on the way, arrived,
 #: late, cancelled (and its no-show form) — plus the partner's side of each (1 Dec 2026).
-SMS_ROUTES = 14
+SMS_ROUTES = 17
 #: One SMS segment of plain GSM text. Longer is billed as two.
 SMS_SEGMENT = 160
 #: Realistic value lengths for the segment check; anything not named is 12 characters.

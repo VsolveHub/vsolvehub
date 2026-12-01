@@ -11,6 +11,7 @@ import { Pictogram, type PictogramName } from "@/components/pictogram";
 import { CompletionRating } from "@/features/ratings/view/completion-rating";
 import { SiteAddress } from "@/features/visit/view/site-address";
 import { STATUS_COPY, type StatusTone } from "@/features/work/model/status";
+import { RunningLateCard } from "@/features/work-stack/view/running-late-card";
 import {
   canAbort,
   canArrive,
@@ -18,6 +19,7 @@ import {
   canRelease,
   canReportCompletion,
   canStartWork,
+  isVisitLate,
   useAbortWork,
   useConfirmAttendance,
   useMarkArrived,
@@ -107,7 +109,7 @@ export function VisitJobView({ visit }: { readonly visit: PartnerVisit }) {
           <span className="sr-only">{t("common.back")}</span>
         </button>
           <span className="rounded-full border border-surface/25 bg-surface/12 px-3 py-1 text-xs font-bold uppercase tracking-[0.05em] text-surface">
-            {t(status.labelKey)}
+            {isVisitLate(visit) ? t("work.visitStatus.late") : t(status.labelKey)}
           </span>
         </div>
 
@@ -165,6 +167,8 @@ export function VisitJobView({ visit }: { readonly visit: PartnerVisit }) {
         <ConfirmAttendanceCard visit={visit} />
 
         {gate !== null ? <GateNotice gate={gate} /> : null}
+
+        <RunningLateCard visit={visit} />
 
         {canGoEnRoute(visit) ? (
           <BigAction

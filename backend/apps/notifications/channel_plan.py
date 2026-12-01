@@ -668,6 +668,51 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
             "free or cancel with full refund: " + STATUS_LINK + "{tracking_code}",
         ),
     ),
+    # Customer · High priority. The partner said how late they will be, still inside the visit.
+    "customer_partner_running_late": (
+        Route(
+            WHATSAPP,
+            "V Solve Hub: {partner_name} is running late\n\nThey will now reach you by {time} for "
+            "your {service}. You can wait, pick a new time for free, or cancel for a full refund.",
+            button=TRACK_BOOKING,
+        ),
+        Route(
+            SMS,
+            "V Solve Hub: {partner_name} is running late, now arriving by {time} for {service}. "
+            "Wait, move or cancel free: " + STATUS_LINK + "{tracking_code}",
+        ),
+    ),
+    # Customer · High priority. The partner needs more time than the visit allows: will they wait?
+    # The status link answers it in one tap, signed in or not (`carts.tracking`).
+    "customer_more_time_request": (
+        Route(
+            WHATSAPP,
+            "V Solve Hub: {partner_name} needs more time\n\nThey can reach you by {time} for your "
+            "{service}. Tap below to allow it, or to pick a new time or cancel for free. Please "
+            "answer soon.",
+            button=TRACK_BOOKING,
+        ),
+        Route(
+            SMS,
+            "V Solve Hub: {partner_name} can reach by {time} for your {service}. Allow it, pick a "
+            "new time or cancel free: " + STATUS_LINK + "{tracking_code}",
+        ),
+    ),
+    # Customer · High priority. Handed back too late to find someone: the Customer chooses.
+    "customer_partner_cant_come": (
+        Route(
+            WHATSAPP,
+            "V Solve Hub: Your professional cannot come\n\nPick a new time for your {service} for "
+            "free, or get a full refund. If we do not hear from you, we refund you in full "
+            "automatically.",
+            button=TRACK_BOOKING,
+        ),
+        Route(
+            SMS,
+            "V Solve Hub: Your professional cannot come for {service}. Pick a new time free or "
+            "get a full refund: " + STATUS_LINK + "{tracking_code}",
+        ),
+    ),
     # Customer · High priority
     "customer_booking_cancelled": (
         Route(
