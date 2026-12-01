@@ -182,6 +182,8 @@ def notify_customer_booking_confirmed(*, booking: Booking) -> None:
             "service": _service_label(booking),
             "partner_name": _partner_name(booking),
             "when": _when(booking.scheduled_start),
+            # What the customer paid for the whole booking: the SMS is their receipt.
+            "paid_amount": rupees(booking.order.total_paise),
             "target_kind": "BOOKING_GROUP",
             "target_id": str(unit.booking_group_id),
         },
@@ -255,6 +257,7 @@ def notify_visit_late(*, booking: Booking) -> None:
             context={
                 "partner_name": _partner_name(booking),
                 "service": _service_label(booking),
+                "time": _clock(booking.scheduled_start),
                 **target,
             },
             idempotency_key=f"visit-late:{booking.id}:{_start_key(booking)}",

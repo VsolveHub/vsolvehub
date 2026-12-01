@@ -32,7 +32,6 @@ booking notice gains the link without its caller changing.
    an hour after they arrived. Past `STALE_AFTER` the copy is recorded as skipped.
 """
 
-import re
 from datetime import timedelta
 from typing import Final
 from uuid import UUID
@@ -42,8 +41,8 @@ from django.utils import timezone
 
 from .channel_plan import (
     LINK_VALUES,
-    PARTNER_JOB_LINK,
     PARTNER_WORK_LINK,
+    RECEIPT_LINK,
     STATUS_LINK,
     Route,
     routes_for,
@@ -140,41 +139,38 @@ def _copy_context(source: NotificationIntent, route: Route) -> dict[str, object]
     return context
 
 
-#: "9:00 am", as `fulfilment.visit_notices` writes a time.
-_CLOCK = re.compile(r"^\s*(\d{1,2}):(\d{2})\s*([ap]m)\s*$", re.IGNORECASE)
-#: Said when a notice names nobody: one word, so it fits the `alphanumeric` tag.
-_NO_NAME = "Professional"
+#: A booking summary fits one `alphanumeric` DLT value (`channel_plan.DLT_TAGS`).
+_BOOKING_MAX = 40
 
 
-def _first_name(name: object) -> str:
-    """The first word of a name, letters and digits only (DLT `alphanumeric`)."""
+def _booking_summary(context: dict[str, object]) -> str:
+    """'AC service on Tue 2 Dec, 9:00 am', or 'visit on …' when the service makes it too long."""
 
-    words = str(name or "").split()
-    if not words or str(name).lower().startswith("your professional"):
-        return _NO_NAME
-    return re.sub(r"[^A-Za-z0-9]", "", words[0]) or _NO_NAME
+    service = str(context.get("service") or "").strip()
+    when = str(context.get("when") or "").strip()
+    if not when:
+        return service[:_BOOKING_MAX]
+    summary = f"{service} on {when}" if service else f"visit on {when}"
+    return summary if len(summary) <= _BOOKING_MAX else f"visit on {when}"[:_BOOKING_MAX]
 
 
 def _sms_values(context: dict[str, object], wanted: set[str]) -> dict[str, str]:
-    """The SMS values, each made to fit its DLT tag (`channel_plan.DLT_TAGS`).
+    """The values the SMS texts use beyond the notice's own: whole links and the booking summary.
 
-    A value that cannot be made — no booking code for a link, no time to split — is left out, and
-    the SMS is recorded as skipped for it rather than sent with a hole.
+    A value that cannot be made — no booking for a link — is left out, and the SMS is recorded as
+    skipped for it rather than sent with a hole.
     """
 
     values: dict[str, str] = {}
     if "status_url" in wanted and context.get("tracking_code"):
         values["status_url"] = f"{STATUS_LINK}{context['tracking_code']}"
-    if "job_url" in wanted:
-        booking = context.get("target_id") if context.get("target_kind") == "BOOKING" else None
-        values["job_url"] = f"{PARTNER_JOB_LINK}{booking}" if booking else PARTNER_WORK_LINK
-    if "first_name" in wanted:
-        values["first_name"] = _first_name(context.get("partner_name"))
-    clock = _CLOCK.match(str(context.get("time") or ""))
-    if clock and wanted & {"hour", "minute", "ampm"}:
-        values["hour"] = str(int(clock.group(1)))
-        values["minute"] = clock.group(2)
-        values["ampm"] = clock.group(3).upper()
+    group = context.get("target_id") if context.get("target_kind") == "BOOKING_GROUP" else None
+    if "receipt_url" in wanted and group:
+        values["receipt_url"] = f"{RECEIPT_LINK}{group}/receipt"
+    if "jobs_url" in wanted:
+        values["jobs_url"] = PARTNER_WORK_LINK
+    if "booking" in wanted and (context.get("service") or context.get("when")):
+        values["booking"] = _booking_summary(context)
     return values
 
 

@@ -37,10 +37,19 @@ Status = NotificationIntent.Status
 
 #: Routed to WhatsApp; its copy needs `partner_name` and `service`.
 WHATSAPP_CODE = "customer_visit_work_submitted"
-#: Routed to SMS; its copy needs `partner_name` and the booking's status-link code.
+#: Routed to SMS; its copy needs `partner_name`, `service` and the booking's status link.
 SMS_CODE = "customer_visit_arrived"
 CONTEXT = {"partner_name": "Ravi", "service": "AC service"}
-SMS_CONTEXT = {"partner_name": "Ravi", "tracking_code": "K7Q2MX9A3P"}
+SMS_CONTEXT = {"partner_name": "Ravi", "service": "AC service", "tracking_code": "K7Q2MX9A3P"}
+#: What the payment receipt SMS needs: the amount, the visit and the booking (for its receipt link).
+RECEIPT_CONTEXT = {
+    **CONTEXT,
+    "when": "Tue 1 Dec, 9:00 am",
+    "paid_amount": "2,500",
+    "tracking_code": "K7Q2MX9A3P",
+    "target_kind": "BOOKING_GROUP",
+    "target_id": "3f2b8c1e-5d4a-4f6b-9c2d-7e8a1b0c4d5f",
+}
 
 WHATSAPP_ON = {
     "WHATSAPP_ENABLED": True,
@@ -315,7 +324,7 @@ def test_a_late_copy_is_skipped_as_stale(meta: _FakeMeta) -> None:
 def test_a_missing_value_skips_rather_than_sends_a_blank(meta: _FakeMeta) -> None:
     user = _user()
     _opt_in(user)
-    notice = _notice(user, context=SMS_CONTEXT)  # no `service`
+    notice = _notice(user, context={"partner_name": "Ravi"})  # no `service`
 
     with override_settings(**WHATSAPP_ON):
         assert send_copy(source_intent_id=notice.id) == SKIPPED
@@ -406,7 +415,7 @@ BOTH_CHANNELS_CODE = "customer_booking_confirmed"
 def test_one_notice_goes_out_on_whatsapp_and_sms_once_each() -> None:
     user = _user()
     _opt_in(user)
-    context = {**CONTEXT, "when": "Tue 1 Dec, 9:00 am", "tracking_code": "K7Q2MX9A3P"}
+    context = RECEIPT_CONTEXT
 
     with override_settings(MSG91_TEMPLATE_IDS={BOTH_CHANNELS_CODE: "msg91-tmpl-2"}):
         notice = _notice(user, code=BOTH_CHANNELS_CODE, context=context)
@@ -419,7 +428,7 @@ def test_one_notice_goes_out_on_whatsapp_and_sms_once_each() -> None:
 @override_settings(**SMS_ON)
 def test_sms_goes_even_when_whatsapp_is_not_opted_in(meta: _FakeMeta) -> None:
     user = _user()
-    context = {**CONTEXT, "when": "Tue 1 Dec, 9:00 am", "tracking_code": "K7Q2MX9A3P"}
+    context = RECEIPT_CONTEXT
 
     with override_settings(**WHATSAPP_ON, MSG91_TEMPLATE_IDS={BOTH_CHANNELS_CODE: "msg91-tmpl-2"}):
         _notice(user, code=BOTH_CHANNELS_CODE, context=context)
@@ -435,7 +444,7 @@ def test_sms_goes_even_when_whatsapp_is_not_opted_in(meta: _FakeMeta) -> None:
 def test_an_sms_needing_a_link_without_a_booking_target_is_skipped_not_sent() -> None:
     user = _user()
 
-    _notice(user, code=SMS_CODE, context={"partner_name": "Ravi"})
+    _notice(user, code=SMS_CODE, context={"partner_name": "Ravi", "service": "AC service"})
 
     [copy] = _copies(user, Channel.SMS)
     assert copy.status == Status.FAILED

@@ -166,6 +166,7 @@ def test_every_registered_template_renders_from_its_documented_context() -> None
         # The visit clock and running late (`apps.fulfilment.visit_clock`, `.more_time`).
         "standing": "If you miss another job within 30 days, you will not get instant jobs.",
         "reply_by": "2:15 pm",
+        "paid_amount": "2,500",
         # Stays (`apps.stay`): enquiries and visits.
         "property_title": "Lakeview 2BHK",
         "host_name": "Ravi",

@@ -27,8 +27,9 @@ logger = logging.getLogger(__name__)
 
 #: A DLT template variable holds at most 30 characters.
 DLT_VARIABLE_MAX_LENGTH: Final[int] = 30
-#: A `{#url#}` value is a whole registered link; cutting it would send a broken one.
-DLT_URL_MAX_LENGTH: Final[int] = 120
+#: Airtel's length per tag (2026): a typed value may be longer than the old 30. A `{#url#}`
+#: value is a whole registered link; cutting it would send a broken one.
+DLT_VALUE_MAX_LENGTH: Final[dict[str, int]] = {"alphanumeric": 40, "numeric": 40, "url": 120}
 
 
 class SmsPayloadError(ValueError):
@@ -48,7 +49,7 @@ def sms_values(intent: NotificationIntent) -> dict[str, object]:
     context = cast(dict[str, Any], intent.context or {})
     values: dict[str, object] = {}
     for key in route.variables:
-        limit = DLT_URL_MAX_LENGTH if DLT_TAGS.get(key) == "url" else DLT_VARIABLE_MAX_LENGTH
+        limit = DLT_VALUE_MAX_LENGTH.get(DLT_TAGS.get(key, ""), DLT_VARIABLE_MAX_LENGTH)
         value = clean_value(context.get(key), max_length=limit)
         if not value:
             raise SmsPayloadError(f"{intent.template_code} needs {key}.")

@@ -631,7 +631,8 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     ),
     "customer_booking_confirmed": (
         "Booking confirmed: {service}",
-        "Payment received. {partner_name} will visit on {when}. Open the booking for details.",
+        "We have received your payment of ₹{paid_amount}. {partner_name} will visit on {when}. "
+        "Open the booking for the receipt and details.",
     ),
     "partner_visit_time_to_leave": (
         "Time to leave for {service}",
@@ -651,7 +652,8 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     ),
     "customer_visit_arrived": (
         "{partner_name} has arrived",
-        "Open your booking for the start code, and share it when you are ready to begin.",
+        "They are here for your {service}. Open your booking for the start code, and share it when "
+        "you are ready to begin.",
     ),
     "customer_visit_work_submitted": (
         "Check the work and confirm",
@@ -660,8 +662,8 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     # ---- The visit clock (`fulfilment.visit_clock`) ---------------------------------------------
     "customer_visit_late": (
         "{partner_name} is running late",
-        "Your {service} visit has not started yet. You can wait, reschedule for free, or cancel "
-        "for a full refund.",
+        "Your {service} visit at {time} has not started yet. You can wait, reschedule for free, or "
+        "cancel for a full refund.",
     ),
     "customer_booking_cancelled": (
         "Booking cancelled: {service}",

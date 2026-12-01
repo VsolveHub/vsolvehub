@@ -1,6 +1,6 @@
 """Autonomous, unit-scoped dispatch for multi-unit Booking Groups."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from django.conf import settings
@@ -159,9 +159,29 @@ def _notify_lost_commitments(group: BookingGroup, *, terminal_status: str) -> No
                 "fulfilment_unit_id": str(unit.id),
                 "requested_start": unit.requested_start.isoformat(),
                 "reason": terminal_status,
+                # For its SMS copy (`channel_plan.PUSH_NOTICE_VALUES`): which job, and when.
+                "service": _unit_service(unit),
+                "when": _local_when(unit.requested_start),
             },
             idempotency_key=f"unit-cancelled:{unit.id}:{reservation.partner_id}",
         )
+
+
+def _unit_service(unit: FulfilmentUnit) -> str:
+    first = unit.lines.filter(kind="SERVICE").order_by("position").first()
+    return first.label if first is not None and first.label else "your job"
+
+
+_NOON = 12
+
+
+def _local_when(at: datetime) -> str:
+    """'Tue 2 Dec, 9:00 am', as every other booking message writes a time."""
+
+    local = timezone.localtime(at)
+    hour = local.hour % _NOON or _NOON
+    meridiem = "am" if local.hour < _NOON else "pm"
+    return f"{local:%a} {local.day} {local:%b}, {hour}:{local.minute:02d} {meridiem}"
 
 
 def _compensate_group(group: BookingGroup, *, terminal_status: str) -> None:

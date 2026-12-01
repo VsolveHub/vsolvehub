@@ -57,6 +57,7 @@ SAMPLE_VALUES: Final[dict[str, str]] = {
     "host_name": "Lakshmi",
     "job_title": "AC technician",
     "mode": "in person",
+    "paid_amount": "2,500",
     "partner_name": "Ravi",
     "pin": "4821",
     "place": "Kukatpally, Hyderabad",
