@@ -658,6 +658,9 @@ class PartnerBookingSerializer(serializers.ModelSerializer[Booking]):
     directions_url = serializers.SerializerMethodField()
     customer_first_name = serializers.SerializerMethodField()
     customer_phone = serializers.SerializerMethodField()
+    #: How many digits the Customer's start code has (`JOB_CODE_LENGTH`), so the Partner's
+    #: entry draws exactly that many boxes and never guesses.
+    start_code_length = serializers.SerializerMethodField()
     server_now = serializers.SerializerMethodField()
 
     class Meta:
@@ -690,9 +693,13 @@ class PartnerBookingSerializer(serializers.ModelSerializer[Booking]):
             "directions_url",
             "customer_first_name",
             "customer_phone",
+            "start_code_length",
             "server_now",
         )
         read_only_fields = fields
+
+    def get_start_code_length(self, _booking: Booking) -> int:
+        return int(settings.JOB_CODE_LENGTH)
 
     def _gates(self, booking: Booking) -> BookingGates:
         """One gate evaluation per Booking per response, so every field agrees on the instant."""

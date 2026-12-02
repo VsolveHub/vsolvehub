@@ -40,11 +40,14 @@ class ProjectCompletionCodeRateLimitError(RequirementDomainError):
 
 
 class ProjectCompletionCodeInvalidError(RequirementDomainError):
-    def __init__(self) -> None:
+    """Wrong, expired, used or locked, never saying which; `attempts_remaining` is the next step."""
+
+    def __init__(self, *, attempts_remaining: int = 0) -> None:
         super().__init__(
             code="m2_project_completion_code_invalid",
             message="That completion code is not right. Ask the customer for the current code.",
             status_code=422,
+            api_details={"attempts_remaining": max(0, attempts_remaining)},
         )
 
 
@@ -110,7 +113,7 @@ def issue_project_completion_code(
     ProjectCompletionOtp.objects.filter(engagement=engagement, consumed_at__isnull=True).update(
         expires_at=now
     )
-    length = int(settings.OTP_CODE_LENGTH)
+    length = int(settings.JOB_CODE_LENGTH)
     digits = f"{secrets.randbelow(10**length):0{length}d}"
     ttl = int(settings.M2_PROJECT_COMPLETION_CODE_TTL_SECONDS)
     expires_at = now + timedelta(seconds=ttl)
@@ -145,6 +148,7 @@ def confirm_project_completion_with_code(
     """Settle every funded stage and close the project after the Customer shares the code."""
 
     rejected = False
+    attempts_remaining = 0
     completed: Engagement | None = None
 
     with transaction.atomic():
@@ -176,6 +180,7 @@ def confirm_project_completion_with_code(
             challenge.failed_attempts += 1
             challenge.save(update_fields=("failed_attempts",))
             rejected = True
+            attempts_remaining = challenge.max_attempts - challenge.failed_attempts
         else:
             challenge.consumed_at = timezone.now()
             challenge.consumed_by = partner_user
@@ -201,7 +206,7 @@ def confirm_project_completion_with_code(
             )
 
     if rejected:
-        raise ProjectCompletionCodeInvalidError()
+        raise ProjectCompletionCodeInvalidError(attempts_remaining=attempts_remaining)
     if completed is None:  # pragma: no cover - every accepted path assigns it.
         raise StageTransitionError("This project could not be completed.")
     return completed

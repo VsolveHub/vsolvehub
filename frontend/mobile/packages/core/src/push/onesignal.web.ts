@@ -36,7 +36,7 @@ export async function pushStatus(): Promise<{
   return { supported: false, permission: "unavailable", subscriptionId: null, optedIn: false };
 }
 
-export function onPushTap(_handler: (data: PushPayload) => void): () => void {
+export function onPushTap(_handler: (data: PushPayload, actionId: string | null) => void): () => void {
   return () => {};
 }
 

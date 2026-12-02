@@ -83,16 +83,17 @@ class ArrivalCodeRateLimitError(RequirementDomainError):
 class ArrivalCodeInvalidError(RequirementDomainError):
     """Wrong, expired, already used, or too many wrong guesses.
 
-    One error for all four on purpose. Telling somebody entering codes *which* of the four it was
-    tells them whether to keep going, and the whole value of an attempt limit is that they cannot
-    tell.
+    One error for all four on purpose: it never says *which* of the four it was. It does carry
+    `attempts_remaining`, because the vendor standing at the door needs to know whether to type
+    again or ask for a new code, and the count changes nobody's odds — the limit still holds.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, attempts_remaining: int = 0) -> None:
         super().__init__(
             code="m2_arrival_code_invalid",
             message="That code is not right. Ask for the current one and try again.",
             status_code=422,
+            api_details={"attempts_remaining": max(0, attempts_remaining)},
         )
 
 
@@ -153,7 +154,7 @@ def issue_visit_arrival_code(*, site_visit_id: uuid.UUID, customer: User) -> Arr
         expires_at=timezone.now(),
     )
 
-    length = int(settings.OTP_CODE_LENGTH)
+    length = int(settings.JOB_CODE_LENGTH)
     digits = f"{secrets.randbelow(10**length):0{length}d}"
     expires_at = timezone.now() + timedelta(seconds=settings.M2_VISIT_ARRIVAL_CODE_TTL_SECONDS)
     SiteVisitArrivalOtp.objects.create(
@@ -206,6 +207,7 @@ def confirm_visit_arrival_with_code(
     """
 
     rejected = False
+    attempts_remaining = 0
     visit: SiteVisit
 
     with transaction.atomic():
@@ -232,6 +234,7 @@ def confirm_visit_arrival_with_code(
             challenge.failed_attempts += 1
             challenge.save(update_fields=("failed_attempts",))
             rejected = True
+            attempts_remaining = challenge.max_attempts - challenge.failed_attempts
         else:
             challenge.consumed_at = timezone.now()
             challenge.consumed_by = vendor_user
@@ -252,5 +255,5 @@ def confirm_visit_arrival_with_code(
             )
 
     if rejected:
-        raise ArrivalCodeInvalidError()
+        raise ArrivalCodeInvalidError(attempts_remaining=attempts_remaining)
     return visit

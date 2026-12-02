@@ -1,8 +1,10 @@
 import logging
+from datetime import timedelta
 from typing import Any, cast
 from uuid import UUID
 
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -54,6 +56,9 @@ from common.schema import IDEMPOTENCY_KEY_HEADER, OFFER_ACTION_PATH_PARAMETER, O
 logger = logging.getLogger(__name__)
 
 PARTNER_OFFER_COMMAND_OPERATION = "partner_offer.command"
+
+#: How long an accepted offer stays in the Partner's offer inbox before it is only a job.
+ACCEPTED_OFFER_INBOX_GRACE = timedelta(minutes=10)
 
 
 class PartnerOfferCursorPagination(StrictCursorPagination):
@@ -132,7 +137,18 @@ class PartnerOfferListView(APIView):
             # unit. Removing that task because this filter exists would leave capacity
             # held by a dead offer forever.
             .exclude(status=PartnerOffer.Status.OFFERED, expires_at__lte=timezone.now())
-            .select_related("fulfilment_unit")
+            # The inbox is offers still waiting on the Partner. An accepted one stays a few
+            # minutes, so the screen that accepted it can show "It's yours", and then leaves:
+            # the job itself lives under the Partner's jobs. Before this, every accepted offer
+            # stayed here for ever, a month-old job sitting above the live one.
+            .exclude(
+                Q(status=PartnerOffer.Status.COMMITTED)
+                & (
+                    Q(responded_at__isnull=True)
+                    | Q(responded_at__lt=timezone.now() - ACCEPTED_OFFER_INBOX_GRACE)
+                )
+            )
+            .select_related("fulfilment_unit", "fulfilment_unit__booking")
             .prefetch_related("fulfilment_unit__lines")
         )
         paginator = PartnerOfferCursorPagination()
@@ -148,7 +164,7 @@ def _offer_projection(offer_id: UUID) -> dict[str, Any]:
     dispatch to the next candidate, but that candidate's offer belongs to them.
     """
     offer = (
-        PartnerOffer.objects.select_related("fulfilment_unit")
+        PartnerOffer.objects.select_related("fulfilment_unit", "fulfilment_unit__booking")
         .prefetch_related("fulfilment_unit__lines")
         .get(id=offer_id)
     )

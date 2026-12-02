@@ -12,7 +12,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.foundation.services import execute_idempotent
+from apps.foundation.services import CommitThenRaise, execute_idempotent
 from apps.identity.models import User
 from apps.partners.permissions import IsPartnerUser
 from apps.requirements.exceptions import RequirementDomainError, RequirementNotFoundError
@@ -23,7 +23,7 @@ from apps.requirements.serializers import (
     ProjectCompletionCodeEntrySerializer,
     ProjectCompletionCodeSerializer,
 )
-from apps.requirements.views.base import _idempotency_key, _raise_api_error
+from apps.requirements.views.base import M2ApiException, _idempotency_key, _raise_api_error
 from common.errors.serializers import ApiErrorSerializer
 from common.schema import IDEMPOTENCY_KEY_HEADER
 
@@ -53,7 +53,7 @@ class ProjectCompletionCodeView(APIView):
                     "code": None if live is None else live.digits,
                     "expires_at": None if live is None else live.expires_at,
                     "can_issue": completion.project_completion_code_can_issue(engagement),
-                    "code_length": settings.OTP_CODE_LENGTH,
+                    "code_length": settings.JOB_CODE_LENGTH,
                     "server_now": timezone.now(),
                 }
             ).data
@@ -87,7 +87,7 @@ class ProjectCompletionCodeView(APIView):
                     "code": issued.digits,
                     "expires_at": issued.expires_at,
                     "can_issue": True,
-                    "code_length": settings.OTP_CODE_LENGTH,
+                    "code_length": settings.JOB_CODE_LENGTH,
                     "server_now": timezone.now(),
                 }
             ).data,
@@ -128,6 +128,9 @@ class PartnerProjectCompletionView(APIView):
                     partner_user=actor,
                     code=code,
                 )
+            except completion.ProjectCompletionCodeInvalidError as exc:
+                # The wrong guess is spent and must stay spent: commit it, then refuse.
+                raise CommitThenRaise(M2ApiException(exc)) from exc
             except RequirementDomainError as exc:
                 _raise_api_error(exc)
             return status.HTTP_200_OK, cast(

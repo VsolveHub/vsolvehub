@@ -246,6 +246,9 @@ class SiteVisitSerializer(serializers.ModelSerializer[SiteVisit]):
     timezone = serializers.SerializerMethodField()
     #: Who is coming, once the Customer is entitled to know. See `VisitVendorSerializer`.
     vendor = serializers.SerializerMethodField()
+    #: How many digits the arrival code has (`JOB_CODE_LENGTH`), so the vendor's entry draws
+    #: exactly that many boxes and never guesses.
+    arrival_code_length = serializers.SerializerMethodField()
 
     class Meta:
         model = SiteVisit
@@ -267,11 +270,15 @@ class SiteVisitSerializer(serializers.ModelSerializer[SiteVisit]):
             #: soon", and the composer must not render it as time in hand.
             "estimate_due_at",
             "cancellation_reason_code",
+            "arrival_code_length",
         )
         read_only_fields = fields
 
     def get_is_plan_visit(self, obj: SiteVisit) -> bool:
         return obj.plan_share_id is not None
+
+    def get_arrival_code_length(self, _obj: SiteVisit) -> int:
+        return int(settings.JOB_CODE_LENGTH)
 
     @extend_schema_field(VisitVendorSerializer(allow_null=True))
     def get_vendor(self, obj: SiteVisit) -> dict[str, Any] | None:
@@ -319,14 +326,18 @@ class VisitArrivalCodeSerializer(serializers.Serializer[dict[str, Any]]):
     code = serializers.CharField(allow_null=True)
     expires_at = serializers.DateTimeField(allow_null=True)
     can_issue = serializers.BooleanField()
+    #: How many digits a code has (`JOB_CODE_LENGTH`), so the page draws that many boxes even
+    #: before a code exists.
+    code_length = serializers.IntegerField()
     server_now = serializers.DateTimeField()
 
 
 class VisitArrivalCodeEntrySerializer(serializers.Serializer[dict[str, Any]]):
     """What the vendor types in.
 
-    Bounded rather than free text: the length is fixed by `OTP_CODE_LENGTH`, and accepting an
-    unbounded string would hand the hasher arbitrary input on an unauthenticated-ish guess path.
+    Bounded rather than free text: new codes are `JOB_CODE_LENGTH` digits, and a code issued
+    before that changed still verifies, so the bounds hold both. Accepting an unbounded string
+    would hand the hasher arbitrary input on an unauthenticated-ish guess path.
     """
 
     code = serializers.CharField(min_length=4, max_length=12, trim_whitespace=True)

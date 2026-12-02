@@ -43,7 +43,8 @@ import { useEffect } from "react";
 
 import { catalogs } from "@/i18n/catalogs";
 import { useLocaleStore } from "@/i18n/locale-store";
-import { isOfferPush, resolvePartnerPushData } from "@/features/notifications/push-routing";
+import { announceTestAlertArrived } from "@/features/job-alerts/model/test-alert-bus";
+import { isJobAlertTestPush, isOfferPush, resolvePartnerPushData } from "@/features/notifications/push-routing";
 import { requestOpenAlerts } from "@/features/notifications/alerts-bus";
 
 import { LogBox, Platform, View } from "react-native";
@@ -165,8 +166,8 @@ function NativePushRouting() {
   useEffect(() => {
     // No-ops in Expo Go and the browser, where OneSignal cannot run. A tap that launched the app
     // is delivered here too, once this listener is attached.
-    const offTap = onPushTap((data) => {
-      const destination = resolvePartnerPushData(data);
+    const offTap = onPushTap((data, actionId) => {
+      const destination = resolvePartnerPushData(data, actionId);
       if (destination.type === "route") router.push(destination.href as never);
       else requestOpenAlerts();
     });
@@ -175,6 +176,8 @@ function NativePushRouting() {
         void queryClient.invalidateQueries({ queryKey: queryKeys.partner.offers() });
         void queryClient.invalidateQueries({ queryKey: ["partner", "dispatch-offers"] });
       }
+      // The test alert arrived while the setup screen is open: it can ask "Did it ring?" at once.
+      if (isJobAlertTestPush(data)) announceTestAlertArrived();
     });
     return () => {
       offTap();

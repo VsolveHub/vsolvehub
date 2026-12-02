@@ -65,6 +65,12 @@ export interface WorkItem {
   /** Route to the detail screen for this item. */
   readonly href: string;
   /**
+   * Set only on an A1 direct offer still waiting for an answer: the offer id the card's own
+   * "Take this job" sends the accept for, in one tap. Crew offers have none on purpose; they
+   * commit a whole crew for days, so they keep their confirmation on the offer screen.
+   */
+  readonly directOfferId?: string;
+  /**
    * What this item is worth, in paise. `null` = not priced yet.
    *
    * **This is not uniformly a payout figure, and a screen must not label it as
@@ -376,6 +382,8 @@ function fromDirectOffers(offers: readonly Offer[], t: ReturnType<typeof useT>):
         // and these are different records from different endpoints.
         key: `direct-offer:${offer.id}`,
         href: DIRECT_OFFER_HREF(),
+        // Only while it can still be answered; an accepted one is shown, not re-sent.
+        ...(offer.status === "OFFERED" ? { directOfferId: offer.id } : {}),
         // `estimated_net` is the server's own gross-minus-commission figure.
         // Null before the projection has priced the unit.
         amountPaise: offer.estimated_net?.amount_paise ?? null,

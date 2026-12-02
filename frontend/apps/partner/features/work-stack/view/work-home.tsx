@@ -2,13 +2,15 @@
 
 import { ApiRequestError } from "@vsolve/api-client";
 import { useServerCountdown, type Countdown } from "@vsolve/query";
-import { Badge, ErrorState, Spinner, cn, formatMoney, useT } from "@vsolve/ui";
+import { Badge, ErrorState, Spinner, cn, formatMoney, useT, useToast } from "@vsolve/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 import { Pictogram, type PictogramName } from "@/components/pictogram";
 import { usePartnerApplication } from "@/features/application/queries";
+import { useOfferCommand } from "@/features/offers/queries";
+import { describeOfferFailure } from "@/features/offers/view/offer-inbox";
 
 import { usePartnerPerformance, type PartnerPerformance } from "@/features/earnings/queries";
 import { readStoredSession } from "@/features/presence/model/stored-session";
@@ -449,7 +451,11 @@ function TodayPlate({ netPaise, jobs }: { netPaise: number | null; jobs: number 
 export function WorkCard({ item }: { item: WorkItem }) {
   switch (item.urgency) {
     case "live":
-      return <LiveOfferCard item={item} />;
+      return item.directOfferId ? (
+        <DirectOfferCard item={item} offerId={item.directOfferId} />
+      ) : (
+        <LiveOfferCard item={item} />
+      );
     case "needs_price":
       return <NeedsPriceCard item={item} />;
     case "settled":
@@ -657,6 +663,125 @@ function ScheduleFacts({ item }: { readonly item: WorkItem }) {
  * for any more: the query's own poll (fifteen seconds for A3, five for A1)
  * lands shortly after and redraws the stack without it.
  */
+/**
+ * An A1 visit offer, answered on the card itself: one tap on "Take this job" accepts it.
+ *
+ * The owner's report (2 December 2026): the whole card used to be a link, so "Take this job" only
+ * opened the offer list, where the Partner had to press "Take this job" a second time while the
+ * clock ran. Accepting has been final since 5 November, so there is no undo window to protect,
+ * and the button sends the very command the list's own button sends (`useOfferCommand`, one
+ * stable idempotency key per offer), so a double tap or a retry cannot accept twice.
+ *
+ * Only the top of the card is a link now ("See details"); a button inside a link is invalid
+ * markup and sends taps to the wrong place. Crew offers never reach here: they commit a whole
+ * crew for days and keep their confirmation on their own screen.
+ */
+function DirectOfferCard({ item, offerId }: { item: WorkItem; offerId: string }) {
+  const t = useT();
+  const router = useRouter();
+  const { notify } = useToast();
+  const command = useOfferCommand();
+  const countdown = useServerCountdown(item.respondsBy, 1000);
+  if (countdown?.isExpired) return null;
+
+  const busy = command.isPending;
+  const failure = command.isError ? describeOfferFailure(command.error, t) : null;
+
+  function answer(action: "accept" | "decline") {
+    command.mutate(
+      { offerId, action },
+      {
+        onSuccess: (offer) => {
+          if (action !== "accept") return;
+          // Straight to the job once it exists. Before the customer has paid there is no job
+          // yet: the card leaves the stack (the offer is answered) and the toast says why.
+          if (offer.booking_id) router.push(`/work/jobs/${offer.booking_id}`);
+          else notify(t("home.workHome.liveOffer.yours"), "success");
+        },
+      },
+    );
+  }
+
+  return (
+    <div
+      aria-busy={busy || undefined}
+      className={cn(
+        CARD,
+        "bg-[linear-gradient(135deg,var(--color-signal-400)_0%,var(--color-action)_55%,var(--color-action-active)_100%)] shadow-[0_4px_12px_color-mix(in_oklab,var(--color-action-active)_32%,transparent)]",
+      )}
+    >
+      <Link
+        href={item.href}
+        aria-label={cardLabel(item, t)}
+        className="flex flex-col gap-2.75 rounded-[0.8125rem] text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+      >
+        <span className="flex items-center gap-2.75">
+          <span className={cn(TILE, "bg-surface")}>
+            <Pictogram name="now" size="lg" className="text-text" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <CardTitle item={item} />
+            <span className="flex items-baseline gap-2">
+              <span className="text-[1.875rem] font-extrabold leading-none tracking-[-0.02em]">
+                {money(item.amountPaise)}
+              </span>
+              {item.amountLabel === null ? null : (
+                <span className="text-[0.6875rem] font-bold uppercase tracking-[0.04em] opacity-70">
+                  {item.amountLabel}
+                </span>
+              )}
+            </span>
+          </span>
+          {countdown ? <CountdownDial countdown={countdown} /> : null}
+        </span>
+        <ScheduleFacts item={item} />
+      </Link>
+
+      {failure ? (
+        <p role="alert" className="rounded-[0.8125rem] bg-surface px-3 py-2 text-sm font-semibold text-danger-text">
+          {failure}
+        </p>
+      ) : null}
+
+      <button
+        type="button"
+        onClick={() => answer("accept")}
+        disabled={busy}
+        className={cn(
+          BAR,
+          "w-full bg-surface text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:opacity-80",
+        )}
+      >
+        {busy ? (
+          <>
+            <Spinner size="sm" />
+            <span className="text-base font-bold">{t("home.workHome.liveOffer.taking")}</span>
+          </>
+        ) : (
+          <>
+            <Pictogram name="yes" size="md" className="text-success-text" />
+            <span className="text-base font-bold">{t("home.workHome.liveOffer.cta")}</span>
+          </>
+        )}
+      </button>
+
+      <span className="flex items-center justify-between gap-3 px-1 text-sm font-semibold text-text">
+        <button
+          type="button"
+          onClick={() => answer("decline")}
+          disabled={busy}
+          className="min-h-11 underline-offset-4 hover:underline disabled:opacity-60"
+        >
+          {t("home.workHome.liveOffer.decline")}
+        </button>
+        <Link href={item.href} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">
+          {t("home.workHome.liveOffer.details")}
+        </Link>
+      </span>
+    </div>
+  );
+}
+
 function LiveOfferCard({ item }: { item: WorkItem }) {
   const t = useT();
   const countdown = useServerCountdown(item.respondsBy, 1000);

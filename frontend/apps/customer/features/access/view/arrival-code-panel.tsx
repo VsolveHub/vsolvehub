@@ -29,7 +29,7 @@ import type { VisitArrivalCode } from "../queries";
  *
  * `spaced` exists on it for exactly this: a code that is read aloud digit by
  * digit needs the tracking, and its `announce` keeps a screen reader from
- * running six separate numbers together into one six-digit number nobody said.
+ * running the separate digits together into one large number nobody said.
  *
  * ## Why the code is covered until it is asked for
  *

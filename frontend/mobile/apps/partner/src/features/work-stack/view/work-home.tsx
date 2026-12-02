@@ -1,14 +1,18 @@
 // Ported from frontend/apps/partner/features/work-stack/view/work-home.tsx
 import { ApiRequestError } from "@vsolve/api-client";
 import { useServerCountdown, type Countdown } from "@vsolve/query/native";
-import { Badge, ErrorState, Spinner, Text, cn, formatMoney, useT } from "@vsolve/mobile-ui";
+import { Badge, ErrorState, Spinner, Text, cn, formatMoney, useT, useToast } from "@vsolve/mobile-ui";
 import { Redirect, useRouter } from "expo-router";
 import { useSyncExternalStore, type ReactNode } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, Vibration, View } from "react-native";
 
 import { ApplicationOverview } from "@/features/application/view/application-overview";
 import { usePartnerApplication } from "@/features/application/queries";
 import { usePartnerPerformance, type PartnerPerformance } from "@/features/earnings/queries";
+import { cancelJobAlert } from "@/features/job-alerts/native";
+import { JobAlertsBanner } from "@/features/job-alerts/view/job-alerts-banner";
+import { useOfferCommand } from "@/features/offers/queries";
+import { describeOfferFailure } from "@/features/offers/view/offer-inbox";
 import { readStoredSession, subscribeStoredSession } from "@/features/presence/model/stored-session";
 import { PartnerPresence } from "@/features/presence/view/partner-presence";
 import { shellForApplication } from "@/features/session/model/redirect";
@@ -93,8 +97,10 @@ function WorkStack() {
       </View>
       <View className="relative -mt-6 flex-1 flex-col rounded-t-[1.75rem] bg-surface">
         <View className="mx-auto mt-3 h-1 w-10 rounded-full bg-line" />
-        <View className="px-4 pb-2 pt-4">
+        <View className="gap-2 px-4 pb-2 pt-4">
           <PartnerPresence variant="driver" />
+          {/* The silent go-online check: nothing when the phone will ring, one line when not. */}
+          <JobAlertsBanner />
         </View>
         <View className="flex-1 flex-col gap-3 px-4 pb-4 pt-2">
           <StackBody stack={stack} needsYou={needsYou} />
@@ -208,7 +214,11 @@ function TodayPlate({ netPaise, jobs }: { netPaise: number | null; jobs: number 
 export function WorkCard({ item }: { item: WorkItem }) {
   switch (item.urgency) {
     case "live":
-      return <LiveOfferCard item={item} />;
+      return item.directOfferId ? (
+        <DirectOfferCard item={item} offerId={item.directOfferId} />
+      ) : (
+        <LiveOfferCard item={item} />
+      );
     case "needs_price":
       return <NeedsPriceCard item={item} />;
     case "settled":
@@ -341,6 +351,106 @@ function CardLink({ item, className, children }: { item: WorkItem; className: st
     >
       {children}
     </Pressable>
+  );
+}
+
+/**
+ * An A1 visit offer, answered on the card itself: one tap on "Take this job" accepts it.
+ *
+ * Owner report, 2 December 2026: the whole card was a link, so "Take this job" only opened the
+ * offer list and the Partner had to press it a second time while the clock ran. Accepting has
+ * been final since 5 November, and this sends the same command as the list's own button
+ * (`useOfferCommand`, one stable idempotency key per offer), so a double tap cannot accept twice.
+ * Crew offers never come here: they commit a crew for days and keep their confirmation.
+ */
+function DirectOfferCard({ item, offerId }: { item: WorkItem; offerId: string }) {
+  const t = useT();
+  const router = useRouter();
+  const { notify } = useToast();
+  const command = useOfferCommand();
+  const countdown = useServerCountdown(item.respondsBy, 1000);
+  if (countdown?.isExpired) return null;
+
+  const busy = command.isPending;
+  const failure = command.isError ? describeOfferFailure(command.error) : null;
+
+  function answer(action: "accept" | "decline") {
+    command.mutate(
+      { offerId, action },
+      {
+        onSuccess: (offer) => {
+          if (action !== "accept") return;
+          Vibration.vibrate(60);
+          // The answer is the alert's job now: stop any ring still going for this offer.
+          cancelJobAlert(offerId);
+          if (offer.booking_id) router.push(`/work/jobs/${offer.booking_id}` as never);
+          else notify(t("home.workHome.liveOffer.yours"), "success");
+        },
+      },
+    );
+  }
+
+  return (
+    <View className={cn(CARD, "bg-action")}>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={cardLabel(item)}
+        onPress={() => router.push(item.href as never)}
+        className="flex-col gap-2.75"
+      >
+        <View className="flex-row items-center gap-2.75">
+          <View className={cn(TILE, "bg-surface")}>
+            <Pictogram name="now" size="lg" className="text-text" />
+          </View>
+          <View className="min-w-0 flex-1 flex-col gap-0.5">
+            <CardTitle item={item} />
+            <View className="flex-row items-baseline gap-2">
+              <Text className="text-3xl font-extrabold leading-none tracking-[-0.02em] text-text">{money(item.amountPaise)}</Text>
+              {item.amountLabel === null ? null : (
+                <Text className="text-xs font-bold uppercase tracking-[0.04em] text-text opacity-70">{item.amountLabel}</Text>
+              )}
+            </View>
+          </View>
+          {countdown ? <CountdownDial countdown={countdown} /> : null}
+        </View>
+        <ScheduleFacts item={item} />
+      </Pressable>
+
+      {failure ? (
+        <Text accessibilityLiveRegion="polite" className="rounded-[0.8125rem] bg-surface px-3 py-2 text-sm font-semibold text-danger-text">
+          {failure}
+        </Text>
+      ) : null}
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ busy, disabled: busy }}
+        disabled={busy}
+        onPress={() => answer("accept")}
+        className={cn(BAR, "bg-surface active:opacity-80", busy && "opacity-80")}
+      >
+        {busy ? (
+          <>
+            <Spinner size="sm" />
+            <Text className="text-base font-bold text-text">{t("home.workHome.liveOffer.taking")}</Text>
+          </>
+        ) : (
+          <>
+            <Pictogram name="yes" size="md" className="text-success-text" />
+            <Text className="text-base font-bold text-text">{t("home.workHome.liveOffer.cta")}</Text>
+          </>
+        )}
+      </Pressable>
+
+      <View className="flex-row items-center justify-between px-1">
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => answer("decline")} className="min-h-11 justify-center">
+          <Text className="text-sm font-semibold text-text underline">{t("home.workHome.liveOffer.decline")}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="link" onPress={() => router.push(item.href as never)} className="min-h-11 justify-center">
+          <Text className="text-sm font-semibold text-text underline">{t("home.workHome.liveOffer.details")}</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 

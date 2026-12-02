@@ -37,6 +37,11 @@ class OfferSerializer(serializers.ModelSerializer[PartnerOffer]):
     estimated_gross = serializers.SerializerMethodField()
     commission = serializers.SerializerMethodField()
     estimated_net = serializers.SerializerMethodField()
+    #: The job this offer became, once it is this Partner's: set only on a `COMMITTED` offer whose
+    #: unit's Booking is assigned to the same Partner. Lets "Take this job" open the job straight
+    #: away instead of leaving the Partner on a list. Null before that, and null again if
+    #: Operations later moved the job to someone else.
+    booking_id = serializers.SerializerMethodField()
     server_now = serializers.SerializerMethodField()
 
     class Meta:
@@ -44,6 +49,7 @@ class OfferSerializer(serializers.ModelSerializer[PartnerOffer]):
         fields = (
             "id",
             "checkout_id",
+            "booking_id",
             "fulfilment_unit_id",
             "unit_position",
             "starts_at",
@@ -86,6 +92,18 @@ class OfferSerializer(serializers.ModelSerializer[PartnerOffer]):
     def get_approximate_area(offer: PartnerOffer) -> str | None:
         value = offer.partner_projection_snapshot.get("approximate_area")
         return value if isinstance(value, str) else None
+
+    @staticmethod
+    @extend_schema_field(serializers.UUIDField(allow_null=True))
+    def get_booking_id(offer: PartnerOffer) -> str | None:
+        if offer.status != PartnerOffer.Status.COMMITTED or offer.fulfilment_unit is None:
+            return None
+        # A reverse one-to-one with no row raises `RelatedObjectDoesNotExist`, which is also an
+        # `AttributeError`, so `getattr` reads "no Booking yet" as None.
+        booking = getattr(offer.fulfilment_unit, "booking", None)
+        if booking is None or booking.partner_id != offer.partner_id:
+            return None
+        return str(booking.id)
 
     @staticmethod
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))

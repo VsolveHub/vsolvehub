@@ -40,6 +40,9 @@ class M2ApiException(APIException):
         self.status_code = error.status_code
         self.default_code = error.code
         self.retryable = error.retryable
+        # Structured facts a client acts on (a code's tries left, a conflicting area), rendered
+        # as the envelope's `details` by `common.errors.handler`.
+        self.api_details = error.api_details
         super().__init__(detail=error.message, code=error.code)
 
 

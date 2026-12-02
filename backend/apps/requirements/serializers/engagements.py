@@ -12,6 +12,7 @@ what an engagement becomes once work starts.
 from datetime import date, timedelta
 from typing import Any
 
+from django.conf import settings
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -794,6 +795,9 @@ class EngagementSerializer(serializers.ModelSerializer[Engagement]):
     site_address = serializers.SerializerMethodField()
     customer_contact = serializers.SerializerMethodField()
     partner_contact = serializers.SerializerMethodField()
+    #: How many digits the project completion code has (`JOB_CODE_LENGTH`), so the vendor's
+    #: entry draws exactly that many boxes and never guesses.
+    completion_code_length = serializers.SerializerMethodField()
 
     class Meta:
         model = Engagement
@@ -827,11 +831,15 @@ class EngagementSerializer(serializers.ModelSerializer[Engagement]):
             "disputed_at",
             "completed_at",
             "access_receipt",
+            "completion_code_length",
             "server_now",
             "stages",
             "created_at",
         )
         read_only_fields = fields
+
+    def get_completion_code_length(self, _obj: Engagement) -> int:
+        return int(settings.JOB_CODE_LENGTH)
 
     @extend_schema_field(AccessReceiptSerializer(allow_null=True))
     def get_access_receipt(self, obj: Engagement) -> dict[str, Any] | None:

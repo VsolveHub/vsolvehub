@@ -78,4 +78,30 @@ def render_push_template(*, template_code: str, context: dict[str, object]) -> P
         raw_id = context.get(template.context_id_key)
         if isinstance(raw_id, str) and raw_id:
             target = {"kind": template.target_kind, "id": raw_id}
-    return PushCopy(title=template.title, body=template.body, target=target)
+    title, body = template.title, template.body
+    if template_code == "partner_offer_created":
+        title, body = _offer_copy(context, fallback=(title, body))
+    return PushCopy(title=title, body=body, target=target)
+
+
+def _rupees(paise: int) -> str:
+    whole, rest = divmod(paise, 100)
+    return f"₹{whole:,}" if rest == 0 else f"₹{whole:,}.{rest:02d}"
+
+
+def _offer_copy(context: dict[str, object], *, fallback: tuple[str, str]) -> tuple[str, str]:
+    """A job offer read off the lock screen: what, where and what the Partner gets.
+
+    The same three facts the offer card leads with, so a Partner can answer from the alert
+    without opening the app. Never the Customer's name or address: the offer has neither.
+    An offer created before these keys were published keeps the general wording.
+    """
+
+    service = context.get("service_label")
+    area = context.get("area")
+    net = context.get("net_paise")
+    if not isinstance(service, str) or not service:
+        return fallback
+    title = f"New job · {_rupees(net)} to you" if isinstance(net, int) and net > 0 else "New job"
+    body = f"{service} · {area}" if isinstance(area, str) and area else service
+    return title, body

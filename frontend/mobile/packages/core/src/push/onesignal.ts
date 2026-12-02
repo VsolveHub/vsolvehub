@@ -168,11 +168,17 @@ export async function pushStatus(): Promise<{
   return { supported: true, permission, subscriptionId: realId(subscriptionId), optedIn };
 }
 
-/** Calls `handler` with a notification's data when the person taps it (also from a cold start). */
-export function onPushTap(handler: (data: PushPayload) => void): () => void {
+/**
+ * Calls `handler` with a notification's data when the person taps it (also from a cold start).
+ *
+ * `actionId` is the id of the notification button that was tapped (a job offer's `accept` or
+ * `decline`), or null for a tap on the notification itself.
+ */
+export function onPushTap(handler: (data: PushPayload, actionId: string | null) => void): () => void {
   const mod = ready();
   if (mod === null) return () => {};
-  const listener = (event: { notification: OSNotification }) => handler(payloadOf(event.notification));
+  const listener = (event: { notification: OSNotification; result?: { actionId?: string } }) =>
+    handler(payloadOf(event.notification), event.result?.actionId || null);
   mod.OneSignal.Notifications.addEventListener("click", listener);
   return () => mod.OneSignal.Notifications.removeEventListener("click", listener);
 }

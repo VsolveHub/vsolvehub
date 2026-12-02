@@ -58,6 +58,7 @@ function directOffer(overrides: Partial<Offer> = {}): Offer {
   return {
     id: "d1",
     checkout_id: "c1",
+    booking_id: null,
     fulfilment_unit_id: "u1",
     unit_position: 1,
     starts_at: "2026-08-20T09:00:00Z",
@@ -137,6 +138,7 @@ function engagement(overrides: Partial<Engagement> = {}): Engagement {
     disputed_at: null,
     completed_at: null,
     access_receipt: null,
+    completion_code_length: 4,
     server_now: NOW,
     stages: [],
     created_at: "2026-08-15T06:00:00Z",
@@ -221,6 +223,7 @@ function job(overrides: Partial<PartnerVisit> = {}): PartnerVisit {
     directions_url: null,
     customer_first_name: null,
     customer_phone: null,
+    start_code_length: 4,
     version: 3,
     scheduled_start: "2026-08-19T09:00:00Z",
     estimated_duration_minutes: 120,
@@ -455,7 +458,19 @@ describe("toWorkItems — A1 direct offers", () => {
     expect(item?.amountPaise).toBe(255_000);
     expect(item?.areaLabel).toBe("Madhapur");
     expect(item?.whenIso).toBe("2026-08-20T09:00:00Z");
-    expect(item?.href).toBe("/work/offers");
+    // The inbox opened on this offer, not the whole list to hunt through.
+    expect(item?.href).toBe(`/work/offers?offer=${item?.directOfferId}`);
+  });
+
+  it("lets a waiting offer be taken in place, and never an answered one", () => {
+    const [waiting] = toWorkItems({ ...EMPTY, directOffers: [directOffer({ id: "o-wait" })] });
+    const [accepted] = toWorkItems({
+      ...EMPTY,
+      directOffers: [directOffer({ id: "o-done", status: "ACCEPTED_PENDING_UNDO" })],
+    });
+
+    expect(waiting?.directOfferId).toBe("o-wait");
+    expect(accepted?.directOfferId).toBeUndefined();
   });
 
   it("chips the time left off its own server_now, matching the crew-offer wording", () => {

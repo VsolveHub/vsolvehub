@@ -89,6 +89,48 @@ def test_a_job_offer_rings_the_partner_through_onesignal() -> None:
     assert delivery.provider_message_id == "os-notification-1"
 
 
+def test_a_job_offer_can_be_answered_from_the_alert_and_says_what_the_job_is() -> None:
+    user = _user("+919800000002")
+    with patch(SEND, side_effect=_accepted) as send:
+        request_notification(
+            recipient_id=user.id,
+            purpose="partner.offer_created",
+            channel=NotificationIntent.Channel.PUSH,
+            audience=NotificationIntent.Audience.PARTNER,
+            template_code="partner_offer_created",
+            context={
+                "offer_id": OFFER_ID,
+                "expires_at": (timezone.now() + timedelta(seconds=45)).isoformat(),
+                "service_label": "Cupboard / Hinge Repair",
+                "area": "Hyderabad 500032",
+                "net_paise": 20778,
+            },
+            idempotency_key=f"offer-created-rich:{OFFER_ID}",
+        )
+
+    kwargs = send.call_args.kwargs
+    assert kwargs["buttons"] == [
+        {"id": "accept", "text": "Accept"},
+        {"id": "decline", "text": "Not for me"},
+    ]
+    assert kwargs["android_visibility"] == 1
+    assert kwargs["heading"] == "New job · ₹207.78 to you"
+    assert kwargs["body"] == "Cupboard / Hinge Repair · Hyderabad 500032"
+    # What the phone's own full-screen alert reads, without opening the app.
+    assert kwargs["data"]["service_label"] == "Cupboard / Hinge Repair"
+    assert kwargs["data"]["area"] == "Hyderabad 500032"
+    assert kwargs["data"]["net_paise"] == 20778
+    assert kwargs["data"]["offer_id"] == OFFER_ID
+
+
+def test_an_offer_without_the_new_facts_keeps_the_general_wording() -> None:
+    user = _user("+919800000003")
+    with patch(SEND, side_effect=_accepted) as send:
+        _offer_intent(user, expires_in=timedelta(seconds=45))
+
+    assert send.call_args.kwargs["heading"] == "New job offer"
+
+
 def test_an_offer_that_already_lapsed_is_not_pushed() -> None:
     user = _user()
     with patch(SEND, side_effect=_accepted) as send:

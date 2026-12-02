@@ -227,7 +227,7 @@ class CustomerStartOtpView(APIView):
                 {
                     "booking_id": booking.id,
                     "expires_at": issued.otp.expires_at,
-                    "code_length": settings.OTP_CODE_LENGTH,
+                    "code_length": settings.JOB_CODE_LENGTH,
                     "code": issued.code,
                     "development_code": issued.development_code,
                     "server_now": timezone.now(),

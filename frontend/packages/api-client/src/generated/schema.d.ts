@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.123.0)
- * Checksum: 37ab5a7c996a6f24
+ * Source:   contracts/openapi/v1.yaml (version 1.124.0)
+ * Checksum: 129c2b73655c8e91
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -2733,6 +2733,74 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["mobile_devices_unregister_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mobile/partner/job-alerts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Whether this Partner's phone is set up to ring for job offers. */
+        get: operations["mobile_partner_job_alerts_read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mobile/partner/job-alerts/receipts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The offers this phone rang for, reported when the app next opens. */
+        post: operations["mobile_partner_job_alerts_receipts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mobile/partner/job-alerts/setup/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The Partner's answer after a test alert: "I heard it", or not. */
+        post: operations["mobile_partner_job_alerts_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mobile/partner/job-alerts/test/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ring this Partner's phone once, through the same path as a real job offer. */
+        post: operations["mobile_partner_job_alerts_test"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12613,6 +12681,7 @@ export interface components {
             /** Format: date-time */
             readonly completed_at: string | null;
             readonly access_receipt: components["schemas"]["AccessReceipt"] | null;
+            readonly completion_code_length: number;
             /** Format: date-time */
             readonly server_now: string;
             readonly stages: components["schemas"]["EngagementStage"][];
@@ -13365,6 +13434,50 @@ export interface components {
          * @enum {string}
          */
         InvitationDeclineReasonEnum: "TOO_FAR" | "NO_CAPACITY" | "OUT_OF_SCOPE" | "BUDGET_TOO_LOW" | "UNCLEAR_SCOPE" | "OTHER";
+        /** @description The phone's own settings as the app read them. Null where this app build cannot tell. */
+        JobAlertChecksRequest: {
+            notifications?: boolean | null;
+            ring_on_silent?: boolean | null;
+            full_screen?: boolean | null;
+            battery_unrestricted?: boolean | null;
+            alarm_volume?: boolean | null;
+        };
+        /**
+         * @description Whether this Partner's phone is set up to ring for job offers.
+         *
+         *     `needs_setup` is the one field the app acts on: true before the Partner has ever heard a test
+         *     alert, and true again when the phone stopped ringing for real offers (`missed_in_a_row`
+         *     reaching the limit). Otherwise the app stays quiet and only checks the phone's own settings.
+         */
+        JobAlertHealth: {
+            /** Format: date-time */
+            confirmed_at: string | null;
+            native_alerts: boolean;
+            missed_in_a_row: number;
+            needs_setup: boolean;
+        };
+        JobAlertReceiptRequest: {
+            /** Format: uuid */
+            offer_id: string;
+            /** Format: date-time */
+            alerted_at: string;
+        };
+        JobAlertReceiptsRequestRequest: {
+            receipts: components["schemas"]["JobAlertReceiptRequest"][];
+        };
+        JobAlertReceiptsResult: {
+            recorded: number;
+        };
+        JobAlertSetupRequestRequest: {
+            heard: boolean;
+            checks?: components["schemas"]["JobAlertChecksRequest"];
+            app_version?: string;
+        };
+        /** @description Whether the test alert left the server; `failure_code` says why not when it did not. */
+        JobAlertTest: {
+            sent: boolean;
+            failure_code: string | null;
+        };
         JobCategory: {
             name: string;
             roles: components["schemas"]["JobRoleTemplate"][];
@@ -14062,6 +14175,8 @@ export interface components {
             readonly id: string;
             /** Format: uuid */
             readonly checkout_id: string | null;
+            /** Format: uuid */
+            readonly booking_id: string | null;
             /** Format: uuid */
             readonly fulfilment_unit_id: string | null;
             readonly unit_position: number | null;
@@ -15906,6 +16021,7 @@ export interface components {
             readonly directions_url: string | null;
             readonly customer_first_name: string | null;
             readonly customer_phone: string | null;
+            readonly start_code_length: number;
             /** Format: date-time */
             readonly server_now: string;
         };
@@ -20908,6 +21024,7 @@ export interface components {
             /** Format: date-time */
             readonly estimate_due_at: string | null;
             readonly cancellation_reason_code: string;
+            readonly arrival_code_length: number;
         };
         SiteVisitCompleteRequest: {
             outcome_notes?: string;
@@ -21946,14 +22063,16 @@ export interface components {
             /** Format: date-time */
             expires_at: string | null;
             can_issue: boolean;
+            code_length: number;
             /** Format: date-time */
             server_now: string;
         };
         /**
          * @description What the vendor types in.
          *
-         *     Bounded rather than free text: the length is fixed by `OTP_CODE_LENGTH`, and accepting an
-         *     unbounded string would hand the hasher arbitrary input on an unauthenticated-ish guess path.
+         *     Bounded rather than free text: new codes are `JOB_CODE_LENGTH` digits, and a code issued
+         *     before that changed still verifies, so the bounds hold both. Accepting an unbounded string
+         *     would hand the hasher arbitrary input on an unauthenticated-ish guess path.
          */
         VisitArrivalCodeEntryRequest: {
             code: string;
@@ -28314,6 +28433,150 @@ export interface operations {
                 content?: never;
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    mobile_partner_job_alerts_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAlertHealth"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    mobile_partner_job_alerts_receipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobAlertReceiptsRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["JobAlertReceiptsRequestRequest"];
+                "multipart/form-data": components["schemas"]["JobAlertReceiptsRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAlertReceiptsResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    mobile_partner_job_alerts_setup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobAlertSetupRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["JobAlertSetupRequestRequest"];
+                "multipart/form-data": components["schemas"]["JobAlertSetupRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAlertHealth"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    mobile_partner_job_alerts_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAlertTest"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

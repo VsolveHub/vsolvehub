@@ -100,6 +100,7 @@ export function offer(overrides: Partial<Schemas["Offer"]> = {}): Schemas["Offer
   return {
     id: "66666666-6666-4666-8666-666666666666",
     checkout_id: "77777777-7777-4777-8777-777777777777",
+    booking_id: null,
     fulfilment_unit_id: null,
     unit_position: null,
     starts_at: "2026-08-06T10:00:00Z",

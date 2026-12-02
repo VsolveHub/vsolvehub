@@ -212,6 +212,58 @@ def test_a_wrong_guess_is_spent_even_though_the_command_fails(world: M2World) ->
     assert challenge.consumed_at is None
 
 
+def test_arrival_codes_are_four_digits_and_the_visit_says_so(world: M2World) -> None:
+    visit = _scheduled_visit(world)
+
+    issued = issue_visit_arrival_code(site_visit_id=visit.id, customer=world.customer)
+
+    assert issued.digits is not None
+    assert len(issued.digits) == 4
+    assert issued.digits.isdigit()
+    assert SiteVisitSerializer(visit).data["arrival_code_length"] == 4
+
+
+def test_a_wrong_arrival_code_says_how_many_tries_are_left(world: M2World) -> None:
+    visit = _scheduled_visit(world)
+    issue_visit_arrival_code(site_visit_id=visit.id, customer=world.customer)
+    challenge = SiteVisitArrivalOtp.objects.get(site_visit=visit)
+
+    with pytest.raises(ArrivalCodeInvalidError) as wrong:
+        confirm_visit_arrival_with_code(
+            site_visit_id=visit.id,
+            vendor_user=world.vendor.user,
+            code="99999",
+        )
+
+    assert wrong.value.api_details == {"attempts_remaining": challenge.max_attempts - 1}
+    assert wrong.value.code == "m2_arrival_code_invalid"
+
+
+def test_a_wrong_arrival_code_over_http_stays_spent(world: M2World) -> None:
+    """The regression: the spent guess rolled back with the refusal, so over HTTP there was no
+    limit at all. It must survive, and the same key must work for the corrected code."""
+
+    visit = _scheduled_visit(world)
+    issued = issue_visit_arrival_code(site_visit_id=visit.id, customer=world.customer)
+    url = f"/api/v1/partner/site-visits/{visit.id}/arrival/"
+
+    wrong = world.vendor_client.post(
+        url, {"code": "99999"}, format="json", HTTP_IDEMPOTENCY_KEY="arrival-http-1"
+    )
+
+    assert wrong.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    challenge = SiteVisitArrivalOtp.objects.get(site_visit=visit)
+    assert challenge.failed_attempts == 1
+    assert wrong.json()["error"]["details"] == {"attempts_remaining": challenge.max_attempts - 1}
+
+    right = world.vendor_client.post(
+        url, {"code": issued.digits}, format="json", HTTP_IDEMPOTENCY_KEY="arrival-http-1"
+    )
+    assert right.status_code == HTTPStatus.OK
+    visit.refresh_from_db()
+    assert visit.status == SiteVisit.Status.IN_PROGRESS
+
+
 def test_the_attempt_budget_actually_runs_out(world: M2World) -> None:
     """And once it has, the correct code is refused too — the challenge is dead, not just wrong."""
 
@@ -221,13 +273,15 @@ def test_the_attempt_budget_actually_runs_out(world: M2World) -> None:
     challenge.failed_attempts = challenge.max_attempts
     challenge.save(update_fields=("failed_attempts",))
 
-    with pytest.raises(ArrivalCodeInvalidError):
+    with pytest.raises(ArrivalCodeInvalidError) as exhausted:
         confirm_visit_arrival_with_code(
             site_visit_id=visit.id,
             vendor_user=world.vendor.user,
             code=issued.digits or "",
         )
 
+    # No tries left: the vendor's screen asks for a new code instead of offering a retype.
+    assert exhausted.value.api_details == {"attempts_remaining": 0}
     visit.refresh_from_db()
     assert visit.status == SiteVisit.Status.SCHEDULED
 

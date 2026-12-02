@@ -472,7 +472,7 @@ M1_CANCELLATION_BAND_VERIFIED_ARRIVAL = "verified-arrival"
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.123.0",
+    "VERSION": "1.124.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -754,6 +754,13 @@ CSRF_COOKIE_DOMAIN = env("CSRF_COOKIE_DOMAIN", default=None) or None
 SESSION_SAVE_EVERY_REQUEST = False
 
 OTP_CODE_LENGTH = 6
+#: The in-person job codes the Customer reads out to the Partner at the door: the start code
+#: (`fulfilment.otp`), the visit arrival code and the project completion code. Separate from
+#: `OTP_CODE_LENGTH` on purpose. A sign-in code can be guessed by anyone on the internet, so it
+#: stays six digits; a job code works only for the one Partner assigned to that job, only once
+#: they have arrived, for a few minutes and a handful of tries (1 in 2,000 per code at four
+#: digits and five tries). Four digits is what a person can read out and type without mistakes.
+JOB_CODE_LENGTH = 4
 OTP_TTL_SECONDS = 5 * 60
 OTP_RESEND_COOLDOWN_SECONDS = 60
 OTP_RATE_WINDOW_SECONDS = 10 * 60

@@ -1,11 +1,13 @@
 // Ported from frontend/apps/partner/features/visit/view/arrival-screen.tsx
+import { codeAttemptsRemaining, isWrongJobCode } from "@vsolve/api-client";
 import { describeError } from "@vsolve/query/native";
-import { Button, Card, ErrorState, Input, Spinner, Text, useT } from "@vsolve/mobile-ui";
+import { Button, Card, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
 import { planVisitOf, readEnquiryRecord } from "@/features/enquiry/model/wire";
+import { CodeBoxes, wrongCodeMessage } from "@/features/work-stack/view/code-boxes";
 import { isEnquiryForbidden, usePartnerEnquiry } from "@/features/enquiry/queries";
 import { visitPermissionsFor } from "@/features/visit/model/visit-state";
 import { useConfirmVisitArrivalWithCode } from "@/features/visit/queries";
@@ -52,6 +54,7 @@ function ArrivalEntry({
   const permissions = visitPermissionsFor(visit);
   const arrival = useConfirmVisitArrivalWithCode(invitationId);
   const [code, setCode] = useState("");
+  const wrongCode = isWrongJobCode(arrival.error);
 
   if (visit === null || !permissions.canConfirmArrival) {
     return (
@@ -64,6 +67,24 @@ function ArrivalEntry({
     );
   }
 
+  // From the server (contract 1.124.0), never guessed here.
+  const codeLength = visit.arrival_code_length;
+  const siteVisitId = visit.id;
+
+  function submit(digits: string) {
+    if (digits.length !== codeLength || arrival.isPending) return;
+    arrival.mutate(
+      { siteVisitId, code: digits },
+      {
+        onSuccess: () => router.replace(back as never),
+        // Cleared so the next try is four deliberate taps; see `CodeBoxes`.
+        onError: (error) => {
+          if (isWrongJobCode(error)) setCode("");
+        },
+      },
+    );
+  }
+
   return (
     <View className="flex-1 gap-4 bg-canvas px-4 py-6">
       <Card className="gap-4 p-5">
@@ -71,18 +92,33 @@ function ArrivalEntry({
           {t("screens.ask")}{" "}{record.customerName ?? "the customer"} {t("screens.forTheirArrivalCode")}
         </Text>
         <Text className="text-sm text-text-secondary">{t("visit.arrival.codeDescription")}</Text>
-        <Input value={code} onChangeText={setCode} maxLength={6} keyboardType="number-pad" placeholder="000000" />
-        {arrival.error ? <Text className="text-sm text-danger-text">{describeError(arrival.error, "mutation").message}</Text> : null}
+        <CodeBoxes
+          length={codeLength}
+          value={code}
+          onChange={(next) => {
+            setCode(next);
+            if (arrival.isError) arrival.reset();
+          }}
+          onComplete={submit}
+          error={wrongCode}
+          disabled={arrival.isPending}
+          label={t("visit.arrivalCode.label")}
+        />
+        <Text
+          accessibilityLiveRegion="polite"
+          className={cn("text-center text-sm", arrival.error ? "font-semibold text-danger-text" : "text-text-muted")}
+        >
+          {wrongCode
+            ? wrongCodeMessage(t, codeAttemptsRemaining(arrival.error))
+            : arrival.error
+              ? describeError(arrival.error, "mutation").message
+              : t("work.jobCode.hint")}
+        </Text>
         <Button
-          disabled={code.trim().length < 4}
+          disabled={code.length !== codeLength}
           loading={arrival.isPending}
           loadingLabel={t("visit.arrivalCode.starting")}
-          onPress={() =>
-            arrival.mutate(
-              { siteVisitId: visit.id, code: code.trim() },
-              { onSuccess: () => router.replace(back as never) },
-            )
-          }
+          onPress={() => submit(code)}
         >
           {t("visit.arrivalCode.start")}
         </Button>
