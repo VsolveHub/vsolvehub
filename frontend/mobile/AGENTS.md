@@ -105,6 +105,7 @@ keystores (`*.jks`, `*.keystore`), `*.p8`, `*.p12`, `*.mobileprovision`,
 | Bottom sheets / dialogs | RN `Modal` wrapped in `@vsolve/mobile-ui` `Sheet`/`Dialog` | third-party modal libraries |
 | Lottie | `lottie-react-native` (web uses `lottie-react`) | — |
 | Sounds | `expo-audio` (partner booking alert) | — |
+| Job alerts (partner, Android) | the local Expo module `apps/partner/modules/vsolve-job-alerts` (owner decision, 2 December 2026): a OneSignal notification service extension that rings job offers on the alarm stream through silent and Do Not Disturb, a full-screen incoming-job screen, ring receipts. JS reaches it only through `src/features/job-alerts/native.ts`, which treats it as optional | a foreground service, `expo-notifications`, a second push SDK |
 | Crypto (SHA-256, random) | `expo-crypto` | — |
 | Gradients / blur | `expo-linear-gradient`, `expo-blur` (only where web uses them) | — |
 | Unit/component tests | `jest-expo` + `@testing-library/react-native` | vitest in mobile packages |
