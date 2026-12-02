@@ -5,19 +5,33 @@ import { WhereToScreen } from "./WhereToScreen";
 let mockAvailability: Record<string, unknown> | undefined;
 const mockPush = jest.fn();
 const mockSheets: { allowNow?: boolean; onChange: (value: Date | null) => void }[] = [];
+const mockGetCurrentPosition = jest.fn();
+const mockAnimateToRegion = jest.fn();
+let mockMapProps: Record<string, unknown> | null = null;
 const WARANGAL = { label: "Warangal, Telangana", latitude: "17.968000", longitude: "79.594000" };
 
 jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: mockPush }) }));
-jest.mock("expo-location", () => ({
-  Accuracy: { Balanced: 3 },
-  requestForegroundPermissionsAsync: async () => ({ status: "granted" }),
-  getCurrentPositionAsync: async () => ({ coords: { latitude: 17.44, longitude: 78.35 } }),
-}));
-jest.mock("react-native-maps", () => ({ __esModule: true, default: () => null, Marker: () => null }));
+jest.mock("react-native-maps", () => {
+  const React = require("react");
+  const MockMapView = React.forwardRef(function MockMap(props: Record<string, unknown>, ref: unknown) {
+    mockMapProps = props;
+    React.useImperativeHandle(ref, () => ({ animateToRegion: mockAnimateToRegion }));
+    return null;
+  });
+  return {
+    __esModule: true,
+    default: MockMapView,
+    Marker: () => null,
+    PROVIDER_DEFAULT: undefined,
+    PROVIDER_GOOGLE: "google",
+  };
+});
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock("@vsolve/mobile-core", () => ({
+  PERMISSION_DENIED: 1,
+  getCurrentPosition: (...args: unknown[]) => mockGetCurrentPosition(...args),
   usePlaceSearch: (query: string) => ({
     data: query.length >= 3 ? { results: [WARANGAL] } : undefined,
     isFetching: false,
@@ -40,6 +54,10 @@ const pack = (hours: number) => ({ hours, km: hours * 10, price_paise: hours * 2
 beforeEach(() => {
   mockPush.mockClear();
   mockSheets.length = 0;
+  mockAnimateToRegion.mockClear();
+  mockMapProps = null;
+  mockGetCurrentPosition.mockReset();
+  mockGetCurrentPosition.mockResolvedValue({ coords: { latitude: 17.44, longitude: 78.35, accuracy: 10 } });
   mockAvailability = { vehicle_types: ["CAB"], rental: [], outstation: [], book_ahead: BOOK_AHEAD };
 });
 
@@ -143,5 +161,62 @@ describe("the Outstation tab", () => {
     const [target] = mockPush.mock.calls[0] ?? [];
     expect(target.params).toMatchObject({ outstation: "1", roundTrip: "1", returnAt: back.toISOString() });
     expect(target.params.dropLabel).toBe(WARANGAL.label);
+  });
+});
+
+describe("the destination map", () => {
+  it("centers on the customer's area when location is already resolved", async () => {
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(mockGetCurrentPosition).toHaveBeenCalledTimes(1));
+
+    await fireEvent.press(view.getByLabelText("Set location on map"));
+
+    expect(mockMapProps?.initialRegion).toEqual({
+      latitude: 17.44,
+      longitude: 78.35,
+      latitudeDelta: 0.02,
+      longitudeDelta: 0.02,
+    });
+    expect(mockMapProps?.showsMyLocationButton).toBe(true);
+
+    await act(async () => {
+      (mockMapProps?.onMapReady as (() => void) | undefined)?.();
+    });
+
+    expect(mockAnimateToRegion).toHaveBeenCalledWith(
+      { latitude: 17.44, longitude: 78.35, latitudeDelta: 0.02, longitudeDelta: 0.02 },
+      0,
+    );
+  });
+
+  it("animates to the customer's area when location resolves after opening the map", async () => {
+    let resolvePosition!: (value: { coords: { latitude: number; longitude: number; accuracy: number } }) => void;
+    mockGetCurrentPosition.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePosition = resolve;
+        }),
+    );
+
+    const view = await render(<WhereToScreen />);
+    await fireEvent.press(view.getByLabelText("Set location on map"));
+
+    expect(mockMapProps?.initialRegion).toBeUndefined();
+
+    await act(async () => {
+      (mockMapProps?.onMapReady as (() => void) | undefined)?.();
+    });
+    expect(mockAnimateToRegion).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolvePosition({ coords: { latitude: 17.44, longitude: 78.35, accuracy: 10 } });
+    });
+
+    await waitFor(() =>
+      expect(mockAnimateToRegion).toHaveBeenCalledWith(
+        { latitude: 17.44, longitude: 78.35, latitudeDelta: 0.02, longitudeDelta: 0.02 },
+        300,
+      ),
+    );
   });
 });

@@ -1,7 +1,12 @@
-import { usePlaceSearch, useReverseGeocode, type PlaceSuggestion } from "@vsolve/mobile-core";
+import {
+  PERMISSION_DENIED,
+  getCurrentPosition,
+  usePlaceSearch,
+  useReverseGeocode,
+  type PlaceSuggestion,
+} from "@vsolve/mobile-core";
 import { Text } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
-import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { ArrowLeft, ChevronDown, Clock, LocateFixed, MapPin, Search } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -16,7 +21,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import MapView, { Marker, type MapPressEvent } from "react-native-maps";
+import MapView, { Marker, PROVIDER_DEFAULT, PROVIDER_GOOGLE, type MapPressEvent } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LaterSheet } from "../LaterSheet";
@@ -25,9 +30,12 @@ import { defaultPackage, rentalPackages } from "../rental";
 import { rideTabs, type RideTab } from "../ride-tabs";
 import { useAvailability, type RideKind } from "../queries";
 
-interface Place {
+interface Coords {
   latitude: number;
   longitude: number;
+}
+
+interface Place extends Coords {
   label: string;
 }
 
@@ -37,6 +45,7 @@ type PickupStatus = "locating" | "ready" | "denied" | "failed";
 // The server refuses a search shorter than this (`PlaceSearchQuerySerializer`).
 const MIN_SEARCH_CHARS = 3;
 const SEARCH_PAUSE_MS = 250;
+const AREA_DELTA = 0.02;
 
 // Token values from guide/03-design-system.md, for props that take a colour and not a class.
 const NAVY = "#00246b";
@@ -67,12 +76,17 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
 
   const [pickup, setPickup] = useState<Place | null>(null);
   const [drop, setDrop] = useState<Place | null>(null);
+  const [deviceCoords, setDeviceCoords] = useState<Coords | null>(null);
   const [pickupStatus, setPickupStatus] = useState<PickupStatus>("locating");
   // The field being typed into. Drop first: that is what the rider came to do.
   const [active, setActive] = useState<Field | null>("drop");
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [mapMode, setMapMode] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+  const centeredRef = useRef(false);
+  const hadInitialRegionRef = useRef(false);
+  const pickupChosenRef = useRef(false);
   const [pickupAt, setPickupAt] = useState<Date | null>(null);
   const [whenOpen, setWhenOpen] = useState(false);
   // Rides only: how far ahead this pickup can be booked. Pick up & Drop is always now.
@@ -120,23 +134,28 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
     );
   }
 
+  const mapCenter = (active === "drop" ? drop ?? pickup : pickup ?? drop) ?? deviceCoords;
+
+  function applyDeviceCoords(coords: Coords) {
+    setDeviceCoords({ latitude: coords.latitude, longitude: coords.longitude });
+    if (!pickupChosenRef.current) {
+      placeAt("pickup", coords.latitude, coords.longitude, "Your location");
+      setPickupStatus("ready");
+    }
+  }
+
   // Current location as the default pickup. No fallback city: if we can't locate,
   // we say so and let the rider type the pickup instead.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== "granted") {
-          if (!cancelled) setPickupStatus("denied");
-          return;
-        }
-        const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-        if (cancelled) return;
-        placeAt("pickup", coords.latitude, coords.longitude, "Your location");
-        setPickupStatus("ready");
-      } catch {
-        if (!cancelled) setPickupStatus("failed");
+        const { coords } = await getCurrentPosition({ prompt: true, maxAgeMs: 60_000, timeoutMs: 15_000 });
+        if (!cancelled) applyDeviceCoords(coords);
+      } catch (error) {
+        if (cancelled || pickupChosenRef.current) return;
+        const code = typeof error === "object" && error !== null && "code" in error ? error.code : null;
+        setPickupStatus(code === PERMISSION_DENIED ? "denied" : "failed");
       }
     })();
     return () => {
@@ -146,27 +165,76 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // If the rider opens the map after initial locating failed, try once more to center on their area.
+  useEffect(() => {
+    if (!mapMode || mapCenter || pickupStatus === "locating") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { coords } = await getCurrentPosition({ prompt: true, maxAgeMs: 5 * 60_000, timeoutMs: 10_000 });
+        if (!cancelled) applyDeviceCoords(coords);
+      } catch {
+        // Map stays usable; user can pan or search.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Retry only when entering map mode without a coordinate.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapMode]);
+
+  // Center the map once per open on the rider's area (especially when location arrives after mount).
+  useEffect(() => {
+    if (!mapMode || !mapReady || centeredRef.current || !mapCenter) return;
+    centeredRef.current = true;
+    mapRef.current?.animateToRegion(
+      {
+        latitude: mapCenter.latitude,
+        longitude: mapCenter.longitude,
+        latitudeDelta: AREA_DELTA,
+        longitudeDelta: AREA_DELTA,
+      },
+      hadInitialRegionRef.current ? 0 : 300,
+    );
+  }, [mapMode, mapReady, mapCenter]);
+
   function handlePick(field: Field, s: PlaceSuggestion) {
     const place = { label: s.label, latitude: Number(s.latitude), longitude: Number(s.longitude) };
+    if (field === "pickup") {
+      pickupChosenRef.current = true;
+      setPickupStatus("ready");
+    }
     setters[field](place);
-    if (field === "pickup") setPickupStatus("ready");
     // Move on to the next empty field, or close the editor. A rental has no drop.
     const next = field === "pickup" && !drop && !rental ? "drop" : null;
     activate(next);
     if (next === null) Keyboard.dismiss();
   }
 
+  function closeMap() {
+    setMapMode(false);
+    setMapReady(false);
+    centeredRef.current = false;
+  }
+
   function handleMapPress(e: MapPressEvent) {
     const { latitude, longitude } = e.nativeEvent.coordinate;
     const field = active ?? "drop";
+    if (field === "pickup") {
+      pickupChosenRef.current = true;
+      setPickupStatus("ready");
+    }
     placeAt(field, latitude, longitude, "Pinned location");
-    if (field === "pickup") setPickupStatus("ready");
     activate(null);
-    setMapMode(false);
+    closeMap();
   }
 
   function openMap() {
     Keyboard.dismiss();
+    centeredRef.current = false;
+    hadInitialRegionRef.current = mapCenter !== null;
+    setMapReady(false);
     setMapMode(true);
   }
 
@@ -203,7 +271,6 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   }
 
   if (mapMode) {
-    const start = pickup ?? drop;
     return (
       <View
         style={{ paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 16) }}
@@ -212,15 +279,28 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
         <View className="min-h-40 flex-1 overflow-hidden rounded-2xl border border-line">
           <MapView
             ref={mapRef}
+            provider={Platform.OS === "android" ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
             style={{ flex: 1 }}
             initialRegion={
-              start
-                ? { latitude: start.latitude, longitude: start.longitude, latitudeDelta: 0.02, longitudeDelta: 0.02 }
+              mapCenter
+                ? {
+                    latitude: mapCenter.latitude,
+                    longitude: mapCenter.longitude,
+                    latitudeDelta: AREA_DELTA,
+                    longitudeDelta: AREA_DELTA,
+                  }
                 : undefined
             }
+            onMapReady={() => setMapReady(true)}
+            onUserLocationChange={(event) => {
+              const coord = event.nativeEvent.coordinate;
+              if (!coord) return;
+              setDeviceCoords((prev) => prev ?? { latitude: coord.latitude, longitude: coord.longitude });
+            }}
             onPress={handleMapPress}
             userInterfaceStyle="light"
             showsUserLocation
+            showsMyLocationButton
           >
             {pickup && <Marker coordinate={pickup} title="Pickup" pinColor={NAVY} />}
             {drop && <Marker coordinate={drop} title="Drop" pinColor={SIGNAL} />}
@@ -228,7 +308,7 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Back to search"
-            onPress={() => setMapMode(false)}
+            onPress={closeMap}
             className="absolute left-3 top-3 h-11 w-11 items-center justify-center rounded-full bg-surface shadow-lg active:bg-surface-hover"
           >
             <ArrowLeft size={22} color={NAVY} />
