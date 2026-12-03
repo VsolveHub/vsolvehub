@@ -210,8 +210,12 @@ function WhatYouCanBookModal({
                 <ClipboardList color={COLOR_TOKENS.action} size={16} />
               </View>
               <View className="min-w-0 flex-1">
-                <Text className="text-base font-bold leading-tight text-navy-900">{service.name}</Text>
-                <Text className="text-xs text-text-muted">Available options & pricing</Text>
+                <Text numberOfLines={1} className="text-base font-bold leading-tight text-navy-900">
+                  {service.name}
+                </Text>
+                <Text numberOfLines={1} className="text-xs text-text-muted">
+                  Available options & pricing
+                </Text>
               </View>
             </View>
             <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} className="size-9 shrink-0 items-center justify-center rounded-full">
@@ -225,7 +229,7 @@ function WhatYouCanBookModal({
                 <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
                   Choose Option ({variants.length > 0 ? variants.length : 1})
                 </Text>
-                {variants.length > 1 ? <Text className="text-xs font-medium text-text-muted">Swipe →</Text> : null}
+                {variants.length > 1 ? <Text className="text-[11px] font-medium text-text-muted">Swipe →</Text> : null}
               </View>
 
               {isLoading ? (
@@ -254,22 +258,26 @@ function WhatYouCanBookModal({
                             {duration ? (
                               <View className="flex-row items-center gap-1 rounded-full border border-line/60 bg-surface-sunken px-2 py-0.5">
                                 <Clock size={12} color={COLOR_TOKENS.textMuted} />
-                                <Text className="text-xs font-bold text-text-muted">{duration}</Text>
+                                <Text className="text-[10px] font-bold text-text-muted">{duration}</Text>
                               </View>
                             ) : null}
                           </View>
                           <View>
                             <View className="min-h-10 justify-center">
-                              <Text className="text-sm font-bold leading-snug text-navy-900">{variant.name}</Text>
+                              <Text numberOfLines={2} className="text-sm font-bold leading-snug text-navy-900">
+                                {variant.name}
+                              </Text>
                             </View>
                             {addsToServiceCopy(variant.description, service.short_description, detail?.description ?? "") ? (
-                              <Text className="mt-1 text-xs leading-tight text-text-secondary">{variant.description}</Text>
+                              <Text numberOfLines={2} className="mt-1 text-[11px] leading-tight text-text-secondary">
+                                {variant.description}
+                              </Text>
                             ) : null}
                           </View>
                         </View>
                         <View className="mt-3.5 flex-row items-center justify-between gap-2 border-t border-line/60 pt-2.5">
                           <View className="shrink-0">
-                            <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">STARTS AT</Text>
+                            <Text className="text-[9px] font-bold uppercase tracking-wider text-text-muted">STARTS AT</Text>
                             <Text className="text-base font-extrabold leading-tight tabular-nums text-navy-900">
                               {formatMoney(variant.starting_price.amount_paise)}
                             </Text>
@@ -291,7 +299,7 @@ function WhatYouCanBookModal({
                   </View>
                   <View className="flex-row items-center justify-between gap-3 border-t border-line/60 pt-2.5">
                     <View className="min-w-0 flex-1">
-                      <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">STARTS AT</Text>
+                      <Text className="text-[10px] font-bold uppercase tracking-wider text-text-muted">STARTS AT</Text>
                       <Text className="text-base font-extrabold tabular-nums text-navy-900">{priceLine(service)}</Text>
                     </View>
                     {service.bookable_variant_id ? (
@@ -327,10 +335,12 @@ function WhatYouCanBookModal({
                   <ShoppingBag size={16} color={COLOR_TOKENS.action} />
                 </View>
                 <View className="min-w-0 flex-1">
-                  <Text className="text-xs font-extrabold leading-tight text-navy-900">
+                  <Text numberOfLines={1} className="text-xs font-extrabold leading-tight text-navy-900">
                     {totalItems} {totalItems === 1 ? "item" : "items"} added
                   </Text>
-                  {totalPrice ? <Text className="text-xs font-bold leading-tight text-text-muted">Subtotal: {totalPrice}</Text> : null}
+                  {totalPrice ? (
+                    <Text className="text-[11px] font-bold leading-tight text-text-muted">Subtotal: {totalPrice}</Text>
+                  ) : null}
                 </View>
               </View>
               <Pressable
@@ -405,10 +415,13 @@ function CategoryTileBrowser({
                 {isActive ? <View className="absolute bottom-2 left-0 top-2 w-1 rounded-r bg-signal-500" /> : null}
                 <TileGraphic tile={tile} px={wide ? 56 : 48} />
                 <Text
+                  // The rail is a fixed 80px wide, as on the web, so its label keeps the web's
+                  // size instead of growing with the phone's text size and breaking mid-word.
+                  numberOfLines={2}
+                  maxFontSizeMultiplier={1}
                   className={cn(
-                    // As on the web, a long word may use the tile's padding rather than break in two.
-                    "-mx-1.5 self-stretch text-center font-bold leading-tight",
-                    "text-xs",
+                    "px-0.5 text-center font-bold leading-tight",
+                    wide ? "text-[11px]" : "text-[10px]",
                     isActive ? "text-signal-700" : "text-navy-900",
                   )}
                 >
@@ -462,7 +475,7 @@ function CategoryTileBrowser({
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Pressable accessibilityRole="link" onPress={open}>
                     <Text className={cn("font-bold leading-snug text-navy-900", wide ? "text-base" : "text-sm")}>{service.name}</Text>
-                    <Text className="mt-1 text-xs leading-relaxed text-text-secondary">
+                    <Text numberOfLines={2} className="mt-1 text-xs leading-relaxed text-text-secondary">
                       {service.short_description}
                     </Text>
                   </Pressable>
@@ -602,7 +615,7 @@ export function CategoryScreen({ categorySlug }: { categorySlug: string }) {
           <ChevronLeft size={16} color={PALETTE.signal[700]} strokeWidth={2.5} />
           <Text className="text-xs font-bold text-signal-700">Home</Text>
         </Pressable>
-        <Text className="min-w-0 flex-1 px-1 text-xl font-extrabold tracking-tight text-text">
+        <Text numberOfLines={1} className="min-w-0 flex-1 px-1 text-[19px] font-extrabold tracking-tight text-text">
           {category.name}
         </Text>
       </View>

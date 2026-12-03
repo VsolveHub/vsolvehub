@@ -22,6 +22,10 @@ const SCOPES = {
 };
 // The colour values themselves live here.
 const SKIP_FILES = new Set(["packages/ui/src/tokens.ts"]);
+// Owner directive, 3 December 2026: these screens look exactly like the website at phone width,
+// so they use the website's text sizes and its line limits (line-clamp → numberOfLines).
+const WEB_PARITY_FILES = new Set(["apps/customer/src/features/catalog/view/category-screen.tsx"]);
+const WEB_PARITY_RULES = new Set(["small-text", "off-scale-text", "line-limit"]);
 
 const RULES = {
   "hex-colour": {
@@ -133,6 +137,7 @@ function scan(scopes) {
           for (const [rule, { count, window = 1, before = 0, onlyIn, onlyExt }] of Object.entries(RULES)) {
             if (onlyIn && !file.startsWith(onlyIn)) continue;
             if (onlyExt && !file.endsWith(onlyExt)) continue;
+            if (WEB_PARITY_FILES.has(file) && WEB_PARITY_RULES.has(rule)) continue;
             const prev = lines.slice(Math.max(0, index - before), index).join("\n");
             const n = count(line, lines.slice(index, index + window).join("\n"), prev);
             if (n === 0) continue;

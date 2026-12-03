@@ -61,8 +61,8 @@ describe("CategoryScreen at phone width", () => {
     expect(view.getByText("Home")).toBeTruthy();
     expect(view.queryByText("Back")).toBeNull();
     expect(view.getByText("1 service")).toBeTruthy();
-    // The whole description wraps; the phone kit never cuts text short.
-    expect(view.getByText("Masons by the day for your site.").props.numberOfLines).toBeUndefined();
+    // As on the website (line-clamp-2): the card shows two lines of the description.
+    expect(view.getByText("Masons by the day for your site.").props.numberOfLines).toBe(2);
     expect(view.getByText("Price confirmed before you pay")).toBeTruthy();
 
     await fireEvent.press(view.getByLabelText("Back to home"));
