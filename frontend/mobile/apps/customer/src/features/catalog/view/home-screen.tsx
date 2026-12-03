@@ -360,12 +360,13 @@ function MobileHomeScreen() {
         </Pressable>
       </View>
 
+      {/* Ride, Parcel, Rental, Outstation: first thing under search, like a ride app. */}
+      <PickupDropEntry />
+
       <HeroBannerCarousel />
 
       {/* Safety Stories Tray */}
       <SafetyStoriesTray />
-
-      <PickupDropEntry />
 
       <View className="gap-3.5">
         <View className="flex-row items-center justify-between">

@@ -7,7 +7,8 @@ import { resetOpenRideCheck } from "./use-land-on-open-ride";
 const mockPush = jest.fn();
 const mockFindOpenRide = jest.fn();
 let mockStatus = "signedIn";
-let mockAvailability = { rides: true, parcel: true };
+const ALL = { rides: true, parcel: true, rental: true, outstation: true };
+let mockAvailability = ALL;
 
 jest.mock("./queries", () => ({ findOpenRide: () => mockFindOpenRide() }));
 jest.mock("./use-home-availability", () => ({
@@ -23,48 +24,45 @@ beforeEach(() => {
   mockPush.mockClear();
   mockFindOpenRide.mockReset().mockResolvedValue(null);
   mockStatus = "signedIn";
-  mockAvailability = { rides: true, parcel: true };
+  mockAvailability = ALL;
   resetOpenRideCheck();
 });
 
-describe("the one Pick up & Drop card", () => {
-  test("shows its words, and asks which when both a ride and a parcel run here", async () => {
+describe("the ride tiles on Home", () => {
+  test("shows Ride, Parcel, Rental and Outstation, each opening its own booking", async () => {
     const view = await render(<PickupDropEntry />);
 
-    expect(view.getByText("Pick up & Drop")).toBeTruthy();
-    expect(view.getByText("Rides and parcels")).toBeTruthy();
-    await fireEvent.press(view.getByLabelText("Pick up and Drop"));
-    expect(mockPush).toHaveBeenCalledWith("/rides/start");
+    await fireEvent.press(view.getByLabelText("Ride"));
+    expect(mockPush).toHaveBeenLastCalledWith("/rides");
+    await fireEvent.press(view.getByLabelText("Parcel"));
+    expect(mockPush).toHaveBeenLastCalledWith("/rides/parcel");
+    await fireEvent.press(view.getByLabelText("Rental"));
+    expect(mockPush).toHaveBeenLastCalledWith("/rides?tab=RENTAL");
+    await fireEvent.press(view.getByLabelText("Outstation"));
+    expect(mockPush).toHaveBeenLastCalledWith("/rides?tab=OUTSTATION");
   });
 
-  test("goes straight to rides where no parcel card is active", async () => {
-    mockAvailability = { rides: true, parcel: false };
+  test("shows only the tiles the server says run here (D21)", async () => {
+    mockAvailability = { rides: true, parcel: false, rental: false, outstation: true };
 
     const view = await render(<PickupDropEntry />);
-    await fireEvent.press(view.getByLabelText("Pick up and Drop"));
 
-    expect(mockPush).toHaveBeenCalledWith("/rides");
+    expect(view.getByLabelText("Ride")).toBeTruthy();
+    expect(view.getByLabelText("Outstation")).toBeTruthy();
+    expect(view.queryByLabelText("Parcel")).toBeNull();
+    expect(view.queryByLabelText("Rental")).toBeNull();
   });
 
-  test("goes straight to parcels where no ride can be booked", async () => {
-    mockAvailability = { rides: false, parcel: true };
+  test("is hidden where nothing can be booked (D21)", async () => {
+    mockAvailability = { rides: false, parcel: false, rental: false, outstation: false };
 
-    const view = await render(<PickupDropEntry />);
-    await fireEvent.press(view.getByLabelText("Pick up and Drop"));
-
-    expect(mockPush).toHaveBeenCalledWith("/rides/parcel");
-  });
-
-  test("is hidden where neither a ride nor a parcel can be booked (D21)", async () => {
-    mockAvailability = { rides: false, parcel: false };
-
-    expect((await render(<PickupDropEntry />)).queryByText("Pick up & Drop")).toBeNull();
+    expect((await render(<PickupDropEntry />)).queryByLabelText("Ride")).toBeNull();
   });
 
   test("is not shown to a signed-out customer", async () => {
     mockStatus = "signedOut";
 
-    expect((await render(<PickupDropEntry />)).queryByText("Pick up & Drop")).toBeNull();
+    expect((await render(<PickupDropEntry />)).queryByLabelText("Ride")).toBeNull();
   });
 });
 
@@ -87,8 +85,8 @@ describe("reopening the app (brief §5.11, item 9)", () => {
     expect(mockFindOpenRide).not.toHaveBeenCalled();
   });
 
-  test("a hidden card still lands the customer on a ride that is going", async () => {
-    mockAvailability = { rides: false, parcel: false };
+  test("hidden tiles still land the customer on a ride that is going", async () => {
+    mockAvailability = { rides: false, parcel: false, rental: false, outstation: false };
     mockFindOpenRide.mockResolvedValue("ride-9");
 
     await render(<PickupDropEntry />);
@@ -98,13 +96,30 @@ describe("reopening the app (brief §5.11, item 9)", () => {
 });
 
 describe("what the server's answer means for Home (D21)", () => {
-  it("decides each of ride and parcel by its own list", () => {
-    expect(homeAvailability({ vehicle_types: ["BIKE"], parcel: [] })).toEqual({ rides: true, parcel: false });
-    expect(homeAvailability({ vehicle_types: [], parcel: [{}] })).toEqual({ rides: false, parcel: true });
-    expect(homeAvailability({ vehicle_types: [], parcel: [] })).toEqual({ rides: false, parcel: false });
+  const none = { vehicle_types: [], parcel: [], rental: [], outstation: [] };
+
+  it("decides each tile by its own list", () => {
+    expect(homeAvailability({ ...none, vehicle_types: ["BIKE"] })).toEqual({
+      rides: true,
+      parcel: false,
+      rental: false,
+      outstation: false,
+    });
+    expect(homeAvailability({ ...none, parcel: [{}], rental: [{}] })).toEqual({
+      rides: false,
+      parcel: true,
+      rental: true,
+      outstation: false,
+    });
+    expect(homeAvailability({ ...none, outstation: ["CAB"] })).toEqual({
+      rides: false,
+      parcel: false,
+      rental: false,
+      outstation: true,
+    });
   });
 
-  it("keeps both while nothing is known: no location, loading, or an error", () => {
-    expect(homeAvailability(undefined)).toEqual({ rides: true, parcel: true });
+  it("keeps every tile while nothing is known: no location, loading, or an error", () => {
+    expect(homeAvailability(undefined)).toEqual(ALL);
   });
 });

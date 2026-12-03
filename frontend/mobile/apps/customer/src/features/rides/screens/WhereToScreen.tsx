@@ -66,7 +66,10 @@ function splitLabel(label: string): { title: string; subtitle: string } {
  * ("Set location on map") and only used to drop a pin. For Pick up & Drop it is the same screen,
  * destination first, asking "Where should it go?" and going on to the parcel's vehicle choice.
  */
-export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
+export function WhereToScreen({
+  kind = "RIDE",
+  initialTab = "RIDE",
+}: { kind?: RideKind; initialTab?: RideTab } = {}) {
   const parcel = kind === "PARCEL";
   const question = parcel ? "Where should it go?" : "Where to?";
   const router = useRouter();
@@ -78,8 +81,8 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   const [drop, setDrop] = useState<Place | null>(null);
   const [deviceCoords, setDeviceCoords] = useState<Coords | null>(null);
   const [pickupStatus, setPickupStatus] = useState<PickupStatus>("locating");
-  // The field being typed into. Drop first: that is what the rider came to do.
-  const [active, setActive] = useState<Field | null>("drop");
+  // The field being typed into. Drop first: that is what the rider came to do. A rental has no drop.
+  const [active, setActive] = useState<Field | null>(initialTab === "RENTAL" ? null : "drop");
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [mapMode, setMapMode] = useState(false);
@@ -94,7 +97,8 @@ export function WhereToScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   const limits = !parcel && availability.data?.vehicle_types.length ? availability.data.book_ahead : null;
   // Ride · Rental · Outstation, each only where it runs (Taxi brief D1, D19).
   const tabs = rideTabs(availability.data, kind);
-  const [tab, setTab] = useState<RideTab>("RIDE");
+  // Home's Rental and Outstation tiles open on their tab; one that does not run here shows Ride.
+  const [tab, setTab] = useState<RideTab>(initialTab);
   const rental = tab === "RENTAL" && tabs.includes("RENTAL");
   const outstation = tab === "OUTSTATION" && tabs.includes("OUTSTATION");
   const [roundTrip, setRoundTrip] = useState(false);
