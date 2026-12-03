@@ -1,11 +1,12 @@
 "use client";
 
 import { describeError } from "@vsolve/query";
-import { ErrorState, Skeleton, buttonStyles } from "@vsolve/ui";
+import { ErrorState, Skeleton } from "@vsolve/ui";
 import { ArrowLeft, Lock } from "lucide-react";
 import Link from "next/link";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
+import { TalkToUs, requestSupportMessage } from "@/features/support/view/talk-to-us";
 import { requestEstimateHref, requestQuotesHref } from "@/lib/routes";
 
 import { useAnswerQuestion, useAskVendorQuestion, useEntitledQuoteList } from "../queries";
@@ -21,9 +22,11 @@ export function QuestionThreadScreen({ requirementId, proposalId }: { requiremen
   const ask = useAskVendorQuestion();
   const card = access.list?.cards.find((entry) => entry.proposalId === proposalId) ?? null;
   const supportAction = (
-    <Link href="/account/messages" className={buttonStyles({ variant: "outline" })}>
-      Talk to us about this
-    </Link>
+    <TalkToUs
+      variant="outline"
+      label="Talk to us about this"
+      message={requestSupportMessage(requirementId)}
+    />
   );
 
   return (

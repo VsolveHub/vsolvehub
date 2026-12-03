@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
 import { useAddCaseNote, useClaimCase, useOperationsCase } from "@/features/cases/queries";
-import { filterChipStyles } from "@/features/money/service-tabs";
+import { CHIP_STRIP_STYLES, filterChipStyles } from "@/features/money/service-tabs";
 import { CaseEventTrail, CaseEvidencePanel } from "./case-record";
 import {
   AppealPanel,
@@ -224,7 +224,7 @@ export function CaseDetail({ caseId }: { caseId: string }) {
         <People item={item} />
         <LinkedRecords item={item} />
 
-        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-line pt-4 2xl:grid-cols-4">
+        <dl className="mt-5 grid grid-cols-1 gap-x-6 gap-y-3 border-t border-line pt-4 sm:grid-cols-2 2xl:grid-cols-4">
           <Fact label={closed ? "Was due" : "Due"}>
             <span className={item.is_overdue && !closed ? "font-semibold text-danger-text" : undefined}>
               {describeRelative(item.due_at, item.server_now)}
@@ -274,9 +274,10 @@ export function CaseDetail({ caseId }: { caseId: string }) {
       ) : null}
 
       <Card className="p-5">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={CHIP_STRIP_STYLES}>
           {!closed && item.owner_id === null ? (
             <Button
+              className="shrink-0 whitespace-nowrap"
               loading={claim.isPending}
               loadingLabel="Taking it"
               onClick={() => claim.mutate({ caseId: item.id, expectedVersion: item.version })}

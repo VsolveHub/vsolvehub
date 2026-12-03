@@ -137,6 +137,25 @@ describe("the explanation", () => {
     expect(await screen.findByText(/has not offered this visit to anyone yet/i)).toBeInTheDocument();
   });
 
+  it("summarizes large ruled-out lists by reason and masks every partner id", async () => {
+    const excluded = Array.from({ length: 45 }, (_, i) => ({
+      partner_id: `99999999-9999-4999-8999-${String(i).padStart(12, "0")}`,
+      reasons: [i % 2 === 0 ? "out of area" : "busy"],
+    }));
+    client.GET.mockResolvedValue(
+      ok(explanation({ attempts: [attempt({ excluded })] })),
+    );
+    const { container } = render(<DispatchExplanation unitId={UNIT_ID} />, { wrapper });
+
+    const outOfAreaMatches = await screen.findAllByText("out of area");
+    expect(outOfAreaMatches.length).toBeGreaterThan(1);
+    expect(screen.getByText("23")).toBeInTheDocument();
+    expect(screen.getAllByText("busy").length).toBeGreaterThan(1);
+    expect(screen.getByText("22")).toBeInTheDocument();
+    expect(container.textContent ?? "").not.toContain("99999999-9999-4999-8999-000000000044");
+    expect(screen.getByText("…000000000044")).toBeInTheDocument();
+  });
+
   it("reads nothing until a visit id is given", () => {
     render(<DispatchExplanation unitId={null} />, { wrapper });
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ErrorState, formatMoney, Spinner } from "@vsolve/ui";
@@ -350,11 +351,11 @@ function BreakdownCard({ kind, metricKey, table }: { kind: string; metricKey: st
           : humanize(metricKey);
 
   return (
-    <section className="col-span-1 md:col-span-3 bg-surface border border-line rounded-card shadow-card">
-      <div className="p-5 border-b border-line flex items-center justify-between gap-3">
+    <section className="col-span-1 lg:col-span-3 overflow-hidden bg-surface border border-line rounded-card shadow-card">
+      <div className="px-4 py-4 sm:px-5 border-b border-line bg-surface-sunken/40 flex items-center justify-between gap-3">
         <h2 className="text-base font-bold text-text">{title}</h2>
         {href ? (
-          <Link href={href} className="text-xs font-semibold text-action hover:underline">
+          <Link href={href} className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap text-xs font-semibold text-text-link hover:underline sm:min-h-0">
             Open related
           </Link>
         ) : null}
@@ -367,9 +368,9 @@ function BreakdownCard({ kind, metricKey, table }: { kind: string; metricKey: st
           <summary className="cursor-pointer px-5 py-3 text-xs font-semibold text-text-secondary hover:text-text">
             View as table
           </summary>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead>
+          <div className="md:overflow-x-auto">
+            <table className="block w-full border-collapse text-left text-xs sm:text-sm md:table">
+              <thead className="hidden md:table-header-group">
                 <tr className="border-y border-line bg-surface-sunken/60 text-text-secondary uppercase tracking-wider text-xs font-semibold">
                   <th className="py-3 px-5 font-semibold">Name</th>
                   {metricKeys.map((m) => (
@@ -379,35 +380,50 @@ function BreakdownCard({ kind, metricKey, table }: { kind: string; metricKey: st
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="block space-y-2 p-3 md:table-row-group md:space-y-0 md:divide-y md:divide-line md:p-0">
                 {Object.entries(table).map(([rowName, rawMetrics]) => {
                   const metricsObj =
                     typeof rawMetrics === "object" && rawMetrics !== null
                       ? (rawMetrics as Record<string, unknown>)
                       : null;
                   return (
-                    <tr key={rowName}>
-                      <td className="py-3 px-5 font-medium text-text">
-                        {isObjectOfObjects ? rowName : statusLabel(rowName)}
+                    <tr
+                      key={rowName}
+                      className="block rounded-control border border-line bg-surface p-3 md:table-row md:rounded-none md:border-0 md:bg-transparent md:p-0"
+                    >
+                      <td className="flex items-center justify-between gap-3 py-1 font-medium text-text md:table-cell md:px-5 md:py-3">
+                        <span className="font-normal text-text-secondary md:hidden">Name</span>
+                        <span>{isObjectOfObjects ? rowName : statusLabel(rowName)}</span>
                       </td>
                       {isObjectOfObjects && metricsObj ? (
                         metricKeys.map((m) => {
                           const metricVal = metricsObj[m];
                           return (
-                            <td key={m} className="py-3 px-5 text-text text-right">
-                              {m.includes("paise") && typeof metricVal === "number"
-                                ? formatMoney(metricVal, { showPaise: true })
-                                : metricVal != null
-                                  ? String(metricVal)
-                                  : "—"}
+                            <td
+                              key={m}
+                              className="flex items-center justify-between gap-3 py-1 text-right text-text md:table-cell md:px-5 md:py-3"
+                            >
+                              <span className="text-left font-normal text-text-secondary md:hidden">
+                                {m === "revenue_paise" ? "Revenue" : humanize(m)}
+                              </span>
+                              <span data-numeric>
+                                {m.includes("paise") && typeof metricVal === "number"
+                                  ? formatMoney(metricVal, { showPaise: true })
+                                  : metricVal != null
+                                    ? String(metricVal)
+                                    : "—"}
+                              </span>
                             </td>
                           );
                         })
                       ) : (
-                        <td className="py-3 px-5 text-text text-right">
-                          {typeof rawMetrics === "number"
-                            ? rawMetrics.toLocaleString("en-IN")
-                            : String(rawMetrics ?? "—")}
+                        <td className="flex items-center justify-between gap-3 py-1 text-right text-text md:table-cell md:px-5 md:py-3">
+                          <span className="text-left font-normal text-text-secondary md:hidden">Count</span>
+                          <span data-numeric>
+                            {typeof rawMetrics === "number"
+                              ? rawMetrics.toLocaleString("en-IN")
+                              : String(rawMetrics ?? "—")}
+                          </span>
                         </td>
                       )}
                     </tr>
@@ -426,11 +442,19 @@ function MetricTile({ kind, metricKey, value }: { kind: string; metricKey: strin
   const href = hrefForMetric(kind, metricKey);
   const tile = (
     <>
-      <span className="text-xs font-bold text-text-secondary tracking-wider uppercase">
-        {humanize(metricKey)}
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-text-secondary tracking-wider uppercase">
+          {humanize(metricKey)}
+        </span>
+        {href ? (
+          <ArrowUpRight
+            aria-hidden
+            className="h-3.5 w-3.5 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-text-link"
+          />
+        ) : null}
       </span>
-      <div className="mt-1.5 flex items-baseline">
-        <span className="text-3xl font-bold text-text">
+      <div className="mt-2 flex items-baseline">
+        <span className="text-3xl font-bold tracking-tight tabular-nums text-text" data-numeric>
           {metricKey.includes("paise") && typeof value === "number"
             ? formatMoney(value, { showPaise: true })
             : typeof value === "number"
@@ -438,11 +462,11 @@ function MetricTile({ kind, metricKey, value }: { kind: string; metricKey: strin
               : String(value)}
         </span>
       </div>
-      {href ? <span className="mt-2 text-xs font-medium text-action">View related →</span> : null}
+      {href ? <span className="mt-2.5 text-xs font-semibold text-text-link">View related →</span> : null}
     </>
   );
   const className =
-    "bg-surface border border-line rounded-card p-4 border-l-4 border-l-line shadow-card flex flex-col justify-center transition-colors hover:bg-surface-hover/40";
+    "group bg-surface border border-line rounded-card p-5 shadow-card flex flex-col justify-between transition-all hover:border-line-strong hover:bg-surface-hover/50";
   return href ? (
     <Link href={href} className={className}>
       {tile}
@@ -468,30 +492,30 @@ export function DashboardView({ kind }: { kind: string }) {
       : null;
 
   return (
-    <div className="flex flex-col h-full bg-surface gap-6">
-      <header className="flex-none py-6 pb-4 sm:px-6 border-b border-line flex flex-wrap items-center justify-between gap-4">
+    <div className="flex flex-col gap-6">
+      <header className="pb-4 border-b border-line flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-2xl font-bold text-text">
           {/* The tab's own name, so "vendor" reads as Partners like the tab above it. */}
           {DASHBOARD_TABS.find((tab) => tab.href.endsWith(`/${kind}`))?.label ?? humanize(kind)} dashboard
         </h1>
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-          <div className="flex flex-col">
+        <div className="flex w-full flex-wrap items-end gap-x-4 gap-y-2 sm:w-auto">
+          <div className="flex w-full flex-col sm:w-auto">
             <label htmlFor="dashboard-from" className="text-xs font-semibold text-text-muted mb-0.5">From</label>
             <input
               id="dashboard-from"
               type="date"
-              className="min-h-10 bg-surface border border-line rounded-md px-3 py-1.5 text-sm text-text"
+              className="min-h-10 w-full bg-surface border border-line rounded-md px-3 py-1.5 text-sm text-text sm:w-auto"
               value={dateStart}
               max={dateEnd || undefined}
               onChange={(e) => setDateStart(e.target.value)}
             />
           </div>
-          <div className="flex flex-col">
+          <div className="flex w-full flex-col sm:w-auto">
             <label htmlFor="dashboard-to" className="text-xs font-semibold text-text-muted mb-0.5">To</label>
             <input
               id="dashboard-to"
               type="date"
-              className="min-h-10 bg-surface border border-line rounded-md px-3 py-1.5 text-sm text-text"
+              className="min-h-10 w-full bg-surface border border-line rounded-md px-3 py-1.5 text-sm text-text sm:w-auto"
               value={dateEnd}
               min={dateStart || undefined}
               onChange={(e) => setDateEnd(e.target.value)}
@@ -504,7 +528,7 @@ export function DashboardView({ kind }: { kind: string }) {
                 setDateStart("");
                 setDateEnd("");
               }}
-              className="min-h-10 px-2 text-sm font-medium text-action hover:underline"
+              className="min-h-10 px-2 text-sm font-semibold text-text-link hover:underline"
             >
               Clear dates
             </button>
@@ -512,7 +536,7 @@ export function DashboardView({ kind }: { kind: string }) {
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto pb-6 sm:px-6">
+      <div>
         {isLoading ? (
           <div className="flex items-center gap-2 text-text-muted" role="status">
             <Spinner size="sm" />
@@ -528,7 +552,7 @@ export function DashboardView({ kind }: { kind: string }) {
         ) : data ? (
           <div className="flex flex-col gap-6">
             {tiles.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {tiles.map(([key, value]) => (
                   <MetricTile key={key} kind={kind} metricKey={key} value={value} />
                 ))}
@@ -537,7 +561,7 @@ export function DashboardView({ kind }: { kind: string }) {
             <TrendCharts kind={kind} data={data} dateStart={dateStart} dateEnd={dateEnd} />
             {statusBreakdown ? <BookingOutcomes breakdown={statusBreakdown} /> : null}
             {breakdowns.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {breakdowns.map(([key, table]) => (
                   <BreakdownCard key={key} kind={kind} metricKey={key} table={table} />
                 ))}

@@ -11,6 +11,7 @@ import {
   formatMoney,
   useT,
 } from "@vsolve/mobile-ui";
+import { useRouter } from "expo-router";
 import { ArrowDownToLine } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -23,6 +24,7 @@ import {
   type Withdrawal,
   type WithdrawalPreview,
 } from "../queries";
+import { BANK_ACCOUNT_ROUTE } from "./payout-account-card";
 
 const STEP_KEY: Record<Withdrawal["status"], string> = {
   REQUESTED: "money.withdraw.step.requested",
@@ -156,8 +158,9 @@ function WhyNot({
   );
 }
 
-export function WithdrawCard({ onOpenAccountSheet }: { onOpenAccountSheet?: () => void }) {
+export function WithdrawCard() {
   const t = useT();
+  const router = useRouter();
   const preview = useWithdrawalPreview();
   const withdrawals = usePartnerWithdrawals();
   const withdraw = useRequestWithdrawal();
@@ -233,7 +236,7 @@ export function WithdrawCard({ onOpenAccountSheet }: { onOpenAccountSheet?: () =
           </Text>
         ) : null}
 
-        <WhyNot preview={data} onAddAccount={onOpenAccountSheet} />
+        <WhyNot preview={data} onAddAccount={() => router.push(BANK_ACCOUNT_ROUTE as never)} />
 
         {refusal ? (
           <View className="mt-3 rounded-xl bg-rose-50 p-3">

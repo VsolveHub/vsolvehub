@@ -43,6 +43,26 @@ export function isOfferCreatedPush(data: { purpose?: unknown } | null | undefine
   return data?.purpose === "partner.offer_created";
 }
 
+/** The `data.purpose` of the test alert the job-alerts setup sends (`apps.mobile.job_alerts`). */
+export const JOB_ALERT_TEST_PURPOSE = "partner.job_alert_test";
+
+export function isJobAlertTestPush(data: { purpose?: unknown } | null | undefined): boolean {
+  return data?.purpose === JOB_ALERT_TEST_PURPOSE;
+}
+
+/**
+ * A visit offer's alert, tapped: the offer list opened on that offer, carrying the answer when one
+ * of the alert's own buttons was pressed (`accept`, `decline`), so that one tap is the decision.
+ * Null when the push is not a visit offer or names no offer.
+ */
+export function visitOfferHref(data: PushPayload, actionId: string | null): string | null {
+  if (!isOfferCreatedPush(data)) return null;
+  const offerId = typeof data.offer_id === "string" && data.offer_id !== "" ? data.offer_id : null;
+  if (offerId === null) return null;
+  const action = actionId === "accept" || actionId === "decline" ? `&action=${actionId}` : "";
+  return `/work/offers?offer=${encodeURIComponent(offerId)}${action}`;
+}
+
 /** The instant job offer a push is about, from Django's OneSignal data or the old Expo data. */
 function offerIdOf(data: PushPayload): string | null {
   const id = data.type === "DISPATCH_OFFER" ? data.offer_id : data.dispatch_offer_id;
@@ -53,9 +73,12 @@ function offerIdOf(data: PushPayload): string | null {
  * Where a tapped OneSignal notification opens: the job offer, then the feed's own target, then the
  * web link's screen when the app has it, else the alerts panel.
  */
-export function resolvePartnerPushData(data: PushPayload): PushDestination {
+export function resolvePartnerPushData(data: PushPayload, actionId: string | null = null): PushDestination {
   const offerId = offerIdOf(data);
   if (offerId !== null) return { type: "route", href: `/dispatch/${offerId}` };
+  const visitOffer = visitOfferHref(data, actionId);
+  if (visitOffer !== null) return { type: "route", href: visitOffer };
+  if (isJobAlertTestPush(data)) return { type: "route", href: "/job-alerts?heard=1" };
   const target = data.target as PushTarget | undefined;
   if (target) {
     const destination = resolvePartnerPush(target);

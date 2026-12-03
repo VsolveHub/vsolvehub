@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageHeader } from "@vsolve/ui";
 
 import { CaseWorkspace } from "@/features/m2-cases/view/case-workspace";
 
@@ -22,14 +23,16 @@ export const metadata: Metadata = {
  */
 export default function CasesPage() {
   return (
-    <>
-      <div className="mt-4">
-        {/* `useSearchParams` needs a boundary. The page is force-dynamic, so this never
-            suspends in practice — it is here so the build cannot start depending on that. */}
-        <Suspense fallback={null}>
-          <CaseWorkspace />
-        </Suspense>
-      </div>
-    </>
+    <div>
+      <PageHeader
+        title="Cases"
+        description="Disputes, payout holds, and SLA deadlines awaiting Operations action."
+      />
+      {/* `useSearchParams` needs a boundary. The page is force-dynamic, so this never
+          suspends in practice — it is here so the build cannot start depending on that. */}
+      <Suspense fallback={null}>
+        <CaseWorkspace />
+      </Suspense>
+    </div>
   );
 }

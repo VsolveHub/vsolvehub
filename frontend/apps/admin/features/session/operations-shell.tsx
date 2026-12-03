@@ -2,6 +2,7 @@
 
 import { hasRole, useAuthGuard, useLogout, useOtpFlow, useSwitchRole } from "@vsolve/query";
 import { Button, Card, ErrorState, Logo, OtpForm, Spinner } from "@vsolve/ui";
+import { Search } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -51,6 +52,12 @@ import { getApiClient } from "@/lib/api/browser";
 
 import { SidebarNavContent } from "./sidebar-nav";
 import { MobileDrawer } from "./mobile-drawer";
+import { QuickSearchDialog, useQuickSearch } from "./quick-search";
+import {
+  AccountMenu,
+  NotificationBellLink,
+  TopBar,
+} from "./top-bar";
 
 const OPERATIONS_ROLE = "operations";
 
@@ -152,6 +159,7 @@ export function OperationsShell({ children }: { children: ReactNode }) {
     requireActiveRole: true,
   });
   const logout = useLogout(getApiClient());
+  const quickSearch = useQuickSearch();
 
   if (guard.status === "checking") {
     return (
@@ -200,54 +208,84 @@ export function OperationsShell({ children }: { children: ReactNode }) {
   // a made-up name in the header is a name a reviewer will believe.
   const userDisplayName =
     guard.user.display_name || guard.user.full_name || guard.user.phone_number || "Your account";
+  const avatarSource =
+    guard.user.full_name || guard.user.display_name || guard.user.phone_number || "Your account";
+  const roleSubtitle = guard.activeRole === "operations" ? "Operations" : undefined;
 
   return (
-    <div className="min-h-screen bg-canvas flex flex-col">
-      {/* Top Header */}
-      <header className="border-b border-line bg-surface sticky top-0 z-30 h-14">
-        <div className="h-full flex items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <MobileDrawer>
-              <SidebarNavContent />
-            </MobileDrawer>
-            <div className="flex items-center gap-3">
-              <Logo className="h-6 w-auto" />
-              <span className="text-sm font-bold text-text">Operations</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4 text-sm">
-            <Link
-              href="/operations/profile"
-              className="hidden max-w-[16rem] truncate font-medium text-text-secondary transition-colors hover:text-text hover:underline sm:inline"
-              title={userDisplayName}
-            >
-              {userDisplayName}
-            </Link>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => logout.mutate()}
-              loading={logout.isPending}
-              loadingLabel="Signing out"
-              className="whitespace-nowrap text-text-secondary hover:text-text font-normal px-2"
-            >
-              Sign out
-            </Button>
-          </div>
+    <div className="min-h-screen bg-canvas lg:flex">
+      {/* Phone and tablet: compact bar echoing the desktop search, theme, notifications and account controls. */}
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-line bg-surface px-3 sm:px-4 lg:hidden">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <MobileDrawer>
+            <SidebarNavContent />
+          </MobileDrawer>
+          <Logo className="h-6 w-auto" />
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => quickSearch.setOpen(true)}
+            aria-label="Find a screen"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-surface text-text-secondary shadow-2xs transition-colors hover:border-line-strong hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
+          >
+            <Search aria-hidden className="h-4 w-4" />
+          </button>
+          <NotificationBellLink compact />
+          <AccountMenu
+            compact
+            displayName={userDisplayName}
+            avatarSource={avatarSource}
+            roleSubtitle={roleSubtitle}
+            onSignOut={() => logout.mutate()}
+            signingOut={logout.isPending}
+          />
         </div>
       </header>
 
-      {/* Body container with Sidebar and Main Content */}
-      <div className="flex flex-1">
-        <aside className="hidden md:block w-60 shrink-0 border-r border-line bg-surface sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto">
+      {/* Desktop: the sidebar runs the full height and carries the brand and the account. */}
+      <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-line bg-surface lg:flex">
+        <div className="flex h-16 shrink-0 items-center border-b border-line px-4">
+          <Logo className="h-6 w-auto" />
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
           <SidebarNavContent />
-        </aside>
+        </div>
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line px-3 py-2.5">
+          <Link
+            href="/operations/profile"
+            className="min-w-0 truncate text-xs font-medium text-text-secondary hover:text-text hover:underline"
+            title={userDisplayName}
+          >
+            {userDisplayName}
+          </Link>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => logout.mutate()}
+            loading={logout.isPending}
+            loadingLabel="Signing out"
+            className="shrink-0 whitespace-nowrap px-2 text-xs font-normal text-text-secondary hover:text-text"
+          >
+            Sign out
+          </Button>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar
+          displayName={userDisplayName}
+          avatarSource={avatarSource}
+          roleSubtitle={roleSubtitle}
+          onOpenSearch={() => quickSearch.setOpen(true)}
+          onSignOut={() => logout.mutate()}
+          signingOut={logout.isPending}
+        />
         {/* min-w-0: a wide table scrolls inside its own region instead of widening the page. */}
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-7xl">
-          {children}
-        </main>
+        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
+
+      <QuickSearchDialog open={quickSearch.open} onOpenChange={quickSearch.setOpen} />
     </div>
   );
 }

@@ -86,7 +86,7 @@ export function RentalDisputeQueue() {
                   : ` Decided. Kept ${formatMoney(row.consumed_paise)}.`}
               </p>
               {row.photos.length > 0 ? (
-                <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                   {row.photos.map((photo) => (
                     <li key={photo.id}>
                       <a href={photo.url} target="_blank" rel="noreferrer">

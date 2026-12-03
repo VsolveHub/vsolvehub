@@ -55,6 +55,33 @@ describe("resolvePartnerPushData (OneSignal)", () => {
     expect(resolvePartnerPushData({})).toEqual({ type: "alerts" });
   });
 
+  it("opens a visit offer's own card, not the whole list", () => {
+    const push = { purpose: "partner.offer_created", offer_id: "o-7", target: { kind: "PARTNER_OFFERS", id: "o-7" } };
+
+    expect(resolvePartnerPushData(push)).toEqual({ type: "route", href: "/work/offers?offer=o-7" });
+  });
+
+  it("carries the answer pressed on the alert's own buttons, and nothing else", () => {
+    const push = { purpose: "partner.offer_created", offer_id: "o-7" };
+
+    expect(resolvePartnerPushData(push, "accept")).toEqual({
+      type: "route",
+      href: "/work/offers?offer=o-7&action=accept",
+    });
+    expect(resolvePartnerPushData(push, "decline")).toEqual({
+      type: "route",
+      href: "/work/offers?offer=o-7&action=decline",
+    });
+    expect(resolvePartnerPushData(push, "undo")).toEqual({ type: "route", href: "/work/offers?offer=o-7" });
+  });
+
+  it("opens the job alerts setup on the test alert", () => {
+    expect(resolvePartnerPushData({ purpose: "partner.job_alert_test", test_id: "t-1" })).toEqual({
+      type: "route",
+      href: "/job-alerts?heard=1",
+    });
+  });
+
   it("treats every kind of new-offer push as an offer", () => {
     expect(isOfferPush({ type: "DISPATCH_OFFER", offer_id: "o-1" })).toBe(true);
     expect(isOfferPush({ purpose: "partner.offer" })).toBe(true);

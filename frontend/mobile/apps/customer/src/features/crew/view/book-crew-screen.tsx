@@ -24,6 +24,7 @@ import {
   useRequirement as useRequirementRecord,
   useSaveRequirement,
 } from "@/features/requirement/queries";
+import { TalkToUs } from "@/features/support/view/talk-to-us";
 import { BROWSE_HREF, requestHref } from "@/lib/routes";
 
 import { toRateDisclosureView, toRateUnavailableView } from "../adapters";
@@ -705,11 +706,20 @@ function BookCrewFlow({ service, variant }: { service: RequirementService; varia
         ) : undefined
       }
       unavailable={
-        rate === null && state !== null && !previewQuery.isFetching ? (
+        rate !== null || previewQuery.isFetching ? undefined : previewQuery.isError ? (
+          <ErrorState
+            title="We could not read the rate"
+            message={describeError(previewQuery.error, "read").message}
+            severity="error"
+            actionLabel="Try again"
+            onAction={() => void previewQuery.refetch()}
+            inline
+          />
+        ) : state !== null ? (
           <RateUnavailable
             reason={unavailable?.reason ?? null}
             isIncompletePreset={isPresetIncomplete(state.preview)}
-            serviceSlug={service.slug}
+            serviceName={service.name}
           />
         ) : undefined
       }
@@ -794,11 +804,11 @@ function RailFooterNotices({ book }: { book: ReturnType<typeof useBookAtPublishe
 function RateUnavailable({
   reason,
   isIncompletePreset,
-  serviceSlug,
+  serviceName,
 }: {
   reason: string | null;
   isIncompletePreset: boolean;
-  serviceSlug: string;
+  serviceName: string;
 }) {
   if (isIncompletePreset) {
     return (
@@ -816,14 +826,15 @@ function RateUnavailable({
       <Text className="mt-1 text-sm leading-6 text-text-secondary">
         {reason ??
           "We have not published a day rate for this work in this area, so we cannot book a crew instantly here."}{" "}
-        We will not guess a price. You can describe the job instead and get quotes from professionals — that costs nothing to send.
+        We will not guess a price. Nothing has been sent and nothing is charged — talk to us and we will help you arrange it.
       </Text>
       <View className="mt-3 flex-row flex-wrap gap-2">
-        <Link href={`/requests/new/${serviceSlug}` as never} asChild>
-          <Pressable accessibilityRole="button" className={buttonStyles({ variant: "primary" })}>
-            <Text className="text-sm font-semibold text-action-text">Get quotes instead</Text>
-          </Pressable>
-        </Link>
+        {/* "Talk to us", not "Get quotes instead": partners have no crew quote form (owner,
+            1 Dec 2026), so a crew quote request reached nobody who could answer it. */}
+        <TalkToUs
+          variant="primary"
+          message={`Hi V Solve Hub, I want to book ${serviceName}, but there is no published day rate for my area. Can you help?`}
+        />
         <Link href={BROWSE_HREF as never} asChild>
           <Pressable accessibilityRole="button" className={buttonStyles({ variant: "ghost" })}>
             <Text className="text-sm font-semibold text-text-link">Browse other services</Text>
@@ -836,7 +847,7 @@ function RateUnavailable({
 
 function bookFailureCopy(error: unknown): string {
   if (isRateCardUnavailable(error)) {
-    return "We do not have a published day rate for this work in this area, so we cannot book a crew instantly. Nothing has been sent and nothing is charged — describing the job and collecting quotes still works.";
+    return "We do not have a published day rate for this work in this area, so we cannot book a crew instantly. Nothing has been sent and nothing is charged — talk to us and we will help you arrange it.";
   }
   if (isLifecycleUnsupported(error)) {
     return "We do not take crew bookings for this service yet. Nothing has been sent and nothing is charged.";

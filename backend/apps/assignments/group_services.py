@@ -1,6 +1,6 @@
 """Autonomous, unit-scoped dispatch for multi-unit Booking Groups."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from django.conf import settings
@@ -159,9 +159,29 @@ def _notify_lost_commitments(group: BookingGroup, *, terminal_status: str) -> No
                 "fulfilment_unit_id": str(unit.id),
                 "requested_start": unit.requested_start.isoformat(),
                 "reason": terminal_status,
+                # For its SMS copy (`channel_plan.PUSH_NOTICE_VALUES`): which job, and when.
+                "service": _unit_service(unit),
+                "when": _local_when(unit.requested_start),
             },
             idempotency_key=f"unit-cancelled:{unit.id}:{reservation.partner_id}",
         )
+
+
+def _unit_service(unit: FulfilmentUnit) -> str:
+    first = unit.lines.filter(kind="SERVICE").order_by("position").first()
+    return first.label if first is not None and first.label else "your job"
+
+
+_NOON = 12
+
+
+def _local_when(at: datetime) -> str:
+    """'Tue 2 Dec, 9:00 am', as every other booking message writes a time."""
+
+    local = timezone.localtime(at)
+    hour = local.hour % _NOON or _NOON
+    meridiem = "am" if local.hour < _NOON else "pm"
+    return f"{local:%a} {local.day} {local:%b}, {hour}:{local.minute:02d} {meridiem}"
 
 
 def _compensate_group(group: BookingGroup, *, terminal_status: str) -> None:
@@ -305,10 +325,19 @@ def _create_offer(
     # here is additive; renaming or removing one is a contract change.
     #
     #     {"offer_id": uuid, "fulfilment_unit_id": uuid,
-    #      "requested_start": iso8601, "expires_at": iso8601}
+    #      "requested_start": iso8601, "expires_at": iso8601,
+    #      "service_label": str, "area": str, "net_paise": int}
+    #
+    # The last three (additive) are what the phone's job alert shows, so a Partner
+    # can decide from the lock screen: the same facts the offer card shows, never the
+    # Customer's name or address.
     #
     # Keyed on the offer, not the unit: a redispatched unit gets a genuinely new
     # offer with a new deadline, and that is a new thing to be told about.
+    first_label = str(service_lines[0]["service_label"]) if service_lines else ""
+    service_label = (
+        f"{first_label} +{len(service_lines) - 1} more" if len(service_lines) > 1 else first_label
+    )
     request_notification(
         recipient_id=candidate.user_id,
         purpose="partner.offer_created",
@@ -320,6 +349,9 @@ def _create_offer(
             "fulfilment_unit_id": str(unit.id),
             "requested_start": unit.requested_start.isoformat(),
             "expires_at": offer.expires_at.isoformat(),
+            "service_label": service_label,
+            "area": unit.service_area.name,
+            "net_paise": gross_paise - commission_paise,
         },
         idempotency_key=f"offer-created:{offer.id}",
     )
@@ -499,18 +531,22 @@ def directly_assign(*, unit: FulfilmentUnit) -> Reservation | None:
             continue
         _set_unit_status(unit, FulfilmentUnit.Status.HELD)
         _sync_group_state(group)
-        request_notification(
-            recipient_id=candidate.user_id,
-            purpose="partner.job_assigned",
-            channel="PUSH",
-            audience="PARTNER",
-            template_code="partner_job_assigned",
-            context={
-                "fulfilment_unit_id": str(unit.id),
-                "requested_start": unit.requested_start.isoformat(),
-            },
-            idempotency_key=f"direct-assign:{unit.id}:{candidate.id}",
-        )
+        if not post_booking_recovery:
+            # Before payment: "a customer is booking you, we will confirm once they pay". A
+            # replacement on a paid booking is told "the customer has paid" instead, when the
+            # booking adopts this hold (`recovery_services.adopt_replacement_reservation`).
+            request_notification(
+                recipient_id=candidate.user_id,
+                purpose="partner.job_assigned",
+                channel="PUSH",
+                audience="PARTNER",
+                template_code="partner_job_assigned",
+                context={
+                    "fulfilment_unit_id": str(unit.id),
+                    "requested_start": unit.requested_start.isoformat(),
+                },
+                idempotency_key=f"direct-assign:{unit.id}:{candidate.id}",
+            )
         return reservation
     if not post_booking_recovery:
         _compensate_group(group, terminal_status=BookingGroup.Status.REPLAN_REQUIRED)

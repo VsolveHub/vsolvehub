@@ -100,7 +100,7 @@ export function StoriesWorkspace() {
   return (
     <div className="flex flex-col gap-6">
       {/* Metrics Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-surface border border-line rounded-card p-4 shadow-card">
           <span className="text-xs font-semibold text-text-secondary">Total Stories</span>
           <p className="text-2xl font-extrabold text-navy-900 mt-1">{stats.total}</p>
@@ -122,13 +122,13 @@ export function StoriesWorkspace() {
       {/* Action Bar & Filter Tabs */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-surface border border-line rounded-card p-3 shadow-card">
         {/* Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto">
+        <div className="flex flex-wrap items-center gap-1">
           {(["all", "active", "expired", "draft"] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setStatusFilter(tab)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors ${
+              className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors sm:min-h-8 ${
                 statusFilter === tab
                   ? "bg-navy-900 text-white"
                   : "text-text-secondary hover:text-navy-900 hover:bg-surface-sunken"
@@ -143,9 +143,9 @@ export function StoriesWorkspace() {
         <button
           type="button"
           onClick={() => setIsUploadOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-action hover:bg-action/90 text-white text-xs font-bold rounded-xl transition-all shadow-xs"
+          className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-action px-4 py-2 text-xs font-bold text-action-text shadow-xs transition-all hover:bg-action-hover sm:min-h-9"
         >
-          <Plus className="size-4" />
+          <Plus className="size-4 shrink-0" />
           Upload Safety Story
         </button>
       </div>
@@ -215,7 +215,7 @@ export function StoriesWorkspace() {
                   )}
 
                   {/* Media Type Badge */}
-                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold">
+                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-white text-xs font-bold">
                     {story.media_type === "IMAGE" ? (
                       <ImageIcon className="size-3" />
                     ) : (
@@ -226,7 +226,7 @@ export function StoriesWorkspace() {
 
                   {/* Status Countdown Badge */}
                   <div
-                    className={`absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold backdrop-blur-xs shadow-xs ${
+                    className={`absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-xs font-bold backdrop-blur-xs shadow-xs ${
                       tone === "active"
                         ? "bg-emerald-500/90 text-white"
                         : tone === "expired"
@@ -241,10 +241,12 @@ export function StoriesWorkspace() {
                   <button
                     type="button"
                     onClick={() => setPreviewStory(story)}
-                    className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 text-white text-xs font-bold"
+                    className="absolute inset-0 flex items-center justify-center bg-black/40 text-xs font-bold text-white opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:items-end [@media(hover:none)]:justify-end [@media(hover:none)]:bg-transparent [@media(hover:none)]:p-2 [@media(hover:none)]:opacity-100"
                   >
-                    <Eye className="size-4" />
-                    Preview Story
+                    <span className="flex items-center gap-2 [@media(hover:none)]:rounded-full [@media(hover:none)]:bg-black/65 [@media(hover:none)]:px-2.5 [@media(hover:none)]:py-1.5">
+                      <Eye aria-hidden className="size-4" />
+                      Preview Story
+                    </span>
                   </button>
                 </div>
 
@@ -254,7 +256,7 @@ export function StoriesWorkspace() {
                     <h3 className="text-sm font-bold text-navy-900 leading-snug line-clamp-1">
                       {story.title || "Untitled Story"}
                     </h3>
-                    <span className="text-[10px] font-semibold text-text-secondary shrink-0 bg-surface-sunken px-1.5 py-0.5 rounded">
+                    <span className="text-xs font-semibold text-text-secondary shrink-0 bg-surface-sunken px-1.5 py-0.5 rounded">
                       Order: {story.display_order}
                     </span>
                   </div>
@@ -263,7 +265,7 @@ export function StoriesWorkspace() {
                     {story.caption || "No caption provided."}
                   </p>
 
-                  <div className="mt-auto pt-3 border-t border-line flex items-center justify-between text-[11px] text-text-secondary">
+                  <div className="mt-auto pt-3 border-t border-line flex items-center justify-between text-xs text-text-secondary">
                     <span>{formatFileSize(story.size_bytes)}</span>
                     <span className="truncate max-w-[150px]">
                       {new Date(story.published_at).toLocaleDateString()}
@@ -276,7 +278,7 @@ export function StoriesWorkspace() {
                   <button
                     type="button"
                     onClick={() => handleTogglePublished(story)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+                    className={`inline-flex min-h-10 items-center px-3 py-1.5 rounded-lg text-xs font-bold transition-colors sm:min-h-8 ${
                       story.is_published
                         ? "text-navy-800 hover:bg-surface-sunken border border-line"
                         : "bg-emerald-600 text-white hover:bg-emerald-700"
@@ -290,7 +292,7 @@ export function StoriesWorkspace() {
                       type="button"
                       onClick={() => setEditingStory(story)}
                       aria-label="Edit story"
-                      className="p-1.5 text-text-secondary hover:text-navy-900 rounded-lg hover:bg-surface-sunken transition-colors"
+                      className="grid size-10 place-items-center text-text-secondary hover:text-navy-900 rounded-lg hover:bg-surface-sunken transition-colors sm:size-8"
                     >
                       <Pencil className="size-4" />
                     </button>
@@ -300,14 +302,14 @@ export function StoriesWorkspace() {
                         <button
                           type="button"
                           onClick={() => handleDelete(story.id)}
-                          className="px-2 py-1 bg-rose-600 text-white text-[10px] font-bold rounded"
+                          className="min-h-10 px-2.5 py-1 bg-rose-600 text-white text-xs font-bold rounded sm:min-h-8"
                         >
                           Confirm
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleteConfirmId(null)}
-                          className="px-1.5 py-1 text-text-secondary text-[10px] rounded hover:bg-surface-sunken"
+                          className="min-h-10 px-2 py-1 text-text-secondary text-xs rounded hover:bg-surface-sunken sm:min-h-8"
                         >
                           Cancel
                         </button>
@@ -317,7 +319,7 @@ export function StoriesWorkspace() {
                         type="button"
                         onClick={() => setDeleteConfirmId(story.id)}
                         aria-label="Delete story"
-                        className="p-1.5 text-text-secondary hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
+                        className="grid size-10 place-items-center text-text-secondary hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors sm:size-8"
                       >
                         <Trash2 className="size-4" />
                       </button>

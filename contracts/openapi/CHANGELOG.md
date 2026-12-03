@@ -1,6 +1,6 @@
 # API Contract Changelog
 
-## 1.124.0 - Taxi: Rental, Outstation, Book for later
+## 1.127.0 - Taxi: Rental, Outstation, Book for later
 
 Additive. Taxi on the Rides engine (`docs/taxi/README.md` §4.4, ADR-0016). In progress on
 `taxi/v1`: the endpoint changes of §4.4 are added here as they land.
@@ -50,7 +50,7 @@ Customer:
   application is not yet approved; `409 vehicle_locked` after.
 - **Renamed** generated enum `VehicleTypesEnum` to `VehicleTypeEnum`.
 
-## 1.123.0 - Pick up & Drop V1
+## 1.126.0 - Pick up & Drop V1
 
 Additive. Parcels on the Rides engine (`docs/parcel/README.md` §4.2, ADR-0015).
 
@@ -118,7 +118,7 @@ Operations:
   is now per area, vehicle and kind.
 - **Changed** the Operations ride cancel: also works on `IN_TRIP` and `RETURNING` parcels.
 
-## 1.122.0 - Rides V1
+## 1.125.0 - Rides V1
 
 Additive. The first part of VSolve Rides (`docs/rapido/README.md`); later Rides endpoints are
 added to this entry.
@@ -307,6 +307,146 @@ added to this entry.
   vehicle type. A pass with `max_trips` ends after the trip that reaches it (a completed ride, or
   a delivered or returned parcel); a trip in progress always finishes.
 - Removed: none. Renamed: none.
+
+## 1.124.0 - One-tap accept, 4-digit job codes, job alerts that ring
+
+Additive. Built from the owner's 2 December 2026 report: "Take this job" needed a second tap, the
+customer was shown 6 digits while the partner's app drew 4 boxes, and offers rang only with the
+phone on ring mode.
+
+**Job codes (start, visit arrival, project completion)**
+
+- **Changed** new codes are `JOB_CODE_LENGTH` = **4** digits (was `OTP_CODE_LENGTH` = 6, which
+  stays 6 for sign-in). A code issued before the change still verifies: entry accepts 4–12 digits.
+- **Added** `start_code_length` on `PartnerBooking`, `arrival_code_length` on `SiteVisit`,
+  `completion_code_length` on `Engagement`, `code_length` on `VisitArrivalCode`: draw exactly
+  that many boxes. `StartOtp.code_length` and `ProjectCompletionCode.code_length` now say 4.
+- **Added** `error.details.attempts_remaining` on `otp_invalid`, `m2_arrival_code_invalid` and
+  `m2_project_completion_code_invalid`. 0 means "ask for a new code".
+- **Fixed** a wrong code over HTTP is now counted. It used to be rolled back with the refusal, so
+  the five-try limit never applied through the API. A refused attempt is not stored as the
+  idempotent answer: the same `Idempotency-Key` may be sent again with the corrected code.
+
+**Offers**
+
+- **Added** `booking_id` on `Offer`: set once the offer is `COMMITTED` and its job exists for this
+  Partner, so "Take this job" can open the job. Null while the customer has not paid yet.
+- **Changed** `GET /partner/offers/` drops `COMMITTED` offers 10 minutes after they were accepted.
+- **Added** the offer push (`partner.offer_created`) carries `buttons` (`accept`, `decline`, read
+  as the click's `actionId`), shows on the lock screen, reads "New job · ₹X to you" over the
+  service and area, and its `data` adds `service_label`, `area` and `net_paise`.
+
+**Job alerts (Partner app)**
+
+- **Added** `GET /mobile/partner/job-alerts/` (`JobAlertHealth`): `confirmed_at`, `native_alerts`,
+  `missed_in_a_row`, `needs_setup`.
+- **Added** `POST /mobile/partner/job-alerts/test/` (`JobAlertTest`): rings the phone once through
+  the job offer channel (`data.purpose` = `partner.job_alert_test`). 429 inside 20 seconds.
+- **Added** `POST /mobile/partner/job-alerts/setup/`, body `{heard, checks?, app_version?}`: "I heard
+  it" confirms the setup.
+- **Added** `POST /mobile/partner/job-alerts/receipts/`, body `{receipts: [{offer_id, alerted_at}]}`:
+  the offers this phone rang for. Two offers in a row with no ring asks for the setup again.
+
+## 1.123.0 - Running late: the partner says when, the customer decides
+
+Additive. Built after the 1 December 2026 smoke test, where a partner late for a 9:00 visit found
+the job locked at 10:30 ("On my way" closed) with only support phone numbers left.
+`apps.fulfilment.more_time` holds the rules.
+
+**Partner**
+
+- **Added** `POST /partner/bookings/{booking_id}/more-time/` (`partner_booking_more_time`), body
+  `{expected_version, minutes}`: "Running late". `minutes` is one of `more_time.options[].minutes`.
+  Inside what the visit allows the customer is told; past it they are asked whether to wait.
+- **Added** `more_time` on `PartnerBooking` (`PartnerMoreTime`, null without a unit): `can_ask`,
+  `blocked_reason` (`MoreTimeBlockEnum`: `NOT_LIVE` | `NOT_YET` | `WAITING_FOR_CUSTOMER` |
+  `NO_ASKS_LEFT` | `TOO_LATE_TODAY`, null when `can_ask`), `options` (`minutes`, `arrive_by`,
+  `needs_customer_ok`), `asks_left`, `pending`, `latest` (`MoreTimeRequest`) and
+  `extended_until`.
+- **Added** `REQUEST_MORE_TIME` to `allowed_actions`.
+- **Changed** `gates.en_route_closes_at` / `arrival_closes_at` move later when the customer agreed
+  to a later arrival (`extended_until` plus 15 minutes).
+
+**Customer**
+
+- **Added** `POST /bookings/{booking_id}/more-time/allow/` (`booking_more_time_allow`), body
+  `{request_id}`: "Yes, I will wait". 404 for a question that is not this customer's open one.
+- **Added** `more_time` on `CustomerBooking` (`CustomerMoreTime`): `pending` (the open question)
+  and `arriving_by` (the latest time the professional said or the customer agreed to).
+- **Added** `customer_choice_until` on `CustomerBooking`: set while the customer picks a new time or
+  a refund after their professional handed the visit back too late for a search. `reschedule_preview`
+  is available then, and the reschedule picks a different professional.
+- **Changed** a reschedule clears `late_declared_at`: a new time is a new promise.
+
+**Status link**
+
+- **Added** `POST /track/{code}/more-time/{request_id}/allow/`
+  (`booking_status_link_allow_more_time`): the same "Yes, I will wait" without signing in — the one
+  answer the status link takes. Throttled at 10/min.
+- **Added** `arriving_by` and `question` (`TrackedQuestion`: `request_id`, `arrive_by`,
+  `answer_by`) on each `TrackedVisit`, and the stage `NEEDS_YOUR_CHOICE`.
+
+**Operations**
+
+- **Added** `POST /operations/bookings/{booking_id}/more-time/` (`operations_booking_more_time`),
+  body `{expected_version, minutes, reason}`: a later arrival agreed with the customer by phone.
+- **Added** `arrival_extended_until`, `customer_choice_until`, `more_time_requests` and
+  `more_time_options` on `OperationsBooking`.
+
+## 1.122.0 - Every professional visit priced on its own; booking updates on WhatsApp and SMS; the visit clock
+
+Additive for clients, with one pricing change. Built after the 30 November 2026 production smoke
+test: no customer had WhatsApp updates (the opt-in existed only on the website), bookings from
+weeks earlier still read "Booked", and a cart with two professionals carried one platform fee.
+
+**Pricing — one rule for the cart, the plan and the quote (`apps.pricing.visit_price`)**
+
+- **Changed** the platform fee is charged per professional visit (a `FIXED` fee of ₹29 is ₹29 on
+  every `PlanUnit`), not once per booking split across its visits. The minimum visit charge was
+  already per visit; the cart estimate now applies it per visit too, so the cart and the checkout
+  agree.
+- **Added** `visits` (`CartVisitEstimate[]`: `key`, `label`, `cart_item_ids`, `subtotal`,
+  `minimum_visit_topup`, `platform_fee`, `tax`, `total`) and `platform_fee_per_visit` (`CartMoney`,
+  null for a percentage fee) on `CartPriceSummary` (`estimate` of `GET /cart/`). `key` and `label`
+  are the slot picker's `scheduling_group_key` and heading. The existing totals are the sums.
+
+**WhatsApp opt-in with a consent receipt (`identity.services.set_whatsapp_updates`)**
+
+- **Added** optional `whatsapp_updates` (boolean, nullable) on `OtpVerify` (`POST /auth/otp/verify/`
+  and `POST /auth/mobile/otp/verify/`): the sign-in screen's switch. Applied only to a person who has
+  never made a WhatsApp choice; omitted or null changes nothing.
+- **Added** optional write-only `consent_source` (`settings` | `checkout` | `booking_page`) on
+  `PUT /auth/privacy/preferences/`. A `WHATSAPP`/`whatsapp-updates` choice now also records (on) or
+  withdraws (off) a `ConsentReceipt` with that source.
+
+**Booking status link (`carts.tracking`)**
+
+- **Added** `GET /track/{code}/` (no authentication, 60/min per IP, `Cache-Control: no-store`,
+  `X-Robots-Tag: noindex`) → `TrackedBooking` (`booking_group_id`, `visits[]` with `service`,
+  `starts_at`, `arrival_window_minutes`, `stage`, `professional_first_name`). Never an address,
+  phone number, start code or price. 404 for an unknown code and for a booking that ended more than
+  7 days ago. The code is `BookingGroup.tracking_code`, made the first time a message needs it.
+
+**The visit clock (`fulfilment.visit_clock`)**
+
+- **Added** `POST /partner/bookings/{booking_id}/confirm-attendance/` (`VersionedCommandSerializer`,
+  `Idempotency-Key`) → `PartnerBooking`: "Yes, I'll be there".
+- **Added** `assignment_acknowledged_at` on `PartnerBooking`; `instant_paused_until` on
+  `PartnerProfile` (`GET /partner/me/`) and `PartnerPresence`.
+- Behaviour: a late visit now notifies both sides; a visit not started by the end of its day is
+  cancelled as a partner no-show with a full refund (refund reason `partner_no_show`), recorded as a
+  `VISIT_NO_SHOW` standing event, and opens a `LATE_NO_SHOW` Operations case; a second no-show in 30
+  days pauses the partner from instant and same-day offers for 7 days, a third also opens a review
+  case. Partners are asked to confirm tomorrow's visits from 19:00; unconfirmed visits are flagged to
+  Operations 3 hours before. Visits started 6+ hours ago with no report open a `PARTIAL_WORK` case.
+
+**Operations**
+
+- **Added** `GET /operations/notification-health/?hours=24` → `NotificationHealth` (`since`, `rows[]`
+  per template code and channel: `total`, `sent`, `pending`, `failed`, `suppressed`,
+  `problem_share`, `needs_attention`, `suppressed_reasons`, `delivery_problems`).
+
+Migrations: `carts.0011_bookinggroup_tracking_code`, `partners.0033_visit_no_show_and_instant_pause`.
 
 ## 1.121.0 - Each "How it works" step has its own photo
 

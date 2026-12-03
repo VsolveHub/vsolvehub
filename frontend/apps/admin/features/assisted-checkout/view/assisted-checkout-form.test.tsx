@@ -140,9 +140,11 @@ describe("confirm before, because there is no undo after", () => {
     fireEvent.click(screen.getByRole("button", { name: /review this checkout/i }));
 
     // Enough to recognise the record you just typed; not enough to be a useful
-    // thing to photograph.
-    expect(screen.getByText(`…${CUSTOMER_ID.slice(-12)}`)).toBeInTheDocument();
+    // thing to photograph. Appears in both the header readout and confirmation summary.
+    expect(screen.getAllByText(`…${CUSTOMER_ID.slice(-12)}`)).toHaveLength(2);
+    expect(screen.getAllByText(`…${QUOTE_ID.slice(-12)}`)).toHaveLength(2);
     expect(screen.queryByText(CUSTOMER_ID)).not.toBeInTheDocument();
+    expect(screen.queryByText(QUOTE_ID)).not.toBeInTheDocument();
   });
 
   it("drops back out of the confirmation when the details are edited", () => {

@@ -98,11 +98,22 @@ class StepUpRequiredApiError(APIException):
 
 
 class OtpInvalidApiError(APIException):
+    """A start code that did not work, and how many more tries this code allows.
+
+    `details.attempts_remaining` is what lets the Partner's screen say "3 tries left" or, at 0,
+    "ask the customer for a new code". It never says *why* a code failed (wrong, expired, used or
+    locked): the count alone is the next step, and it gives nobody a better guess.
+    """
+
     status_code = status.HTTP_400_BAD_REQUEST
     default_code = "otp_invalid"
     error_code = "otp_invalid"
     safe_message = "That code is incorrect, expired or locked."
     retryable = False
+
+    def __init__(self, *, attempts_remaining: int = 0) -> None:
+        super().__init__(detail=self.safe_message, code=self.default_code)
+        self.api_details = {"attempts_remaining": max(0, attempts_remaining)}
 
 
 class SiteDetailsLockedApiError(APIException):

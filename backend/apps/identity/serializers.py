@@ -99,6 +99,16 @@ class OtpVerifySerializer(serializers.Serializer[dict[str, object]]):
         write_only=True,
         help_text="Applied only when this verification creates a new account.",
     )
+    whatsapp_updates = serializers.BooleanField(
+        required=False,
+        allow_null=True,
+        default=None,
+        write_only=True,
+        help_text=(
+            "The sign-in screen's 'Get booking updates on WhatsApp' switch. Applied only to a "
+            "person who has never made a WhatsApp choice; omitted or null changes nothing."
+        ),
+    )
 
     def validate_code(self, value: str) -> str:
         if len(value) != settings.OTP_CODE_LENGTH or not value.isascii() or not value.isdigit():
@@ -311,9 +321,21 @@ class ConsentReceiptSerializer(serializers.ModelSerializer[ConsentReceipt]):
 
 
 class CommunicationPreferenceSerializer(serializers.ModelSerializer[CommunicationPreference]):
+    #: Where the choice was made. Kept on the WhatsApp consent receipt; ignored for other switches.
+    consent_source = serializers.ChoiceField(
+        choices=[
+            ("settings", "Settings"),
+            ("checkout", "Checkout"),
+            ("booking_page", "Booking page"),
+        ],
+        required=False,
+        write_only=True,
+        help_text="Where the choice was made: settings (the default), checkout or booking_page.",
+    )
+
     class Meta:
         model = CommunicationPreference
-        fields = ("channel", "purpose", "is_enabled", "updated_at")
+        fields = ("channel", "purpose", "is_enabled", "consent_source", "updated_at")
         read_only_fields = ("updated_at",)
 
 

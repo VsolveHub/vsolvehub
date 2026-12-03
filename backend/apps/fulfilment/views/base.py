@@ -89,7 +89,7 @@ def _booking_queryset() -> QuerySet[Booking]:
         "fulfilment_unit__booking_group__address",
         "fulfilment_unit__service_area",
         "fulfilment_unit__quote_unit__quote",
-    ).prefetch_related("fulfilment_unit__lines", "work_tasks", "evidence")
+    ).prefetch_related("fulfilment_unit__lines", "work_tasks", "evidence", "more_time_requests")
 
 
 def _customer_booking(booking_id: UUID, customer: User) -> Booking:

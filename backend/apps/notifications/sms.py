@@ -15,7 +15,7 @@ from uuid import UUID
 
 from django.conf import settings
 
-from .channel_plan import route_for
+from .channel_plan import DLT_TAGS, route_for
 from .models import NotificationDelivery, NotificationIntent
 from .outcomes import RETRY, SENT, SKIPPED, clean_value
 from .services import record_delivery_attempt
@@ -27,6 +27,9 @@ logger = logging.getLogger(__name__)
 
 #: A DLT template variable holds at most 30 characters.
 DLT_VARIABLE_MAX_LENGTH: Final[int] = 30
+#: Airtel's length per tag (2026): a typed value may be longer than the old 30. A `{#url#}`
+#: value is a whole registered link; cutting it would send a broken one.
+DLT_VALUE_MAX_LENGTH: Final[dict[str, int]] = {"alphanumeric": 40, "numeric": 40, "url": 120}
 
 
 class SmsPayloadError(ValueError):
@@ -40,13 +43,14 @@ def is_configured() -> bool:
 def sms_values(intent: NotificationIntent) -> dict[str, object]:
     """The template's variables by name, each one line of at most 30 characters."""
 
-    route = route_for(intent.template_code)
-    if route is None or route.channel != NotificationIntent.Channel.SMS:
+    route = route_for(intent.template_code, NotificationIntent.Channel.SMS)
+    if route is None:
         raise SmsPayloadError(f"No SMS route for {intent.template_code}.")
     context = cast(dict[str, Any], intent.context or {})
     values: dict[str, object] = {}
     for key in route.variables:
-        value = clean_value(context.get(key), max_length=DLT_VARIABLE_MAX_LENGTH)
+        limit = DLT_VALUE_MAX_LENGTH.get(DLT_TAGS.get(key, ""), DLT_VARIABLE_MAX_LENGTH)
+        value = clean_value(context.get(key), max_length=limit)
         if not value:
             raise SmsPayloadError(f"{intent.template_code} needs {key}.")
         values[key] = value

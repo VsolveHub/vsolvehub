@@ -20,7 +20,7 @@ export default async function AssistedQuotePage({
     <>
       <Link
         href={`/operations/requests/${requirementId}`}
-        className="text-sm font-medium text-text-link hover:underline"
+        className="inline-flex min-h-10 items-center text-sm font-medium text-text-link hover:underline sm:min-h-0"
       >
         &larr; Back to this request
       </Link>

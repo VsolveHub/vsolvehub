@@ -279,7 +279,15 @@ def verify_login_otp(
     phone_number: str,
     code: str,
     referral_code: str = "",
+    whatsapp_updates: bool | None = None,
 ) -> User:
+    """Sign a person in with the code they were sent.
+
+    `whatsapp_updates` is the switch on the sign-in screen. It is applied only to somebody who has
+    never made a WhatsApp choice: signing in on a new phone, where the switch starts on, must not
+    quietly undo an "off" the person chose earlier in their settings.
+    """
+
     canonical_phone = normalize_phone_number(phone_number)
     verification_failed = False
 
@@ -296,6 +304,8 @@ def verify_login_otp(
                 canonical_phone=canonical_phone,
                 referral_code=referral_code,
             )
+            if whatsapp_updates is not None and not has_whatsapp_choice(user):
+                set_whatsapp_updates(user=user, enabled=whatsapp_updates, source="sign_in")
             return user
 
     if verification_failed:
@@ -530,7 +540,12 @@ def set_communication_preference(
     channel: str,
     purpose: str,
     is_enabled: bool,
+    source: str = "settings",
 ) -> CommunicationPreference:
+    """Save one channel/purpose switch. The WhatsApp opt-in also keeps its consent receipt."""
+
+    if channel == CommunicationPreference.Channel.WHATSAPP and purpose == WHATSAPP_UPDATES_PURPOSE:
+        return set_whatsapp_updates(user=user, enabled=is_enabled, source=source)
     preference, _created = CommunicationPreference.objects.update_or_create(
         user=user,
         channel=channel,
@@ -538,6 +553,64 @@ def set_communication_preference(
         defaults={"is_enabled": is_enabled},
     )
     return preference
+
+
+#: The one switch that lets V Solve Hub message a person on WhatsApp, Customer and Partner alike.
+#: `notifications.whatsapp` sends nothing to anyone without it enabled (WhatsApp's own policy).
+WHATSAPP_UPDATES_PURPOSE = "whatsapp-updates"
+#: The wording people agree to, as shown on the sign-in, checkout and settings screens: "Get
+#: booking updates on WhatsApp from V Solve Hub". Bump it whenever those words change, so every
+#: receipt says which words its person saw.
+WHATSAPP_UPDATES_POLICY_VERSION = "whatsapp-updates-2026-12"
+#: Where a WhatsApp choice was made. Kept on the consent receipt as the proof of how it was given.
+WHATSAPP_CHOICE_SOURCES = ("sign_in", "checkout", "settings", "booking_page")
+
+
+@transaction.atomic
+def set_whatsapp_updates(*, user: User, enabled: bool, source: str) -> CommunicationPreference:
+    """Turn WhatsApp updates on or off for this person, with the receipt that proves the choice.
+
+    On records (or renews) a `ConsentReceipt` for the current wording, with where it was given.
+    Off withdraws every open receipt for the purpose. Both are idempotent: saying the same thing
+    twice changes nothing but the preference's `updated_at`.
+    """
+
+    if source not in WHATSAPP_CHOICE_SOURCES:
+        raise ValueError(f"Unknown WhatsApp choice source {source!r}.")
+    preference, _created = CommunicationPreference.objects.update_or_create(
+        user=user,
+        channel=CommunicationPreference.Channel.WHATSAPP,
+        purpose=WHATSAPP_UPDATES_PURPOSE,
+        defaults={"is_enabled": enabled},
+    )
+    now = timezone.now()
+    if enabled:
+        receipt, created = ConsentReceipt.objects.get_or_create(
+            user=user,
+            purpose=WHATSAPP_UPDATES_PURPOSE,
+            policy_version=WHATSAPP_UPDATES_POLICY_VERSION,
+            defaults={"source": source, "accepted_at": now},
+        )
+        if not created and receipt.withdrawn_at is not None:
+            receipt.withdrawn_at = None
+            receipt.accepted_at = now
+            receipt.source = source
+            receipt.save(update_fields=("withdrawn_at", "accepted_at", "source"))
+    else:
+        ConsentReceipt.objects.filter(
+            user=user, purpose=WHATSAPP_UPDATES_PURPOSE, withdrawn_at__isnull=True
+        ).update(withdrawn_at=now)
+    return preference
+
+
+def has_whatsapp_choice(user: User) -> bool:
+    """Whether this person has ever said yes or no to WhatsApp updates."""
+
+    return CommunicationPreference.objects.filter(
+        user=user,
+        channel=CommunicationPreference.Channel.WHATSAPP,
+        purpose=WHATSAPP_UPDATES_PURPOSE,
+    ).exists()
 
 
 def create_privacy_request(

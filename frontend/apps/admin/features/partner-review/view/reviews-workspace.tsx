@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 
 import { SplitView } from "@vsolve/ui";
 import { ReviewDetail } from "@/features/partner-review/view/review-detail";
@@ -8,10 +8,15 @@ import { ReviewQueue } from "@/features/partner-review/view/review-queue";
 
 export function ReviewsWorkspace() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // True only while the "detail open" history entry this screen pushed is still on the stack.
+  const pushedRef = useRef(false);
 
   useEffect(() => {
     const onPopState = () => {
-      if (selectedId) setSelectedId(null);
+      if (selectedId) {
+        pushedRef.current = false;
+        setSelectedId(null);
+      }
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -22,6 +27,7 @@ export function ReviewsWorkspace() {
     // used to stack entries, so Back stepped through them before it would close the detail.
     if (selectedId === null) {
       window.history.pushState({ detailOpen: true }, "", window.location.href);
+      pushedRef.current = true;
     }
     setSelectedId(id);
   };
@@ -34,8 +40,12 @@ export function ReviewsWorkspace() {
       detailPane={<ReviewDetail applicationId={selectedId} />}
       showDetailOnMobile={!!selectedId}
       onBack={() => {
-        window.history.back();
-        setSelectedId(null);
+        if (pushedRef.current) {
+          // popstate closes the detail and clears the flag.
+          window.history.back();
+        } else {
+          setSelectedId(null);
+        }
       }}
       mobileDetailTitle="Partner application"
     />

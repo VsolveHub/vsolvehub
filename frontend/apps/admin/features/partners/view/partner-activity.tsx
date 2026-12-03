@@ -12,7 +12,13 @@ import { getApiClient } from "@/lib/api/browser";
 
 type Activity = Schemas["OperationsPartnerActivity"];
 
-const WHEN = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const WHEN = new Intl.DateTimeFormat("en-IN", {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
 
 export function usePartnerActivity(partnerId: string) {
   return useQuery({
@@ -45,44 +51,43 @@ export function PartnerActivity({ partnerId }: { partnerId: string }) {
   }
 
   const { balance, bookings } = activity.data;
+  const tiles: { label: string; paise: number; danger?: boolean }[] = [
+    { label: "Payable now", paise: balance.available_paise },
+    { label: "Clearing", paise: balance.clearing_paise },
+    { label: "On hold", paise: balance.held_paise, danger: balance.held_paise > 0 },
+    { label: "Paid out", paise: balance.paid_paise },
+  ];
   return (
-    <div className="space-y-4">
-      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <div>
-          <dt className="text-text-secondary">Payable now</dt>
-          <dd className="font-bold text-text" data-numeric>
-            {formatMoney(balance.available_paise)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-text-secondary">Clearing</dt>
-          <dd className="font-bold text-text" data-numeric>
-            {formatMoney(balance.clearing_paise)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-text-secondary">On hold</dt>
-          <dd className="font-bold text-text" data-numeric>
-            {formatMoney(balance.held_paise)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-text-secondary">Paid out</dt>
-          <dd className="font-bold text-text" data-numeric>
-            {formatMoney(balance.paid_paise)}
-          </dd>
-        </div>
-      </dl>
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {tiles.map((tile) => (
+          <div key={tile.label} className="rounded-card border border-line bg-canvas p-3">
+            <p className="text-xs text-text-secondary">{tile.label}</p>
+            <p
+              className={[
+                "mt-1 text-base font-bold tabular-nums",
+                tile.danger ? "text-danger-text" : "text-text",
+              ].join(" ")}
+              data-numeric
+            >
+              {formatMoney(tile.paise)}
+            </p>
+          </div>
+        ))}
+      </div>
 
       {bookings.length === 0 ? (
-        <p className="text-sm text-text-secondary">No bookings yet.</p>
+        <p className="text-xs text-text-secondary">No bookings recorded yet.</p>
       ) : (
-        <ul className="divide-y divide-line">
+        <ul className="m-0 list-none divide-y divide-line rounded-card border border-line bg-canvas p-0">
           {bookings.map((booking) => (
-            <li key={`${booking.kind}-${booking.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <li
+              key={`${booking.kind}-${booking.id}`}
+              className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs"
+            >
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-text">{booking.title}</p>
-                <p className="text-xs text-text-secondary">
+                <p className="truncate font-bold text-text">{booking.title}</p>
+                <p className="text-text-secondary">
                   {BOOKING_KIND_LABEL[booking.kind]} · {WHEN.format(new Date(booking.when))}
                 </p>
               </div>
@@ -90,7 +95,7 @@ export function PartnerActivity({ partnerId }: { partnerId: string }) {
                 <Badge tone="neutral">{booking.status_label}</Badge>
                 <Link
                   href={bookingHref(booking)}
-                  className="inline-flex items-center text-sm font-semibold text-text-link hover:underline"
+                  className="inline-flex items-center font-semibold text-text-link hover:underline"
                 >
                   Open <ChevronRight aria-hidden className="size-4" />
                 </Link>

@@ -73,6 +73,7 @@ const baseState: Schemas["VisitPlanState"] = {
       completed_at: null,
       estimate_due_at: null,
       cancellation_reason_code: "",
+      arrival_code_length: 4,
     },
   ],
   checkout_available: false,
@@ -110,6 +111,7 @@ beforeEach(() => {
           code: "482916",
           expires_at: "2026-08-21T08:15:00.000Z",
           can_issue: true,
+          code_length: 4,
           server_now: "2026-08-21T08:00:00.000Z",
         }),
       );

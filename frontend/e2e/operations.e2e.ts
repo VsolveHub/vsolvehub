@@ -48,7 +48,7 @@ test.describe("reaching the workspaces", () => {
     await page.goto("/");
 
     const journey: { link: RegExp; heading: RegExp }[] = [
-      { link: /^Partner applications$/, heading: /partner applications/i },
+      { link: /^Partners$/, heading: /^Partners$/i },
       { link: /^Compatibility rules$/, heading: /compatibility rules/i },
       { link: /^Dispatch recovery$/, heading: /dispatch recovery/i },
       { link: /^Offer work$/, heading: /offer work/i },

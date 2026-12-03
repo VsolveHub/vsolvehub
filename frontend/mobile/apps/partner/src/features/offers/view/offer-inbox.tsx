@@ -1,8 +1,12 @@
 // Ported from frontend/apps/partner/features/offers/view/offer-inbox.tsx
 import { describeError, queryKeys } from "@vsolve/query/native";
-import { Button, EmptyState, ErrorState, Skeleton, Text, useT } from "@vsolve/mobile-ui";
+import { Button, EmptyState, ErrorState, Skeleton, Text, useT, useToast } from "@vsolve/mobile-ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { ScrollView, View } from "react-native";
+import { useRouter } from "expo-router";
+import { useEffect, useRef } from "react";
+import { ScrollView, Vibration, View } from "react-native";
+
+import { cancelJobAlert } from "@/features/job-alerts/native";
 
 import {
   isCursorContractFailure,
@@ -16,10 +20,11 @@ import {
   useOfferCommand,
   usePartnerOffers,
   type Offer,
+  type OfferAction,
 } from "../queries";
 import { OfferCard } from "./offer-card";
 
-function describeFailure(error: unknown): string | null {
+export function describeOfferFailure(error: unknown): string | null {
   if (isOfferForbidden(error)) return null;
   if (isOfferReservationConflict(error)) {
     return "Another professional already holds this job. It was not assigned to you.";
@@ -36,19 +41,85 @@ function describeFailure(error: unknown): string | null {
   return `${describeError(error, "mutation").message} We are re-checking this offer's status.`;
 }
 
-function OfferRow({ offer }: { offer: Offer }) {
+/**
+ * Answers already sent from a notification's own buttons in this app session, so a re-render or a
+ * second visit to the same link never sends the answer twice. The command's stable idempotency
+ * key would make a second send harmless; this keeps it from happening at all.
+ */
+const answeredFromAlert = new Set<string>();
+
+/**
+ * Whether a route's `?action=` is an answer from the job alert's own buttons (Accept / Not for
+ * me). The list opens straight onto that offer and sends the answer once, with the same command
+ * the card's own buttons send, so the Partner's one tap on the alert is the whole decision.
+ */
+export function isAlertAction(value: unknown): value is Extract<OfferAction, "accept" | "decline"> {
+  return value === "accept" || value === "decline";
+}
+
+function OfferRow({
+  offer,
+  focused,
+  alertAction,
+}: {
+  offer: Offer;
+  focused: boolean;
+  alertAction: "accept" | "decline" | null;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const { notify } = useToast();
   const command = useOfferCommand();
+
+  function answer(action: OfferAction) {
+    command.mutate(
+      { offerId: offer.id, action },
+      {
+        onSuccess: (answered) => {
+          cancelJobAlert(offer.id);
+          if (action !== "accept") return;
+          Vibration.vibrate(60);
+          if (answered.booking_id) router.push(`/work/jobs/${answered.booking_id}` as never);
+          else notify(t("home.workHome.liveOffer.yours"), "success");
+        },
+      },
+    );
+  }
+
+  // The latest `answer`, for the effect below, without re-running it on every render.
+  const answerRef = useRef(answer);
+  useEffect(() => {
+    answerRef.current = answer;
+  });
+  useEffect(() => {
+    if (!focused || alertAction === null || offer.status !== "OFFERED") return;
+    const key = `${offer.id}:${alertAction}`;
+    if (answeredFromAlert.has(key)) return;
+    answeredFromAlert.add(key);
+    answerRef.current(alertAction);
+  }, [focused, alertAction, offer.id, offer.status]);
+
   return (
-    <OfferCard
-      offer={offer}
-      isBusy={command.isPending}
-      unconfirmedMessage={command.isError ? describeFailure(command.error) : null}
-      onCommand={(action) => command.mutate({ offerId: offer.id, action })}
-    />
+    <View className={focused ? "rounded-card border-2 border-action" : undefined}>
+      <OfferCard
+        offer={offer}
+        isBusy={command.isPending}
+        unconfirmedMessage={command.isError ? describeOfferFailure(command.error) : null}
+        onCommand={answer}
+      />
+    </View>
   );
 }
 
-export function OfferInbox() {
+export function OfferInbox({
+  focusOfferId = null,
+  alertAction = null,
+}: {
+  /** `?offer=`: the offer a Home card or an alert opened this list on. */
+  focusOfferId?: string | null;
+  /** `?action=`: an answer already given on the alert's own buttons. */
+  alertAction?: "accept" | "decline" | null;
+} = {}) {
   const t = useT();
   const queryClient = useQueryClient();
   const offersQuery = usePartnerOffers();
@@ -67,8 +138,13 @@ export function OfferInbox() {
     );
   }
 
-  const offers = offersQuery.data?.pages.flatMap((page) => page.results) ?? [];
+  const loaded = offersQuery.data?.pages.flatMap((page) => page.results) ?? [];
+  // The offer this list was opened on comes first, so it is the one under the Partner's thumb.
+  const offers = focusOfferId
+    ? [...loaded.filter((offer) => offer.id === focusOfferId), ...loaded.filter((offer) => offer.id !== focusOfferId)]
+    : loaded;
   const listError = offersQuery.error;
+  const focusMissing = focusOfferId !== null && !loaded.some((offer) => offer.id === focusOfferId);
 
   if (offersQuery.isError && offers.length === 0) {
     const restartable = isCursorInvalid(listError) || isCursorContractFailure(listError);
@@ -101,6 +177,12 @@ export function OfferInbox() {
             ? "Live updates are paused while you look through older offers."
             : "New offers appear here automatically."}
       </Text>
+      {focusMissing && !offersQuery.isFetching ? (
+        // The alert was for an offer that has already gone (timed out, or the customer cancelled).
+        <Text accessibilityLiveRegion="polite" className="rounded-card bg-surface-sunken p-3 text-sm font-semibold text-text">
+          This job is no longer waiting for an answer.
+        </Text>
+      ) : null}
       {livePollPaused ? (
         <Button variant="outline" onPress={restartFromPageOne}>
           {t("offers.inbox.backToLatest")}
@@ -114,7 +196,12 @@ export function OfferInbox() {
       ) : (
         <View className="gap-3">
           {offers.map((offer) => (
-            <OfferRow key={offer.id} offer={offer} />
+            <OfferRow
+              key={offer.id}
+              offer={offer}
+              focused={offer.id === focusOfferId}
+              alertAction={offer.id === focusOfferId ? alertAction : null}
+            />
           ))}
         </View>
       )}

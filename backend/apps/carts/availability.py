@@ -516,7 +516,7 @@ class InstantAvailability:
     unavailable_reason: str | None
 
 
-def compute_instant_availability(  # noqa: PLR0912, PLR0915
+def compute_instant_availability(  # noqa: PLR0911, PLR0912, PLR0915
     *,
     area: ServiceArea,
     snapshot: AvailabilitySnapshot,
@@ -646,6 +646,23 @@ def compute_instant_availability(  # noqa: PLR0912, PLR0915
                 eta_minutes=None,
                 unavailable_reason="NO_ONLINE_PARTNERS",
             )
+
+    # A partner paused from instant work after missed visits (`fulfilment.visit_clock`) can be
+    # offered no instant job, so they are no instant capacity either: counting them would sell an
+    # instant booking nobody may take.
+    paused_partner_ids = set(
+        PartnerProfile.objects.filter(
+            id__in=candidate_partner_ids, instant_paused_until__gt=now
+        ).values_list("id", flat=True)
+    )
+    candidate_partner_ids = set(candidate_partner_ids) - paused_partner_ids
+    if not candidate_partner_ids:
+        return InstantAvailability(
+            is_available=False,
+            earliest_starts_at=None,
+            eta_minutes=None,
+            unavailable_reason="NO_ONLINE_PARTNERS",
+        )
 
     if reachable_at is None:
         reachable_at = reachability_by_partner(snapshot=snapshot, now=now)

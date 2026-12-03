@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Crew documents are a tab on Applications now; old links land there. */
+/** Crew documents are a mode inside the unified Partners workspace. */
 export default function CrewDocumentsPage() {
-  redirect("/reviews?tab=crew-documents");
+  redirect("/operations/partners?mode=crew-documents");
 }

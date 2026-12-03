@@ -260,8 +260,8 @@ export function AssistantTabOrb({
       <View
         style={{
           position: "relative",
-          height: 28,
-          width: 56,
+          height: 36,
+          width: 52,
           alignItems: "center",
           justifyContent: "center",
           overflow: "visible",
@@ -271,7 +271,7 @@ export function AssistantTabOrb({
         <View
           style={{
             position: "absolute",
-            top: -24,
+            top: -16,
             width: 52,
             height: 52,
             borderRadius: 26,
@@ -327,12 +327,11 @@ export function AssistantTabOrb({
       </View>
       <Text
         style={{
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: "bold",
           textAlign: "center",
-          marginTop: 2,
-          color: active ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.text,
-          lineHeight: 14,
+          color: active ? COLOR_TOKENS.action : COLOR_TOKENS.text,
+          lineHeight: 10,
         }}
       >
         {assistantTabLabel(mode)}

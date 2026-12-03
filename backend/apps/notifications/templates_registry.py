@@ -33,6 +33,7 @@ __all__ = [
     "assert_template_registered",
     "registered_template_codes",
     "render_notification",
+    "render_notification_leniently",
 ]
 
 
@@ -132,8 +133,10 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     # the request is untouched and name the ways out without picking one.
     "m2_rate_card_exhausted": (
         "No partner available right now",
+        # "talk to us", not "get quotes instead": the screens stopped offering quotes for a crew
+        # on 1 Dec 2026, because partners have no crew quote form (owner).
         "Nobody accepted your job at the published rate. Nothing has been charged — open it to "
-        "search wider, get quotes instead, or cancel.",
+        "search wider, talk to us, or cancel.",
     ),
     # ---- A5: visit-first projects --------------------------------------------------------
     "m2_invitation_received": (
@@ -731,6 +734,77 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
         "Your captain couldn't take this item because it doesn't follow the package "
         "guidelines. You have not been charged.",
     ),
+    # ---- The visit clock (`fulfilment.visit_clock`) ---------------------------------------------
+    "customer_visit_late": (
+        "{partner_name} is running late",
+        "Your {service} visit at {time} has not started yet. You can wait, reschedule for free, or "
+        "cancel for a full refund.",
+    ),
+    "customer_booking_cancelled": (
+        "Booking cancelled: {service}",
+        "A refund of ₹{refund_amount} has been started. It usually reaches you in 5-7 working "
+        "days.",
+    ),
+    "customer_visit_no_show": (
+        "Your professional did not come",
+        "We are sorry. Your {service} visit is cancelled and a full refund of ₹{refund_amount} "
+        "has been started.",
+    ),
+    "partner_visit_late": (
+        "You are late for {service}",
+        "The visit was due at {time}. Tap On my way now, or release the job so we can send "
+        "someone else.",
+    ),
+    "partner_visit_confirm_tomorrow": (
+        "Tomorrow at {time}: {service}",
+        "Tell us now if you will go. If you cannot, release the job so we can find someone else "
+        "in time.",
+    ),
+    "partner_job_missed": (
+        "Missed job: {service}",
+        "The visit on {when} did not start, so it was cancelled and the customer refunded. "
+        "{standing}",
+    ),
+    "partner_visit_report_due": (
+        "Finish {service}",
+        "This visit started hours ago and has no report yet. Open the job and tell us how it went.",
+    ),
+    # ---- Running late (`fulfilment.more_time`) ---------------------------------------------------
+    "customer_partner_running_late": (
+        "{partner_name} is running late",
+        "They will now reach you by {time} for your {service}. You can wait, pick a new time for "
+        "free, or cancel for a full refund.",
+    ),
+    "customer_more_time_request": (
+        "{partner_name} needs more time",
+        "They can reach you by {time} for your {service}. Allow it, or pick a new time or cancel "
+        "for free. Please answer by {reply_by}.",
+    ),
+    "customer_partner_cant_come": (
+        "Your professional cannot come",
+        "Pick a new time for your {service} for free, or get a full refund. If we do not hear "
+        "from you by {time}, we refund you in full automatically.",
+    ),
+    "customer_professional_changed": (
+        "Your professional has changed",
+        "{partner_name} will now come for your {service} on {when}. Nothing else changes.",
+    ),
+    "customer_visit_checking_on_partner": (
+        "We are checking on {partner_name}",
+        "They have not set off for your {service} yet. We are calling them and will update you.",
+    ),
+    "partner_more_time_allowed": (
+        "The customer will wait",
+        "Reach them by {time} for {service}. Tap On my way when you set off.",
+    ),
+    "partner_more_time_expired": (
+        "No answer from the customer",
+        "They did not answer about {service}. Call them, or hand the job back.",
+    ),
+    "partner_visit_set_off_now": (
+        "Set off for {service}",
+        "It starts at {time}. Tap On my way, or tell the customer if you are running late.",
+    ),
 }
 
 
@@ -749,6 +823,25 @@ def assert_template_registered(template_code: str) -> None:
 
     if template_code not in _TEMPLATES:
         raise UnknownTemplateError(template_code)
+
+
+class _Blank(dict[str, Any]):
+    def __missing__(self, key: str) -> str:
+        return ""
+
+
+def render_notification_leniently(
+    *, template_code: str, context: dict[str, Any]
+) -> RenderedNotification:
+    """Render with any missing value left blank: for the feed, so one stored notice written before
+    its copy changed cannot take the whole list down. The caller logs that it happened."""
+
+    assert_template_registered(template_code)
+    title_template, body_template = _TEMPLATES[template_code]
+    values = _Blank(context)
+    return RenderedNotification(
+        title=title_template.format_map(values), body=body_template.format_map(values)
+    )
 
 
 def render_notification(*, template_code: str, context: dict[str, Any]) -> RenderedNotification:

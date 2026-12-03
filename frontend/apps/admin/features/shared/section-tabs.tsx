@@ -48,13 +48,17 @@ export function SectionTabs({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6">
+    <div className="flex w-full max-w-7xl flex-col gap-4">
       <header>
         <h1 className="text-2xl font-bold text-navy-900">{title}</h1>
         <p className="mt-1 text-sm text-text-secondary">{description}</p>
       </header>
       {lead}
-      <div role="tablist" aria-label={title} className="flex flex-wrap gap-1 border-b border-line">
+      <div
+        role="tablist"
+        aria-label={title}
+        className="flex shrink-0 flex-wrap gap-1 border-b border-line"
+      >
         {tabs.map((entry) => {
           const on = entry.id === current;
           return (
@@ -65,7 +69,7 @@ export function SectionTabs({
               aria-selected={on}
               onClick={() => select(entry.id)}
               className={cn(
-                "-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
+                "inline-flex min-h-11 shrink-0 whitespace-nowrap items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium transition-colors",
                 on
                   ? "border-action text-text-link"
                   : "border-transparent text-text-secondary hover:border-line-strong hover:text-text",

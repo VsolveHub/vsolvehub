@@ -71,11 +71,9 @@ export function VisitStartCode({ bookingId, status }: { bookingId: string; statu
           </View>
         </View>
       ) : (
-        <View className="mt-3 flex-row justify-center gap-2.5">
-          {[0, 1, 2, 3].map((index) => (
-            <View key={index} className="h-16 w-12 rounded-xl bg-navy-900 opacity-60" />
-          ))}
-        </View>
+        // While the code loads: one neutral bar, not a guessed number of empty boxes. The
+        // count is the server's (`code_length`) and only known once the code arrives.
+        <View accessibilityLabel="Getting your start code" className="mt-3 h-16 rounded-xl bg-navy-800 opacity-60" />
       )}
     </View>
   );

@@ -22,7 +22,7 @@ export function ApplicationsPage() {
           <ReviewsWorkspace />
         </div>
       ) : (
-        <div className="overflow-auto pb-6">
+        <div className="pb-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <p className="mb-4 max-w-prose text-sm text-text-secondary">
             Check crew members&apos; identity documents and record the result before a partner can
             assign them to customer work.

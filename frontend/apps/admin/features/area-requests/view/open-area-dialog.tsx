@@ -140,7 +140,7 @@ function OpenAreaForm({
           </div>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Area name" required>
             <Input
               value={name}
@@ -161,7 +161,7 @@ function OpenAreaForm({
         </Field>
 
         {!group.in_pin_list ? (
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="City" required description="We have not loaded this PIN yet">
               <Input value={city} onChange={(e) => setCity(e.target.value)} />
             </Field>
@@ -197,7 +197,7 @@ function OpenAreaForm({
 
         {progress ? <p className="text-xs text-text-secondary">{progress}</p> : null}
 
-        <div className="flex justify-end gap-3 pt-4 border-t border-line">
+        <div className="flex flex-wrap justify-end gap-3 pt-4 border-t border-line">
           <Button variant="secondary" onClick={() => onOpenChange(false)} type="button" disabled={busy}>
             Cancel
           </Button>

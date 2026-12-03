@@ -1,6 +1,7 @@
 "use client";
 
 import type { OtpFlow } from "@vsolve/query";
+import { SignInWhatsAppSwitch } from "@/features/session/whatsapp-sign-in";
 import { Button, ErrorState, Field, Input, Logo, cn, formatDuration } from "@vsolve/ui";
 import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { LoginReferralInput } from "./login-referral-input";
@@ -220,6 +221,8 @@ function CustomerLoginForm({
           />
 
           <LoginReferralInput />
+
+          <SignInWhatsAppSwitch />
 
           <Button
             type="submit"

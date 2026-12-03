@@ -74,6 +74,26 @@ def request_fingerprint(payload: object) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+class CommitThenRaise(Exception):  # noqa: N818 - a control-flow signal, not an error of its own
+    """A refusal whose writes must survive it: a spent guess at a one-time code.
+
+    A command that raises normally rolls back everything it wrote, which is right for nearly every
+    refusal. It is exactly wrong for a wrong code: the attempt counter is the attempt limit, and
+    rolling it back with the refusal hands out unlimited guesses. Before this existed, the start
+    code, the visit arrival code and the project completion code all counted a wrong guess inside
+    `execute_idempotent`'s transaction and then lost it to that same rollback, so over HTTP the
+    five-try limit never applied.
+
+    Raised from inside a command, it makes `execute_idempotent` commit what the command wrote,
+    forget the idempotency record (the key was not spent on an answer, so the Partner's next try
+    with the corrected code may reuse it), and then raise `error` as the response.
+    """
+
+    def __init__(self, error: Exception) -> None:
+        super().__init__(str(error))
+        self.error = error
+
+
 def execute_idempotent(
     *,
     actor: AbstractBaseUser | None,
@@ -84,6 +104,7 @@ def execute_idempotent(
 ) -> CommandResult:
     """Run one state-changing command once and replay its persisted response safely."""
     fingerprint = request_fingerprint(request_payload)
+    refusal: Exception | None = None
     try:
         with transaction.atomic():
             record, created = IdempotencyRecord.objects.select_for_update().get_or_create(
@@ -103,19 +124,29 @@ def execute_idempotent(
                     )
                 raise IdempotencyInProgressError
 
-            status_code, body = command()
-            body = _storable(body)
-            record.status = IdempotencyRecord.Status.COMPLETED
-            record.response_status = status_code
-            record.response_body = body
-            record.completed_at = timezone.now()
-            record.save(
-                update_fields=("status", "response_status", "response_body", "completed_at"),
-            )
-            return CommandResult(status_code=status_code, body=body)
+            try:
+                status_code, body = command()
+            except CommitThenRaise as signal:
+                record.delete()
+                refusal = signal.error
+            else:
+                body = _storable(body)
+                record.status = IdempotencyRecord.Status.COMPLETED
+                record.response_status = status_code
+                record.response_body = body
+                record.completed_at = timezone.now()
+                record.save(
+                    update_fields=("status", "response_status", "response_body", "completed_at"),
+                )
+                return CommandResult(status_code=status_code, body=body)
     except IntegrityError as exc:
         # A concurrent insert won the unique constraint. Its result is authoritative on retry.
         raise IdempotencyInProgressError from exc
+    # Only reached through `CommitThenRaise`: the transaction above has committed the spent
+    # attempt, and the refusal is now the answer.
+    if refusal is None:  # pragma: no cover - every path out of the block returns or sets it
+        raise RuntimeError("execute_idempotent finished without an answer.")
+    raise refusal
 
 
 def enqueue_outbox_event(

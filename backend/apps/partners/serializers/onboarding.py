@@ -465,7 +465,9 @@ class PartnerProfileSerializer(serializers.ModelSerializer[PartnerProfile]):
     anyone else: no reviewer, no internal review notes, no other Partner's areas.
     `approval_status` is published because it decides whether they can work at
     all, and a Partner is entitled to know that without reading it off a rejected
-    request.
+    request. `instant_paused_until` likewise: a partner paused from instant offers
+    after missed visits (`fulfilment.visit_clock`) is told until when, not left to
+    wonder why the offers stopped.
     """
 
     phone_number = serializers.CharField(source="user.phone_number", read_only=True)
@@ -489,6 +491,7 @@ class PartnerProfileSerializer(serializers.ModelSerializer[PartnerProfile]):
             "member_since",
             "has_payout_account",
             "default_location_text",
+            "instant_paused_until",
         )
         read_only_fields = fields
 

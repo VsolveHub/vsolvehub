@@ -196,7 +196,7 @@ def preset_question_schema(requirement: CustomerRequirement) -> dict[str, object
     schema = _configuration(requirement).a3_preset_question_schema
     if not schema:
         raise PolicyUnavailableError(
-            "This service has no instant-booking preset yet, so we will collect quotes instead.",
+            "This service has no instant-booking preset yet, so we cannot book it instantly.",
         )
     return dict(schema)
 
@@ -244,8 +244,8 @@ def cascade_policy(requirement: CustomerRequirement) -> CascadePolicy:
         or hold_seconds is None
     ):
         raise PolicyUnavailableError(
-            "We have not set up instant crew dispatch for this service yet, so we will collect "
-            "quotes instead.",
+            "We have not set up instant crew dispatch for this service yet, so we cannot book "
+            "a crew instantly.",
         )
     if wave_size <= 0 or max_waves <= 0 or offer_timeout <= 0 or hold_seconds <= 0:
         raise PolicyUnavailableError(

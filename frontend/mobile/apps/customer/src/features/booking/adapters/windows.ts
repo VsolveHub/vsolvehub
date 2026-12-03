@@ -44,6 +44,8 @@ export interface WindowView {
   isAvailable: boolean;
   /** Why it cannot be booked. Null when it can. */
   unavailableLabel: string | null;
+  /** The server's reason code (`PAST`, `TOO_SOON`, `NO_CAPACITY`, …). Null when bookable. */
+  unavailableReason: string | null;
   /**
    * "about 40 min" — the job itself, not the arrival window.
    *
@@ -162,6 +164,7 @@ export function toWindowView(
     label: `${formatTime(window.starts_at, formatters)} – ${formatTime(window.ends_at, formatters)}`,
     startLabel: formatTime(window.starts_at, formatters),
     isAvailable: window.is_available,
+    unavailableReason: window.is_available ? null : (window.unavailable_reason ?? null),
     unavailableLabel: window.is_available
       ? null
       : (window.unavailable_reason && UNAVAILABLE_LABELS[window.unavailable_reason]) ??
@@ -238,5 +241,37 @@ export function toWindowsView(response: PublishedWindows): WindowsView {
     isEmpty: days.every((day) => !day.hasAvailability),
     isPreliminary: response.availability_is_preliminary,
     instant,
+  };
+}
+
+/**
+ * What to say when no start time can be booked, from the server's own reasons.
+ *
+ * It used to say "past or outside working hours" whatever the cause. At 22:08 one evening that was
+ * shown for an electrician while tomorrow morning was inside working hours: the real reason was that
+ * no electrician was free near the customer, and saying so is both true and something they can act
+ * on. The commonest reason across the still-future slots decides the words.
+ */
+export function noStartsMessage(days: readonly WindowDayView[]): { title: string; description: string } {
+  const reasons = days.flatMap((day) =>
+    day.windows.map((window) => window.unavailableReason).filter((reason) => reason !== null && reason !== "PAST"),
+  );
+  if (reasons.includes("NO_CAPACITY")) {
+    return {
+      title: "No professional is free near you",
+      description:
+        "Nobody who does this work is free at this address in the next few days. Nothing has been booked. Try another day later, or call us and we will arrange it.",
+    };
+  }
+  if (reasons.includes("TOO_SOON")) {
+    return {
+      title: "The open times are too soon to book",
+      description: "A professional cannot reach you in time for the times left today. Nothing has been booked. Try again tomorrow.",
+    };
+  }
+  return {
+    title: "No start times are open right now",
+    description:
+      "Every slot in the next few days is either past or outside working hours for this area. Nothing has been booked.",
   };
 }

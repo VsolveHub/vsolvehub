@@ -53,13 +53,14 @@ describe("versioned rental fee", () => {
     client.POST.mockResolvedValue(ok({ percent: 12, current: { ...v2, effective_from: v1.effective_from }, upcoming: [], history: [v1] }));
     renderForm();
 
+    fireEvent.click(await screen.findByRole("button", { name: "Change fee…" }));
     fireEvent.change(await screen.findByLabelText(/Percent/), { target: { value: "12" } });
     const review = screen.getByRole("button", { name: "Review change" });
     expect(review).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText(/Approval reference/), { target: { value: "FIN-14" } });
     fireEvent.click(review);
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Add version" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: /Set the rental fee to 12%/ })).getByRole("button", { name: "Add version" }));
 
     await waitFor(() =>
       expect(client.POST).toHaveBeenCalledWith("/api/v1/ops/rentals/platform-fee", {
@@ -68,6 +69,29 @@ describe("versioned rental fee", () => {
     );
     expect(client.PUT).not.toHaveBeenCalled();
     expect(await screen.findByText("Earlier versions")).toBeInTheDocument();
+  });
+
+  it("shows live diff preview and supports scheduling for a later date", async () => {
+    client.GET.mockResolvedValue(ok({ percent: 0, current: null, upcoming: [], history: [] }));
+    client.POST.mockResolvedValue(ok({ percent: 0, current: null, upcoming: [v2], history: [] }));
+    renderForm();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Set fee…" }));
+    expect(screen.getByText("No fee")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Percent/), { target: { value: "12" } });
+    expect(screen.getByText("12% of daily rate")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: /Later/ }));
+    fireEvent.change(screen.getByLabelText("Takes effect at"), { target: { value: "2026-12-01T00:00" } });
+    fireEvent.change(screen.getByLabelText(/Approval reference/), { target: { value: "FIN-14" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review change" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: /Set the rental fee to 12%/ })).getByRole("button", { name: "Add version" }));
+
+    await waitFor(() =>
+      expect(client.POST).toHaveBeenCalledWith("/api/v1/ops/rentals/platform-fee", {
+        body: expect.objectContaining({ percent: 12, approval_reference: "FIN-14" }),
+      }),
+    );
   });
 
   it("withdraws a scheduled version", async () => {

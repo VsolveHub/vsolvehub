@@ -17,6 +17,10 @@ command, so a client that skips its own disabled button still gets a 409.
 * Both close together at the scheduled end plus `M1_ARRIVAL_CLOSE_GRACE_MINUTES`. The scheduled end
   is the later of the job's estimated duration and the arrival window promised to the Customer, so
   a Partner who arrives at the very end of a promised window can always still be let in.
+* **A later time the Customer agreed to** (`Booking.arrival_extended_until`, set through
+  `apps.fulfilment.more_time`) keeps both open until that time plus
+  `M1_MORE_TIME_GRACE_MINUTES`, if that is later still. The Customer's yes is what reopens a
+  closed window; the start code at the door still decides whether work begins.
 
 ## The one override
 
@@ -102,13 +106,18 @@ def booking_gates(booking: Booking, unit: FulfilmentUnit | None, now: datetime) 
     scheduled_end = start + timedelta(
         minutes=max(booking.estimated_duration_minutes, promised_minutes)
     )
+    closes_at = scheduled_end + timedelta(minutes=settings.M1_ARRIVAL_CLOSE_GRACE_MINUTES)
+    if booking.arrival_extended_until is not None:
+        agreed = booking.arrival_extended_until + timedelta(
+            minutes=settings.M1_MORE_TIME_GRACE_MINUTES
+        )
+        closes_at = max(closes_at, agreed)
     return BookingGates(
         now=now,
         address_unlocks_at=start - timedelta(minutes=settings.M1_ADDRESS_UNLOCK_MINUTES),
         en_route_opens_at=start - timedelta(minutes=settings.M1_EN_ROUTE_OPENS_MINUTES),
         arrival_opens_at=start - timedelta(minutes=settings.M1_ARRIVAL_OPENS_MINUTES),
-        arrival_closes_at=scheduled_end
-        + timedelta(minutes=settings.M1_ARRIVAL_CLOSE_GRACE_MINUTES),
+        arrival_closes_at=closes_at,
     )
 
 

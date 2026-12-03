@@ -1,7 +1,19 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Card, ErrorState, Field, Input, Spinner, formatMoney } from "@vsolve/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  Field,
+  Input,
+  Select,
+  Spinner,
+  Textarea,
+  cn,
+  formatMoney,
+} from "@vsolve/ui";
 import { useMemo, useState } from "react";
 
 import {
@@ -129,34 +141,39 @@ export function VendorPlansWorkspace() {
   }
 
   return (
-    <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-      <Card padding="md">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold">Plans by service</h2>
-            <p className="mt-1 text-sm text-text-secondary">
+    <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:items-start">
+      <Card padding="md" className="min-w-0">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-bold text-text">Plans by service</h2>
+            <p className="mt-1 text-sm leading-5 text-text-secondary">
               A blank service applies the plan to every listing service. Premium placement stays an
               add-on on the plan that lists it.
             </p>
           </div>
-          <select
-            value={serviceFilter}
-            onChange={(event) => setServiceFilter(event.target.value)}
-            className="rounded-lg border border-line bg-white px-3 py-2 text-sm"
-          >
-            <option value="ALL">All plans</option>
-            <option value="GLOBAL">All services</option>
-            {catalog.data.services.map((service) => (
-              <option key={service.id} value={service.id}>
-                {service.name}
-              </option>
-            ))}
-          </select>
+          <div className="w-full shrink-0 sm:w-48">
+            <Select
+              aria-label="Filter plans by service"
+              value={serviceFilter}
+              onChange={(event) => setServiceFilter(event.target.value)}
+              className="min-h-10 border-line py-2 text-sm shadow-2xs hover:border-line-strong sm:min-h-9 sm:py-1.5"
+            >
+              <option value="ALL">All plans</option>
+              <option value="GLOBAL">All services</option>
+              {catalog.data.services.map((service) => (
+                <option key={service.id} value={service.id}>
+                  {service.name}
+                </option>
+              ))}
+            </Select>
+          </div>
         </div>
 
-        <ul className="mt-4 divide-y divide-line">
+        <ul className="mt-4 flex flex-col gap-2">
           {visiblePlans.length === 0 ? (
-            <li className="py-6 text-sm text-text-secondary">No plans for this filter.</li>
+            <li className="rounded-control border border-line bg-surface-sunken/50 px-4 py-6 text-center text-sm text-text-secondary">
+              No plans match this filter yet.
+            </li>
           ) : (
             visiblePlans.map((plan) => {
               const active = plan.id === selectedId;
@@ -164,27 +181,43 @@ export function VendorPlansWorkspace() {
                 <li key={plan.id}>
                   <button
                     type="button"
+                    aria-pressed={active}
                     onClick={() => {
                       setSelectedId(plan.id);
                       setForm(formFromPlan(plan));
                       setFormError(null);
                     }}
-                    className={[
-                      "flex w-full flex-col gap-1 px-2 py-3 text-left text-sm",
-                      active ? "bg-selected-surface" : "hover:bg-surface-hover",
-                    ].join(" ")}
+                    className={cn(
+                      "flex w-full items-start justify-between gap-3 rounded-control border px-3.5 py-3 text-left transition-colors",
+                      "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+                      active
+                        ? "border-action-line bg-action-surface"
+                        : "border-line bg-surface hover:border-line-strong hover:bg-surface-hover",
+                    )}
                   >
-                    <span className="font-semibold text-text">
-                      {plan.name}
-                      <span className="ml-2 font-mono text-xs font-normal text-text-muted">
-                        {plan.code}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-text">{plan.name}</span>
+                        <span className="rounded bg-surface-sunken px-1.5 py-0.5 font-mono text-xs font-medium text-text-muted">
+                          {plan.code}
+                        </span>
+                        {!plan.is_active ? <Badge tone="neutral">Inactive</Badge> : null}
+                      </div>
+                      <p className="mt-1 text-xs text-text-secondary">
+                        {plan.service_name ?? "All services"} · {plan.duration_days} days ·{" "}
+                        {plan.max_active_listings} live posts
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right tabular-nums" data-numeric>
+                      <span className="block text-sm font-bold text-text">
+                        {formatMoney(plan.price_paise)}
                       </span>
-                    </span>
-                    <span className="text-xs text-text-secondary">
-                      {plan.service_name ?? "All services"} · {formatMoney(plan.price_paise)} ·{" "}
-                      {plan.duration_days} days · {plan.max_active_listings} live posts
-                      {plan.is_active ? "" : " · inactive"}
-                    </span>
+                      {plan.premium_price_paise > 0 ? (
+                        <span className="mt-0.5 block text-xs text-text-muted">
+                          +{formatMoney(plan.premium_price_paise)} boost
+                        </span>
+                      ) : null}
+                    </div>
                   </button>
                 </li>
               );
@@ -193,11 +226,13 @@ export function VendorPlansWorkspace() {
         </ul>
       </Card>
 
-      <Card padding="md">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold">{selected ? "Edit plan" : "New plan"}</h2>
+      <Card padding="md" className="min-w-0">
+        <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
+          <h2 className="text-base font-bold text-text">{selected ? "Edit plan" : "New plan"}</h2>
           <Button
+            size="sm"
             variant="outline"
+            className="min-h-9"
             onClick={() => {
               setSelectedId(null);
               setForm(EMPTY_FORM);
@@ -209,17 +244,16 @@ export function VendorPlansWorkspace() {
         </div>
 
         <form
-          className="mt-4 grid gap-3"
+          className="mt-4 grid gap-3.5"
           onSubmit={(event) => {
             event.preventDefault();
             saveMutation.mutate();
           }}
         >
           <Field label="Service" showOptional={false}>
-            <select
+            <Select
               value={form.serviceId}
               onChange={(event) => setForm((current) => ({ ...current, serviceId: event.target.value }))}
-              className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm"
             >
               <option value="">All services</option>
               {catalog.data.services.map((service) => (
@@ -227,7 +261,7 @@ export function VendorPlansWorkspace() {
                   {service.subcategory_name} — {service.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           {!selected ? (
             <Field label="Code" showOptional={false}>
@@ -246,6 +280,7 @@ export function VendorPlansWorkspace() {
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Plan price (₹)" showOptional={false}>
               <Input
+                inputMode="decimal"
                 value={form.priceRupees}
                 onChange={(event) =>
                   setForm((current) => ({ ...current, priceRupees: event.target.value }))
@@ -254,6 +289,7 @@ export function VendorPlansWorkspace() {
             </Field>
             <Field label="Premium add-on (₹)" showOptional={false}>
               <Input
+                inputMode="decimal"
                 value={form.premiumPriceRupees}
                 onChange={(event) =>
                   setForm((current) => ({ ...current, premiumPriceRupees: event.target.value }))
@@ -262,6 +298,7 @@ export function VendorPlansWorkspace() {
             </Field>
             <Field label="Duration (days)" showOptional={false}>
               <Input
+                inputMode="numeric"
                 value={form.durationDays}
                 onChange={(event) =>
                   setForm((current) => ({ ...current, durationDays: event.target.value }))
@@ -270,6 +307,7 @@ export function VendorPlansWorkspace() {
             </Field>
             <Field label="Max live listings" showOptional={false}>
               <Input
+                inputMode="numeric"
                 value={form.maxActiveListings}
                 onChange={(event) =>
                   setForm((current) => ({ ...current, maxActiveListings: event.target.value }))
@@ -278,12 +316,16 @@ export function VendorPlansWorkspace() {
             </Field>
           </div>
           <fieldset className="grid gap-2">
-            <legend className="text-sm font-medium">Premium capabilities</legend>
+            <legend className="mb-1 text-sm font-semibold text-text">Premium capabilities</legend>
             {PREMIUM_CAPABILITIES.map((capability) => (
-              <label key={capability.code} className="flex items-center gap-2 text-sm">
+              <label
+                key={capability.code}
+                className="flex cursor-pointer items-start gap-2.5 rounded-control border border-line bg-surface-sunken/40 px-3 py-2 text-sm text-text transition-colors hover:bg-surface-sunken/80"
+              >
                 <input
                   type="checkbox"
                   checked={form.capabilities.includes(capability.code)}
+                  className="mt-0.5 size-4 shrink-0 rounded accent-action"
                   onChange={(event) => {
                     setForm((current) => ({
                       ...current,
@@ -293,30 +335,34 @@ export function VendorPlansWorkspace() {
                     }));
                   }}
                 />
-                {capability.label}
+                <span className="leading-snug">{capability.label}</span>
               </label>
             ))}
           </fieldset>
           <Field label="Additional details">
-            <textarea
+            <Textarea
               value={form.details}
               onChange={(event) => setForm((current) => ({ ...current, details: event.target.value }))}
               rows={4}
-              className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm"
             />
           </Field>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-control border border-line bg-surface-sunken/40 px-3 py-2.5 text-sm font-medium text-text transition-colors hover:bg-surface-sunken/80">
             <input
               type="checkbox"
               checked={form.isActive}
+              className="size-4 shrink-0 rounded accent-action"
               onChange={(event) =>
                 setForm((current) => ({ ...current, isActive: event.target.checked }))
               }
             />
-            Active — partners can buy this plan
+            <span>Active — partners can buy this plan</span>
           </label>
-          {formError ? <p className="text-sm text-rose-700">{formError}</p> : null}
-          <Button type="submit" loading={saveMutation.isPending}>
+          {formError ? (
+            <p role="alert" className="text-sm font-medium text-danger-text">
+              {formError}
+            </p>
+          ) : null}
+          <Button type="submit" className="min-h-11" loading={saveMutation.isPending}>
             {selected ? "Save plan" : "Create plan"}
           </Button>
         </form>

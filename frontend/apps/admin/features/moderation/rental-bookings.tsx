@@ -72,7 +72,7 @@ export function RentalBookings() {
         Newest first. Search covers every booking, not just the ones on screen. Use the status to
         find delivery requests waiting on an owner, or payments that never finished.
       </p>
-      <div className="grid gap-3 sm:grid-cols-[1fr_16rem]">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_16rem]">
         <Field label="Search">
           <Input
             value={search}
@@ -118,7 +118,7 @@ export function RentalBookings() {
                   </Badge>
                 </div>
 
-                <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+                <dl className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
                   <div>
                     <dt className="text-xs font-semibold uppercase text-text-muted">Customer</dt>
                     <dd className="text-navy-900">{row.customer_name || "—"}</dd>

@@ -213,7 +213,7 @@ export function RunReviewDialog({
         </p>
       ) : (
         <div className="flex flex-col gap-4 text-sm">
-          <dl className="grid grid-cols-2 gap-3 rounded-control border border-line p-3">
+          <dl className="grid grid-cols-1 gap-3 rounded-control border border-line p-3 sm:grid-cols-2">
             <div>
               <dt className="text-xs text-text-muted">Will be sent</dt>
               <dd data-numeric className="font-semibold text-text">

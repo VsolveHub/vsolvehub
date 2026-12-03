@@ -1,10 +1,11 @@
 // Ported from frontend/apps/customer/features/quotes/view/confirm-choice-screen.tsx
 import { blocksNewSelection, isSelectionConflict } from "@vsolve/query/native";
-import { COLOR_TOKENS, Button, ErrorState, Skeleton, Text, buttonStyles, cn } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, ErrorState, Skeleton, Text, cn } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 
+import { TalkToUs, requestSupportMessage } from "@/features/support/view/talk-to-us";
 import { requestEstimateHref, requestQuotesHref } from "@/lib/routes";
 import { formatCoverageTerms } from "@/lib/guarantee-presentation";
 
@@ -31,11 +32,11 @@ export function ConfirmChoice({ requirementId, proposalId }: { requirementId: st
   const card = access.list?.cards.find((entry) => entry.proposalId === proposalId) ?? null;
   const canChoose = !blocksNewSelection(selectionQuery.data ?? null);
   const supportAction = (
-    <Link href="/account/messages" asChild>
-      <Pressable accessibilityRole="button" className={buttonStyles({ variant: "outline" })}>
-        <Text className="text-sm font-semibold text-text">Talk to us about this</Text>
-      </Pressable>
-    </Link>
+    <TalkToUs
+      variant="outline"
+      label="Talk to us about this"
+      message={requestSupportMessage(requirementId)}
+    />
   );
 
   if (access.isPending) {

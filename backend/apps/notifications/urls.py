@@ -2,6 +2,7 @@
 
 from django.urls import path
 
+from apps.notifications.health import NotificationHealthView
 from apps.notifications.streaming import PartnerOfferStreamView
 from apps.notifications.views import (
     CustomerPushNotificationPreferencesView,
@@ -19,6 +20,12 @@ from apps.notifications.views import (
 from apps.notifications.whatsapp_webhook import WhatsAppWebhookView
 
 urlpatterns = [
+    # Operations: is every notice reaching people, channel by channel (`notifications.health`).
+    path(
+        "operations/notification-health/",
+        NotificationHealthView.as_view(),
+        name="operations-notification-health",
+    ),
     # Meta's WhatsApp status callbacks. Signed by Meta, not a client route; see the module.
     path(
         "notification-webhooks/whatsapp/",

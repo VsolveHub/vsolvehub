@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/work-stack/view/visit-job-view.tsx
-import { serverClock } from "@vsolve/api-client";
+import { codeAttemptsRemaining, isWrongJobCode, serverClock } from "@vsolve/api-client";
 import { describeError, useServerCountdown } from "@vsolve/query/native";
 import { ErrorState, Text, cn, formatMoney, useT } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
@@ -15,6 +15,7 @@ import {
   canRelease,
   canReportCompletion,
   canStartWork,
+  isVisitLate,
   useMarkArrived,
   useMarkCustomerUnavailable,
   useMarkEnRoute,
@@ -33,20 +34,19 @@ import { isInAppMapAvailable, useAreaCenter, usePartnerPosition, useVisitRoute }
 
 import { formatStartsIn, visitTimeline, type TimelineStep } from "../model/visit-timeline";
 import { BookingSupport } from "./booking-support";
-import { CodeBoxes } from "./code-boxes";
+import { CodeBoxes, wrongCodeMessage } from "./code-boxes";
+import { ConfirmAttendanceCard } from "./confirm-attendance-card";
 import { CompletionRating } from "./completion-rating";
 import { JobSheet, SHEET_SNAPS } from "./job-sheet";
 import { Pictogram, type PictogramName } from "./pictogram";
 import { ReleaseAction } from "./release-action";
+import { RunningLateCard } from "./running-late-card";
 import { SlideToConfirm } from "./slide-to-confirm";
 import { VisitAreaMap } from "./visit-area-map";
 import { VisitRouteMap, describeRoute } from "./visit-route-map";
 
 /** Statuses that are about getting to the Customer: the map is the screen. */
 const MAP_STAGES: readonly VisitStatus[] = ["CONFIRMED", "EN_ROUTE", "ARRIVED"];
-
-/** The shortest start code the Partner may submit; the server decides whether it is right. */
-const MIN_CODE_DIGITS = 4;
 
 /**
  * The visit screen, one layout per stage (owner decision, 5 November 2026; spec in
@@ -123,6 +123,23 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
   const bottomInset = areaHeight * SHEET_SNAPS[startSnap]!;
   // The timeline already says when "I am on my way" opens; a notice only adds what it cannot.
   const showGateNotice = gate !== null && !(booked && gate.state === "not_yet");
+  // From the server (contract 1.124.0), never guessed here.
+  const codeLength = visit.start_code_length;
+  const wrongCode = isWrongJobCode(verify.error);
+
+  function submitCode(digits: string) {
+    if (digits.length !== codeLength || verify.isPending) return;
+    verify.mutate(
+      { bookingId: visit.id, expectedVersion: visit.version, code: digits },
+      {
+        // Cleared so the next try is four deliberate taps: left in place, the first digit changed
+        // would resubmit the wrong code and spend another try before the fix was finished.
+        onError: (error) => {
+          if (isWrongJobCode(error)) setCode("");
+        },
+      },
+    );
+  }
 
   let footer: React.ReactNode = null;
   if (canGoEnRoute(visit)) {
@@ -135,8 +152,8 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
         tone="success"
         icon="power"
         label={t("work.visitJob.startWork")}
-        disabled={code.length < MIN_CODE_DIGITS || verify.isPending}
-        onPress={() => verify.mutate({ bookingId: visit.id, expectedVersion: visit.version, code })}
+        disabled={code.length !== codeLength || verify.isPending}
+        onPress={() => submitCode(code)}
       />
     );
   }
@@ -154,7 +171,14 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
       {/* Floating over the map. The app's own header already has Back. */}
       <View pointerEvents="box-none" className="absolute inset-x-0 top-0 flex-row items-start justify-between gap-2 px-4 pt-3">
         <View pointerEvents="box-none" className="items-start gap-2">
-          <Text className="rounded-full bg-surface px-4 py-2 text-xs font-extrabold uppercase tracking-[0.05em] text-text shadow-md">{status.label}</Text>
+          <Text
+            className={cn(
+              "rounded-full px-4 py-2 text-xs font-extrabold uppercase tracking-[0.05em] shadow-md",
+              isVisitLate(visit) ? "bg-danger-surface text-danger-text" : "bg-surface text-text",
+            )}
+          >
+            {isVisitLate(visit) ? t("work.visitStatus.late") : status.label}
+          </Text>
           {routeShown && !atDoor ? (
             <View accessibilityLiveRegion="polite" className="flex-row items-center gap-2 rounded-full bg-navy-900 px-4 py-2 shadow-md">
               <Pictogram name="time" size="sm" className="text-action" />
@@ -168,7 +192,7 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
       {areaHeight > 0 ? (
         <JobSheet key={visit.status} accessibilityLabel={t("work.engagementDetail.disclosure.jobDetails")} containerHeight={areaHeight} initialSnap={startSnap as 0 | 1} footer={footer}>
         {commands.error ? <CommandFailure error={commands.error} /> : null}
-        {verify.error ? <CommandFailure error={verify.error} /> : null}
+        {verify.error && !wrongCode ? <CommandFailure error={verify.error} /> : null}
 
         {atDoor ? (
           <View className="gap-4">
@@ -176,7 +200,23 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
               <Text className="text-xl font-extrabold text-text">{contact ? `Ask ${contact.firstName} for the start code` : "Ask the customer for the start code"}</Text>
               <Text className="mt-1 text-sm leading-5 text-text-secondary">{t("screens.typeTheDigitsTheyReadOut")}</Text>
             </View>
-            <CodeBoxes value={code} onChange={setCode} error={verify.isError} />
+            <CodeBoxes
+              length={codeLength}
+              value={code}
+              onChange={(next) => {
+                setCode(next);
+                if (verify.isError) verify.reset();
+              }}
+              onComplete={submitCode}
+              error={wrongCode}
+              disabled={verify.isPending}
+            />
+            <Text
+              accessibilityLiveRegion="polite"
+              className={cn("text-center text-sm", wrongCode ? "font-semibold text-danger-text" : "text-text-muted")}
+            >
+              {wrongCode ? wrongCodeMessage(t, codeAttemptsRemaining(verify.error)) : t("work.jobCode.hint")}
+            </Text>
           </View>
         ) : (
           <View>
@@ -190,9 +230,13 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
           </View>
         )}
 
+        <ConfirmAttendanceCard visit={visit} />
+
         {booked ? <NextSteps visit={visit} /> : null}
 
         {showGateNotice && gate !== null ? <GateNotice gate={gate} /> : null}
+
+        <RunningLateCard visit={visit} />
 
         {atDoor ? (
           <View className="gap-3">
@@ -336,10 +380,10 @@ function CallButton({ name, phone }: { readonly name: string; readonly phone: st
       accessibilityRole="button"
       accessibilityLabel={`Call ${name}`}
       onPress={() => void Linking.openURL(`tel:${phone}`)}
-      className="min-h-14 flex-1 flex-row items-center justify-center gap-2 rounded-[18px] border border-line-strong bg-surface active:bg-surface-sunken"
+      className="min-h-14 min-w-0 flex-1 flex-row items-center justify-center gap-2 rounded-[18px] border border-line-strong bg-surface px-3 py-2 active:bg-surface-sunken"
     >
-      <Pictogram name="call" size="md" className="text-action-secondary" />
-      <Text className="text-base font-bold text-text">{t("proposal.screens.mode.call", { name })}</Text>
+      <Pictogram name="call" size="md" className="shrink-0 text-action-secondary" />
+      <Text className="min-w-0 shrink text-center text-base font-bold text-text">{t("proposal.screens.mode.call", { name })}</Text>
     </Pressable>
   );
 }
@@ -474,15 +518,21 @@ function navigationHref(visit: PartnerVisit): string | null {
 
 /** Why the next step is not on screen yet, and when it will be — instead of an error after a tap. */
 function GateNotice({ gate }: { readonly gate: WaitingGate }) {
-  const step = gate.action === "MARK_EN_ROUTE" ? "\u201cI am on my way\u201d" : "\u201cI have arrived\u201d";
+  const t = useT();
+  const step = gate.action === "MARK_EN_ROUTE" ? t("work.visitJob.gate.stepOnMyWay") : t("work.visitJob.gate.stepArrived");
   const opensAt = clockTime(gate.opensAt);
   const closesAt = clockTime(gate.closesAt);
+  const date = calendarDate(gate.opensAt);
   const copy =
     gate.state === "closed"
-      ? `${step} closed${closesAt === null ? "" : ` at ${closesAt}`}. Open Booking support below.`
+      ? closesAt === null
+        ? t("work.visitJob.gate.closedAtEnd", { step })
+        : t("work.visitJob.gate.closedAt", { step, time: closesAt })
       : gate.state === "opening"
-        ? `${step} is opening now\u2026`
-        : `${step} opens at ${opensAt ?? "the visit time"} on ${calendarDate(gate.opensAt)}. Come back then \u2014 we will also remind you.`;
+        ? t("work.visitJob.gate.opening", { step })
+        : opensAt === null
+          ? t("work.visitJob.gate.opensAtVisitTime", { step, date })
+          : t("work.visitJob.gate.opensAt", { step, time: opensAt, date });
   return (
     <Text
       accessibilityRole="text"

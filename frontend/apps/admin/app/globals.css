@@ -8,6 +8,22 @@
 
 body {
   font-family: var(--font-sans);
-  background: var(--color-surface-muted);
-  color: var(--color-ink-900);
+  background: var(--color-canvas);
+  color: var(--color-text);
+}
+
+/* Slide-in for the phone/tablet navigation drawer. */
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[drawer-in"] {
+    animation: none;
+  }
 }

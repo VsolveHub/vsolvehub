@@ -1,12 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { Badge, Button, Spinner, Textarea, formatDate } from "@vsolve/ui";
 import {
   AlertTriangle,
-  ArrowRight,
   CheckCircle2,
   ExternalLink,
   MapPin,
@@ -57,6 +56,15 @@ export function PartnerProfileDrawer({
   const [actionReason, setActionReason] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const partner = record.data;
@@ -95,16 +103,19 @@ export function PartnerProfileDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-navy-900/50 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="flex h-full w-full max-w-xl flex-col bg-surface shadow-overlay animate-in slide-in-from-right duration-200">
+      <div className="flex h-dvh w-full max-w-xl flex-col bg-surface shadow-overlay animate-in slide-in-from-right duration-200">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-line px-6 py-4">
-          <div className="flex items-center gap-2">
-            <div className="flex size-9 items-center justify-center rounded-full bg-navy-100 text-navy-800">
+        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-navy-100 text-navy-800">
               <User className="size-5" />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-navy-900">
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-bold text-navy-900">
                 {partner?.display_name || partnerName || "Partner Profile"}
               </h2>
               <p className="text-xs text-text-secondary">Operations Partner & Poster Record</p>
@@ -113,7 +124,7 @@ export function PartnerProfileDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-text-muted hover:bg-surface-sunken hover:text-text"
+            className="shrink-0 rounded-lg p-1.5 text-text-muted hover:bg-surface-sunken hover:text-text"
             aria-label="Close drawer"
           >
             <X className="size-5" />
@@ -121,11 +132,11 @@ export function PartnerProfileDrawer({
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6 text-sm">
+        <div className="flex-1 overflow-y-auto px-4 py-5 space-y-6 text-sm sm:px-6">
           {/* Quick Contact & Status Banner */}
           <div className="rounded-xl border border-line bg-surface-sunken/60 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-navy-900">
                   {partner?.display_name || partnerName || "Partner"}
                 </span>
@@ -161,7 +172,7 @@ export function PartnerProfileDrawer({
               </div>
               <div>
                 <span className="text-text-muted">Partner ID:</span>{" "}
-                <span className="font-mono text-[11px] text-text-secondary">
+                <span className="font-mono text-xs text-text-secondary">
                   {partnerId ? `${partnerId.slice(0, 8)}…` : "—"}
                 </span>
               </div>
@@ -209,24 +220,17 @@ export function PartnerProfileDrawer({
 
                 <Link
                   href={
-                    partner?.display_name
-                      ? `/reviews?applicant=${encodeURIComponent(partner.display_name)}`
-                      : "/reviews"
+                    partnerId
+                      ? `/operations/partners?partner=${encodeURIComponent(partnerId)}`
+                      : partner?.display_name
+                        ? `/operations/partners?q=${encodeURIComponent(partner.display_name)}`
+                        : "/operations/partners"
                   }
                   target="_blank"
                   className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-text hover:bg-surface-sunken"
                 >
                   <ExternalLink className="size-3.5" />
-                  View Application Review
-                </Link>
-
-                <Link
-                  href="/operations/partners"
-                  target="_blank"
-                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-text hover:bg-surface-sunken"
-                >
-                  <ArrowRight className="size-3.5" />
-                  Open in Directory
+                  Open in Partners
                 </Link>
               </div>
             ) : (
@@ -357,7 +361,7 @@ export function PartnerProfileDrawer({
                   </h3>
                   <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
                     {partner.documents.map((doc) => (
-                      <li key={doc.id} className="flex items-center justify-between p-2.5 text-xs">
+                      <li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 text-xs">
                         <span className="font-medium text-navy-900">{doc.kind.replace(/_/g, " ")}</span>
                         <Badge tone={STATUS_TONE[doc.status] ?? "neutral"}>{doc.status}</Badge>
                       </li>
@@ -375,11 +379,11 @@ export function PartnerProfileDrawer({
                   <div className="space-y-2 rounded-lg border border-line bg-surface p-3 text-xs">
                     {partner.transitions.map((t) => (
                       <div key={t.id} className="border-b border-line/50 pb-2 last:border-0 last:pb-0">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-1">
                           <span className="font-semibold text-navy-900">
                             {t.from_status || "INITIAL"} → {t.to_status}
                           </span>
-                          <span className="text-[11px] text-text-muted">
+                          <span className="text-xs text-text-muted whitespace-nowrap">
                             {formatDate(t.occurred_at)}
                           </span>
                         </div>

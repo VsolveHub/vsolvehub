@@ -16,6 +16,7 @@ import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
+import { TalkToUs } from "@/features/support/view/talk-to-us";
 import { engagementHref, engagementListHref } from "@/lib/routes";
 
 import {
@@ -32,7 +33,6 @@ import {
 import {
   useCancelBooking,
   useCancelUnmatchedRequest,
-  useChooseQuotesInstead,
   useRateCardState,
   useRetryCrewSearch,
   useStartBookingFeeCheckout,
@@ -79,7 +79,6 @@ export function CrewDispatchPanel({
   const rateQuery = useRateCardState(requirementId);
   const cancel = useCancelBooking();
   const retrySearch = useRetryCrewSearch();
-  const chooseQuotes = useChooseQuotesInstead();
   const cancelUnmatched = useCancelUnmatchedRequest();
   const feeCheckout = useStartBookingFeeCheckout();
   const completeOrOpenCheckout = useCompleteOrOpenCheckout();
@@ -223,15 +222,14 @@ export function CrewDispatchPanel({
     return (
       <NoCrewScreen
         serviceName={serviceName}
-        dayRateLabel={booking.dayRateLabel}
         onBack={() => router.push("/requests" as never)}
         onSearchWider={() => retrySearch.mutate({ requirementId })}
-        onGetQuotes={() => chooseQuotes.mutate({ requirementId })}
+        talkToUsMessage={noCrewSupportMessage(serviceName, requirementId)}
         onCancel={() => cancelUnmatched.mutate({ requirementId })}
-        isPending={retrySearch.isPending || chooseQuotes.isPending || cancelUnmatched.isPending}
+        isPending={retrySearch.isPending || cancelUnmatched.isPending}
         notice={
           <AccessRefusal
-            error={retrySearch.error ?? chooseQuotes.error ?? cancelUnmatched.error}
+            error={retrySearch.error ?? cancelUnmatched.error}
             attempting="keep looking for a crew"
             supportAction={supportAction}
           />
@@ -278,11 +276,10 @@ export function CrewDispatchPanel({
 
       {phase === "exhausted" ? (
         <NobodyAccepted
-          dayRateLabel={booking.dayRateLabel}
-          isPending={retrySearch.isPending || chooseQuotes.isPending || cancelUnmatched.isPending}
-          error={retrySearch.error ?? chooseQuotes.error ?? cancelUnmatched.error}
+          isPending={retrySearch.isPending || cancelUnmatched.isPending}
+          error={retrySearch.error ?? cancelUnmatched.error}
           onRetry={() => retrySearch.mutate({ requirementId })}
-          onChooseQuotes={() => chooseQuotes.mutate({ requirementId })}
+          talkToUsMessage={noCrewSupportMessage(serviceName, requirementId)}
           onCancel={() => cancelUnmatched.mutate({ requirementId })}
           supportAction={supportAction}
         />
@@ -593,21 +590,23 @@ function ReceiptLine({ fee }: { fee: FeeMoneyView }) {
   );
 }
 
-/** Nobody accepted: keep looking first, quotes second, cancel last and quiet. */
+/**
+ * Nobody accepted: keep looking first, talk to us second, cancel last and quiet. "Get quotes
+ * instead" was the second until 1 Dec 2026; partners have no crew quote form (owner).
+ */
 function NobodyAccepted({
-  dayRateLabel,
   isPending,
   error,
   onRetry,
-  onChooseQuotes,
+  talkToUsMessage,
   onCancel,
   supportAction,
 }: {
-  dayRateLabel: string;
   isPending: boolean;
   error: unknown;
   onRetry: () => void;
-  onChooseQuotes: () => void;
+  /** What "Talk to us" opens the support chat with: which request this is. */
+  talkToUsMessage: string;
   onCancel: () => void;
   supportAction?: ReactNode;
 }) {
@@ -625,21 +624,15 @@ function NobodyAccepted({
         <Button block onPress={onRetry} loading={isPending} loadingLabel="Widening the search">
           Search wider (same rate)
         </Button>
-        <Button block variant="secondary" onPress={onChooseQuotes} disabled={isPending}>
-          Get quotes instead
-        </Button>
+        <TalkToUs block message={talkToUsMessage} />
         <Button block variant="ghost" onPress={() => setConfirmingCancel(true)} disabled={isPending}>
           Cancel
         </Button>
       </View>
 
-      <View className="mt-3">
-        <Disclosure summary="What “quotes instead” means">
-          <Text className="text-sm leading-6 text-text-secondary">
-            {`Professionals send their own price instead of the published ${dayRateLabel} per person per day. It is slower, and nothing is charged to ask for one.`}
-          </Text>
-        </Disclosure>
-      </View>
+      <Text className="mt-3 text-center text-sm leading-6 text-text-secondary">
+        Our team can help you find a crew. Nothing is charged to ask.
+      </Text>
 
       <View className="mt-3">
         <AccessRefusal error={error} attempting="update your request" supportAction={supportAction} />
@@ -661,6 +654,14 @@ function NobodyAccepted({
       />
     </View>
   );
+}
+
+/**
+ * The message "Talk to us" opens the support chat with after nobody accepted. Carries the
+ * request's id so the team can find it without asking the Customer to read one out.
+ */
+function noCrewSupportMessage(serviceName: string, requirementId: string): string {
+  return `Hi V Solve Hub, no one was free at the published rate for my request: ${serviceName} (${requirementId}). Can you help?`;
 }
 
 /**

@@ -246,6 +246,11 @@ REST_FRAMEWORK = {
         # The public Contact form opens an Operations case per message. A person writes a few;
         # a script writes hundreds. Keyed per IP, since most senders are signed out.
         "contact_message": "5/hour",
+        # The public booking status link (`carts.tracking`), keyed per IP. Far above anyone
+        # refreshing their own booking; far below what guessing a 50-bit code would need.
+        "booking_status_link": "60/min",
+        # "Yes, I will wait" from the status link: one tap per visit, so a tight limit.
+        "booking_status_answer": "10/min",
         "geocoding": "30/min",
         "serviceability": "60/min",
         # M2 abuse controls (`M2-BE-803`), enforced by `common.throttling.ScopedWriteThrottle`
@@ -383,6 +388,45 @@ M1_EN_ROUTE_OPENS_MINUTES = env.int("M1_EN_ROUTE_OPENS_MINUTES", default=60)
 # 30: "Arrived" opens half an hour before the start. Arrival drives the start code and
 # the after-arrival cancellation band, so it must not be claimable from across town.
 M1_ARRIVAL_OPENS_MINUTES = env.int("M1_ARRIVAL_OPENS_MINUTES", default=30)
+
+# The visit clock (`apps.fulfilment.visit_clock`). Owner-approved on 30 November 2026: a booked
+# visit nobody started is cancelled as a partner no-show with a full refund at the end of its
+# day; the second no-show inside the window pauses the partner from instant and same-day offers;
+# the third also sends the partner to Operations for review.
+#: A no-show is settled no sooner than this long after the visit was declared late, so a visit
+#: booked late in the evening still gets a real wait before the end of its day closes it.
+M1_NO_SHOW_MIN_HOURS_AFTER_LATE = env.int("M1_NO_SHOW_MIN_HOURS_AFTER_LATE", default=2)
+M1_NO_SHOW_WINDOW_DAYS = env.int("M1_NO_SHOW_WINDOW_DAYS", default=30)
+M1_NO_SHOW_PAUSE_AT = env.int("M1_NO_SHOW_PAUSE_AT", default=2)
+M1_NO_SHOW_PAUSE_DAYS = env.int("M1_NO_SHOW_PAUSE_DAYS", default=7)
+M1_NO_SHOW_REVIEW_AT = env.int("M1_NO_SHOW_REVIEW_AT", default=3)
+#: A visit arrived at or started this long ago with no completion report goes to Operations.
+#: Never closed automatically: work may have been done and money may be owed.
+M1_VISIT_STUCK_AFTER_HOURS = env.int("M1_VISIT_STUCK_AFTER_HOURS", default=6)
+#: The local hour from which a partner is asked to confirm tomorrow's visits.
+M1_CONFIRM_TOMORROW_LOCAL_HOUR = env.int("M1_CONFIRM_TOMORROW_LOCAL_HOUR", default=19)
+#: A visit still unconfirmed this many hours before it starts goes to Operations to call the
+#: partner (`sweep_unacknowledged_assignments`).
+M1_UNCONFIRMED_VISIT_FLAG_HOURS = env.int("M1_UNCONFIRMED_VISIT_FLAG_HOURS", default=3)
+# Running late and asking for more time (`apps.fulfilment.more_time`). Owner-approved on
+# 1 December 2026: a late partner is never simply locked out — the Customer decides whether to
+# wait, and the end-of-day no-show stays the backstop.
+#: How much later than the promised arrival the partner may say they will come, in one ask.
+M1_MORE_TIME_MAX_MINUTES = env.int("M1_MORE_TIME_MAX_MINUTES", default=60)
+#: The choices the partner is offered, in minutes, up to the maximum above.
+M1_MORE_TIME_STEP_MINUTES = env.int("M1_MORE_TIME_STEP_MINUTES", default=15)
+#: After an agreed new time, "On my way" and "Arrived" stay open this much longer.
+M1_MORE_TIME_GRACE_MINUTES = env.int("M1_MORE_TIME_GRACE_MINUTES", default=15)
+#: How long the Customer has to answer "they can reach by 11:15, will you wait?".
+M1_MORE_TIME_REPLY_MINUTES = env.int("M1_MORE_TIME_REPLY_MINUTES", default=15)
+#: How many times a partner may ask for more time on one visit.
+M1_MORE_TIME_MAX_ASKS = env.int("M1_MORE_TIME_MAX_ASKS", default=2)
+#: A partner who hands a job back too late for a replacement search: the Customer picks a new
+#: time or a refund for this long, then is refunded in full automatically.
+M1_CANT_COME_CHOICE_HOURS = env.int("M1_CANT_COME_CHOICE_HOURS", default=2)
+#: A partner not "On my way" this long before an advance visit gets a firm reminder; at the start
+#: time Operations is asked to call them and the Customer is told we are checking.
+M1_SET_OFF_REMINDER_MINUTES = env.int("M1_SET_OFF_REMINDER_MINUTES", default=15)
 # 30: arrival (and en route) stay open until the scheduled end plus this grace, so a
 # late Partner can still arrive and finish rather than strand a paid visit.
 M1_ARRIVAL_CLOSE_GRACE_MINUTES = env.int("M1_ARRIVAL_CLOSE_GRACE_MINUTES", default=30)
@@ -431,7 +475,7 @@ M1_CANCELLATION_BAND_VERIFIED_ARRIVAL = "verified-arrival"
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.124.0",
+    "VERSION": "1.127.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -492,6 +536,11 @@ SPECTACULAR_SETTINGS = {
         "WorkTaskKindEnum": "apps.fulfilment.models.WorkTask.Kind",
         "WorkEvidenceKindEnum": "apps.fulfilment.models.WorkEvidence.Kind",
         "WorkOutcomeEnum": "apps.fulfilment.models.WorkOutcome.Outcome",
+        # Running late (1.123.0): `status` is the most reused field name, so named on arrival.
+        "MoreTimeRequestStatusEnum": "apps.fulfilment.models.MoreTimeRequest.Status",
+        "MoreTimeAskedByEnum": "apps.fulfilment.models.MoreTimeRequest.AskedBy",
+        "MoreTimeAnsweredViaEnum": "apps.fulfilment.models.MoreTimeRequest.AnsweredVia",
+        "MoreTimeBlockEnum": "apps.fulfilment.models.MoreTimeBlock",
         "BookingStatusEnum": "apps.commerce.models.Booking.Status",
         "ModeEnum": "apps.carts.models.ServiceCompatibilityRule.Mode",
         # Pinned when the host's enquiry view (with the guest's contact) became a second
@@ -708,6 +757,13 @@ CSRF_COOKIE_DOMAIN = env("CSRF_COOKIE_DOMAIN", default=None) or None
 SESSION_SAVE_EVERY_REQUEST = False
 
 OTP_CODE_LENGTH = 6
+#: The in-person job codes the Customer reads out to the Partner at the door: the start code
+#: (`fulfilment.otp`), the visit arrival code and the project completion code. Separate from
+#: `OTP_CODE_LENGTH` on purpose. A sign-in code can be guessed by anyone on the internet, so it
+#: stays six digits; a job code works only for the one Partner assigned to that job, only once
+#: they have arrived, for a few minutes and a handful of tries (1 in 2,000 per code at four
+#: digits and five tries). Four digits is what a person can read out and type without mistakes.
+JOB_CODE_LENGTH = 4
 OTP_TTL_SECONDS = 5 * 60
 OTP_RESEND_COOLDOWN_SECONDS = 60
 OTP_RATE_WINDOW_SECONDS = 10 * 60
@@ -1185,6 +1241,23 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.fulfilment.tasks.sweep_late_bookings",
         "schedule": 60.0,
     },
+    # The visit clock (`apps.fulfilment.visit_clock`).
+    "sweep-partner-no-shows": {
+        "task": "apps.fulfilment.tasks.sweep_partner_no_shows",
+        "schedule": 5.0 * 60,
+    },
+    "sweep-stuck-visits": {
+        "task": "apps.fulfilment.tasks.sweep_stuck_visits",
+        "schedule": 15.0 * 60,
+    },
+    "ask-partners-to-confirm-tomorrow": {
+        "task": "apps.fulfilment.tasks.ask_partners_to_confirm_tomorrow",
+        "schedule": 15.0 * 60,
+    },
+    "sweep-unacknowledged-assignments": {
+        "task": "apps.fulfilment.tasks.sweep_unacknowledged_assignments",
+        "schedule": 15.0 * 60,
+    },
     "sweep-bookings-awaiting-replacement": {
         "task": "apps.fulfilment.tasks.sweep_bookings_awaiting_replacement",
         # 60s. The release itself starts the search through the outbox; this only catches the
@@ -1194,6 +1267,16 @@ CELERY_BEAT_SCHEDULE = {
     "sweep-completion-auto-finalize": {
         "task": "apps.fulfilment.tasks.sweep_completion_auto_finalize",
         "schedule": 300.0,
+    },
+    # Running late (`apps.fulfilment.more_time`): an unanswered "will you wait?" closes after
+    # M1_MORE_TIME_REPLY_MINUTES, so the sweep runs every minute.
+    "expire-more-time-requests": {
+        "task": "apps.fulfilment.tasks.expire_more_time_requests",
+        "schedule": 60.0,
+    },
+    "nudge-partners-not-on-the-way": {
+        "task": "apps.fulfilment.tasks.nudge_partners_not_on_the_way",
+        "schedule": 120.0,
     },
     "sweep-visit-time-to-leave-reminders": {
         "task": "apps.fulfilment.tasks.sweep_visit_time_to_leave_reminders",
@@ -1604,6 +1687,11 @@ WHATSAPP_GRAPH_API_BASE_URL = env(
 WHATSAPP_GRAPH_API_VERSION = env("WHATSAPP_GRAPH_API_VERSION", default="v23.0")
 #: The language the templates were approved in: "en" for English, "en_US" for English (US).
 WHATSAPP_TEMPLATE_LANGUAGE = env("WHATSAPP_TEMPLATE_LANGUAGE", default="en")
+#: Send the "Track booking" / "Open job" link button on the booking templates that have one
+#: (`channel_plan.LinkButton`). Turn on only once those templates are approved on Meta WITH the
+#: button (`manage.py whatsapp_templates submit --update --only ...`): Meta refuses a message that
+#: fills a button its approved template does not have.
+WHATSAPP_LINK_BUTTONS_ENABLED = env.bool("WHATSAPP_LINK_BUTTONS_ENABLED", default=False)
 WHATSAPP_CONNECT_TIMEOUT_SECONDS = env.float("WHATSAPP_CONNECT_TIMEOUT_SECONDS", default=5.0)
 WHATSAPP_READ_TIMEOUT_SECONDS = env.float("WHATSAPP_READ_TIMEOUT_SECONDS", default=10.0)
 #: Status webhook (`notifications.whatsapp_webhook`). The verify token is any string you choose

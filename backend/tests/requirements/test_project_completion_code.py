@@ -1,10 +1,12 @@
 """Project completion is a Customer-held OTP, not evidence-upload theatre."""
 
 from datetime import timedelta
+from decimal import Decimal
 from http import HTTPStatus
 
 import pytest
 from django.core.cache import cache
+from django.db.models import F
 from django.utils import timezone
 
 from apps.requirements import engagements, proposals
@@ -12,23 +14,16 @@ from apps.requirements.models import (
     CustomerRequirement,
     Engagement,
     EngagementStage,
-    M2AccessPrice,
     ProjectCompletionOtp,
     Proposal,
-    SiteVisit,
-    VisitPlan,
 )
 from apps.requirements.projects.completion import (
     ProjectCompletionCodeInvalidError,
     confirm_project_completion_with_code,
     issue_project_completion_code,
 )
-from tests.requirements.conftest import (
-    M2World,
-    invitation_for,
-    site_visit_for,
-    submitted_requirement,
-)
+from tests.requirements.conftest import M2World
+from tests.requirements.test_overall_discount import _commercial_policy, _completed_visit
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -39,53 +34,57 @@ def _clear_completion_code_cache() -> None:
 
 
 def _funded_project(world: M2World) -> Engagement:
-    requirement = submitted_requirement(
-        world=world,
-        archetype=world.project_variant.booking_archetype,
-    )
-    invitation = invitation_for(requirement=requirement, partner=world.vendor, accepted=True)
-    price = M2AccessPrice.objects.create(
-        kind=M2AccessPrice.Kind.A5_VISIT_PLAN,
-        plan_size=1,
-        amount_paise=19_900,
-        vendor_payout_basis_points=8000,
-        effective_from=timezone.localdate(),
-        source_reference="completion code regression",
-    )
-    VisitPlan.objects.create(
-        requirement=requirement,
-        plan_size=1,
-        price=price,
-        price_paise=price.amount_paise,
-        vendor_payout_basis_points=8000,
-        status=VisitPlan.Status.ACTIVE,
-        charged_at=timezone.now(),
-    )
-    visit = site_visit_for(invitation=invitation)
-    visit.status = SiteVisit.Status.COMPLETED
-    visit.completed_at = timezone.now()
-    visit.save(update_fields=("status", "completed_at", "updated_at"))
+    # A paid plan visit, then an itemised estimate under an active commercial policy: the same
+    # setup the overall-discount tests keep in step with the estimate rules.
+    _commercial_policy(world)
+    _invitation, visit = _completed_visit(world)
     proposal = proposals.submit_proposal(
-        invitation_id=invitation.id,
-        total_paise=4_500_000,
-        tax_basis=Proposal.TaxBasis.INCLUSIVE,
-        stages=[{"name": "Prep", "amount_paise": 4_500_000}],
-        valid_until=timezone.now() + timedelta(days=7),
+        invitation_id=visit.invitation_id,
         site_visit_id=visit.id,
+        estimate_type=Proposal.EstimateType.ITEM_WISE,
+        item_lines=[
+            {
+                "category": "Electrical",
+                "title": "Rewire distribution board",
+                "unit": "job",
+                "quantity": Decimal("1.000"),
+                "rate_paise": 100_000,
+            }
+        ],
+        material_lines=[
+            {
+                "title": "Copper wire",
+                "unit": "metre",
+                "quantity": Decimal("10.000"),
+                "rate_paise": 2_000,
+            }
+        ],
+        other_charges=[
+            {"code": "TRANSPORT", "label": "Material transport", "amount_paise": 10_000}
+        ],
+        stages=[
+            {
+                "title": "Installation",
+                "deliverable": "Board rewired and tested",
+                "amount_paise": 110_000,
+            }
+        ],
+        valid_until=timezone.now() + timedelta(days=7),
     )
     selection = engagements.select_proposal(
-        requirement_id=requirement.id,
+        requirement_id=proposal.requirement_id,
         proposal_id=proposal.id,
         actor=world.customer,
     )
     engagement = engagements.reconfirm_selection(selection_id=selection.id)
     EngagementStage.objects.filter(engagement=engagement).update(
         funding_state=EngagementStage.FundingState.FUNDED,
-        funded_paise=proposal.total_paise,
+        funded_paise=F("amount_paise"),
+        funded_at=timezone.now(),
     )
     Engagement.objects.filter(pk=engagement.id).update(
         status=Engagement.Status.ACTIVE,
-        funded_total_paise=proposal.total_paise,
+        funded_total_paise=F("staged_total_paise"),
         work_may_start_at=timezone.now(),
         contact_released_at=timezone.now(),
     )
@@ -119,6 +118,52 @@ def test_wrong_code_spends_an_attempt_even_though_completion_is_refused(world: M
         )
 
     assert ProjectCompletionOtp.objects.get(engagement=engagement).failed_attempts == 1
+
+
+def test_completion_codes_are_four_digits_and_the_project_says_so(world: M2World) -> None:
+    engagement = _funded_project(world)
+
+    response = world.customer_client.post(f"/api/v1/engagements/{engagement.id}/completion-code/")
+
+    assert response.status_code == HTTPStatus.CREATED
+    body = response.json()
+    assert len(body["code"]) == 4
+    assert body["code_length"] == 4
+    read = world.vendor_client.get(f"/api/v1/engagements/{engagement.id}/")
+    assert read.status_code == HTTPStatus.OK
+    assert read.json()["completion_code_length"] == 4
+
+
+def test_a_wrong_completion_code_publishes_how_many_tries_are_left(world: M2World) -> None:
+    engagement = _funded_project(world)
+    issue_project_completion_code(engagement_id=engagement.id, customer=world.customer)
+    max_attempts = ProjectCompletionOtp.objects.get(engagement=engagement).max_attempts
+
+    response = world.vendor_client.post(
+        f"/api/v1/partner/engagements/{engagement.id}/completion/",
+        {"code": "99999"},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="completion-tries-left",
+    )
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    error = response.json()["error"]
+    assert error["code"] == "m2_project_completion_code_invalid"
+    assert error["details"] == {"attempts_remaining": max_attempts - 1}
+    # The regression: the spent guess used to roll back with the refusal, so over HTTP the
+    # five-try limit never applied.
+    assert ProjectCompletionOtp.objects.get(engagement=engagement).failed_attempts == 1
+
+    # The same key may be used again for the corrected code: a refusal is not a stored answer.
+    retry = world.vendor_client.post(
+        f"/api/v1/partner/engagements/{engagement.id}/completion/",
+        {"code": "99998"},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="completion-tries-left",
+    )
+    assert retry.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert retry.json()["error"]["details"] == {"attempts_remaining": max_attempts - 2}
+    assert ProjectCompletionOtp.objects.get(engagement=engagement).failed_attempts == 2
 
 
 def test_customer_code_closes_all_stages_without_evidence(world: M2World) -> None:
@@ -171,4 +216,5 @@ def test_customer_cannot_bypass_the_partner_code_entry(world: M2World) -> None:
     )
 
     assert response.status_code == HTTPStatus.CONFLICT
-    assert response.data["code"] == "m2_stage_transition_not_allowed"
+    # A5 projects close only through the Partner entering the code (EngagementCompletionView).
+    assert response.json()["error"]["code"] == "m2_requirement_transition_not_allowed"

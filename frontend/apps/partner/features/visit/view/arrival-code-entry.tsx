@@ -1,7 +1,11 @@
 "use client";
 
-import { Button, Field, Input, useT } from "@vsolve/ui";
-import { useState, type FormEvent } from "react";
+import { codeAttemptsRemaining, isWrongJobCode } from "@vsolve/api-client";
+import { describeError } from "@vsolve/query";
+import { Button, cn, useT } from "@vsolve/ui";
+import { useEffect, useState, type FormEvent } from "react";
+
+import { CodeInput, wrongCodeMessage } from "@/components/code-input";
 
 /**
  * The code the customer reads out, typed in on the vendor's own phone.
@@ -20,26 +24,25 @@ import { useState, type FormEvent } from "react";
  * That component is the login flow: a phone step, a resend timer, a change-number
  * affordance and an authenticated phase. None of it applies here. The vendor
  * requests nothing — the customer holds the code — so the only thing this needs
- * is one field and one button, and reusing a login form would put four controls
- * on screen that do nothing.
+ * is the code boxes and one button.
  *
- * ## Why the field is not cleared on a wrong code
+ * ## Why the boxes clear on a wrong code
  *
- * A vendor standing in somebody's hallway who mistypes one digit should fix that
- * digit, not retype six. The attempt budget is small and spent server-side, so
- * making them start over is how a typo costs them one of five tries and then
- * another.
+ * The code is four digits and the boxes submit on the last one. Left in place, a
+ * wrong code would be resubmitted by the first digit the vendor changed, spending
+ * a try before they had finished correcting it. Clearing makes the next attempt a
+ * deliberate four taps, and the message says how many tries are left.
  */
 
 export interface ArrivalCodeEntryProps {
   onSubmit: (code: string) => void;
   isSubmitting: boolean;
-  /** The server's refusal for the last attempt, already turned into a sentence. */
-  error?: string | null;
-  /** Matches the server's `OTP_CODE_LENGTH`. */
-  codeLength?: number;
+  /** The last attempt's failure, as the mutation reported it. */
+  error?: unknown;
+  /** The visit's own `arrival_code_length`: draw exactly that many boxes. */
+  codeLength: number;
   /**
-   * Help text under the label.
+   * Help text under the boxes.
    *
    * Overridable because the caller may already have named the customer in its
    * own heading, and the default then says "ask the customer" directly beneath
@@ -52,55 +55,63 @@ export function ArrivalCodeEntry({
   onSubmit,
   isSubmitting,
   error = null,
-  codeLength = 6,
+  codeLength,
   description,
 }: ArrivalCodeEntryProps) {
   const t = useT();
   const [code, setCode] = useState("");
-  // Digits only, and trimmed to length as they type. A vendor reading a code
-  // aloud from across a room pastes and fat-fingers in equal measure, and the
-  // server refuses anything that is not the right shape anyway — refusing it
-  // here costs one of their five attempts less.
-  const cleaned = code.replace(/\D/g, "").slice(0, codeLength);
-  const canSubmit = cleaned.length === codeLength && !isSubmitting;
+  const wrongCode = isWrongJobCode(error);
+
+  useEffect(() => {
+    if (wrongCode) setCode("");
+  }, [wrongCode, error]);
+
+  function submit(digits: string) {
+    if (digits.length !== codeLength || isSubmitting) return;
+    onSubmit(digits);
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canSubmit) return;
-    onSubmit(cleaned);
+    submit(code);
   }
+
+  const message = wrongCode
+    ? wrongCodeMessage(t, codeAttemptsRemaining(error))
+    : error
+      ? describeError(error, "mutation").message
+      : (description ?? t("visit.arrivalCode.description", { codeLength }));
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-      <Field
+      <p className="text-sm font-semibold text-text">{t("visit.arrivalCode.label")}</p>
+      <CodeInput
+        length={codeLength}
+        value={code}
+        onChange={setCode}
+        onComplete={submit}
+        invalid={error !== null}
+        disabled={isSubmitting}
         label={t("visit.arrivalCode.label")}
-        showOptional={false}
-        description={
-          description ??
-          t("visit.arrivalCode.description", { codeLength })
-        }
-        error={error ?? undefined}
+        describedBy="arrival-code-message"
+        autoFocus
+      />
+      <p
+        id="arrival-code-message"
+        role={error !== null ? "alert" : undefined}
+        className={cn(
+          "text-center text-sm leading-snug",
+          error !== null ? "font-semibold text-danger-text" : "text-text-secondary",
+        )}
       >
-        <Input
-          value={cleaned}
-          onChange={(event) => setCode(event.target.value)}
-          // `inputMode` rather than `type="number"`, which brings spinners, drops
-          // leading zeros and lets a code be scrolled up and down by accident.
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={codeLength}
-          placeholder={"0".repeat(codeLength)}
-          // Read aloud digit by digit, so it is set that way too.
-          className="text-lg tracking-[0.3em]"
-          aria-invalid={error !== null ? true : undefined}
-        />
-      </Field>
+        {message}
+      </p>
 
       {/* Not "I've arrived" any more: the vendor said that on the previous
           screen, and this button does the thing that screen only claimed. */}
       <Button
         type="submit"
-        disabled={!canSubmit}
+        disabled={code.length !== codeLength || isSubmitting}
         loading={isSubmitting}
         loadingLabel={t("visit.arrivalCode.starting")}
       >

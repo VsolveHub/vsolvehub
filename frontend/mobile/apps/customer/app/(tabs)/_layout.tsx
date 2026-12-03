@@ -243,9 +243,11 @@ export default function TabsLayout() {
     );
   }
 
+  // As on the web, one trade's service list draws its own "Home / title" header.
   const hideHeader =
     !isDesktop &&
-    (pathname.startsWith("/account") ||
+    (/^\/catalog\/(?!all$)[^/]+$/.test(pathname) ||
+      pathname.startsWith("/account") ||
       pathname.startsWith("/ai-chat") ||
       pathname.startsWith("/activity") ||
       pathname.startsWith("/listings"));
@@ -489,14 +491,14 @@ export default function TabsLayout() {
           mode={assistantAlerts.mode}
           message={assistantAlerts.latestUnread}
           isDesktop={isDesktop}
-          bottomOffset={Math.max(8, insets.bottom) + 90}
+          bottomOffset={Math.max(8, insets.bottom) + 84}
           onOpen={openAssistant}
           onDismiss={assistantAlerts.dismissPeek}
         />
       ) : !assistantOpen && !assistantHidden && assistantAlerts.nudgeVisible ? (
         <AssistantNudgePill
           isDesktop={isDesktop}
-          bottomOffset={Math.max(8, insets.bottom) + 90}
+          bottomOffset={Math.max(8, insets.bottom) + 84}
           onOpen={openAssistant}
           onDismiss={assistantAlerts.dismissNudge}
         />
@@ -511,49 +513,53 @@ export default function TabsLayout() {
       {/* Bottom Tab Bar (Mobile Only) */}
       {!isDesktop && !chrome.hideMobileFooter ? (
         <View
-          className="select-none flex-row items-center overflow-visible border-t border-line bg-warm-50 px-1 pt-2"
-          style={{ paddingBottom: Math.max(8, insets.bottom), overflow: "visible" }}
+          className="select-none overflow-visible border-t border-line/80 bg-canvas shadow-lg"
+          style={{ paddingBottom: insets.bottom, overflow: "visible" }}
         >
-          {tabs.map((tab) => {
-            const active = tab.href ? isCustomerTabActive(tab.href, pathname) : false;
-            if (tab.icon === "aichat") {
+          <View className="min-h-16 flex-row items-center overflow-visible px-1 py-2">
+            {tabs.map((tab) => {
+              const active = tab.href ? isCustomerTabActive(tab.href, pathname) : false;
+              if (tab.icon === "aichat") {
+                return (
+                  <AssistantTabOrb
+                    mode={assistantAlerts.mode}
+                    key={tab.name}
+                    active={active || assistantOpen}
+                    unreadCount={assistantAlerts.unreadCount}
+                    onPress={() => handleTabPress(tab)}
+                  />
+                );
+              }
+              const login = tab.icon === "login";
               return (
-                <AssistantTabOrb
-                  mode={assistantAlerts.mode}
+                <Pressable
                   key={tab.name}
-                  active={active || assistantOpen}
-                  unreadCount={assistantAlerts.unreadCount}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
                   onPress={() => handleTabPress(tab)}
-                />
-              );
-            }
-            const iconColor = active ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted;
-            return (
-              <Pressable
-                key={tab.name}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                onPress={() => handleTabPress(tab)}
-                className="min-w-0 flex-1 items-center justify-center gap-1 px-1 py-0.5 active:opacity-80"
-              >
-                <View className="h-7 w-7 items-center justify-center">
-                  <TabIcon type={tab.icon} color={iconColor} />
-                </View>
-                {/* A tighter text-size limit than the app's 1.3x: five tabs share a 360dp phone, and
-                    a larger label would break "Bookings" in the middle of the word. */}
-                <Text
-                  maxFontSizeMultiplier={1.15}
-                  className={
-                    active
-                      ? "text-center text-xs font-bold text-action-strong"
-                      : "text-center text-xs font-medium text-text-muted"
-                  }
+                  className={`min-w-0 flex-1 items-center justify-center py-0.5 active:opacity-80 ${login ? "gap-0.5" : "gap-1"}`}
                 >
-                  {tab.name}
-                </Text>
-              </Pressable>
-            );
-          })}
+                  <View
+                    className={`items-center justify-center rounded-full ${login ? "size-8" : "size-9"} ${active ? "bg-action shadow-sm" : ""}`}
+                  >
+                    <TabIcon type={tab.icon} color={active ? COLOR_TOKENS.surface : COLOR_TOKENS.textSecondary} />
+                  </View>
+                  {/* A tighter text-size limit than the app's 1.3x: five tabs share a 360dp phone, and
+                      a larger label would break "Bookings" in the middle of the word. */}
+                  <Text
+                    maxFontSizeMultiplier={1.15}
+                    className={
+                      active
+                        ? "text-center text-xs font-bold leading-none text-action"
+                        : "text-center text-xs font-semibold leading-none text-text-secondary"
+                    }
+                  >
+                    {tab.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       ) : null}
 
@@ -574,51 +580,49 @@ export default function TabsLayout() {
 function TabIcon({ type, color }: { type: TabIconType; color: string }) {
   if (type === "home") {
     return (
-      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-        <Path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-        <Polyline points="9 22 9 12 15 12 15 22" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+        <Path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
+        <Polyline points="9 22 9 12 15 12 15 22" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
     );
   }
   if (type === "services") {
     return (
-      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-        <Circle cx={11} cy={11} r={8} stroke={color} strokeWidth={2} />
-        <Path d="m21 21-4.3-4.3" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+        <Circle cx={11} cy={11} r={8} stroke={color} strokeWidth={1.9} />
+        <Path d="m21 21-4.3-4.3" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
     );
   }
   if (type === "aichat") {
     return (
-      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-        <Path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+        <Path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
     );
   }
   if (type === "bookings") {
     return (
-      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-        <Rect x={3} y={4} width={18} height={18} rx={2} stroke={color} strokeWidth={2} />
-        <Line x1={16} x2={16} y1={2} y2={6} stroke={color} strokeWidth={2} strokeLinecap="round" />
-        <Line x1={8} x2={8} y1={2} y2={6} stroke={color} strokeWidth={2} strokeLinecap="round" />
-        <Line x1={3} x2={21} y1={10} y2={10} stroke={color} strokeWidth={2} />
+      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+        <Rect x={3} y={4} width={18} height={18} rx={2} stroke={color} strokeWidth={1.9} />
+        <Line x1={16} x2={16} y1={2} y2={6} stroke={color} strokeWidth={1.9} strokeLinecap="round" />
+        <Line x1={8} x2={8} y1={2} y2={6} stroke={color} strokeWidth={1.9} strokeLinecap="round" />
+        <Line x1={3} x2={21} y1={10} y2={10} stroke={color} strokeWidth={1.9} />
       </Svg>
     );
   }
   if (type === "login") {
     return (
-      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-        <Path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-        <Polyline points="10 17 15 12 10 7" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-        <Line x1={15} y1={12} x2={3} y2={12} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+        <Path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
+        <Path d="M10 16l4-4-4-4M14 12H3.5" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
     );
   }
   return (
-    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-      <Path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-      <Circle cx={12} cy={7} r={4} stroke={color} strokeWidth={2} />
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+      <Path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
+      <Circle cx={12} cy={7} r={4} stroke={color} strokeWidth={1.9} />
     </Svg>
   );
 }
-

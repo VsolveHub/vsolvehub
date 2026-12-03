@@ -17,6 +17,7 @@ from django.conf import settings
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -35,7 +36,8 @@ from apps.fulfilment.cancellation import (
     reschedule_booking,
     reschedule_windows,
 )
-from apps.fulfilment.models import ScopeAmendment
+from apps.fulfilment.models import MoreTimeRequest, ScopeAmendment
+from apps.fulfilment.more_time import allow_more_time
 from apps.fulfilment.otp import OtpRateLimitError, live_start_code, request_start_otp
 from apps.fulfilment.quality_dispute import open_quality_dispute
 from apps.fulfilment.serializers import (
@@ -48,6 +50,7 @@ from apps.fulfilment.serializers import (
     GroupCancelRequestSerializer,
     GroupRescheduleRequestSerializer,
     GroupRescheduleResultSerializer,
+    MoreTimeAllowRequestSerializer,
     ReasonedCommandSerializer,
     RescheduleBookingRequestSerializer,
     StartOtpSerializer,
@@ -224,7 +227,7 @@ class CustomerStartOtpView(APIView):
                 {
                     "booking_id": booking.id,
                     "expires_at": issued.otp.expires_at,
-                    "code_length": settings.OTP_CODE_LENGTH,
+                    "code_length": settings.JOB_CODE_LENGTH,
                     "code": issued.code,
                     "development_code": issued.development_code,
                     "server_now": timezone.now(),
@@ -618,3 +621,46 @@ class BookedGroupAddressChangeView(APIView):
             command=command,
         )
         return Response(result.body, status=result.status_code)
+
+
+class CustomerMoreTimeAllowView(APIView):
+    """ "Yes, I will wait": the Customer agrees to the later time their professional asked for.
+
+    The same answer the status link gives in one tap (`carts.tracking_views`). A request id that
+    is not one of this Customer's open questions answers 404, whatever the reason.
+    """
+
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        tags=[FULFILMENT_TAG],
+        operation_id="booking_more_time_allow",
+        parameters=[IDEMPOTENCY_KEY_HEADER],
+        request=MoreTimeAllowRequestSerializer,
+        responses={200: CustomerBookingSerializer, 404: ApiErrorSerializer, **_ERRORS_4XX},
+    )
+    def post(self, request: Request, booking_id: UUID) -> Response:
+        serializer = MoreTimeAllowRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = cast(User, request.user)
+        booking = _customer_booking(booking_id, user)
+        key = _required_key(request)
+        request_id = serializer.validated_data["request_id"]
+        if not MoreTimeRequest.objects.filter(id=request_id, booking_id=booking.id).exists():
+            raise NotFound("This question is not open any more.")
+
+        def command() -> tuple[int, ResponseBody]:
+            try:
+                allow_more_time(request_id=request_id, customer_id=user.id)
+            except MoreTimeRequest.DoesNotExist as exc:
+                raise NotFound("This question is not open any more.") from exc
+            return status.HTTP_200_OK, _customer_projection(booking.id)
+
+        result = execute_idempotent(
+            actor=user,
+            operation="fulfilment.booking_more_time_allow",
+            key=key,
+            request_payload={"booking_id": str(booking.id), "request_id": str(request_id)},
+            command=command,
+        )
+        return _replayable(result, lambda: _customer_projection(booking.id))

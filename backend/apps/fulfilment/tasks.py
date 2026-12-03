@@ -9,10 +9,20 @@ from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from apps.assignments.models import PartnerOffer, Reservation
+from apps.cases.models import OperationsCase
+from apps.cases.services import open_case
 from apps.commerce.models import Booking
 from apps.fulfilment.completion import auto_finalize_completion
 from apps.fulfilment.replacement import attempt_booking_replacement
 from apps.fulfilment.services import declare_booking_late, is_partner_late
+from apps.fulfilment.visit_clock import (
+    ask_partners_to_confirm_tomorrow as ask_partners_to_confirm_tomorrow_now,
+)
+from apps.fulfilment.visit_clock import (
+    flag_stuck_visits,
+    no_show_due_bookings,
+    settle_partner_no_show,
+)
 
 
 @shared_task(
@@ -146,26 +156,94 @@ def sweep_visit_time_to_leave_reminders() -> int:
 
 @shared_task
 def sweep_unacknowledged_assignments() -> int:
-    """Flag directly-assigned advance jobs that remain unacknowledged ~24h before the visit.
+    """Send Operations to call the partner of any visit still unconfirmed a few hours before it.
 
-    Flags only — never silently reassigns. Re-dispatch is an Operations-visible action
-    (spec §11.3). Direct assignment is detected as a Booking whose Fulfilment Unit never
-    had a PartnerOffer row.
+    The partner was asked the evening before (`ask_partners_to_confirm_tomorrow`) and has neither
+    confirmed nor released the job. `needs_redispatch` lights the visit up in the Operations
+    booking list and a `LATE_NO_SHOW` case says what to do; nothing is reassigned automatically,
+    because a partner who simply did not tap may still be on their way (spec §11.3).
+
+    Only visits booked well ahead: a visit booked for later today was taken by its partner moments
+    ago and was never asked about.
     """
 
     now = timezone.now()
-    horizon = now + timedelta(hours=24)
-    had_offer = PartnerOffer.objects.filter(fulfilment_unit_id=OuterRef("fulfilment_unit_id"))
-    candidates = (
-        Booking.objects.filter(
-            status=Booking.Status.CONFIRMED,
-            assignment_acknowledged_at__isnull=True,
-            needs_redispatch=False,
-            scheduled_start__gt=now,
-            scheduled_start__lte=horizon,
-            fulfilment_unit__isnull=False,
-        )
-        .annotate(had_offer=Exists(had_offer))
-        .filter(had_offer=False)
+    horizon = now + timedelta(hours=settings.M1_UNCONFIRMED_VISIT_FLAG_HOURS)
+    candidates = Booking.objects.filter(
+        status=Booking.Status.CONFIRMED,
+        assignment_acknowledged_at__isnull=True,
+        needs_redispatch=False,
+        scheduled_start__gt=now,
+        scheduled_start__lte=horizon,
+        fulfilment_unit__isnull=False,
     )
-    return candidates.update(needs_redispatch=True)
+    flagged = 0
+    for booking in candidates.iterator(chunk_size=100):
+        if booking.scheduled_start - booking.created_at < timedelta(hours=12):
+            continue
+        open_case(
+            kind=OperationsCase.Kind.LATE_NO_SHOW,
+            summary="The professional has not confirmed today's visit. Call them.",
+            detail=(
+                "They were asked the evening before to confirm or release it and did neither. "
+                "If they cannot go, release the visit so a replacement is searched for."
+            ),
+            booking_id=booking.id,
+            idempotency_key=f"unconfirmed-visit:{booking.id}",
+        )
+        Booking.objects.filter(id=booking.id).update(needs_redispatch=True)
+        flagged += 1
+    return flagged
+
+
+@shared_task(
+    bind=True,
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    retry_jitter=True,
+    retry_kwargs={"max_retries": 8},
+)
+def settle_one_partner_no_show(_self: object, booking_id: str) -> None:
+    settle_partner_no_show(booking_id=UUID(booking_id))
+
+
+@shared_task
+def sweep_partner_no_shows() -> int:
+    """Settle every visit nobody started by the end of its day (`visit_clock`)."""
+
+    due = no_show_due_bookings()
+    for booking_id in due:
+        settle_one_partner_no_show.delay(str(booking_id))
+    return len(due)
+
+
+@shared_task
+def sweep_stuck_visits() -> int:
+    """Send visits started long ago and never reported to Operations (`visit_clock`)."""
+
+    return flag_stuck_visits()
+
+
+@shared_task
+def ask_partners_to_confirm_tomorrow() -> int:
+    """From the evening before, ask partners to confirm tomorrow's visits (`visit_clock`)."""
+
+    return ask_partners_to_confirm_tomorrow_now()
+
+
+@shared_task
+def expire_more_time_requests() -> int:
+    """Close "will you wait?" questions the Customer did not answer in time (`more_time`)."""
+
+    from apps.fulfilment.more_time import expire_more_time_requests as expire_now  # noqa: PLC0415
+
+    return expire_now()
+
+
+@shared_task
+def nudge_partners_not_on_the_way() -> int:
+    """Remind partners not on the way shortly before a visit; at its start, Operations calls."""
+
+    from apps.fulfilment.more_time import nudge_partners_not_on_the_way as nudge  # noqa: PLC0415
+
+    return nudge()

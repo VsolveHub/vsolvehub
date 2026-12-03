@@ -1,12 +1,13 @@
 // Ported from frontend/apps/partner/features/session/view/me-home.tsx
 import { hasWorkspaceAction } from "@vsolve/query/native";
-import { Text, cn, useT } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useMobileLogout } from "@vsolve/mobile-core";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
 import {
   FileCheck2,
   Bell,
+  BellRing,
   Briefcase,
   ChevronRight,
   FolderKanban,
@@ -95,6 +96,15 @@ export function MeHome() {
           boxBorder="border-amber-100"
           iconColor="#d97706"
           onPress={() => router.push("/me/notifications" as never)}
+        />
+        <SettingsRow
+          icon={BellRing}
+          title={t("jobAlerts.title")}
+          subtitle={t("jobAlerts.card.test")}
+          boxBg="bg-warning-surface"
+          boxBorder="border-warning-line"
+          iconColor={COLOR_TOKENS.warning}
+          onPress={() => router.push("/job-alerts" as never)}
         />
         <SettingsRow
           icon={Bell}

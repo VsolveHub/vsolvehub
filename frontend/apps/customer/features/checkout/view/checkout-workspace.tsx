@@ -65,6 +65,7 @@ import {
 } from "./checkout-section";
 import { ClockIcon, DetailRow, PhoneIcon, PinIcon } from "./detail-row";
 import { OrderSummary } from "./order-summary";
+import { BookingUpdatesConfirm } from "./booking-updates-confirm";
 import { CheckoutMobileBottomBar } from "./checkout-mobile-bottom-bar";
 import { QuoteStatusNotice } from "./quote-status-notice";
 import { SlotsModal } from "./slots-modal";
@@ -106,6 +107,9 @@ export function CheckoutWorkspace() {
   const mounted = useHydrated();
 
   const phoneNumber = mounted ? session.phoneNumber : null;
+  // Where this booking's updates go, OK'd by the customer before Confirm booking unlocks.
+  const [updatesConfirmed, setUpdatesConfirmed] = useState(false);
+  const needsUpdatesOk = phoneNumber !== null && !updatesConfirmed;
 
   const [addressId, setAddressId] = useState<string | null>(null);
   /**
@@ -455,7 +459,7 @@ export function CheckoutWorkspace() {
   }
 
   function handleConfirm() {
-    if (quote === null) return;
+    if (quote === null || needsUpdatesOk) return;
     createCheckout.mutate(quote.id, {
       onSuccess: (result) => {
         // The Booking Group is where the assignment wait and, later, payment
@@ -508,12 +512,13 @@ export function CheckoutWorkspace() {
           <div className="flex flex-col gap-6">
             <div className={`overflow-hidden ${checkoutCardClass}`}>
               {phoneNumber === null ? null : (
-                <DetailRow
-                  icon={<PhoneIcon />}
-                  label="Send booking details to"
-                  isFirst
-                >
-                  {phoneNumber}
+                <DetailRow icon={<PhoneIcon />} label="Booking updates" isFirst>
+                  <BookingUpdatesConfirm
+                    phone={phoneNumber}
+                    confirmed={updatesConfirmed}
+                    onConfirmed={() => setUpdatesConfirmed(true)}
+                    onChange={() => setUpdatesConfirmed(false)}
+                  />
                 </DetailRow>
               )}
 
@@ -736,6 +741,7 @@ export function CheckoutWorkspace() {
                   createCheckout={createCheckout}
                   onConfirm={() => profileGate.run(handleConfirm)}
                   onReschedule={rescheduleFromScratch}
+                  needsUpdatesOk={needsUpdatesOk}
                 />
                 <ConfirmBookingIllustration />
               </CheckoutCard>
@@ -766,6 +772,7 @@ export function CheckoutWorkspace() {
                 createCheckout={createCheckout}
                 onConfirm={() => profileGate.run(handleConfirm)}
                 onReschedule={rescheduleFromScratch}
+                needsUpdatesOk={needsUpdatesOk}
               />
             </div>
           </aside>
@@ -818,7 +825,7 @@ export function CheckoutWorkspace() {
           quote={quote}
           showConfirmButton={showStickyConfirm && isPlanSetUsable}
           onConfirm={() => profileGate.run(handleConfirm)}
-          isConfirmDisabled={quote === null || quote.status !== "ACTIVE"}
+          isConfirmDisabled={quote === null || quote.status !== "ACTIVE" || needsUpdatesOk}
           isConfirmLoading={createCheckout.isPending || isPricing}
           confirmLoadingLabel={isPricing ? "Working out your price" : "Confirming"}
         />
@@ -835,6 +842,7 @@ function ConfirmBookingActions({
   createCheckout,
   onConfirm,
   onReschedule,
+  needsUpdatesOk,
 }: {
   quote: GroupQuote | null;
   isPlanSetUsable: boolean;
@@ -843,6 +851,7 @@ function ConfirmBookingActions({
   createCheckout: ReturnType<typeof useCreateCheckout>;
   onConfirm: () => void;
   onReschedule: () => void;
+  needsUpdatesOk: boolean;
 }) {
   if (quote !== null && !isPlanSetUsable) {
     return (
@@ -864,13 +873,19 @@ function ConfirmBookingActions({
     <div className="min-w-0 flex-1">
       <Button
         className="w-full"
-        disabled={quote === null || quote.status !== "ACTIVE"}
+        disabled={quote === null || quote.status !== "ACTIVE" || needsUpdatesOk}
         loading={createCheckout.isPending || isPricing}
         loadingLabel={isPricing ? "Working out your price" : "Confirming"}
         onClick={onConfirm}
       >
         Confirm booking
       </Button>
+
+      {needsUpdatesOk ? (
+        <p className="mt-2 text-center text-sm font-semibold text-text-secondary lg:text-left">
+          Press OK under Booking updates to continue.
+        </p>
+      ) : null}
 
       <p className="mt-3 text-center text-sm text-text-secondary lg:text-left">
         You will pay after we have assigned your professionals.

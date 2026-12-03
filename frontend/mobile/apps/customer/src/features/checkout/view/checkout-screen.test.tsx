@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 
 import { CheckoutScreen } from "./checkout-screen";
 
@@ -21,8 +21,12 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
+const mockSaveWhatsApp = jest.fn((_input: unknown, options?: { onSuccess?: () => void }) => options?.onSuccess?.());
+
 jest.mock("@vsolve/mobile-core", () => ({
   useAuthStore: (selector: (state: { status: string }) => unknown) => selector({ status: "signedIn" }),
+  useWhatsAppUpdates: () => ({ data: null, isPending: false }),
+  useSetWhatsAppUpdates: () => ({ mutate: mockSaveWhatsApp, isPending: false, isError: false, error: null }),
   useMobileOtpFlow: () => ({
     step: "phone",
     phone: "",
@@ -146,4 +150,23 @@ test("a cart that needs a merge decision after logging in is resolved on the car
   await render(<CheckoutScreen />);
 
   expect(mockReplace).toHaveBeenCalledWith("/cart");
+});
+
+test("confirming waits for the customer to OK where booking updates go", async () => {
+  mockSaveWhatsApp.mockClear();
+  const view = await render(<CheckoutScreen />);
+
+  expect(view.getByText("Booking updates")).toBeTruthy();
+  expect(view.getByText("Tap OK under Booking updates to continue.")).toBeTruthy();
+  expect(view.getByLabelText("Confirm booking").props.accessibilityState?.disabled).toBe(true);
+
+  await fireEvent.press(view.getByText("OK, send updates here"));
+
+  // On by default for someone who never chose, saved as a choice made at checkout.
+  expect(mockSaveWhatsApp).toHaveBeenCalledWith(
+    { enabled: true, source: "checkout" },
+    expect.objectContaining({ onSuccess: expect.any(Function) }),
+  );
+  expect(view.queryByText("Tap OK under Booking updates to continue.")).toBeNull();
+  expect(view.getByText(/by SMS and WhatsApp/)).toBeTruthy();
 });

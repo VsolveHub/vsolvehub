@@ -1,0 +1,35 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <!-- The incoming-job screen over the lock screen, like an incoming call. Android 14+ grants this
+       only when the Partner allows "full-screen notifications"; without it the alert still rings
+       and shows as a heads-up banner. -->
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+
+  <application>
+    <!-- OneSignal hands every arriving push to this class before it draws anything, even with the
+         app closed. Job offers and the test alert are drawn by `JobAlertNotifier` instead. -->
+    <meta-data
+      android:name="com.onesignal.NotificationServiceExtension"
+      android:value="com.vsolve.jobalerts.JobAlertNotificationExtension" />
+
+    <activity
+      android:name="com.vsolve.jobalerts.IncomingJobActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:launchMode="singleTop"
+      android:showWhenLocked="true"
+      android:turnScreenOn="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
+
+    <!-- No screen of its own: stops the ring for one alert, then opens the app on the answer. -->
+    <activity
+      android:name="com.vsolve.jobalerts.JobAlertActionActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:noHistory="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+  </application>
+</manifest>

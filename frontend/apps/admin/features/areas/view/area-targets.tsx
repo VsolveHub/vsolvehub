@@ -113,17 +113,20 @@ export function AreaTargets({ areaId }: { areaId: string }) {
     <div
       key={key}
       className={cn(
-        "grid grid-cols-[1fr_84px_84px_88px] items-center gap-2 px-3 py-2 text-xs transition-colors",
+        "grid grid-cols-2 items-center gap-2.5 px-3 py-3 text-xs transition-colors sm:grid-cols-[1fr_84px_84px_88px] sm:gap-2 sm:py-2",
         isOverall ? "bg-surface-sunken/50" : "hover:bg-surface-hover/40",
       )}
     >
-      <div className="min-w-0 pr-1">
+      <div className="order-1 min-w-0 pr-1">
         <span className={cn("block truncate text-text", isOverall ? "font-bold text-xs" : "font-medium")}>
           {label}
         </span>
-        <span className="text-[11px] text-text-muted">({approved} approved)</span>
+        <span className="text-xs text-text-muted">({approved} approved)</span>
       </div>
-      <div>
+      <div className="order-3 sm:order-2">
+        <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-text-secondary sm:hidden">
+          Target
+        </span>
         <Input
           aria-label={`${label} target`}
           value={draft.target}
@@ -133,7 +136,10 @@ export function AreaTargets({ areaId }: { areaId: string }) {
           className="text-xs text-center h-8 font-mono"
         />
       </div>
-      <div>
+      <div className="order-4 sm:order-3">
+        <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-text-secondary sm:hidden">
+          Alert Below
+        </span>
         <Input
           aria-label={`${label} alert below`}
           value={draft.alert}
@@ -143,10 +149,10 @@ export function AreaTargets({ areaId }: { areaId: string }) {
           className="text-xs text-center h-8 font-mono"
         />
       </div>
-      <div className="flex justify-end">
+      <div className="order-2 flex justify-end sm:order-4">
         <Badge
           tone={FLAG_TONE[flag as keyof typeof FLAG_TONE] ?? "neutral"}
-          className="text-[10px] px-2 py-0.5 font-semibold shrink-0"
+          className="text-xs px-2 py-0.5 font-semibold shrink-0"
         >
           {FLAG_LABEL[flag] ?? flag}
         </Badge>
@@ -164,7 +170,7 @@ export function AreaTargets({ areaId }: { areaId: string }) {
       </div>
 
       <div className="rounded-control border border-line bg-surface overflow-hidden">
-        <div className="grid grid-cols-[1fr_84px_84px_88px] items-center gap-2 bg-surface-sunken px-3 py-2 text-[11px] font-semibold text-text-secondary border-b border-line">
+        <div className="hidden items-center gap-2 border-b border-line bg-surface-sunken px-3 py-2 text-xs font-semibold text-text-secondary sm:grid sm:grid-cols-[1fr_84px_84px_88px]">
           <span>Trade / Scope</span>
           <span className="text-center">Target</span>
           <span className="text-center">Alert Below</span>
@@ -193,7 +199,7 @@ export function AreaTargets({ areaId }: { areaId: string }) {
         </div>
       </div>
 
-      <p className="text-[11px] text-text-muted leading-relaxed">
+      <p className="text-xs text-text-muted leading-relaxed">
         Below 30% of target is short, below 70% is thin. “Alert below” turns the area short whatever the ratio. Leave a target empty for no target.
       </p>
 

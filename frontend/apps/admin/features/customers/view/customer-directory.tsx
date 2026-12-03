@@ -26,12 +26,12 @@ function CustomerCard({ row }: { row: CustomerRow }) {
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-        <a className="inline-flex items-center gap-1 text-sm text-text-link" href={`tel:${row.phone_number}`}>
+        <a className="inline-flex min-h-10 items-center gap-1 text-sm text-text-link hover:underline sm:min-h-0" href={`tel:${row.phone_number}`}>
           <Phone aria-hidden className="size-3" /> {row.phone_number}
         </a>
         <Link
           href={`/operations/customers/${row.id}`}
-          className="inline-flex items-center gap-1 text-sm font-semibold text-text-link hover:underline"
+          className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-text-link hover:underline sm:min-h-0"
         >
           Open customer <ChevronRight aria-hidden className="size-4" />
         </Link>
@@ -48,7 +48,7 @@ export function CustomerDirectory() {
 
   return (
     <section className="flex flex-col gap-4">
-      <Field label="Search">
+      <Field label="Search" showOptional={false}>
         <Input
           type="search"
           inputMode="search"

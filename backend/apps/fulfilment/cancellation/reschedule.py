@@ -10,7 +10,7 @@ in this module. Ending a visit and the money that follows from it are `cancel`'s
 reaches for them.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Any
 from uuid import UUID
@@ -31,10 +31,11 @@ from apps.fulfilment.exceptions import (
     OutsideServiceableAreaApiError,
     PartnerUnavailableApiError,
 )
-from apps.fulfilment.models import BookingOtp
+from apps.fulfilment.models import BookingOtp, MoreTimeRequest
 from apps.fulfilment.services import (
     TERMINAL_BOOKING_STATUSES,
     BookingCommand,
+    apply_transition,
     guard_booking_version,
     is_partner_late,
     locked_booking_context,
@@ -121,6 +122,10 @@ def _reschedule_blocked_reason(*, unit: FulfilmentUnit, booking: Booking) -> str
     if booking.status in TERMINAL_BOOKING_STATUSES:
         return RESCHEDULE_BLOCKED_SETTLED
     if booking.status == Booking.Status.RECOVERY_REQUIRED:
+        if customer_is_choosing(booking):
+            # Handed back too late for a search (`replacement`): picking a new time is one of the
+            # Customer's two choices, so it is open — whatever the notice, which the partner broke.
+            return ""
         # Not "already under way" — the opposite. There is nobody to move yet, which is a wait
         # rather than a refusal, and the copy has to say which of the two it is.
         return RESCHEDULE_BLOCKED_RECOVERY
@@ -177,27 +182,46 @@ def _partner_has_other_reservation(
     return conflicts.exists()
 
 
+def customer_is_choosing(booking: Booking) -> bool:
+    """The partner handed the visit back too late for a replacement search, and the Customer is
+    choosing a new time or a refund (`replacement.attempt_booking_replacement`)."""
+
+    return (
+        booking.status == Booking.Status.RECOVERY_REQUIRED
+        and booking.customer_choice_until is not None
+    )
+
+
 def _resolve_reschedule_partner(
-    *, unit: FulfilmentUnit, booking: Booking, new_requested_start: Any
+    *,
+    unit: FulfilmentUnit,
+    booking: Booking,
+    new_requested_start: Any,
+    keep_original: bool = True,
 ) -> PartnerProfile:
     """Prefer the original Partner; re-match when they are busy; refuse only when nobody can.
 
     Spec §17: a reschedule is a re-booking, not an edit of one person's calendar.
     The Booking's own reservation is ignored when judging the original Partner — moving
-    that row is exactly what the write half does.
+    that row is exactly what the write half does. `keep_original=False` is for a visit its
+    partner handed back: they are never matched to it again.
     """
 
     duration = unit.estimated_duration_minutes
-    if partner_available_during(
-        partner=booking.partner,
-        service_area=unit.service_area,
-        starts_at=new_requested_start,
-        duration_minutes=duration,
-    ) and not _partner_has_other_reservation(
-        partner=booking.partner,
-        starts_at=new_requested_start,
-        duration_minutes=duration,
-        exclude_reservation_id=booking.reservation_id,
+    if (
+        keep_original
+        and partner_available_during(
+            partner=booking.partner,
+            service_area=unit.service_area,
+            starts_at=new_requested_start,
+            duration_minutes=duration,
+        )
+        and not _partner_has_other_reservation(
+            partner=booking.partner,
+            starts_at=new_requested_start,
+            duration_minutes=duration,
+            exclude_reservation_id=booking.reservation_id,
+        )
     ):
         return booking.partner
 
@@ -319,11 +343,24 @@ def _reschedule_locked_unit(
     unit.version += 1
     unit.save(update_fields=("requested_start", "version", "updated_at"))
     booking.scheduled_start = new_requested_start
+    # A new time is a new promise: the lateness, any later arrival agreed for the old time and
+    # any unanswered "will you wait?" all belonged to the old one.
+    booking.late_declared_at = None
+    booking.arrival_extended_until = None
     booking.version += 1
-    update_fields = ["scheduled_start", "version", "updated_at"]
+    update_fields = [
+        "scheduled_start",
+        "late_declared_at",
+        "arrival_extended_until",
+        "version",
+        "updated_at",
+    ]
     if partner_changed:
         update_fields.extend(["partner", "reservation"])
     booking.save(update_fields=update_fields)
+    MoreTimeRequest.objects.filter(booking=booking, status=MoreTimeRequest.Status.PENDING).update(
+        status=MoreTimeRequest.Status.DECLINED, answered_at=timezone.now()
+    )
     context: dict[str, Any] = {
         "old_requested_start": old_requested_start.isoformat(),
         "new_requested_start": new_requested_start.isoformat(),
@@ -408,6 +445,17 @@ def reschedule_windows(*, booking_id: UUID, customer_id: UUID) -> Any:
         destination=unit.booking_group.address,
         exclude_reservation_id=booking.reservation_id,
     )
+    if customer_is_choosing(booking):
+        # The partner who handed the visit back is never offered it again, so their free time
+        # must not make a slot look open.
+        snapshot = replace(
+            snapshot,
+            partner_ids=tuple(
+                partner_id
+                for partner_id in snapshot.partner_ids
+                if partner_id != booking.partner_id
+            ),
+        )
     return build_arrival_window_grid(
         area=area,
         snapshot=snapshot,
@@ -434,10 +482,18 @@ def reschedule_booking(
     the Partner is late).
     """
 
-    _group, unit, booking = locked_booking_context(booking_id)
+    group, unit, booking = locked_booking_context(booking_id)
     if booking.customer_id != customer_id:
         raise PermissionError("This Booking belongs to another Customer.")
     guard_booking_version(booking, expected_version)
+    if customer_is_choosing(booking):
+        return _rebook_handed_back_visit(
+            group=group,
+            unit=unit,
+            booking=booking,
+            new_requested_start=new_requested_start,
+            idempotency_key=idempotency_key,
+        )
     partner = _guard_unit_reschedulable(
         unit=unit, booking=booking, new_requested_start=new_requested_start
     )
@@ -448,6 +504,63 @@ def reschedule_booking(
         partner=partner,
         idempotency_key=idempotency_key,
     )
+
+
+def _rebook_handed_back_visit(
+    *,
+    group: BookingGroup,
+    unit: FulfilmentUnit,
+    booking: Booking,
+    new_requested_start: Any,
+    idempotency_key: str,
+) -> Booking:
+    """The Customer picked a new time after their partner could not come.
+
+    Somebody else free at that time takes the visit — never the partner who handed it back — and
+    it is booked again with what they paid carried over. The new partner is told the way any newly
+    assigned partner is, and is asked the evening before to confirm, like everyone else.
+    """
+
+    if new_requested_start < _earliest_reschedule_start():
+        raise BookingCommandInvalidApiError(
+            reason=(
+                f"A new visit time must be at least "
+                f"{settings.M1_RESCHEDULE_MIN_NOTICE_MINUTES} minutes from now."
+            )
+        )
+    partner = _resolve_reschedule_partner(
+        unit=unit, booking=booking, new_requested_start=new_requested_start, keep_original=False
+    )
+    booking = _reschedule_locked_unit(
+        unit=unit,
+        booking=booking,
+        new_requested_start=new_requested_start,
+        partner=partner,
+        idempotency_key=idempotency_key,
+    )
+    booking = apply_transition(
+        group=group,
+        unit=unit,
+        booking=booking,
+        to_status=Booking.Status.CONFIRMED,
+        command=BookingCommand.RECOVER_PARTNER,
+        actor=booking.customer,
+        reason="customer_picked_a_new_time",
+        idempotency_key=idempotency_key,
+        context={"new_partner_id": str(partner.id)},
+        extra_booking_fields={
+            "customer_choice_until": None,
+            "en_route_at": None,
+            "assignment_acknowledged_at": None,
+            "needs_redispatch": False,
+        },
+    )
+    from apps.fulfilment.recovery_services import (  # noqa: PLC0415 - imports services
+        tell_both_sides_of_new_partner,
+    )
+
+    tell_both_sides_of_new_partner(booking)
+    return booking
 
 
 @transaction.atomic

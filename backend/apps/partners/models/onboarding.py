@@ -77,6 +77,10 @@ class PartnerProfile(models.Model):
     #: Set once a paid property passes review; later paid properties then publish without review.
     #: Cleared when Operations removes any of the host's properties, so trust must be re-earned.
     paid_stays_trusted_at = models.DateTimeField(null=True, blank=True)
+    #: No instant or same-day job offers until then, after missed home visits
+    #: (`fulfilment.visit_clock`, `partners.standing.visit_no_show_consequence`). Scheduled work
+    #: booked ahead is unaffected. Null, or in the past, means no pause.
+    instant_paused_until = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

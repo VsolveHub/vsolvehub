@@ -12,6 +12,7 @@ import {
 } from "@vsolve/ui";
 import { useState } from "react";
 
+import { CHIP_STRIP_STYLES } from "@/features/money/service-tabs";
 import { getApiClient } from "@/lib/api/browser";
 import { PUBLIC_API_BASE_URL } from "@/lib/api/config";
 
@@ -372,8 +373,8 @@ export function PayoutConsole() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="Show runs" className="flex flex-wrap gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Show runs" className={CHIP_STRIP_STYLES}>
           {(
             [
               ["action", "Needs action"],
@@ -384,6 +385,7 @@ export function PayoutConsole() {
             <Button
               key={value}
               size="sm"
+              className="shrink-0 whitespace-nowrap"
               variant={filter === value ? "primary" : "outline"}
               aria-pressed={filter === value}
               onClick={() => setFilter(value)}
@@ -408,8 +410,8 @@ export function PayoutConsole() {
         />
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
-        <div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className="min-w-0">
           {batches.isPending ? (
             <p className="flex items-center gap-2 text-sm text-text-secondary">
               <Spinner size="sm" />
@@ -471,13 +473,15 @@ export function PayoutConsole() {
           ) : null}
         </div>
 
-        {selectedId === null ? (
-          <Card className="p-6 text-sm text-text-secondary">
-            Pick a run on the left to see who it pays and to approve or pay it.
-          </Card>
-        ) : (
-          <BatchDetail batchId={selectedId} />
-        )}
+        <div className="min-w-0">
+          {selectedId === null ? (
+            <Card className="p-6 text-sm text-text-secondary">
+              Pick a run on the left to see who it pays and to approve or pay it.
+            </Card>
+          ) : (
+            <BatchDetail batchId={selectedId} />
+          )}
+        </div>
       </div>
     </div>
   );

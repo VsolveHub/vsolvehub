@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Customers", robots: { index: false, 
 
 export default function CustomersPage() {
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+    <div className="flex w-full max-w-4xl flex-col gap-4">
       <PageHeader
         title="Customers"
         description="Find a customer by mobile number or name, then see their bookings, money and cases."

@@ -1,0 +1,95 @@
+import type { JobAlertPhoneStatus, JobAlertSettingsPage } from "../native";
+
+/**
+ * What the job-alert setup checks on this phone, and what fixes each item.
+ *
+ * Built from what the phone itself reports (`JobAlertPhoneStatus`, the native module) and, on a
+ * build without that module, from the push permission alone. An item the phone cannot report is
+ * `unknown`, never assumed fine and never assumed broken: the setup still lists it, the silent
+ * go-online check stays quiet about it.
+ */
+export type JobAlertCheckId = "notifications" | "ring_on_silent" | "full_screen" | "battery" | "autostart";
+
+export type JobAlertCheckState = "ok" | "fix" | "unknown";
+
+export interface JobAlertCheck {
+  readonly id: JobAlertCheckId;
+  readonly state: JobAlertCheckState;
+  /** The settings page that fixes it. `permission` = ask for the notification permission itself. */
+  readonly fix: JobAlertSettingsPage | "permission";
+  /** Without this the phone gets no job alerts at all, not just quieter ones. */
+  readonly critical: boolean;
+}
+
+export type PushPermissionState = "granted" | "denied" | "undetermined" | "unavailable";
+
+export function jobAlertChecks({
+  permission,
+  phone,
+  autostartPhone,
+}: {
+  readonly permission: PushPermissionState;
+  readonly phone: JobAlertPhoneStatus | null;
+  /** This phone's maker also needs "Autostart" (`needsAutostart`). */
+  readonly autostartPhone: boolean;
+}): JobAlertCheck[] {
+  const notificationsOn = phone ? phone.notifications : permission === "granted";
+  const checks: JobAlertCheck[] = [
+    {
+      id: "notifications",
+      state: permission === "unavailable" && phone === null ? "unknown" : notificationsOn ? "ok" : "fix",
+      // Not yet asked: ask. Refused before: only the settings page can turn it back on.
+      fix: permission === "undetermined" ? "permission" : "notifications",
+      critical: true,
+    },
+    {
+      id: "ring_on_silent",
+      state: phone === null ? "unknown" : phone.ringOnSilent ? "ok" : "fix",
+      fix: phone !== null && phone.channelOn && !phone.alarmVolume ? "alarm_volume" : "channel",
+      critical: false,
+    },
+    {
+      id: "full_screen",
+      state: phone === null ? "unknown" : phone.fullScreen ? "ok" : "fix",
+      fix: "full_screen",
+      critical: false,
+    },
+    {
+      id: "battery",
+      state: phone === null ? "unknown" : phone.batteryUnrestricted ? "ok" : "fix",
+      fix: "battery",
+      critical: false,
+    },
+  ];
+  if (autostartPhone) {
+    // No app can read this setting; the setup can only open the page and ask.
+    checks.push({ id: "autostart", state: "unknown", fix: "autostart", critical: false });
+  }
+  return checks;
+}
+
+/**
+ * The one thing the silent go-online check speaks up about, or null when there is nothing.
+ *
+ * Only a setting the phone itself reports as wrong: never an `unknown` one, which would nag on
+ * every go-online about something nobody can see. A critical item wins.
+ */
+export function firstProblem(checks: readonly JobAlertCheck[]): JobAlertCheck | null {
+  const broken = checks.filter((check) => check.state === "fix");
+  return broken.find((check) => check.critical) ?? broken[0] ?? null;
+}
+
+/** The phone's answers as the server keeps them with the setup (`JobAlertChecks`). */
+export function checksPayload(checks: readonly JobAlertCheck[], phone: JobAlertPhoneStatus | null) {
+  const answer = (id: JobAlertCheckId): boolean | null => {
+    const check = checks.find((item) => item.id === id);
+    return check === undefined || check.state === "unknown" ? null : check.state === "ok";
+  };
+  return {
+    notifications: answer("notifications"),
+    ring_on_silent: answer("ring_on_silent"),
+    full_screen: answer("full_screen"),
+    battery_unrestricted: answer("battery"),
+    alarm_volume: phone === null ? null : phone.alarmVolume,
+  };
+}

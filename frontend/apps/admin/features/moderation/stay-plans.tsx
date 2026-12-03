@@ -194,7 +194,7 @@ export function StayPlans() {
           <Field label="Name" required>
             <Input value={draft.name} maxLength={80} placeholder="Pro" onChange={(e) => set({ name: e.target.value })} />
           </Field>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field label="Price (₹)" required>
               <Input inputMode="decimal" value={draft.price} onChange={(e) => set({ price: e.target.value })} />
             </Field>

@@ -183,6 +183,8 @@ export function offer(overrides: Record<string, unknown> = {}) {
   return {
     id: "offer-1",
     checkout_id: null,
+    // Contract 1.124.0: the job an accepted offer became; null until then.
+    booking_id: null,
     fulfilment_unit_id: "fu-1",
     unit_position: 0,
     starts_at: "2026-08-04T10:00:00Z",

@@ -13,7 +13,9 @@
           "/account/*",
           "/catalog/*",
           "/book/*",
-          "/cart"
+          "/cart",
+          "/t",
+          "/t/*"
         ]
       }
     ]

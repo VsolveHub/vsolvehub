@@ -227,7 +227,7 @@ function TouchMetricCard({ metric }: { metric: TouchMetric }) {
   const verdict = touchVerdict(metric);
 
   return (
-    <Card className="p-4">
+    <Card padding="none" className="h-full p-5">
       <h2 className="text-sm font-semibold text-text">What this request has cost Operations</h2>
       <p className="mt-2 text-2xl font-bold text-text">{metric.touches}</p>
       <p className="text-sm text-text-secondary">
@@ -297,8 +297,8 @@ export function RequestTimelineView({ requirementId }: { requirementId: string }
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <Card className="p-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-stretch">
+        <Card padding="none" className="h-full min-w-0 p-6">
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
@@ -334,14 +334,14 @@ export function RequestTimelineView({ requirementId }: { requirementId: string }
           )}
         </Card>
 
-        <div className="space-y-4">
+        <div className="h-full space-y-4">
           {metric.isPending ? (
-            <Card className="flex items-center gap-2 p-4 text-sm text-text-secondary">
+            <Card padding="none" className="flex h-full items-center gap-2 p-4 text-sm text-text-secondary">
               <Spinner size="sm" />
               Loading the touch count…
             </Card>
           ) : metric.isError || !metric.data ? (
-            <Card className="p-4 text-sm text-text-secondary">
+            <Card padding="none" className="h-full p-4 text-sm text-text-secondary">
               The touch count could not be read. It is a measure, not a control — nothing on this
               screen depends on it.
             </Card>

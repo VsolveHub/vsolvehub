@@ -45,6 +45,13 @@ building blocks (`Screen`, `AppHeader`, `ActionBar`, `ListCard`, `Tabs`, `useToa
 `useConfirm`) and keep to its phone-first rules (nothing cut short, theme colours only, the text
 scale, tap sizes). `scripts/ui-guard.mjs` runs with `pnpm lint` and fails if a file gets worse.
 
+### Owner directive, 3 December 2026: the catalog page looks exactly like the website
+
+The customer catalog page (`category-screen.tsx`: tile rail, service cards, "What you can book"
+sheet) follows the website at phone width exactly, including its text sizes and its two-line
+cut-offs (`line-clamp-2` → `numberOfLines={2}`). `ui-guard.mjs` lists it in `WEB_PARITY_FILES`,
+which exempts it from the small-text, off-scale-text and line-limit rules only.
+
 ---
 
 ## 1. Ownership: what you may edit
@@ -105,6 +112,7 @@ keystores (`*.jks`, `*.keystore`), `*.p8`, `*.p12`, `*.mobileprovision`,
 | Bottom sheets / dialogs | RN `Modal` wrapped in `@vsolve/mobile-ui` `Sheet`/`Dialog` | third-party modal libraries |
 | Lottie | `lottie-react-native` (web uses `lottie-react`) | — |
 | Sounds | `expo-audio` (partner booking alert) | — |
+| Job alerts (partner, Android) | the local Expo module `apps/partner/modules/vsolve-job-alerts` (owner decision, 2 December 2026): a OneSignal notification service extension that rings job offers on the alarm stream through silent and Do Not Disturb, a full-screen incoming-job screen, ring receipts. JS reaches it only through `src/features/job-alerts/native.ts`, which treats it as optional | a foreground service, `expo-notifications`, a second push SDK |
 | Crypto (SHA-256, random) | `expo-crypto` | — |
 | Gradients / blur | `expo-linear-gradient`, `expo-blur` (only where web uses them) | — |
 | Unit/component tests | `jest-expo` + `@testing-library/react-native` | vitest in mobile packages |

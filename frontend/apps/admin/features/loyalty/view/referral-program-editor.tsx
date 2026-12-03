@@ -141,11 +141,11 @@ export function ReferralProgramEditor() {
           Rewards are in V Coins (100 coins = ₹10 at the current coin value). The first tier must
           start at referral #1; each tier applies from its number until the next tier starts.
         </p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          <Field label="Version name">
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Field label="Version name" showOptional={false}>
             <Input value={versionCode} onChange={(e) => setVersionCode(e.target.value)} placeholder="v2-diwali" />
           </Field>
-          <Field label="Who is rewarded">
+          <Field label="Who is rewarded" showOptional={false}>
             <Select value={sides} onChange={(e) => setSides(e.target.value as Sides)}>
               {Object.entries(SIDES_LABEL).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -154,7 +154,7 @@ export function ReferralProgramEditor() {
               ))}
             </Select>
           </Field>
-          <Field label="New customer coins">
+          <Field label="New customer coins" showOptional={false}>
             <Input value={refereeCoins} onChange={(e) => setRefereeCoins(e.target.value)} />
           </Field>
         </div>
@@ -164,7 +164,7 @@ export function ReferralProgramEditor() {
           Also give wallet cash (optional, off by default)
         </label>
         {showWallet ? (
-          <Field label="New customer wallet ₹" className="mt-2 max-w-xs">
+          <Field label="New customer wallet ₹" className="mt-2 max-w-xs" showOptional={false}>
             <Input value={refereeWallet} onChange={(e) => setRefereeWallet(e.target.value)} />
           </Field>
         ) : null}
@@ -173,21 +173,28 @@ export function ReferralProgramEditor() {
           Referrer tiers
         </h3>
         {tiers.map((row, index) => (
-          <div key={index} className="mt-2 flex flex-wrap items-end gap-2">
-            <Field label="From successful referral #">
+          <div
+            key={index}
+            className={`mt-2 grid grid-cols-1 gap-2 sm:items-end ${
+              showWallet
+                ? "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+            }`}
+          >
+            <Field label="From successful referral #" showOptional={false}>
               <Input
                 value={row.from}
                 onChange={(e) => setTiers(tiers.map((r, i) => (i === index ? { ...r, from: e.target.value } : r)))}
               />
             </Field>
-            <Field label="Coins per referral">
+            <Field label="Coins per referral" showOptional={false}>
               <Input
                 value={row.coins}
                 onChange={(e) => setTiers(tiers.map((r, i) => (i === index ? { ...r, coins: e.target.value } : r)))}
               />
             </Field>
             {showWallet ? (
-              <Field label="Wallet ₹ per referral">
+              <Field label="Wallet ₹ per referral" showOptional={false}>
                 <Input
                   value={row.walletRupees}
                   onChange={(e) =>

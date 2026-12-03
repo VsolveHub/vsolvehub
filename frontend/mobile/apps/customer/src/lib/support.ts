@@ -53,6 +53,19 @@ export const SUPPORT = {
   },
 } as const;
 
+/**
+ * Where a "Talk to us" button goes: a WhatsApp chat with the support line, opened with `message`
+ * already typed so the team knows what it is about, or an email to support when no line is
+ * published. The website's `talkToUsTarget` falls back to its Contact page; the app has no such
+ * screen, so it writes the email the page would have offered.
+ */
+export function talkToUsUrl(message: string): string {
+  const text = encodeURIComponent(message);
+  return SUPPORT.phone === null
+    ? `mailto:${SUPPORT.email}?body=${text}`
+    : `${SUPPORT.phone.whatsappHref}?text=${text}`;
+}
+
 /** "Asha Rao, Grievance Officer" once named; "our Grievance Officer" until then. */
 export function grievanceOfficerLabel(): string {
   const { name, designation } = SUPPORT.grievanceOfficer;

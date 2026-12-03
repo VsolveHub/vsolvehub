@@ -30,6 +30,7 @@ import { collectedDirectlyPaise, settledDayCount } from "./day-chip";
  */
 export type WorkUrgency =
   | "live"
+  | "late"
   | "needs_price"
   | "doing"
   | "answered"
@@ -63,6 +64,12 @@ export interface WorkItem {
   readonly key: string;
   /** Route to the detail screen for this item. */
   readonly href: string;
+  /**
+   * Set only on an A1 direct offer still waiting for an answer: the offer id the card's own
+   * "Take this job" sends the accept for, in one tap. Crew offers have none on purpose; they
+   * commit a whole crew for days, so they keep their confirmation on the offer screen.
+   */
+  readonly directOfferId?: string;
   /**
    * What this item is worth, in paise. `null` = not priced yet.
    *
@@ -229,7 +236,8 @@ const JOB_HREF = (id: string) => `/work/jobs/${id}`;
  *
  * If a detail screen is ever added, this is the one constant to re-point.
  */
-const DIRECT_OFFER_HREF = () => `/work/offers`;
+/** The inbox, opened on this one offer (it scrolls to and outlines `?offer=`). */
+const DIRECT_OFFER_HREF = (id: string) => `/work/offers?offer=${encodeURIComponent(id)}`;
 
 /*
   `spoken()` lived here — a helper that turned a published enum member into
@@ -360,7 +368,9 @@ function fromDirectOffers(offers: readonly Offer[]): WorkItem[] {
         // Namespaced away from the A3 keys: both sources produce `kind: "offer"`,
         // and these are different records from different endpoints.
         key: `direct-offer:${offer.id}`,
-        href: DIRECT_OFFER_HREF(),
+        href: DIRECT_OFFER_HREF(offer.id),
+        // Only while it can still be answered; an accepted one is shown, not re-sent.
+        ...(offer.status === "OFFERED" ? { directOfferId: offer.id } : {}),
         // `estimated_net` is the server's own gross-minus-commission figure.
         // Null before the projection has priced the unit.
         amountPaise: offer.estimated_net?.amount_paise ?? null,
@@ -691,9 +701,17 @@ const SETTLED_VISIT_STATUS: ReadonlySet<VisitStatus> = new Set<VisitStatus>([
   "PARTIALLY_COMPLETED",
 ]);
 
-function visitUrgency(status: VisitStatus): WorkUrgency {
-  if (SETTLED_VISIT_STATUS.has(status)) return "settled";
-  if (status === "CANCELLED") return "closed";
+/** Booked or on the way, but the server has declared it late: it needs the partner now. */
+function isLate(job: PartnerVisit): boolean {
+  return (job.status === "CONFIRMED" || job.status === "EN_ROUTE") && job.late_declared_at != null;
+}
+
+function visitUrgency(job: PartnerVisit): WorkUrgency {
+  if (SETTLED_VISIT_STATUS.has(job.status)) return "settled";
+  if (job.status === "CANCELLED") return "closed";
+  // A visit whose time has passed must not read "Booked" (the 30 November smoke test showed
+  // jobs from 5 and 6 November still booked). The server's late flag, never the phone's clock.
+  if (isLate(job)) return "late";
   return "doing";
 }
 
@@ -711,7 +729,7 @@ function fromJobs(jobs: readonly PartnerVisit[]): WorkItem[] {
           : (job.earning?.net_paise ?? job.estimated_earning?.net_paise ?? null),
       amountLabel:
         job.status === "CANCELLED" ? null : job.earning === null ? "Est. payout" : "You earned",
-      urgency: visitUrgency(job.status),
+      urgency: visitUrgency(job),
       respondsBy: null,
       whenIso: job.scheduled_start,
       // A real slot on the availability grid, unlike an enquiry's requested day.
@@ -725,7 +743,7 @@ function fromJobs(jobs: readonly PartnerVisit[]): WorkItem[] {
       // that table is already the one truth the job list and the job detail
       // screen both read, and a card here saying something different for the
       // same status would be a third, disagreeing, vocabulary.
-      ...named(jobTitle(job), STATUS_COPY[job.status].label),
+      ...named(jobTitle(job), isLate(job) ? "Late" : STATUS_COPY[job.status].label),
     }));
 }
 
@@ -746,12 +764,13 @@ function fromJobs(jobs: readonly PartnerVisit[]): WorkItem[] {
  */
 const URGENCY_RANK: Record<WorkUrgency, number> = {
   live: 0,
-  needs_price: 1,
-  doing: 2,
-  answered: 3,
-  not_chosen: 4,
-  closed: 5,
-  settled: 6,
+  late: 1,
+  needs_price: 2,
+  doing: 3,
+  answered: 4,
+  not_chosen: 5,
+  closed: 6,
+  settled: 7,
 };
 
 /**

@@ -12,6 +12,7 @@ import { useAddresses } from "@/features/addresses/queries";
 import { useRateCardState } from "@/features/crew/queries";
 import { isFullScreenCrewPhase } from "@/features/crew/view/crew-dispatch-panel";
 import { useEngagements } from "@/features/engagement/queries";
+import { TalkToUs, requestSupportMessage } from "@/features/support/view/talk-to-us";
 import { toEngagementLists } from "@/features/engagement/adapters";
 import {
   engagementHref,
@@ -153,9 +154,11 @@ export function RequestDetailScreen({ requirementId }: RequestDetailScreenProps)
   const request = draft === null ? null : toRequestHeader(draft, titleForSlug(draft.category_slug));
 
   const supportAction = (
-    <Link href="/account/messages" className={buttonStyles({ variant: "outline" })}>
-      Talk to us about this
-    </Link>
+    <TalkToUs
+      variant="outline"
+      label="Talk to us about this"
+      message={requestSupportMessage(requirementId)}
+    />
   );
 
   /**

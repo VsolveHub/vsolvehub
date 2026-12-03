@@ -20,9 +20,9 @@ type Application = Schemas["OperationsPartnerApplicationDetail"];
 type Check = Schemas["EmployerCheck"];
 
 /** The portal asks for a captcha, so a reviewer pastes the number in by hand. */
-const GST_SEARCH_URL = "https://services.gst.gov.in/services/searchtp";
+export const GST_SEARCH_URL = "https://services.gst.gov.in/services/searchtp";
 
-const ID_TYPES: Record<string, string> = {
+export const ID_TYPES: Record<string, string> = {
   AADHAAR_MASKED: "Masked Aadhaar",
   PAN: "PAN card",
   DRIVING_LICENCE: "Driving licence",
@@ -30,14 +30,14 @@ const ID_TYPES: Record<string, string> = {
   PASSPORT: "Passport",
 };
 
-const ROLES: Record<string, string> = {
+export const ROLES: Record<string, string> = {
   OWNER: "Owner / Partner / Director",
   HR: "HR / Recruiter",
   MANAGER: "Manager",
   OTHER: "Other",
 };
 
-const STRUCTURES: Record<string, string> = {
+export const STRUCTURES: Record<string, string> = {
   PROPRIETORSHIP: "Proprietorship",
   PARTNERSHIP_LLP: "Partnership / LLP",
   COMPANY: "Company",
@@ -45,7 +45,7 @@ const STRUCTURES: Record<string, string> = {
   GOVERNMENT: "Government",
 };
 
-const CATEGORIES: Record<string, string> = {
+export const CATEGORIES: Record<string, string> = {
   SHOP: "Shop / retail",
   RESTAURANT: "Restaurant / food",
   CLINIC: "Clinic / hospital",
@@ -60,14 +60,14 @@ const CATEGORIES: Record<string, string> = {
   OTHER: "Other",
 };
 
-const SIZES: Record<string, string> = {
+export const SIZES: Record<string, string> = {
   SIZE_1_10: "1-10 staff",
   SIZE_11_50: "11-50 staff",
   SIZE_51_200: "51-200 staff",
   SIZE_200_PLUS: "200+ staff",
 };
 
-const PROOFS: Record<string, string> = {
+export const PROOFS: Record<string, string> = {
   GST_CERTIFICATE: "GST certificate",
   INCORPORATION_CERTIFICATE: "Incorporation certificate",
   COMPANY_PAN: "Company PAN",
@@ -78,7 +78,7 @@ const PROOFS: Record<string, string> = {
   UDYAM: "Udyam registration",
 };
 
-const label = (names: Record<string, string>, value: string) => (value ? (names[value] ?? value) : "");
+export const label = (names: Record<string, string>, value: string) => (value ? (names[value] ?? value) : "");
 
 function Row({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -320,7 +320,7 @@ export function EmployerChecklist({
             </div>
 
             {check.result && check.checked_at ? (
-              <p className="mt-1 text-[11px] text-text-muted">
+              <p className="mt-1 text-xs text-text-muted">
                 {check.checked_by_name || "A reviewer"} ·{" "}
                 <time dateTime={check.checked_at}>
                   {new Intl.DateTimeFormat("en-IN", {

@@ -214,7 +214,7 @@ function CardDetail({
         </p>
       </div>
 
-      <dl className="mt-3 m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      <dl className="mt-3 m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
         <dt className="text-text-secondary">Standard day</dt>
         <dd className="m-0 text-right font-medium text-text">{card.standard_day_hours} hours</dd>
         <dt className="text-text-secondary">Overtime, per hour</dt>
@@ -480,7 +480,7 @@ function PublishForm({
           receipt are derived from them by the server. Only the first is checked against the
           statutory floor.
         </p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field
             label="Worker day wage (₹)"
             description="Checked against the statutory floor at publish."
@@ -622,7 +622,7 @@ function PublishForm({
         </p>
         <ul className="mt-3 list-none space-y-2 p-0">
           {addOns.map((row) => (
-            <li key={row.id} className="grid gap-2 sm:grid-cols-[1fr_10rem]">
+            <li key={row.id} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
               <Input
                 value={row.key}
                 placeholder="night_shift"

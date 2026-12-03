@@ -204,6 +204,9 @@ class PartnerOffer(models.Model):
     partner_projection_snapshot = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
     responded_at = models.DateTimeField(null=True, blank=True)
+    #: When the Partner's phone reported ringing for this offer (`apps.mobile.job_alerts`). Null
+    #: when it never rang, or the phone's app cannot report it. Proof of delivery, not of reading.
+    alerted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ("created_at", "id")

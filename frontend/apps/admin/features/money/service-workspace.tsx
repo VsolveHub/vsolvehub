@@ -37,9 +37,9 @@ export function ServiceWorkspace<K extends string>({
   const [active, setActive] = useServiceTab(tabs);
   const tab = tabs.find((entry) => entry.key === active);
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6">
+    <div className="flex w-full max-w-7xl flex-col gap-6">
       <header>
-        <h1 className="text-2xl font-bold text-navy-900">{title}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-text">{title}</h1>
         <p className="mt-1 text-sm text-text-secondary">{description}</p>
       </header>
       <ServiceTabs tabs={tabs} active={active} onChange={setActive} label={`${title} sections`} />

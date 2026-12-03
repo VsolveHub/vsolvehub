@@ -94,7 +94,7 @@ export function NewAreaDialog({ open, onOpenChange, onSuccess }: NewAreaDialogPr
           />
         </Field>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Zone / Region" description="Broad operational cluster">
             <Input
               value={zone}
@@ -122,7 +122,7 @@ export function NewAreaDialog({ open, onOpenChange, onSuccess }: NewAreaDialogPr
           <span className="font-medium">Accepting new partners immediately</span>
         </label>
 
-        <div className="flex justify-end gap-3 pt-4 border-t border-line">
+        <div className="flex flex-wrap justify-end gap-3 pt-4 border-t border-line">
           <Button variant="secondary" onClick={() => onOpenChange(false)} type="button">
             Cancel
           </Button>

@@ -16,6 +16,7 @@ import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useVisitPlan } from "@/features/access/queries";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRequirement } from "@/features/requirement/queries";
+import { TalkToUs, requestSupportMessage } from "@/features/support/view/talk-to-us";
 import { estimateConfirmHref, estimateQuestionsHref, requestEstimateHref, requestHref } from "@/lib/routes";
 
 import {
@@ -105,13 +106,13 @@ function VisitProgress({ arrived, expected }: { arrived: number; expected: numbe
   );
 }
 
-function SupportLink() {
+function SupportLink({ requirementId }: { requirementId: string }) {
   return (
-    <Link href="/account/messages" asChild>
-      <Pressable accessibilityRole="button" className={buttonStyles({ variant: "outline" })}>
-        <Text className="text-sm font-semibold text-text">Talk to us about this</Text>
-      </Pressable>
-    </Link>
+    <TalkToUs
+      variant="outline"
+      label="Talk to us about this"
+      message={requestSupportMessage(requirementId)}
+    />
   );
 }
 
@@ -152,7 +153,7 @@ export function QuotesScreen({ requirementId, requestHref: requestHrefProp }: Qu
   const pickedCard = list?.cards.find((card) => card.proposalId === pickedId) ?? null;
   const askingCard = list?.cards.find((card) => card.proposalId === asking) ?? null;
 
-  const supportAction = <SupportLink />;
+  const supportAction = <SupportLink requirementId={requirementId} />;
   const requestLabel =
     requirementQuery.data === undefined ? "This request" : titleForSlug(requirementQuery.data.category_slug);
   const expected = planQuery.data?.plan?.plan_size ?? null;

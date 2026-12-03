@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ToastProvider } from "@vsolve/ui";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { rangeDates } from "./date-ranges";
 
 const client = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }));
 vi.mock("@/lib/api/browser", () => ({ getApiClient: () => client }));
@@ -130,13 +131,40 @@ describe("ReportsView", () => {
     expect(screen.queryByText(/MASK/)).not.toBeInTheDocument();
   });
 
-  it("opens on this month and asks the server for it", async () => {
+  it("opens on last 7 days and asks the server for it", async () => {
     render(<ReportsView />, { wrapper });
     await screen.findByText("Demo Partner · +919505410010");
 
-    expect(screen.getByRole("button", { name: "This month" })).toHaveAttribute("aria-pressed", "true");
+    const rangeGroup = screen.getByRole("group", { name: "Date range" });
+    expect(within(rangeGroup).getAllByRole("button").map((btn) => btn.textContent)).toEqual(["Today", "Last 7 days"]);
+    expect(within(rangeGroup).getByRole("button", { name: "Last 7 days" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(rangeGroup).getByRole("button", { name: "Today" })).toHaveAttribute("aria-pressed", "false");
+
+    const expected = rangeDates("last_7_days");
+    expect(screen.getByLabelText("From")).toHaveValue(expected.date_start);
+    expect(screen.getByLabelText("To")).toHaveValue(expected.date_end);
     const call = client.GET.mock.calls.find(([path]) => path === "/api/v1/ops/reports/{report_id}/");
-    expect(call?.[1].params.query.date_start).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(call?.[1].params.query.date_start).toBe(expected.date_start);
+    expect(call?.[1].params.query.date_end).toBe(expected.date_end);
+  });
+
+  it("switches between Today and Last 7 days quick buttons", async () => {
+    const view = render(<ReportsView />, { wrapper });
+    await screen.findByText("Demo Partner · +919505410010");
+
+    const rangeGroup = screen.getByRole("group", { name: "Date range" });
+    fireEvent.click(within(rangeGroup).getByRole("button", { name: "Today" }));
+
+    const today = rangeDates("today");
+    const lastUrl = router.replace.mock.calls.at(-1)?.[0] ?? "";
+    expect(lastUrl).toContain(`date_start=${today.date_start}`);
+    expect(lastUrl).toContain(`date_end=${today.date_end}`);
+
+    // Mirror the URL update that Next's router performs in the browser.
+    address.search = `report=bookings&date_start=${today.date_start}&date_end=${today.date_end}`;
+    view.rerender(<ReportsView />);
+    expect(within(rangeGroup).getByRole("button", { name: "Today" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(rangeGroup).getByRole("button", { name: "Last 7 days" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("keeps a chosen status in the address", async () => {
@@ -163,8 +191,31 @@ describe("ReportsView", () => {
   it("groups reports under Money, Services and Marketplace", async () => {
     render(<ReportsView />, { wrapper });
 
-    expect(await screen.findByRole("tablist", { name: "Money reports" })).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: "Services reports" })).toBeInTheDocument();
+    const categories = await screen.findByRole("tablist", { name: "Report categories" });
+    expect(within(categories).getByRole("tab", { name: "Services" })).toHaveAttribute("aria-selected", "true");
+    expect(within(categories).getByRole("tab", { name: "Money" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Services reports" })).toBeInTheDocument();
+
+    fireEvent.click(within(categories).getByRole("tab", { name: "Money" }));
+    expect(router.replace.mock.calls.at(-1)?.[0]).toContain("report=payments");
+  });
+
+  it("offers last 30 days and clear filters in the empty state", async () => {
+    client.GET.mockImplementation(async (path: string) => {
+      if (path === "/api/v1/ops/reports/") return ok(CATALOG);
+      if (path === "/api/v1/ops/reports/presets/") return ok([]);
+      if (path === "/api/v1/ops/reports/partner-options/") return ok([]);
+      return ok({ ...PREVIEW, rows: [], total_rows_count: 0, totals: [{ key: "count", label: "Bookings", kind: "number", value: 0 }] });
+    });
+    render(<ReportsView />, { wrapper });
+
+    expect(await screen.findByText("No bookings in this period")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show last 30 days" }));
+    expect(router.replace.mock.calls.at(-1)?.[0]).toContain("date_start=");
+    const clearButtons = screen.getAllByRole("button", { name: "Clear filters" });
+    expect(clearButtons).toHaveLength(2);
+    fireEvent.click(clearButtons[1]!);
+    expect(router.replace.mock.calls.at(-1)?.[0]).toBe("/operations/reports?report=bookings");
   });
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Badge, Button, EmptyState, ErrorState, Input, PageHeader, Spinner } from "@vsolve/ui";
+import { Badge, Button, EmptyState, ErrorState, Input, PageHeader, Select, Spinner } from "@vsolve/ui";
 import { describeError } from "@vsolve/query";
 import { MapPin, Plus, Search, Settings2, Upload } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -67,7 +67,7 @@ export function AreasPage() {
         title="Service Areas"
         description="Manage geographic operational areas, PIN code coverage, and trade capabilities."
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
               onClick={() => setIsBulkPinOpen(true)}
@@ -98,8 +98,8 @@ export function AreasPage() {
 
       {/* Filter and Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-line bg-surface p-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-64">
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <div className="relative w-full sm:w-64">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-text-muted" />
             <Input
               value={search}
@@ -109,12 +109,13 @@ export function AreasPage() {
             />
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs text-text-secondary">
-            <span className="font-medium">Zone:</span>
-            <select
+          <div className="flex w-full items-center gap-2 text-xs text-text-secondary sm:w-auto">
+            <span className="shrink-0 font-medium">Zone:</span>
+            <Select
+              aria-label="Zone"
               value={selectedZone}
               onChange={(e) => setSelectedZone(e.target.value)}
-              className="rounded border border-line bg-surface p-1.5 text-xs text-text"
+              className="w-full py-2 text-sm sm:w-40 sm:text-xs"
             >
               <option value="ALL">All Zones ({zones.length})</option>
               {zones.map((z) => (
@@ -122,20 +123,21 @@ export function AreasPage() {
                   {z}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs text-text-secondary">
-            <span className="font-medium">Status:</span>
-            <select
+          <div className="flex w-full items-center gap-2 text-xs text-text-secondary sm:w-auto">
+            <span className="shrink-0 font-medium">Status:</span>
+            <Select
+              aria-label="Status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-              className="rounded border border-line bg-surface p-1.5 text-xs text-text"
+              className="w-full py-2 text-sm sm:w-44 sm:text-xs"
             >
               <option value="ALL">All Statuses</option>
               <option value="ACCEPTING">Accepting Partners</option>
               <option value="PAUSED">Paused</option>
-            </select>
+            </Select>
           </div>
         </div>
 
@@ -167,61 +169,90 @@ export function AreasPage() {
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-control border border-line bg-surface">
-          <table className="w-full text-left text-xs divide-y divide-line">
-            <thead className="bg-surface-sunken text-text-secondary font-semibold">
+        <div className="lg:overflow-x-auto lg:rounded-control lg:border lg:border-line lg:bg-surface">
+          <table className="block w-full text-left text-xs lg:table lg:divide-y lg:divide-line">
+            <thead className="hidden bg-surface-sunken font-semibold text-text-secondary lg:table-header-group">
               <tr>
-                <th className="p-3">Area Name</th>
-                <th className="p-3">Zone</th>
-                <th className="p-3">State</th>
-                <th className="p-3">Accepting</th>
-                <th className="p-3 text-right">PIN Codes</th>
-                <th className="p-3 text-right">Active Services</th>
-                <th className="p-3 text-right">Partners</th>
-                <th className="p-3 text-center">Action</th>
+                <th className="p-3 lg:px-3 xl:px-4">Service Area</th>
+                <th className="p-3 lg:px-3 xl:px-4">Accepting</th>
+                <th className="p-3 text-right lg:px-3 xl:px-4">PINs</th>
+                <th className="p-3 text-right lg:px-3 xl:px-4">Services</th>
+                <th className="p-3 text-right lg:px-3 xl:px-4">Partners</th>
+                <th className="p-3 text-right lg:px-3 xl:px-4">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="block space-y-3 lg:table-row-group lg:space-y-0 lg:divide-y lg:divide-line">
               {filteredAreas.map((area) => (
                 <tr
                   key={area.id}
                   onClick={() => setActiveAreaId(area.id)}
-                  className="hover:bg-surface-hover/60 cursor-pointer transition-colors"
+                  className="block cursor-pointer space-y-1.5 rounded-control border border-line bg-surface p-3.5 transition-colors hover:bg-surface-hover/60 lg:table-row lg:space-y-0 lg:rounded-none lg:border-0 lg:p-0"
                 >
-                  <td className="p-3">
-                    <span className="font-bold text-text block text-sm">{area.name}</span>
-                    <span className="font-mono text-text-muted text-[11px]">{area.slug}</span>
+                  <td className="block pb-2 border-b border-line/60 lg:table-cell lg:border-b-0 lg:px-3 lg:py-3 xl:px-4">
+                    <span className="block text-sm font-bold text-text">{area.name}</span>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-xs text-text-muted">{area.slug}</span>
+                      <span className="hidden items-center gap-1.5 lg:inline-flex">
+                        {area.zone ? (
+                          <Badge tone="neutral" className="whitespace-nowrap">
+                            {area.zone}
+                          </Badge>
+                        ) : null}
+                        <span className="font-mono text-xs font-medium text-text-secondary">
+                          {area.state_code}
+                        </span>
+                      </span>
+                    </div>
                   </td>
-                  <td className="p-3">
+                  <td className="flex items-center justify-between gap-3 py-1 lg:hidden">
+                    <span className="font-medium text-text-secondary">Zone</span>
                     {area.zone ? (
                       <Badge tone="neutral">{area.zone}</Badge>
                     ) : (
                       <span className="text-text-muted italic">—</span>
                     )}
                   </td>
-                  <td className="p-3 text-text-secondary font-mono">{area.state_code}</td>
-                  <td className="p-3">
-                    <Badge tone={area.is_accepting_partners ? "success" : "warning"}>
+                  <td className="flex items-center justify-between gap-3 py-1 font-mono text-text-secondary lg:hidden">
+                    <span className="font-sans font-medium text-text-secondary">State</span>
+                    <span>{area.state_code}</span>
+                  </td>
+                  <td className="flex items-center justify-between gap-3 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
+                    <span className="font-medium text-text-secondary lg:hidden">Accepting</span>
+                    <Badge
+                      tone={area.is_accepting_partners ? "success" : "warning"}
+                      className="whitespace-nowrap"
+                    >
                       {area.is_accepting_partners ? "Accepting" : "Paused"}
                     </Badge>
                   </td>
-                  <td className="p-3 text-right font-mono font-semibold text-text">
-                    {area.postal_code_count}
+                  <td className="flex items-center justify-between gap-3 py-1 font-mono font-semibold text-text tabular-nums lg:table-cell lg:px-3 lg:py-3 xl:px-4 lg:text-right">
+                    <span className="font-sans font-medium text-text-secondary lg:hidden">PIN Codes</span>
+                    <span>{area.postal_code_count ?? area.postal_codes?.length ?? 0}</span>
                   </td>
-                  <td className="p-3 text-right text-text-secondary">
-                    {area.services_active_count} / {area.services_total_count}
+                  <td className="flex items-center justify-between gap-3 py-1 text-text-secondary tabular-nums lg:table-cell lg:px-3 lg:py-3 xl:px-4 lg:text-right">
+                    <span className="font-medium text-text-secondary lg:hidden">Active Services</span>
+                    <span>
+                      {typeof area.services_active_count === "number" &&
+                      typeof area.services_total_count === "number"
+                        ? `${area.services_active_count} / ${area.services_total_count}`
+                        : "—"}
+                    </span>
                   </td>
-                  <td className="p-3 text-right font-extrabold text-success-text">
-                    {area.partner_count}
+                  <td className="flex items-center justify-between gap-3 py-1 font-extrabold text-success-text tabular-nums lg:table-cell lg:px-3 lg:py-3 xl:px-4 lg:text-right">
+                    <span className="font-medium text-text-secondary lg:hidden">Partners</span>
+                    <span>{area.partner_count}</span>
                   </td>
-                  <td className="p-3 text-center" onClick={(e) => e.stopPropagation()}>
+                  <td
+                    className="flex justify-end pt-2 border-t border-line/60 lg:table-cell lg:border-t-0 lg:px-3 lg:py-3 xl:px-4 lg:text-right"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => setActiveAreaId(area.id)}
-                      className="text-xs py-1 px-2.5 font-medium hover:border-action-secondary hover:text-action-secondary inline-flex items-center"
+                      className="min-h-8 px-2.5 py-1 text-xs font-medium whitespace-nowrap hover:border-action-secondary hover:text-action-secondary inline-flex items-center"
                     >
-                      <Settings2 className="w-3.5 h-3.5 mr-1 text-text-muted" />
+                      <Settings2 className="w-3.5 h-3.5 mr-1 text-text-muted shrink-0" />
                       Configure
                     </Button>
                   </td>

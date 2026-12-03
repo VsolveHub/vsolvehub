@@ -87,6 +87,8 @@ export interface OtpFormProps {
   verifyLabel?: string;
   /** Rendered under the form: consent text, a support link, a "why we ask" note. */
   footer?: ReactNode;
+  /** Shown under the phone number, before Send code (the WhatsApp opt-in). */
+  phoneExtra?: ReactNode;
   /**
    * Digits a complete number has. When given, a part-typed number says how many
    * are left, because "Send code" stays disabled until then and a disabled
@@ -126,6 +128,7 @@ export function OtpForm({
   description,
   verifyLabel,
   footer,
+  phoneExtra,
   phoneDigits,
   className,
 }: OtpFormProps) {
@@ -225,6 +228,8 @@ export function OtpForm({
               onChange={(event) => onPhoneChange(event.target.value)}
             />
           </Field>
+
+          {phoneExtra}
 
           <Button
             type="submit"

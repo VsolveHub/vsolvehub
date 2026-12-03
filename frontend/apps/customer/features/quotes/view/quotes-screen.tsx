@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
+import { TalkToUs, requestSupportMessage } from "@/features/support/view/talk-to-us";
 import { useVisitPlan } from "@/features/access/queries";
 import { useRequirement } from "@/features/requirement/queries";
 import { titleForSlug } from "@/features/requirement/view/my-requests-screen";
@@ -175,9 +176,11 @@ export function QuotesScreen({ requirementId, requestHref }: QuotesScreenProps) 
   const askingCard = list?.cards.find((card) => card.proposalId === asking) ?? null;
 
   const supportAction = (
-    <Link href="/account/messages" className={buttonStyles({ variant: "outline" })}>
-      Talk to us about this
-    </Link>
+    <TalkToUs
+      variant="outline"
+      label="Talk to us about this"
+      message={requestSupportMessage(requirementId)}
+    />
   );
   const requestLabel =
     requirementQuery.data === undefined ? "This request" : titleForSlug(requirementQuery.data.category_slug);

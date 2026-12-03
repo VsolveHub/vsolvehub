@@ -18,6 +18,7 @@ export function CompatibilityRulesWorkspace() {
 
       <div className="mt-6">
         <SplitView
+          className="overflow-hidden rounded-card border border-line bg-surface shadow-card"
           listPane={<RuleQueue selectedId={selectedId} onSelect={setSelectedId} />}
           detailPane={<RuleDetail ruleId={selectedId} />}
           showDetailOnMobile={!!selectedId}

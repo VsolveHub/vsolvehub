@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Badge, Button, EmptyState, ErrorState, Input, PageHeader, Spinner } from "@vsolve/ui";
+import { Badge, Button, EmptyState, ErrorState, Input, PageHeader, Select, Spinner } from "@vsolve/ui";
 import { describeError } from "@vsolve/query";
 import { Bell, Check, ExternalLink, HelpCircle, Inbox, MapPinPlus, Search, XCircle } from "lucide-react";
 import {
@@ -106,7 +106,7 @@ export function AreaRequestsPage() {
       />
 
       {notificationResult ? (
-        <div className="rounded bg-success-surface p-3 text-xs text-success-text border border-success-line flex justify-between items-center">
+        <div className="rounded bg-success-surface p-3 text-xs text-success-text border border-success-line flex flex-wrap justify-between items-center gap-2">
           <span>{notificationResult}</span>
           <button
             onClick={() => setNotificationResult(null)}
@@ -118,7 +118,7 @@ export function AreaRequestsPage() {
       ) : null}
 
       {actionError ? (
-        <div className="rounded bg-danger-surface p-3 text-xs text-danger-text border border-danger-line flex justify-between items-center">
+        <div className="rounded bg-danger-surface p-3 text-xs text-danger-text border border-danger-line flex flex-wrap justify-between items-center gap-2">
           <span>{actionError}</span>
           <button
             onClick={() => setActionError(null)}
@@ -131,8 +131,8 @@ export function AreaRequestsPage() {
 
       {/* Filter and Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-line bg-surface p-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-64">
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <div className="relative w-full sm:w-64">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-text-muted" />
             <Input
               value={search}
@@ -142,12 +142,13 @@ export function AreaRequestsPage() {
             />
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs text-text-secondary">
-            <span className="font-medium">Status:</span>
-            <select
+          <div className="flex w-full items-center gap-2 text-xs text-text-secondary sm:w-auto">
+            <span className="shrink-0 font-medium">Status:</span>
+            <Select
+              aria-label="Status"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className="rounded border border-line bg-surface p-1.5 text-xs text-text"
+              className="w-full py-2 text-sm sm:w-48 sm:text-xs"
             >
               <option value="ALL">All Statuses</option>
               <option value="WAITING">Waiting (No area)</option>
@@ -155,16 +156,17 @@ export function AreaRequestsPage() {
               <option value="AREA_FULL">Area Full (Paused)</option>
               <option value="DONE">Done (partner holds the area)</option>
               <option value="NOT_VALID">Not valid</option>
-            </select>
+            </Select>
           </div>
 
           {availableTrades.length > 0 ? (
-            <div className="flex items-center gap-1.5 text-xs text-text-secondary">
-              <span className="font-medium">Trade:</span>
-              <select
+            <div className="flex w-full items-center gap-2 text-xs text-text-secondary sm:w-auto">
+              <span className="shrink-0 font-medium">Trade:</span>
+              <Select
+                aria-label="Trade"
                 value={trade}
                 onChange={(e) => setTrade(e.target.value)}
-                className="rounded border border-line bg-surface p-1.5 text-xs text-text"
+                className="w-full py-2 text-sm sm:w-44 sm:text-xs"
               >
                 <option value="ALL">All Trades</option>
                 {availableTrades.map((t) => (
@@ -172,7 +174,7 @@ export function AreaRequestsPage() {
                     {t}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           ) : null}
         </div>
@@ -201,66 +203,87 @@ export function AreaRequestsPage() {
           description="There are currently no partner requests matching your filters."
         />
       ) : (
-        <div className="overflow-x-auto rounded-control border border-line bg-surface">
-          <table className="w-full text-left text-xs divide-y divide-line">
-            <thead className="bg-surface-sunken text-text-secondary font-semibold">
+        <div className="lg:overflow-x-auto lg:rounded-control lg:border lg:border-line lg:bg-surface">
+          <table className="block w-full text-left text-xs lg:table lg:divide-y lg:divide-line">
+            <thead className="hidden bg-surface-sunken font-semibold text-text-secondary lg:table-header-group">
               <tr>
-                <th className="p-3">PIN Code & Place</th>
-                <th className="p-3">Live Status</th>
-                <th className="p-3">Trade Breakdown</th>
-                <th className="p-3 text-right">Asks</th>
-                <th className="p-3 text-right">Customer lookups 28d</th>
-                <th className="p-3">First Requested</th>
-                <th className="p-3">Notification Status</th>
-                <th className="p-3 text-right">Actions</th>
+                <th className="p-3 lg:px-3 xl:px-4">PIN & Place</th>
+                <th className="p-3 lg:px-3 xl:px-4">Status</th>
+                <th className="p-3 lg:px-3 xl:px-4">Trade Breakdown</th>
+                <th className="p-3 text-right lg:px-3 xl:px-4">Demand</th>
+                <th className="p-3 lg:px-3 xl:px-4">Requested & Notice</th>
+                <th className="p-3 text-right lg:px-3 xl:px-4">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="block space-y-3 lg:table-row-group lg:space-y-0 lg:divide-y lg:divide-line">
               {requests.map((req: OperationsAreaRequestGroup) => (
-                <tr key={req.postal_code} className="hover:bg-surface-hover/50">
-                  <td className="p-3">
-                    <div className="flex items-center gap-2">
+                <tr
+                  key={req.postal_code}
+                  className="block space-y-1.5 rounded-control border border-line bg-surface p-3.5 hover:bg-surface-hover/50 lg:table-row lg:space-y-0 lg:rounded-none lg:border-0 lg:p-0"
+                >
+                  <td className="block pb-2 border-b border-line/60 lg:table-cell lg:border-b-0 lg:px-3 lg:py-3 xl:px-4">
+                    <div className="flex flex-col gap-0.5">
                       <span className="font-mono font-bold text-sm text-text">
                         {req.postal_code}
                       </span>
                       {req.in_pin_list ? (
-                        <span className="inline-flex items-center text-[10px] text-success-text" title="Known in PIN database">
-                          <Check className="w-3 h-3 mr-0.5" />
+                        <span className="inline-flex items-center text-xs text-success-text" title="Known in PIN database">
+                          <Check className="w-3 h-3 mr-0.5 shrink-0" />
                           {req.place || "Verified"}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center text-[10px] text-warning-text" title="Uncatalogued PIN code">
-                          <HelpCircle className="w-3 h-3 mr-0.5" />
+                        <span className="inline-flex items-center text-xs text-warning-text" title="Uncatalogued PIN code">
+                          <HelpCircle className="w-3 h-3 mr-0.5 shrink-0" />
                           Unknown Place
                         </span>
                       )}
                     </div>
                   </td>
-                  <td className="p-3">
-                    {req.status === "READY" ? (
-                      <Badge tone="success">
-                        Ready · in {req.covering_area_name ?? "area"}
-                      </Badge>
-                    ) : req.status === "AREA_FULL" ? (
-                      <Badge tone="warning">
-                        Area Full · {req.covering_area_name ?? "area"}
-                      </Badge>
-                    ) : req.status === "WAITING" ? (
-                      <Badge tone="neutral">Waiting (No area)</Badge>
-                    ) : req.status === "NOT_VALID" ? (
-                      <Badge tone="danger">Not valid</Badge>
-                    ) : req.status === "DONE" ? (
-                      <Badge tone="success">Done</Badge>
-                    ) : (
-                      <Badge tone="neutral">{req.status}</Badge>
-                    )}
+                  <td className="flex items-start justify-between gap-3 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
+                    <span className="font-medium text-text-secondary lg:hidden">Live Status</span>
+                    <div className="flex flex-col items-end gap-1 lg:items-start">
+                      {req.status === "READY" ? (
+                        <Badge tone="success" className="whitespace-nowrap">
+                          Ready
+                        </Badge>
+                      ) : req.status === "AREA_FULL" ? (
+                        <Badge tone="warning" className="whitespace-nowrap">
+                          Area Full
+                        </Badge>
+                      ) : req.status === "WAITING" ? (
+                        <Badge tone="neutral" className="whitespace-nowrap">
+                          Waiting
+                        </Badge>
+                      ) : req.status === "NOT_VALID" ? (
+                        <Badge tone="danger" className="whitespace-nowrap">
+                          Not valid
+                        </Badge>
+                      ) : req.status === "DONE" ? (
+                        <Badge tone="success" className="whitespace-nowrap">
+                          Done
+                        </Badge>
+                      ) : (
+                        <Badge tone="neutral" className="whitespace-nowrap">
+                          {req.status}
+                        </Badge>
+                      )}
+                      {req.status === "READY" || req.status === "AREA_FULL" ? (
+                        <span className="text-xs text-text-secondary">
+                          {req.status === "READY" ? "in " : ""}
+                          {req.covering_area_name ?? "area"}
+                        </span>
+                      ) : req.status === "WAITING" ? (
+                        <span className="text-xs text-text-muted">No area</span>
+                      ) : null}
+                    </div>
                   </td>
-                  <td className="p-3">
-                    <div className="flex flex-wrap gap-1">
+                  <td className="flex flex-col gap-1.5 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
+                    <span className="font-medium text-text-secondary lg:hidden">Trade Breakdown</span>
+                    <div className="flex flex-wrap gap-1 lg:max-w-[14rem]">
                       {req.trade_counts.map((t) => (
                         <span
                           key={t.trade_name}
-                          className="inline-flex items-center rounded bg-surface-sunken px-2 py-0.5 text-[11px] font-medium border border-line"
+                          className="inline-flex items-center rounded bg-surface-sunken px-2 py-0.5 text-xs font-medium border border-line"
                         >
                           {t.trade_name}{" "}
                           <span className="ml-1 font-bold text-text-secondary">({t.count})</span>
@@ -268,70 +291,101 @@ export function AreaRequestsPage() {
                       ))}
                     </div>
                   </td>
-                  <td className="p-3 text-right font-extrabold text-text font-mono text-sm">
-                    {req.request_count}
+                  <td className="flex items-center justify-between gap-3 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4 lg:text-right">
+                    <span className="font-sans text-xs font-medium text-text-secondary lg:hidden">Asks</span>
+                    <div className="lg:flex lg:flex-col lg:items-end">
+                      <span className="font-mono text-sm font-extrabold text-text tabular-nums">
+                        {req.request_count}
+                      </span>
+                      <span
+                        className="hidden text-xs text-text-secondary tabular-nums lg:block"
+                        title="Customers who tried this PIN and were turned away in the last 28 days"
+                      >
+                        {req.customer_lookups_28d} lookups · 28d
+                      </span>
+                    </div>
                   </td>
                   <td
-                    className="p-3 text-right font-mono text-text-secondary"
+                    className="flex items-center justify-between gap-3 py-1 font-mono text-text-secondary lg:hidden"
                     title="Customers who tried this PIN and were turned away in the last 28 days"
                   >
-                    {req.customer_lookups_28d}
+                    <span className="font-sans font-medium text-text-secondary">Customer lookups 28d</span>
+                    <span>{req.customer_lookups_28d}</span>
                   </td>
-                  <td className="p-3 text-text-secondary">
-                    {new Date(req.first_requested_at).toLocaleDateString()}
+                  <td className="flex items-center justify-between gap-3 py-1 text-text-secondary lg:table-cell lg:px-3 lg:py-3 xl:px-4">
+                    <span className="font-medium text-text-secondary lg:hidden">First Requested</span>
+                    <div className="lg:flex lg:flex-col lg:gap-0.5">
+                      <span className="whitespace-nowrap">
+                        {new Date(req.first_requested_at).toLocaleDateString()}
+                      </span>
+                      <span className="hidden text-xs lg:block">
+                        {req.notified_at ? (
+                          <span className="text-success-text font-medium">
+                            Notified {new Date(req.notified_at).toLocaleDateString()}
+                          </span>
+                        ) : (
+                          <span className="text-text-muted">Not notified</span>
+                        )}
+                      </span>
+                    </div>
                   </td>
-                  <td className="p-3 text-text-secondary">
+                  <td className="flex items-center justify-between gap-3 py-1 text-text-secondary lg:hidden">
+                    <span className="font-medium text-text-secondary">Notification Status</span>
                     {req.notified_at ? (
-                      <span className="text-success-text font-medium text-[11px]">
+                      <span className="text-success-text font-medium text-xs">
                         Notified on {new Date(req.notified_at).toLocaleDateString()}
                       </span>
                     ) : (
-                      <span className="text-text-muted text-[11px]">Not notified</span>
+                      <span className="text-text-muted text-xs">Not notified</span>
                     )}
                   </td>
-                  <td className="p-3 text-right">
-                    <div className="flex justify-end items-center gap-2">
+                  <td className="block pt-2 border-t border-line/60 lg:table-cell lg:border-t-0 lg:px-3 lg:py-3 xl:px-4 lg:text-right">
+                    <div className="flex flex-wrap justify-end items-center gap-1.5">
                       {req.status === "READY" ? (
                         <Button
-                          variant="secondary"
+                          variant="primary"
                           size="sm"
                           onClick={() => handleNotify(req.postal_code)}
                           disabled={notifyMutation.isPending}
-                          className="text-[11px] py-1 px-2"
+                          className="min-h-8 whitespace-nowrap px-2.5 py-1 text-xs"
                         >
-                          <Bell className="w-3 h-3 mr-1" />
+                          <Bell className="w-3 h-3 mr-1 shrink-0" />
                           Notify
                         </Button>
                       ) : null}
 
                       {req.status === "WAITING" ? (
                         <Button
-                          variant="secondary"
+                          variant="primary"
                           size="sm"
                           onClick={() => setOpenFor(req)}
-                          className="text-[11px] py-1 px-2"
+                          className="min-h-8 whitespace-nowrap px-2.5 py-1 text-xs"
                         >
-                          <MapPinPlus className="w-3 h-3 mr-1" />
+                          <MapPinPlus className="w-3 h-3 mr-1 shrink-0" />
                           Open new area
                         </Button>
                       ) : null}
 
                       <Link href={`/operations/areas?pin=${req.postal_code}`}>
-                        <Button variant="secondary" size="sm" className="text-[11px] py-1 px-2">
-                          <ExternalLink className="w-3 h-3 mr-1" />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="min-h-8 whitespace-nowrap px-2.5 py-1 text-xs"
+                        >
+                          <ExternalLink className="w-3 h-3 mr-1 shrink-0" />
                           Link to Area
                         </Button>
                       </Link>
 
                       {req.status !== "NOT_VALID" && req.status !== "DONE" ? (
                         <Button
-                          variant="secondary"
+                          variant="outline"
                           size="sm"
                           onClick={() => handleDismiss(req.postal_code)}
                           disabled={dismissMutation.isPending}
-                          className="text-[11px] py-1 px-2 text-danger-text hover:bg-danger-surface/20"
+                          className="min-h-8 whitespace-nowrap border-danger-line px-2.5 py-1 text-xs text-danger-text hover:bg-danger-surface"
                         >
-                          <XCircle className="w-3 h-3 mr-1" />
+                          <XCircle className="w-3 h-3 mr-1 shrink-0" />
                           Mark not valid
                         </Button>
                       ) : null}

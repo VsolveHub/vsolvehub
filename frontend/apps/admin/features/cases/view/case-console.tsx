@@ -1,7 +1,9 @@
 "use client";
 
-import { Badge, Button, Card, ErrorState, Field, Input, Select, Spinner } from "@vsolve/ui";
+import { Badge, Button, Card, ErrorState, Field, Input, Select, Spinner, Textarea } from "@vsolve/ui";
 import { useState } from "react";
+
+import { CHIP_STRIP_STYLES } from "@/features/money/service-tabs";
 
 import {
   useAddCaseNote,
@@ -215,9 +217,10 @@ function CaseDetail({ caseId }: { caseId: string }) {
         <h3 id="add-note" className="text-sm font-semibold text-text">
           Add a note
         </h3>
-        <textarea
+        <Textarea
           aria-label="Note"
-          className="mt-2 min-h-20 w-full rounded-control border border-line bg-surface p-2 text-sm"
+          rows={3}
+          className="mt-2 min-h-20 p-2.5 text-sm"
           value={noteBody}
           onChange={(event) => setNoteBody(event.target.value)}
           maxLength={1000}
@@ -258,13 +261,14 @@ export function CaseConsole() {
   const rows = cases.data?.pages.flatMap((page) => page.results) ?? [];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[24rem_1fr]">
-      <div>
-        <div className="flex flex-wrap gap-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[24rem_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <div className={CHIP_STRIP_STYLES}>
           {["OPEN", "IN_PROGRESS", "RESOLVED"].map((value) => (
             <Button
               key={value}
               size="sm"
+              className="shrink-0 whitespace-nowrap"
               variant={filters.status === value ? "primary" : "outline"}
               aria-pressed={filters.status === value}
               onClick={() => setFilters({ ...filters, status: value })}
@@ -274,6 +278,7 @@ export function CaseConsole() {
           ))}
           <Button
             size="sm"
+            className="shrink-0 whitespace-nowrap"
             variant={filters.overdue ? "primary" : "outline"}
             aria-pressed={Boolean(filters.overdue)}
             onClick={() => setFilters({ ...filters, overdue: !filters.overdue })}
@@ -334,13 +339,15 @@ export function CaseConsole() {
         ) : null}
       </div>
 
-      {selectedId === null ? (
-        <Card className="p-6 text-sm text-text-secondary">
-          Choose a case to see its history and close it.
-        </Card>
-      ) : (
-        <CaseDetail caseId={selectedId} />
-      )}
+      <div className="min-w-0">
+        {selectedId === null ? (
+          <Card className="p-6 text-sm text-text-secondary">
+            Choose a case to see its history and close it.
+          </Card>
+        ) : (
+          <CaseDetail caseId={selectedId} />
+        )}
+      </div>
     </div>
   );
 }

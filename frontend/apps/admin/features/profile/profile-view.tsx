@@ -1,7 +1,7 @@
 "use client";
 
 import { useCurrentSession, useLogout, useSwitchRole } from "@vsolve/query";
-import { Badge, Button, Card, ErrorState, Spinner } from "@vsolve/ui";
+import { Badge, Button, Card, ErrorState, PageHeader, Spinner } from "@vsolve/ui";
 import { ShieldCheck, UserCheck, Phone, KeyRound, ArrowRightLeft, LogOut, CheckCircle2 } from "lucide-react";
 
 import { getApiClient } from "@/lib/api/browser";
@@ -23,7 +23,7 @@ export function ProfileView() {
 
   if (sessionQuery.isError || !sessionQuery.data?.user) {
     return (
-      <div className="max-w-md mx-auto py-8">
+      <div className="w-full max-w-md py-8">
         <ErrorState
           title="Could not load operator profile"
           message="We were unable to retrieve your current session information."
@@ -43,17 +43,22 @@ export function ProfileView() {
   const displayName = user.display_name || user.full_name || user.phone_number || "Your account";
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="w-full max-w-5xl space-y-6">
+      <PageHeader
+        title="My profile"
+        description="Active Operations identity, granted system roles, and verification status."
+      />
+
       {/* Header Profile Banner */}
       <Card className="p-6 bg-surface border border-line rounded-card shadow-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="h-14 w-14 rounded-full bg-selected-surface flex items-center justify-center text-text-link font-bold text-xl border border-[#b0c2e8]">
+          <div className="h-14 w-14 rounded-full bg-selected-surface flex items-center justify-center text-text-link font-bold text-xl border border-info-line">
             {displayName.charAt(0)}
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold text-text">{displayName}</h1>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#e8f6ed] text-[#0e7c3a] border border-[#a8ddbc]">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xl font-bold text-text">{displayName}</h2>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-success-surface text-success-text border border-success-line">
                 <CheckCircle2 className="h-3 w-3" />
                 Active Staff
               </span>
@@ -78,18 +83,18 @@ export function ProfileView() {
       </Card>
 
       {/* Main Grid: Details & Security */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:items-stretch">
         {/* Account & Role Grants Card */}
-        <Card className="p-6 bg-surface border border-line rounded-card shadow-card space-y-5">
+        <Card className="h-full p-6 bg-surface border border-line rounded-card shadow-card space-y-5">
           <div className="flex items-center gap-2 border-b border-line pb-3">
             <UserCheck className="h-5 w-5 text-text-link" />
-            <h2 className="text-base font-bold text-text">Operator Identity & Grants</h2>
+            <h2 className="text-base font-bold text-text">Operator identity &amp; grants</h2>
           </div>
 
           <div className="space-y-4 text-sm">
             <div>
-              <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider block">
-                Registered Mobile Number
+              <span className="block text-xs font-semibold text-text-secondary">
+                Registered mobile number
               </span>
               <div className="mt-1 flex items-center gap-2 text-text font-medium">
                 <Phone className="h-4 w-4 text-text-muted" />
@@ -98,8 +103,8 @@ export function ProfileView() {
             </div>
 
             <div>
-              <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider block">
-                Current Active Session Role
+              <span className="block text-xs font-semibold text-text-secondary">
+                Current active session role
               </span>
               <div className="mt-1.5 flex items-center gap-2">
                 <Badge tone="info" className="capitalize font-bold">
@@ -112,8 +117,8 @@ export function ProfileView() {
             </div>
 
             <div>
-              <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider block">
-                All Assigned System Roles
+              <span className="block text-xs font-semibold text-text-secondary">
+                All assigned system roles
               </span>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {grantedRoles.map((role) => (
@@ -122,7 +127,7 @@ export function ProfileView() {
                     className={[
                       "px-2.5 py-0.5 rounded-full text-xs font-medium border capitalize",
                       role === activeRole
-                        ? "bg-selected-surface text-text-link border-[#b0c2e8] font-bold"
+                        ? "bg-selected-surface text-text-link border-info-line font-bold"
                         : "bg-surface-sunken text-text-secondary border-line",
                     ].join(" ")}
                   >
@@ -134,8 +139,8 @@ export function ProfileView() {
 
             {otherRoles.length > 0 && (
               <div className="pt-3 border-t border-line">
-                <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider block mb-2">
-                  Switch Active Role
+                <span className="block text-xs font-semibold text-text-secondary mb-2">
+                  Switch active role
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {otherRoles.map((role) => (
@@ -159,16 +164,16 @@ export function ProfileView() {
         </Card>
 
         {/* Security & Session Information Card */}
-        <Card className="p-6 bg-surface border border-line rounded-card shadow-card space-y-5">
+        <Card className="h-full p-6 bg-surface border border-line rounded-card shadow-card space-y-5">
           <div className="flex items-center gap-2 border-b border-line pb-3">
             <ShieldCheck className="h-5 w-5 text-text-link" />
-            <h2 className="text-base font-bold text-text">Security & Authentication</h2>
+            <h2 className="text-base font-bold text-text">Security &amp; authentication</h2>
           </div>
 
           <div className="space-y-4 text-sm">
             <div>
-              <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider block">
-                Authentication Method
+              <span className="block text-xs font-semibold text-text-secondary">
+                Authentication method
               </span>
               <div className="mt-1 flex items-center gap-2 text-text font-medium">
                 <KeyRound className="h-4 w-4 text-text-muted" />
@@ -177,8 +182,8 @@ export function ProfileView() {
             </div>
 
             <div>
-              <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider block">
-                Step-Up Verification Status
+              <span className="block text-xs font-semibold text-text-secondary">
+                Step-up verification status
               </span>
               <p className="mt-1 text-xs text-text-secondary leading-relaxed">
                 Step-up OTP verification is enforced for high-privilege operations such as Payout runs and Finance refund approvals.
@@ -186,8 +191,8 @@ export function ProfileView() {
             </div>
 
             <div>
-              <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider block">
-                System Boundary & Authorization
+              <span className="block text-xs font-semibold text-text-secondary">
+                System boundary &amp; authorization
               </span>
               <div className="mt-1.5 p-3 rounded-md bg-surface-sunken border border-line text-xs text-text-secondary space-y-1">
                 <div className="font-semibold text-text">Django DRF Business Monolith</div>

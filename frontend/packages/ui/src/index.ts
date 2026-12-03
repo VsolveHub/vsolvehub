@@ -115,6 +115,8 @@ export type {
 // Authentication. Presentational only — pair with `useOtpFlow` from @vsolve/query.
 export { OtpForm } from "./otp-form";
 export type { OtpFormProps } from "./otp-form";
+export { WhatsAppUpdatesSwitch } from "./whatsapp-updates-switch";
+export type { WhatsAppUpdatesSwitchProps } from "./whatsapp-updates-switch";
 
 // Brand
 export { Logo } from "./logo";

@@ -1,11 +1,12 @@
 "use client";
 
 import { blocksNewSelection, isSelectionConflict } from "@vsolve/query";
-import { Button, ErrorState, Skeleton, buttonStyles, cn } from "@vsolve/ui";
+import { Button, ErrorState, Skeleton, cn } from "@vsolve/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
+import { TalkToUs, requestSupportMessage } from "@/features/support/view/talk-to-us";
 import { requestEstimateHref, requestQuotesHref } from "@/lib/routes";
 import { formatCoverageTerms } from "@/lib/guarantee-presentation";
 
@@ -33,9 +34,11 @@ export function ConfirmChoiceScreen({ requirementId, proposalId }: { requirement
   const card = access.list?.cards.find((entry) => entry.proposalId === proposalId) ?? null;
   const canChoose = !blocksNewSelection(selectionQuery.data ?? null);
   const supportAction = (
-    <Link href="/account/messages" className={buttonStyles({ variant: "outline" })}>
-      Talk to us about this
-    </Link>
+    <TalkToUs
+      variant="outline"
+      label="Talk to us about this"
+      message={requestSupportMessage(requirementId)}
+    />
   );
 
   if (access.isPending) {

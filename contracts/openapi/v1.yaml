@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.124.0
+  version: 1.127.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -1440,6 +1440,76 @@ paths:
                 $ref: '#/components/schemas/ApiError'
           description: ''
         '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/bookings/{booking_id}/more-time/allow/:
+    post:
+      operationId: booking_more_time_allow
+      description: |-
+        "Yes, I will wait": the Customer agrees to the later time their professional asked for.
+
+        The same answer the status link gives in one tap (`carts.tracking_views`). A request id that
+        is not one of this Customer's open questions answers 404, whatever the reason.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Stable opaque key for this logical command. Reuse it only when
+          retrying the identical request; using it with a different payload returns
+          409.
+        required: true
+      - in: path
+        name: booking_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Fulfilment
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoreTimeAllowRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MoreTimeAllowRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MoreTimeAllowRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerBooking'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
           content:
             application/json:
               schema:
@@ -6233,6 +6303,133 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
+  /api/v1/mobile/partner/job-alerts/:
+    get:
+      operationId: mobile_partner_job_alerts_read
+      description: Whether this Partner's phone is set up to ring for job offers.
+      tags:
+      - Mobile
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAlertHealth'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/mobile/partner/job-alerts/receipts/:
+    post:
+      operationId: mobile_partner_job_alerts_receipts
+      description: The offers this phone rang for, reported when the app next opens.
+      tags:
+      - Mobile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobAlertReceiptsRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JobAlertReceiptsRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JobAlertReceiptsRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAlertReceiptsResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/mobile/partner/job-alerts/setup/:
+    post:
+      operationId: mobile_partner_job_alerts_setup
+      description: 'The Partner''s answer after a test alert: "I heard it", or not.'
+      tags:
+      - Mobile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobAlertSetupRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JobAlertSetupRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JobAlertSetupRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAlertHealth'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/mobile/partner/job-alerts/test/:
+    post:
+      operationId: mobile_partner_job_alerts_test
+      description: Ring this Partner's phone once, through the same path as a real
+        job offer.
+      tags:
+      - Mobile
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAlertTest'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/my/interviews/{interview_id}/{action}:
     post:
       operationId: my_interview_answer
@@ -6866,6 +7063,81 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/OperationsCancelRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsBooking'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/operations/bookings/{booking_id}/more-time/:
+    post:
+      operationId: operations_booking_more_time
+      description: |-
+        Operations records a later arrival the Customer agreed to on the phone (`more_time`).
+
+        Moves no money, so no step-up; the operator and their note go on the visit's history.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Stable opaque key for this logical command. Reuse it only when
+          retrying the identical request; using it with a different payload returns
+          409.
+        required: true
+      - in: path
+        name: booking_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Operations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperationsMoreTimeRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OperationsMoreTimeRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OperationsMoreTimeRequestRequest'
         required: true
       security:
       - cookieAuth: []
@@ -8955,6 +9227,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/operations/notification-health/:
+    get:
+      operationId: operations_notification_health
+      description: '`GET /operations/notification-health/?hours=24` — Operations only.'
+      parameters:
+      - in: query
+        name: hours
+        schema:
+          type: integer
+        description: How far back to look, 1 to 336. Default 24.
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationHealth'
           description: ''
   /api/v1/operations/offers/{offer_id}/revoke/:
     post:
@@ -15607,6 +15900,73 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
+  /api/v1/partner/bookings/{booking_id}/confirm-attendance/:
+    post:
+      operationId: partner_booking_confirm_attendance
+      description: '"Yes, I''ll be there": the answer to the evening-before question
+        (`visit_clock`).'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Stable opaque key for this logical command. Reuse it only when
+          retrying the identical request; using it with a different payload returns
+          409.
+        required: true
+      - in: path
+        name: booking_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Fulfilment
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedCommandRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VersionedCommandRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VersionedCommandRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerBooking'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/partner/bookings/{booking_id}/contact-attempts/:
     post:
       operationId: partner_booking_contact_attempt
@@ -15903,6 +16263,76 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvidenceUploadGrant'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/partner/bookings/{booking_id}/more-time/:
+    post:
+      operationId: partner_booking_more_time
+      description: |-
+        "Running late": the partner says how much later they will come (`more_time`).
+
+        Inside what the visit allows the Customer is told; past it they are asked whether to wait,
+        and the answer reopens "On my way" and "Arrived". Never cancels anything.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Stable opaque key for this logical command. Reuse it only when
+          retrying the identical request; using it with a different payload returns
+          409.
+        required: true
+      - in: path
+        name: booking_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Fulfilment
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoreTimeAskRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MoreTimeAskRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MoreTimeAskRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerBooking'
           description: ''
         '400':
           content:
@@ -25323,6 +25753,78 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
+  /api/v1/track/{code}/:
+    get:
+      operationId: booking_status_link_retrieve
+      description: '`GET /track/{code}/`, signed in or not. Unknown and expired codes
+        answer the same 404.'
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - Bookings
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackedBooking'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: No booking has this link, or it ended more than 7 days ago.
+  /api/v1/track/{code}/more-time/{request_id}/allow/:
+    post:
+      operationId: booking_status_link_allow_more_time
+      description: |-
+        `POST /track/{code}/more-time/{request_id}/allow/`: "Yes, I will wait", from the link.
+
+        The one thing the status link can do without signing in (`carts.tracking`). A code and a
+        question that do not belong together answer the same 404 as an unknown code; a closed question
+        answers 400 with what the Customer can do instead.
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: request_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Bookings
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackedBooking'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: No open question with this id on this booking's link.
 components:
   schemas:
     A1TaskLine:
@@ -25681,6 +26183,7 @@ components:
       - ABORT_WORK
       - SUBMIT_COMPLETION
       - PARTNER_RELEASE
+      - REQUEST_MORE_TIME
       type: string
       description: |-
         * `MARK_EN_ROUTE` - MARK_EN_ROUTE
@@ -25690,6 +26193,7 @@ components:
         * `ABORT_WORK` - ABORT_WORK
         * `SUBMIT_COMPLETION` - SUBMIT_COMPLETION
         * `PARTNER_RELEASE` - PARTNER_RELEASE
+        * `REQUEST_MORE_TIME` - REQUEST_MORE_TIME
     AmendmentApprovalResult:
       type: object
       properties:
@@ -28032,18 +28536,29 @@ components:
 
         Named `estimate` on the wire and nowhere called a quote. A `Quote` needs an address and a
         chosen arrival window and is the only number anybody is held to; this applies the same
-        policy and the same arithmetic to what a cart actually knows, so the two agree unless
-        something real differs.
+        per-visit rule (`apps.pricing.visit_price`) to what a cart actually knows, so the two agree
+        unless something real differs.
 
+        `visits` is the breakdown, one entry per professional; the top-level figures are their sums.
         `minimum_visit_topup` is published rather than folded into the subtotal, because a customer
-        who sees a ₹49 floor added to a ₹29 job is owed the reason.
+        who sees a ₹49 floor added to a ₹29 job is owed the reason. `platform_fee_per_visit` is the
+        flat fee every visit carries, published so the fee can be stated before checkout; null when
+        the fee is a percentage of the visit instead.
       properties:
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartVisitEstimate'
         subtotal:
           $ref: '#/components/schemas/CartMoney'
         minimum_visit_topup:
           $ref: '#/components/schemas/CartMoney'
         platform_fee:
           $ref: '#/components/schemas/CartMoney'
+        platform_fee_per_visit:
+          allOf:
+          - $ref: '#/components/schemas/CartMoney'
+          nullable: true
         tax:
           $ref: '#/components/schemas/CartMoney'
         total:
@@ -28051,9 +28566,11 @@ components:
       required:
       - minimum_visit_topup
       - platform_fee
+      - platform_fee_per_visit
       - subtotal
       - tax
       - total
+      - visits
     CartSuggestions:
       type: object
       description: |-
@@ -28072,6 +28589,43 @@ components:
       required:
       - cart_version
       - suggestions
+    CartVisitEstimate:
+      type: object
+      description: |-
+        One professional's visit in the cart, priced on its own.
+
+        `key` is the same `scheduling_group_key` the slot picker and the plan-set command use, and
+        `label` the same heading, so a client can line the cart's visits up with the checkout's
+        without deciding for itself which services share a professional.
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        cart_item_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        subtotal:
+          $ref: '#/components/schemas/CartMoney'
+        minimum_visit_topup:
+          $ref: '#/components/schemas/CartMoney'
+        platform_fee:
+          $ref: '#/components/schemas/CartMoney'
+        tax:
+          $ref: '#/components/schemas/CartMoney'
+        total:
+          $ref: '#/components/schemas/CartMoney'
+      required:
+      - cart_item_ids
+      - key
+      - label
+      - minimum_visit_topup
+      - platform_fee
+      - subtotal
+      - tax
+      - total
     CascadeProgress:
       type: object
       description: |-
@@ -29046,6 +29600,16 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
         is_enabled:
           type: boolean
+        consent_source:
+          allOf:
+          - $ref: '#/components/schemas/ConsentSourceEnum'
+          writeOnly: true
+          description: |-
+            Where the choice was made: settings (the default), checkout or booking_page.
+
+            * `settings` - Settings
+            * `checkout` - Checkout
+            * `booking_page` - Booking page
       required:
       - channel
       - purpose
@@ -29378,6 +29942,16 @@ components:
       required:
       - policy_version
       - purpose
+    ConsentSourceEnum:
+      enum:
+      - settings
+      - checkout
+      - booking_page
+      type: string
+      description: |-
+        * `settings` - Settings
+        * `checkout` - Checkout
+        * `booking_page` - Booking page
     ContactMessageAccepted:
       type: object
       properties:
@@ -30835,6 +31409,15 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        customer_choice_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        more_time:
+          allOf:
+          - $ref: '#/components/schemas/CustomerMoreTime'
+          readOnly: true
         cancelled_at:
           type: string
           format: date-time
@@ -30879,11 +31462,13 @@ components:
       - cancellation_reason
       - cancelled_at
       - completion
+      - customer_choice_until
       - en_route_at
       - estimated_duration_minutes
       - fulfilment_unit_id
       - id
       - late_declared_at
+      - more_time
       - partner_display_name
       - partner_phone
       - reschedule_preview
@@ -30940,6 +31525,26 @@ components:
         * `NEW_CUSTOMER` - New customer (0 completions)
         * `EXISTING_CUSTOMER` - Existing customer (1+ completions)
         * `REACTIVATED_CUSTOMER` - Reactivated customer (>N days inactive)
+    CustomerMoreTime:
+      type: object
+      description: |-
+        Running late, as the Customer sees it.
+
+        `pending` is a question for them — "they can reach by 11:15, will you wait?" — answered with
+        `booking_more_time_allow`. `arriving_by` is the latest time the professional said, or that the
+        Customer agreed to, while they have not arrived; `null` otherwise.
+      properties:
+        pending:
+          allOf:
+          - $ref: '#/components/schemas/MoreTimeRequest'
+          nullable: true
+        arriving_by:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - arriving_by
+      - pending
     CustomerProposal:
       type: object
       description: |-
@@ -32411,6 +33016,9 @@ components:
           - $ref: '#/components/schemas/AccessReceipt'
           nullable: true
           readOnly: true
+        completion_code_length:
+          type: integer
+          readOnly: true
         server_now:
           type: string
           format: date-time
@@ -32433,6 +33041,7 @@ components:
       - commission_paise
       - commission_treatment
       - completed_at
+      - completion_code_length
       - contact_released_at
       - created_at
       - crew_terms
@@ -34495,6 +35104,106 @@ components:
         * `BUDGET_TOO_LOW` - Budget is below what this costs
         * `UNCLEAR_SCOPE` - Cannot tell what is being asked for
         * `OTHER` - Another reason
+    JobAlertChecksRequest:
+      type: object
+      description: The phone's own settings as the app read them. Null where this
+        app build cannot tell.
+      properties:
+        notifications:
+          type: boolean
+          nullable: true
+        ring_on_silent:
+          type: boolean
+          nullable: true
+        full_screen:
+          type: boolean
+          nullable: true
+        battery_unrestricted:
+          type: boolean
+          nullable: true
+        alarm_volume:
+          type: boolean
+          nullable: true
+    JobAlertHealth:
+      type: object
+      description: |-
+        Whether this Partner's phone is set up to ring for job offers.
+
+        `needs_setup` is the one field the app acts on: true before the Partner has ever heard a test
+        alert, and true again when the phone stopped ringing for real offers (`missed_in_a_row`
+        reaching the limit). Otherwise the app stays quiet and only checks the phone's own settings.
+      properties:
+        confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        native_alerts:
+          type: boolean
+        missed_in_a_row:
+          type: integer
+          minimum: 0
+        needs_setup:
+          type: boolean
+      required:
+      - confirmed_at
+      - missed_in_a_row
+      - native_alerts
+      - needs_setup
+    JobAlertReceiptRequest:
+      type: object
+      properties:
+        offer_id:
+          type: string
+          format: uuid
+        alerted_at:
+          type: string
+          format: date-time
+      required:
+      - alerted_at
+      - offer_id
+    JobAlertReceiptsRequestRequest:
+      type: object
+      properties:
+        receipts:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobAlertReceiptRequest'
+          maxItems: 100
+      required:
+      - receipts
+    JobAlertReceiptsResult:
+      type: object
+      properties:
+        recorded:
+          type: integer
+          minimum: 0
+      required:
+      - recorded
+    JobAlertSetupRequestRequest:
+      type: object
+      properties:
+        heard:
+          type: boolean
+        checks:
+          $ref: '#/components/schemas/JobAlertChecksRequest'
+        app_version:
+          type: string
+          maxLength: 32
+      required:
+      - heard
+    JobAlertTest:
+      type: object
+      description: Whether the test alert left the server; `failure_code` says why
+        not when it did not.
+      properties:
+        sent:
+          type: boolean
+        failure_code:
+          type: string
+          nullable: true
+      required:
+      - failure_code
+      - sent
     JobCategory:
       type: object
       properties:
@@ -35783,6 +36492,13 @@ components:
           writeOnly: true
           description: Applied only when this verification creates a new account.
           maxLength: 32
+        whatsapp_updates:
+          type: boolean
+          writeOnly: true
+          nullable: true
+          description: The sign-in screen's 'Get booking updates on WhatsApp' switch.
+            Applied only to a person who has never made a WhatsApp choice; omitted
+            or null changes nothing.
       required:
       - challenge_id
       - code
@@ -35969,6 +36685,141 @@ components:
         * `money` - money
         * `count` - count
         * `percent` - percent
+    MoreTimeAllowRequestRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+      required:
+      - request_id
+    MoreTimeAnsweredViaEnum:
+      enum:
+      - APP
+      - STATUS_LINK
+      - OPERATIONS
+      type: string
+      description: |-
+        * `APP` - App or website
+        * `STATUS_LINK` - Status link
+        * `OPERATIONS` - Operations
+    MoreTimeAskRequestRequest:
+      type: object
+      description: 'How many minutes later: one of `more_time.options[].minutes`.'
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        minutes:
+          type: integer
+          minimum: 1
+      required:
+      - expected_version
+      - minutes
+    MoreTimeAskedByEnum:
+      enum:
+      - PARTNER
+      - OPERATIONS
+      type: string
+      description: |-
+        * `PARTNER` - Partner
+        * `OPERATIONS` - Operations
+    MoreTimeBlockEnum:
+      enum:
+      - NOT_LIVE
+      - NOT_YET
+      - WAITING_FOR_CUSTOMER
+      - NO_ASKS_LEFT
+      - TOO_LATE_TODAY
+      type: string
+      description: |-
+        * `NOT_LIVE` - The visit is not waiting for the partner
+        * `NOT_YET` - On my way has not opened yet
+        * `WAITING_FOR_CUSTOMER` - Waiting for the customer to answer
+        * `NO_ASKS_LEFT` - Already asked as many times as allowed
+        * `TOO_LATE_TODAY` - Too late in the day to come later
+    MoreTimeOption:
+      type: object
+      properties:
+        minutes:
+          type: integer
+        arrive_by:
+          type: string
+          format: date-time
+        needs_customer_ok:
+          type: boolean
+      required:
+      - arrive_by
+      - minutes
+      - needs_customer_ok
+    MoreTimeRequest:
+      type: object
+      description: 'One "running late" ask (`apps.fulfilment.more_time`): who, until
+        when, what came of it.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        asked_by:
+          allOf:
+          - $ref: '#/components/schemas/MoreTimeAskedByEnum'
+          readOnly: true
+        minutes:
+          type: integer
+          readOnly: true
+        arrive_by:
+          type: string
+          format: date-time
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/MoreTimeRequestStatusEnum'
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        answered_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        answered_via:
+          allOf:
+          - $ref: '#/components/schemas/MoreTimeAnsweredViaEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - answered_at
+      - answered_via
+      - arrive_by
+      - asked_by
+      - created_at
+      - expires_at
+      - id
+      - minutes
+      - status
+    MoreTimeRequestStatusEnum:
+      enum:
+      - TOLD
+      - PENDING
+      - ALLOWED
+      - DECLINED
+      - EXPIRED
+      - WITHDRAWN
+      type: string
+      description: |-
+        * `TOLD` - Customer told
+        * `PENDING` - Waiting for the customer
+        * `ALLOWED` - Customer agreed to wait
+        * `DECLINED` - Customer cancelled or moved the visit
+        * `EXPIRED` - Customer did not answer in time
+        * `WITHDRAWN` - No longer needed
     Notification:
       type: object
       description: |-
@@ -36013,6 +36864,61 @@ components:
       - read_at
       - target
       - title
+    NotificationHealth:
+      type: object
+      properties:
+        since:
+          type: string
+          format: date-time
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationHealthRow'
+      required:
+      - rows
+      - since
+    NotificationHealthRow:
+      type: object
+      properties:
+        template_code:
+          type: string
+        channel:
+          type: string
+        total:
+          type: integer
+        sent:
+          type: integer
+        pending:
+          type: integer
+        failed:
+          type: integer
+        suppressed:
+          type: integer
+        problem_share:
+          type: number
+          format: double
+        needs_attention:
+          type: boolean
+        suppressed_reasons:
+          type: object
+          additionalProperties:
+            type: integer
+        delivery_problems:
+          type: object
+          additionalProperties:
+            type: integer
+      required:
+      - channel
+      - delivery_problems
+      - failed
+      - needs_attention
+      - pending
+      - problem_share
+      - sent
+      - suppressed
+      - suppressed_reasons
+      - template_code
+      - total
     NotificationPage:
       type: object
       description: |-
@@ -36062,6 +36968,11 @@ components:
           format: uuid
           readOnly: true
         checkout_id:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+        booking_id:
           type: string
           format: uuid
           nullable: true
@@ -36136,6 +37047,7 @@ components:
           readOnly: true
       required:
       - approximate_area
+      - booking_id
       - checkout_id
       - commission
       - created_at
@@ -36586,6 +37498,26 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        arrival_extended_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        customer_choice_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        more_time_requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/MoreTimeRequest'
+          readOnly: true
+        more_time_options:
+          type: array
+          items:
+            $ref: '#/components/schemas/MoreTimeOption'
+          readOnly: true
         cancelled_at:
           type: string
           format: date-time
@@ -36627,10 +37559,12 @@ components:
           format: date-time
           readOnly: true
       required:
+      - arrival_extended_until
       - arrived_at
       - booking_group_id
       - cancellation_reason
       - cancelled_at
+      - customer_choice_until
       - customer_name
       - customer_phone
       - customer_unavailable_wait_started_at
@@ -36640,6 +37574,8 @@ components:
       - fulfilment_unit_id
       - id
       - late_declared_at
+      - more_time_options
+      - more_time_requests
       - operations_cancellation
       - order_id
       - partner_display_name
@@ -37840,6 +38776,24 @@ components:
           maxLength: 2000
       required:
       - decision
+    OperationsMoreTimeRequestRequest:
+      type: object
+      description: One of `more_time_options[].minutes`, and how the Customer agreed.
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        minutes:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+      required:
+      - expected_version
+      - minutes
+      - reason
     OperationsPartnerActivity:
       type: object
       properties:
@@ -40908,6 +41862,13 @@ components:
           writeOnly: true
           description: Applied only when this verification creates a new account.
           maxLength: 32
+        whatsapp_updates:
+          type: boolean
+          writeOnly: true
+          nullable: true
+          description: The sign-in screen's 'Get booking updates on WhatsApp' switch.
+            Applied only to a person who has never made a WhatsApp choice; omitted
+            or null changes nothing.
       required:
       - challenge_id
       - code
@@ -41848,6 +42809,11 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        assignment_acknowledged_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         work_tasks:
           type: array
           items:
@@ -41882,6 +42848,11 @@ components:
           items:
             $ref: '#/components/schemas/AllowedActionsEnum'
           readOnly: true
+        more_time:
+          allOf:
+          - $ref: '#/components/schemas/PartnerMoreTime'
+          nullable: true
+          readOnly: true
         site_address:
           allOf:
           - $ref: '#/components/schemas/PartnerSiteAddress'
@@ -41899,6 +42870,9 @@ components:
           type: string
           nullable: true
           readOnly: true
+        start_code_length:
+          type: integer
+          readOnly: true
         server_now:
           type: string
           format: date-time
@@ -41908,6 +42882,7 @@ components:
       - allowed_actions
       - approximate_area
       - arrived_at
+      - assignment_acknowledged_at
       - customer_first_name
       - customer_phone
       - customer_unavailable_wait_started_at
@@ -41922,11 +42897,13 @@ components:
       - gates
       - id
       - late_declared_at
+      - more_time
       - requirements
       - scheduled_start
       - server_now
       - service_lines
       - site_address
+      - start_code_length
       - status
       - version
       - work_tasks
@@ -43376,6 +44353,48 @@ components:
       required:
       - description
       - title
+    PartnerMoreTime:
+      type: object
+      description: |-
+        Running late, as the partner's job screen needs it (`apps.fulfilment.more_time`).
+
+        `blocked_reason` is `null` when `options` can be asked for now; otherwise why not, for the app
+        to word. `pending` is the question the Customer has not answered yet; `latest` the last one
+        that settled; `extended_until` the later arrival the Customer agreed to, if any.
+      properties:
+        can_ask:
+          type: boolean
+        blocked_reason:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/MoreTimeBlockEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/MoreTimeOption'
+        asks_left:
+          type: integer
+        pending:
+          allOf:
+          - $ref: '#/components/schemas/MoreTimeRequest'
+          nullable: true
+        latest:
+          allOf:
+          - $ref: '#/components/schemas/MoreTimeRequest'
+          nullable: true
+        extended_until:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - asks_left
+      - blocked_reason
+      - can_ask
+      - extended_until
+      - latest
+      - options
+      - pending
     PartnerPayoutAccount:
       type: object
       description: |-
@@ -43540,8 +44559,14 @@ components:
           type: string
           format: date-time
           readOnly: true
+        instant_paused_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
       required:
       - id
+      - instant_paused_until
       - last_persisted_heartbeat_at
       - server_now
       - service_area_id
@@ -43593,7 +44618,9 @@ components:
         anyone else: no reviewer, no internal review notes, no other Partner's areas.
         `approval_status` is published because it decides whether they can work at
         all, and a Partner is entitled to know that without reading it off a rejected
-        request.
+        request. `instant_paused_until` likewise: a partner paused from instant offers
+        after missed visits (`fulfilment.visit_clock`) is told until when, not left to
+        wonder why the offers stopped.
       properties:
         id:
           type: string
@@ -43635,6 +44662,11 @@ components:
         default_location_text:
           type: string
           readOnly: true
+        instant_paused_until:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
       required:
       - approval_status
       - biography
@@ -43643,6 +44675,7 @@ components:
       - experience_years
       - has_payout_account
       - id
+      - instant_paused_until
       - member_since
       - phone_number
       - service_areas
@@ -55190,8 +56223,12 @@ components:
           type: string
           readOnly: true
           pattern: ^[-a-zA-Z0-9_]+$
+        arrival_code_length:
+          type: integer
+          readOnly: true
       required:
       - adjusts_against_final_price
+      - arrival_code_length
       - arrival_confirmed_at
       - arrival_method
       - cancellation_reason_code
@@ -55465,6 +56502,34 @@ components:
           maxLength: 2000
       required:
       - reason_code
+    StageEnum:
+      enum:
+      - AWAITING_PAYMENT
+      - FINDING_PROFESSIONAL
+      - BOOKED
+      - LATE
+      - ON_THE_WAY
+      - ARRIVED
+      - IN_PROGRESS
+      - WORK_DONE
+      - COMPLETED
+      - UNDER_REVIEW
+      - CANCELLED
+      - NEEDS_YOUR_CHOICE
+      type: string
+      description: |-
+        * `AWAITING_PAYMENT` - AWAITING_PAYMENT
+        * `FINDING_PROFESSIONAL` - FINDING_PROFESSIONAL
+        * `BOOKED` - BOOKED
+        * `LATE` - LATE
+        * `ON_THE_WAY` - ON_THE_WAY
+        * `ARRIVED` - ARRIVED
+        * `IN_PROGRESS` - IN_PROGRESS
+        * `WORK_DONE` - WORK_DONE
+        * `COMPLETED` - COMPLETED
+        * `UNDER_REVIEW` - UNDER_REVIEW
+        * `CANCELLED` - CANCELLED
+        * `NEEDS_YOUR_CHOICE` - NEEDS_YOUR_CHOICE
     StageEvidence:
       type: object
       description: |-
@@ -56954,6 +58019,75 @@ components:
         * `RENTAL_OWNER` - Rent out items
         * `EMPLOYER` - Hire staff
         * `RIDE_CAPTAIN` - Drive with VSolve Rides
+    TrackedBooking:
+      type: object
+      description: |-
+        Where a booking stands, for anyone holding its status link.
+
+        Only what the booking's messages already said: never the address, a phone number, the start
+        code or what was paid. `booking_group_id` is for the signed-in "Manage booking" link; on its own
+        it opens nothing.
+      properties:
+        booking_group_id:
+          type: string
+          format: uuid
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrackedVisit'
+      required:
+      - booking_group_id
+      - visits
+    TrackedQuestion:
+      type: object
+      description: A late professional's "can you wait until …?". `answer_by` is when
+        it closes.
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        arrive_by:
+          type: string
+          format: date-time
+        answer_by:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - answer_by
+      - arrive_by
+      - request_id
+    TrackedVisit:
+      type: object
+      properties:
+        service:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        arrival_window_minutes:
+          type: integer
+        stage:
+          $ref: '#/components/schemas/StageEnum'
+        professional_first_name:
+          type: string
+          nullable: true
+        arriving_by:
+          type: string
+          format: date-time
+          nullable: true
+        question:
+          allOf:
+          - $ref: '#/components/schemas/TrackedQuestion'
+          nullable: true
+      required:
+      - arrival_window_minutes
+      - arriving_by
+      - professional_first_name
+      - question
+      - service
+      - stage
+      - starts_at
     TransferQuoteRequest:
       type: object
       description: The replacement's price for one unfinished milestone.
@@ -57542,12 +58676,15 @@ components:
           nullable: true
         can_issue:
           type: boolean
+        code_length:
+          type: integer
         server_now:
           type: string
           format: date-time
       required:
       - can_issue
       - code
+      - code_length
       - expires_at
       - server_now
     VisitArrivalCodeEntryRequest:
@@ -57555,8 +58692,9 @@ components:
       description: |-
         What the vendor types in.
 
-        Bounded rather than free text: the length is fixed by `OTP_CODE_LENGTH`, and accepting an
-        unbounded string would hand the hasher arbitrary input on an unauthenticated-ish guess path.
+        Bounded rather than free text: new codes are `JOB_CODE_LENGTH` digits, and a code issued
+        before that changed still verifies, so the bounds hold both. Accepting an unbounded string
+        would hand the hasher arbitrary input on an unauthenticated-ish guess path.
       properties:
         code:
           type: string

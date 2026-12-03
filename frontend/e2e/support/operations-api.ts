@@ -105,10 +105,15 @@ export async function installOperationsApi(
     json(route, options.session ?? AUTHENTICATED_OPERATIONS),
   );
 
-  // The two queues. Empty is a real answer and the one that exercises each
+  // The queues. Empty is a real answer and the one that exercises each
   // surface's own empty state rather than a fixture's.
   await page.route(`${API}/operations/partner-applications/**`, (route) =>
     json(route, emptyPage),
   );
+  await page.route(`${API}/operations/partners/**`, (route) => json(route, emptyPage));
+  await page.route(`${API}/operations/crew-memberships/**`, (route) =>
+    json(route, { memberships: [], server_now: new Date().toISOString() }),
+  );
+  await page.route(`${API}/partner/skills/**`, (route) => json(route, []));
   await page.route(`${API}/operations/compatibility-rules/**`, (route) => json(route, emptyPage));
 }

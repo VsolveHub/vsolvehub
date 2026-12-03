@@ -5,11 +5,19 @@
 1. Domain code writes a notice exactly as before (`request_notification`, in-app or push).
 2. `signals.route_notice_to_message_channels` sees it once it is delivered to the feed (or, for a
    push-only notice, once it is written) and schedules `tasks.send_channel_copy`.
-3. That task calls `send_copy` here, which records the copy as its own `NotificationIntent` and
-   hands it to `whatsapp` or `sms`.
+3. That task calls `send_copy` here, which records one copy per channel the notice goes out on
+   (`channel_plan.routes_for`: WhatsApp, SMS, or both) as its own `NotificationIntent` and hands
+   each to `whatsapp` or `sms`.
 
-The copy's idempotency key is derived from the source notice's id, so one notice can produce at
-most one WhatsApp or SMS message however many times the task runs.
+Each copy's idempotency key is derived from the source notice's id and its channel, so one notice
+can produce at most one WhatsApp and one SMS message however many times the task runs.
+
+## Link values
+
+A customer booking message carries the booking's status link (`channel_plan.STATUS_LINK`), which
+ends in `BookingGroup.tracking_code`. No notice writer has to know that: when a route asks for
+`tracking_code` and the notice targets a `BOOKING_GROUP`, the copy's context gets it here, so every
+booking notice gains the link without its caller changing.
 
 ## The gates, in order
 
@@ -31,9 +39,15 @@ from uuid import UUID
 from django.conf import settings
 from django.utils import timezone
 
-from .channel_plan import route_for
+from .channel_plan import (
+    LINK_VALUES,
+    PARTNER_WORK_LINK,
+    STATUS_LINK,
+    Route,
+    routes_for,
+)
 from .models import NotificationDelivery, NotificationIntent
-from .outcomes import SKIPPED
+from .outcomes import FAILED, RETRY, SENT, SKIPPED
 from .services import record_delivery_attempt, request_notification
 from .sms import deliver_sms_intent
 from .templates_registry import registered_template_codes
@@ -47,6 +61,10 @@ __all__ = [
     "is_copy_source",
     "send_copy",
 ]
+
+#: Which outcome a notice's copies add up to: one still worth retrying makes the whole task retry
+#: (the copies already sent are not sent again), then any that went, then any refused for good.
+_OUTCOME_PRIORITY: Final[tuple[str, ...]] = (RETRY, SENT, FAILED, SKIPPED)
 
 Channel = NotificationIntent.Channel
 
@@ -81,22 +99,87 @@ def is_copy_source(intent: NotificationIntent) -> bool:
     two WhatsApp messages.
     """
 
-    if route_for(intent.template_code) is None:
+    if not routes_for(intent.template_code):
         return False
     if intent.template_code in registered_template_codes():
         return intent.channel == Channel.IN_APP
     return intent.channel == Channel.PUSH
 
 
-def copy_notice(source: NotificationIntent) -> NotificationIntent | None:
-    """Record the WhatsApp or SMS copy of `source`, or `None` when no copy is due at all.
+def _route_values(route: Route) -> set[str]:
+    values = set(route.variables)
+    if route.button is not None:
+        values.add(route.button.value)
+    return values
+
+
+def _copy_context(source: NotificationIntent, route: Route) -> dict[str, object]:
+    """The source's values, plus the link values the route asks for (`channel_plan.LINK_VALUES`).
+
+    A route that needs `tracking_code` on a notice that does not target a booking gets nothing
+    added: the channel module then records the copy as skipped for a missing value, which is the
+    honest outcome, rather than sending a message with a broken link.
+    """
+
+    context = dict(source.context or {})
+    wanted = _route_values(route) & set(LINK_VALUES)
+    if (
+        wanted & {"tracking_code", "status_url", "receipt_url"}
+        and not context.get("tracking_code")
+        and context.get("target_kind") == "BOOKING_GROUP"
+        and context.get("target_id")
+    ):
+        # Imported here: `carts` sends notices through this app, so a module-level import would
+        # be a cycle. The code is made once per booking and kept on it.
+        from apps.carts.tracking import booking_tracking_code  # noqa: PLC0415
+
+        context["tracking_code"] = booking_tracking_code(UUID(str(context["target_id"])))
+    context.update(_sms_values(context, wanted))
+    return context
+
+
+#: A booking summary fits one `alphanumeric` DLT value (`channel_plan.DLT_TAGS`).
+_BOOKING_MAX = 40
+
+
+def _booking_summary(context: dict[str, object]) -> str:
+    """'AC service on Tue 2 Dec, 9:00 am', or 'visit on …' when the service makes it too long."""
+
+    service = str(context.get("service") or "").strip()
+    when = str(context.get("when") or "").strip()
+    if not when:
+        return service[:_BOOKING_MAX]
+    summary = f"{service} on {when}" if service else f"visit on {when}"
+    return summary if len(summary) <= _BOOKING_MAX else f"visit on {when}"[:_BOOKING_MAX]
+
+
+def _sms_values(context: dict[str, object], wanted: set[str]) -> dict[str, str]:
+    """The values the SMS texts use beyond the notice's own: whole links and the booking summary.
+
+    A value that cannot be made — no booking for a link — is left out, and the SMS is recorded as
+    skipped for it rather than sent with a hole.
+    """
+
+    values: dict[str, str] = {}
+    if "status_url" in wanted and context.get("tracking_code"):
+        values["status_url"] = f"{STATUS_LINK}{context['tracking_code']}"
+    if "receipt_url" in wanted and context.get("tracking_code"):
+        values["receipt_url"] = f"{STATUS_LINK}{context['tracking_code']}&receipt=1"
+    if "jobs_url" in wanted:
+        values["jobs_url"] = PARTNER_WORK_LINK
+    if "booking" in wanted and (context.get("service") or context.get("when")):
+        values["booking"] = _booking_summary(context)
+    return values
+
+
+def copy_notice(source: NotificationIntent, route: Route) -> NotificationIntent | None:
+    """Record the copy of `source` on `route`'s channel, or `None` when no copy is due at all.
 
     Returns the existing copy if one was recorded already. A copy that may not go comes back
     `SUPPRESSED`, with the reason.
     """
 
-    route = route_for(source.template_code)
-    if route is None or not is_copy_source(source) or not channel_enabled(route.channel):
+    if not is_copy_source(source) or not channel_enabled(route.channel):
         return None
     if source.audience not in _AUDIENCES_WITH_A_PHONE:
         return None
@@ -106,7 +189,7 @@ def copy_notice(source: NotificationIntent) -> NotificationIntent | None:
         channel=route.channel,
         audience=source.audience,
         template_code=source.template_code,
-        context=dict(source.context or {}),
+        context=_copy_context(source, route),
         idempotency_key=f"{route.channel.lower()}-copy:{source.id}",
     )
     if copy.status != NotificationIntent.Status.PENDING or copy.attempts:
@@ -118,15 +201,8 @@ def copy_notice(source: NotificationIntent) -> NotificationIntent | None:
     return copy
 
 
-def send_copy(*, source_intent_id: UUID) -> str:
-    """Record and send the copy of one notice. Returns an outcome from `outcomes`."""
-
-    source = (
-        NotificationIntent.objects.select_related("recipient").filter(id=source_intent_id).first()
-    )
-    if source is None:
-        return SKIPPED
-    copy = copy_notice(source)
+def _send_one(source: NotificationIntent, route: Route) -> str:
+    copy = copy_notice(source, route)
     if copy is None or copy.status != NotificationIntent.Status.PENDING:
         return SKIPPED
     if timezone.now() - source.created_at > STALE_AFTER[copy.channel]:
@@ -140,3 +216,19 @@ def send_copy(*, source_intent_id: UUID) -> str:
     if copy.channel == Channel.WHATSAPP:
         return deliver_whatsapp_intent(intent_id=copy.id)
     return deliver_sms_intent(intent_id=copy.id)
+
+
+def send_copy(*, source_intent_id: UUID) -> str:
+    """Record and send every copy of one notice. Returns an outcome from `outcomes`.
+
+    One outcome for all of them, by `_OUTCOME_PRIORITY`: the task retries if any copy is worth
+    retrying, and a retry sends only the copies still pending.
+    """
+
+    source = (
+        NotificationIntent.objects.select_related("recipient").filter(id=source_intent_id).first()
+    )
+    if source is None:
+        return SKIPPED
+    outcomes = {_send_one(source, route) for route in routes_for(source.template_code)}
+    return next((outcome for outcome in _OUTCOME_PRIORITY if outcome in outcomes), SKIPPED)

@@ -343,7 +343,7 @@
     "hex-colour": 2
   },
   "apps/partner/src/features/earnings/view/payout-account-card.tsx": {
-    "off-theme-colour": 5
+    "off-theme-colour": 3
   },
   "apps/partner/src/features/earnings/view/withdraw-card.tsx": {
     "off-theme-colour": 6

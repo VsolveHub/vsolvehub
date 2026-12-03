@@ -492,7 +492,7 @@ function QuotePanel({
         </div>
 
         {archetype === "A3_TIME_BLOCK" ? (
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field label="Rate per worker per day (₹)" required>
               <Input
                 value={rate}
@@ -543,7 +543,7 @@ function QuotePanel({
               </p>
               <ul className="mt-3 list-none space-y-3 p-0">
                 {stages.map((stage, index) => (
-                  <li key={stage.id} className="grid gap-2 sm:grid-cols-[1fr_10rem]">
+                  <li key={stage.id} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
                     <Field label={`Milestone ${index + 1}`} required>
                       <Input
                         value={stage.title}
@@ -792,8 +792,8 @@ export function AssistedCapture({ requirementId }: { requirementId: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-6">
           <QuotePanel
             requirementId={requirementId}
             archetype={archetype}

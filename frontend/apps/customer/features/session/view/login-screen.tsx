@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 
 import { clearPendingReferral, readPendingReferral } from "@/features/referral/pending-referral";
+import { readSignInWhatsAppChoice } from "@/features/session/whatsapp-sign-in";
 import { getApiClient } from "@/lib/api/browser";
 
 import { CustomerLoginExperience } from "./customer-login-experience";
@@ -41,7 +42,7 @@ export function LoginScreen() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const guard = useAuthGuard(getApiClient());
-  const flow = useOtpFlow(getApiClient(), { getReferralCode: readPendingReferral });
+  const flow = useOtpFlow(getApiClient(), { getReferralCode: readPendingReferral, getWhatsAppUpdates: readSignInWhatsAppChoice });
 
   const isAuthenticated = guard.status === "authenticated";
   const next = safeNextPath(searchParams.get("next"));

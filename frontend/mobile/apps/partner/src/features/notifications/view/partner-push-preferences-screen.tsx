@@ -1,7 +1,13 @@
 // Ported from frontend/apps/partner/features/notifications/view/partner-push-preferences.tsx
 import { useEffect, useState } from "react";
-import { Badge, Button, Dialog, ErrorState, Skeleton, Text, useT } from "@vsolve/mobile-ui";
-import { enablePush, pushPermission, type PushPermission } from "@vsolve/mobile-core";
+import { Badge, Button, Dialog, ErrorState, Skeleton, Text, WhatsAppUpdatesSwitch, useT } from "@vsolve/mobile-ui";
+import {
+  enablePush,
+  pushPermission,
+  useSetWhatsAppUpdates,
+  useWhatsAppUpdates,
+  type PushPermission,
+} from "@vsolve/mobile-core";
 import {
   AlertCircle,
   AlertTriangle,
@@ -87,6 +93,7 @@ export function PartnerPushPreferencesScreen() {
 
   return (
     <ScrollView className="flex-1 bg-canvas" contentContainerClassName="p-4 gap-4 pb-12">
+      <WhatsAppSettings />
       <View className="overflow-hidden rounded-2xl border border-line bg-surface shadow-2xs">
         <View className="border-b border-line p-4">
           <View className="flex-row items-center gap-2">
@@ -284,3 +291,26 @@ export function PartnerPushPreferencesScreen() {
   );
 }
 
+/** WhatsApp updates, on or off. The same opt-in the sign-in screen asks for, changeable here. */
+function WhatsAppSettings() {
+  const t = useT();
+  const choice = useWhatsAppUpdates();
+  const save = useSetWhatsAppUpdates();
+  const enabled = choice.data === true;
+
+  return (
+    <View className="gap-2">
+      <Text className="text-sm font-bold text-navy-900">{t("notifications.whatsapp.heading")}</Text>
+      <WhatsAppUpdatesSwitch
+        value={enabled}
+        disabled={choice.isPending || save.isPending}
+        onValueChange={(value) => save.mutate({ enabled: value, source: "settings" })}
+        label={t("auth.whatsappUpdates.label")}
+        hint={t("notifications.whatsapp.hint")}
+      />
+      {save.isError ? (
+        <Text className="text-xs text-danger-text">{t("notifications.whatsapp.saveError")}</Text>
+      ) : null}
+    </View>
+  );
+}

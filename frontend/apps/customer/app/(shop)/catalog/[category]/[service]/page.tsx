@@ -219,6 +219,10 @@ export default async function ServiceDetailPage({ params }: PageProps) {
                     The exact price is confirmed before you pay, once you have told us what the job involves.
                   </p>
                 </>
+              ) : service.request_archetypes.includes(A3_TIME_BLOCK) ? (
+                <p className="text-[0.85rem] leading-relaxed text-text-secondary">
+                  Booked at our published day rate. You see the full price before you book, and nothing is charged until a supervisor accepts.
+                </p>
               ) : (
                 <p className="text-[0.85rem] leading-relaxed text-text-secondary">
                   This work is priced per job. Tell us what you need and verified professionals will send you their own quotes — describing the job costs nothing.
@@ -231,15 +235,13 @@ export default async function ServiceDetailPage({ params }: PageProps) {
                 ) : (
                   <div className="flex flex-col gap-3">
                     {service.request_archetypes.includes(A3_TIME_BLOCK) ? (
-                      <>
-                        <Link href={bookCrewHref(service.slug)} className="flex h-[3.25rem] w-full items-center justify-center rounded-md bg-action px-6 text-[0.95rem] font-bold text-white shadow-sm transition-all hover:bg-[#d65f1a] active:scale-[0.98]">
-                          Book a crew <span aria-hidden="true" className="ml-2">&rarr;</span>
-                        </Link>
-                        <Link href={`/requests/new/${service.slug}`} className="flex h-[3.25rem] w-full items-center justify-center rounded-md border-2 border-line bg-transparent px-6 text-[0.95rem] font-bold text-navy-900 transition-all hover:border-navy-900 active:scale-[0.98]">
-                          Get quotes instead
-                        </Link>
-                      </>
-                    ) : service.request_archetypes.length > 0 && service.bookable_variant_id ? (
+                      // Book a crew only. No "Get quotes instead": partners have no
+                      // crew quote form yet, so a crew quote request reaches nobody
+                      // who can answer it (owner, 1 Dec 2026).
+                      <Link href={bookCrewHref(service.slug)} className="flex h-[3.25rem] w-full items-center justify-center rounded-md bg-action px-6 text-[0.95rem] font-bold text-white shadow-sm transition-all hover:bg-[#d65f1a] active:scale-[0.98]">
+                        Book a crew <span aria-hidden="true" className="ml-2">&rarr;</span>
+                      </Link>
+                    ) :service.request_archetypes.length > 0 && service.bookable_variant_id ? (
                       <>
                         {/* The hybrid: a published fixed price AND a quote path. Both are
                             real ways to buy this and neither is hidden behind the other. */}

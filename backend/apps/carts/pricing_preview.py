@@ -1,4 +1,4 @@
-"""What a cart currently costs, before anything is quoted.
+"""What a cart currently costs, before anything is quoted — visit by visit.
 
 The cart carried no money at all: `CartItemDetailSerializer` published a name, a quantity and a
 scope, and `CartSerializer` published no total. So the cart page had nothing to render and showed
@@ -10,10 +10,12 @@ A `Quote` is the priced, signed, expiring artefact a booking is made against. It
 and a chosen arrival window, and it is the only number anybody is ever held to. A cart has
 neither, so this cannot be that.
 
-What it can do is apply the same rules to what is known: current task rates, the same minimum
-visit charge, the same platform fee and the same inclusive GST as `carts.services.create_quote`.
-Same policy, same arithmetic, same order — so the number on the cart and the number at checkout
-differ only when something real differs, never because two code paths disagreed about the maths.
+What it can do is apply the same rule to what is known. The cart is split into the visits the
+Customer will book — one per professional, by the same `visit_item_groups` the slot picker and the
+planner use — and every visit is priced by `apps.pricing.visit_price.price_visit`, the function the
+priced plan uses too: its own minimum visit charge, its own platform fee, GST inside. So the cart
+and the checkout differ only when something real differs — a visit the planner had to split
+between two professionals because nobody was free for all of it, or a rate that changed in between.
 
 ## Why it is here and not in the serializer
 
@@ -25,23 +27,29 @@ the fee and tax rules a third time.
 from dataclasses import dataclass
 
 from apps.carts.models import Cart
-from apps.pricing.models import PricingPolicy
-from apps.pricing.selectors import current_pricing_policy, current_task_rate
+from apps.carts.planning import scheduling_group_key, scheduling_group_label, visit_item_groups
+from apps.pricing.selectors import current_pricing_policy
+from apps.pricing.visit_price import VisitPrice, platform_fee_per_visit_paise, price_visit
 
 
 @dataclass(frozen=True, slots=True)
-class CartLinePrice:
-    item_id: str
-    unit_price_paise: int
-    amount_paise: int
+class CartVisitPrice:
+    """One professional's visit in the cart: which items it covers and what it costs."""
+
+    key: str
+    label: str
+    cart_item_ids: tuple[str, ...]
+    price: VisitPrice
 
 
 @dataclass(frozen=True, slots=True)
 class CartPriceSummary:
-    lines: tuple[CartLinePrice, ...]
+    visits: tuple[CartVisitPrice, ...]
     task_subtotal_paise: int
     minimum_visit_adjustment_paise: int
     platform_fee_paise: int
+    #: The flat fee each visit carries, to state before checkout; `None` for a percentage fee.
+    platform_fee_per_visit_paise: int | None
     tax_paise: int
     total_paise: int
     currency: str
@@ -52,59 +60,45 @@ def cart_price_summary(cart: Cart) -> CartPriceSummary | None:
 
     `None` rather than zero for an empty cart or a missing policy. Zero is a price, and a cart
     that cannot be priced has not got one — rendering ₹0 would tell somebody their basket is free.
+    The same goes for a cart holding a task that can no longer be booked (its configuration
+    retired, its rate gone, its scope no longer valid): `visit_item_groups` refuses it, exactly as
+    the planner would at checkout, and a price for a booking that cannot be made is not shown.
 
-    One query per distinct variant for the rate, plus one for the policy. Cart items are capped
-    at `M1_CART_ITEM_LIMIT`, so this is bounded by configuration rather than by user input.
+    Cart items are capped at `M1_CART_ITEM_LIMIT`, so the queries here are bounded by
+    configuration rather than by user input.
     """
 
-    items = list(cart.items.filter(removed_at__isnull=True).select_related("variant__service"))
-    if not items:
+    if not cart.items.filter(removed_at__isnull=True).exists():
         return None
     policy = current_pricing_policy(code="m1-technician")
     if policy is None:
         return None
+    try:
+        groups = visit_item_groups(cart=cart)
+    except ValueError:
+        return None
 
-    lines: list[CartLinePrice] = []
-    task_subtotal = 0
-    currency = "INR"
-    for item in items:
-        rate = current_task_rate(variant=item.variant, task_code=item.variant.service.slug)
-        if rate is None:
-            # A variant with no live rate cannot be priced, and guessing one would put a number
-            # on screen that no quote would honour. The whole summary is withheld rather than
-            # silently under-reporting by the value of the line it could not read.
-            return None
-        amount = rate.unit_price_paise * item.quantity
-        task_subtotal += amount
-        currency = rate.currency
-        lines.append(
-            CartLinePrice(
-                item_id=str(item.id),
-                unit_price_paise=rate.unit_price_paise,
-                amount_paise=amount,
-            )
+    visits = tuple(
+        CartVisitPrice(
+            key=scheduling_group_key(entry.item.id for entry in group),
+            label=scheduling_group_label(group),
+            cart_item_ids=tuple(str(entry.item.id) for entry in group),
+            price=price_visit(
+                task_subtotal_paise=sum(entry.subtotal_paise for entry in group),
+                policy=policy,
+            ),
         )
-
-    # Deliberately the same sequence as `create_quote`, including the top-up being applied to the
-    # basket rather than per line: the minimum visit charge is a floor on the visit, and charging
-    # it per item would invent a second one.
-    adjustment = max(0, policy.minimum_service_subtotal_paise - task_subtotal)
-    service_subtotal = task_subtotal + adjustment
-    fee = (
-        policy.platform_fee_value
-        if policy.platform_fee_mode == PricingPolicy.PlatformFeeMode.FIXED
-        else service_subtotal * policy.platform_fee_value // 10_000
-    )
-    total = service_subtotal + fee
-    tax = (total * policy.gst_rate_basis_points + (10_000 + policy.gst_rate_basis_points) // 2) // (
-        10_000 + policy.gst_rate_basis_points
+        for group in groups
     )
     return CartPriceSummary(
-        lines=tuple(lines),
-        task_subtotal_paise=task_subtotal,
-        minimum_visit_adjustment_paise=adjustment,
-        platform_fee_paise=fee,
-        tax_paise=tax,
-        total_paise=total,
-        currency=currency,
+        visits=visits,
+        task_subtotal_paise=sum(visit.price.task_subtotal_paise for visit in visits),
+        minimum_visit_adjustment_paise=sum(
+            visit.price.minimum_adjustment_paise for visit in visits
+        ),
+        platform_fee_paise=sum(visit.price.platform_fee_paise for visit in visits),
+        platform_fee_per_visit_paise=platform_fee_per_visit_paise(policy),
+        tax_paise=sum(visit.price.tax_paise for visit in visits),
+        total_paise=sum(visit.price.total_paise for visit in visits),
+        currency=groups[0][0].rate.currency,
     )

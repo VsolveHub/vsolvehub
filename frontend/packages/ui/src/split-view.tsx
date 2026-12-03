@@ -67,7 +67,7 @@ export function SplitView({
       {/* Detail Pane */}
       <div
         className={cn(
-          "h-full flex-1 flex-col bg-surface lg:bg-transparent",
+          "h-full min-w-0 flex-1 flex-col bg-surface lg:bg-transparent",
           showDetailOnMobile ? "flex" : "hidden lg:flex",
         )}
       >

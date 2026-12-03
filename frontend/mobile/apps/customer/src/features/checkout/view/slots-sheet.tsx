@@ -4,6 +4,8 @@ import { Dialog, EmptyState, ErrorState, Spinner, Text } from "@vsolve/mobile-ui
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
+import { noStartsMessage } from "@/features/booking/adapters/windows";
+
 import { useCandidateStarts, type SchedulingGroup } from "../queries";
 import { formatServiceDuration } from "./duration";
 
@@ -178,8 +180,8 @@ export function SlotsSheet({
             />
           ) : days.length === 0 ? (
             <EmptyState
-              title="No start times are open right now"
-              description="Every slot in the next few days is either past or outside working hours for this area. Nothing has been booked."
+              title={noStartsMessage(windows?.days ?? []).title}
+              description={noStartsMessage(windows?.days ?? []).description}
             />
           ) : (
             <View className="gap-5 pb-2">

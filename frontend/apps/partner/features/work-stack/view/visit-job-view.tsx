@@ -1,16 +1,18 @@
 "use client";
 
-import { serverClock } from "@vsolve/api-client";
+import { codeAttemptsRemaining, isWrongJobCode, serverClock } from "@vsolve/api-client";
 import { describeError } from "@vsolve/query";
 import { Card, ErrorState, buttonStyles, cn, formatMoney, useT } from "@vsolve/ui";
 import { Phone, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { CodeInput, wrongCodeMessage } from "@/components/code-input";
 import { Pictogram, type PictogramName } from "@/components/pictogram";
 import { CompletionRating } from "@/features/ratings/view/completion-rating";
 import { SiteAddress } from "@/features/visit/view/site-address";
 import { STATUS_COPY, type StatusTone } from "@/features/work/model/status";
+import { RunningLateCard } from "@/features/work-stack/view/running-late-card";
 import {
   canAbort,
   canArrive,
@@ -18,7 +20,9 @@ import {
   canRelease,
   canReportCompletion,
   canStartWork,
+  isVisitLate,
   useAbortWork,
+  useConfirmAttendance,
   useMarkArrived,
   useMarkCustomerUnavailable,
   useMarkEnRoute,
@@ -106,7 +110,7 @@ export function VisitJobView({ visit }: { readonly visit: PartnerVisit }) {
           <span className="sr-only">{t("common.back")}</span>
         </button>
           <span className="rounded-full border border-surface/25 bg-surface/12 px-3 py-1 text-xs font-bold uppercase tracking-[0.05em] text-surface">
-            {t(status.labelKey)}
+            {isVisitLate(visit) ? t("work.visitStatus.late") : t(status.labelKey)}
           </span>
         </div>
 
@@ -161,7 +165,11 @@ export function VisitJobView({ visit }: { readonly visit: PartnerVisit }) {
           </div>
 
           <div className="flex flex-col gap-3">
+        <ConfirmAttendanceCard visit={visit} />
+
         {gate !== null ? <GateNotice gate={gate} /> : null}
+
+        <RunningLateCard visit={visit} />
 
         {canGoEnRoute(visit) ? (
           <BigAction
@@ -604,48 +612,73 @@ function StartCodePad({ visit }: { readonly visit: PartnerVisit }) {
   const t = useT();
   const verify = useVerifyStartOtp();
   const [code, setCode] = useState("");
+  // From the server (contract 1.124.0), never guessed here.
+  const length = visit.start_code_length;
+  const wrongCode = isWrongJobCode(verify.error);
+
+  function submit(digits: string) {
+    if (digits.length !== length || verify.isPending) return;
+    verify.mutate(
+      { bookingId: visit.id, expectedVersion: visit.version, code: digits },
+      {
+        // A refused code is cleared so the next one is typed fresh, not edited around the old.
+        onError: (error) => {
+          if (isWrongJobCode(error)) setCode("");
+        },
+      },
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">
-      {verify.error ? <CommandFailure error={verify.error} /> : null}
+      {verify.error && !wrongCode ? <CommandFailure error={verify.error} /> : null}
 
       {/*
-        Named on screen, not just to a screen reader.
-
-        An unlabelled empty box is not a question anybody can answer: nothing
-        told the Partner that a code exists, that the customer holds it, or that
-        typing it is what starts the job. The `<label>` and the line beneath it
-        are the two shortest sentences that make the control usable, and the
-        `aria-label` is dropped because the `<label>` is now the accessible name.
+        Named on screen, not just to a screen reader: nothing else tells the
+        Partner that a code exists, that the customer holds it, or that typing
+        it is what starts the job.
       */}
-      <label
-        htmlFor="visit-start-code"
+      <p
+        id="visit-start-code-label"
         className="text-[0.6875rem] font-bold uppercase tracking-[0.06em] text-text-muted"
       >
         {t("work.visitJob.startCode")}
-      </label>
+      </p>
 
-      <input
-        id="visit-start-code"
-        inputMode="numeric"
-        autoComplete="one-time-code"
+      <CodeInput
+        length={length}
         value={code}
-        onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
-        className="h-16 rounded-[16px] border-2 border-line-strong bg-surface text-center text-[2.125rem] font-extrabold tracking-[0.28em] tabular-nums text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        onChange={(next) => {
+          setCode(next);
+          if (verify.isError) verify.reset();
+        }}
+        onComplete={submit}
+        invalid={wrongCode}
+        disabled={verify.isPending}
+        label={t("work.visitJob.startCode")}
+        describedBy="visit-start-code-hint"
+        autoFocus
       />
 
-      <p className="text-[0.8125rem] leading-snug text-text-secondary">
-        {t("work.visitJob.startCodeHint")}
+      <p
+        id="visit-start-code-hint"
+        role={wrongCode ? "alert" : undefined}
+        className={cn(
+          "text-center text-[0.8125rem] leading-snug",
+          wrongCode ? "font-semibold text-danger-text" : "text-text-secondary",
+        )}
+      >
+        {wrongCode
+          ? wrongCodeMessage(t, codeAttemptsRemaining(verify.error))
+          : t("work.visitJob.startCodeHint")}
       </p>
 
       <BigAction
         tone="success"
         icon="power"
         label={t("work.visitJob.startWork")}
-        disabled={code.length === 0 || verify.isPending}
-        onClick={() =>
-          verify.mutate({ bookingId: visit.id, expectedVersion: visit.version, code })
-        }
+        disabled={code.length !== length || verify.isPending}
+        onClick={() => submit(code)}
       />
     </div>
   );
@@ -1126,4 +1159,41 @@ function durationLabel(minutes: number, t: ReturnType<typeof useT>): string {
   if (hours === 0) return t("work.visitJob.duration.minutes", { minutes: remaining });
   if (remaining === 0) return t("work.visitJob.duration.hours", { hours });
   return t("work.visitJob.duration.hoursMinutes", { hours, minutes: remaining });
+}
+
+/**
+ * "Will you go to this job?" — asked on every booked visit the partner has not confirmed. The
+ * evening-before message links here. "Yes" stops Operations chasing the visit; handing it back
+ * (below, no penalty) lets a replacement be found while there is still time.
+ */
+function ConfirmAttendanceCard({ visit }: { readonly visit: PartnerVisit }) {
+  const t = useT();
+  const confirm = useConfirmAttendance();
+  if (visit.status !== "CONFIRMED") return null;
+  if (visit.assignment_acknowledged_at != null) {
+    return (
+      <p className="rounded-card bg-success-surface px-4 py-3 text-sm font-semibold text-success-text">
+        {t("work.confirmAttendance.done")}
+      </p>
+    );
+  }
+  return (
+    <Card className="flex flex-col gap-3 p-4">
+      <h2 className="text-base font-bold text-text">{t("work.confirmAttendance.title")}</h2>
+      <p className="text-sm leading-relaxed text-text-secondary">{t("work.confirmAttendance.body")}</p>
+      <button
+        type="button"
+        className={buttonStyles({ size: "lg", className: "w-full" })}
+        disabled={confirm.isPending}
+        onClick={() => confirm.mutate({ bookingId: visit.id, expectedVersion: visit.version })}
+      >
+        {t("work.confirmAttendance.yes")}
+      </button>
+      {confirm.error ? (
+        <p role="alert" className="text-xs text-danger-text">
+          {describeError(confirm.error, "mutation").message}
+        </p>
+      ) : null}
+    </Card>
+  );
 }

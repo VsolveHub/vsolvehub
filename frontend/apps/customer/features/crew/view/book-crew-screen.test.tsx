@@ -360,8 +360,74 @@ describe("BookCrewScreen rate rail", () => {
     expect(
       screen.queryByRole("button", { name: /Book — pay/ }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Get quotes instead" })).toBeInTheDocument();
+    // A person, not a quote request: partners have no crew quote form (1 Dec 2026).
+    expect(screen.getByRole("link", { name: "Talk to us" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Get quotes instead" })).not.toBeInTheDocument();
     expect(screen.queryByText(/^₹/)).not.toBeInTheDocument();
+  });
+
+  it("shows a spinner, not a verdict, while the rate is being worked out", async () => {
+    respondToReads();
+    respondToWrites();
+    client.GET.mockImplementation((path: string) => {
+      if (path === ADDRESS_PATH) return Promise.resolve(ok([address]));
+      // The rate read never answers in this test.
+      if (path === RATE_PATH) return new Promise(() => {});
+      if (path === "/api/v1/requirements/") return Promise.resolve(ok({ results: [] }));
+      return Promise.resolve(ok(null));
+    });
+
+    render(<BookCrewScreen service={service} variant={variant} />, { wrapper });
+    await openRate();
+
+    expect(await screen.findByText("Working out your live rate…")).toBeInTheDocument();
+    expect(screen.queryByText(/We do not have a published day rate/)).not.toBeInTheDocument();
+  });
+
+  // Regression, 1 Dec 2026. The rate is priced from the saved draft, and its
+  // first read fired between creating the draft and saving its address. That
+  // answer ("no serviceable address") was kept, so the first visit to step 3
+  // said there was no day rate until a reload or a tab switch re-read it.
+  it("re-prices once the draft is saved instead of keeping a read taken before its address", async () => {
+    let saved = false;
+    const beforeAddress = rateState({
+      preview: preview({
+        is_available: false,
+        headcount: null,
+        days: null,
+        day_rate_paise: null,
+        total_customer_paise: null,
+        lead_receipt_paise: null,
+        lead_day_receipt_paise: null,
+        booking_fee_paise: null,
+        standard_day_hours: null,
+        overtime_hourly_paise: null,
+        add_on_rates: null,
+        inclusions: null,
+        unavailable_code: "m2_rate_card_unavailable",
+        unavailable_reason: "We do not have a serviceable address for this request yet.",
+      }),
+    });
+    respondToWrites();
+    client.GET.mockImplementation((path: string) => {
+      if (path === ADDRESS_PATH) return Promise.resolve(ok([address]));
+      if (path === RATE_PATH) return Promise.resolve(ok(saved ? rateState() : beforeAddress));
+      if (path === "/api/v1/requirements/") return Promise.resolve(ok({ results: [] }));
+      return Promise.resolve(ok(null));
+    });
+    client.PATCH.mockImplementation(async () => {
+      // The save lands only after the draft's first, address-less read has.
+      await vi.waitFor(() => expect(rateSizes().length).toBeGreaterThan(0), AFTER_DEBOUNCE);
+      saved = true;
+      return ok({ id: "req-1" });
+    });
+
+    render(<BookCrewScreen service={service} variant={variant} />, { wrapper });
+    await openRate();
+
+    expect(await screen.findByText("₹5,400", {}, AFTER_DEBOUNCE)).toBeInTheDocument();
+    expect(screen.queryByText(/serviceable address/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/We do not have a published day rate/)).not.toBeInTheDocument();
   });
 });
 

@@ -116,8 +116,8 @@ def request_start_otp(
     BookingOtp.objects.filter(booking=booking, consumed_at__isnull=True).update(
         expires_at=timezone.now()
     )
-    maximum_code = 10**settings.OTP_CODE_LENGTH
-    code = f"{secrets.randbelow(maximum_code):0{settings.OTP_CODE_LENGTH}d}"
+    length = int(settings.JOB_CODE_LENGTH)
+    code = f"{secrets.randbelow(10**length):0{length}d}"
     otp = BookingOtp.objects.create(
         booking=booking,
         code_hash=make_password(code),
@@ -147,6 +147,7 @@ def verify_start_otp(
     uses, so a wrong code is never lost to an all-or-nothing rollback."""
 
     verification_failed = False
+    attempts_remaining = 0
     booking: Booking
     with transaction.atomic():
         group, unit, booking = locked_booking_context(booking_id)
@@ -167,6 +168,7 @@ def verify_start_otp(
             otp.failed_attempts += 1
             otp.save(update_fields=("failed_attempts",))
             verification_failed = True
+            attempts_remaining = otp.max_attempts - otp.failed_attempts
         else:
             otp.consumed_at = timezone.now()
             otp.save(update_fields=("consumed_at",))
@@ -189,7 +191,7 @@ def verify_start_otp(
             materialize_original_work_tasks(booking=booking, unit=unit)
 
     if verification_failed:
-        raise OtpInvalidApiError
+        raise OtpInvalidApiError(attempts_remaining=attempts_remaining)
     return booking
 
 

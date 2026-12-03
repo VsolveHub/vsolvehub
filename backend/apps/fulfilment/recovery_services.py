@@ -11,6 +11,7 @@ on `commerce.Booking`), rather than creating a second `Booking` for the same `Fu
 from uuid import UUID
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.assignments.group_services import create_manual_unit_offer
 from apps.assignments.models import PartnerOffer, Reservation
@@ -45,7 +46,13 @@ def release_booking_partner(
     idempotency_key: str = "",
 ) -> Booking:
     """The assigned Partner can no longer fulfil this Booking. Frees the held reservation
-    immediately so the Fulfilment Unit's time slot is not left stuck against them."""
+    immediately so the Fulfilment Unit's time slot is not left stuck against them.
+
+    Handed back after the visit's start time, without having arrived, it leaves a late mark
+    (`VISIT_LATE`, a record with no consequence) — owner-approved on 1 December 2026: saying so is
+    always better than staying silent until the end-of-day no-show (`visit_clock`), which is the
+    missed job. Too late for a search, the Customer then chooses (`replacement`).
+    """
 
     group, unit, booking = locked_booking_context(booking_id)
     if booking.partner_id != partner_id:
@@ -59,6 +66,7 @@ def release_booking_partner(
         )
     if not reason.strip():
         raise BookingCommandInvalidApiError(reason="A reason is required to release a Booking.")
+    handed_back_late = booking.arrived_at is None and timezone.now() >= booking.scheduled_start
     booking = apply_transition(
         group=group,
         unit=unit,
@@ -72,6 +80,15 @@ def release_booking_partner(
     reservation = Reservation.objects.select_for_update().get(id=booking.reservation_id)
     if reservation.status != Reservation.Status.RELEASED:
         reservation.release()
+    from apps.fulfilment.models import MoreTimeRequest  # noqa: PLC0415 - keeps this module light
+    from apps.fulfilment.more_time import (  # noqa: PLC0415 - more_time imports visit_clock
+        close_pending_more_time,
+        record_late_mark,
+    )
+
+    close_pending_more_time(booking=booking, status=MoreTimeRequest.Status.WITHDRAWN)
+    if handed_back_late:
+        record_late_mark(booking=booking, reason="Handed the job back after its start time")
     request_booking_replacement(booking)
     return booking
 
@@ -143,7 +160,7 @@ def adopt_replacement_reservation(
         reservation.status = Reservation.Status.CONFIRMED
         reservation.released_at = None
         reservation.save(update_fields=("status", "released_at"))
-    return apply_transition(
+    adopted = apply_transition(
         group=group,
         unit=unit,
         booking=booking,
@@ -159,6 +176,24 @@ def adopt_replacement_reservation(
             "estimated_duration_minutes": unit.estimated_duration_minutes,
         },
     )
+    tell_both_sides_of_new_partner(adopted)
+    return adopted
+
+
+def tell_both_sides_of_new_partner(booking: Booking) -> None:
+    """A paid visit has a new professional: they hear the job is confirmed and paid for, and the
+    Customer hears who is coming now (owner decision, 1 December 2026). Every route to a new
+    partner on a paid visit calls this — automatic replacement, an accepted replacement offer,
+    Operations naming one, and the Customer picking a new time after a hand-back. Both notices
+    are keyed per hold, so a replay says nothing twice and a second replacement is told again."""
+
+    from apps.fulfilment.visit_notices import (  # noqa: PLC0415 - visit_notices imports services
+        notify_customer_professional_changed,
+        notify_partner_booking_confirmed,
+    )
+
+    notify_partner_booking_confirmed(booking=booking)
+    notify_customer_professional_changed(booking=booking)
 
 
 @transaction.atomic

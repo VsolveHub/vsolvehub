@@ -47,7 +47,7 @@ export function PageHeader({ breadcrumbs, title, description, actions }: PageHea
       </div>
       
       {actions && (
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex max-w-full flex-wrap items-center gap-3 sm:shrink-0">
           {actions}
         </div>
       )}
