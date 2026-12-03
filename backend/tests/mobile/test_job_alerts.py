@@ -13,8 +13,10 @@ from unittest.mock import patch
 
 import pytest
 from django.core.cache import cache
+from django.core.management import call_command
 from django.test import override_settings
 from django.utils import timezone
+from freezegun import freeze_time
 from rest_framework.test import APIClient
 
 from apps.assignments.models import PartnerOffer
@@ -27,6 +29,7 @@ from apps.mobile.job_alerts import (
 )
 from apps.mobile.models import PartnerJobAlertSetup
 from apps.partners.models import PartnerProfile
+from tests.assignments.same_day_offers import FROZEN_NOW, online_partner, same_day_offer
 from tests.fulfilment.conftest import create_booked_group
 from tests.helpers import force_role_client
 
@@ -161,12 +164,20 @@ def test_hearing_the_test_alert_confirms_the_setup_and_a_no_does_not() -> None:
     assert setup.checks["battery_unrestricted"] is False
 
 
+@freeze_time(FROZEN_NOW)
 def test_receipts_stamp_only_this_partners_offers_once() -> None:
-    mine = create_booked_group(key_prefix="alert-receipt-mine")
-    theirs = create_booked_group(key_prefix="alert-receipt-theirs")
-    my_offer = PartnerOffer.objects.filter(fulfilment_unit=mine.unit).get()
-    their_offer = PartnerOffer.objects.filter(fulfilment_unit=theirs.unit).get()
-    client = _client_for(mine.partner.user)
+    # Only a same-day job is offered (a scheduled one is assigned with no offer), and each
+    # Partner does a different trade so each offer can only go to one of them.
+    call_command("seed_technician_catalog")
+    me = online_partner(suffix="81", variant_slugs=("switch-socket-repair",))
+    someone_else = online_partner(suffix="82", variant_slugs=("tap-repair",))
+    my_offer = same_day_offer(phone="+919876543281", key="alert-receipt-mine")
+    their_offer = same_day_offer(
+        phone="+919876543282", key="alert-receipt-theirs", slug="tap-repair"
+    )
+    assert my_offer.partner_id == me.id
+    assert their_offer.partner_id == someone_else.id
+    client = _client_for(me.user)
     rang = timezone.now() - timedelta(seconds=30)
 
     response = client.post(
@@ -192,7 +203,7 @@ def test_receipts_stamp_only_this_partners_offers_once() -> None:
     their_offer.refresh_from_db()
     assert my_offer.alerted_at == rang
     assert their_offer.alerted_at is None
-    assert PartnerJobAlertSetup.objects.get(user=mine.partner.user).native_alerts is True
+    assert PartnerJobAlertSetup.objects.get(user=me.user).native_alerts is True
 
 
 def test_the_run_of_missed_rings_counts_from_the_newest_and_one_ring_ends_it() -> None:

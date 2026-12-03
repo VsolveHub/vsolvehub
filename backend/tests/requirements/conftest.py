@@ -472,14 +472,18 @@ def invitation_for(
     partner: PartnerProfile,
     accepted: bool = False,
 ) -> VendorInvitation:
-    invitation = VendorInvitation.objects.create(
-        requirement=requirement,
-        partner=partner,
-        snapshot=matching.snapshot_requirement(requirement),
-        cluster_key="",
-        wave=1,
-        responds_by=timezone.now() + timedelta(hours=8),
-    )
+    # In `transaction=True` tests the submit's matching runs on commit and may already have
+    # invited this partner; a second row would break the one-invitation-per-partner constraint.
+    invitation = VendorInvitation.objects.filter(requirement=requirement, partner=partner).first()
+    if invitation is None:
+        invitation = VendorInvitation.objects.create(
+            requirement=requirement,
+            partner=partner,
+            snapshot=matching.snapshot_requirement(requirement),
+            cluster_key="",
+            wave=1,
+            responds_by=timezone.now() + timedelta(hours=8),
+        )
     if accepted:
         matching.accept_invitation(invitation_id=invitation.id)
         invitation.refresh_from_db()

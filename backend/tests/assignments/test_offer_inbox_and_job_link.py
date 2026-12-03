@@ -14,21 +14,65 @@ import pytest
 from django.core.management import call_command
 from django.utils import timezone
 from freezegun import freeze_time
+from rest_framework.test import APIClient
 
-from apps.assignments.group_services import accept_unit_offer
+from apps.assignments.group_services import accept_unit_offer, reconcile_group_dispatch
 from apps.assignments.models import PartnerOffer
 from apps.assignments.serializers import OfferSerializer
 from apps.assignments.views import ACCEPTED_OFFER_INBOX_GRACE
-from apps.commerce.models import Booking
+from apps.carts.models import CheckoutSession
+from apps.commerce.models import Booking, PaymentAttempt
+from apps.commerce.providers import ProviderPayment
+from apps.commerce.services import apply_provider_payment
 from apps.identity.models import User
 from apps.partners.models import PartnerProfile
 from tests.assignments.same_day_offers import FROZEN_NOW, online_partner, same_day_offer
 from tests.assignments.test_group_dispatch import _partner_client
-from tests.fulfilment.conftest import create_booked_group
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
 CUSTOMER = "+919876543211"
+
+
+def _booked_same_day_offer(*, suffix: str, phone: str, key: str) -> tuple[PartnerOffer, Booking]:
+    """A same-day offer the Partner took and the Customer then paid for. Call under FROZEN_NOW.
+
+    Only an instant (same-day) job goes through an offer; a scheduled one is assigned directly
+    and never has one, which is why `create_booked_group` cannot stand in here.
+    """
+
+    partner = online_partner(suffix=suffix, variant_slugs=("switch-socket-repair",))
+    offer = same_day_offer(phone=phone, key=key)
+    accepted = accept_unit_offer(offer_id=offer.id, partner=partner)
+    accepted.undo_deadline = timezone.now() - timedelta(seconds=1)
+    accepted.save(update_fields=("undo_deadline",))
+    unit = offer.fulfilment_unit
+    assert unit is not None
+    reconcile_group_dispatch(group_id=unit.booking_group_id)
+    checkout = CheckoutSession.objects.get(booking_group_id=unit.booking_group_id)
+    customer = APIClient()
+    customer.force_authenticate(User.objects.get(phone_number=phone))
+    started = customer.post(
+        "/api/v1/payment-attempts/",
+        {"checkout_id": str(checkout.id), "expected_checkout_version": checkout.version},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY=f"{key}-payment",
+    )
+    assert started.status_code == HTTPStatus.ACCEPTED, started.json()
+    attempt = PaymentAttempt.objects.get(id=started.json()["id"])
+    order = apply_provider_payment(
+        provider_code="fake",
+        payment=ProviderPayment(
+            provider_payment_id=f"fake_payment_{key}",
+            provider_order_id=attempt.provider_order_id,
+            amount_paise=attempt.amount_paise,
+            currency=attempt.currency,
+            status="captured",
+        ),
+    )
+    assert order is not None
+    offer.refresh_from_db()
+    return offer, Booking.objects.get(fulfilment_unit=unit)
 
 
 @freeze_time(FROZEN_NOW)
@@ -86,29 +130,31 @@ def test_an_offer_waiting_for_payment_has_no_job_yet() -> None:
     assert accepted.json()["booking_id"] is None
 
 
+@freeze_time(FROZEN_NOW)
 def test_a_booked_offer_names_its_job_and_only_for_the_partner_who_holds_it() -> None:
-    booked = create_booked_group(key_prefix="offer-job-link")
-    offer = (
-        PartnerOffer.objects.select_related("fulfilment_unit")
-        .filter(fulfilment_unit=booked.unit, status=PartnerOffer.Status.COMMITTED)
-        .get()
+    call_command("seed_technician_catalog")
+    offer, booking = _booked_same_day_offer(
+        suffix="74", phone="+919876543274", key="offer-job-link"
     )
 
-    assert OfferSerializer(offer).data["booking_id"] == str(booked.booking.id)
+    assert offer.status == PartnerOffer.Status.COMMITTED
+    assert OfferSerializer(offer).data["booking_id"] == str(booking.id)
 
     # Operations moved the job to somebody else: this Partner's old offer no longer leads to it.
     other = PartnerProfile.objects.create(
         user=User.objects.create_user(phone_number="+919876509974"), display_name="Other"
     )
-    Booking.objects.filter(id=booked.booking.id).update(partner=other)
+    Booking.objects.filter(id=booking.id).update(partner=other)
     offer.refresh_from_db()
     assert OfferSerializer(offer).data["booking_id"] is None
 
 
+@freeze_time(FROZEN_NOW)
 def test_an_offer_still_waiting_never_names_a_job() -> None:
-    booked = create_booked_group(key_prefix="offer-job-link-open")
-    offer = PartnerOffer.objects.filter(fulfilment_unit=booked.unit).first()
-    assert offer is not None
+    call_command("seed_technician_catalog")
+    offer, _booking = _booked_same_day_offer(
+        suffix="75", phone="+919876543275", key="offer-job-link-open"
+    )
     PartnerOffer.objects.filter(id=offer.id).update(
         status=PartnerOffer.Status.OFFERED, expires_at=timezone.now() + timedelta(minutes=1)
     )
