@@ -59,10 +59,15 @@ describe("the ride tiles on Home", () => {
     expect((await render(<PickupDropEntry />)).queryByLabelText("Ride")).toBeNull();
   });
 
-  test("is not shown to a signed-out customer", async () => {
+  test("is shown to a signed-out customer, and a tap signs in first, then opens that booking", async () => {
     mockStatus = "signedOut";
 
-    expect((await render(<PickupDropEntry />)).queryByLabelText("Ride")).toBeNull();
+    const view = await render(<PickupDropEntry />);
+
+    await fireEvent.press(view.getByLabelText("Ride"));
+    expect(mockPush).toHaveBeenLastCalledWith("/login?next=%2Frides");
+    await fireEvent.press(view.getByLabelText("Rental"));
+    expect(mockPush).toHaveBeenLastCalledWith("/login?next=%2Frides%3Ftab%3DRENTAL");
   });
 });
 

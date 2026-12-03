@@ -16,19 +16,25 @@ interface Tile {
 }
 
 /**
- * Ride, Parcel, Rental and Outstation tiles at the top of Home, for a signed-in customer: one tap
- * opens that booking, like a ride app. They replace the single Pick up & Drop card.
+ * Ride, Parcel, Rental and Outstation tiles at the top of Home: one tap opens that booking, like a
+ * ride app. They replace the single Pick up & Drop card.
+ *
+ * Everyone sees them, signed in or not. A signed-out tap signs in first, then lands on that booking
+ * (the same `/login?next=` as the bottom bar's Activity).
  *
  * Each tile shows where the server says it can be booked (D21). Where that is not known yet, every
- * tile stays; location is asked for on the next screen. The open-ride check runs either way, so a
- * ride still going is found.
+ * tile stays; location is asked for on the next screen. The open-ride check (signed in only) runs
+ * either way, so a ride still going is found.
  */
 export function PickupDropEntry() {
   const router = useRouter();
   const signedIn = useAuthStore((state) => state.status) === "signedIn";
   useLandOnOpenRide();
-  const available = useHomeAvailability(signedIn);
-  if (!signedIn) return null;
+  const available = useHomeAvailability(true);
+
+  const open = (route: string) => {
+    router.push((signedIn ? route : `/login?next=${encodeURIComponent(route)}`) as never);
+  };
 
   const offered: (Tile | null)[] = [
     available.rides ? { label: "Ride", route: "/rides", icon: <CabIcon size={40} /> } : null,
@@ -48,7 +54,7 @@ export function PickupDropEntry() {
           key={tile.label}
           accessibilityRole="button"
           accessibilityLabel={tile.label}
-          onPress={() => router.push(tile.route as never)}
+          onPress={() => open(tile.route)}
           className="min-h-touch flex-1 items-center gap-1.5 rounded-card border border-line bg-surface py-3 active:bg-surface-hover"
         >
           <View className="h-12 w-12 items-center justify-center rounded-full bg-action-surface">{tile.icon}</View>
