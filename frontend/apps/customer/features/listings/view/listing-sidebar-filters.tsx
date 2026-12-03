@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { JOB_SALARY_PRESETS } from "@vsolve/query";
 import { RotateCcw, SlidersHorizontal } from "lucide-react";
 import {
   ALL_CATEGORIES_CONFIG,
@@ -15,6 +16,8 @@ export interface ListingSidebarFiltersProps {
   selectedCategory: string;
   onSelectCategory: (cat: string) => void;
   workModes: string[];
+  workModeOptions: readonly { value: string; label: string }[];
+  employmentTypeOptions: readonly { value: string; label: string }[];
   onToggleWorkMode: (mode: string) => void;
   employmentTypes: string[];
   onToggleEmploymentType: (type: string) => void;
@@ -26,17 +29,12 @@ export interface ListingSidebarFiltersProps {
   hasActiveFilters: boolean;
 }
 
-const SALARY_PRESETS = [
-  { label: "₹20,000+", value: 2000000 },
-  { label: "₹30,000+", value: 3000000 },
-  { label: "₹40,000+", value: 4000000 },
-  { label: "₹60,000+", value: 6000000 },
-];
-
 export function ListingSidebarFilters({
   selectedCategory,
   onSelectCategory,
   workModes,
+  workModeOptions,
+  employmentTypeOptions,
   onToggleWorkMode,
   employmentTypes,
   onToggleEmploymentType,
@@ -170,19 +168,15 @@ export function ListingSidebarFilters({
             <fieldset>
               <legend className="text-[13px] font-bold text-[#15264D] mb-2">Work mode</legend>
               <div className="space-y-1.5">
-                {[
-                  { id: "onsite", label: "On-site" },
-                  { id: "hybrid", label: "Hybrid" },
-                  { id: "remote", label: "Remote" },
-                ].map((item) => (
+                {workModeOptions.map((item) => (
                   <label
-                    key={item.id}
+                    key={item.value}
                     className="flex items-center gap-2.5 text-[13.5px] text-[#46536A] font-medium cursor-pointer hover:text-[#15264D]"
                   >
                     <input
                       type="checkbox"
-                      checked={workModes.includes(item.id)}
-                      onChange={() => onToggleWorkMode(item.id)}
+                      checked={workModes.includes(item.value)}
+                      onChange={() => onToggleWorkMode(item.value)}
                       className="size-4 rounded accent-[#15264D]"
                     />
                     <span>{item.label}</span>
@@ -199,19 +193,15 @@ export function ListingSidebarFilters({
             <fieldset>
               <legend className="text-[13px] font-bold text-[#15264D] mb-2">Employment type</legend>
               <div className="space-y-1.5">
-                {[
-                  { id: "full", label: "Full time" },
-                  { id: "part", label: "Part time" },
-                  { id: "shift", label: "Shift work" },
-                ].map((item) => (
+                {employmentTypeOptions.map((item) => (
                   <label
-                    key={item.id}
+                    key={item.value}
                     className="flex items-center gap-2.5 text-[13.5px] text-[#46536A] font-medium cursor-pointer hover:text-[#15264D]"
                   >
                     <input
                       type="checkbox"
-                      checked={employmentTypes.includes(item.id)}
-                      onChange={() => onToggleEmploymentType(item.id)}
+                      checked={employmentTypes.includes(item.value)}
+                      onChange={() => onToggleEmploymentType(item.value)}
                       className="size-4 rounded accent-[#15264D]"
                     />
                     <span>{item.label}</span>
@@ -230,7 +220,7 @@ export function ListingSidebarFilters({
                 Pays up to (per month)
               </legend>
               <div className="grid grid-cols-2 gap-2">
-                {SALARY_PRESETS.map((p) => {
+                {JOB_SALARY_PRESETS.map((p) => {
                   const active = minSalary === p.value;
                   return (
                     <button

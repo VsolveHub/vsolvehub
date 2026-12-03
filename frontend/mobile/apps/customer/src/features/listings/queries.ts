@@ -201,6 +201,8 @@ export function fetchListings(
     salary_band?: string;
     min_salary?: number;
     max_salary?: number;
+    limit?: number;
+    offset?: number;
   } = {},
 ): Promise<Listing[]> {
   return request(() =>
@@ -217,6 +219,8 @@ export function fetchListings(
           salary_band: filters.salary_band,
           min_salary: filters.min_salary,
           max_salary: filters.max_salary,
+          limit: filters.limit,
+          offset: filters.offset,
         },
       },
     }),

@@ -1,3 +1,4 @@
+import { jobCategoryKey } from "@vsolve/query";
 import {
   Activity,
   Calculator,
@@ -85,41 +86,7 @@ export function getCompanyInitials(name?: string): string {
   return "VH";
 }
 
+/** Which category a job belongs to is decided by the rule shared with the app. */
 export function resolveCategoryTone(category?: string, title?: string): CategoryToneConfig {
-  const text = `${category || ""} ${title || ""}`.toLowerCase();
-
-  // 1. IT & Software (excluding civil/site engineers)
-  if (/\b(it|software|computer|developer|engineer|full stack|frontend|backend|react|node|qa|programmer|coder|tech)\b/i.test(text)) {
-    if (/\b(construction|site|civil|builder|mason)\b/i.test(text)) {
-      return CATEGORY_TONE_CONFIGS.construction;
-    }
-    return CATEGORY_TONE_CONFIGS.it;
-  }
-
-  // 2. Construction & Site
-  if (/\b(construction|site|civil|builder|mason|carpenter|painter|electrician|plumber|supervisor)\b/i.test(text)) {
-    return CATEGORY_TONE_CONFIGS.construction;
-  }
-
-  // 3. Healthcare
-  if (/\b(health|medic|nurse|doctor|pharmacist|pharma|clinic|hospital|lab technician)\b/i.test(text)) {
-    return CATEGORY_TONE_CONFIGS.healthcare;
-  }
-
-  // 4. Accounts & Finance
-  if (/\b(account|finance|tally|gst|tax|bookkeep|auditor)\b/i.test(text)) {
-    return CATEGORY_TONE_CONFIGS.finance;
-  }
-
-  // 5. Logistics & Warehouse
-  if (/\b(logistics|warehouse|manufacturing|delivery|driver|transport|packer|helper|loader|dispatch|rider)\b/i.test(text)) {
-    return CATEGORY_TONE_CONFIGS.logistics;
-  }
-
-  // 6. Retail & Sales Staff
-  if (/\b(retail|sales|shop|store|showroom|billing|cashier|counter|jewellery)\b/i.test(text)) {
-    return CATEGORY_TONE_CONFIGS.retail;
-  }
-
-  return CATEGORY_TONE_CONFIGS.retail;
+  return CATEGORY_TONE_CONFIGS[jobCategoryKey(category, title)]!;
 }

@@ -2,6 +2,13 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
+import {
+  jobEmploymentType,
+  jobExperience,
+  jobLocation,
+  jobPayLine,
+  jobShift,
+} from "@vsolve/query";
 import { useQuery } from "@tanstack/react-query";
 import {
   CheckCircle2,
@@ -9,7 +16,6 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { formatMoneyText } from "@vsolve/ui";
 
 import { useSavedItems } from "@/features/part-a";
 import { useCustomerSession } from "@/features/session/queries";
@@ -102,75 +108,22 @@ export function JobApplyDrawer({
   const employerDetail = employerDetailLine(employer);
   const toneConfig = resolveCategoryTone(listing.job_category || fields.category as string, listing.title);
 
-  // Pay calculation
-  const rawPay = fields.pay_range || fields.salary_range || fields.compensation;
-  let payText = "Pay on request";
-  if (rawPay) {
-    payText = formatMoneyText(String(rawPay));
-  } else if (listing.salary_display) {
-    payText = formatMoneyText(listing.salary_display);
-  }
+  const payText = jobPayLine(listing) ?? "Pay on request";
 
-  // Location
-  const locationText =
-    listing.location_text ||
-    (fields.location as string) ||
-    (fields.city as string) ||
-    listing.city ||
-    "Hyderabad, Telangana";
-
-  // Experience
-  const rawExperience =
-    fields.experience_years ||
-    fields.experience ||
-    fields.experience_band ||
-    listing.experience_band;
-  const experienceText = rawExperience
-    ? String(rawExperience)
-        .replace(/[-_]/g, " ")
-        .replace(/\b\w/g, (c) => c.toUpperCase())
-    : "1+ yr exp";
-
-  // Role Type
-  const rawRoleType =
-    fields.role_type ||
-    fields.employment_type ||
-    fields.job_type ||
-    listing.job_type ||
-    "Full time";
-  const roleTypeText = String(rawRoleType)
-    .replace(/[-_]/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-
-  // Shift
-  const rawShift =
-    fields.shift ||
-    fields.work_mode ||
-    listing.shift ||
-    listing.work_mode ||
-    "Day shift";
-  const shiftText = String(rawShift)
-    .replace(/[-_]/g, " ")
-    .toLowerCase()
-    .replace(/^day(\s*shift)?$/i, "Day shift")
-    .replace(/^night(\s*shift)?$/i, "Night shift")
-    .replace(/^rotational(\s*shift)?$/i, "Rotational shift")
-    .replace(/^general(\s*shift)?$/i, "General shift")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  const locationText = jobLocation(listing);
+  const experienceText = jobExperience(listing);
+  const typeText = [jobEmploymentType(listing), jobShift(listing)].filter(Boolean).join(" · ");
 
   const skillsList = [
     ...(Array.isArray(listing.required_skills) ? listing.required_skills : []),
     ...(Array.isArray(listing.preferred_skills) ? listing.preferred_skills : []),
   ].filter((s): s is string => typeof s === "string" && Boolean(s.trim()));
 
-  const description =
-    detailQuery.data?.description ||
-    (fields.description as string) ||
-    "Join a high-growth team with competitive pay, reliable shift timings, and clear progression opportunities. The employer will review your profile directly.";
+  const description = detailQuery.data?.description || (fields.description as string) || "";
 
   return (
     <div
-      className={`fixed inset-0 z-50 transition-opacity duration-300 ${
+      className={`fixed inset-0 z-[60] transition-opacity duration-300 ${
         isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
       }`}
       aria-hidden={!isOpen}
@@ -239,40 +192,29 @@ export function JobApplyDrawer({
             </div>
           </div>
 
-          {/* 2x2 Key Facts Grid */}
+          {/* Key facts: only the ones the listing states */}
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-xl border border-[#E8E3DE] bg-[#FAF9F7] p-2.5">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5F6B7E]">
-                Pay
-              </span>
-              <p className="mt-0.5 text-[14.5px] font-extrabold text-[#047857] truncate">
-                {payText}
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#E8E3DE] bg-[#FAF9F7] p-2.5">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5F6B7E]">
-                Location
-              </span>
-              <p className="mt-0.5 text-[13.5px] font-bold text-[#15264D] truncate">
-                {locationText}
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#E8E3DE] bg-[#FAF9F7] p-2.5">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5F6B7E]">
-                Type &amp; Shift
-              </span>
-              <p className="mt-0.5 text-[13.5px] font-bold text-[#15264D] truncate">
-                {roleTypeText} · {shiftText}
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#E8E3DE] bg-[#FAF9F7] p-2.5">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5F6B7E]">
-                Experience
-              </span>
-              <p className="mt-0.5 text-[13.5px] font-bold text-[#15264D] truncate">
-                {experienceText}
-              </p>
-            </div>
+            {[
+              { label: "Pay", value: payText },
+              { label: "Location", value: locationText },
+              { label: "Type & Shift", value: typeText },
+              { label: "Experience", value: experienceText },
+            ]
+              .filter((fact) => Boolean(fact.value))
+              .map((fact) => (
+                <div key={fact.label} className="rounded-xl border border-[#E8E3DE] bg-[#FAF9F7] p-2.5">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5F6B7E]">
+                    {fact.label}
+                  </span>
+                  <p
+                    className={`mt-0.5 font-bold [overflow-wrap:anywhere] ${
+                      fact.label === "Pay" ? "text-[14.5px] text-[#047857]" : "text-[13.5px] text-[#15264D]"
+                    }`}
+                  >
+                    {fact.value}
+                  </p>
+                </div>
+              ))}
           </div>
 
           {/* Match Score Badge (if available) */}
@@ -289,14 +231,16 @@ export function JobApplyDrawer({
           ) : null}
 
           {/* About the Role */}
-          <div>
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#15264D] mb-1.5">
-              About the role
-            </h3>
-            <p className="text-[13.5px] leading-relaxed text-[#46536A] whitespace-pre-line">
-              {description}
-            </p>
-          </div>
+          {description ? (
+            <div>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#15264D] mb-1.5">
+                About the role
+              </h3>
+              <p className="text-[13.5px] leading-relaxed text-[#46536A] whitespace-pre-line">
+                {description}
+              </p>
+            </div>
+          ) : null}
 
           {/* What you need / Skills */}
           {skillsList.length > 0 ? (
@@ -321,7 +265,9 @@ export function JobApplyDrawer({
           <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-xs text-[#065F46] flex items-start gap-2.5">
             <ShieldCheck className="size-4 text-[#047857] shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              <strong className="font-bold">Free to apply.</strong> This employer is phone &amp; ID verified. VSolveHub never charges candidates any registration or placement fees.
+              <strong className="font-bold">Free to apply.</strong>{" "}
+              {employer.is_verified ? "This employer is phone & ID verified. " : ""}
+              VSolveHub never charges candidates any registration or placement fees.
             </p>
           </div>
 
@@ -356,7 +302,7 @@ export function JobApplyDrawer({
                 </p>
                 <Link
                   href="/listings/profile"
-                  className="inline-flex items-center justify-center rounded-xl bg-[#FF7900] px-4 py-2 text-sm font-bold text-white shadow-xs hover:bg-[#e66d00] transition"
+                  className="inline-flex items-center justify-center rounded-xl bg-[#FF7900] px-4 py-2 text-sm font-bold text-action-text shadow-xs hover:bg-[#e66d00] transition"
                 >
                   Create Job Profile →
                 </Link>

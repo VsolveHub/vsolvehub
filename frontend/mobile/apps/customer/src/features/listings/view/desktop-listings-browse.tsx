@@ -1,779 +1,703 @@
-import { useQuery } from "@tanstack/react-query";
-import { Skeleton, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
-import { Image } from "expo-image";
+// Ported from frontend/apps/customer/app/(flow)/listings/page.tsx (lg+ desktop layout)
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useAuthStore } from "@vsolve/mobile-core";
+import {
+  COLOR_TOKENS,
+  EmptyState,
+  ErrorState,
+  MAX_FONT_SCALE,
+  Skeleton,
+  Text,
+  cn,
+} from "@vsolve/mobile-ui";
+import {
+  BROWSE_PAGE_SIZE,
+  JOB_SORT_OPTIONS,
+  jobCategoryKey,
+  jobFilterParams,
+  jobSortParam,
+  toggleJobFilter,
+} from "@vsolve/query/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   ArrowLeft,
-  Briefcase,
-  Calendar,
+  Check,
   ChevronDown,
-  Coins,
   FileCheck2,
-  Filter,
   Heart,
   MapPin,
   Search,
-  Sun,
-  UserCheck,
-  X,
+  ShieldCheck,
+  Sparkles,
+  UserRound,
 } from "lucide-react-native";
-import { useCallback, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, TextInput, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 import { useSavedItems } from "../../stays/use-saved-items";
-import { getCareerImage } from "../career-images";
-import { listingPayText } from "../pay";
-import { VerifiedBadge, employerDetailLine, employerName, listingEmployer } from "./employer-identity";
-import { fetchListingFilters, fetchListings, type Listing } from "../queries";
+import {
+  fetchJobOptions,
+  fetchListing,
+  fetchListings,
+  fetchMyApplications,
+  type Listing,
+} from "../queries";
+import { fetchJobsForYou, fetchMyJobProfile } from "../seeker-queries";
+import { CATEGORY_TONE_CONFIGS } from "./desktop-career-tones";
+import { DesktopJobApplyDrawer } from "./desktop-job-apply-drawer";
+import { DesktopListingSidebar } from "./desktop-listing-sidebar";
+import { DesktopOpportunityCard } from "./desktop-opportunity-card";
 
-export const DEFAULT_CATEGORY_PILLS = [
-  { label: "All Roles", value: "" },
-  { label: "IT & Software", value: "it-software" },
-  { label: "Sales & Marketing", value: "sales-marketing" },
-  { label: "Customer Support", value: "customer-support" },
-  { label: "BPO & Call Center", value: "bpo-call-center" },
-  { label: "Finance & Accounts", value: "finance-accounts" },
-  { label: "Admin & Operations", value: "office-admin" },
-  { label: "Warehouse & Logistics", value: "delivery-logistics" },
-  { label: "Healthcare", value: "health-care" },
-  { label: "Banking & Insurance", value: "banking-insurance" },
-];
-
-const SORT_OPTIONS = [
-  { label: "Latest", value: "latest" },
-  { label: "Salary: High to Low", value: "salary_high" },
-  { label: "Salary: Low to High", value: "salary_low" },
-];
-
-function listingFields(value: unknown): Record<string, any> {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, any>)
-    : {};
-}
-
-function DesktopListingCard({ listing }: { listing: Listing }) {
-  const router = useRouter();
-  const saved = useSavedItems("listing");
-  const isSaved = saved.isSaved(listing.id);
-
-  const fields = listingFields(listing.structured_fields);
-
-  // Pay calculation
-  const rawPay = fields.pay_range || fields.salary_range || fields.compensation;
-  const payText = listingPayText(listing, rawPay) ?? "Pay on request";
-
-  // Location
-  const locationText =
-    listing.location_text ||
-    (fields.location as string) ||
-    (fields.city as string) ||
-    listing.city ||
-    "Hyderabad";
-
-  // Experience
-  const rawExperience =
-    listing.experience_band ||
-    fields.experience_years ||
-    fields.experience ||
-    fields.experience_band ||
-    fields.experience_required;
-  const experienceText = rawExperience
-    ? String(rawExperience)
-        .replace(/[-_]/g, " ")
-        .replace(/\b\w/g, (c) => c.toUpperCase())
-    : "Experience not stated";
-
-  // Employment Type
-  const rawRoleType =
-    fields.role_type ||
-    fields.employment_type ||
-    fields.job_type ||
-    listing.job_type ||
-    "Full time";
-  const roleTypeText = String(rawRoleType)
-    .replace(/[-_]/g, " ")
-    .toLowerCase()
-    .replace(/^full\s*time$/i, "Full time")
-    .replace(/^part\s*time$/i, "Part time")
-    .replace(/^contract$/i, "Contract")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-
-  // Shift
-  const rawShift =
-    fields.shift ||
-    fields.work_mode ||
-    listing.shift ||
-    listing.work_mode ||
-    "Day shift";
-  const shiftText = String(rawShift)
-    .replace(/[-_]/g, " ")
-    .toLowerCase()
-    .replace(/^day(\s*shift)?$/i, "Day shift")
-    .replace(/^night(\s*shift)?$/i, "Night shift")
-    .replace(/^rotational(\s*shift)?$/i, "Rotational shift")
-    .replace(/^general(\s*shift)?$/i, "General shift")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-
-  const heroImage = getCareerImage(listing);
-  const employer = listingEmployer(listing);
-  const employerDetail = employerDetailLine(employer);
-
-  const handleCardPress = () => {
-    router.push(`/listings/${listing.slug || listing.id}` as never);
-  };
-
-  return (
-    <View className="group relative flex-col md:flex-row w-full min-h-[220px] md:h-[230px] rounded-[24px] border border-[#E8E3DE] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_6px_20px_rgba(0,0,0,0.07)] hover:border-[#ded8d2] transition-all duration-300 overflow-hidden">
-      {/* Left Section: Image (~21% width, 100% height, full cover, no overflow) */}
-      <Pressable
-        accessibilityRole="button"
-        onPress={handleCardPress}
-        className="w-full md:w-[21%] md:min-w-[200px] md:max-w-[240px] h-52 md:h-full self-stretch shrink-0 overflow-hidden rounded-t-[24px] md:rounded-tr-none md:rounded-l-[24px] bg-slate-100 cursor-pointer"
-      >
-        {heroImage ? (
-          <Image
-            source={{ uri: heroImage }}
-            contentFit="cover"
-            style={{ width: "100%", height: "100%" }}
-            transition={300}
-          />
-        ) : (
-          <View className="h-full w-full bg-surface-sunken" />
-        )}
-      </Pressable>
-
-      {/* Right Section: Job Information */}
-      <View className="flex-1 flex-col justify-between py-6 px-6 md:py-6 md:pl-10 md:pr-8 min-w-0">
-        <View className="flex-col">
-          {/* Top Row: Job Title & Heart Icon */}
-          <View className="flex-row items-start justify-between gap-4">
-            <Pressable
-              accessibilityRole="link"
-              onPress={handleCardPress}
-              className="flex-1 min-w-0 cursor-pointer"
-            >
-              <Text
-                className="text-[24px] md:text-[27px] font-bold text-[#15264D] tracking-tight leading-tight hover:text-[#FF7900] transition-colors"
-              >
-                {listing.title}
-              </Text>
-
-              {/* Second Row: Company Name, Separator, Verified Badge */}
-              <View className="mt-1.5 flex-row items-center gap-2 flex-wrap">
-                <Text
-                  className="text-[15px] md:text-[16px] font-semibold text-[#15264D]/90"
-                >
-                  {employerName(employer)}
-                </Text>
-                {employer.is_verified ? (
-                  <>
-                    <Text className="text-slate-400 font-bold">·</Text>
-                    <VerifiedBadge
-                      employer={employer}
-                      color="#FF7900"
-                      textClassName="text-[13px] md:text-[14px] text-[#555555] font-normal"
-                    />
-                  </>
-                ) : null}
-              </View>
-              {employerDetail ? (
-                <Text className="mt-1 text-[13px] text-[#5F6B7E] font-normal">
-                  {employerDetail}
-                </Text>
-              ) : null}
-            </Pressable>
-
-            {/* Favorite / Heart Icon */}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={isSaved ? "Remove from saved" : "Save this job"}
-              onPress={() => saved.toggle(listing.id)}
-              className="p-1 cursor-pointer shrink-0"
-              hitSlop={8}
-            >
-              <Heart
-                size={26}
-                color={isSaved ? "#F43F5E" : "#2D3748"}
-                fill={isSaved ? "#F43F5E" : "none"}
-                strokeWidth={1.4}
-              />
-            </Pressable>
-          </View>
-
-          {/* Third Row: Job Metadata in One Horizontal Row with Subtle Vertical Separators */}
-          <View className="mt-4 flex-row flex-wrap md:flex-nowrap items-center gap-x-3.5 gap-y-2">
-            <View className="flex-row items-center gap-1.5">
-              <MapPin size={16} color="#2D3748" strokeWidth={1.5} />
-              <Text className="text-[14px] text-[#333333] font-medium">
-                {locationText}
-              </Text>
-            </View>
-
-            <View className="hidden md:flex h-3.5 w-[1px] bg-[#E8E3DE]" />
-
-            <View className="flex-row items-center gap-1.5">
-              <Coins size={16} color="#2D3748" strokeWidth={1.5} />
-              <Text className="text-[14px] text-[#333333] font-medium">
-                {payText}
-              </Text>
-            </View>
-
-            <View className="hidden md:flex h-3.5 w-[1px] bg-[#E8E3DE]" />
-
-            <View className="flex-row items-center gap-1.5">
-              <Briefcase size={16} color="#2D3748" strokeWidth={1.5} />
-              <Text className="text-[14px] text-[#333333] font-medium">
-                {experienceText}
-              </Text>
-            </View>
-
-            <View className="hidden md:flex h-3.5 w-[1px] bg-[#E8E3DE]" />
-
-            <View className="flex-row items-center gap-1.5">
-              <Calendar size={16} color="#2D3748" strokeWidth={1.5} />
-              <Text className="text-[14px] text-[#333333] font-medium">
-                {roleTypeText}
-              </Text>
-            </View>
-
-            <View className="hidden md:flex h-3.5 w-[1px] bg-[#E8E3DE]" />
-
-            <View className="flex-row items-center gap-1.5">
-              <Sun size={16} color="#2D3748" strokeWidth={1.5} />
-              <Text className="text-[14px] text-[#333333] font-medium">
-                {shiftText}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Bottom-Right Section: Large Rectangular Orange Apply Button */}
-        <View className="mt-2 flex-row items-center justify-end">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Apply"
-            onPress={handleCardPress}
-            className="items-center justify-center w-[114px] h-[46px] rounded-xl bg-[#FF7900] active:bg-[#e66d00] hover:bg-[#e66d00] shadow-xs cursor-pointer transition-colors"
-          >
-            <Text className="text-[16px] font-bold text-white">Apply</Text>
-          </Pressable>
-        </View>
-      </View>
-    </View>
-  );
-}
-
+/** Desktop Careers browse screen matching the customer web portal at >= 1024px. */
 export function DesktopListingsBrowse() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ category?: string; service?: string }>();
+  const params = useLocalSearchParams<{
+    service?: string;
+    category?: string;
+    apply?: string;
+  }>();
+  const signedIn = useAuthStore((state) => state.status) === "signedIn";
+  const saved = useSavedItems("listing");
 
-  // Search input draft states
+  const initService = params.service || params.category || "";
+  const initialApplySlug = params.apply || "";
+
+  // Draft and committed search inputs
   const [draftQuery, setDraftQuery] = useState("");
-  const [draftLocation, setDraftLocation] = useState("Hyderabad");
+  const [draftLocation, setDraftLocation] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
-  const [appliedLocation, setAppliedLocation] = useState("Hyderabad");
+  const [appliedLocation, setAppliedLocation] = useState("");
+  const [queryFocused, setQueryFocused] = useState(false);
+  const [locFocused, setLocFocused] = useState(false);
 
-  const [selectedCategory, setSelectedCategory] = useState(
-    params.category || params.service || "",
-  );
-  const [employmentType, setEmploymentType] = useState<string>("");
-  const [workMode, setWorkMode] = useState<string>("");
+  const [selectedCategory, setSelectedCategory] = useState(initService);
+  const [workModes, setWorkModes] = useState<string[]>([]);
+  const [employmentTypes, setEmploymentTypes] = useState<string[]>([]);
   const [minSalary, setMinSalary] = useState<number | undefined>(undefined);
   const [sort, setSort] = useState("latest");
-  const [roleSearch, setRoleSearch] = useState("");
-  const [sortModalOpen, setSortModalOpen] = useState(false);
+  const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
+  const [drawerListing, setDrawerListing] = useState<Listing | null>(null);
+  const initialSlugCheckedRef = useRef(false);
 
-  const handleSearchSubmit = () => {
-    setAppliedQuery(draftQuery);
-    setAppliedLocation(draftLocation);
-  };
+  const handleSearchSubmit = useCallback(() => {
+    setAppliedQuery(draftQuery.trim());
+    setAppliedLocation(draftLocation.trim());
+    setLocFocused(false);
+  }, [draftLocation, draftQuery]);
+
+  const handleToggleWorkMode = useCallback((mode: string) => {
+    setWorkModes((prev) => toggleJobFilter(prev, mode));
+  }, []);
+
+  const handleToggleEmploymentType = useCallback((type: string) => {
+    setEmploymentTypes((prev) => toggleJobFilter(prev, type));
+  }, []);
 
   const clearAllFilters = useCallback(() => {
     setDraftQuery("");
-    setDraftLocation("Hyderabad");
+    setDraftLocation("");
     setAppliedQuery("");
-    setAppliedLocation("Hyderabad");
+    setAppliedLocation("");
     setSelectedCategory("");
-    setEmploymentType("");
-    setWorkMode("");
+    setWorkModes([]);
+    setEmploymentTypes([]);
     setMinSalary(undefined);
     setSort("latest");
-    setRoleSearch("");
+    setSavedOnly(false);
   }, []);
 
-  const { data: filtersData } = useQuery({
-    queryKey: ["listing-filters"],
-    queryFn: fetchListingFilters,
-    staleTime: 60_000,
+  const hasActiveFilters = Boolean(
+    appliedQuery ||
+      appliedLocation ||
+      selectedCategory ||
+      workModes.length > 0 ||
+      employmentTypes.length > 0 ||
+      minSalary !== undefined ||
+      savedOnly,
+  );
+
+  const filterParams = useMemo(
+    () => jobFilterParams({ workModes, employmentTypes, minSalary }),
+    [workModes, employmentTypes, minSalary],
+  );
+
+  const optionsQuery = useQuery({
+    queryKey: ["job-options"],
+    queryFn: fetchJobOptions,
+    staleTime: 60 * 60_000,
   });
 
-  const categories = useMemo(() => {
-    if (filtersData?.categories && Array.isArray(filtersData.categories)) {
-      return filtersData.categories;
-    }
-    return DEFAULT_CATEGORY_PILLS;
-  }, [filtersData]);
+  const workModeOptions = optionsQuery.data?.work_modes ?? [];
+  const employmentTypeOptions = optionsQuery.data?.job_types ?? [];
 
-  const filteredCategories = useMemo(() => {
-    if (!roleSearch.trim()) return categories;
-    const q = roleSearch.toLowerCase().trim();
-    return categories.filter(
-      (cat: { label: string; value: string }) =>
-        cat.value === "" ||
-        cat.label.toLowerCase().includes(q) ||
-        cat.value.toLowerCase().includes(q),
-    );
-  }, [categories, roleSearch]);
+  const citySuggestions = useMemo(() => {
+    const cities = optionsQuery.data?.cities ?? [];
+    const needle = draftLocation.trim().toLowerCase();
+    if (!needle) return cities.slice(0, 8);
+    return cities.filter((c) => c.toLowerCase().includes(needle)).slice(0, 8);
+  }, [draftLocation, optionsQuery.data?.cities]);
 
-  const { data: rawListings = [], isLoading } = useQuery({
-    queryKey: [
-      "listings",
-      appliedQuery,
-      appliedLocation,
-      selectedCategory,
-      employmentType,
-      workMode,
-      minSalary,
-      sort,
-    ],
-    queryFn: () =>
+  const listingsQuery = useInfiniteQuery({
+    queryKey: ["listings", appliedQuery, appliedLocation, filterParams, sort],
+    queryFn: ({ pageParam }) =>
       fetchListings({
         q: appliedQuery || undefined,
         location: appliedLocation || undefined,
-        service: selectedCategory || undefined,
-        employment_type: employmentType || undefined,
-        work_mode: workMode || undefined,
-        min_salary: minSalary,
-        sort,
+        sort: jobSortParam(sort),
+        ...filterParams,
+        limit: BROWSE_PAGE_SIZE,
+        offset: pageParam,
       }),
+    initialPageParam: 0,
+    getNextPageParam: (last: Listing[], all: Listing[][]) =>
+      last.length < BROWSE_PAGE_SIZE
+        ? undefined
+        : all.reduce((sum, page) => sum + page.length, 0),
     staleTime: 30_000,
   });
 
-  const displayListings = useMemo(() => {
-    const list =
-      rawListings as Listing[];
-    if (selectedCategory) {
-      return list.filter((item) => {
-        const cat = (item.job_category || item.service_name || "").toLowerCase();
-        const sel = selectedCategory.toLowerCase();
-        if (cat.includes(sel) || sel.includes(cat)) return true;
-        const role = (item.role_template || "").toLowerCase();
-        return role.includes(sel);
-      });
+  const applicationsQuery = useQuery({
+    queryKey: ["my-listing-applications"],
+    queryFn: fetchMyApplications,
+    enabled: signedIn,
+    staleTime: 60_000,
+  });
+
+  const profileQuery = useQuery({
+    queryKey: ["my-job-profile"],
+    queryFn: fetchMyJobProfile,
+    enabled: signedIn,
+  });
+
+  const jobsForYouQuery = useQuery({
+    queryKey: ["jobs-for-you"],
+    queryFn: fetchJobsForYou,
+    enabled: signedIn && Boolean(profileQuery.data),
+  });
+
+  useEffect(() => {
+    if (initialApplySlug && !initialSlugCheckedRef.current) {
+      initialSlugCheckedRef.current = true;
+      fetchListing(initialApplySlug)
+        .then((item) => setDrawerListing(item as Listing))
+        .catch(() => {});
+    }
+  }, [initialApplySlug]);
+
+  const applications = useMemo(() => applicationsQuery.data ?? [], [applicationsQuery.data]);
+  const applicationStatusByListing = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const app of applications) {
+      const id = app.listing || app.listing_id;
+      if (id) map.set(id, app.status);
+    }
+    return map;
+  }, [applications]);
+  const applicationsCount = applications.length;
+  const savedCount = saved.ids.length;
+
+  const jobsForYou = useMemo(
+    () => (signedIn ? (jobsForYouQuery.data ?? []) : []),
+    [jobsForYouQuery.data, signedIn],
+  );
+  const jobsForYouIds = useMemo(
+    () => new Set(jobsForYou.map((row) => row.listing.id)),
+    [jobsForYou],
+  );
+
+  const rawListings = useMemo(
+    () => listingsQuery.data?.pages.flat() ?? [],
+    [listingsQuery.data?.pages],
+  );
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const listing of rawListings) {
+      const key = jobCategoryKey(listing.job_category, listing.title);
+      counts[key] = (counts[key] || 0) + 1;
+    }
+    return counts;
+  }, [rawListings]);
+
+  const showSavedOnly = savedOnly && signedIn;
+  const filteredListings = useMemo(() => {
+    let list = rawListings;
+    if (selectedCategory && selectedCategory !== "all") {
+      list = list.filter(
+        (listing) => jobCategoryKey(listing.job_category, listing.title) === selectedCategory,
+      );
+    }
+    if (showSavedOnly) {
+      list = list.filter((listing) => saved.isSaved(listing.id));
+    } else if (jobsForYouIds.size > 0) {
+      list = list.filter((listing) => !jobsForYouIds.has(listing.id));
     }
     return list;
-  }, [rawListings, selectedCategory]);
+  }, [jobsForYouIds, rawListings, saved, selectedCategory, showSavedOnly]);
+
+  const selectedCategoryLabel =
+    selectedCategory && selectedCategory in CATEGORY_TONE_CONFIGS
+      ? CATEGORY_TONE_CONFIGS[selectedCategory as keyof typeof CATEGORY_TONE_CONFIGS].label
+      : "";
+
+  const currentSortLabel =
+    JOB_SORT_OPTIONS.find((opt) => opt.value === sort)?.label ?? JOB_SORT_OPTIONS[0].label;
 
   return (
     <ScrollView
-      className="flex-1 bg-warm-50"
+      className="flex-1 bg-canvas"
       contentContainerClassName="min-h-screen justify-between"
       showsVerticalScrollIndicator
+      keyboardShouldPersistTaps="handled"
     >
-      <View className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-        {/* Back Link */}
-        <View className="flex-row items-center">
+      <View className="mx-auto w-full max-w-6xl gap-6 px-4 pb-12 pt-6 sm:px-6 lg:px-8">
+        {/* Top Bar: Back to Home + Saved / My Applications */}
+        <View className="flex-row flex-wrap items-center justify-between gap-3">
           <Pressable
             accessibilityRole="link"
             accessibilityLabel="Back to Home"
             onPress={() => router.push("/")}
-            className="flex-row items-center gap-2 -ml-1 px-1 py-1 cursor-pointer group"
+            className="min-h-[38px] flex-row items-center gap-1.5 rounded-lg px-2 cursor-pointer"
           >
-            <ArrowLeft size={16} color="#6B6560" />
-            <Text className="text-sm font-bold text-[#6B6560] group-hover:text-navy-900">
-              Back to Home
-            </Text>
+            <ArrowLeft size={16} color={COLOR_TOKENS.textSecondary} />
+            <Text className="text-sm font-bold text-text-secondary">Back to Home</Text>
           </Pressable>
+
+          {signedIn ? (
+            <View className="flex-row items-center gap-2">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: showSavedOnly }}
+                accessibilityLabel={`Saved (${savedCount})`}
+                onPress={() => setSavedOnly((prev) => !prev)}
+                className={cn(
+                  "min-h-[38px] flex-row items-center gap-1.5 rounded-xl border px-3.5 py-1.5 cursor-pointer",
+                  showSavedOnly
+                    ? "border-danger-line bg-danger-surface"
+                    : "border-line bg-surface hover:bg-canvas",
+                )}
+              >
+                <Heart size={14} color={COLOR_TOKENS.danger} fill={COLOR_TOKENS.danger} />
+                <Text className="text-xs font-bold text-text">Saved ({savedCount})</Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`My Applications (${applicationsCount})`}
+                onPress={() => router.push("/listings/my-applications" as never)}
+                className="min-h-[38px] flex-row items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-1.5 hover:bg-canvas cursor-pointer"
+              >
+                <FileCheck2 size={14} color={COLOR_TOKENS.successText} />
+                <Text className="text-xs font-bold text-text">
+                  My Applications ({applicationsCount})
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
 
-        {/* 1. Hero / Header Banner */}
-        <View className="relative overflow-hidden rounded-[24px] border border-[#E8E3DE] bg-white p-6 sm:p-10 shadow-xs">
-          <View className="flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <View className="max-w-2xl gap-2">
-              <Text className="text-3xl font-extrabold tracking-tight text-navy-900 sm:text-4xl">
-                Find Your Next Opportunity
-              </Text>
-              <Text className="text-sm text-slate-500 sm:text-base">
-                Connect with verified employers hiring across Telangana & Hyderabad
-              </Text>
-            </View>
+        {/* Hero Card */}
+        <View
+          style={{ zIndex: 40 }}
+          className="rounded-[20px] border border-line bg-surface p-8 shadow-sm"
+        >
+          <Text
+            accessibilityRole="header"
+            className="text-3xl font-extrabold leading-tight tracking-tight text-text"
+          >
+            Find verified jobs across Telangana &amp; Andhra Pradesh
+          </Text>
+          <Text className="mt-1.5 max-w-2xl text-base text-text-secondary">
+            Apply directly to verified local businesses, clinics, shops and tech teams.
+          </Text>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="My Applications"
-              onPress={() => router.push("/listings/my-applications" as never)}
-              className="flex-row items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs cursor-pointer hover:bg-slate-50"
+          {/* 2-Field Integrated Search Bar */}
+          <View
+            style={{ zIndex: 40 }}
+            className="mt-5 flex-row items-center gap-2 rounded-2xl border border-line bg-canvas p-2"
+          >
+            <View
+              style={{ flex: 1.4, minWidth: 0 }}
+              className={cn(
+                "min-h-[46px] flex-row items-center gap-2.5 rounded-xl border bg-surface px-3.5",
+                queryFocused ? "border-navy-900" : "border-line",
+              )}
             >
-              <FileCheck2 size={16} color="#0B1B3D" />
-              <Text className="text-sm font-semibold text-navy-900">
-                My Applications
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* Search Bar Container */}
-          <View className="mt-8 flex-col md:flex-row items-center gap-3 rounded-2xl bg-[#F8F7F5] p-2.5 border border-[#E8E3DE]">
-            {/* Search job titles input */}
-            <View className="flex-1 w-full flex-row items-center gap-3 rounded-xl border border-[#E5E1DC] bg-white px-3.5 py-2.5">
-              <Search size={16} color="#94A3B8" />
+              <Search size={16} color={COLOR_TOKENS.textMuted} />
               <TextInput
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 value={draftQuery}
                 onChangeText={setDraftQuery}
+                onFocus={() => setQueryFocused(true)}
+                onBlur={() => setQueryFocused(false)}
                 onSubmitEditing={handleSearchSubmit}
-                placeholder="Search job titles, skills, or companies"
-                placeholderTextColor="#94A3B8"
-                className="w-full bg-transparent text-sm text-slate-900 p-0 focus:outline-none"
+                returnKeyType="search"
+                placeholder="Job title or skill — Tally, Nurse, Full Stack"
+                placeholderTextColor={COLOR_TOKENS.textMuted}
+                accessibilityLabel="Job title or skill"
+                className="min-w-0 flex-1 bg-transparent p-0 text-sm font-semibold text-text focus:outline-none"
               />
             </View>
 
-            {/* Location input */}
-            <View className="w-full md:w-[260px] flex-row items-center gap-3 rounded-xl border border-[#E5E1DC] bg-white px-3.5 py-2.5">
-              <MapPin size={16} color="#94A3B8" />
-              <TextInput
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
-                value={draftLocation}
-                onChangeText={setDraftLocation}
-                onSubmitEditing={handleSearchSubmit}
-                placeholder="Hyderabad"
-                placeholderTextColor="#94A3B8"
-                className="w-full bg-transparent text-sm text-slate-900 p-0 focus:outline-none"
-              />
-            </View>
-
-            {/* Search Jobs button */}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Search Jobs"
-              onPress={handleSearchSubmit}
-              className="w-full md:w-auto items-center justify-center rounded-xl bg-[#FF7900] active:bg-[#e66d00] hover:bg-[#e66d00] px-6 py-2.5 cursor-pointer shadow-xs transition-colors"
-            >
-              <Text className="text-sm font-bold text-white">Search Jobs</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* 2. Candidate Match Banner */}
-        <View className="flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl border border-[#FFD8B3] bg-[#FFF8F0] p-5 shadow-xs">
-          <View className="flex-row items-center gap-3 flex-1 min-w-0">
-            <View className="size-10 rounded-full bg-[#FFEDD5] items-center justify-center shrink-0">
-              <UserCheck size={20} color="#EA580C" />
-            </View>
-            <View className="flex-1 min-w-0">
-              <Text className="text-base font-bold text-navy-900">
-                For job seekers & candidates
-              </Text>
-              <Text className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                Tap the jobs and skills you have. We&apos;ll show matching jobs and you can apply in one tap.
-              </Text>
-            </View>
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Manage profile"
-            onPress={() => router.push("/listings/profile" as never)}
-            className="items-center justify-center rounded-xl bg-[#FF7900] active:bg-[#e66d00] hover:bg-[#e66d00] px-5 py-2.5 cursor-pointer shadow-xs shrink-0 transition-colors"
-          >
-            <Text className="text-sm font-bold text-white">Manage profile</Text>
-          </Pressable>
-        </View>
-
-        {/* 3. Quick Filter Pills */}
-        <View className="flex-row flex-wrap items-center gap-2">
-          <Pressable
-            onPress={() => {
-              setEmploymentType("");
-              setWorkMode("");
-              setMinSalary(undefined);
-            }}
-            className={`rounded-full px-4 py-2 cursor-pointer transition ${
-              !employmentType && !workMode && minSalary === undefined
-                ? "bg-[#FF7900]"
-                : "border border-[#E8E3DE] bg-white hover:border-slate-300"
-            }`}
-          >
-            <Text
-              className={`text-xs font-bold ${
-                !employmentType && !workMode && minSalary === undefined
-                  ? "text-white"
-                  : "text-slate-700"
-              }`}
-            >
-              All jobs
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() =>
-              setEmploymentType((v) => (v === "Full-Time" ? "" : "Full-Time"))
-            }
-            className={`rounded-full px-4 py-2 cursor-pointer transition ${
-              employmentType === "Full-Time"
-                ? "bg-[#FF7900]"
-                : "border border-[#E8E3DE] bg-white hover:border-slate-300"
-            }`}
-          >
-            <Text
-              className={`text-xs font-bold ${
-                employmentType === "Full-Time" ? "text-white" : "text-slate-700"
-              }`}
-            >
-              Full-time
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setWorkMode((v) => (v === "On-site" ? "" : "On-site"))}
-            className={`rounded-full px-4 py-2 cursor-pointer transition ${
-              workMode === "On-site"
-                ? "bg-[#FF7900]"
-                : "border border-[#E8E3DE] bg-white hover:border-slate-300"
-            }`}
-          >
-            <Text
-              className={`text-xs font-bold ${
-                workMode === "On-site" ? "text-white" : "text-slate-700"
-              }`}
-            >
-              On-site
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() =>
-              setMinSalary((v) => (v === 2000000 ? undefined : 2000000))
-            }
-            className={`rounded-full px-4 py-2 cursor-pointer transition ${
-              minSalary === 2000000
-                ? "bg-[#FF7900]"
-                : "border border-[#E8E3DE] bg-white hover:border-slate-300"
-            }`}
-          >
-            <Text
-              className={`text-xs font-bold ${
-                minSalary === 2000000 ? "text-white" : "text-slate-700"
-              }`}
-            >
-              ₹20k+ / mo
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() =>
-              setMinSalary((v) => (v === 4000000 ? undefined : 4000000))
-            }
-            className={`rounded-full px-4 py-2 cursor-pointer transition ${
-              minSalary === 4000000
-                ? "bg-[#FF7900]"
-                : "border border-[#E8E3DE] bg-white hover:border-slate-300"
-            }`}
-          >
-            <Text
-              className={`text-xs font-bold ${
-                minSalary === 4000000 ? "text-white" : "text-slate-700"
-              }`}
-            >
-              ₹40k+ / mo
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() =>
-              setMinSalary((v) => (v === 6000000 ? undefined : 6000000))
-            }
-            className={`rounded-full px-4 py-2 cursor-pointer transition ${
-              minSalary === 6000000
-                ? "bg-[#FF7900]"
-                : "border border-[#E8E3DE] bg-white hover:border-slate-300"
-            }`}
-          >
-            <Text
-              className={`text-xs font-bold ${
-                minSalary === 6000000 ? "text-white" : "text-slate-700"
-              }`}
-            >
-              ₹60k+ / mo
-            </Text>
-          </Pressable>
-        </View>
-
-        {/* 4. Category & Role Filters */}
-        <View className="rounded-[20px] border border-[#E8E3DE] bg-white p-4 shadow-xs gap-3">
-          <View className="flex-row flex-wrap items-center justify-between gap-2">
-            <View className="flex-row items-center gap-2">
-              <View className="flex-row items-center gap-1.5">
-                <Filter size={14} color="#64748B" />
-                <Text className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Role & Category
-                </Text>
+            <View style={{ flex: 1, minWidth: 0, zIndex: 50 }} className="relative">
+              <View
+                className={cn(
+                  "min-h-[46px] flex-row items-center gap-2.5 rounded-xl border bg-surface px-3.5",
+                  locFocused ? "border-navy-900" : "border-line",
+                )}
+              >
+                <MapPin size={16} color={COLOR_TOKENS.textMuted} />
+                <TextInput
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  value={draftLocation}
+                  onChangeText={setDraftLocation}
+                  onFocus={() => setLocFocused(true)}
+                  onBlur={() => setTimeout(() => setLocFocused(false), 150)}
+                  onSubmitEditing={handleSearchSubmit}
+                  returnKeyType="search"
+                  placeholder="City or district — Hyderabad, Suryapet..."
+                  placeholderTextColor={COLOR_TOKENS.textMuted}
+                  accessibilityLabel="City or district"
+                  className="min-w-0 flex-1 bg-transparent p-0 text-sm font-semibold text-text focus:outline-none"
+                />
               </View>
 
-              {selectedCategory ? (
-                <View className="flex-row items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 border border-slate-300">
-                  <Text className="text-[11px] font-bold text-navy-900">
-                    Active:{" "}
-                    {categories.find(
-                      (c: { value: string; label: string }) =>
-                        c.value === selectedCategory,
-                    )?.label || selectedCategory}
-                  </Text>
-                  <Pressable onPress={() => setSelectedCategory("")} hitSlop={6}>
-                    <X size={12} color="#64748B" />
-                  </Pressable>
+              {locFocused && citySuggestions.length > 0 ? (
+                <View className="absolute left-0 right-0 top-[50px] z-50 rounded-xl border border-line bg-surface py-1 shadow-lg">
+                  {citySuggestions.map((city) => (
+                    <Pressable
+                      key={city}
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setDraftLocation(city);
+                        setAppliedLocation(city);
+                        setAppliedQuery(draftQuery.trim());
+                        setLocFocused(false);
+                      }}
+                      className="flex-row items-center gap-2 px-3 py-2 hover:bg-canvas cursor-pointer"
+                    >
+                      <MapPin size={13} color={COLOR_TOKENS.textMuted} />
+                      <Text className="text-sm font-medium text-text">{city}</Text>
+                    </Pressable>
+                  ))}
                 </View>
               ) : null}
             </View>
 
-            {/* Role Search */}
-            <View className="flex-row items-center rounded-full border border-slate-200 bg-[#F8F7F5] px-3 py-1.5 w-44">
-              <Search size={13} color="#94A3B8" />
-              <TextInput
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
-                value={roleSearch}
-                onChangeText={setRoleSearch}
-                placeholder="Filter roles..."
-                placeholderTextColor="#94A3B8"
-                className="ml-2 flex-1 text-xs text-slate-800 p-0 focus:outline-none"
-              />
-              {roleSearch ? (
-                <Pressable onPress={() => setRoleSearch("")} hitSlop={6}>
-                  <X size={12} color="#94A3B8" />
-                </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Search jobs"
+              onPress={handleSearchSubmit}
+              className="min-h-[46px] shrink-0 items-center justify-center rounded-xl bg-action px-6 shadow-xs hover:bg-action-hover active:bg-action-active cursor-pointer"
+            >
+              <Text className="text-sm font-extrabold text-action-text">
+                {listingsQuery.isFetching ? "Searching…" : "Search jobs"}
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* Trust Verification Strip */}
+          <View className="mt-4 flex-row flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-3.5">
+            <View className="flex-row items-center gap-1.5">
+              <ShieldCheck size={16} color={COLOR_TOKENS.successText} />
+              <Text className="text-xs font-bold text-text-secondary">
+                Every employer phone &amp; ID verified
+              </Text>
+            </View>
+            <View className="flex-row items-center gap-1.5">
+              <Check size={16} color={COLOR_TOKENS.successText} />
+              <Text className="text-xs font-bold text-text-secondary">
+                Apply direct — employer calls you
+              </Text>
+            </View>
+            <View className="flex-row items-center gap-1.5">
+              <Check size={16} color={COLOR_TOKENS.successText} />
+              <Text className="text-xs font-bold text-text-secondary">
+                Free for candidates, always
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Split-Browse 2-Column Layout */}
+        <View style={{ zIndex: 20 }} className="flex-row items-start gap-6">
+          {/* Left Sidebar */}
+          <DesktopListingSidebar
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+            workModes={workModes}
+            workModeOptions={workModeOptions}
+            onToggleWorkMode={handleToggleWorkMode}
+            employmentTypes={employmentTypes}
+            employmentTypeOptions={employmentTypeOptions}
+            onToggleEmploymentType={handleToggleEmploymentType}
+            minSalary={minSalary}
+            onSelectMinSalary={setMinSalary}
+            categoryCounts={categoryCounts}
+            totalCount={rawListings.length}
+            onResetAll={clearAllFilters}
+            hasActiveFilters={hasActiveFilters}
+          />
+
+          {/* Right Column: Recommendations + Feed */}
+          <View style={{ zIndex: 20 }} className="min-w-0 flex-1 gap-6">
+            {/* Candidate Profile Banner / Jobs For You */}
+            {signedIn && !profileQuery.isLoading ? (
+              !profileQuery.data ? (
+                <View className="flex-row items-center justify-between gap-4 rounded-card border border-action-line bg-action-surface/40 p-5">
+                  <View className="min-w-0 flex-1 flex-row items-start gap-3">
+                    <View className="mt-0.5 shrink-0">
+                      <UserRound size={20} color={COLOR_TOKENS.action} />
+                    </View>
+                    <View className="min-w-0 flex-1">
+                      <Text className="text-base font-bold text-text">
+                        Make your job profile once
+                      </Text>
+                      <Text className="text-sm text-text-secondary">
+                        Tap the jobs and skills you have. We&apos;ll show matching jobs and you can apply in one tap.
+                      </Text>
+                    </View>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Create profile"
+                    onPress={() => router.push("/listings/profile" as never)}
+                    className="min-h-11 shrink-0 items-center justify-center rounded-control bg-action px-5 hover:bg-action-hover active:bg-action-active cursor-pointer"
+                  >
+                    <Text className="text-sm font-bold text-action-text">Create profile</Text>
+                  </Pressable>
+                </View>
+              ) : jobsForYou.length > 0 ? (
+                <View className="gap-3">
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-row items-center gap-2">
+                      <Sparkles size={20} color={COLOR_TOKENS.action} />
+                      <Text className="text-lg font-extrabold text-text">Jobs for you</Text>
+                    </View>
+                    <Pressable
+                      accessibilityRole="link"
+                      onPress={() => router.push("/listings/profile" as never)}
+                      className="cursor-pointer"
+                    >
+                      <Text className="text-sm font-bold text-text">Edit profile</Text>
+                    </Pressable>
+                  </View>
+
+                  <View className="gap-3.5">
+                    {jobsForYou.map(({ listing, match }) => (
+                      <DesktopOpportunityCard
+                        key={listing.id}
+                        listing={listing}
+                        density={density}
+                        isSaved={saved.isSaved(listing.id)}
+                        isApplied={applicationStatusByListing.has(listing.id)}
+                        onToggleSaved={saved.toggle}
+                        onApply={setDrawerListing}
+                        match={match}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ) : null
+            ) : null}
+
+            {/* Main Feed */}
+            <View>
+              {/* Feed Toolbar */}
+              <View
+                style={{ zIndex: 30 }}
+                className="mb-3.5 flex-row flex-wrap items-center justify-between gap-3"
+              >
+                <Text accessibilityLiveRegion="polite" className="text-sm font-bold text-text">
+                  Showing{" "}
+                  <Text className="text-sm font-bold text-action-strong">
+                    {filteredListings.length}
+                  </Text>{" "}
+                  {filteredListings.length === 1 ? "job" : "jobs"}
+                  {selectedCategoryLabel ? ` in ${selectedCategoryLabel}` : ""}
+                  {appliedLocation ? ` around ${appliedLocation}` : ""}
+                </Text>
+
+                <View className="flex-row items-center gap-3">
+                  {/* Density Segment Toggle */}
+                  <View
+                    accessibilityRole="radiogroup"
+                    accessibilityLabel="Card density"
+                    className="flex-row rounded-xl border border-line bg-surface p-0.5"
+                  >
+                    <Pressable
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: density === "comfortable" }}
+                      onPress={() => setDensity("comfortable")}
+                      className={cn(
+                        "rounded-lg px-3 py-1 cursor-pointer",
+                        density === "comfortable" ? "bg-navy-900" : "",
+                      )}
+                    >
+                      <Text
+                        className={cn(
+                          "text-xs font-bold",
+                          density === "comfortable" ? "text-white" : "text-text-muted",
+                        )}
+                      >
+                        Comfortable
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: density === "compact" }}
+                      onPress={() => setDensity("compact")}
+                      className={cn(
+                        "rounded-lg px-3 py-1 cursor-pointer",
+                        density === "compact" ? "bg-navy-900" : "",
+                      )}
+                    >
+                      <Text
+                        className={cn(
+                          "text-xs font-bold",
+                          density === "compact" ? "text-white" : "text-text-muted",
+                        )}
+                      >
+                        Compact
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  {/* Sort Dropdown */}
+                  <View style={{ zIndex: 40 }} className="relative flex-row items-center gap-1.5">
+                    <Text className="text-xs font-bold text-text-secondary">Sort by</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Sort by: ${currentSortLabel}`}
+                      onPress={() => setSortMenuOpen((open) => !open)}
+                      className="flex-row items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 py-1.5 cursor-pointer"
+                    >
+                      <Text className="text-xs font-bold text-text">{currentSortLabel}</Text>
+                      <ChevronDown size={14} color={COLOR_TOKENS.textSecondary} />
+                    </Pressable>
+
+                    {sortMenuOpen ? (
+                      <View className="absolute right-0 top-9 z-50 w-44 rounded-xl border border-line bg-surface p-1 shadow-lg">
+                        {JOB_SORT_OPTIONS.map((opt) => {
+                          const selected = sort === opt.value;
+                          return (
+                            <Pressable
+                              key={opt.value}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected }}
+                              onPress={() => {
+                                setSort(opt.value);
+                                setSortMenuOpen(false);
+                              }}
+                              className={cn(
+                                "flex-row items-center justify-between rounded-lg px-3 py-2 cursor-pointer",
+                                selected ? "bg-action-surface" : "hover:bg-canvas",
+                              )}
+                            >
+                              <Text
+                                className={cn(
+                                  "text-xs",
+                                  selected ? "font-bold text-action-strong" : "font-semibold text-text",
+                                )}
+                              >
+                                {opt.label}
+                              </Text>
+                              {selected ? (
+                                <Check size={14} color={COLOR_TOKENS.actionStrong} />
+                              ) : null}
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+              </View>
+
+              {/* Error State */}
+              {listingsQuery.isError ? (
+                <ErrorState
+                  title="Could not load job listings"
+                  message={
+                    listingsQuery.error.message ||
+                    "An unexpected error occurred while fetching listings."
+                  }
+                  onAction={() => void listingsQuery.refetch()}
+                />
+              ) : listingsQuery.isLoading ? (
+                <View className="gap-3.5">
+                  {[1, 2, 3, 4].map((n) => (
+                    <Skeleton key={n} className="h-32 rounded-2xl border border-line" />
+                  ))}
+                </View>
+              ) : filteredListings.length === 0 ? (
+                <EmptyState
+                  title={
+                    selectedCategoryLabel
+                      ? `No jobs found in ${selectedCategoryLabel}`
+                      : "No career listings match these filters"
+                  }
+                  description="Try adjusting your keywords, selecting a different city, or resetting the filters."
+                  action={
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={clearAllFilters}
+                      className="items-center justify-center rounded-xl bg-navy-900 px-4 py-2 cursor-pointer"
+                    >
+                      <Text className="text-xs font-bold text-white">Reset all filters</Text>
+                    </Pressable>
+                  }
+                />
+              ) : (
+                <View className="gap-3.5">
+                  {filteredListings.map((listing) => (
+                    <DesktopOpportunityCard
+                      key={listing.id}
+                      listing={listing}
+                      density={density}
+                      isSaved={saved.isSaved(listing.id)}
+                      isApplied={applicationStatusByListing.has(listing.id)}
+                      onToggleSaved={saved.toggle}
+                      onApply={setDrawerListing}
+                    />
+                  ))}
+                </View>
+              )}
+
+              {/* Pagination */}
+              {!listingsQuery.isLoading && !listingsQuery.isError && listingsQuery.hasNextPage ? (
+                <View className="mt-4">
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={listingsQuery.isFetchingNextPage}
+                    onPress={() => void listingsQuery.fetchNextPage()}
+                    className="min-h-11 items-center justify-center rounded-xl border border-line bg-surface hover:bg-canvas cursor-pointer"
+                  >
+                    <Text className="text-sm font-bold text-text">
+                      {listingsQuery.isFetchingNextPage ? "Loading…" : "Show more jobs"}
+                    </Text>
+                  </Pressable>
+                </View>
               ) : null}
             </View>
           </View>
-
-          {/* Role & Category Pills */}
-          <View className="flex-row flex-wrap gap-2 pt-1">
-            {filteredCategories.map((cat: { label: string; value: string }) => {
-              const isSelected = selectedCategory === cat.value;
-              return (
-                <Pressable
-                  key={cat.label}
-                  onPress={() => setSelectedCategory(isSelected ? "" : cat.value)}
-                  className={`rounded-full px-3.5 py-1.5 cursor-pointer transition ${
-                    isSelected
-                      ? "bg-navy-900 shadow-xs"
-                      : "border border-slate-200 bg-warm-50 hover:border-slate-300 hover:bg-white"
-                  }`}
-                >
-                  <Text
-                    className={`text-xs ${
-                      isSelected
-                        ? "text-white font-bold"
-                        : "text-slate-700 font-medium"
-                    }`}
-                  >
-                    {cat.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
         </View>
-
-        {/* 5. Results Header */}
-        <View className="flex-row flex-wrap items-center justify-between gap-3 pt-2">
-          <Text className="text-base font-bold text-[#15264D]">
-            Showing {displayListings.length} job opportunities
-            {appliedLocation ? ` in ${appliedLocation}` : " in Hyderabad"}
-          </Text>
-
-          <View className="flex-row items-center gap-2">
-            <Text className="text-xs font-semibold text-slate-500">Sort by:</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setSortModalOpen(true)}
-              className="flex-row items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 shadow-2xs cursor-pointer hover:bg-slate-50"
-            >
-              <Text className="text-xs font-bold text-[#15264D]">
-                {SORT_OPTIONS.find((s) => s.value === sort)?.label ?? "Latest"}
-              </Text>
-              <ChevronDown size={14} color="#64748B" />
-            </Pressable>
-          </View>
-        </View>
-
-        {/* 6. Listings Section */}
-        {isLoading ? (
-          <View className="flex-col gap-4">
-            {[1, 2, 3].map((n) => (
-              <Skeleton key={n} className="h-44 w-full rounded-[24px]" />
-            ))}
-          </View>
-        ) : displayListings.length === 0 ? (
-          <View className="items-center justify-center rounded-[24px] border border-slate-200 bg-white p-12">
-            <Text className="text-lg font-bold text-navy-900">
-              No career listings found
-            </Text>
-            <Text className="text-sm text-slate-500 mt-1 text-center max-w-md">
-              We couldn&apos;t find any active job listings matching your search criteria. Try modifying your search keywords or location.
-            </Text>
-            <Pressable
-              onPress={clearAllFilters}
-              className="mt-4 rounded-xl bg-navy-900 px-5 py-2.5 cursor-pointer"
-            >
-              <Text className="text-sm font-bold text-white">Reset Filters</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <View className="flex-col gap-4">
-            {displayListings.map((listing: Listing) => (
-              <DesktopListingCard key={listing.id} listing={listing} />
-            ))}
-          </View>
-        )}
       </View>
 
-      {/* Sort Modal */}
-      <Modal
-        visible={sortModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSortModalOpen(false)}
-      >
-        <Pressable
-          onPress={() => setSortModalOpen(false)}
-          className="flex-1 items-center justify-center bg-black/40 p-4"
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            className="w-full max-w-xs rounded-2xl bg-white p-4 shadow-xl border border-slate-100"
-          >
-            <Text className="text-sm font-bold text-slate-900 pb-2 border-b border-slate-100">
-              Sort by
-            </Text>
-            <View className="pt-2 gap-1">
-              {SORT_OPTIONS.map((opt) => (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => {
-                    setSort(opt.value);
-                    setSortModalOpen(false);
-                  }}
-                  className={`flex-row items-center justify-between rounded-xl px-3 py-2.5 ${
-                    sort === opt.value ? "bg-orange-50" : "active:bg-slate-50"
-                  }`}
-                >
-                  <Text
-                    className={`text-sm ${
-                      sort === opt.value
-                        ? "font-bold text-[#EA580C]"
-                        : "font-semibold text-slate-700"
-                    }`}
-                  >
-                    {opt.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <DesktopJobApplyDrawer
+        listing={drawerListing}
+        isSaved={drawerListing ? saved.isSaved(drawerListing.id) : false}
+        isApplied={drawerListing ? applicationStatusByListing.has(drawerListing.id) : false}
+        appliedStatus={
+          drawerListing ? applicationStatusByListing.get(drawerListing.id) : undefined
+        }
+        onToggleSaved={saved.toggle}
+        onClose={() => setDrawerListing(null)}
+      />
 
-      {/* Desktop Site Footer */}
       <DesktopSiteFooter />
     </ScrollView>
   );

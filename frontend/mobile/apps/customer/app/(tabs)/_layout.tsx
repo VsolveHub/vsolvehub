@@ -495,7 +495,7 @@ export default function TabsLayout() {
           onOpen={openAssistant}
           onDismiss={assistantAlerts.dismissPeek}
         />
-      ) : !assistantOpen && !assistantHidden && assistantAlerts.nudgeVisible ? (
+      ) : !assistantOpen && !assistantHidden && assistantAlerts.nudgeVisible && !pathname.startsWith("/listings") ? (
         <AssistantNudgePill
           isDesktop={isDesktop}
           bottomOffset={Math.max(8, insets.bottom) + 84}

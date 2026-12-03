@@ -8,6 +8,9 @@ function storageKey(kind: SavedKind): string {
   return `vsolve-saved-${kind}`;
 }
 
+/** Tells every other copy of the hook on the page that the saved list changed. */
+const CHANGED = "vsolve-saved-changed";
+
 function readIds(kind: SavedKind): string[] {
   if (typeof window === "undefined") return [];
   try {
@@ -24,13 +27,17 @@ export function useSavedItems(kind: SavedKind) {
   const [ids, setIds] = useState<string[]>([]);
 
   useEffect(() => {
-    setIds(readIds(kind));
+    const sync = () => setIds(readIds(kind));
+    sync();
+    window.addEventListener(CHANGED, sync);
+    return () => window.removeEventListener(CHANGED, sync);
   }, [kind]);
 
   const persist = useCallback(
     (next: string[]) => {
       setIds(next);
       window.localStorage.setItem(storageKey(kind), JSON.stringify(next));
+      window.dispatchEvent(new Event(CHANGED));
     },
     [kind],
   );

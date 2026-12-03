@@ -1,3 +1,4 @@
+import re
 from typing import Any
 
 from django.db.models import Count, Q, QuerySet
@@ -81,6 +82,25 @@ def employer_name(poster: Any) -> str:
     return str(employer_public_identity(poster)["name"])
 
 
+def _job_choice_filter(key: str, raw: str) -> Q:
+    """Match any of the comma-separated choices, wherever a job records it.
+
+    Quick-posted jobs carry ``job_type`` / ``work_mode`` as columns; older posts wrote free
+    text ("Full-Time", "Full time") into ``structured_fields``.
+    """
+    column = "job_type" if key == "employment_type" else "work_mode"
+    match = Q()
+    for value in (part.strip() for part in raw.split(",")):
+        if not value:
+            continue
+        match |= Q(**{f"{column}__iexact": value})
+        match |= Q(**{f"structured_fields__{key}__icontains": value})
+        if key == "employment_type":
+            words = r"[ _-]?".join(re.escape(word) for word in re.split(r"[ _-]+", value))
+            match |= Q(structured_fields__role_type__iregex=f"^{words}$")
+    return match
+
+
 def public_listings(  # noqa: PLR0912
     filters: dict[str, Any] | None = None,
 ) -> QuerySet[Listing]:
@@ -125,10 +145,13 @@ def public_listings(  # noqa: PLR0912
     for key, value in (filters.get("structured_fields") or {}).items():
         if value not in (None, ""):
             qs = qs.filter(**{f"structured_fields__{key}": value})
-    for key in ("employment_type", "work_mode", "experience"):
-        value = str(filters.get(key) or "").strip()
-        if value:
-            qs = qs.filter(**{f"structured_fields__{key}__icontains": value})
+    for key in ("employment_type", "work_mode"):
+        match = _job_choice_filter(key, str(filters.get(key) or ""))
+        if match:
+            qs = qs.filter(match)
+    experience = str(filters.get("experience") or "").strip()
+    if experience:
+        qs = qs.filter(structured_fields__experience__icontains=experience)
     # Jobs posted with the quick form carry these as their own fields.
     for key in ("job_type", "experience_band", "job_category", "city"):
         value = str(filters.get(key) or "").strip()

@@ -295,7 +295,7 @@ function AssistantLauncher({ pathname }: { pathname: string }) {
                 <X className="size-3.5" aria-hidden />
               </button>
             </div>
-          ) : nudgeVisible ? (
+          ) : nudgeVisible && !pathname.startsWith("/listings") ? (
             <div className="assistant-peek-enter fixed inset-x-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex w-fit items-center gap-1.5 rounded-full border border-[#EA580C]/25 bg-white px-3.5 py-2 shadow-lg md:inset-x-auto md:right-24 md:bottom-8 md:mx-0">
               <button
                 type="button"
