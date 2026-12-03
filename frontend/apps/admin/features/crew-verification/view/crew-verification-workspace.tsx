@@ -2,7 +2,6 @@
 
 import { describeError } from "@vsolve/query";
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -41,21 +40,26 @@ import { CrewGenderCorrectionDialog } from "./crew-gender-correction-dialog";
  * supported operation with no way in is an operation that does not exist. Withdrawing takes a
  * named person off jobs they may already be assigned to, so it asks for a reason and says so.
  *
- * ## Approving a document, not a person
+ * ## Verifying a document, not a person
  *
- * The primary action is on the *document*: approving the last required kind verifies the
+ * "Verify ID" opens the person's documents: approving the last required kind verifies the
  * membership server-side, through the same audited command. The direct "record a check" button
  * survives for the offline path — a review completed in person is a real thing that happened —
- * but it is secondary now, and a row with a file waiting on it says so.
+ * and is shown instead of "Verify ID" only when there is no file to review.
+ *
+ * The layout follows the unified Partners preview: a banner, pill tabs with live counts, a search
+ * box, and two-column cards.
  */
 const ADDED_DATE = new Intl.DateTimeFormat("en-IN", {
-  dateStyle: "medium",
-  timeStyle: "short",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
   timeZone: "Asia/Kolkata",
 });
 
 const GENDER_LABELS: Record<string, string> = {
-  "": "Gender not recorded",
+  "": "Not recorded",
   MAN: "Man",
   WOMAN: "Woman",
   OTHER: "Other",
@@ -67,9 +71,15 @@ const TABS: { state: QueueState; label: string }[] = [
   { state: "VERIFIED", label: "Checked" },
 ];
 
-export function CrewVerificationWorkspace() {
+export function CrewVerificationWorkspace({
+  onOpenPartner,
+}: {
+  onOpenPartner?: (partnerId: string) => void;
+} = {}) {
   const [tab, setTab] = useState<QueueState>("PENDING");
-  const queue = useCrewVerificationQueue(tab);
+  const pendingQueue = useCrewVerificationQueue("PENDING");
+  const verifiedQueue = useCrewVerificationQueue("VERIFIED");
+  const queue = tab === "PENDING" ? pendingQueue : verifiedQueue;
   const verify = useVerifyCrewDocuments();
   const correctGender = useCorrectCrewGender();
   const toast = useToast();
@@ -79,6 +89,11 @@ export function CrewVerificationWorkspace() {
   const [correcting, setCorrecting] = useState<CrewVerificationRow | null>(null);
   const [withdrawing, setWithdrawing] = useState<CrewVerificationRow | null>(null);
   const [withdrawReason, setWithdrawReason] = useState("");
+
+  const counts: Record<QueueState, number | null> = {
+    PENDING: pendingQueue.data?.memberships.length ?? null,
+    VERIFIED: verifiedQueue.data?.memberships.length ?? null,
+  };
 
   const allRows = useMemo(() => queue.data?.memberships ?? [], [queue.data?.memberships]);
   const rows = useMemo(() => {
@@ -92,141 +107,122 @@ export function CrewVerificationWorkspace() {
   }, [allRows, search]);
 
   return (
-    <section aria-labelledby="crew-document-queue-title">
-      <Card className="border-info-line bg-info-surface p-4">
-        <h2 className="text-sm font-semibold text-info-text">Who checks these</h2>
-        <p className="mt-1 text-sm leading-6 text-text-secondary">
-          Operations does. A partner uploads their crew member’s identity documents and cannot mark
-          them as checked. Approving the required government ID clears the person for assignment;
-          rejecting it takes the clearance away and sends your reason back to the partner.
-        </p>
-      </Card>
-
-      <div
-        role="tablist"
-        aria-label="Crew document queues"
-        className="mt-6 flex gap-1 border-b border-line"
-      >
-        {TABS.map((entry) => (
-          <button
-            key={entry.state}
-            type="button"
-            role="tab"
-            aria-selected={tab === entry.state}
-            onClick={() => {
-              setTab(entry.state);
-              setSearch("");
-            }}
-            className={
-              tab === entry.state
-                ? "-mb-px min-h-11 border-b-2 border-action px-4 text-sm font-semibold text-text"
-                : "-mb-px min-h-11 border-b-2 border-transparent px-4 text-sm text-text-secondary hover:text-text"
-            }
-          >
-            {entry.label}
-          </button>
-        ))}
+    <section aria-labelledby="crew-document-queue-title" className="space-y-4">
+      <div className="rounded-card border border-info-line bg-info-surface p-4 text-xs text-info-text sm:text-sm">
+        <strong>Crew document verification:</strong> Operations verifies individual crew member IDs
+        before an agency partner can assign them to customer work. Click any agency link to open
+        that partner&apos;s full unified record.
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+        <div role="tablist" aria-label="Crew document queues" className="flex items-center gap-1.5">
+          {TABS.map((entry) => {
+            const isSelected = tab === entry.state;
+            const count = counts[entry.state];
+            return (
+              <button
+                key={entry.state}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => {
+                  setTab(entry.state);
+                  setSearch("");
+                }}
+                className={[
+                  "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
+                  isSelected
+                    ? "bg-navy-900 text-text-inverse"
+                    : "border border-line bg-surface text-text hover:bg-surface-sunken",
+                ].join(" ")}
+              >
+                {entry.label} ({count ?? "…"})
+              </button>
+            );
+          })}
+        </div>
+        <input
+          type="search"
+          aria-label="Search crew or agency"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search crew or agency…"
+          autoComplete="off"
+          className="h-9 w-full rounded-control border border-line bg-surface px-3 text-xs text-text focus:border-navy-700 focus:outline-none sm:w-64"
+        />
+      </div>
+
+      <h2 id="crew-document-queue-title" className="sr-only">
+        {tab === "PENDING" ? "Waiting for document checks" : "Already checked"}
+      </h2>
+
       {queue.isPending ? (
-        <p className="mt-6 flex items-center gap-2 text-sm text-text-secondary" aria-live="polite">
+        <p className="flex items-center gap-2 text-sm text-text-secondary" aria-live="polite">
           <Spinner size="sm" />
           Loading crew records…
         </p>
       ) : queue.isError ? (
         <ErrorState
-          className="mt-6"
           title="We could not load the crew document queue"
           message="Nothing has changed. Check your connection and try again."
           actionLabel="Try again"
           onAction={() => void queue.refetch()}
         />
+      ) : allRows.length === 0 ? (
+        <EmptyState
+          title={
+            tab === "PENDING" ? "No crew documents are waiting" : "Nobody has been checked yet"
+          }
+          description={
+            tab === "PENDING"
+              ? "New active crew members appear here until an Operations reviewer checks them."
+              : "People cleared by Operations appear here, so a check that turns out to be wrong can be withdrawn."
+          }
+        />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          compact
+          title="No matching crew members"
+          description="Try a different person or partner name."
+          action={
+            <Button variant="outline" onClick={() => setSearch("")}>
+              Clear search
+            </Button>
+          }
+        />
       ) : (
-        <>
-          <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 id="crew-document-queue-title" className="text-base font-bold text-text">
-                {tab === "PENDING" ? "Waiting for document checks" : "Already checked"}
-              </h2>
-              <p className="mt-1 text-sm text-text-secondary">
-                {tab === "PENDING"
-                  ? `${allRows.length} ${allRows.length === 1 ? "person" : "people"} waiting, oldest first.`
-                  : `${allRows.length} ${allRows.length === 1 ? "person" : "people"} cleared, most recent first.`}
-              </p>
-            </div>
-            {allRows.length > 0 ? (
-              <Field label="Search" className="w-full sm:w-72">
-                <Input
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Person or partner"
-                  autoComplete="off"
-                />
-              </Field>
-            ) : null}
-          </div>
-
-          {allRows.length === 0 ? (
-            <EmptyState
-              className="mt-4"
-              title={
-                tab === "PENDING"
-                  ? "No crew documents are waiting"
-                  : "Nobody has been checked yet"
-              }
-              description={
-                tab === "PENDING"
-                  ? "New active crew members appear here until an Operations reviewer checks them."
-                  : "People cleared by Operations appear here, so a check that turns out to be wrong can be withdrawn."
-              }
-            />
-          ) : rows.length === 0 ? (
-            <EmptyState
-              compact
-              className="mt-4"
-              title="No matching crew members"
-              description="Try a different person or partner name."
-              action={
-                <Button variant="outline" onClick={() => setSearch("")}>
-                  Clear search
-                </Button>
-              }
-            />
-          ) : (
-            <ul className="mt-4 grid list-none grid-cols-1 gap-3 p-0 lg:grid-cols-2">
-              {rows.map((row) => (
-                <li key={row.membership_id}>
-                  <QueueCard
-                    row={row}
-                    tab={tab}
-                    onReview={() => setReviewing(row)}
-                    onCorrectGender={() => {
-                      correctGender.reset();
-                      setCorrecting(row);
-                    }}
-                    onWithdraw={() => {
-                      verify.reset();
-                      setWithdrawReason("");
-                      setWithdrawing(row);
-                    }}
-                    onRecordOffline={() => {
-                      verify.reset();
-                      verify.mutate(
-                        { membershipId: row.membership_id, verified: true, reason: "" },
-                        {
-                          onSuccess: () =>
-                            toast.notify(`${row.crew_member_name}’s check is recorded.`),
-                        },
-                      );
-                    }}
-                    recording={verify.isPending}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+        <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2">
+          {rows.map((row) => (
+            <li key={row.membership_id}>
+              <QueueCard
+                row={row}
+                tab={tab}
+                onOpenPartner={onOpenPartner}
+                onReview={() => setReviewing(row)}
+                onCorrectGender={() => {
+                  correctGender.reset();
+                  setCorrecting(row);
+                }}
+                onWithdraw={() => {
+                  verify.reset();
+                  setWithdrawReason("");
+                  setWithdrawing(row);
+                }}
+                onRecordOffline={() => {
+                  verify.reset();
+                  verify.mutate(
+                    { membershipId: row.membership_id, verified: true, reason: "" },
+                    {
+                      onSuccess: () =>
+                        toast.notify(`${row.crew_member_name}’s check is recorded.`),
+                    },
+                  );
+                }}
+                recording={verify.isPending}
+              />
+            </li>
+          ))}
+        </ul>
       )}
 
       <CrewDocumentReviewPanel
@@ -257,7 +253,7 @@ export function CrewVerificationWorkspace() {
             { membershipId: correcting.membership_id, gender, reason },
             {
               onSuccess: () => {
-                toast.notify(`${correcting.crew_member_name} is recorded as ${GENDER_LABELS[gender]?.toLowerCase() ?? gender}.`);
+                toast.notify(`Updated ${correcting.crew_member_name}’s gender.`);
                 setCorrecting(null);
               },
             },
@@ -310,14 +306,14 @@ export function CrewVerificationWorkspace() {
                   },
                   {
                     onSuccess: () => {
-                      toast.notify(`${withdrawing.crew_member_name}’s check is withdrawn.`);
+                      toast.notify(`Withdrew clearance for ${withdrawing.crew_member_name}.`);
                       setWithdrawing(null);
                     },
                   },
                 )
               }
             >
-              Withdraw check
+              Confirm withdrawal
             </Button>
             <Button
               variant="ghost"
@@ -336,6 +332,7 @@ export function CrewVerificationWorkspace() {
 function QueueCard({
   row,
   tab,
+  onOpenPartner,
   onReview,
   onCorrectGender,
   onWithdraw,
@@ -344,6 +341,7 @@ function QueueCard({
 }: {
   row: CrewVerificationRow;
   tab: QueueState;
+  onOpenPartner?: (partnerId: string) => void;
   onReview: () => void;
   onCorrectGender: () => void;
   onWithdraw: () => void;
@@ -351,61 +349,90 @@ function QueueCard({
   recording: boolean;
 }) {
   const hasFiles = row.documents_pending > 0 || row.documents_approved > 0;
+  const cleared = tab === "VERIFIED";
 
   return (
-    <Card className="flex h-full flex-col gap-4 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <article className="flex h-full flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-semibold text-text">{row.crew_member_name}</p>
-          <p className="mt-0.5 text-sm text-text-secondary">{row.partner_name}</p>
+          <h3 className="text-sm font-bold text-text">{row.crew_member_name}</h3>
+          <p className="mt-0.5 text-xs text-text-secondary">
+            Agency:{" "}
+            {onOpenPartner ? (
+              <button
+                type="button"
+                onClick={() => onOpenPartner(row.partner_id)}
+                className="font-semibold text-text-link hover:underline"
+              >
+                {row.partner_name} →
+              </button>
+            ) : (
+              <span className="font-semibold text-text">{row.partner_name}</span>
+            )}
+          </p>
         </div>
-        <div className="flex flex-wrap justify-end gap-1.5">
-          {tab === "VERIFIED" ? (
-            <Badge tone="success">Checked</Badge>
-          ) : row.documents_pending > 0 ? (
-            <Badge tone="info">{row.documents_pending} to review</Badge>
-          ) : (
-            <Badge tone="warning">Nothing uploaded</Badge>
-          )}
-          {row.is_supervisor ? <Badge tone="neutral">Supervisor</Badge> : null}
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted">
-        <span>
-          Added <time dateTime={row.added_at}>{ADDED_DATE.format(new Date(row.added_at))}</time>
+        <span
+          className={[
+            "shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold",
+            cleared
+              ? "border-success-line bg-success-surface text-success-text"
+              : "border-warning-line bg-warning-surface text-warning-text",
+          ].join(" ")}
+        >
+          {cleared ? "Cleared" : "Waiting"}
         </span>
-        <span>{GENDER_LABELS[row.gender] ?? row.gender}</span>
       </div>
 
-      {/* The distinction the queue could not draw before. "Nothing uploaded" is the partner's
-          move and no amount of reviewing will produce a document; a pending count is ours. */}
+      <p className="text-xs text-text-secondary">
+        Gender:{" "}
+        <strong className="text-text">{GENDER_LABELS[row.gender] ?? row.gender}</strong> · Added{" "}
+        <time dateTime={row.added_at}>{ADDED_DATE.format(new Date(row.added_at))}</time>
+        {row.is_supervisor ? " · Supervisor" : ""}
+      </p>
+
+      {/* "Nothing uploaded" is the partner's move and no amount of reviewing will produce a
+          document; a pending count is ours. */}
       {tab === "PENDING" && !hasFiles ? (
         <p className="text-xs leading-5 text-text-secondary">
           {row.partner_name} has not sent any identity documents for this person yet.
         </p>
+      ) : tab === "PENDING" && row.documents_pending > 0 ? (
+        <p className="text-xs text-text-secondary">
+          {row.documents_pending} to review
+        </p>
       ) : null}
 
-      <div className="mt-auto flex flex-wrap gap-2">
-        {hasFiles ? (
-          <Button variant="outline" onClick={onReview}>
-            Open documents
+      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-line pt-2">
+        {tab === "PENDING" ? (
+          hasFiles ? (
+            <Button size="sm" onClick={onReview}>
+              Verify ID
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              loading={recording}
+              loadingLabel="Recording"
+              onClick={onRecordOffline}
+            >
+              Record an offline check
+            </Button>
+          )
+        ) : (
+          <Button size="sm" variant="outline" className="text-danger-text" onClick={onWithdraw}>
+            Withdraw check
           </Button>
-        ) : null}
-        {tab === "PENDING" && !hasFiles ? (
-          <Button variant="ghost" loading={recording} loadingLabel="Recording" onClick={onRecordOffline}>
-            Record an offline check
-          </Button>
-        ) : null}
-        {tab === "VERIFIED" ? (
-          <Button variant="ghost" onClick={onWithdraw}>
-            Withdraw
-          </Button>
-        ) : null}
-        <Button variant="ghost" onClick={onCorrectGender}>
+        )}
+        <Button size="sm" variant="outline" onClick={onCorrectGender}>
           Correct gender
         </Button>
+        {tab === "VERIFIED" && hasFiles ? (
+          <Button size="sm" variant="ghost" onClick={onReview}>
+            View documents
+          </Button>
+        ) : null}
       </div>
-    </Card>
+    </article>
   );
 }

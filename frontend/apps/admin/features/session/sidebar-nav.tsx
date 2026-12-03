@@ -22,15 +22,18 @@ export function SidebarNavContent({
 
   return (
     <div className="flex flex-col h-full">
-      <nav aria-label="Operations workspaces" className="flex-1 flex flex-col gap-4 p-2 overflow-y-auto">
+      <nav
+        aria-label="Operations workspaces"
+        className="flex-1 flex flex-col gap-3 lg:gap-1 p-2 lg:p-1.5 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:var(--color-line-strong)_transparent]"
+      >
         {NAV_GROUPS.map((group) => (
-          <div key={group.label} className="flex flex-col gap-1">
+          <div key={group.label} className="flex flex-col gap-1 lg:gap-0.5">
             {!isCollapsed && (
-              <h3 className="px-3 text-xs font-semibold text-text-muted uppercase tracking-wider mb-1">
+              <h3 className="px-3 text-xs lg:text-xs font-semibold text-text-muted uppercase tracking-wider mb-1 lg:mb-0.5">
                 {group.label}
               </h3>
             )}
-            <ul className="flex flex-col gap-0.5 list-none p-0 m-0">
+            <ul className="flex flex-col gap-0.5 lg:gap-0 list-none p-0 m-0">
               {group.links.map((entry) => {
                 const badgeCount =
                   counts && entry.badgeKey

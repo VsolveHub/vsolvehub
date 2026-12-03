@@ -74,8 +74,8 @@ export function SwitchBoard() {
   const rows = rowsToShow(switches.data ?? []);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-      <div>
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="min-w-0">
         {switches.isPending ? (
           <p className="flex items-center gap-2 text-sm text-text-secondary">
             <Spinner size="sm" />
@@ -136,7 +136,7 @@ export function SwitchBoard() {
         ) : null}
 
         <div className="mt-3 space-y-3">
-          <Field label="What">
+          <Field label="What" showOptional={false}>
             <Select
               value={scope}
               onChange={(event) => setScope(event.target.value as KillSwitchScope)}
@@ -151,7 +151,7 @@ export function SwitchBoard() {
           {chosen ? <p className="-mt-1 text-xs text-text-secondary">{chosen.effect}</p> : null}
 
           {takesTarget ? (
-            <Field label="Area">
+            <Field label="Area" required>
               <Select value={target} onChange={(event) => setTarget(event.target.value)}>
                 <option value="">Choose an area…</option>
                 {(areas.data ?? []).map((area) => (
@@ -163,7 +163,7 @@ export function SwitchBoard() {
             </Field>
           ) : null}
 
-          <Field label="Why" description="Recorded against the switch. Required.">
+          <Field label="Why" required description="Recorded against the switch.">
             <Input value={reason} onChange={(event) => setReason(event.target.value)} />
           </Field>
         </div>

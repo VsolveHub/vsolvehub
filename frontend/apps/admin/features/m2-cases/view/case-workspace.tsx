@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Card, EmptyState, Field, Input, Select, Skeleton } from "@vsolve/ui";
+import { ChevronLeft } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
@@ -11,7 +12,7 @@ import {
   type CaseQueueSummary,
   type OperationsCaseRow,
 } from "@/features/cases/queries";
-import { filterChipStyles } from "@/features/money/service-tabs";
+import { CHIP_STRIP_STYLES, filterChipStyles } from "@/features/money/service-tabs";
 import { useDebounced } from "@/features/shared/use-debounced";
 import { CaseDetail } from "./case-detail";
 import { CASE_KINDS, CASE_KIND_COPY, TEAM_LABEL, caseKindLabel, teamLabel } from "../model/cases";
@@ -92,13 +93,13 @@ function CaseRow({
       onClick={onSelect}
       aria-current={selected ? "true" : undefined}
       className={[
-        "flex w-full items-start gap-3 rounded-card border p-3 text-left",
-        selected ? "border-[#EA580C] bg-selected-surface" : "border-line bg-surface hover:bg-surface-hover",
+        "flex w-full min-w-0 items-start gap-3 overflow-hidden rounded-card border p-3 text-left",
+        selected ? "border-action bg-selected-surface" : "border-line bg-surface hover:bg-surface-hover",
       ].join(" ")}
     >
       <span aria-hidden className={`mt-1.5 size-2.5 shrink-0 rounded-full ${SEVERITY_DOT[row.severity] ?? "bg-text-muted"}`} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold text-text">{row.summary}</span>
+        <span className="line-clamp-2 block break-words text-sm font-semibold text-text">{row.summary}</span>
         <span className="block truncate text-xs text-text-secondary">
           {caseKindLabel(row.kind)}
           {who ? ` · ${who.name || who.role}` : ""}
@@ -155,9 +156,16 @@ export function CaseWorkspace() {
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   };
 
+  const clearSelection = () => {
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete("case");
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+
   return (
     <div className="flex flex-col gap-4">
-      <div role="group" aria-label="Case views" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Case views" className={CHIP_STRIP_STYLES}>
         {CASE_VIEWS.map((entry) => {
           const count = viewCount(entry.key, summary.data);
           return (
@@ -175,17 +183,17 @@ export function CaseWorkspace() {
         })}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(18rem,24rem)_1fr]">
-        <div className="flex flex-col gap-3">
-          <Field label="Search">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(18rem,21rem)_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]">
+        <div className={`min-w-0 flex-col gap-3 ${selectedId !== null ? "hidden lg:flex" : "flex"}`}>
+          <Field label="Search" showOptional={false}>
             <Input
               value={search}
               placeholder="Customer or partner name, phone, words, or an id"
               onChange={(event) => setSearch(event.target.value)}
             />
           </Field>
-          <div className="grid grid-cols-3 gap-2">
-            <Field label="Kind">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <Field label="Kind" showOptional={false}>
               <Select value={kind} onChange={(event) => setKind(event.target.value)}>
                 <option value="">Any</option>
                 {CASE_KINDS.map((value) => (
@@ -195,7 +203,7 @@ export function CaseWorkspace() {
                 ))}
               </Select>
             </Field>
-            <Field label="Priority">
+            <Field label="Priority" showOptional={false}>
               <Select value={severity} onChange={(event) => setSeverity(event.target.value)}>
                 <option value="">Any</option>
                 <option value="URGENT">Urgent</option>
@@ -204,7 +212,7 @@ export function CaseWorkspace() {
                 <option value="LOW">Low</option>
               </Select>
             </Field>
-            <Field label="Team">
+            <Field label="Team" showOptional={false}>
               <Select value={team} onChange={(event) => setTeam(event.target.value)}>
                 <option value="">Any</option>
                 {Object.keys(TEAM_LABEL).map((value) => (
@@ -261,13 +269,26 @@ export function CaseWorkspace() {
           ) : null}
         </div>
 
-        <div className="min-w-0">
+        <div className={`min-w-0 ${selectedId === null ? "hidden lg:block" : "block"}`}>
           {selectedId === null ? (
             <Card className="p-6 text-sm text-text-secondary">
               Pick a case on the left to see who it&apos;s about and what you can do.
             </Card>
           ) : (
-            <CaseDetail key={selectedId} caseId={selectedId} />
+            <>
+              <div className="mb-3 lg:hidden">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearSelection}
+                  className="-ml-2 inline-flex items-center gap-1"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden />
+                  <span className="font-semibold">Back to cases</span>
+                </Button>
+              </div>
+              <CaseDetail key={selectedId} caseId={selectedId} />
+            </>
           )}
         </div>
       </div>

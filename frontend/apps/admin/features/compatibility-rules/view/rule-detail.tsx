@@ -123,11 +123,11 @@ export function RuleDetail({ ruleId }: { ruleId: string | null }) {
 
   if (ruleId === null) {
     return (
-      <Card className="p-5">
+      <div className="p-5 sm:p-6">
         <p className="text-sm text-text-secondary">
           Choose a rule from the list to read it.
         </p>
-      </Card>
+      </div>
     );
   }
 

@@ -70,28 +70,30 @@ export function Field({
     <FieldContext.Provider
       value={{ controlId, descriptionId, errorId, invalid: Boolean(error), required }}
     >
-      <div className={cn("flex flex-col gap-1.5", className)}>
-        <label htmlFor={controlId} className="text-sm font-semibold text-text">
-          {label}
-          {required ? (
-            <>
-              {/* The asterisk is decorative; "required" is conveyed to assistive
-                  technology by the control's own `required` attribute. */}
-              <span aria-hidden className="ml-0.5 text-danger-text">
-                *
-              </span>
-              <span className="sr-only"> (required)</span>
-            </>
-          ) : showOptional ? (
-            <span className="ml-1.5 font-normal text-text-muted">(optional)</span>
-          ) : null}
-        </label>
+      <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
+        <div className="flex-1 space-y-1">
+          <label htmlFor={controlId} className="block text-sm font-semibold text-text">
+            {label}
+            {required ? (
+              <>
+                {/* The asterisk is decorative; "required" is conveyed to assistive
+                    technology by the control's own `required` attribute. */}
+                <span aria-hidden className="ml-0.5 text-danger-text">
+                  *
+                </span>
+                <span className="sr-only"> (required)</span>
+              </>
+            ) : showOptional ? (
+              <span className="ml-1.5 font-normal text-text-muted">(optional)</span>
+            ) : null}
+          </label>
 
-        {description ? (
-          <p id={descriptionId} className="text-sm text-text-secondary">
-            {description}
-          </p>
-        ) : null}
+          {description ? (
+            <p id={descriptionId} className="text-sm text-text-secondary">
+              {description}
+            </p>
+          ) : null}
+        </div>
 
         {children}
 
@@ -132,7 +134,7 @@ export function Field({
  * fashionable 1px near-white edge is simply not there.
  */
 export const controlChrome = cn(
-  "w-full rounded-control border bg-surface px-3",
+  "w-full min-w-0 rounded-control border bg-surface px-3",
   "text-base text-text placeholder:text-text-muted",
   // 44px minimum touch target (plan 03). `text-base` also stops iOS Safari
   // zooming the viewport on focus, which anything under 16px triggers.

@@ -48,8 +48,8 @@ export function ReferralReviewQueue({ onStepUpRequired }: { onStepUpRequired: (r
           completed booking ends. Reject a suspicious referral before it pays, or reverse one that
           already paid. Both need a reason and are recorded.
         </p>
-        <div className="mt-3 flex flex-wrap items-end gap-2">
-          <Field label="Status">
+        <div className="mt-3 grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+          <Field label="Status" showOptional={false}>
             <Select value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="">All</option>
               {FILTERS.map((value) => (
@@ -59,10 +59,10 @@ export function ReferralReviewQueue({ onStepUpRequired }: { onStepUpRequired: (r
               ))}
             </Select>
           </Field>
-          <Field label="Phone (referrer or friend)">
+          <Field label="Phone (referrer or friend)" showOptional={false}>
             <Input value={phoneInput} onChange={(e) => setPhoneInput(e.target.value)} />
           </Field>
-          <Button variant="outline" onClick={() => setPhone(phoneInput.trim())}>
+          <Button variant="outline" className="w-full sm:w-auto" onClick={() => setPhone(phoneInput.trim())}>
             Search
           </Button>
         </div>
@@ -140,7 +140,7 @@ function ReferralRow({
 
       {action ? (
         <div className="mt-3 flex flex-wrap items-end gap-2">
-          <Field label="Reason (required)" className="min-w-64 flex-1">
+          <Field label="Reason (required)" showOptional={false} className="w-full min-w-0 sm:w-auto sm:min-w-64 sm:flex-1">
             <Input value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
           <Button

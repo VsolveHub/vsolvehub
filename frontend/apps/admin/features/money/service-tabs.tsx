@@ -43,7 +43,11 @@ export function ServiceTabs<K extends string>({
   label: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="-mb-px flex gap-1 overflow-x-auto border-b border-line">
+    <div
+      role="tablist"
+      aria-label={label}
+      className="flex shrink-0 flex-wrap gap-1 border-b border-line"
+    >
       {tabs.map((tab) => {
         const selected = active === tab.key;
         return (
@@ -57,7 +61,7 @@ export function ServiceTabs<K extends string>({
               "min-h-11 shrink-0 whitespace-nowrap border-b-2 px-4 text-sm font-semibold transition-colors",
               "focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring",
               selected
-                ? "border-[#EA580C] text-navy-900"
+                ? "border-action text-navy-900"
                 : "border-transparent text-text-secondary hover:border-line-strong hover:text-text",
             )}
             onClick={() => onChange(tab.key)}
@@ -71,15 +75,27 @@ export function ServiceTabs<K extends string>({
 }
 
 /**
+ * Shared wrap container for pill/chip strips and action rows so every filter option
+ * remains visible cleanly across desktop columns and mobile viewports without clipping.
+ */
+export const CHIP_STRIP_STYLES =
+  "flex min-w-0 max-w-full flex-wrap items-center gap-2 pb-0.5";
+
+export function chipStripStyles(className?: string): string {
+  return cn(CHIP_STRIP_STYLES, className);
+}
+
+/**
  * A filter chip (a period, a stage, a kind) under a tab. The selected chip is filled so it never
  * blends into the page, which the bare segment style does when it has no track behind it.
  */
-export function filterChipStyles(selected: boolean): string {
+export function filterChipStyles(selected: boolean, className?: string): string {
   return cn(
-    "inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold transition-colors",
+    "inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold transition-colors sm:min-h-8",
     "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
     selected
       ? "border-navy-900 bg-navy-900 text-warm-0"
       : "border-line bg-surface text-text-secondary hover:border-line-strong hover:text-text",
+    className,
   );
 }

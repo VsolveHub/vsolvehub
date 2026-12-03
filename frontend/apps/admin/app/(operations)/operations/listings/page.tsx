@@ -153,7 +153,7 @@ function AdminListingsContent() {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2 text-sm text-text-muted">
-            <Link href="/" className="hover:text-text">
+            <Link href="/" className="inline-flex min-h-10 items-center hover:text-text sm:min-h-0">
               Operations
             </Link>
             <span>/</span>
@@ -166,7 +166,7 @@ function AdminListingsContent() {
             Audit employer job postings, review moderation queues, and enforce safety standards.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/operations/cases"
             className="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2 text-sm font-semibold text-amber-900 shadow-sm hover:bg-amber-100 transition-colors"

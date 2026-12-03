@@ -12,7 +12,7 @@ export function FinanceWorkspace() {
   const [reason, setReason] = useState<string | null>(null);
 
   return (
-    <div className="mt-6 flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <RefundHealth />
       <CompactStepUpGate
         session={session}

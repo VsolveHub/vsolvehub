@@ -21,7 +21,6 @@ import {
   Upload,
   User,
   UserX,
-  UserCheck,
   Users,
   Wallet,
   Wrench,
@@ -73,9 +72,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Partners",
     links: [
-      // Applications and crew documents: both "check a partner's papers" queues, as two tabs.
-      { href: "/reviews", label: "Applications", icon: UserCheck },
-      { href: "/operations/partners", label: "All partners", icon: Users },
+      // Applications, all partners and crew documents unified into one Partners workspace.
+      { href: "/operations/partners", label: "Partners", icon: Users },
       { href: "/operations/areas", label: "Service areas", icon: MapPin },
       { href: "/operations/area-requests", label: "Area requests", icon: MapPinCheck },
       { href: "/operations/coverage", label: "Coverage", icon: Globe },
@@ -89,7 +87,7 @@ export const NAV_GROUPS: NavGroup[] = [
     links: [
       { href: "/operations/customers", label: "All customers", icon: Contact },
       { href: "/operations/stories", label: "Safety stories", icon: ShieldCheck },
-      { href: "/operations/loyalty", label: "Wallet and rewards", icon: Coins },
+      { href: "/operations/loyalty", label: "Wallet and loyalty", icon: Coins },
       { href: "/operations/feedback", label: "Service feedback", icon: MessageSquareHeart },
       // Partners and customers both ask here; most people who delete an account are customers.
       { href: "/operations/account-deletions", label: "Account deletions", icon: UserX },

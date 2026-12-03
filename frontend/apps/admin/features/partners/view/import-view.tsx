@@ -130,7 +130,7 @@ export function ImportView() {
   if (imported) {
     const created = imported.summary.created ?? 0;
     return (
-      <section className="mx-auto max-w-3xl rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
+      <section className="w-full max-w-3xl rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
         <h1 className="text-2xl font-bold text-text">
           {created === 1
             ? "1 partner imported"
@@ -170,7 +170,7 @@ export function ImportView() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="w-full max-w-5xl space-y-6">
       <section className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
         <h1 className="text-2xl font-bold text-text">Import partners</h1>
         <p className="mt-2 text-sm text-text-secondary">
@@ -185,28 +185,40 @@ export function ImportView() {
         <p className="mt-1 text-sm text-text-secondary">
           A CSV with these columns, up to {MAX_IMPORT_ROWS} rows and 1 MB.
         </p>
-        <div className="mt-3 overflow-x-auto rounded-control border border-line">
-          <table className="w-full text-left text-sm">
+        <div className="mt-3 sm:overflow-x-auto sm:rounded-control sm:border sm:border-line">
+          <table className="block w-full text-left text-sm sm:table">
             <caption className="sr-only">Import file columns</caption>
-            <thead className="bg-surface-sunken">
+            <thead className="hidden bg-surface-sunken sm:table-header-group">
               <tr>
-                <th scope="col" className="p-2 font-medium">
+                <th scope="col" className="p-2.5 font-medium">
                   Column
                 </th>
-                <th scope="col" className="p-2 font-medium">
+                <th scope="col" className="p-2.5 font-medium">
                   Required
                 </th>
-                <th scope="col" className="p-2 font-medium">
+                <th scope="col" className="p-2.5 font-medium">
                   Rule
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="block space-y-2.5 sm:table-row-group sm:space-y-0 sm:divide-y sm:divide-line">
               {IMPORT_COLUMNS.map((column) => (
-                <tr key={column.name}>
-                  <td className="p-2 font-mono text-xs">{column.name}</td>
-                  <td className="p-2">{column.required}</td>
-                  <td className="p-2 text-text-secondary">{column.rule}</td>
+                <tr
+                  key={column.name}
+                  className="block rounded-control border border-line bg-surface-sunken/40 p-3 sm:table-row sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
+                >
+                  <td className="flex items-center justify-between gap-2 pb-1 font-mono text-xs font-semibold text-text sm:table-cell sm:p-2.5 sm:font-normal">
+                    <span>{column.name}</span>
+                    <span className="rounded bg-surface px-1.5 py-0.5 font-sans text-xs font-medium text-text-secondary ring-1 ring-line sm:hidden">
+                      Required: {column.required}
+                    </span>
+                  </td>
+                  <td className="hidden p-2.5 text-text-secondary sm:table-cell">
+                    {column.required}
+                  </td>
+                  <td className="block break-words text-xs leading-relaxed text-text-secondary sm:table-cell sm:p-2.5 sm:text-sm">
+                    {column.rule}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -228,7 +240,7 @@ export function ImportView() {
           type="file"
           accept=".csv,text/csv"
           onChange={(event) => reset(event.target.files?.[0] ?? null)}
-          className="mt-2 block w-full rounded-control border border-line p-2 text-sm text-text"
+          className="mt-2 block w-full cursor-pointer rounded-control border border-line-strong bg-surface p-1.5 text-sm text-text file:mr-4 file:cursor-pointer file:rounded-control file:border-0 file:bg-surface-sunken file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-text hover:file:bg-surface-hover"
         />
         <div className="mt-4">
           <Button
@@ -254,7 +266,7 @@ export function ImportView() {
         {check ? (
           <div className="mt-6 space-y-4 border-t border-line pt-6">
             <h2 className="text-lg font-bold text-text">Check results</h2>
-            <dl className="grid grid-cols-3 gap-2 sm:gap-4">
+            <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-4">
               <Count label="Ready to import" value={ready} tone="success" />
               <Count
                 label="Already registered"
@@ -409,7 +421,7 @@ function CodeLists() {
           Area and skill codes you can use
         </summary>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
-          <div>
+          <div className="min-w-0">
             <h3 className="font-semibold text-text">service_area</h3>
             {areas.isError ? (
               <p className="mt-1 text-danger-text">

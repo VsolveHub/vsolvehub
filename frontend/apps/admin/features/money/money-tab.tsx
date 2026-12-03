@@ -15,7 +15,7 @@ import {
   type MoneySummary,
 } from "./queries";
 import { ChargebackAction, canRecordChargeback } from "./chargeback-action";
-import { filterChipStyles } from "./service-tabs";
+import { CHIP_STRIP_STYLES, filterChipStyles } from "./service-tabs";
 
 const PERIODS: MoneyPeriod[] = ["this_month", "last_month", "all"];
 
@@ -32,7 +32,7 @@ export function MoneyTab({ service }: { service: MoneyService }) {
 
   return (
     <div className="space-y-5">
-      <div role="group" aria-label="Period" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Period" className={CHIP_STRIP_STYLES}>
         {PERIODS.map((value) => (
           <button
             key={value}
@@ -87,7 +87,7 @@ function SummaryView({ summary }: { summary: MoneySummary }) {
                   ? `${item.value}%`
                   : item.value.toLocaleString("en-IN")}
             </p>
-            {item.note ? <p className="mt-1 text-[11px] text-text-muted">{item.note}</p> : null}
+            {item.note ? <p className="mt-1 text-xs text-text-muted">{item.note}</p> : null}
           </div>
         ))}
       </div>
@@ -97,9 +97,9 @@ function SummaryView({ summary }: { summary: MoneySummary }) {
           <h3 className="border-b border-line px-4 py-3 text-sm font-bold text-navy-900">
             Subscription plans
           </h3>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-sm">
-              <thead className="text-xs text-text-secondary">
+          <div className="p-3 md:overflow-x-auto md:p-0">
+            <table className="block w-full text-left text-sm md:table md:min-w-[560px]">
+              <thead className="hidden text-xs text-text-secondary md:table-header-group">
                 <tr>
                   <th className="px-4 py-2 font-medium">Plan</th>
                   <th className="px-4 py-2 font-medium">Price</th>
@@ -108,21 +108,36 @@ function SummaryView({ summary }: { summary: MoneySummary }) {
                   <th className="px-4 py-2 font-medium">Revenue</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="block space-y-3 md:table-row-group md:space-y-0">
                 {summary.plans.map((plan) => (
-                  <tr key={plan.id} className="border-t border-line">
-                    <td className="px-4 py-2.5">
+                  <tr
+                    key={plan.id}
+                    className="block space-y-1.5 rounded-lg border border-line p-3 md:table-row md:space-y-0 md:rounded-none md:border-x-0 md:border-b-0 md:border-t md:p-0"
+                  >
+                    <td className="block pb-1.5 border-b border-line/60 md:table-cell md:border-b-0 md:px-4 md:py-2.5">
                       <span className="font-semibold text-text">{plan.name}</span>
                       {plan.is_active ? null : (
                         <span className="ml-2 text-xs text-text-muted">(not on sale)</span>
                       )}
                     </td>
-                    <td className="px-4 py-2.5">
-                      {formatMoney(plan.price_paise)} / {plan.duration_days} days
+                    <td className="flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-4 md:py-2.5">
+                      <span className="text-xs text-text-secondary md:hidden">Price</span>
+                      <span>
+                        {formatMoney(plan.price_paise)} / {plan.duration_days} days
+                      </span>
                     </td>
-                    <td className="px-4 py-2.5">{plan.purchases}</td>
-                    <td className="px-4 py-2.5">{plan.active_now}</td>
-                    <td className="px-4 py-2.5 font-semibold">{formatMoney(plan.revenue_paise)}</td>
+                    <td className="flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-4 md:py-2.5">
+                      <span className="text-xs text-text-secondary md:hidden">Bought</span>
+                      <span>{plan.purchases}</span>
+                    </td>
+                    <td className="flex items-center justify-between gap-3 py-0.5 md:table-cell md:px-4 md:py-2.5">
+                      <span className="text-xs text-text-secondary md:hidden">On it now</span>
+                      <span>{plan.active_now}</span>
+                    </td>
+                    <td className="flex items-center justify-between gap-3 py-0.5 font-semibold md:table-cell md:px-4 md:py-2.5">
+                      <span className="text-xs font-normal text-text-secondary md:hidden">Revenue</span>
+                      <span>{formatMoney(plan.revenue_paise)}</span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -158,9 +173,9 @@ function Payments({ service, period }: { service: MoneyService; period: MoneyPer
       ) : payments.items.length === 0 ? (
         <p className="px-4 py-6 text-sm text-text-secondary">No payments in this period.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="text-xs text-text-secondary">
+        <div className="p-3 lg:overflow-x-auto lg:p-0">
+          <table className="block w-full text-left text-sm lg:table lg:min-w-[720px]">
+            <thead className="hidden text-xs text-text-secondary lg:table-header-group">
               <tr>
                 <th className="px-4 py-2 font-medium">Paid on</th>
                 <th className="px-4 py-2 font-medium">Who</th>
@@ -172,23 +187,42 @@ function Payments({ service, period }: { service: MoneyService; period: MoneyPer
                 {service === "workforce" ? <th className="px-4 py-2 font-medium"><span className="sr-only">Actions</span></th> : null}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="block space-y-3 lg:table-row-group lg:space-y-0">
               {payments.items.map((row) => (
-                <tr key={row.id} className="border-t border-line">
-                  <td className="whitespace-nowrap px-4 py-2.5">{formatDate(row.paid_at)}</td>
-                  <td className="px-4 py-2.5">
+                <tr
+                  key={row.id}
+                  className="block space-y-1.5 rounded-lg border border-line p-3 lg:table-row lg:space-y-0 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:border-t lg:p-0"
+                >
+                  <td className="flex items-center justify-between gap-3 py-0.5 text-xs text-text-secondary lg:table-cell lg:whitespace-nowrap lg:px-4 lg:py-2.5 lg:text-sm lg:text-text">
+                    <span className="lg:hidden">Paid on</span>
+                    <span>{formatDate(row.paid_at)}</span>
+                  </td>
+                  <td className="block pb-1.5 border-b border-line/60 lg:table-cell lg:border-b-0 lg:px-4 lg:py-2.5">
                     <span className="block font-semibold text-text">{row.payer_name || "—"}</span>
                     <span className="block text-xs text-text-muted">{row.payer_phone}</span>
                   </td>
-                  <td className="px-4 py-2.5">{row.item}</td>
-                  <td className="px-4 py-2.5">{formatMoney(row.amount_paise)}</td>
-                  <td className="px-4 py-2.5">
-                    {row.refunded_paise ? formatMoney(row.refunded_paise) : "—"}
+                  <td className="flex items-start justify-between gap-3 py-0.5 lg:table-cell lg:px-4 lg:py-2.5">
+                    <span className="text-xs text-text-secondary lg:hidden">For</span>
+                    <span className="text-right lg:text-left">{row.item}</span>
                   </td>
-                  <td className="px-4 py-2.5 font-semibold">{formatMoney(row.platform_paise)}</td>
-                  <td className="px-4 py-2.5 text-xs">{row.status.replaceAll("_", " ").toLowerCase()}</td>
+                  <td className="flex items-center justify-between gap-3 py-0.5 lg:table-cell lg:px-4 lg:py-2.5">
+                    <span className="text-xs text-text-secondary lg:hidden">Charged</span>
+                    <span>{formatMoney(row.amount_paise)}</span>
+                  </td>
+                  <td className="flex items-center justify-between gap-3 py-0.5 lg:table-cell lg:px-4 lg:py-2.5">
+                    <span className="text-xs text-text-secondary lg:hidden">Refunded</span>
+                    <span>{row.refunded_paise ? formatMoney(row.refunded_paise) : "—"}</span>
+                  </td>
+                  <td className="flex items-center justify-between gap-3 py-0.5 font-semibold lg:table-cell lg:px-4 lg:py-2.5">
+                    <span className="text-xs font-normal text-text-secondary lg:hidden">Platform share</span>
+                    <span>{formatMoney(row.platform_paise)}</span>
+                  </td>
+                  <td className="flex items-center justify-between gap-3 py-0.5 text-xs lg:table-cell lg:px-4 lg:py-2.5">
+                    <span className="text-text-secondary lg:hidden">Status</span>
+                    <span>{row.status.replaceAll("_", " ").toLowerCase()}</span>
+                  </td>
                   {service === "workforce" ? (
-                    <td className="px-4 py-2.5 text-right">
+                    <td className="flex justify-end pt-2 border-t border-line/60 lg:table-cell lg:border-t-0 lg:px-4 lg:py-2.5 lg:text-right">
                       {canRecordChargeback(row) ? (
                         <ChargebackAction paymentId={row.id} amountPaise={row.amount_paise} />
                       ) : null}

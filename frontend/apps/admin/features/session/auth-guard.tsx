@@ -3,34 +3,7 @@
 import { hasRole, useAuthGuard, useLogout, useOtpFlow, useSwitchRole } from "@vsolve/query";
 import { Button, Card, ErrorState, Logo, OtpForm, Spinner } from "@vsolve/ui";
 import { getApiClient } from "@/lib/api/browser";
-import { useState, useEffect, type ReactNode } from "react";
-import Link from "next/link";
-import { ChevronDown, User, LogOut, Sun, Moon, Monitor } from "lucide-react";
-
-type Theme = "light" | "dark" | "system";
-
-export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>("system");
-
-  useEffect(() => {
-    const saved = localStorage.getItem("vsolve-theme") as Theme | null;
-    if (saved) setThemeState(saved);
-  }, []);
-
-  const setTheme = (newTheme: Theme) => {
-    setThemeState(newTheme);
-    localStorage.setItem("vsolve-theme", newTheme);
-    
-    if (newTheme === "system") {
-      const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
-    } else {
-      document.documentElement.setAttribute("data-theme", newTheme);
-    }
-  };
-
-  return { theme, setTheme };
-}
+import type { ReactNode } from "react";
 
 const OPERATIONS_ROLE = "operations";
 
@@ -168,79 +141,4 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   }
 
   return <>{children}</>;
-}
-
-export function UserMenu() {
-  const guard = useAuthGuard(getApiClient(), {
-    requiredRoles: [OPERATIONS_ROLE],
-    requireActiveRole: true,
-  });
-  const logout = useLogout(getApiClient());
-  const [isOpen, setIsOpen] = useState(false);
-  const { theme, setTheme } = useTheme();
-
-  if (guard.status !== "authenticated") return null;
-
-  const userDisplayName =
-    guard.user.display_name || guard.user.full_name || "Operations User";
-
-  return (
-    <div className="relative">
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 text-sm font-medium text-text-secondary hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-action rounded-md px-2 py-1"
-      >
-        <span className="hidden sm:inline">{userDisplayName}</span>
-        <ChevronDown className="h-4 w-4" />
-      </button>
-
-      {isOpen && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-          <div className="absolute right-0 top-full mt-1 w-48 bg-surface border border-line rounded-card shadow-lg z-50 py-1 overflow-hidden">
-            <Link
-              href="/operations/profile"
-              onClick={() => setIsOpen(false)}
-              className="flex items-center gap-2 px-4 py-2 text-sm text-text-secondary hover:bg-surface-hover hover:text-text transition-colors"
-            >
-              <User className="h-4 w-4" />
-              Profile
-            </Link>
-
-            <div className="border-t border-line my-1" />
-            <div className="px-4 py-2 flex items-center justify-between text-sm text-text-secondary">
-              <span className="flex items-center gap-2">
-                {theme === 'light' ? <Sun className="h-4 w-4" /> : theme === 'dark' ? <Moon className="h-4 w-4" /> : <Monitor className="h-4 w-4" />}
-                Theme
-              </span>
-              <div className="flex bg-surface-hover rounded-md p-0.5">
-                <button onClick={() => setTheme("light")} className={`p-1 rounded ${theme === 'light' ? 'bg-surface shadow-sm text-text' : 'text-text-secondary hover:text-text'}`} aria-label="Light theme">
-                  <Sun className="h-3 w-3" />
-                </button>
-                <button onClick={() => setTheme("system")} className={`p-1 rounded ${theme === 'system' ? 'bg-surface shadow-sm text-text' : 'text-text-secondary hover:text-text'}`} aria-label="System theme">
-                  <Monitor className="h-3 w-3" />
-                </button>
-                <button onClick={() => setTheme("dark")} className={`p-1 rounded ${theme === 'dark' ? 'bg-surface shadow-sm text-text' : 'text-text-secondary hover:text-text'}`} aria-label="Dark theme">
-                  <Moon className="h-3 w-3" />
-                </button>
-              </div>
-            </div>
-            <div className="border-t border-line my-1" />
-
-            <button
-              onClick={() => {
-                setIsOpen(false);
-                logout.mutate();
-              }}
-              disabled={logout.isPending}
-              className="w-full flex items-center gap-2 px-4 py-2 text-sm text-text-secondary hover:bg-surface-hover hover:text-text transition-colors text-left disabled:opacity-50"
-            >
-              <LogOut className="h-4 w-4" />
-              {logout.isPending ? "Signing out..." : "Sign out"}
-            </button>
-          </div>
-        </>
-      )}
-    </div>
-  );
 }

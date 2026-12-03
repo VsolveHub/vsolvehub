@@ -2,7 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { request } from "@vsolve/api-client";
-import { Button, Card, ErrorState, Field, Input, Spinner, formatMoney } from "@vsolve/ui";
+import { Badge, Button, Card, ErrorState, Field, Input, Spinner, buttonStyles, formatMoney } from "@vsolve/ui";
+import { Download } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { getApiClient } from "@/lib/api/browser";
@@ -87,42 +88,50 @@ export function LoyaltyBoard() {
   return (
     <div className="mt-6 grid gap-4">
       <Card padding="md">
-        <h2 className="text-sm font-semibold">Wallet liability</h2>
-        <p className="mt-1 text-sm">
-          {liability.isError
-            ? "Liability total is unavailable for this sign-in."
-            : `${formatMoney(liability.data?.total_liability_paise ?? 0, { showPaise: true })} across ${(liability.data?.active_wallets_count ?? 0).toLocaleString("en-IN")} wallets`}
-        </p>
-        <a
-          className="mt-3 inline-flex text-sm font-semibold text-text-link"
-          href={`${PUBLIC_API_BASE_URL}/api/v1/ops/wallet/liability.xlsx`}
-        >
-          Download Excel
-        </a>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-text">Wallet liability</h2>
+            <p className="mt-1 text-lg font-bold tabular-nums text-navy-900">
+              {liability.isError
+                ? "Liability total is unavailable for this sign-in."
+                : `${formatMoney(liability.data?.total_liability_paise ?? 0, { showPaise: true })} across ${(liability.data?.active_wallets_count ?? 0).toLocaleString("en-IN")} wallets`}
+            </p>
+          </div>
+          <a
+            className={buttonStyles({ variant: "outline", size: "sm", className: "whitespace-nowrap" })}
+            href={`${PUBLIC_API_BASE_URL}/api/v1/ops/wallet/liability.xlsx`}
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+            Download Excel
+          </a>
+        </div>
       </Card>
 
       <Card padding="md">
-        <h2 className="text-sm font-semibold">V Coins at checkout</h2>
+        <h2 className="text-sm font-semibold text-text">V Coins at checkout</h2>
         <p className="mt-1 text-sm text-text-secondary">
           Max % of an order customers can pay with coins, and what one coin is worth (10 paise =
           100 coins for ₹10).
         </p>
-        <ul className="mt-2 text-sm">
+        <ul className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
           {(burn.data ?? []).map((policy) => (
-            <li key={policy.id}>
-              {policy.max_burn_percent}% · {policy.coin_value_paise} paise/coin
-              {policy.is_active ? " · active" : ""}
+            <li key={policy.id} className="inline-flex items-center gap-2">
+              <span className="font-medium text-text tabular-nums">
+                {policy.max_burn_percent}% · {policy.coin_value_paise} paise/coin
+              </span>
+              {policy.is_active ? <Badge tone="success">Active</Badge> : null}
             </li>
           ))}
         </ul>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Field label="Max % of an order">
+        <div className="mt-4 grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+          <Field label="Max % of an order" showOptional={false}>
             <Input value={maxPercent} onChange={(event) => setMaxPercent(event.target.value)} />
           </Field>
-          <Field label="Coin value (paise per coin)">
+          <Field label="Coin value (paise per coin)" showOptional={false}>
             <Input value={coinValue} onChange={(event) => setCoinValue(event.target.value)} />
           </Field>
           <Button
+            className="w-full whitespace-nowrap sm:w-auto"
             loading={publishBurn.isPending}
             disabled={
               maxPercent.trim() === "" ||
@@ -138,22 +147,26 @@ export function LoyaltyBoard() {
       </Card>
 
       <Card padding="md">
-        <h2 className="text-sm font-semibold">Wallet top-up limits</h2>
-        <ul className="mt-2 text-sm">
+        <h2 className="text-sm font-semibold text-text">Wallet top-up limits</h2>
+        <ul className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
           {(policies.data ?? []).map((policy) => (
-            <li key={policy.id}>
-              {policy.min_paise}–{policy.max_paise} paise{policy.is_active ? " · active" : ""}
+            <li key={policy.id} className="inline-flex items-center gap-2">
+              <span className="font-medium text-text tabular-nums">
+                {policy.min_paise}–{policy.max_paise} paise
+              </span>
+              {policy.is_active ? <Badge tone="success">Active</Badge> : null}
             </li>
           ))}
         </ul>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Field label="Minimum paise">
+        <div className="mt-4 grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+          <Field label="Minimum paise" showOptional={false}>
             <Input value={minPaise} onChange={(event) => setMinPaise(event.target.value)} />
           </Field>
-          <Field label="Maximum paise">
+          <Field label="Maximum paise" showOptional={false}>
             <Input value={maxPaise} onChange={(event) => setMaxPaise(event.target.value)} />
           </Field>
           <Button
+            className="w-full whitespace-nowrap sm:w-auto"
             loading={publishWallet.isPending}
             disabled={
               minPaise.trim() === "" ||

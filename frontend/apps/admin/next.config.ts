@@ -8,6 +8,7 @@ const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
 
 const nextConfig: NextConfig = {
   basePath: process.env.NEXT_PUBLIC_BASE_PATH || undefined,
+  devIndicators: false,
   // Workspace packages are shipped as TS source; let Next compile them.
   transpilePackages: ["@vsolve/ui", "@vsolve/config", "@vsolve/api-client", "@vsolve/query"],
   // Next 16 defaults to Turbopack, which forks a worker per CPU and OOM-kills

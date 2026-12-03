@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Badge, Button, EmptyState, ErrorState, PageHeader, Spinner } from "@vsolve/ui";
+import { Badge, Button, EmptyState, ErrorState, PageHeader, Select, Spinner } from "@vsolve/ui";
 import { describeError } from "@vsolve/query";
 import { Download, Globe, Megaphone } from "lucide-react";
+import { CHIP_STRIP_STYLES } from "@/features/money/service-tabs";
 import {
   type OperationsCoverageLiteArea,
   useCoverageLite,
@@ -64,7 +65,7 @@ function SupplyBar({
 function Sparkline({ points }: { points: ReadonlyArray<number | null> }) {
   const known = points.filter((p): p is number => p !== null);
   if (known.length < 2) {
-    return <span className="text-[11px] text-text-muted">Building history</span>;
+    return <span className="text-xs text-text-muted">Building history</span>;
   }
   const max = Math.max(...known, 1);
   const coords = points
@@ -73,7 +74,7 @@ function Sparkline({ points }: { points: ReadonlyArray<number | null> }) {
   return (
     <svg
       viewBox="0 0 114 28"
-      className="h-7 w-28 text-action"
+      className="h-7 w-full max-w-[7rem] text-action"
       role="img"
       aria-label={`Approved partners over 12 weeks: ${known.join(", ")}`}
     >
@@ -85,6 +86,7 @@ function Sparkline({ points }: { points: ReadonlyArray<number | null> }) {
 export function CoveragePage() {
   const [selectedZone, setSelectedZone] = useState<string>("ALL");
   const [selectedTrade, setSelectedTrade] = useState<string>("ALL");
+  const [expandedTrades, setExpandedTrades] = useState<Record<string, boolean>>({});
 
   const {
     data: coverage,
@@ -144,13 +146,23 @@ export function CoveragePage() {
         title="Coverage Overview"
         description="Cross-zone service areas, PIN coverage, partner capacity, and unmet demand."
         actions={
-          <div className="flex gap-2">
-            <Button variant="secondary" onClick={handleRecruitmentCsv} className="text-xs">
-              <Megaphone className="w-3.5 h-3.5 mr-1.5" />
+          <div className={CHIP_STRIP_STYLES}>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleRecruitmentCsv}
+              className="shrink-0 whitespace-nowrap text-xs"
+            >
+              <Megaphone className="w-3.5 h-3.5 mr-1.5 shrink-0" />
               Recruitment list
             </Button>
-            <Button variant="secondary" onClick={handleExportCsv} className="text-xs">
-              <Download className="w-3.5 h-3.5 mr-1.5" />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              className="shrink-0 whitespace-nowrap text-xs"
+            >
+              <Download className="w-3.5 h-3.5 mr-1.5 shrink-0" />
               Export CSV
             </Button>
           </div>
@@ -159,13 +171,13 @@ export function CoveragePage() {
 
       {/* Summary KPI Cards */}
       {summary ? (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="rounded-control border border-line bg-surface p-3.5">
-            <span className="block text-[11px] font-bold text-text-secondary uppercase tracking-wider">
-              Service Areas
+            <span className="block text-xs font-semibold text-text-secondary">
+              Service areas
             </span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-2xl font-extrabold text-navy-900">
+              <span className="text-2xl font-extrabold text-text tabular-nums">
                 {summary.total_areas}
               </span>
               <span className="text-xs text-text-muted">areas</span>
@@ -173,11 +185,11 @@ export function CoveragePage() {
           </div>
 
           <div className="rounded-control border border-line bg-surface p-3.5">
-            <span className="block text-[11px] font-bold text-text-secondary uppercase tracking-wider">
-              Operational Zones
+            <span className="block text-xs font-semibold text-text-secondary">
+              Operational zones
             </span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-2xl font-extrabold text-navy-900">
+              <span className="text-2xl font-extrabold text-text tabular-nums">
                 {summary.total_zones}
               </span>
               <span className="text-xs text-text-muted">zones</span>
@@ -185,11 +197,11 @@ export function CoveragePage() {
           </div>
 
           <div className="rounded-control border border-line bg-surface p-3.5">
-            <span className="block text-[11px] font-bold text-text-secondary uppercase tracking-wider">
-              Covered PIN Codes
+            <span className="block text-xs font-semibold text-text-secondary">
+              Covered PIN codes
             </span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-2xl font-extrabold text-text">
+              <span className="text-2xl font-extrabold text-text tabular-nums">
                 {summary.total_pins}
               </span>
               <span className="text-xs text-text-muted">PINs</span>
@@ -197,11 +209,11 @@ export function CoveragePage() {
           </div>
 
           <div className="rounded-control border border-line bg-surface p-3.5">
-            <span className="block text-[11px] font-bold text-text-secondary uppercase tracking-wider">
-              Approved Partners
+            <span className="block text-xs font-semibold text-text-secondary">
+              Approved partners
             </span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-2xl font-extrabold text-success-text">
+              <span className="text-2xl font-extrabold text-success-text tabular-nums">
                 {summary.total_partners}
               </span>
               <span className="text-xs text-text-muted">live</span>
@@ -209,11 +221,11 @@ export function CoveragePage() {
           </div>
 
           <div className="rounded-control border border-line bg-surface p-3.5">
-            <span className="block text-[11px] font-bold text-text-secondary uppercase tracking-wider">
-              Unmet Demand
+            <span className="block text-xs font-semibold text-text-secondary">
+              Unmet demand
             </span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-2xl font-extrabold text-warning-text">
+              <span className="text-2xl font-extrabold text-warning-text tabular-nums">
                 {summary.total_open_asked_pins}
               </span>
               <span className="text-xs text-text-muted">asked PINs</span>
@@ -221,11 +233,11 @@ export function CoveragePage() {
           </div>
 
           <div className="rounded-control border border-line bg-surface p-3.5">
-            <span className="block text-[11px] font-bold text-text-secondary uppercase tracking-wider">
-              Turned Away (28d)
+            <span className="block text-xs font-semibold text-text-secondary">
+              Turned away (28d)
             </span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-2xl font-extrabold text-danger-text">
+              <span className="text-2xl font-extrabold text-danger-text tabular-nums">
                 {summary.total_turned_away_28d}
               </span>
               <span className="text-xs text-text-muted">customers</span>
@@ -233,22 +245,22 @@ export function CoveragePage() {
           </div>
 
           <div className="rounded-control border border-line bg-surface p-3.5">
-            <span className="block text-[11px] font-bold text-text-secondary uppercase tracking-wider">
-              Supply vs Target
+            <span className="block text-xs font-semibold text-text-secondary">
+              Supply vs target
             </span>
-            <div className="mt-1 flex items-center gap-1.5 text-sm font-extrabold">
+            <div className="mt-1 flex items-center gap-1.5 text-sm font-extrabold tabular-nums">
               <span className="text-danger-text" title="Short">{summary.red_areas}</span>
               <span className="text-text-muted">/</span>
               <span className="text-warning-text" title="Thin">{summary.amber_areas}</span>
               <span className="text-text-muted">/</span>
               <span className="text-success-text" title="Healthy">{summary.green_areas}</span>
             </div>
-            <span className="text-[11px] text-text-muted">short / thin / healthy</span>
+            <span className="text-xs text-text-muted">short / thin / healthy</span>
           </div>
 
-          <div className="rounded-control border border-line bg-surface p-3.5 col-span-2 md:col-span-1">
-            <span className="block text-[11px] font-bold text-text-secondary uppercase tracking-wider">
-              12-week Trend
+          <div className="rounded-control border border-line bg-surface p-3.5">
+            <span className="block text-xs font-semibold text-text-secondary">
+              12-week trend
             </span>
             <div className="mt-1">
               <Sparkline points={summary.trend} />
@@ -259,13 +271,14 @@ export function CoveragePage() {
 
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-line bg-surface p-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5 text-xs text-text-secondary">
-            <span className="font-medium">Zone:</span>
-            <select
+        <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+          <div className="flex items-center gap-2 text-xs text-text-secondary">
+            <span className="font-medium shrink-0">Zone:</span>
+            <Select
+              aria-label="Zone"
               value={selectedZone}
               onChange={(e) => setSelectedZone(e.target.value)}
-              className="rounded border border-line bg-surface p-1.5 text-xs text-text"
+              className="w-full py-2 text-sm sm:w-44 sm:text-xs"
             >
               <option value="ALL">All Zones ({zones.length})</option>
               {zones.map((z) => (
@@ -273,16 +286,17 @@ export function CoveragePage() {
                   {z}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           {trades.length > 0 ? (
-            <div className="flex items-center gap-1.5 text-xs text-text-secondary">
-              <span className="font-medium">Trade:</span>
-              <select
+            <div className="flex items-center gap-2 text-xs text-text-secondary">
+              <span className="font-medium shrink-0">Trade:</span>
+              <Select
+                aria-label="Trade"
                 value={selectedTrade}
                 onChange={(e) => setSelectedTrade(e.target.value)}
-                className="rounded border border-line bg-surface p-1.5 text-xs text-text"
+                className="w-full py-2 text-sm sm:w-44 sm:text-xs"
               >
                 <option value="ALL">All Trades ({trades.length})</option>
                 {trades.map((t) => (
@@ -290,7 +304,7 @@ export function CoveragePage() {
                     {t}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           ) : null}
         </div>
@@ -319,106 +333,192 @@ export function CoveragePage() {
           description="There are no service areas matching your selected filters."
         />
       ) : (
-        <div className="overflow-x-auto rounded-control border border-line bg-surface">
-          <table className="w-full text-left text-xs divide-y divide-line">
-            <thead className="bg-surface-sunken text-text-secondary font-semibold">
+        <div className="lg:overflow-x-auto lg:rounded-control lg:border lg:border-line lg:bg-surface">
+          <table className="block w-full text-left text-xs lg:table lg:divide-y lg:divide-line">
+            <thead className="hidden bg-surface-sunken font-semibold text-text-secondary lg:table-header-group">
               <tr>
-                <th className="p-3">Zone</th>
-                <th className="p-3">Service Area</th>
-                <th className="p-3 text-right">PINs</th>
-                <th className="p-3">Trades (Partners)</th>
-                <th className="p-3">Supply vs target</th>
-                <th className="p-3 text-right">Pipeline</th>
-                <th className="p-3 text-right">Open Asked PINs</th>
-                <th className="p-3 text-right">Turned away 28d</th>
-                <th className="p-3 text-right">Bookings / expired offers 28d</th>
-                <th className="p-3">12-week trend</th>
+                <th className="p-3 lg:px-3 xl:px-4">Service Area</th>
+                <th className="p-3 lg:px-3 xl:px-4">Top Trades</th>
+                <th className="p-3 lg:px-3 xl:px-4">Supply &amp; Pipeline</th>
+                <th className="p-3 text-right lg:px-3 xl:px-4">Demand (28d)</th>
+                <th className="p-3 text-right lg:px-3 xl:px-4">Bookings (28d)</th>
+                <th className="p-3 lg:px-3 xl:px-4">12w Trend</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="block space-y-3 lg:table-row-group lg:space-y-0 lg:divide-y lg:divide-line">
               {areas.map((row: OperationsCoverageLiteArea) => {
                 const approvedCount = row.partner_counts["APPROVED"] ?? 0;
                 const underReview = row.partner_counts["UNDER_REVIEW"] ?? 0;
                 const changesRequired = row.partner_counts["CHANGES_REQUIRED"] ?? 0;
                 const submitted = row.partner_counts["SUBMITTED"] ?? 0;
+                const tradeEntries = Object.entries(row.partner_trades).sort(
+                  (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+                );
+                const isExpanded = Boolean(expandedTrades[row.id]);
+                const visibleTrades = isExpanded ? tradeEntries : tradeEntries.slice(0, 4);
+                const hiddenTradeCount = Math.max(0, tradeEntries.length - 4);
 
                 return (
-                  <tr key={row.id} className="hover:bg-surface-hover/50">
-                    <td className="p-3 font-semibold text-text-secondary">
-                      {row.zone ? <Badge tone="neutral">{row.zone}</Badge> : "—"}
+                  <tr
+                    key={row.id}
+                    className="block space-y-1.5 rounded-control border border-line bg-surface p-3.5 hover:bg-surface-hover/50 lg:table-row lg:space-y-0 lg:rounded-none lg:border-0 lg:p-0"
+                  >
+                    <td className="flex items-center justify-between gap-3 py-1 font-semibold text-text-secondary lg:hidden">
+                      <span className="font-medium text-text-secondary">Zone</span>
+                      <span>
+                        {row.zone ? (
+                          <Badge tone="neutral" className="whitespace-nowrap">
+                            {row.zone}
+                          </Badge>
+                        ) : (
+                          "—"
+                        )}
+                      </span>
                     </td>
-                    <td className="p-3">
+                    <td className="block pb-2 border-b border-line/60 lg:table-cell lg:border-b-0 lg:px-3 lg:py-3 xl:px-4">
                       <span className="font-bold text-text block text-sm">{row.name}</span>
-                      <span className="font-mono text-text-muted text-[11px]">{row.slug}</span>
-                      <div className="mt-1">
-                        <Badge tone={flagTone(row.flag)}>{FLAG_LABEL[row.flag] ?? row.flag}</Badge>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-text-muted text-xs">{row.slug}</span>
+                        <span className="hidden items-center gap-1.5 lg:inline-flex">
+                          {row.zone ? (
+                            <Badge tone="neutral" className="whitespace-nowrap">
+                              {row.zone}
+                            </Badge>
+                          ) : null}
+                          <span className="font-mono text-xs font-medium text-text-secondary">
+                            {row.postal_codes.length} PINs
+                          </span>
+                        </span>
+                      </div>
+                      <div className="mt-1.5">
+                        <Badge tone={flagTone(row.flag)} className="whitespace-nowrap">
+                          {FLAG_LABEL[row.flag] ?? row.flag}
+                        </Badge>
                       </div>
                     </td>
-                    <td className="p-3 text-right font-mono font-bold text-text">
-                      {row.postal_codes.length}
+                    <td className="flex items-center justify-between gap-3 py-1 font-mono font-bold text-text lg:hidden">
+                      <span className="font-sans font-medium text-text-secondary">PINs</span>
+                      <span>{row.postal_codes.length}</span>
                     </td>
-                    <td className="p-3">
-                      <div className="flex flex-wrap gap-1">
-                        {Object.keys(row.partner_trades).length === 0 ? (
+                    <td className="flex flex-col gap-1.5 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
+                      <span className="font-medium text-text-secondary lg:hidden">
+                        Top Trades ({tradeEntries.length})
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5 lg:max-w-[19rem]">
+                        {tradeEntries.length === 0 ? (
                           <span className="text-text-muted italic">None</span>
                         ) : (
-                          Object.entries(row.partner_trades).map(([tradeName, count]) => (
-                            <span
-                              key={tradeName}
-                              className="inline-flex rounded bg-surface-sunken px-2 py-0.5 text-[11px] font-medium border border-line"
-                            >
-                              {tradeName} <span className="ml-1 font-bold text-text-secondary">({count})</span>
-                            </span>
-                          ))
+                          <>
+                            {visibleTrades.map(([tradeName, count]) => (
+                              <span
+                                key={tradeName}
+                                className="inline-flex rounded bg-surface-sunken px-2 py-0.5 text-xs font-medium border border-line"
+                              >
+                                {tradeName}{" "}
+                                <span className="ml-1 font-bold text-text-secondary">({count})</span>
+                              </span>
+                            ))}
+                            {hiddenTradeCount > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedTrades((prev) => ({
+                                    ...prev,
+                                    [row.id]: !isExpanded,
+                                  }))
+                                }
+                                className="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold text-text-link hover:bg-selected-surface"
+                              >
+                                {isExpanded ? "Show top 4" : `+${hiddenTradeCount} more (${tradeEntries.length} total)`}
+                              </button>
+                            ) : null}
+                          </>
                         )}
                       </div>
                     </td>
-                    <td className="p-3">
-                      <SupplyBar
-                        approved={approvedCount}
-                        target={row.target_partners}
-                        flag={row.flag}
-                      />
-                      {row.trade_targets.length > 0 ? (
-                        <div className="mt-1.5 space-y-1">
-                          {row.trade_targets.map((trade) => (
-                            <div key={trade.skill_code} className="flex items-center gap-2 text-[11px]">
-                              <span className="w-20 truncate text-text-secondary">{trade.skill_name}</span>
-                              <SupplyBar
-                                approved={trade.approved_partners}
-                                target={trade.target_partners}
-                                flag={trade.flag}
-                              />
-                            </div>
-                          ))}
+                    <td className="flex flex-col gap-1.5 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
+                      <span className="font-medium text-text-secondary lg:hidden">Supply vs target</span>
+                      <div>
+                        <SupplyBar
+                          approved={approvedCount}
+                          target={row.target_partners}
+                          flag={row.flag}
+                        />
+                        {row.trade_targets.length > 0 ? (
+                          <div className="mt-1.5 space-y-1">
+                            {row.trade_targets.map((trade) => (
+                              <div key={trade.skill_code} className="flex items-center gap-2 text-xs">
+                                <span className="w-20 truncate text-text-secondary">{trade.skill_name}</span>
+                                <SupplyBar
+                                  approved={trade.approved_partners}
+                                  target={trade.target_partners}
+                                  flag={trade.flag}
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
+                        <div className="hidden mt-1.5 text-xs text-text-secondary tabular-nums lg:block">
+                          Pipeline:{" "}
+                          <span title="Under review">{underReview}</span>
+                          <span className="text-text-muted"> / </span>
+                          <span title="Changes required" className="text-warning-text">
+                            {changesRequired}
+                          </span>
+                          <span className="text-text-muted"> / </span>
+                          <span title="Submitted" className="text-text-muted">
+                            {submitted}
+                          </span>
                         </div>
-                      ) : null}
+                      </div>
                     </td>
-                    <td className="p-3 text-right text-text-secondary">
-                      <span title="Under review">{underReview}</span>
-                      <span className="text-text-muted"> / </span>
-                      <span title="Changes required" className="text-warning-text">
-                        {changesRequired}
-                      </span>
-                      <span className="text-text-muted"> / </span>
-                      <span title="Submitted" className="text-text-muted">
-                        {submitted}
-                      </span>
-                    </td>
-                    <td className="p-3 text-right font-mono font-semibold text-warning-text">
-                      {row.open_asked_pins_count}
-                    </td>
-                    <td className="p-3 text-right font-mono font-semibold text-danger-text">
-                      {row.turned_away_28d_count}
-                    </td>
-                    <td className="p-3 text-right font-mono text-text-secondary">
-                      {row.bookings_28d_count}
-                      <span className="text-text-muted"> / </span>
-                      <span className={row.offer_expiries_28d_count > 0 ? "text-warning-text" : ""}>
-                        {row.offer_expiries_28d_count}
+                    <td className="flex items-center justify-between gap-3 py-1 text-text-secondary lg:hidden">
+                      <span className="font-medium text-text-secondary">Pipeline</span>
+                      <span>
+                        <span title="Under review">{underReview}</span>
+                        <span className="text-text-muted"> / </span>
+                        <span title="Changes required" className="text-warning-text">
+                          {changesRequired}
+                        </span>
+                        <span className="text-text-muted"> / </span>
+                        <span title="Submitted" className="text-text-muted">
+                          {submitted}
+                        </span>
                       </span>
                     </td>
-                    <td className="p-3">
+                    <td className="flex items-center justify-between gap-3 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4 lg:text-right">
+                      <span className="font-sans font-medium text-text-secondary lg:hidden">Turned away 28d</span>
+                      <div className="lg:flex lg:flex-col lg:items-end lg:gap-0.5">
+                        <span
+                          className="font-mono font-semibold text-danger-text tabular-nums"
+                          title="Turned away (28d)"
+                        >
+                          {row.turned_away_28d_count}
+                        </span>
+                        <span
+                          className="hidden text-xs font-medium text-warning-text tabular-nums lg:block"
+                          title="Open asked PINs"
+                        >
+                          {row.open_asked_pins_count} asked PINs
+                        </span>
+                      </div>
+                    </td>
+                    <td className="flex items-center justify-between gap-3 py-1 font-mono font-semibold text-warning-text lg:hidden">
+                      <span className="font-sans font-medium text-text-secondary">Open Asked PINs</span>
+                      <span>{row.open_asked_pins_count}</span>
+                    </td>
+                    <td className="flex items-center justify-between gap-3 py-1 font-mono text-text-secondary tabular-nums lg:table-cell lg:px-3 lg:py-3 xl:px-4 lg:text-right">
+                      <span className="font-sans font-medium text-text-secondary lg:hidden">Bookings / expired 28d</span>
+                      <span className="whitespace-nowrap">
+                        {row.bookings_28d_count}
+                        <span className="text-text-muted"> / </span>
+                        <span className={row.offer_expiries_28d_count > 0 ? "text-warning-text" : ""}>
+                          {row.offer_expiries_28d_count}
+                        </span>
+                      </span>
+                    </td>
+                    <td className="flex items-center justify-between gap-3 pt-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
+                      <span className="font-medium text-text-secondary lg:hidden">12-week trend</span>
                       <Sparkline points={row.trend} />
                     </td>
                   </tr>

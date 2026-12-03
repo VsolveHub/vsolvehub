@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { ChevronDown, Search, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { Spinner, cn } from "@vsolve/ui";
 
 import { usePartnerOptions, type ReportOption } from "./queries";
@@ -18,7 +18,7 @@ const SHORT_LIST = 15;
 const MAX_SHOWN = 80;
 
 const control =
-  "h-9 w-full rounded-control border border-line-strong bg-surface px-3 text-sm text-text transition-colors hover:border-navy-700 focus:outline focus:outline-2 focus:outline-offset-1 focus:outline-focus-ring";
+  "h-10 sm:h-9 w-full rounded-control border border-line bg-surface px-3 text-sm text-text transition-colors hover:border-line-strong focus:outline focus:outline-2 focus:outline-offset-1 focus:outline-focus-ring";
 
 export function ChoicePicker({
   id,
@@ -35,14 +35,27 @@ export function ChoicePicker({
 }) {
   if (options.length <= SHORT_LIST) {
     return (
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={control}>
-        <option value="">Any {label.toLowerCase()}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
+      <div className="relative">
+        <select
+          id={id}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(control, "appearance-none pr-8", value ? "text-text" : "text-text-muted")}
+        >
+          <option value="" className="text-text-muted">
+            Any {label.toLowerCase()}
           </option>
-        ))}
-      </select>
+          {options.map((option) => (
+            <option key={option.value} value={option.value} className="text-text">
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-text-muted"
+          aria-hidden
+        />
+      </div>
     );
   }
   return (
@@ -146,7 +159,6 @@ function SearchPicker({
   return (
     <div className="relative">
       <div className="relative">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-text-muted" aria-hidden />
         <input
           id={id}
           ref={input}
@@ -163,7 +175,7 @@ function SearchPicker({
           onKeyDown={(e) => {
             if (e.key === "Escape") setOpen(false);
           }}
-          className={cn(control, "pl-8 pr-8")}
+          className={cn(control, "pr-9")}
         />
         {value ? (
           <button
@@ -171,9 +183,9 @@ function SearchPicker({
             aria-label={`Clear ${label.toLowerCase()}`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => pick("")}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-text-muted hover:text-text"
+            className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded text-text-muted hover:text-text"
           >
-            <X className="size-3.5" />
+            <X className="size-3.5" aria-hidden />
           </button>
         ) : (
           <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-text-muted" aria-hidden />
@@ -184,7 +196,7 @@ function SearchPicker({
           id={`${id}-list`}
           role="listbox"
           aria-label={label}
-          className="absolute left-0 top-full z-30 mt-1 max-h-72 w-full min-w-64 overflow-auto rounded-control border border-line bg-surface py-1 shadow-md"
+          className="absolute left-0 top-full z-30 mt-1 max-h-72 w-full overflow-auto rounded-control border border-line bg-surface py-1 shadow-md sm:min-w-64"
         >
           {loading ? (
             <p className="flex items-center gap-2 px-3 py-2 text-xs text-text-muted">
@@ -196,7 +208,7 @@ function SearchPicker({
             grouped.map(([group, items]) => (
               <div key={group || "_"}>
                 {group ? (
-                  <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-text-muted">{group}</p>
+                  <p className="px-3 pb-1 pt-2 text-xs font-semibold text-text-muted">{group}</p>
                 ) : null}
                 {items.map((option) => (
                   <button
@@ -218,7 +230,7 @@ function SearchPicker({
             ))
           )}
           {more > 0 ? (
-            <p className="px-3 py-2 text-[11px] text-text-muted">{more} more. Type to narrow the list.</p>
+            <p className="px-3 py-2 text-xs text-text-muted">{more} more. Type to narrow the list.</p>
           ) : null}
         </div>
       ) : null}

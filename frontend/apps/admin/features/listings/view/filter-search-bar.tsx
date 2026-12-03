@@ -1,5 +1,7 @@
 import { Search } from "lucide-react";
 
+import { chipStripStyles } from "@/features/money/service-tabs";
+
 export interface FilterSearchBarProps {
   filter: string;
   onFilterChange: (filter: string) => void;
@@ -27,14 +29,14 @@ export function FilterSearchBar({
   ];
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className={chipStripStyles("gap-1.5 sm:flex-1")}>
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => onFilterChange(tab.id)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+            className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-all sm:min-h-8 ${
               filter === tab.id
                 ? "bg-action-secondary text-action-secondary-text shadow"
                 : "text-text-secondary hover:bg-surface-hover hover:text-text"
@@ -45,7 +47,7 @@ export function FilterSearchBar({
         ))}
       </div>
 
-      <div className="relative w-full sm:w-72">
+      <div className="relative w-full shrink-0 sm:w-72">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
         <input
           type="text"

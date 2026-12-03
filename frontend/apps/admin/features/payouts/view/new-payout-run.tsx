@@ -31,7 +31,7 @@ export function NewPayoutRun({ onProposed }: { onProposed: (batchId: string) => 
         Collects every partner earning that cleared in the period. Then approve it (a colleague,
         or you after reviewing it) and pay it.
       </p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Field label="Name" required description="e.g. 2026-10 week 2">
           <Input value={reference} maxLength={64} onChange={(event) => setReference(event.target.value)} />
         </Field>

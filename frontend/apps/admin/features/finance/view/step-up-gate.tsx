@@ -6,7 +6,8 @@ import {
   useCurrentSession,
   type OtpFailure,
 } from "@vsolve/query";
-import { Button, Card, ErrorState, Field, Input } from "@vsolve/ui";
+import { Button, Card, ErrorState, Field, Input, cn } from "@vsolve/ui";
+import { KeyRound, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 
 import { getApiClient } from "@/lib/api/browser";
@@ -71,30 +72,68 @@ export function CompactStepUpGate({
   const open = opened || Boolean(reason);
 
   return (
-    <Card className="px-4 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-text-secondary">
-          {session ? (
-            <>
-              <span className="font-semibold text-success-text">✓ Confirmed it is you</span> at{" "}
-              <time dateTime={session.stepped_up_at} data-numeric>
-                {formatStamp(session.stepped_up_at)}
-              </time>
-              . Approving and paying will work until it lapses.
-            </>
-          ) : (
-            <>
-              <span className="font-semibold text-text">Approving, paying and correcting</span>{" "}
-              need a quick code to confirm it is you.
-            </>
-          )}
-        </p>
+    <Card
+      padding="none"
+      className={cn(
+        "px-4 py-3.5 sm:px-5",
+        reason
+          ? "border-warning-line bg-warning-surface/25"
+          : session
+            ? "border-success-line/60 bg-surface"
+            : "border-line bg-surface",
+      )}
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3 sm:items-center">
+          <span
+            className={cn(
+              "grid h-8 w-8 shrink-0 place-items-center rounded-lg",
+              session
+                ? "bg-success-surface text-success-text"
+                : reason
+                  ? "bg-warning-surface text-warning-text"
+                  : "bg-surface-sunken text-text-secondary",
+            )}
+          >
+            {session ? (
+              <ShieldCheck aria-hidden className="h-4 w-4" />
+            ) : (
+              <KeyRound aria-hidden className="h-4 w-4" />
+            )}
+          </span>
+          <p className="text-sm leading-5 text-text-secondary">
+            {session ? (
+              <>
+                <span className="font-semibold text-success-text">✓ Confirmed it is you</span> at{" "}
+                <time dateTime={session.stepped_up_at} data-numeric>
+                  {formatStamp(session.stepped_up_at)}
+                </time>
+                . Approving and paying will work until it lapses.
+              </>
+            ) : (
+              <>
+                <span className="font-semibold text-text">Approving, paying and correcting</span>{" "}
+                need a quick code to confirm it is you.
+              </>
+            )}
+          </p>
+        </div>
         {!open ? (
-          <Button size="sm" variant={session ? "ghost" : "primary"} onClick={() => setOpened(true)}>
+          <Button
+            size="sm"
+            variant={session ? "ghost" : reason ? "primary" : "secondary"}
+            className="w-full shrink-0 sm:w-auto"
+            onClick={() => setOpened(true)}
+          >
             {session ? "Confirm again" : "Confirm it is you"}
           </Button>
         ) : reason ? null : (
-          <Button size="sm" variant="ghost" onClick={() => setOpened(false)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="w-full shrink-0 sm:w-auto"
+            onClick={() => setOpened(false)}
+          >
             Not now
           </Button>
         )}
@@ -109,12 +148,14 @@ export function CompactStepUpGate({
         />
       ) : null}
       {open ? (
-        <OtpStepUpForm
-          onSteppedUp={(stepped) => {
-            setOpened(false);
-            onSteppedUp(stepped);
-          }}
-        />
+        <div className="mt-3.5 border-t border-line pt-1">
+          <OtpStepUpForm
+            onSteppedUp={(stepped) => {
+              setOpened(false);
+              onSteppedUp(stepped);
+            }}
+          />
+        </div>
       ) : null}
     </Card>
   );

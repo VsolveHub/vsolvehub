@@ -3,6 +3,8 @@
 import { cn } from "@vsolve/ui";
 import { useState } from "react";
 
+import { CHIP_STRIP_STYLES } from "@/features/money/service-tabs";
+
 import { GuardrailPolicyPanel } from "./guardrail-policy-panel";
 import { WorkItemCatalog } from "./work-item-catalog";
 
@@ -36,7 +38,7 @@ export function WorkItemsBoard() {
         </p>
       </div>
 
-      <div role="tablist" aria-label="Work items sections" className="flex flex-wrap gap-2 border-b border-line pb-2">
+      <div role="tablist" aria-label="Work items sections" className={`${CHIP_STRIP_STYLES} border-b border-line pb-2`}>
         {SECTIONS.map((entry) => (
           <button
             key={entry.key}
@@ -45,7 +47,7 @@ export function WorkItemsBoard() {
             aria-selected={section === entry.key}
             onClick={() => setSection(entry.key)}
             className={cn(
-              "min-h-11 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors",
+              "min-h-11 shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold transition-colors",
               section === entry.key
                 ? "bg-action text-action-text"
                 : "bg-surface-sunken text-text-secondary hover:text-text",

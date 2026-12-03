@@ -83,7 +83,7 @@ export function PartnerDirectory({
   return (
     <div className="space-y-4">
       <div className="bg-surface border border-line rounded-card p-4 shadow-card space-y-4">
-        <Field label="Search">
+        <Field label="Search" showOptional={false}>
           <Input
             type="search"
             value={search}
@@ -92,7 +92,7 @@ export function PartnerDirectory({
             onChange={(event) => setSearch(event.target.value)}
           />
         </Field>
-        <Field label="Application status">
+        <Field label="Application status" showOptional={false}>
           <Select
             value={filters.status ?? ""}
             onChange={(event) =>
@@ -109,9 +109,7 @@ export function PartnerDirectory({
         </Field>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold text-text">
-            Skills <span className="font-normal text-text-secondary">(optional)</span>
-          </span>
+          <span className="text-sm font-semibold text-text">Skills</span>
           <PartnerSkillFilter
             skills={skills.data ?? []}
             selected={selectedSkills}
@@ -202,7 +200,7 @@ export function PartnerDirectory({
                       {row.skills.slice(0, ROW_SKILL_LIMIT).map((skill) => (
                         <span
                           key={skill.code}
-                          className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-sunken text-text-secondary ring-1 ring-line"
+                          className="px-2 py-0.5 rounded-full text-xs font-medium bg-surface-sunken text-text-secondary ring-1 ring-line"
                         >
                           {skill.name}
                         </span>
@@ -213,7 +211,7 @@ export function PartnerDirectory({
                             .slice(ROW_SKILL_LIMIT)
                             .map((skill) => skill.name)
                             .join(", ")}
-                          className="px-2 py-0.5 text-[11px] font-medium text-text-secondary"
+                          className="px-2 py-0.5 text-xs font-medium text-text-secondary"
                         >
                           +{row.skills.length - ROW_SKILL_LIMIT} more
                         </span>

@@ -132,7 +132,7 @@ function SkillFilterPanel({ skills, selected, onChange, listId, onClose }: Skill
   }, [clampedActiveIndex]);
 
   return (
-    <div className="flex w-full min-w-[16rem] flex-col gap-2">
+    <div className="flex w-full min-w-0 flex-col gap-2 sm:min-w-[16rem]">
       <Field label="Search skills" description="Partners with any selected skill are shown." showOptional={false}>
         <Input
           value={query}

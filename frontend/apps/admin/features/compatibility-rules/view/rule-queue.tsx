@@ -4,6 +4,8 @@ import { Badge, Button, Card, EmptyState, ErrorState, Spinner } from "@vsolve/ui
 import { useState } from "react";
 import type { Schemas } from "@vsolve/api-client";
 
+import { CHIP_STRIP_STYLES } from "@/features/money/service-tabs";
+
 import {
   describeLifecycle,
   describeMode,
@@ -58,12 +60,12 @@ export function RuleQueue({
   const items = rules.data?.pages.flatMap((page) => page.results) ?? [];
 
   return (
-    <section aria-labelledby="rule-queue-title">
+    <section aria-labelledby="rule-queue-title" className="flex h-full flex-col p-4 sm:p-5">
       <h2 id="rule-queue-title" className="text-base font-bold text-text">
         Compatibility rules
       </h2>
 
-      <div role="tablist" aria-label="Rule filters" className="mt-3 flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Rule filters" className={`${CHIP_STRIP_STYLES} mt-3`}>
         {FILTER_TABS.map((entry, index) => (
           <button
             key={entry.label}
@@ -72,7 +74,7 @@ export function RuleQueue({
             aria-selected={tab === index}
             onClick={() => setTab(index)}
             className={[
-              "min-h-11 rounded-control px-3 text-sm font-semibold",
+              "min-h-11 shrink-0 whitespace-nowrap rounded-control px-3 text-sm font-semibold",
               tab === index
                 ? "bg-action-secondary text-action-secondary-text"
                 : "bg-surface text-text-secondary hover:bg-surface-hover",

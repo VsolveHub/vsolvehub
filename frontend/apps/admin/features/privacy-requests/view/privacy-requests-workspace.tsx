@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useState } from "react";
 
+import { CHIP_STRIP_STYLES, filterChipStyles } from "@/features/money/service-tabs";
 import { isStepUpRequired, type StepUpSession } from "@/features/finance/queries";
 import { StepUpGate } from "@/features/finance/view/step-up-gate";
 
@@ -240,14 +241,14 @@ function RequestCard({
           <p className="mt-1 flex flex-wrap gap-3 text-sm">
             <Link
               href={`/operations/customers/${row.person.user_id}`}
-              className="font-semibold text-action-text hover:underline"
+              className="inline-flex min-h-10 items-center font-semibold text-text-link hover:underline sm:min-h-0"
             >
               Open account
             </Link>
             {row.person.partner_id ? (
               <Link
                 href={`/operations/partners?partner=${row.person.partner_id}`}
-                className="font-semibold text-action-text hover:underline"
+                className="inline-flex min-h-10 items-center font-semibold text-text-link hover:underline sm:min-h-0"
               >
                 Open partner
               </Link>
@@ -370,23 +371,23 @@ export function PrivacyRequestsWorkspace() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex gap-2" role="group" aria-label="Which requests">
-        <Button
-          size="sm"
-          variant={state === "open" ? "primary" : "outline"}
+      <div className={CHIP_STRIP_STYLES} role="group" aria-label="Which requests">
+        <button
+          type="button"
+          className={filterChipStyles(state === "open", "min-h-10 sm:min-h-8")}
           aria-pressed={state === "open"}
           onClick={() => setState("open")}
         >
           Open
-        </Button>
-        <Button
-          size="sm"
-          variant={state === "closed" ? "primary" : "outline"}
+        </button>
+        <button
+          type="button"
+          className={filterChipStyles(state === "closed", "min-h-10 sm:min-h-8")}
           aria-pressed={state === "closed"}
           onClick={() => setState("closed")}
         >
           Closed
-        </Button>
+        </button>
       </div>
 
       {stepUpReason ? (

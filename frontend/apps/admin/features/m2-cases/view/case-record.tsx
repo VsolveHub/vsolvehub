@@ -135,11 +135,11 @@ export function CaseEventTrail({ events }: { events: readonly CaseEvent[] }) {
               >
                 {event.body ? <p className="whitespace-pre-wrap">{event.body}</p> : null}
                 {pairs.length > 0 ? (
-                  <dl className="mt-1 grid gap-x-4 gap-y-0.5 sm:grid-cols-[auto_1fr]">
+                  <dl className="mt-1 grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-[auto_minmax(0,1fr)]">
                     {pairs.map((pair) => (
                       <div key={pair.key} className="contents">
                         <dt className="text-xs font-semibold text-text-secondary">{pair.key}</dt>
-                        <dd className="m-0 text-xs text-text-secondary">{pair.value}</dd>
+                        <dd className="m-0 break-words text-xs text-text-secondary">{pair.value}</dd>
                       </div>
                     ))}
                   </dl>

@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { usePagedList, type Page } from "@vsolve/query";
-import { Button, Card, EmptyState, Field, LoadMore, Textarea, formatMoney } from "@vsolve/ui";
+import { Button, Card, Dialog, EmptyState, Field, LoadMore, Textarea, formatMoney } from "@vsolve/ui";
 import { MapPin } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -145,7 +145,7 @@ export function MarketplaceQueue({
   const copy = decision ? ACTION_COPY[decision.action] : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6">
+    <div className="flex w-full max-w-5xl flex-col gap-4">
       {leading}
       <div>
         <h1 className="text-xl font-bold text-navy-900">{heading}</h1>
@@ -202,7 +202,7 @@ export function MarketplaceQueue({
           return (
             <li key={row.id} className="h-full">
               <Card padding="none" className="flex h-full flex-col overflow-hidden">
-                <div className="relative aspect-[4/3] shrink-0 bg-surface-sunken">
+                <div className="relative aspect-[4/3] shrink-0 overflow-hidden bg-surface-sunken">
                   {row.photoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={row.photoUrl} alt="" className="size-full object-cover" />
@@ -211,7 +211,7 @@ export function MarketplaceQueue({
                       No photo
                     </div>
                   )}
-                  <span className="absolute right-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-navy-900">
+                  <span className="absolute right-2 top-2 rounded-full bg-surface/95 px-2 py-0.5 text-xs font-semibold text-navy-900">
                     {statusLabel(row)}
                   </span>
                 </div>
@@ -261,43 +261,19 @@ export function MarketplaceQueue({
       <LoadMore hasMore={queue.hasMore} loading={queue.loadingMore} onLoadMore={queue.loadMore} />
 
       {decision && copy ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/50 p-4 backdrop-blur-sm">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="moderation-decision-title"
-            className="flex w-full max-w-lg flex-col overflow-hidden rounded-card border border-line bg-surface shadow-overlay"
-          >
-            <div className="px-5 pb-3 pt-5">
-              <h2 id="moderation-decision-title" className="text-base font-bold text-text">
-                {copy.title}
-              </h2>
-              <p className="mt-1 text-sm text-text-secondary">
-                {decision.row.title} · {copy.description}
-              </p>
-            </div>
-            <div className="px-5 py-2">
-              <Field
-                label="Reason"
-                required
-                showOptional={false}
-                description="Saved on the listing and the audit trail. Customers do not see this."
-              >
-                <Textarea
-                  rows={4}
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
-                />
-              </Field>
-              {command.isError ? (
-                <p className="mt-2 text-sm text-danger-text">
-                  {command.error instanceof Error
-                    ? command.error.message
-                    : "The decision could not be saved."}
-                </p>
-              ) : null}
-            </div>
-            <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4">
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) {
+              setDecision(null);
+              setReason("");
+              command.reset();
+            }
+          }}
+          title={copy.title}
+          description={`${decision.row.title} · ${copy.description}`}
+          footer={
+            <>
               <Button
                 variant="outline"
                 onClick={() => {
@@ -323,11 +299,31 @@ export function MarketplaceQueue({
               >
                 {copy.confirm}
               </Button>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        >
+          <Field
+            label="Reason"
+            required
+            showOptional={false}
+            description="Saved on the listing and the audit trail. Customers do not see this."
+          >
+            <Textarea
+              rows={4}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </Field>
+          {command.isError ? (
+            <p className="mt-2 text-sm text-danger-text">
+              {command.error instanceof Error
+                ? command.error.message
+                : "The decision could not be saved."}
+            </p>
+          ) : null}
+        </Dialog>
       ) : null}
-    </main>
+    </div>
   );
 }
 

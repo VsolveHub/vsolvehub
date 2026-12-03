@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageHeader } from "@vsolve/ui";
 import { FinanceWorkspace } from "@/features/finance/view/finance-workspace";
 
 export const metadata: Metadata = { title: "Refunds" };
@@ -20,9 +21,12 @@ export const metadata: Metadata = { title: "Refunds" };
  */
 export default function FinancePage() {
   return (
-    <>
-
+    <div>
+      <PageHeader
+        title="Refunds"
+        description="Pending provider reconciliations, step-up confirmation, and order-level refunds."
+      />
       <FinanceWorkspace />
-    </>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { describeError } from "@vsolve/query";
-import { Badge, Button, Card, ErrorState, Field, Input, Spinner } from "@vsolve/ui";
+import { Badge, Button, Card, ErrorState, Field, Input, Select, Spinner } from "@vsolve/ui";
 import { useMemo, useState } from "react";
 
 import {
@@ -286,7 +286,7 @@ function ActivateForm({
 
       <fieldset className="mt-4 rounded-control border border-line p-4">
         <legend className="px-1 text-sm font-semibold text-text">Dial caps</legend>
-        <div className="mt-1 grid gap-3 sm:grid-cols-3">
+        <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label="Miscellaneous cap (%)" required>
             <Input value={miscCap} inputMode="decimal" data-numeric onChange={(event) => setMiscCap(event.target.value)} />
           </Field>
@@ -307,8 +307,9 @@ function ActivateForm({
         </p>
         <ul className="mt-3 list-none space-y-2 p-0">
           {skillBands.map((row) => (
-            <li key={row.id} className="grid gap-2 sm:grid-cols-[1fr_8rem_8rem]">
-              <select
+            <li key={row.id} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
+              <Select
+                aria-label="Trade"
                 value={row.skillId}
                 onChange={(event) =>
                   setSkillBands((rows) =>
@@ -317,7 +318,7 @@ function ActivateForm({
                     ),
                   )
                 }
-                className="h-10 rounded-control border border-line bg-surface px-2 text-sm text-text"
+                className="text-sm"
               >
                 <option value="">Choose a trade…</option>
                 {skills.map((skill) => (
@@ -325,7 +326,7 @@ function ActivateForm({
                     {skill.name}
                   </option>
                 ))}
-              </select>
+              </Select>
               <Input
                 value={row.below}
                 placeholder="Below %"

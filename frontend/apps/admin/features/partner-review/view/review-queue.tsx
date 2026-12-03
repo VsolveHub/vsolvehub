@@ -5,6 +5,8 @@ import { Badge, Button, Card, EmptyState, ErrorState, Select, Spinner } from "@v
 import { Clock, Search, X } from "lucide-react";
 import { useState, useMemo } from "react";
 
+import { chipStripStyles } from "@/features/money/service-tabs";
+
 
 import { getApiClient } from "@/lib/api/browser";
 import { useApplicationQueue, type ApplicantTrack, type QueueFilters } from "../queries";
@@ -114,7 +116,7 @@ export function ReviewQueue({
       </div>
 
       {/* Filter Tabs */}
-      <div role="tablist" aria-label="Queue filters" className="mt-3 flex flex-wrap gap-1.5">
+      <div role="tablist" aria-label="Queue filters" className={chipStripStyles("mt-3 gap-1.5")}>
         {FILTER_TABS.map((entry, index) => {
           const isSelected = tab === index;
           return (
@@ -125,7 +127,7 @@ export function ReviewQueue({
               aria-selected={isSelected}
               onClick={() => setTab(index)}
               className={[
-                "min-h-11 rounded-control px-3 text-xs font-semibold transition-colors md:min-h-8 md:px-2.5",
+                "min-h-11 shrink-0 whitespace-nowrap rounded-control px-3 text-xs font-semibold transition-colors md:min-h-8 md:px-2.5",
                 isSelected
                   ? "bg-action-secondary text-action-secondary-text shadow-xs"
                   : "bg-surface text-text-secondary hover:bg-surface-hover hover:text-text border border-line",
@@ -232,22 +234,22 @@ export function ReviewQueue({
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                             <span className="font-bold text-sm text-text">{item.display_name}</span>
-                            <Badge tone="neutral" className="text-[11px]">
+                            <Badge tone="neutral" className="text-xs">
                               {TYPE_BADGE[item.track] ?? item.track}
                             </Badge>
                           </span>
 
                           {/* Ownership Badge */}
                           {isClaimedByMe ? (
-                            <Badge tone="success" className="text-[11px]">
+                            <Badge tone="success" className="text-xs">
                               Assigned to you
                             </Badge>
                           ) : isClaimedByOther ? (
-                            <Badge tone="neutral" className="text-[11px]">
+                            <Badge tone="neutral" className="text-xs">
                               Claimed
                             </Badge>
                           ) : (
-                            <Badge tone="info" className="text-[11px]">
+                            <Badge tone="info" className="text-xs">
                               Unassigned
                             </Badge>
                           )}
@@ -258,17 +260,17 @@ export function ReviewQueue({
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge
                               tone={STATUS_TONE[item.status] ?? "neutral"}
-                              className="text-[11px]"
+                              className="text-xs"
                             >
                               {STATUS_LABELS[item.status] ?? item.status.toLowerCase().replace(/_/g, " ")}
                             </Badge>
                             {item.area_pending ? (
-                              <Badge tone="warning" className="text-[11px]">
+                              <Badge tone="warning" className="text-xs">
                                 Area pending
                               </Badge>
                             ) : null}
                             {item.area_tag ? (
-                              <span className="text-[11px] font-medium text-text-secondary">
+                              <span className="text-xs font-medium text-text-secondary">
                                 {item.area_tag}
                               </span>
                             ) : null}
@@ -276,7 +278,7 @@ export function ReviewQueue({
 
                           {/* Submitted Date */}
                           {item.submitted_at ? (
-                            <span className="flex items-center gap-1 text-text-secondary text-[11px]">
+                            <span className="flex items-center gap-1 text-text-secondary text-xs">
                               <Clock className="h-3 w-3 text-text-muted" />
                               <time dateTime={item.submitted_at}>
                                 {new Intl.DateTimeFormat("en-IN", {
