@@ -61,7 +61,8 @@ describe("CategoryScreen at phone width", () => {
     expect(view.getByText("Home")).toBeTruthy();
     expect(view.queryByText("Back")).toBeNull();
     expect(view.getByText("1 service")).toBeTruthy();
-    expect(view.getByText("Masons by the day for your site.").props.numberOfLines).toBe(2);
+    // The whole description wraps; the phone kit never cuts text short.
+    expect(view.getByText("Masons by the day for your site.").props.numberOfLines).toBeUndefined();
     expect(view.getByText("Price confirmed before you pay")).toBeTruthy();
 
     await fireEvent.press(view.getByLabelText("Back to home"));

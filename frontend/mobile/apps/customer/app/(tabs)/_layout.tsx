@@ -550,8 +550,8 @@ export default function TabsLayout() {
                     maxFontSizeMultiplier={1.15}
                     className={
                       active
-                        ? "text-center text-[10px] font-bold leading-none text-action"
-                        : "text-center text-[10px] font-semibold leading-none text-text-secondary"
+                        ? "text-center text-xs font-bold leading-none text-action"
+                        : "text-center text-xs font-semibold leading-none text-text-secondary"
                     }
                   >
                     {tab.name}
