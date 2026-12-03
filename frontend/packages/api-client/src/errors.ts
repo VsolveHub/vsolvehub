@@ -312,6 +312,34 @@ function readFieldMessage(entry: unknown): string | null {
   return null;
 }
 
+/**
+ * Tries left on a one-time job code (start, arrival or completion), from a refused attempt.
+ *
+ * Contract 1.124.0 publishes `details.attempts_remaining` on `otp_invalid`,
+ * `m2_arrival_code_invalid` and `m2_project_completion_code_invalid`. Null for any other error,
+ * or for a server too old to say: the screen then says "wrong code" without a count rather than
+ * inventing one. 0 means the code is spent and the customer has to give a new one.
+ */
+export function codeAttemptsRemaining(error: unknown): number | null {
+  if (!(error instanceof ApiRequestError)) return null;
+  const details = error.details;
+  if (!details || typeof details !== "object" || Array.isArray(details)) return null;
+  const value = (details as { attempts_remaining?: unknown }).attempts_remaining;
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/** The three error codes a wrong one-time job code is refused with. */
+export const WRONG_JOB_CODE_ERRORS: ReadonlySet<string> = new Set([
+  "otp_invalid",
+  "m2_arrival_code_invalid",
+  "m2_project_completion_code_invalid",
+]);
+
+/** Whether this error is a refused job code, as opposed to a network or state failure. */
+export function isWrongJobCode(error: unknown): boolean {
+  return error instanceof ApiRequestError && WRONG_JOB_CODE_ERRORS.has(error.code);
+}
+
 /** Base class so callers can catch every failure this package produces. */
 export abstract class ApiClientError extends Error {
   abstract readonly isTransportRetryable: boolean;

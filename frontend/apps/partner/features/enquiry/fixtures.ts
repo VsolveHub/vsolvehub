@@ -120,6 +120,7 @@ export function siteVisit(overrides: Partial<Schemas["SiteVisit"]> = {}): Schema
     completed_at: null,
     estimate_due_at: null,
     cancellation_reason_code: "",
+    arrival_code_length: 4,
     ...overrides,
   };
 }

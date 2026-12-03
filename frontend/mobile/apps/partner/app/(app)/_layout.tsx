@@ -8,6 +8,7 @@ import { Platform, useWindowDimensions } from "react-native";
 
 import { usePartnerApplication } from "@/features/application/queries";
 import { LiveOfferSheet } from "@/features/crew-offer/view/live-offer-sheet";
+import { VisitOfferSheet } from "@/features/offers/view/visit-offer-sheet";
 import { PartnerPresenceProvider } from "@/features/presence/view/partner-presence-provider";
 import { PARTNER_ROLE, routeRequiresPartnerRole } from "@/features/session/chrome";
 import { homeForApplication } from "@/features/session/model/redirect";
@@ -94,6 +95,7 @@ export default function AppLayout() {
           <>
             <Slot />
             {isApprovedPartner && !isApplyRoute ? <LiveOfferSheet /> : null}
+            {isApprovedPartner && !isApplyRoute ? <VisitOfferSheet /> : null}
           </>
         )}
       </PartnerPresenceProvider>

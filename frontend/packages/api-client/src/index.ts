@@ -19,6 +19,8 @@ export {
   ApiRequestError,
   ApiNetworkError,
   ApiContractError,
+  codeAttemptsRemaining,
+  isWrongJobCode,
   isApiClientError,
   isApiRequestError,
   isTransportRetryable,

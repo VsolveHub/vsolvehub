@@ -17,8 +17,9 @@ from apps.fulfilment.otp import (
     verify_start_otp,
 )
 from apps.fulfilment.services import mark_arrived, mark_en_route
-from apps.identity.models import User
-from tests.fulfilment.conftest import create_booked_group
+from apps.identity.models import Role, User, UserRole
+from tests.fulfilment.conftest import BookedGroup, create_booked_group
+from tests.helpers import force_role_client
 
 pytestmark = [
     pytest.mark.django_db(transaction=True),
@@ -26,6 +27,12 @@ pytestmark = [
     # steps are tested in tests/fulfilment/test_partner_time_gates.py.
     pytest.mark.usefixtures("partner_gates_open"),
 ]
+
+
+def _partner_client(booked: BookedGroup) -> APIClient:
+    role, _created = Role.objects.get_or_create(code="partner", defaults={"name": "Partner"})
+    UserRole.objects.get_or_create(user=booked.partner.user, role=role, revoked_at=None)
+    return force_role_client(user=booked.partner.user, role_code="partner")
 
 
 def _arrived(key_prefix: str) -> object:
@@ -60,7 +67,8 @@ def test_request_then_verify_start_otp_starts_work_and_materializes_tasks() -> N
         booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
     )
     assert issued.development_code is not None
-    assert len(issued.development_code) == 6
+    # Four digits (`JOB_CODE_LENGTH`): read out at the door, unlike the six-digit sign-in code.
+    assert len(issued.development_code) == 4
 
     started = verify_start_otp(
         booking_id=booking.id,
@@ -99,6 +107,84 @@ def test_verify_start_otp_with_wrong_code_is_refused_and_counts_the_attempt() ->
     assert otp.failed_attempts == 1
     booking.refresh_from_db()
     assert booking.status == Booking.Status.ARRIVED
+
+
+def test_a_wrong_start_code_says_how_many_tries_are_left() -> None:
+    booked = _arrived("otp-tries-left")
+    booking = booked.booking
+    request_start_otp(
+        booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
+    )
+    otp = BookingOtp.objects.get(booking=booking)
+
+    with pytest.raises(OtpInvalidApiError) as first:
+        verify_start_otp(
+            booking_id=booking.id,
+            partner_id=booked.partner.id,
+            expected_version=booking.version,
+            code="99999",
+        )
+    assert first.value.api_details == {"attempts_remaining": otp.max_attempts - 1}
+
+    for _ in range(otp.max_attempts - 1):
+        with pytest.raises(OtpInvalidApiError):
+            verify_start_otp(
+                booking_id=booking.id,
+                partner_id=booked.partner.id,
+                expected_version=booking.version,
+                code="99999",
+            )
+    # Locked: no tries left, so the Partner's screen asks for a new code instead of a retype.
+    with pytest.raises(OtpInvalidApiError) as locked:
+        verify_start_otp(
+            booking_id=booking.id,
+            partner_id=booked.partner.id,
+            expected_version=booking.version,
+            code="99999",
+        )
+    assert locked.value.api_details == {"attempts_remaining": 0}
+
+
+def test_the_partner_verify_endpoint_publishes_tries_left_in_the_error_details() -> None:
+    booked = _arrived("otp-tries-left-api")
+    booking = booked.booking
+    request_start_otp(
+        booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
+    )
+    partner = _partner_client(booked)
+
+    response = partner.post(
+        f"/api/v1/partner/bookings/{booking.id}/start-otp/verify/",
+        {"expected_version": booking.version, "code": "99999"},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="otp-tries-left-api-1",
+    )
+
+    assert response.status_code == HTTPStatus.BAD_REQUEST
+    error = response.json()["error"]
+    assert error["code"] == "otp_invalid"
+    otp = BookingOtp.objects.get(booking=booking)
+    assert error["details"]["attempts_remaining"] == otp.max_attempts - 1
+    # The regression: the spent guess used to roll back with the refusal inside the idempotent
+    # command's transaction, so over HTTP the five-try limit never applied.
+    assert otp.failed_attempts == 1
+
+
+def test_job_codes_are_four_digits_and_sign_in_codes_stay_six(settings: SettingsWrapper) -> None:
+    """The split is the decision: a sign-in code is guessable from anywhere, a job code is not."""
+
+    assert settings.JOB_CODE_LENGTH == 4
+    assert settings.OTP_CODE_LENGTH == 6
+
+
+def test_the_partner_job_read_publishes_the_start_code_length() -> None:
+    booked = _arrived("otp-length-read")
+    partner = _partner_client(booked)
+
+    response = partner.get(f"/api/v1/partner/bookings/{booked.booking.id}/")
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.json()["start_code_length"] == 4
 
 
 def test_verify_start_otp_locks_out_after_max_attempts() -> None:
@@ -234,7 +320,7 @@ def test_start_code_is_returned_to_the_customer_when_development_codes_are_off(
 
     assert response.status_code == HTTPStatus.OK
     body = response.json()
-    assert len(body["code"]) == settings.OTP_CODE_LENGTH
+    assert len(body["code"]) == settings.JOB_CODE_LENGTH
     assert body["development_code"] is None
     started = verify_start_otp(
         booking_id=booking.id,
@@ -254,7 +340,7 @@ def test_job_start_does_not_depend_on_the_sms_provider(settings: SettingsWrapper
         booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
     )
 
-    assert len(issued.code) == settings.OTP_CODE_LENGTH
+    assert len(issued.code) == settings.JOB_CODE_LENGTH
     started = verify_start_otp(
         booking_id=booking.id,
         partner_id=booked.partner.id,

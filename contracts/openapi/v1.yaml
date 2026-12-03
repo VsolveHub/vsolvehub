@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.123.0
+  version: 1.124.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -6298,6 +6298,133 @@ paths:
         '204':
           description: No response body
         '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/mobile/partner/job-alerts/:
+    get:
+      operationId: mobile_partner_job_alerts_read
+      description: Whether this Partner's phone is set up to ring for job offers.
+      tags:
+      - Mobile
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAlertHealth'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/mobile/partner/job-alerts/receipts/:
+    post:
+      operationId: mobile_partner_job_alerts_receipts
+      description: The offers this phone rang for, reported when the app next opens.
+      tags:
+      - Mobile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobAlertReceiptsRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JobAlertReceiptsRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JobAlertReceiptsRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAlertReceiptsResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/mobile/partner/job-alerts/setup/:
+    post:
+      operationId: mobile_partner_job_alerts_setup
+      description: 'The Partner''s answer after a test alert: "I heard it", or not.'
+      tags:
+      - Mobile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobAlertSetupRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JobAlertSetupRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JobAlertSetupRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAlertHealth'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/mobile/partner/job-alerts/test/:
+    post:
+      operationId: mobile_partner_job_alerts_test
+      description: Ring this Partner's phone once, through the same path as a real
+        job offer.
+      tags:
+      - Mobile
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAlertTest'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '429':
           content:
             application/json:
               schema:
@@ -30868,6 +30995,9 @@ components:
           - $ref: '#/components/schemas/AccessReceipt'
           nullable: true
           readOnly: true
+        completion_code_length:
+          type: integer
+          readOnly: true
         server_now:
           type: string
           format: date-time
@@ -30890,6 +31020,7 @@ components:
       - commission_paise
       - commission_treatment
       - completed_at
+      - completion_code_length
       - contact_released_at
       - created_at
       - crew_terms
@@ -32783,6 +32914,106 @@ components:
         * `BUDGET_TOO_LOW` - Budget is below what this costs
         * `UNCLEAR_SCOPE` - Cannot tell what is being asked for
         * `OTHER` - Another reason
+    JobAlertChecksRequest:
+      type: object
+      description: The phone's own settings as the app read them. Null where this
+        app build cannot tell.
+      properties:
+        notifications:
+          type: boolean
+          nullable: true
+        ring_on_silent:
+          type: boolean
+          nullable: true
+        full_screen:
+          type: boolean
+          nullable: true
+        battery_unrestricted:
+          type: boolean
+          nullable: true
+        alarm_volume:
+          type: boolean
+          nullable: true
+    JobAlertHealth:
+      type: object
+      description: |-
+        Whether this Partner's phone is set up to ring for job offers.
+
+        `needs_setup` is the one field the app acts on: true before the Partner has ever heard a test
+        alert, and true again when the phone stopped ringing for real offers (`missed_in_a_row`
+        reaching the limit). Otherwise the app stays quiet and only checks the phone's own settings.
+      properties:
+        confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        native_alerts:
+          type: boolean
+        missed_in_a_row:
+          type: integer
+          minimum: 0
+        needs_setup:
+          type: boolean
+      required:
+      - confirmed_at
+      - missed_in_a_row
+      - native_alerts
+      - needs_setup
+    JobAlertReceiptRequest:
+      type: object
+      properties:
+        offer_id:
+          type: string
+          format: uuid
+        alerted_at:
+          type: string
+          format: date-time
+      required:
+      - alerted_at
+      - offer_id
+    JobAlertReceiptsRequestRequest:
+      type: object
+      properties:
+        receipts:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobAlertReceiptRequest'
+          maxItems: 100
+      required:
+      - receipts
+    JobAlertReceiptsResult:
+      type: object
+      properties:
+        recorded:
+          type: integer
+          minimum: 0
+      required:
+      - recorded
+    JobAlertSetupRequestRequest:
+      type: object
+      properties:
+        heard:
+          type: boolean
+        checks:
+          $ref: '#/components/schemas/JobAlertChecksRequest'
+        app_version:
+          type: string
+          maxLength: 32
+      required:
+      - heard
+    JobAlertTest:
+      type: object
+      description: Whether the test alert left the server; `failure_code` says why
+        not when it did not.
+      properties:
+        sent:
+          type: boolean
+        failure_code:
+          type: string
+          nullable: true
+      required:
+      - failure_code
+      - sent
     JobCategory:
       type: object
       properties:
@@ -34493,6 +34724,11 @@ components:
           format: uuid
           nullable: true
           readOnly: true
+        booking_id:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
         fulfilment_unit_id:
           type: string
           format: uuid
@@ -34563,6 +34799,7 @@ components:
           readOnly: true
       required:
       - approximate_area
+      - booking_id
       - checkout_id
       - commission
       - created_at
@@ -39537,6 +39774,9 @@ components:
           type: string
           nullable: true
           readOnly: true
+        start_code_length:
+          type: integer
+          readOnly: true
         server_now:
           type: string
           format: date-time
@@ -39567,6 +39807,7 @@ components:
       - server_now
       - service_lines
       - site_address
+      - start_code_length
       - status
       - version
       - work_tasks
@@ -52047,8 +52288,12 @@ components:
           type: string
           readOnly: true
           pattern: ^[-a-zA-Z0-9_]+$
+        arrival_code_length:
+          type: integer
+          readOnly: true
       required:
       - adjusts_against_final_price
+      - arrival_code_length
       - arrival_confirmed_at
       - arrival_method
       - cancellation_reason_code
@@ -54381,12 +54626,15 @@ components:
           nullable: true
         can_issue:
           type: boolean
+        code_length:
+          type: integer
         server_now:
           type: string
           format: date-time
       required:
       - can_issue
       - code
+      - code_length
       - expires_at
       - server_now
     VisitArrivalCodeEntryRequest:
@@ -54394,8 +54642,9 @@ components:
       description: |-
         What the vendor types in.
 
-        Bounded rather than free text: the length is fixed by `OTP_CODE_LENGTH`, and accepting an
-        unbounded string would hand the hasher arbitrary input on an unauthenticated-ish guess path.
+        Bounded rather than free text: new codes are `JOB_CODE_LENGTH` digits, and a code issued
+        before that changed still verifies, so the bounds hold both. Accepting an unbounded string
+        would hand the hasher arbitrary input on an unauthenticated-ish guess path.
       properties:
         code:
           type: string

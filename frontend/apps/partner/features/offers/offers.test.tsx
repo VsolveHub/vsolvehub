@@ -26,6 +26,9 @@ const client = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELE
 
 vi.mock("@/lib/api/browser", () => ({ getApiClient: () => client }));
 
+const routerPush = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: routerPush }) }));
+
 const { OfferInbox } = await import("./view/offer-inbox");
 const { isOfferSettled, isTraversingHistory, offerCommandIntentKey } = await import("./queries");
 

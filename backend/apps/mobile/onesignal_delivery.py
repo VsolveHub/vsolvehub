@@ -59,6 +59,25 @@ _NO_DEVICE_MARKERS = ("not subscribed", "invalid_aliases", "no subscribers")
 #: Older than this, a push is not sent: see `_refusal`.
 _STALE_AFTER = timedelta(minutes=30)
 
+#: The job offer's two answers, as phone notification buttons. The ids are the offer command's
+#: own actions, so the app needs no mapping.
+OFFER_BUTTONS: tuple[dict[str, str], ...] = (
+    {"id": "accept", "text": "Accept"},
+    {"id": "decline", "text": "Not for me"},
+)
+
+#: Keys of an offer's context copied into the push `data`. The last three are what the phone's
+#: full-screen job alert shows.
+_OFFER_DATA_KEYS = (
+    "offer_id",
+    "fulfilment_unit_id",
+    "booking_id",
+    "expires_at",
+    "requested_start",
+    "service_label",
+    "area",
+)
+
 _PATH_BY_TARGET: dict[str, str] = {
     "PARTNER_OFFERS": "/work/offers",
     "PARTNER_WORK": "/work/all",
@@ -124,6 +143,10 @@ def _offer_options(context: dict[str, Any]) -> dict[str, Any] | None:
         "priority": 10,
         "android_channel_id": getattr(settings, "ONESIGNAL_PARTNER_OFFER_CHANNEL_ID", "") or None,
         "collapse_id": f"offer-{offer_id}" if offer_id else None,
+        # Answer from the alert itself. The app reads the button's id as the click's
+        # `actionId` and sends the same accept or decline the offer card sends.
+        "buttons": list(OFFER_BUTTONS),
+        "android_visibility": 1,
     }
 
 
@@ -228,10 +251,13 @@ def deliver_push_intent_by_onesignal(
         "purpose": intent.purpose,
         "target": target,
     }
-    for key in ("offer_id", "fulfilment_unit_id", "booking_id", "expires_at", "requested_start"):
+    for key in _OFFER_DATA_KEYS:
         value = context.get(key)
         if isinstance(value, str) and value:
             data[key] = value
+    net_paise = context.get("net_paise")
+    if isinstance(net_paise, int) and not isinstance(net_paise, bool):
+        data["net_paise"] = net_paise
     outcome = _send(intent=intent, title=title, body=body, data=data, target=target)
     logger.info(
         "onesignal_push_intent_delivered",

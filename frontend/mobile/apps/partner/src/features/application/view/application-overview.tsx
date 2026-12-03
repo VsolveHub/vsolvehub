@@ -21,7 +21,9 @@ import { Pressable, View } from "react-native";
 import { progressSummary, stepProgress, type StepProgress } from "../model/progress";
 import { isEditable, replaceableRejectedDocuments } from "../model/readiness";
 import { documentLabel } from "../model/status";
-import { firstStepHref, isUnchosenDraft, trackPreview, type StartTrack } from "../model/steps";
+import { JobAlertsCard } from "@/features/job-alerts/view/job-alerts-card";
+
+import { firstStepHref, isListingTrack, isUnchosenDraft, trackPreview, type StartTrack } from "../model/steps";
 import { usePartnerApplication, usePartnerAvailability, useUpdateApplication } from "../queries";
 import { ApplicationStatusTracker } from "./status-banner";
 
@@ -572,6 +574,12 @@ function Standing({ application }: { application: Application }) {
 
       {/* 3. Switch Track Card ("Signed up for the wrong thing?") */}
       {application.status === "DRAFT" ? <SwitchTrack current={application.track} /> : null}
+
+      {/* Job alerts, once, while the application waits: set up now, ringing on the first day.
+          Only for partners who are sent job offers. */}
+      {application.status !== "DRAFT" && application.track !== "EMPLOYER" && !isListingTrack(application.track) ? (
+        <JobAlertsCard />
+      ) : null}
 
       {/* 4. History Timeline ("WHAT HAS HAPPENED") */}
       <History application={application} />

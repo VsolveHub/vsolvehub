@@ -27,7 +27,7 @@ import { useVisitDay } from "./use-visit-day";
  * attention while four other cards competed for it.
  *
  * So it is a route of its own (owner decision, 2026-09-01). Nothing on it but
- * the six boxes and what to do with them. It is reached deliberately, in two
+ * the code boxes and what to do with them. It is reached deliberately, in two
  * taps — "I've arrived", then "Start OTP" — because arriving and proving you
  * arrived are two different claims and only the second one starts a clock.
  *
@@ -141,11 +141,8 @@ function ArrivalEntry({
             )
           }
           isSubmitting={controls.arrival.isPending}
-          error={
-            controls.arrival.error
-              ? describeError(controls.arrival.error, "mutation").message
-              : null
-          }
+          error={controls.arrival.error ?? null}
+          codeLength={controls.visit.arrival_code_length}
         />
       </Card>
 

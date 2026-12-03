@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/work-stack/view/visit-job-view.tsx
-import { serverClock } from "@vsolve/api-client";
+import { codeAttemptsRemaining, isWrongJobCode, serverClock } from "@vsolve/api-client";
 import { describeError, useServerCountdown } from "@vsolve/query/native";
 import { ErrorState, Text, cn, formatMoney, useT } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
@@ -34,7 +34,7 @@ import { isInAppMapAvailable, useAreaCenter, usePartnerPosition, useVisitRoute }
 
 import { formatStartsIn, visitTimeline, type TimelineStep } from "../model/visit-timeline";
 import { BookingSupport } from "./booking-support";
-import { CodeBoxes } from "./code-boxes";
+import { CodeBoxes, wrongCodeMessage } from "./code-boxes";
 import { ConfirmAttendanceCard } from "./confirm-attendance-card";
 import { CompletionRating } from "./completion-rating";
 import { JobSheet, SHEET_SNAPS } from "./job-sheet";
@@ -47,9 +47,6 @@ import { VisitRouteMap, describeRoute } from "./visit-route-map";
 
 /** Statuses that are about getting to the Customer: the map is the screen. */
 const MAP_STAGES: readonly VisitStatus[] = ["CONFIRMED", "EN_ROUTE", "ARRIVED"];
-
-/** The shortest start code the Partner may submit; the server decides whether it is right. */
-const MIN_CODE_DIGITS = 4;
 
 /**
  * The visit screen, one layout per stage (owner decision, 5 November 2026; spec in
@@ -126,6 +123,23 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
   const bottomInset = areaHeight * SHEET_SNAPS[startSnap]!;
   // The timeline already says when "I am on my way" opens; a notice only adds what it cannot.
   const showGateNotice = gate !== null && !(booked && gate.state === "not_yet");
+  // From the server (contract 1.124.0), never guessed here.
+  const codeLength = visit.start_code_length;
+  const wrongCode = isWrongJobCode(verify.error);
+
+  function submitCode(digits: string) {
+    if (digits.length !== codeLength || verify.isPending) return;
+    verify.mutate(
+      { bookingId: visit.id, expectedVersion: visit.version, code: digits },
+      {
+        // Cleared so the next try is four deliberate taps: left in place, the first digit changed
+        // would resubmit the wrong code and spend another try before the fix was finished.
+        onError: (error) => {
+          if (isWrongJobCode(error)) setCode("");
+        },
+      },
+    );
+  }
 
   let footer: React.ReactNode = null;
   if (canGoEnRoute(visit)) {
@@ -138,8 +152,8 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
         tone="success"
         icon="power"
         label={t("work.visitJob.startWork")}
-        disabled={code.length < MIN_CODE_DIGITS || verify.isPending}
-        onPress={() => verify.mutate({ bookingId: visit.id, expectedVersion: visit.version, code })}
+        disabled={code.length !== codeLength || verify.isPending}
+        onPress={() => submitCode(code)}
       />
     );
   }
@@ -178,7 +192,7 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
       {areaHeight > 0 ? (
         <JobSheet key={visit.status} accessibilityLabel={t("work.engagementDetail.disclosure.jobDetails")} containerHeight={areaHeight} initialSnap={startSnap as 0 | 1} footer={footer}>
         {commands.error ? <CommandFailure error={commands.error} /> : null}
-        {verify.error ? <CommandFailure error={verify.error} /> : null}
+        {verify.error && !wrongCode ? <CommandFailure error={verify.error} /> : null}
 
         {atDoor ? (
           <View className="gap-4">
@@ -186,7 +200,23 @@ function MapStage({ visit, gate, commands }: { readonly visit: PartnerVisit; rea
               <Text className="text-xl font-extrabold text-text">{contact ? `Ask ${contact.firstName} for the start code` : "Ask the customer for the start code"}</Text>
               <Text className="mt-1 text-sm leading-5 text-text-secondary">{t("screens.typeTheDigitsTheyReadOut")}</Text>
             </View>
-            <CodeBoxes value={code} onChange={setCode} error={verify.isError} />
+            <CodeBoxes
+              length={codeLength}
+              value={code}
+              onChange={(next) => {
+                setCode(next);
+                if (verify.isError) verify.reset();
+              }}
+              onComplete={submitCode}
+              error={wrongCode}
+              disabled={verify.isPending}
+            />
+            <Text
+              accessibilityLiveRegion="polite"
+              className={cn("text-center text-sm", wrongCode ? "font-semibold text-danger-text" : "text-text-muted")}
+            >
+              {wrongCode ? wrongCodeMessage(t, codeAttemptsRemaining(verify.error)) : t("work.jobCode.hint")}
+            </Text>
           </View>
         ) : (
           <View>

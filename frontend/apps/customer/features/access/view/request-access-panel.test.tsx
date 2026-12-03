@@ -83,6 +83,7 @@ function heldVisit(id = "visit-1"): Schemas["SiteVisit"] {
     completed_at: null,
     estimate_due_at: null,
     cancellation_reason_code: "",
+    arrival_code_length: 4,
   };
 }
 
@@ -267,6 +268,7 @@ function scheduledVisit(id: string): Schemas["SiteVisit"] {
     completed_at: null,
     estimate_due_at: null,
     cancellation_reason_code: "",
+    arrival_code_length: 4,
   };
 }
 
@@ -290,6 +292,7 @@ function mockVisitReads(state: Schemas["VisitPlanState"]) {
           code: "482916",
           expires_at: "2026-09-04T02:45:00.000Z",
           can_issue: true,
+          code_length: 4,
           server_now: "2026-09-01T08:00:00.000Z",
         }),
       );

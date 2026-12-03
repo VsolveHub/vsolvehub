@@ -1,13 +1,19 @@
 """Native sign-in. The session is the same Django session the web uses."""
 
 import logging
+from typing import cast
 
 from django.conf import settings
 from django.http import HttpRequest
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
-from rest_framework.exceptions import AuthenticationFailed, ValidationError
-from rest_framework.permissions import AllowAny
+from rest_framework.exceptions import (
+    AuthenticationFailed,
+    PermissionDenied,
+    Throttled,
+    ValidationError,
+)
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -21,9 +27,22 @@ from apps.identity.services import (
     create_authenticated_session,
     verify_login_otp,
 )
+from apps.mobile.job_alerts import (
+    JobAlertHealth,
+    JobAlertTestThrottledError,
+    job_alert_health,
+    record_receipts,
+    record_setup,
+    send_test_alert,
+)
 from apps.mobile.serializers import (
     AppConfigQuerySerializer,
     AppConfigSerializer,
+    JobAlertHealthSerializer,
+    JobAlertReceiptsRequestSerializer,
+    JobAlertReceiptsResultSerializer,
+    JobAlertSetupRequestSerializer,
+    JobAlertTestSerializer,
     MobileAuthenticatedSessionSerializer,
     MobileOtpVerifySerializer,
     PushDeviceRegisterSerializer,
@@ -38,6 +57,9 @@ from apps.mobile.services import (
     unregister_device,
     version_is_below,
 )
+from apps.partners.models import PartnerProfile
+from apps.partners.permissions import IsPartnerOrApplicant
+from apps.partners.selectors import partner_profile_for_user
 from common.errors.serializers import ApiErrorSerializer
 
 logger = logging.getLogger(__name__)
@@ -161,6 +183,112 @@ class PushDeviceUnregisterView(APIView):
             expo_push_token=serializer.validated_data["expo_push_token"],
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _partner(request: Request) -> tuple[User, PartnerProfile]:
+    user = cast(User, request.user)
+    profile = partner_profile_for_user(user)
+    if profile is None:
+        raise PermissionDenied("Only a Partner's phone rings for job offers.")
+    return user, profile
+
+
+def _health_body(health: JobAlertHealth) -> dict[str, object]:
+    return {
+        "confirmed_at": health.confirmed_at,
+        "native_alerts": health.native_alerts,
+        "missed_in_a_row": health.missed_in_a_row,
+        "needs_setup": health.needs_setup,
+    }
+
+
+class PartnerJobAlertsView(APIView):
+    """Whether this Partner's phone is set up to ring for job offers."""
+
+    permission_classes = (IsAuthenticated, IsPartnerOrApplicant)
+
+    @extend_schema(
+        tags=["Mobile"],
+        operation_id="mobile_partner_job_alerts_read",
+        responses={200: JobAlertHealthSerializer, 403: ApiErrorSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        user, profile = _partner(request)
+        health = job_alert_health(user=user, partner=profile)
+        return Response(JobAlertHealthSerializer(_health_body(health)).data)
+
+
+class PartnerJobAlertSetupView(APIView):
+    """The Partner's answer after a test alert: "I heard it", or not."""
+
+    permission_classes = (IsAuthenticated, IsPartnerOrApplicant)
+
+    @extend_schema(
+        tags=["Mobile"],
+        operation_id="mobile_partner_job_alerts_setup",
+        request=JobAlertSetupRequestSerializer,
+        responses={200: JobAlertHealthSerializer, 400: ApiErrorSerializer, 403: ApiErrorSerializer},
+    )
+    def post(self, request: Request) -> Response:
+        user, profile = _partner(request)
+        serializer = JobAlertSetupRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        record_setup(
+            user=user,
+            heard=bool(data["heard"]),
+            checks=cast(dict[str, object], data.get("checks") or {}),
+            app_version=str(data.get("app_version") or ""),
+        )
+        health = job_alert_health(user=user, partner=profile)
+        return Response(JobAlertHealthSerializer(_health_body(health)).data)
+
+
+class PartnerJobAlertTestView(APIView):
+    """Ring this Partner's phone once, through the same path as a real job offer."""
+
+    permission_classes = (IsAuthenticated, IsPartnerOrApplicant)
+
+    @extend_schema(
+        tags=["Mobile"],
+        operation_id="mobile_partner_job_alerts_test",
+        request=None,
+        responses={200: JobAlertTestSerializer, 403: ApiErrorSerializer, 429: ApiErrorSerializer},
+    )
+    def post(self, request: Request) -> Response:
+        user, _profile = _partner(request)
+        try:
+            sent, failure_code = send_test_alert(user=user)
+        except JobAlertTestThrottledError as exc:
+            raise Throttled(wait=exc.retry_after_seconds) from exc
+        return Response(JobAlertTestSerializer({"sent": sent, "failure_code": failure_code}).data)
+
+
+class PartnerJobAlertReceiptsView(APIView):
+    """The offers this phone rang for, reported when the app next opens."""
+
+    permission_classes = (IsAuthenticated, IsPartnerOrApplicant)
+
+    @extend_schema(
+        tags=["Mobile"],
+        operation_id="mobile_partner_job_alerts_receipts",
+        request=JobAlertReceiptsRequestSerializer,
+        responses={
+            200: JobAlertReceiptsResultSerializer,
+            400: ApiErrorSerializer,
+            403: ApiErrorSerializer,
+        },
+    )
+    def post(self, request: Request) -> Response:
+        user, profile = _partner(request)
+        serializer = JobAlertReceiptsRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        recorded = record_receipts(
+            user=user,
+            partner=profile,
+            receipts=cast(list[dict[str, object]], serializer.validated_data["receipts"]),
+        )
+        return Response(JobAlertReceiptsResultSerializer({"recorded": recorded}).data)
 
 
 class AppConfigView(APIView):

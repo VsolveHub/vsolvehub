@@ -1,5 +1,44 @@
 # API Contract Changelog
 
+## 1.124.0 - One-tap accept, 4-digit job codes, job alerts that ring
+
+Additive. Built from the owner's 2 December 2026 report: "Take this job" needed a second tap, the
+customer was shown 6 digits while the partner's app drew 4 boxes, and offers rang only with the
+phone on ring mode.
+
+**Job codes (start, visit arrival, project completion)**
+
+- **Changed** new codes are `JOB_CODE_LENGTH` = **4** digits (was `OTP_CODE_LENGTH` = 6, which
+  stays 6 for sign-in). A code issued before the change still verifies: entry accepts 4–12 digits.
+- **Added** `start_code_length` on `PartnerBooking`, `arrival_code_length` on `SiteVisit`,
+  `completion_code_length` on `Engagement`, `code_length` on `VisitArrivalCode`: draw exactly
+  that many boxes. `StartOtp.code_length` and `ProjectCompletionCode.code_length` now say 4.
+- **Added** `error.details.attempts_remaining` on `otp_invalid`, `m2_arrival_code_invalid` and
+  `m2_project_completion_code_invalid`. 0 means "ask for a new code".
+- **Fixed** a wrong code over HTTP is now counted. It used to be rolled back with the refusal, so
+  the five-try limit never applied through the API. A refused attempt is not stored as the
+  idempotent answer: the same `Idempotency-Key` may be sent again with the corrected code.
+
+**Offers**
+
+- **Added** `booking_id` on `Offer`: set once the offer is `COMMITTED` and its job exists for this
+  Partner, so "Take this job" can open the job. Null while the customer has not paid yet.
+- **Changed** `GET /partner/offers/` drops `COMMITTED` offers 10 minutes after they were accepted.
+- **Added** the offer push (`partner.offer_created`) carries `buttons` (`accept`, `decline`, read
+  as the click's `actionId`), shows on the lock screen, reads "New job · ₹X to you" over the
+  service and area, and its `data` adds `service_label`, `area` and `net_paise`.
+
+**Job alerts (Partner app)**
+
+- **Added** `GET /mobile/partner/job-alerts/` (`JobAlertHealth`): `confirmed_at`, `native_alerts`,
+  `missed_in_a_row`, `needs_setup`.
+- **Added** `POST /mobile/partner/job-alerts/test/` (`JobAlertTest`): rings the phone once through
+  the job offer channel (`data.purpose` = `partner.job_alert_test`). 429 inside 20 seconds.
+- **Added** `POST /mobile/partner/job-alerts/setup/`, body `{heard, checks?, app_version?}`: "I heard
+  it" confirms the setup.
+- **Added** `POST /mobile/partner/job-alerts/receipts/`, body `{receipts: [{offer_id, alerted_at}]}`:
+  the offers this phone rang for. Two offers in a row with no ring asks for the setup again.
+
 ## 1.123.0 - Running late: the partner says when, the customer decides
 
 Additive. Built after the 1 December 2026 smoke test, where a partner late for a 9:00 visit found

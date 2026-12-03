@@ -121,6 +121,52 @@ def test_wrong_code_spends_an_attempt_even_though_completion_is_refused(world: M
     assert ProjectCompletionOtp.objects.get(engagement=engagement).failed_attempts == 1
 
 
+def test_completion_codes_are_four_digits_and_the_project_says_so(world: M2World) -> None:
+    engagement = _funded_project(world)
+
+    response = world.customer_client.post(f"/api/v1/engagements/{engagement.id}/completion-code/")
+
+    assert response.status_code == HTTPStatus.CREATED
+    body = response.json()
+    assert len(body["code"]) == 4
+    assert body["code_length"] == 4
+    read = world.vendor_client.get(f"/api/v1/engagements/{engagement.id}/")
+    assert read.status_code == HTTPStatus.OK
+    assert read.json()["completion_code_length"] == 4
+
+
+def test_a_wrong_completion_code_publishes_how_many_tries_are_left(world: M2World) -> None:
+    engagement = _funded_project(world)
+    issue_project_completion_code(engagement_id=engagement.id, customer=world.customer)
+    max_attempts = ProjectCompletionOtp.objects.get(engagement=engagement).max_attempts
+
+    response = world.vendor_client.post(
+        f"/api/v1/partner/engagements/{engagement.id}/completion/",
+        {"code": "99999"},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="completion-tries-left",
+    )
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    error = response.json()["error"]
+    assert error["code"] == "m2_project_completion_code_invalid"
+    assert error["details"] == {"attempts_remaining": max_attempts - 1}
+    # The regression: the spent guess used to roll back with the refusal, so over HTTP the
+    # five-try limit never applied.
+    assert ProjectCompletionOtp.objects.get(engagement=engagement).failed_attempts == 1
+
+    # The same key may be used again for the corrected code: a refusal is not a stored answer.
+    retry = world.vendor_client.post(
+        f"/api/v1/partner/engagements/{engagement.id}/completion/",
+        {"code": "99998"},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="completion-tries-left",
+    )
+    assert retry.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert retry.json()["error"]["details"] == {"attempts_remaining": max_attempts - 2}
+    assert ProjectCompletionOtp.objects.get(engagement=engagement).failed_attempts == 2
+
+
 def test_customer_code_closes_all_stages_without_evidence(world: M2World) -> None:
     engagement = _funded_project(world)
     issued = issue_project_completion_code(

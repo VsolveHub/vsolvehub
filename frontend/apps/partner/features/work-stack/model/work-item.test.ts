@@ -63,6 +63,7 @@ function directOffer(overrides: Partial<Offer> = {}): Offer {
   return {
     id: "d1",
     checkout_id: "c1",
+    booking_id: null,
     fulfilment_unit_id: "u1",
     unit_position: 1,
     starts_at: "2026-08-20T09:00:00Z",
@@ -142,6 +143,7 @@ function engagement(overrides: Partial<Engagement> = {}): Engagement {
     disputed_at: null,
     completed_at: null,
     access_receipt: null,
+    completion_code_length: 4,
     server_now: NOW,
     stages: [],
     created_at: "2026-08-15T06:00:00Z",
@@ -259,6 +261,7 @@ function job(overrides: Partial<PartnerVisit> = {}): PartnerVisit {
     directions_url: null,
     customer_first_name: null,
     customer_phone: null,
+    start_code_length: 4,
     server_now: NOW,
     ...overrides,
   };

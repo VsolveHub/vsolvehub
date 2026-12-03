@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 
+import { JobAlertsCard } from "@/features/job-alerts/view/job-alerts-card";
 import { NotificationPermissionSheet } from "@/features/onboarding/components/notification-permission-sheet";
 import { useApplyDock } from "../model/dock-context";
 import { hiringAsOf } from "../model/employer";
@@ -288,6 +289,10 @@ export function ReviewStep() {
           </View>
         </View>
       )}
+
+      {/* Job alerts, set up once here at registration (owner decision, 2 December 2026). Only for
+          partners who are sent job offers; it never blocks sending the application. */}
+      {!listing && application.track !== "EMPLOYER" ? <JobAlertsCard /> : null}
 
       {/* Main Step Frame matching reference images */}
       <StepFrame

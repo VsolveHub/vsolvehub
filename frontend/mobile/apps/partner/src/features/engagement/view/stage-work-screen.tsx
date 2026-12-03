@@ -14,6 +14,8 @@ import {
 } from "@/features/engagement/queries";
 import { useConfirmDaySettled } from "@/features/shift/queries";
 
+import { ProjectCompletionControl } from "./project-completion-control";
+
 export function ShiftDayScreen({ engagementId, stageId }: { engagementId: string; stageId: string }) {
   return <StageWork engagementId={engagementId} stageId={stageId} mode="day" />;
 }
@@ -100,6 +102,7 @@ function StageWork({
       >
         {t("rentals.ads.submitForReview")}
       </Button>
+      {mode === "stage" && engagement.data ? <ProjectCompletionControl engagement={engagement.data} /> : null}
       {start.error ? <Text className="text-sm text-danger-text">{describeError(start.error, "mutation").message}</Text> : null}
       {upload.error ? <Text className="text-sm text-danger-text">{upload.error instanceof Error ? upload.error.message : "The photo did not upload."}</Text> : null}
       {submit.error ? <Text className="text-sm text-danger-text">{describeError(submit.error, "mutation").message}</Text> : null}

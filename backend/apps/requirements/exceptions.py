@@ -5,6 +5,9 @@ the same shape as `apps.partners.exceptions.PartnerDomainError`, so `common/erro
 renders them without a second envelope.
 """
 
+from collections.abc import Mapping
+from typing import Any
+
 
 class RequirementDomainError(RuntimeError):
     def __init__(
@@ -14,12 +17,14 @@ class RequirementDomainError(RuntimeError):
         message: str,
         status_code: int,
         retryable: bool = False,
+        api_details: Mapping[str, Any] | None = None,
     ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.status_code = status_code
         self.retryable = retryable
+        self.api_details = api_details
 
 
 class RequirementNotFoundError(RequirementDomainError):

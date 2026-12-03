@@ -42,7 +42,7 @@ def _build_retry_session(retries: int = 3, backoff_factor: float = 0.5) -> reque
     return session
 
 
-def send_push_to_external_ids(  # noqa: PLR0917
+def send_push_to_external_ids(
     external_ids: list[str],
     heading: str,
     body: str,
@@ -56,6 +56,8 @@ def send_push_to_external_ids(  # noqa: PLR0917
     ttl: int | None = None,
     priority: int | None = 10,
     android_channel_id: str | None = None,
+    buttons: list[dict[str, str]] | None = None,
+    android_visibility: int | None = None,
 ) -> dict[str, Any]:
     """Send a push notification to specific users identified by their external_id aliases.
 
@@ -108,6 +110,13 @@ def send_push_to_external_ids(  # noqa: PLR0917
         payload["ttl"] = ttl
     if priority is not None:
         payload["priority"] = priority
+    # Phone-only action buttons (a browser reads `web_buttons`, which is never sent): a tap opens
+    # the app with the button's `id` as the click's `actionId`.
+    if buttons:
+        payload["buttons"] = buttons
+    # 1 = public: the whole alert shows on a locked screen.
+    if android_visibility is not None:
+        payload["android_visibility"] = android_visibility
 
     auth_prefix = "Key" if rest_api_key.startswith("os_v2_") else "Basic"
     headers = {

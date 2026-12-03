@@ -325,10 +325,19 @@ def _create_offer(
     # here is additive; renaming or removing one is a contract change.
     #
     #     {"offer_id": uuid, "fulfilment_unit_id": uuid,
-    #      "requested_start": iso8601, "expires_at": iso8601}
+    #      "requested_start": iso8601, "expires_at": iso8601,
+    #      "service_label": str, "area": str, "net_paise": int}
+    #
+    # The last three (additive) are what the phone's job alert shows, so a Partner
+    # can decide from the lock screen: the same facts the offer card shows, never the
+    # Customer's name or address.
     #
     # Keyed on the offer, not the unit: a redispatched unit gets a genuinely new
     # offer with a new deadline, and that is a new thing to be told about.
+    first_label = str(service_lines[0]["service_label"]) if service_lines else ""
+    service_label = (
+        f"{first_label} +{len(service_lines) - 1} more" if len(service_lines) > 1 else first_label
+    )
     request_notification(
         recipient_id=candidate.user_id,
         purpose="partner.offer_created",
@@ -340,6 +349,9 @@ def _create_offer(
             "fulfilment_unit_id": str(unit.id),
             "requested_start": unit.requested_start.isoformat(),
             "expires_at": offer.expires_at.isoformat(),
+            "service_label": service_label,
+            "area": unit.service_area.name,
+            "net_paise": gross_paise - commission_paise,
         },
         idempotency_key=f"offer-created:{offer.id}",
     )

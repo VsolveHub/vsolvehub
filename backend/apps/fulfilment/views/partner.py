@@ -27,12 +27,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.commerce.models import Booking
-from apps.foundation.services import ResponseBody, execute_idempotent
+from apps.foundation.services import CommitThenRaise, ResponseBody, execute_idempotent
 from apps.fulfilment import completion as completion_services
 from apps.fulfilment import recovery_services
 from apps.fulfilment.amendments import propose_scope_amendment
 from apps.fulfilment.evidence import record_work_evidence, request_work_evidence_upload
-from apps.fulfilment.exceptions import RoutingUnavailableApiError, SiteDetailsLockedApiError
+from apps.fulfilment.exceptions import (
+    OtpInvalidApiError,
+    RoutingUnavailableApiError,
+    SiteDetailsLockedApiError,
+)
 from apps.fulfilment.gates import booking_gates, discloses_site_details
 from apps.fulfilment.more_time import ask_for_more_time
 from apps.fulfilment.otp import verify_start_otp
@@ -435,13 +439,17 @@ class PartnerStartOtpVerifyView(_PartnerCommandView):
     def run(
         self, *, booking: Booking, profile: PartnerProfile, data: dict[str, Any], key: str
     ) -> None:
-        verify_start_otp(
-            booking_id=booking.id,
-            partner_id=profile.id,
-            expected_version=data["expected_version"],
-            code=data["code"],
-            idempotency_key=key,
-        )
+        try:
+            verify_start_otp(
+                booking_id=booking.id,
+                partner_id=profile.id,
+                expected_version=data["expected_version"],
+                code=data["code"],
+                idempotency_key=key,
+            )
+        except OtpInvalidApiError as exc:
+            # The wrong guess is spent and must stay spent: commit it, then refuse.
+            raise CommitThenRaise(exc) from exc
 
 
 class PartnerProposeAmendmentView(APIView):

@@ -55,6 +55,40 @@ class PushDevice(models.Model):
         return f"{self.app}:{self.platform}:{self.expo_push_token}"
 
 
+class PartnerJobAlertSetup(models.Model):
+    """A Partner's phone set up to ring for job offers, and proven to with a real test alert.
+
+    Asked once, during registration, and not again on every go-online: the app re-checks the
+    phone's settings silently each time and only speaks up when one has changed. This row is the
+    server's half of that promise. `confirmed_at` is when the Partner heard a real test alert sent
+    through the same push path as a job offer. `native_alerts` turns on once the phone reports
+    rings itself (`PartnerOffer.alerted_at`), the app build that can; only then can a run of
+    offers with no ring be read as "this phone is not ringing" and the setup asked for again.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="job_alert_setup",
+    )
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    native_alerts = models.BooleanField(default=False)
+    #: When this phone first reported a ring. Offers before it came to a build that could not
+    #: report rings, so they are never read as missed.
+    native_alerts_since = models.DateTimeField(null=True, blank=True)
+    #: The phone's own answers when the Partner last confirmed (notifications allowed, ring on
+    #: silent, lock-screen alert, battery saver). Kept so Operations can see why a phone misses.
+    checks = models.JSONField(default=dict, blank=True)
+    app_version = models.CharField(max_length=32, blank=True)
+    last_test_sent_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return f"{self.user_id}:{'confirmed' if self.confirmed_at else 'pending'}"
+
+
 class PushTicket(models.Model):
     """One Expo ticket for one device and one notification intent."""
 

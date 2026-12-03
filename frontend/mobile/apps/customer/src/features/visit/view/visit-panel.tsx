@@ -89,8 +89,11 @@ function StartCodePrompt({ visit }: { visit: Visit }) {
     <View className="mt-6 rounded-control bg-surface-sunken p-4 gap-2">
       <Text className="text-sm font-semibold text-text">Your start code</Text>
       <Text className="text-sm leading-6 text-text-secondary">
-        We will text you a {requestOtp.data?.code_length ?? 4}-digit code. Read it out to your
-        professional so they can start — it is how we confirm the right person is at your door.
+        {/* The length is the server's (`code_length`), so it is only named once a code exists;
+            before that a guessed "4-digit" or "6-digit" was wrong on one side or the other. */}
+        {requestOtp.data
+          ? `Your ${requestOtp.data.code_length}-digit code is ready. Read it out to your professional so they can start — it is how we confirm the right person is at your door.`
+          : "Get your start code and read it out to your professional so they can start — it is how we confirm the right person is at your door."}
       </Text>
       {requestOtp.isError ? (
         <ErrorState

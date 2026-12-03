@@ -7,7 +7,13 @@ import { ApprovalRequired } from "@/features/application/view/approval-required"
 
 import { OfferInbox } from "./offer-inbox";
 
-export function OffersGate() {
+export function OffersGate({
+  focusOfferId = null,
+  alertAction = null,
+}: {
+  focusOfferId?: string | null;
+  alertAction?: "accept" | "decline" | null;
+} = {}) {
   const t = useT();
   const application = usePartnerApplication();
   const isApproved = application.data?.status === "APPROVED";
@@ -25,7 +31,7 @@ export function OffersGate() {
             <Text className="text-text-secondary">{t("presence.account.loading")}</Text>
           </View>
         ) : isApproved ? (
-          <OfferInbox />
+          <OfferInbox focusOfferId={focusOfferId} alertAction={alertAction} />
         ) : (
           <ApprovalRequired detail="Offers start arriving once a reviewer has approved your application. This is not the same as there being no work — nothing is being offered to you yet." />
         )}

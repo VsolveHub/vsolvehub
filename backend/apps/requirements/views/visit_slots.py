@@ -9,6 +9,7 @@ import uuid
 from dataclasses import asdict
 from typing import Any, cast
 
+from django.conf import settings
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
@@ -17,7 +18,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.foundation.services import execute_idempotent
+from apps.foundation.services import CommitThenRaise, execute_idempotent
 from apps.identity.models import User
 from apps.partners.capabilities import assert_kyc_complete, workspace_grants
 from apps.partners.exceptions import PartnerDomainError
@@ -50,7 +51,12 @@ from apps.requirements.serializers import (
     VisitSlotGridSerializer,
     WorkspaceGrantListSerializer,
 )
-from apps.requirements.views.base import _idempotency_key, _partner_profile, _raise_api_error
+from apps.requirements.views.base import (
+    M2ApiException,
+    _idempotency_key,
+    _partner_profile,
+    _raise_api_error,
+)
 from common.errors.serializers import ApiErrorSerializer
 from common.schema import IDEMPOTENCY_KEY_HEADER
 from common.throttling import ThrottledWriteMixin
@@ -592,6 +598,7 @@ class SiteVisitArrivalCodeView(APIView):
                     "code": None if live is None else live.digits,
                     "expires_at": None if live is None else live.expires_at,
                     "can_issue": visit.status == SiteVisit.Status.SCHEDULED,
+                    "code_length": settings.JOB_CODE_LENGTH,
                     "server_now": timezone.now(),
                 }
             ).data
@@ -635,6 +642,7 @@ class SiteVisitArrivalCodeView(APIView):
                     "code": issued.digits,
                     "expires_at": issued.expires_at,
                     "can_issue": True,
+                    "code_length": settings.JOB_CODE_LENGTH,
                     "server_now": timezone.now(),
                 }
             ).data,
@@ -687,6 +695,9 @@ class SiteVisitArrivalWithCodeView(APIView):
                     vendor_user=actor,
                     code=code,
                 )
+            except access.ArrivalCodeInvalidError as exc:
+                # The wrong guess is spent and must stay spent: commit it, then refuse.
+                raise CommitThenRaise(M2ApiException(exc)) from exc
             except RequirementDomainError as exc:
                 _raise_api_error(exc)
             return status.HTTP_200_OK, cast(dict[str, object], SiteVisitSerializer(arrived).data)

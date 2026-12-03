@@ -1,0 +1,28 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.vsolve.jobalerts'
+version = '1.0.0'
+
+android {
+  namespace "com.vsolve.jobalerts"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+    consumerProguardFiles "proguard-rules.pro"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  // The app already ships both at runtime (react-native-onesignal declares OneSignal with `api`,
+  // React Native brings AndroidX Core). Compiling against them without bundling a second copy
+  // keeps one OneSignal in the APK: two push SDKs fight over the same messages.
+  compileOnly "com.onesignal:notifications:5.11.0"
+  compileOnly "com.onesignal:core:5.11.0"
+  compileOnly "androidx.core:core:1.13.1"
+}

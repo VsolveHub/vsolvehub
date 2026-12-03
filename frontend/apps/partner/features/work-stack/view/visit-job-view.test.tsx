@@ -68,6 +68,7 @@ function confirmedVisit(overrides: Partial<PartnerVisit> = {}): PartnerVisit {
     directions_url: null,
     customer_first_name: null,
     customer_phone: null,
+    start_code_length: 4,
     server_now: "2026-08-20T08:00:00Z",
     ...overrides,
   };

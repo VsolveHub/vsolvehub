@@ -4,6 +4,7 @@ import { describeError, queryKeys } from "@vsolve/query";
 import { Button, EmptyState, ErrorState, Skeleton, useT } from "@vsolve/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Clock, RefreshCw } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import {
   isCursorContractFailure,
@@ -63,7 +64,7 @@ import { OfferCard } from "./offer-card";
  * not this Partner's — and the re-read the mutation triggers removes the row
  * outright. A message about a row that is about to vanish is noise.
  */
-function describeFailure(error: unknown, t: ReturnType<typeof useT>): string | null {
+export function describeOfferFailure(error: unknown, t: ReturnType<typeof useT>): string | null {
   if (isOfferForbidden(error)) {
     return null;
   }
@@ -91,6 +92,7 @@ function describeFailure(error: unknown, t: ReturnType<typeof useT>): string | n
  */
 function OfferRow({ offer, index }: { offer: Offer; index: number }) {
   const t = useT();
+  const router = useRouter();
   const command = useOfferCommand();
 
   return (
@@ -101,8 +103,21 @@ function OfferRow({ offer, index }: { offer: Offer; index: number }) {
       <OfferCard
         offer={offer}
         isBusy={command.isPending}
-        unconfirmedMessage={command.isError ? describeFailure(command.error, t) : null}
-        onCommand={(action) => command.mutate({ offerId: offer.id, action })}
+        unconfirmedMessage={command.isError ? describeOfferFailure(command.error, t) : null}
+        onCommand={(action) =>
+          command.mutate(
+            { offerId: offer.id, action },
+            {
+              // Straight to the job once it exists (contract 1.124.0). Before the customer has
+              // paid there is no job yet, and the card's own "it is yours" note says so.
+              onSuccess: (answered) => {
+                if (action === "accept" && answered.booking_id) {
+                  router.push(`/work/jobs/${answered.booking_id}`);
+                }
+              },
+            },
+          )
+        }
       />
     </div>
   );

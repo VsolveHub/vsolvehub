@@ -76,6 +76,7 @@ function state(holdExpiresAt: string): Schemas["VisitPlanState"] {
         completed_at: null,
         estimate_due_at: null,
         cancellation_reason_code: "",
+        arrival_code_length: 4,
       },
     ],
     checkout_available: true,
