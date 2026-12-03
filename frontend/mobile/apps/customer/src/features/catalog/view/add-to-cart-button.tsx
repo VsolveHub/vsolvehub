@@ -12,6 +12,8 @@ type AddToCartButtonProps = {
   size?: "default" | "compact";
   /** Replaces opening /cart, for a button shown on the cart itself (the options sheet). */
   onViewCart?: () => void;
+  /** False draws the bare stepper, for a narrow option card. */
+  showViewCart?: boolean;
 };
 
 const DEFAULT_CLASS =
@@ -20,7 +22,7 @@ const DEFAULT_CLASS =
 const COMPACT_CLASS =
   "min-h-10 shrink-0 flex-row items-center justify-center rounded-xl bg-navy-900 px-5 shadow-xs active:scale-[0.98] disabled:opacity-50";
 
-export function AddToCartButton({ variantId, className, size = "default", onViewCart }: AddToCartButtonProps) {
+export function AddToCartButton({ variantId, className, size = "default", onViewCart, showViewCart = true }: AddToCartButtonProps) {
   const router = useRouter();
   const cartQuery = useCart();
   const addItem = useAddCartItem();
@@ -73,6 +75,34 @@ export function AddToCartButton({ variantId, className, size = "default", onView
       }
     }
   };
+
+  if (cartItem && !showViewCart) {
+    return (
+      <View className={cn("h-9 shrink-0 flex-row items-center rounded-xl border border-line-strong bg-white px-1", className)}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Remove one"
+          hitSlop={8}
+          onPress={handleDecrement}
+          disabled={isUpdating || isRemoving}
+          className="size-7 items-center justify-center rounded-lg disabled:opacity-50"
+        >
+          <Text className="text-base font-extrabold text-action">-</Text>
+        </Pressable>
+        <Text className="min-w-5 px-1 text-center text-xs font-black tabular-nums text-navy-900">{cartItem.quantity}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add one"
+          hitSlop={8}
+          onPress={handleIncrement}
+          disabled={isUpdating}
+          className="size-7 items-center justify-center rounded-lg disabled:opacity-50"
+        >
+          <Text className="text-base font-extrabold text-action">+</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   if (cartItem) {
     const isCompact = size === "compact";

@@ -203,7 +203,7 @@ function PolicyMark({ kind }: { kind: (typeof POLICY_GROUPS)[number]["kind"] }) 
   );
 }
 
-function PolicyList({ policies }: { policies: ServiceDetail["policies"] }) {
+export function PolicyList({ policies, divider = true }: { policies: ServiceDetail["policies"]; divider?: boolean }) {
   const isDesktop = useIsDesktop();
   const groups = POLICY_GROUPS.map((group) => ({
     ...group,
@@ -241,7 +241,7 @@ function PolicyList({ policies }: { policies: ServiceDetail["policies"] }) {
       </View>
 
       {goodToKnow ? (
-        <View className="border-t border-line/40 pt-4">
+        <View className={divider ? "border-t border-line/40 pt-4" : undefined}>
           <Text className="text-sm font-bold uppercase tracking-[0.08em] text-text-secondary">
             {goodToKnow.heading}
           </Text>
