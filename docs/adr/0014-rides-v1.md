@@ -144,7 +144,8 @@ the Partner app Rides workspace and the Operations console are the agreed design
     record became ADR 0014 (the AI booking assistant had merged as 0013) and the proposal became
     **0031** (`main` had merged `0030-partner-area-requests.md`). On 26 November `main` was merged in
     again after it had taken 1.111.0 to 1.117.0, so Rides became **1.122.0** and Pick up & Drop
-    **1.123.0**.
+    **1.123.0**. On 3 December `main` was merged in again after it had taken 1.122.0 to 1.124.0, so
+    Rides became **1.125.0**, Pick up & Drop **1.126.0** and Taxi **1.127.0**.
 
 ### Decided while building pricing, supply, dispatch and the revision 2 rework
 

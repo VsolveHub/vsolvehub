@@ -53,8 +53,8 @@ Taxi is **not** a new app, tile or engine. It is the Rides screen you already bu
    no new store build after Part A's. In particular: **no native date picker** (build the Later
    picker in JavaScript, §5.2), no new maps or location library.
 4. **You never run `eas build` or `eas update`.** The owner builds. You prepare the build (A5).
-5. **Numbers.** After the merge of `main`: Rides V1 is contract **`1.122.0`**, Pick up & Drop
-   **`1.123.0`**, Taxi **`1.124.0`**. ADRs: Rides `0014`, Pick up & Drop `0015`, Taxi **`0016`**.
+5. **Numbers.** After the merge of `main`: Rides V1 is contract **`1.125.0`**, Pick up & Drop
+   **`1.126.0`**, Taxi **`1.127.0`**. ADRs: Rides `0014`, Pick up & Drop `0015`, Taxi **`0016`**.
    Migrations: Part A adds `rides/0008_pass_plan_vehicle`, Part B adds `rides/0009_taxi`. If `main`
    moves past `1.117.0` before the owner merges, renumber again in the same way.
 6. **The source sheet** (`V Solve Hub-Categories & Sub Categories (2).xlsx`, Vehicle Services) lists
@@ -298,7 +298,7 @@ All of it in `backend/apps/rides/` and `backend/tests/rides/`. One migration, `r
 - `complete_trip` for `RENTAL`: computes the extras (§4.2), sets the three fields and
   `final_fare_paise`. `OUTSTATION` ends exactly like `RIDE`.
 
-### 4.4 API (contract `1.124.0`)
+### 4.4 API (contract `1.127.0`)
 
 Customer:
 
@@ -337,7 +337,7 @@ No new codes. Booked trips use the existing `rides_*` notices from the moment th
 
 - `docs/adr/0016-taxi.md`, short: status, two lines of context, "Decision: see
   `docs/taxi/README.md` §2 (D1–D20)", consequences.
-- One `contracts/openapi/CHANGELOG.md` entry, `## 1.124.0 - Taxi: Rental, Outstation, Book for
+- One `contracts/openapi/CHANGELOG.md` entry, `## 1.127.0 - Taxi: Rental, Outstation, Book for
   later`, listing every change in §4.4 with its error codes.
 
 ## 5. Customer app
@@ -535,7 +535,7 @@ Registration points, these exact changes only:
 | `frontend/mobile/apps/partner/app.config.ts` | A2 (one line out of `blockedPermissions`, the comment) and A5 (version) |
 | `frontend/mobile/apps/customer/app.config.ts` | A5 (version) |
 | `contracts/openapi/v1.yaml`, `frontend/packages/api-client/src/generated/schema.d.ts` | regenerate only |
-| `contracts/openapi/CHANGELOG.md` | A1 renumbering and one `1.124.0` entry |
+| `contracts/openapi/CHANGELOG.md` | A1 renumbering and one `1.127.0` entry |
 | the merge of `main` (A1) | conflict resolution only |
 
 Everything else is read-only. If you think another file must change, write it under **Needs owner**.
@@ -569,7 +569,7 @@ Do the steps in this order. Each step starts only when the one before it is gree
 | 4 | ADR 0016. Migration `0009_taxi`: vehicle types, kinds, rate card fields and constraints, ride and quote fields, `BOOKED`. Settings. |
 | 5 | Fares (§4.2), quotes and availability for Rental and Outstation, the §11.1 tests for them. |
 | 6 | Booked trips: create, limits, `start_booked_rides`, retries, rider-busy rule, cancel, waiting from the booked time; their tests. Rental extras at End trip. |
-| 7 | Captain and Operations APIs, `GET /rides/booked/`, seed, contract `1.124.0` and changelog. All backend tests green. |
+| 7 | Captain and Operations APIs, `GET /rides/booked/`, seed, contract `1.127.0` and changelog. All backend tests green. |
 | 8 | Customer app: tabs, Later picker, Rental and Outstation tabs, new vehicles and icons. |
 | 9 | Customer app: booked state, Booked in Your rides, rental line, bill lines. Partner app (§6). |
 | 10 | Operations console (§7). App tests. Every §11.1 command green. |
@@ -639,9 +639,9 @@ trips, and known issues left open.
 
 ## 12. Definition of done
 
-- [ ] Part A: `main` merged, numbers `1.122.0` / `1.123.0`, A2–A5 done, A6 report in the PR.
+- [ ] Part A: `main` merged, numbers `1.125.0` / `1.126.0`, A2–A5 done, A6 report in the PR.
 - [ ] Part B: everything in §1 works on the phones; every decision in §2 is followed exactly.
-- [ ] ADR 0016 and the `1.124.0` changelog entry are written and current.
+- [ ] ADR 0016 and the `1.127.0` changelog entry are written and current.
 - [ ] Contract regenerated, `pnpm contract:check` green.
 - [ ] All tests in §11.1 written and green; coverage output pasted.
 - [ ] Device checklist ticked; three road trips done; test report in the PR.
