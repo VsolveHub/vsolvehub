@@ -84,7 +84,7 @@ describe("the rows a category card prints for one service", () => {
     );
 
     expect(row?.href).toBe("/requests/book/full-bathroom-renovation");
-    expect(row?.priceNote).toBe("Day rate");
+    expect(row?.priceNote).toBe("Day hire");
   });
 
   it("treats an unrecognised guided archetype as a brief, not a dead end", () => {

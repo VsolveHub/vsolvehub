@@ -168,12 +168,12 @@ describe("rankCatalogMatches", () => {
 
 describe("bookingModeLabel", () => {
   it("reads the day-rate archetype", () => {
-    expect(bookingModeLabel(service({ request_archetypes: ["A3_TIME_BLOCK"] }))).toBe("Day rate");
+    expect(bookingModeLabel(service({ request_archetypes: ["A3_TIME_BLOCK"] }))).toBe("Day hire");
   });
 
   it("reads the project archetype", () => {
     expect(bookingModeLabel(service({ request_archetypes: ["A5_CUSTOM_PROJECT"] }))).toBe(
-      "Quoted after visit",
+      "Priced on site",
     );
   });
 

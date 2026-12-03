@@ -24,9 +24,8 @@ import { useServiceDetail } from "../client-queries";
 import { useCart } from "@/features/checkout/queries";
 import { serviceHref } from "../service-href";
 import { addsToServiceCopy, durationLabel } from "../service-facts";
+import { PRICE_LINE_FONT_CLASS, servicePriceLine } from "../price-line";
 import type { Category, ServiceCard } from "../queries";
-
-const A3_TIME_BLOCK = "A3_TIME_BLOCK";
 
 export interface TileGroup {
   slug: string;
@@ -57,18 +56,22 @@ export function groupByTile(category: Category, services: readonly ServiceCard[]
     .filter((tile) => tile.services.length > 0);
 }
 
-/** What buying this service is, in one honest line. */
-export function priceLine(service: ServiceCard): string {
-  if (service.starting_price !== null) {
-    return `Starts at ${formatMoney(service.starting_price.amount_paise)}`;
-  }
-  if (service.request_archetypes.includes(A3_TIME_BLOCK)) {
-    return "Booked by the day, at the published rate";
-  }
-  if (service.request_archetypes.length > 0) {
-    return "Free quote after a site visit";
-  }
-  return "Price confirmed before you pay";
+/** The card's one-line price: "Starts at" in grey and the amount in bold, or a short note. */
+function PriceLineText({ service }: { service: ServiceCard }) {
+  const line = servicePriceLine(service);
+  if (line === null) return null;
+  return (
+    <p className={cn(PRICE_LINE_FONT_CLASS, "min-w-0 leading-4 sm:text-sm sm:leading-5")}>
+      {line.kind === "price" ? (
+        <>
+          <span className="font-medium text-text-secondary">Starts at </span>
+          <span className="font-bold text-navy-900">{line.amount}</span>
+        </>
+      ) : (
+        <span className="font-bold text-navy-900">{line.text}</span>
+      )}
+    </p>
+  );
 }
 
 function WhatYouCanBookModal({
@@ -261,16 +264,20 @@ function WhatYouCanBookModal({
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-line/60">
-                  <div>
-                    <span className="block text-[10px] uppercase font-bold tracking-wider text-text-muted">
-                      STARTS AT
-                    </span>
-                    <span data-numeric className="block text-base sm:text-lg font-extrabold tabular-nums text-navy-900">
-                      {priceLine(service)}
-                    </span>
-                  </div>
+                  {service.starting_price !== null ? (
+                    <div>
+                      <span className="block text-[10px] uppercase font-bold tracking-wider text-text-muted">
+                        STARTS AT
+                      </span>
+                      <span data-numeric className="block text-base sm:text-lg font-extrabold tabular-nums text-navy-900">
+                        {formatMoney(service.starting_price.amount_paise)}
+                      </span>
+                    </div>
+                  ) : null}
                   {service.bookable_variant_id ? (
-                    <AddToCartButton variantId={service.bookable_variant_id} size="compact" showViewCart={false} />
+                    <span className="ml-auto">
+                      <AddToCartButton variantId={service.bookable_variant_id} size="compact" showViewCart={false} />
+                    </span>
                   ) : null}
                 </div>
               </div>
@@ -462,7 +469,7 @@ export function CategoryTileBrowser({
                 <li key={service.id}>
                   <IntentLink
                     href={serviceHref(service, category.slug)}
-                    className="group flex items-start sm:items-center justify-between gap-3 sm:gap-4 rounded-2xl border border-line/80 bg-white p-3 sm:p-4 shadow-xs transition-all duration-150 hover:shadow-md hover:border-line-strong active:scale-[0.99]"
+                    className="group flex items-start sm:items-center justify-between gap-2.5 sm:gap-4 rounded-2xl border border-line/80 bg-white p-2.5 sm:p-4 shadow-xs transition-all duration-150 hover:shadow-md hover:border-line-strong active:scale-[0.99]"
                   >
                     {/* Image on Left */}
                     <span className="size-16 sm:size-20 shrink-0 rounded-2xl overflow-hidden bg-[#F4F1EC] grid place-items-center">
@@ -493,10 +500,11 @@ export function CategoryTileBrowser({
                           {service.short_description}
                         </p>
                       </div>
-                      <div className="mt-2.5 flex items-center justify-between gap-2">
-                        <p className="text-xs sm:text-sm font-bold text-navy-900">
-                          {priceLine(service)}
-                        </p>
+                      {/* One line beside Add (owner, 4 December 2026): the tighter padding,
+                          gap and button give "Starts at ₹12,999" room on a 360px phone,
+                          and the container sizes the line on narrower ones. */}
+                      <div className="@container mt-2.5 flex items-center justify-between gap-1.5 sm:gap-2">
+                        <PriceLineText service={service} />
                         <button
                           type="button"
                           onClick={(e) => {
@@ -508,7 +516,7 @@ export function CategoryTileBrowser({
                             }
                             setSelectedServiceForModal(service);
                           }}
-                          className="inline-flex shrink-0 items-center justify-center font-bold shadow-xs transition-colors rounded-lg px-3.5 h-8 text-xs bg-navy-900 text-white hover:bg-navy-800 active:scale-95 cursor-pointer"
+                          className="ml-auto inline-flex shrink-0 items-center justify-center font-bold shadow-xs transition-colors rounded-lg px-3 sm:px-3.5 h-8 text-xs bg-navy-900 text-white hover:bg-navy-800 active:scale-95 cursor-pointer"
                         >
                           Add
                         </button>

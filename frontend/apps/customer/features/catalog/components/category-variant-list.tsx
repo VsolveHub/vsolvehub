@@ -14,7 +14,7 @@ import { variantRows } from "../variant-rows";
  * way the M2 artboards' rate cards do. Each service is a card headed by its
  * icon and name; inside it, one row per variant with the name on the left and
  * the money column on the right. A priced A1 variant prints its starting
- * price; an A3 crew variant prints "Day rate"; an A5 project prints "Priced
+ * price; an A3 crew variant prints "Day hire"; an A5 project prints "Priced
  * on site", because a number there would be one the platform invented.
  *
  * Rows are links, and each goes where its archetype starts: the service's

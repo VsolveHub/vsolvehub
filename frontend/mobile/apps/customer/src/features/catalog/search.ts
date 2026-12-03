@@ -1,5 +1,6 @@
 // Ported from frontend/apps/customer/features/catalog/search.ts
 import type { Category, ServiceCard } from "./client-queries";
+import { PRICE_NOTE } from "./price-line";
 
 /**
  * Catalog search: matching and ranking, with no data access of its own.
@@ -190,8 +191,8 @@ export function rankCatalogMatches(
  * a quote is the kind of small lie a person remembers.
  */
 export function bookingModeLabel(service: ServiceCard): string | null {
-  if (service.request_archetypes.includes("A3_TIME_BLOCK")) return "Day rate";
-  if (service.request_archetypes.includes("A5_CUSTOM_PROJECT")) return "Quoted after visit";
+  if (service.request_archetypes.includes("A3_TIME_BLOCK")) return PRICE_NOTE.dayHire;
+  if (service.request_archetypes.includes("A5_CUSTOM_PROJECT")) return PRICE_NOTE.pricedOnSite;
   if (service.starting_price !== null) return "Fixed price";
   return null;
 }

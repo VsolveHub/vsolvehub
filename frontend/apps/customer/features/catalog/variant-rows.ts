@@ -1,5 +1,6 @@
 import type { Schemas } from "@vsolve/api-client";
 
+import { PRICE_NOTE } from "./price-line";
 import type { ServiceDetail } from "./queries";
 
 /**
@@ -42,7 +43,7 @@ export interface VariantRow {
   description: string;
   /** The published starting price, or `null` when the honest answer is a quote. */
   price: Money | null;
-  /** What stands where the price would — "Day rate", "Priced on site". */
+  /** What stands where the price would — "Day hire", "Priced on site" (`PRICE_NOTE`). */
   priceNote: string | null;
   href: string;
 }
@@ -65,7 +66,7 @@ export function variantRows(service: ServiceDetail, categorySlug: string): Varia
       name: variant.name,
       description: variant.description,
       price: null,
-      priceNote: variant.fulfilment_archetype === A3_TIME_BLOCK ? "Day rate" : "Priced on site",
+      priceNote: variant.fulfilment_archetype === A3_TIME_BLOCK ? PRICE_NOTE.dayHire : PRICE_NOTE.pricedOnSite,
       href:
         variant.fulfilment_archetype === A3_TIME_BLOCK
           ? `/requests/book/${service.slug}`

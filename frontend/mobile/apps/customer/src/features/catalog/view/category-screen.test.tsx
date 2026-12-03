@@ -30,7 +30,7 @@ const mockService = {
   subcategory_slug: "labour",
   icon_key: "wrench",
   cover: null,
-  starting_price: null,
+  starting_price: { amount_paise: 149900, currency: "INR" } as { amount_paise: number; currency: string } | null,
   request_archetypes: [] as string[],
   bookable_variant_id: null,
 };
@@ -63,10 +63,23 @@ describe("CategoryScreen at phone width", () => {
     expect(view.getByText("1 service")).toBeTruthy();
     // As on the website (line-clamp-2): the card shows two lines of the description.
     expect(view.getByText("Masons by the day for your site.").props.numberOfLines).toBe(2);
-    expect(view.getByText("Price confirmed before you pay")).toBeTruthy();
+    // One line beside Add, at the website's size whatever the phone's text setting.
+    expect(view.getByText("Starts at ₹1,499").props.maxFontSizeMultiplier).toBe(1);
 
     await fireEvent.press(view.getByLabelText("Back to home"));
     expect(mockNavigate).toHaveBeenCalledWith("/");
+  });
+
+  it("calls a crew service Day hire, not a sentence", async () => {
+    const saved = { starting_price: mockService.starting_price, request_archetypes: mockService.request_archetypes };
+    Object.assign(mockService, { starting_price: null, request_archetypes: ["A3_TIME_BLOCK"] });
+    try {
+      const view = await render(<CategoryScreen categorySlug="construction" />);
+      expect(view.getByText("Day hire")).toBeTruthy();
+      expect(view.queryByText(/published rate/)).toBeNull();
+    } finally {
+      Object.assign(mockService, saved);
+    }
   });
 
   it("opens the service from the card, and the options sheet from Add", async () => {

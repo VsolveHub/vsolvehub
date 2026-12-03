@@ -1,7 +1,18 @@
 // Ported from frontend/apps/customer/features/catalog/components/category-tile-browser.tsx
 // Phone chrome from frontend/apps/customer/app/(shop)/catalog/[category]/page.tsx
 import { ApiRequestError } from "@vsolve/api-client";
-import { COLOR_TOKENS, PALETTE, BlurBackdrop, Button, ErrorState, Skeleton, Text, cn, formatMoney } from "@vsolve/mobile-ui";
+import {
+  COLOR_TOKENS,
+  PALETTE,
+  BlurBackdrop,
+  Button,
+  ErrorState,
+  Skeleton,
+  Text as KitText,
+  cn,
+  formatMoney,
+  type TextProps,
+} from "@vsolve/mobile-ui";
 import { useCart } from "@/features/checkout/queries";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -9,10 +20,12 @@ import { ArrowRight, ChevronLeft, ChevronRight, ClipboardList, Clock, ShoppingBa
 
 import { useEffect, useState } from "react";
 import { Modal, Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from "react-native";
+import type { LayoutChangeEvent, TextLayoutEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useCategories, useCategoryServices, useServiceDetail, type Category, type ServiceCard } from "@/features/catalog/client-queries";
+import { priceLineFontPx, servicePriceLine } from "@/features/catalog/price-line";
 import { serviceHref } from "@/features/catalog/service-href";
 import { addsToServiceCopy, durationLabel } from "@/features/catalog/service-facts";
 import { PolicyList } from "@/features/catalog/view/service-screen";
@@ -21,7 +34,14 @@ import { useIsDesktop } from "@/lib/responsive";
 import { TileDesktopSplitPane } from "./tile-desktop-split-pane";
 import { ServiceIcon } from "@/features/catalog/icon-catalogue/service-icon-view";
 
-const A3_TIME_BLOCK = "A3_TIME_BLOCK";
+/**
+ * This screen is drawn at the website's text size (owner, 3–4 December 2026). Chrome on the
+ * same phone shows the site at 100% whatever the phone's font-size setting is; following that
+ * setting here made every name and line wrap where the website's does not.
+ */
+function Text(props: TextProps) {
+  return <KitText maxFontSizeMultiplier={1} {...props} />;
+}
 
 export interface TileGroup {
   slug: string;
@@ -52,18 +72,61 @@ export function groupByTile(category: Category, services: readonly ServiceCard[]
     .filter((tile) => tile.services.length > 0);
 }
 
-/** What buying this service is, in one honest line. */
-export function priceLine(service: ServiceCard): string {
-  if (service.starting_price !== null) {
-    return `Starts at ${formatMoney(service.starting_price.amount_paise)}`;
+/**
+ * The card's one-line price: "Starts at" in grey and the amount in bold, or a short note.
+ * Sized from its row, as the website sizes it from its container (`priceLineFontPx`).
+ */
+function PriceLineText({ service, fontSize }: { service: ServiceCard; fontSize: number }) {
+  const line = servicePriceLine(service);
+  if (line === null) return null;
+  if (line.kind === "price") {
+    return (
+      <Text className="min-w-0 shrink font-medium leading-4 text-text-secondary" style={{ fontSize }}>
+        Starts at <Text className="font-bold text-navy-900">{line.amount}</Text>
+      </Text>
+    );
   }
-  if (service.request_archetypes.includes(A3_TIME_BLOCK)) {
-    return "Booked by the day, at the published rate";
-  }
-  if (service.request_archetypes.length > 0) {
-    return "Free quote after a site visit";
-  }
-  return "Price confirmed before you pay";
+  return (
+    <Text className="min-w-0 shrink font-bold leading-4 text-navy-900" style={{ fontSize }}>
+      {line.text}
+    </Text>
+  );
+}
+
+/**
+ * A side-menu name in whole words, at the website's size in the website's 80-wide rail.
+ *
+ * A browser lets a word longer than its box run into the rail's padding; Android splits it
+ * instead ("Constr / uction", "Waterproo / fing"). So the name's widest word is measured once,
+ * unseen, and the size steps down only as far as that word needs: at 10px "Construction" is
+ * 64.3 wide and fits the 68 box; "Waterproofing" is 72.5 and is drawn a little smaller.
+ */
+function RailLabel({ name, basePx, className }: { name: string; basePx: number; className: string }) {
+  const [box, setBox] = useState(0);
+  const [widest, setWidest] = useState(0);
+  // 1% under an exact fit, so rounding cannot tip the word back onto two lines.
+  const fontSize = box > 0 && widest > box ? ((basePx * box) / widest) * 0.99 : basePx;
+  const onBox = (event: LayoutChangeEvent) => setBox(event.nativeEvent.layout.width);
+  const onWords = (event: TextLayoutEvent) =>
+    setWidest(Math.max(0, ...event.nativeEvent.lines.map((line) => line.width)));
+  return (
+    // `pl-1` keeps the name clear of the active tile's 4-wide orange bar.
+    <View className="w-full pl-1">
+      <Text
+        aria-hidden
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        className={className}
+        style={{ position: "absolute", left: 0, top: 0, width: 1000, opacity: 0, fontSize: basePx }}
+        onTextLayout={onWords}
+      >
+        {name.split(/\s+/).join("\n")}
+      </Text>
+      <Text numberOfLines={2} className={className} style={{ fontSize }} onLayout={onBox}>
+        {name}
+      </Text>
+    </View>
+  );
 }
 
 function isNotFound(error: unknown): boolean {
@@ -298,12 +361,18 @@ function WhatYouCanBookModal({
                     </View>
                   </View>
                   <View className="flex-row items-center justify-between gap-3 border-t border-line/60 pt-2.5">
-                    <View className="min-w-0 flex-1">
-                      <Text className="text-[10px] font-bold uppercase tracking-wider text-text-muted">STARTS AT</Text>
-                      <Text className="text-base font-extrabold tabular-nums text-navy-900">{priceLine(service)}</Text>
-                    </View>
+                    {service.starting_price !== null ? (
+                      <View className="min-w-0 flex-1">
+                        <Text className="text-[10px] font-bold uppercase tracking-wider text-text-muted">STARTS AT</Text>
+                        <Text className="text-base font-extrabold tabular-nums text-navy-900">
+                          {formatMoney(service.starting_price.amount_paise)}
+                        </Text>
+                      </View>
+                    ) : null}
                     {service.bookable_variant_id ? (
-                      <AddToCartButton variantId={service.bookable_variant_id} size="compact" showViewCart={false} />
+                      <View className="ml-auto">
+                        <AddToCartButton variantId={service.bookable_variant_id} size="compact" showViewCart={false} />
+                      </View>
                     ) : null}
                   </View>
                 </View>
@@ -378,6 +447,9 @@ function CategoryTileBrowser({
   const wide = width >= 640;
   const showArrow = width >= 400;
   const [selectedServiceForModal, setSelectedServiceForModal] = useState<ServiceCard | null>(null);
+  // Every card's price row is the same width, so one measurement sizes them all.
+  const [priceRowWidth, setPriceRowWidth] = useState(0);
+  const priceFontPx = wide ? 14 : priceRowWidth > 0 ? priceLineFontPx(priceRowWidth) : 12;
   const tiles = groupByTile(category, services);
 
   if (tiles.length === 0) {
@@ -408,25 +480,22 @@ function CategoryTileBrowser({
                 accessibilityState={{ selected: isActive }}
                 onPress={() => router.setParams({ tile: tile.slug })}
                 className={cn(
-                  "relative items-center justify-center gap-1.5 rounded-2xl px-1 py-2.5",
+                  "relative items-center justify-center gap-1.5 rounded-2xl py-2.5",
                   isActive ? "bg-action-surface" : "bg-surface-hover",
                 )}
               >
                 {isActive ? <View className="absolute bottom-2 left-0 top-2 w-1 rounded-r bg-signal-500" /> : null}
                 <TileGraphic tile={tile} px={wide ? 56 : 48} />
-                <Text
-                  // The rail is a fixed 80px wide, as on the web, so its label keeps the web's
-                  // size instead of growing with the phone's text size and breaking mid-word.
-                  numberOfLines={2}
-                  maxFontSizeMultiplier={1}
+                <RailLabel
+                  key={tile.name}
+                  name={tile.name}
+                  basePx={wide ? 11 : 10}
                   className={cn(
-                    "px-0.5 text-center font-bold leading-tight",
+                    "text-center font-bold leading-tight",
                     wide ? "text-[11px]" : "text-[10px]",
                     isActive ? "text-signal-700" : "text-navy-900",
                   )}
-                >
-                  {tile.name}
-                </Text>
+                />
               </Pressable>
             );
           })}
@@ -468,7 +537,7 @@ function CategoryTileBrowser({
                 onPress={open}
                 className={cn(
                   "flex-row rounded-2xl border border-line/80 bg-white shadow-xs active:scale-[0.99]",
-                  wide ? "items-center gap-4 p-4" : "items-start gap-3 p-3",
+                  wide ? "items-center gap-4 p-4" : "items-start gap-2.5 p-2.5",
                 )}
               >
                 <Thumb uri={imgUrl} px={wide ? 80 : 64} iconKey={service.icon_key} />
@@ -479,8 +548,14 @@ function CategoryTileBrowser({
                       {service.short_description}
                     </Text>
                   </Pressable>
-                  <View className="mt-2.5 flex-row items-center justify-between gap-2">
-                    <Text className={cn("shrink font-bold text-navy-900", wide ? "text-sm" : "text-xs")}>{priceLine(service)}</Text>
+                  {/* One line beside Add (owner, 4 December 2026): the tighter padding, gap and
+                      button give "Starts at ₹12,999" room on a 360dp phone, and the row's width
+                      sizes the line on narrower ones. */}
+                  <View
+                    className={cn("mt-2.5 flex-row items-center justify-between", wide ? "gap-2" : "gap-1.5")}
+                    onLayout={(event) => setPriceRowWidth(event.nativeEvent.layout.width)}
+                  >
+                    <PriceLineText service={service} fontSize={priceFontPx} />
                     <Pressable
                       accessibilityRole="button"
                       hitSlop={8}
@@ -492,7 +567,10 @@ function CategoryTileBrowser({
                         }
                         setSelectedServiceForModal(service);
                       }}
-                      className="h-8 shrink-0 items-center justify-center rounded-lg bg-navy-900 px-3.5 shadow-xs active:scale-95"
+                      className={cn(
+                        "ml-auto h-8 shrink-0 items-center justify-center rounded-lg bg-navy-900 shadow-xs active:scale-95",
+                        wide ? "px-3.5" : "px-3",
+                      )}
                     >
                       <Text className="text-xs font-bold text-white">Add</Text>
                     </Pressable>

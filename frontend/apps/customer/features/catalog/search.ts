@@ -1,3 +1,4 @@
+import { PRICE_NOTE } from "./price-line";
 import type { Category, ServiceCard } from "./queries";
 
 /**
@@ -217,8 +218,8 @@ export function rankCatalogMatches(
  * a quote is the kind of small lie a person remembers.
  */
 export function bookingModeLabel(service: ServiceCard): string | null {
-  if (service.request_archetypes.includes("A3_TIME_BLOCK")) return "Day rate";
-  if (service.request_archetypes.includes("A5_CUSTOM_PROJECT")) return "Quoted after visit";
+  if (service.request_archetypes.includes("A3_TIME_BLOCK")) return PRICE_NOTE.dayHire;
+  if (service.request_archetypes.includes("A5_CUSTOM_PROJECT")) return PRICE_NOTE.pricedOnSite;
   if (service.starting_price !== null) return "Fixed price";
   return null;
 }
