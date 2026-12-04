@@ -52,20 +52,14 @@ def _arrived(key_prefix: str) -> object:
 def test_request_start_otp_requires_arrival_first() -> None:
     booked = create_booked_group(key_prefix="otp-not-arrived")
     with pytest.raises(BookingCommandInvalidApiError):
-        request_start_otp(
-            booking_id=booked.booking.id,
-            customer_id=booked.customer.id,
-            expected_version=booked.booking.version,
-        )
+        request_start_otp(booking_id=booked.booking.id, customer_id=booked.customer.id)
 
 
 def test_request_then_verify_start_otp_starts_work_and_materializes_tasks() -> None:
     booked = _arrived("otp-happy")
     booking = booked.booking
 
-    issued = request_start_otp(
-        booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
-    )
+    issued = request_start_otp(booking_id=booking.id, customer_id=booked.customer.id)
     assert issued.development_code is not None
     # Four digits (`JOB_CODE_LENGTH`): read out at the door, unlike the six-digit sign-in code.
     assert len(issued.development_code) == 4
@@ -92,9 +86,7 @@ def test_request_then_verify_start_otp_starts_work_and_materializes_tasks() -> N
 def test_verify_start_otp_with_wrong_code_is_refused_and_counts_the_attempt() -> None:
     booked = _arrived("otp-wrong-code")
     booking = booked.booking
-    request_start_otp(
-        booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
-    )
+    request_start_otp(booking_id=booking.id, customer_id=booked.customer.id)
 
     with pytest.raises(OtpInvalidApiError):
         verify_start_otp(
@@ -112,9 +104,7 @@ def test_verify_start_otp_with_wrong_code_is_refused_and_counts_the_attempt() ->
 def test_a_wrong_start_code_says_how_many_tries_are_left() -> None:
     booked = _arrived("otp-tries-left")
     booking = booked.booking
-    request_start_otp(
-        booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
-    )
+    request_start_otp(booking_id=booking.id, customer_id=booked.customer.id)
     otp = BookingOtp.objects.get(booking=booking)
 
     with pytest.raises(OtpInvalidApiError) as first:
@@ -148,9 +138,7 @@ def test_a_wrong_start_code_says_how_many_tries_are_left() -> None:
 def test_the_partner_verify_endpoint_publishes_tries_left_in_the_error_details() -> None:
     booked = _arrived("otp-tries-left-api")
     booking = booked.booking
-    request_start_otp(
-        booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
-    )
+    request_start_otp(booking_id=booking.id, customer_id=booked.customer.id)
     partner = _partner_client(booked)
 
     response = partner.post(
@@ -190,9 +178,7 @@ def test_the_partner_job_read_publishes_the_start_code_length() -> None:
 def test_verify_start_otp_locks_out_after_max_attempts() -> None:
     booked = _arrived("otp-lockout")
     booking = booked.booking
-    request_start_otp(
-        booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
-    )
+    request_start_otp(booking_id=booking.id, customer_id=booked.customer.id)
     otp = BookingOtp.objects.get(booking=booking)
 
     for _ in range(otp.max_attempts):
@@ -218,9 +204,7 @@ def test_verify_start_otp_locks_out_after_max_attempts() -> None:
 def test_a_fresh_request_retires_the_previous_active_challenge() -> None:
     booked = _arrived("otp-superseded")
     booking = booked.booking
-    first = request_start_otp(
-        booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
-    )
+    first = request_start_otp(booking_id=booking.id, customer_id=booked.customer.id)
 
     with pytest.raises(OtpInvalidApiError):
         verify_start_otp(
@@ -233,9 +217,7 @@ def test_a_fresh_request_retires_the_previous_active_challenge() -> None:
     assert not first_otp.is_expired  # first attempt above used a wrong code, not expiry
 
     cache.delete(f"booking-otp:cooldown:{booking.id}")
-    request_start_otp(
-        booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
-    )
+    request_start_otp(booking_id=booking.id, customer_id=booked.customer.id)
     first_otp.refresh_from_db()
     assert first_otp.is_expired
 
@@ -243,13 +225,9 @@ def test_a_fresh_request_retires_the_previous_active_challenge() -> None:
 def test_request_start_otp_is_rate_limited_against_resend_spam() -> None:
     booked = _arrived("otp-rate-limit")
     booking = booked.booking
-    request_start_otp(
-        booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
-    )
+    request_start_otp(booking_id=booking.id, customer_id=booked.customer.id)
     with pytest.raises(OtpRateLimitError):
-        request_start_otp(
-            booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
-        )
+        request_start_otp(booking_id=booking.id, customer_id=booked.customer.id)
 
 
 def test_operations_assisted_start_requires_a_reason() -> None:
@@ -287,9 +265,7 @@ def test_operations_assisted_start_moves_to_in_progress_and_audits_the_outage() 
 def test_verify_start_otp_after_work_already_started_is_refused() -> None:
     booked = _arrived("otp-already-started")
     booking = booked.booking
-    issued = request_start_otp(
-        booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
-    )
+    issued = request_start_otp(booking_id=booking.id, customer_id=booked.customer.id)
     started = verify_start_otp(
         booking_id=booking.id,
         partner_id=booked.partner.id,
@@ -298,9 +274,7 @@ def test_verify_start_otp_after_work_already_started_is_refused() -> None:
     )
 
     with pytest.raises(BookingCommandInvalidApiError):
-        request_start_otp(
-            booking_id=started.id, customer_id=booked.customer.id, expected_version=started.version
-        )
+        request_start_otp(booking_id=started.id, customer_id=booked.customer.id)
 
 
 def test_start_code_is_returned_to_the_customer_when_development_codes_are_off(
@@ -336,9 +310,7 @@ def test_job_start_does_not_depend_on_the_sms_provider(settings: SettingsWrapper
     booked = _arrived("otp-sms-outage")
     booking = booked.booking
 
-    issued = request_start_otp(
-        booking_id=booking.id, customer_id=booked.customer.id, expected_version=booking.version
-    )
+    issued = request_start_otp(booking_id=booking.id, customer_id=booked.customer.id)
 
     assert len(issued.code) == settings.JOB_CODE_LENGTH
     started = verify_start_otp(
@@ -372,6 +344,42 @@ def test_customer_start_otp_view_replays_active_code_during_cooldown() -> None:
     assert BookingOtp.objects.filter(booking=booking).count() == 1
 
 
+def test_the_start_code_is_issued_to_a_customer_whose_screen_is_a_read_behind() -> None:
+    """Regression, 2026-12-04: the app learned "Arrived" from the bookings read while its visit
+    read still held the en-route version, and the request sent that version. The guard refused it
+    as "This Booking changed since it was read", so the customer got Try again, not the code."""
+
+    booked = create_booked_group(key_prefix="otp-stale-read")
+    en_route = mark_en_route(
+        booking_id=booked.booking.id,
+        partner_id=booked.partner.id,
+        expected_version=booked.booking.version,
+    )
+    stale_version = en_route.version
+    arrived = mark_arrived(
+        booking_id=en_route.id, partner_id=booked.partner.id, expected_version=stale_version
+    )
+    assert arrived.version != stale_version
+
+    response = booked.client.post(
+        f"/api/v1/bookings/{arrived.id}/start-otp/",
+        {"expected_version": stale_version},
+        format="json",
+    )
+
+    assert response.status_code == HTTPStatus.OK
+    code = response.json()["code"]
+    assert len(code) == 4
+    # The code issued against the stale read is the live one: the Partner can start with it.
+    started = verify_start_otp(
+        booking_id=arrived.id,
+        partner_id=booked.partner.id,
+        expected_version=arrived.version,
+        code=code,
+    )
+    assert started.status == Booking.Status.IN_PROGRESS
+
+
 def test_start_code_is_visible_only_to_the_bookings_own_customer() -> None:
     booked = _arrived("otp-only-customer")
     booking = booked.booking
@@ -386,8 +394,4 @@ def test_start_code_is_visible_only_to_the_bookings_own_customer() -> None:
         assert response.status_code == HTTPStatus.FORBIDDEN
         assert not BookingOtp.objects.filter(booking=booking).exists()
     with pytest.raises(PermissionError):
-        request_start_otp(
-            booking_id=booking.id,
-            customer_id=booked.partner.user.id,
-            expected_version=booking.version,
-        )
+        request_start_otp(booking_id=booking.id, customer_id=booked.partner.user.id)

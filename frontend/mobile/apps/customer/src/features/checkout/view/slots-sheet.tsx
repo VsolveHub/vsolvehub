@@ -1,13 +1,26 @@
 // Ported from frontend/apps/customer/features/checkout/view/slots-modal.tsx
-// Accurately matches Image 2, Image 3, and Image 4 100%
-import { Dialog, EmptyState, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
-import { useMemo, useState } from "react";
-import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { Button, Dialog, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
+import { useState } from "react";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 
-import { noStartsMessage } from "@/features/booking/adapters/windows";
+import { PreferredStartPicker } from "@/features/booking/view/preferred-start-picker";
 
 import { useCandidateStarts, type SchedulingGroup } from "../queries";
 import { formatServiceDuration } from "./duration";
+
+/**
+ * One start time per visit, as the website's slots modal does it.
+ *
+ * - **One visit:** the sheet opens straight on that visit's times, and picking one confirms it.
+ *   Back closes the sheet: there is no list to go back to.
+ * - **Several visits:** a row each (Select slot / Change slot), and Confirm once every visit has a
+ *   time. Django refuses a plan set without a start for every group, so Confirm mirrors that.
+ *
+ * The times are the shared `PreferredStartPicker` (the reschedule sheet uses it too), so only
+ * bookable times are offered: full, past or out-of-hours times are left out, never greyed out.
+ * The rows are Django's scheduling groups verbatim, and the selection is keyed by `group.key`,
+ * never by position, so a refetch that reorders the groups cannot move a chosen time.
+ */
 
 export interface SlotsSheetProps {
   open: boolean;
@@ -15,16 +28,21 @@ export interface SlotsSheetProps {
   groups: readonly SchedulingGroup[];
   cartVersion?: number;
   addressId?: string;
+  /** Chosen starts so far, so reopening shows what is already picked. */
   initialStarts?: Record<string, string>;
   onConfirm: (starts: Record<string, string>) => void;
 }
 
-// One shared empty default: a fresh `{}` per render would never equal `prevInitial` below, and
-// the render-time sync would set state on every render, forever.
 const NO_STARTS: Record<string, string> = {};
 
-export function SlotsSheet({
-  open,
+export function SlotsSheet(props: SlotsSheetProps) {
+  // The draft lives in a body that exists only while the sheet is open, as on the web: reopening
+  // starts from what the customer already has, with no state to keep in step with the props.
+  if (!props.open) return null;
+  return <SlotsSheetBody {...props} />;
+}
+
+function SlotsSheetBody({
   onOpenChange,
   groups,
   cartVersion = 0,
@@ -33,359 +51,153 @@ export function SlotsSheet({
   onConfirm,
 }: SlotsSheetProps) {
   const { height: windowHeight } = useWindowDimensions();
-
-  // Selected starts map: group.key -> startsAt (ISO string)
   const [chosen, setChosen] = useState<Record<string, string>>(initialStarts);
-
-  // When null, renders the group list (Image 2 & 4). When string, renders slot picker for that group (Image 3).
   const [editingKey, setEditingKey] = useState<string | null>(null);
 
-  // Synchronize when opened
-  const [prevOpen, setPrevOpen] = useState(open);
-  const [prevInitial, setPrevInitial] = useState(initialStarts);
-  if (open !== prevOpen || initialStarts !== prevInitial) {
-    setPrevOpen(open);
-    setPrevInitial(initialStarts);
-    if (open) {
-      setChosen(initialStarts);
+  const isSingleVisit = groups.length === 1;
+  const editing = isSingleVisit
+    ? groups[0]
+    : (groups.find((group) => group.key === editingKey) ?? null);
+  const isComplete = groups.length > 0 && groups.every((group) => Boolean(chosen[group.key]));
+
+  // Fetched only for the visit being edited; the query key carries the group key, so one visit's
+  // grid is never served for another. A query that is not running (no address yet) is not
+  // "loading": TanStack keeps a disabled query pending forever, so the spinner follows `isLoading`.
+  const startsQuery = useCandidateStarts(
+    editing && addressId && cartVersion ? { cartVersion, addressId, groupKey: editing.key } : null,
+  );
+  const windows = startsQuery.data;
+
+  function confirm(starts: Record<string, string>) {
+    onConfirm(starts);
+    onOpenChange(false);
+  }
+
+  function choose(groupKey: string, startsAt: string) {
+    const next = { ...chosen, [groupKey]: startsAt };
+    setChosen(next);
+    if (isSingleVisit) {
+      confirm(next);
+    } else {
       setEditingKey(null);
     }
   }
 
-  const editingGroup = useMemo(
-    () => groups.find((g) => g.key === editingKey) ?? null,
-    [groups, editingKey]
-  );
-
-  const isComplete = groups.length > 0 && groups.every((g) => Boolean(chosen[g.key]));
-
-  // Active day index for Image 3 date chips
-  const [activeDayIndex, setActiveDayIndex] = useState(0);
-
-  // Fetch candidate starts for the currently edited group if address and cartVersion are available
-  const startsQuery = useCandidateStarts(
-    editingGroup && addressId && cartVersion && editingGroup.key
-      ? { cartVersion, addressId, groupKey: editingGroup.key }
-      : null
-  );
-  const windows = startsQuery.data;
-
-  // Only the days and times the server offers, as on the web. A query that is not running (no
-  // address yet) is not "loading": TanStack keeps a disabled query pending forever, which is
-  // what left the picker spinning, so the spinner follows `isLoading` (pending AND fetching).
-  const days = windows?.days?.filter((d) => d.hasAvailability) ?? [];
-  const currentDay = days[activeDayIndex] ?? days[0];
-
-  function editGroup(groupKey: string) {
-    setActiveDayIndex(0);
-    setEditingKey(groupKey);
-  }
-
-  function handleSelectSlot(groupKey: string, startsAt: string) {
-    const next = { ...chosen, [groupKey]: startsAt };
-    setChosen(next);
-    // Return to the overview list view (Image 4)
-    setEditingKey(null);
-  }
-
-  function handleConfirmAll() {
-    onConfirm(chosen);
-    onOpenChange(false);
-  }
-
-  const modalTitle = editingGroup
-    ? `Select time for ${editingGroup.label}`
-    : "Select service slots";
-
-  const modalDescription = editingGroup
-    ? undefined
-    : "Services need different professionals, scheduled separately.";
-
   return (
     <Dialog
-      open={open}
+      open
       onOpenChange={(next) => {
-        if (!next) {
-          onOpenChange(false);
-        }
+        if (!next) onOpenChange(false);
       }}
-      title={modalTitle}
-      description={modalDescription}
-      className="w-full max-w-[460px] p-6 rounded-3xl bg-white"
+      title={editing ? `Select time for ${editing.label}` : "Select service slots"}
+      description={
+        editing
+          ? undefined
+          : groups.length > 1
+            ? "Services need different professionals, scheduled separately."
+            : undefined
+      }
       footer={
-        editingGroup ? (
-          /* Image 3 Footer: Divider line + Back button on the right */
-          <View className="w-full">
-            <View className="h-[1px] bg-warm-200 w-full mb-3" />
-            <View className="w-full flex-row justify-end">
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setEditingKey(null)}
-                className="px-3 py-1.5 active:opacity-70"
-              >
-                <Text className="text-sm font-bold text-navy-900">Back</Text>
-              </Pressable>
-            </View>
-          </View>
+        editing ? (
+          <Button
+            variant="ghost"
+            onPress={() => (isSingleVisit ? onOpenChange(false) : setEditingKey(null))}
+          >
+            Back
+          </Button>
         ) : (
-          /* Image 2 & 4 Footer: Divider line + Confirm button on the right */
-          <View className="w-full">
-            <View className="h-[1px] bg-warm-200 w-full mb-4" />
-            <View className="w-full flex-row justify-end">
-              <Pressable
-                accessibilityRole="button"
-                disabled={!isComplete}
-                onPress={handleConfirmAll}
-                className={
-                  isComplete
-                    ? "rounded-xl bg-action px-7 py-3 items-center justify-center active:bg-action-active shadow-xs"
-                    : "rounded-xl bg-surface-sunken px-7 py-3 items-center justify-center"
-                }
-              >
-                <Text
-                  className={
-                    isComplete
-                      ? "text-sm font-bold text-action-text"
-                      : "text-sm font-bold text-text-muted"
-                  }
-                >
-                  Confirm
-                </Text>
-              </Pressable>
-            </View>
-          </View>
+          <Button disabled={!isComplete} onPress={() => confirm(chosen)}>
+            Confirm
+          </Button>
         )
       }
     >
       <ScrollView
         style={{ maxHeight: Math.min(windowHeight * 0.65, 520) }}
-        showsVerticalScrollIndicator={true}
         keyboardShouldPersistTaps="handled"
       >
-        {editingGroup ? (
-          /* =======================================================
-             VIEW 2 (IMAGE 3): Select time for [Service]
-             ======================================================= */
-          startsQuery.isLoading ? (
-            <View className="items-center justify-center py-12">
-              <Spinner size="sm" />
-              <Text className="mt-2 text-xs text-text-muted">Loading available start times…</Text>
-            </View>
-          ) : startsQuery.isError ? (
+        {editing ? (
+          startsQuery.isError ? (
             <ErrorState
               title="We could not load start times"
               message="Nothing has been booked. This is a problem on our side — try again in a moment."
               actionLabel="Try again"
               onAction={() => void startsQuery.refetch()}
             />
-          ) : days.length === 0 ? (
-            <EmptyState
-              title={noStartsMessage(windows?.days ?? []).title}
-              description={noStartsMessage(windows?.days ?? []).description}
-            />
-          ) : (
-            <View className="gap-5 pb-2">
-              {/* Pick a day */}
-              <View className="gap-2.5">
-                <Text className="text-sm font-bold text-navy-900">Pick a day</Text>
-                {/* 3-column grid matching Image 3 */}
-                <View className="flex-row flex-wrap justify-between gap-y-2.5">
-                  {days.slice(0, 7).map((day, idx) => {
-                    const active = idx === activeDayIndex;
-                    return (
-                      <Pressable
-                        key={day.date ?? String(idx)}
-                        onPress={() => setActiveDayIndex(idx)}
-                        style={{ width: "31.5%" }}
-                        className={
-                          active
-                            ? "min-h-10 items-center justify-center rounded-xl bg-action border border-action px-1 py-1.5"
-                            : "min-h-10 items-center justify-center rounded-xl border border-warm-300 bg-white px-1 py-1.5 active:bg-surface-sunken"
-                        }
-                      >
-                        <Text
-                          className={
-                            active
-                              ? "text-center text-xs font-bold text-navy-900"
-                              : "text-center text-xs font-semibold text-navy-900"
-                          }
-                        >
-                          {day.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-
-              {/* Pick a start time on [Day] */}
-              <View className="gap-2.5">
-                <Text className="text-sm font-bold text-navy-900">
-                  Pick a start time on {currentDay?.label}
-                </Text>
-
-                {(!currentDay || currentDay.windows.length === 0) ? (
-                  <Text className="py-3 text-xs text-text-secondary">
-                    No slots available on this date. Please pick another day.
-                  </Text>
-                ) : (
-                  <View className="gap-2.5">
-                    {currentDay.windows.map((window) => {
-                      const isPicked = chosen[editingGroup.key] === window.startsAt;
-                      const disabled = !window.isAvailable;
-                      const durationStr =
-                        window.durationLabel ||
-                        formatAboutDuration(editingGroup.estimated_duration_minutes);
-
-                      return (
-                        <Pressable
-                          key={window.id ?? window.startsAt}
-                          disabled={disabled}
-                          onPress={() => handleSelectSlot(editingGroup.key, window.startsAt)}
-                          className={
-                            isPicked
-                              ? "flex-row items-center gap-3.5 rounded-xl border-2 border-action bg-action-surface p-4"
-                              : disabled
-                                ? "flex-row items-center gap-3.5 rounded-xl border border-line bg-canvas opacity-40 p-4"
-                                : "flex-row items-center gap-3.5 rounded-xl border border-warm-300 bg-white p-4 active:bg-canvas"
-                          }
-                        >
-                          {/* Radio Selection Circle */}
-                          <View
-                            className={
-                              isPicked
-                                ? "size-5 items-center justify-center rounded-full border-2 border-action"
-                                : "size-5 items-center justify-center rounded-full border border-warm-400 bg-white"
-                            }
-                          >
-                            {isPicked ? (
-                              <View className="size-2.5 rounded-full bg-action" />
-                            ) : null}
-                          </View>
-
-                          {/* Slot Title & Duration Subtitle */}
-                          <View className="flex-1 min-w-0">
-                            <Text className="text-sm font-bold text-navy-900">
-                              {window.label}
-                            </Text>
-                            <Text className="mt-0.5 text-xs text-text-muted">
-                              {durationStr}
-                            </Text>
-                          </View>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                )}
-              </View>
+          ) : startsQuery.isLoading ? (
+            <View
+              accessibilityLabel="Loading available start times"
+              className="items-center justify-center py-12"
+            >
+              <Spinner size="sm" />
+              <Text className="mt-2 text-xs text-text-muted">Loading available start times…</Text>
             </View>
-          )
+          ) : windows ? (
+            <PreferredStartPicker
+              windows={windows}
+              selectedStart={chosen[editing.key] ?? null}
+              onSelect={(startsAt) => choose(editing.key, startsAt)}
+              footnote="This is when you would like us to start. We will show you exactly how it can be arranged, and what it costs, before anything is confirmed."
+            />
+          ) : null
         ) : (
-          /* =======================================================
-             VIEW 1 (IMAGE 2 & IMAGE 4): Select Service Slots List
-             ======================================================= */
-          <View className="gap-3 pb-1">
-            {groups.length === 0 ? (
-              <View className="items-center justify-center py-8">
-                <Text className="text-sm font-semibold text-navy-900">No services to schedule</Text>
-                <Text className="mt-1 text-xs text-text-muted text-center">
-                  Your cart is empty. Add services to pick arrival slots.
-                </Text>
-              </View>
-            ) : (
-              groups.map((group) => {
-                const startsAt = chosen[group.key];
-                const hasChosen = Boolean(startsAt);
-
-                return (
-                  <View
-                    key={group.key}
-                    className="flex-row items-center justify-between rounded-2xl border border-line bg-white p-4 shadow-2xs"
-                  >
-                    {/* Left Info: Name, duration, and green chosen slot timestamp */}
-                    <View className="flex-1 min-w-0 pr-3">
-                      <Text className="text-sm font-bold text-navy-900 leading-snug">
-                        {group.label}
+          <View className="gap-3">
+            {groups.map((group) => {
+              const startsAt = chosen[group.key] ?? null;
+              return (
+                <View
+                  key={group.key}
+                  className="flex-row items-center justify-between gap-4 rounded-card border border-line p-3.5"
+                >
+                  <View className="min-w-0 flex-1">
+                    <Text className="text-sm font-semibold leading-snug text-text">{group.label}</Text>
+                    <Text className="mt-0.5 text-xs text-text-secondary">
+                      Est. duration: {formatServiceDuration(group.estimated_duration_minutes)}
+                    </Text>
+                    {startsAt === null ? null : (
+                      <Text className="mt-1 text-xs font-semibold text-success-text">
+                        ✓ {formatChosen(startsAt)}
                       </Text>
-                      <Text className="mt-0.5 text-xs text-text-muted">
-                        Est. duration: {formatServiceDuration(group.estimated_duration_minutes)}
-                      </Text>
-                      {hasChosen ? (
-                        <Text className="mt-1 text-xs font-semibold text-success-text">
-                          ✓ {formatChosen(startsAt)}
-                        </Text>
-                      ) : null}
-                    </View>
-
-                    {/* Right Button: "Select slot" (Orange) or "Change slot" (Outline) */}
-                    {hasChosen ? (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Change ${group.label}`}
-                        onPress={() => editGroup(group.key)}
-                        className="rounded-xl border border-line-strong/40 bg-white px-4 py-2 active:bg-surface-sunken"
-                      >
-                        <Text className="text-xs font-bold text-navy-900">Change slot</Text>
-                      </Pressable>
-                    ) : (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Select ${group.label}`}
-                        onPress={() => editGroup(group.key)}
-                        className="rounded-xl bg-action px-5 py-2.5 active:bg-action-active"
-                      >
-                        <Text className="text-xs font-bold text-action-text">Select slot</Text>
-                      </Pressable>
                     )}
                   </View>
-                );
-              })
-            )}
-
-            {/* Explanatory text before divider if slots are incomplete (Image 2) */}
-            {!isComplete && groups.length > 0 ? (
-              <View className="pt-2">
-                <Text className="text-xs text-text-muted">
-                  Pick a time for every visit to continue.
-                </Text>
-              </View>
-            ) : null}
+                  <Button
+                    size="sm"
+                    variant={startsAt === null ? "primary" : "outline"}
+                    accessibilityLabel={
+                      startsAt === null ? `Select ${group.label}` : `Change ${group.label}`
+                    }
+                    onPress={() => setEditingKey(group.key)}
+                    className="min-w-[96px] shrink-0"
+                  >
+                    {startsAt === null ? "Select slot" : "Change slot"}
+                  </Button>
+                </View>
+              );
+            })}
           </View>
         )}
+
+        {!editing && !isComplete ? (
+          <Text accessibilityLiveRegion="polite" className="mt-4 text-sm text-text-secondary">
+            Pick a time for every visit to continue.
+          </Text>
+        ) : null}
       </ScrollView>
     </Dialog>
   );
 }
 
 /**
- * Formats duration in "about 45 min" or "about 5 hrs" matching Image 3
- */
-function formatAboutDuration(totalMinutes: number): string {
-  const minutes = Math.max(0, Math.round(totalMinutes));
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours === 0) return `about ${rest} min`;
-  if (rest === 0) return `about ${hours} hr${hours === 1 ? "" : "s"}`;
-  return `about ${hours} hr ${rest} min`;
-}
-
-/**
- * Formats a chosen ISO start string to match Image 4: "✓ Mon, 2 Nov, 8:00 am"
+ * The chosen instant, e.g. "Mon, 2 Nov, 8:00 am". Presentation only: the value sent to Django is
+ * the untouched ISO string the server published.
  */
 function formatChosen(startsAt: string): string {
-  try {
-    const d = new Date(startsAt);
-    const weekday = d.toLocaleDateString("en-IN", { weekday: "short" });
-    const day = d.getDate();
-    const month = d.toLocaleDateString("en-IN", { month: "short" });
-    let hours = d.getHours();
-    const minutes = d.getMinutes();
-    const ampm = hours >= 12 ? "pm" : "am";
-    hours = hours % 12;
-    hours = hours ? hours : 12;
-    const minStr = minutes === 0 ? "00" : String(minutes).padStart(2, "0");
-    return `${weekday}, ${day} ${month}, ${hours}:${minStr} ${ampm}`;
-  } catch {
-    return startsAt;
-  }
+  const d = new Date(startsAt);
+  if (Number.isNaN(d.getTime())) return startsAt;
+  const weekday = d.toLocaleDateString("en-IN", { weekday: "short" });
+  const month = d.toLocaleDateString("en-IN", { month: "short" });
+  const hours = d.getHours() % 12 || 12;
+  const minutes = String(d.getMinutes()).padStart(2, "0");
+  const ampm = d.getHours() >= 12 ? "pm" : "am";
+  return `${weekday}, ${d.getDate()} ${month}, ${hours}:${minutes} ${ampm}`;
 }

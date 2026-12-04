@@ -210,11 +210,9 @@ class CustomerStartOtpView(APIView):
         user = cast(User, request.user)
         booking = _customer_booking(booking_id, user)
         try:
-            issued = request_start_otp(
-                booking_id=booking.id,
-                customer_id=user.id,
-                expected_version=serializer.validated_data["expected_version"],
-            )
+            # `expected_version` is still read and validated, so the contract and every app and
+            # website already sending it are unchanged; the command no longer refuses on it.
+            issued = request_start_otp(booking_id=booking.id, customer_id=user.id)
         except OtpRateLimitError as exc:
             # Inside the resend cooldown: hand back the code already issued, if it is still live.
             live = live_start_code(booking_id=booking.id, customer_id=user.id)

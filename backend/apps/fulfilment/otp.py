@@ -99,13 +99,20 @@ def _ensure_not_started(booking: Booking) -> None:
 
 
 @transaction.atomic
-def request_start_otp(
-    *, booking_id: UUID, customer_id: UUID, expected_version: int
-) -> IssuedStartOtp:
+def request_start_otp(*, booking_id: UUID, customer_id: UUID) -> IssuedStartOtp:
+    """Issue the code the Customer reads out at the door.
+
+    No version guard, unlike the commands around it: asking for a code changes nothing on the
+    Booking, and everything that decides whether one may be issued (the Booking's own Customer,
+    the Partner has arrived, work has not started) is checked here under the row lock. A guard
+    only refused the Customer whose screen learned of the arrival one read before it learned the
+    new version, which is most of them: "I've arrived" showed "changed since it was read" with a
+    Try again button instead of the code (2026-12-04).
+    """
+
     _group, _unit, booking = locked_booking_context(booking_id)
     if booking.customer_id != customer_id:
         raise PermissionError("This Booking belongs to another Customer.")
-    guard_booking_version(booking, expected_version)
     _ensure_not_started(booking)
 
     cooldown_key = f"booking-otp:cooldown:{booking.id}"

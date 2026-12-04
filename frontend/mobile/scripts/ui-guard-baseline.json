@@ -79,9 +79,6 @@
   "apps/customer/src/features/booking/view/parts/time-sheet.tsx": {
     "off-scale-text": 1
   },
-  "apps/customer/src/features/booking/view/preferred-start-picker.tsx": {
-    "off-theme-colour": 1
-  },
   "apps/customer/src/features/bookings/view/visit-start-code.tsx": {
     "off-theme-colour": 4
   },

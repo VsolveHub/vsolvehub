@@ -131,8 +131,9 @@ test("the slot picker opens by itself once the server has published the visits",
   mockGroups = [{ key: "group-1", label: "Painting visit", estimated_duration_minutes: 120, cart_item_ids: ["line-1"] }];
   const view = await render(<CheckoutScreen />);
 
-  expect(view.getByText("Select service slots")).toBeTruthy();
-  expect(view.getAllByText("Painting visit").length).toBeGreaterThan(0);
+  // One visit opens straight on its times, as on the web; several visits open on the list.
+  expect(view.getByText("Select time for Painting visit")).toBeTruthy();
+  expect(view.queryByText("Select service slots")).toBeNull();
 });
 
 test("no slot picker and no guessed visits until the server has answered", async () => {
@@ -140,6 +141,7 @@ test("no slot picker and no guessed visits until the server has answered", async
   const view = await render(<CheckoutScreen />);
 
   expect(view.queryByText("Select service slots")).toBeNull();
+  expect(view.queryByText(/^Select time for/)).toBeNull();
 });
 
 test("a cart that needs a merge decision after logging in is resolved on the cart screen", async () => {
