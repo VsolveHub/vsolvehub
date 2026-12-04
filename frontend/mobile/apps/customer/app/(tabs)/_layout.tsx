@@ -252,7 +252,8 @@ export default function TabsLayout() {
       pathname.startsWith("/account") ||
       pathname.startsWith("/ai-chat") ||
       pathname.startsWith("/activity") ||
-      pathname.startsWith("/listings"));
+      pathname.startsWith("/listings") ||
+      pathname === "/stays");
 
   const desktopNavLinks = [
     { label: "Services", href: "/catalog" },
