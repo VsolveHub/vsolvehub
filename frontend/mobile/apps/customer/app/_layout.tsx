@@ -36,6 +36,7 @@ import {
 import { COLOR_TOKENS, ConfirmProvider, ErrorState, ToastProvider } from "@vsolve/mobile-ui";
 import { Stack, useRouter, type ErrorBoundaryProps } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 
 import { requestOpenNotifications } from "@/features/notifications/alerts-bus";
@@ -117,6 +118,10 @@ export default function RootLayout() {
         <ConfirmProvider>
           <VersionGate>
             <PushRouting />
+            {/* Dark status-bar icons (time, network, battery) on our light screens, whatever the
+                phone's theme: left to Android, dark mode drew white icons on our white header.
+                Screens with a dark top set light icons while they are open. */}
+            <StatusBar style="dark" />
             <ProviderCheckoutHost>
               <Stack screenOptions={{ headerShown: false }} />
             </ProviderCheckoutHost>
