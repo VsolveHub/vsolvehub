@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, COLOR_TOKENS, Dialog, QuantityStepper, Text, TouchDatePicker, useToast, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, Dialog, QuantityStepper, Text, TouchDatePicker, useMaxFontScale, useToast } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { AlertCircle, Calendar, CheckCircle2, ShieldCheck, Store, Truck } from "lucide-react-native";
 import { useState } from "react";
@@ -71,6 +71,7 @@ export function RentalBookSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const maxFontScale = useMaxFontScale();
   const toast = useToast();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -323,7 +324,7 @@ export function RentalBookSheet({
                   : "Active booking on this tool"}
               </Text>
             </View>
-            <Text className="text-xs text-text-secondary leading-snug">
+            <Text className="text-[11px] text-text-secondary leading-snug">
               Reserved: {formatReadableDate(existingBooking.start_date)} – {formatReadableDate(existingBooking.end_date)}.
               {existingBooking.status === "PENDING_PAYMENT"
                 ? " Open My Rentals to complete checkout."
@@ -388,7 +389,7 @@ export function RentalBookSheet({
               disabled={permanentlyOutOfStock}
               className="flex-1 rounded-xl border border-line bg-surface p-3 active:bg-canvas"
             >
-              <Text className="text-xs uppercase tracking-wider text-text-muted">
+              <Text className="text-[10px] uppercase tracking-wider text-text-muted">
                 Pickup Date
               </Text>
               <View className="mt-1 flex-row items-center gap-1.5">
@@ -406,7 +407,7 @@ export function RentalBookSheet({
               disabled={permanentlyOutOfStock}
               className="flex-1 rounded-xl border border-line bg-surface p-3 active:bg-canvas"
             >
-              <Text className="text-xs uppercase tracking-wider text-text-muted">
+              <Text className="text-[10px] uppercase tracking-wider text-text-muted">
                 Return Date
               </Text>
               <View className="mt-1 flex-row items-center gap-1.5">
@@ -645,7 +646,7 @@ export function RentalBookSheet({
                               {address.label || "Address"}
                               {address.is_default ? " (Default)" : ""}
                             </Text>
-                            <Text className="mt-0.5 text-xs text-text-secondary leading-snug">
+                            <Text className="mt-0.5 text-[11px] text-text-secondary leading-snug">
                               {[address.line1, address.line2, address.locality, address.city, address.postal_code]
                                 .filter(Boolean)
                                 .join(", ")}
@@ -662,7 +663,7 @@ export function RentalBookSheet({
                     Contact Phone for Delivery
                   </Text>
                   <TextInput
-                    maxFontSizeMultiplier={MAX_FONT_SCALE}
+                    maxFontSizeMultiplier={maxFontScale}
                     placeholder="10-digit mobile number"
                     placeholderTextColor={COLOR_TOKENS.placeholderText}
                     value={contactPhone}
@@ -675,7 +676,7 @@ export function RentalBookSheet({
               </View>
             ) : (
               <View className="rounded-xl border border-line bg-canvas p-3">
-                <Text className="text-xs text-text-secondary">
+                <Text className="text-[11px] text-text-secondary">
                   Collect and return at the partner location. Full address and contact info released upon booking.
                 </Text>
               </View>
@@ -686,7 +687,7 @@ export function RentalBookSheet({
             <Store size={18} color={COLOR_TOKENS.action} />
             <View className="flex-1">
               <Text className="text-xs font-bold text-navy-900">Self Pickup</Text>
-              <Text className="text-xs text-text-secondary">
+              <Text className="text-[11px] text-text-secondary">
                 Collect and return at the partner location. Doorstep delivery is not offered for this item.
               </Text>
             </View>
@@ -698,7 +699,7 @@ export function RentalBookSheet({
           <View className="flex-row items-center justify-between rounded-2xl border border-line bg-surface p-3.5">
             <View className="flex-1 mr-2 min-w-0">
               <Text className="text-xs font-bold text-navy-900">Quantity Needed</Text>
-              <Text className="text-xs text-text-muted">Up to {maxQty} units available</Text>
+              <Text className="text-[10px] text-text-muted">Up to {maxQty} units available</Text>
             </View>
             <QuantityStepper
               hideLabel
@@ -721,7 +722,7 @@ export function RentalBookSheet({
             Notes / Special Instructions (Optional)
           </Text>
           <TextInput
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            maxFontSizeMultiplier={maxFontScale}
             placeholder="e.g. Need masonry drill bits, planning concrete anchor installation"
             placeholderTextColor={COLOR_TOKENS.placeholderText}
             value={notes}
@@ -770,7 +771,7 @@ export function RentalBookSheet({
             </Text>
           </View>
 
-          <Text className="mt-1 text-xs text-text-muted">
+          <Text className="mt-1 text-[10px] text-text-muted">
             The security deposit is 100% refundable upon return after condition check.
           </Text>
         </View>

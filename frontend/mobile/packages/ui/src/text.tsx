@@ -1,4 +1,5 @@
 // Ported from frontend/mobile/guide/03-design-system.md §2
+import { createContext, useContext, type ReactNode } from "react";
 import {
   Platform,
   StyleSheet,
@@ -112,6 +113,23 @@ function familyFor(
  */
 export const MAX_FONT_SCALE = 1.3;
 
+const FontScaleContext = createContext<number>(MAX_FONT_SCALE);
+
+/**
+ * Sets how far the phone's text-size setting may enlarge every kit Text and Input inside it.
+ * The customer app's Rentals and Stays pages pass 1: the website's size, because Chrome does not
+ * enlarge a page's text, so those pages look the same as the website on the same phone (owner,
+ * 4 December 2026). A Text's own `maxFontSizeMultiplier` still wins.
+ */
+export function FontScaleCap({ max, children }: { max: number; children: ReactNode }) {
+  return <FontScaleContext.Provider value={max}>{children}</FontScaleContext.Provider>;
+}
+
+/** The cap in force here: MAX_FONT_SCALE unless a FontScaleCap above sets another. */
+export function useMaxFontScale(): number {
+  return useContext(FontScaleContext);
+}
+
 export type TextProps = RNTextProps & { className?: string };
 
 /** English text from a model or a variable, in the partner's language when the catalog has it. */
@@ -124,7 +142,8 @@ function localize(children: TextProps["children"], translate: ((text: string) =>
   return children;
 }
 
-export function Text({ className, style, maxFontSizeMultiplier = MAX_FONT_SCALE, children, ...props }: TextProps) {
+export function Text({ className, style, maxFontSizeMultiplier, children, ...props }: TextProps) {
+  const cap = useMaxFontScale();
   const translator = useTranslator();
   const locale = translator?.locale;
   const flat = StyleSheet.flatten(style);
@@ -151,7 +170,7 @@ export function Text({ className, style, maxFontSizeMultiplier = MAX_FONT_SCALE,
     <RNText
       className={className}
       style={[style, textStyle]}
-      maxFontSizeMultiplier={maxFontSizeMultiplier}
+      maxFontSizeMultiplier={maxFontSizeMultiplier ?? cap}
       {...props}
     >
       {localize(children, translator?.translateText)}

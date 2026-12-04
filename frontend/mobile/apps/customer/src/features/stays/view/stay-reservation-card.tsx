@@ -71,7 +71,7 @@ export function StayReservationCard({ reservation }: StayReservationCardProps) {
       <View className="flex-row items-start justify-between gap-3">
         <View className="flex-1 gap-1">
           <Badge tone={getBadgeTone()} className="self-start">
-            <Text className="text-xs font-bold uppercase tracking-wide">
+            <Text className="text-[10px] font-bold uppercase tracking-wide">
               {getLabel()}
             </Text>
           </Badge>
@@ -88,11 +88,11 @@ export function StayReservationCard({ reservation }: StayReservationCardProps) {
 
         {/* Paid Amount */}
         <View className="items-end rounded-xl border border-line/60 bg-surface-sunken p-2.5 min-w-[90px]">
-          <Text className="text-xs text-text-secondary">Paid Amount</Text>
+          <Text className="text-[10px] text-text-secondary">Paid Amount</Text>
           <Text className="text-sm font-black text-brand">
             {formatPaise(reservation.total_paise ?? 0)}
           </Text>
-          <Text className="text-xs text-text-muted">
+          <Text className="text-[10px] text-text-muted">
             {reservation.nights ?? 1} night{(reservation.nights ?? 1) === 1 ? "" : "s"}
           </Text>
         </View>
@@ -137,7 +137,7 @@ export function StayReservationCard({ reservation }: StayReservationCardProps) {
               <Text className="text-xs font-bold text-danger">
                 Cancel before check-in?
               </Text>
-              <Text className="text-xs text-text-secondary">
+              <Text className="text-[11px] text-text-secondary">
                 If payment was captured, a full refund will be requested.
               </Text>
               <View className="flex-row gap-2 pt-1">

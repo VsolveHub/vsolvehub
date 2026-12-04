@@ -243,10 +243,12 @@ export default function TabsLayout() {
     );
   }
 
-  // As on the web, one trade's service list draws its own "Home / title" header.
+  // As on the web, one trade's service list, Rentals and Stays draw their own "Home / title" header.
   const hideHeader =
     !isDesktop &&
     (/^\/catalog\/(?!all$)[^/]+$/.test(pathname) ||
+      pathname === "/rentals" ||
+      pathname === "/stays" ||
       pathname.startsWith("/account") ||
       pathname.startsWith("/ai-chat") ||
       pathname.startsWith("/activity") ||

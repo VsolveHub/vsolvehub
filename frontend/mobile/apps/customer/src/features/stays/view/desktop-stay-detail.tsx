@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiRequestError } from "@vsolve/api-client";
 import { useAuthStore } from "@vsolve/mobile-core";
-import { Text, TouchDatePicker, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Text, TouchDatePicker, useMaxFontScale } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { AlertCircle, ArrowLeft, Calendar, CheckCircle2, ChevronLeft, ChevronRight, Clock, FileText, Info, MapPin, MessageSquare, Phone, ShieldCheck, Star, Users } from "lucide-react-native";
@@ -105,6 +105,7 @@ function refusalMessage(err: unknown, minimumLabel: string): string {
 }
 
 export function DesktopStayDetail({ property }: { property: StayProperty }) {
+  const maxFontScale = useMaxFontScale();
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -885,7 +886,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                           <Text className="text-xs font-bold text-navy-900">–</Text>
                         </Pressable>
                         <TextInput
-                          maxFontSizeMultiplier={MAX_FONT_SCALE}
+                          maxFontSizeMultiplier={maxFontScale}
                           value={lengthText}
                           onChangeText={(raw) => {
                             setLengthText(raw);
@@ -1006,7 +1007,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                       Message to the host (optional)
                     </Text>
                     <TextInput
-                      maxFontSizeMultiplier={MAX_FONT_SCALE}
+                      maxFontSizeMultiplier={maxFontScale}
                       value={message}
                       onChangeText={setMessage}
                       placeholder="e.g. Working professional, can visit this weekend."

@@ -74,7 +74,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
       <View className="flex-row items-start justify-between gap-3">
         <View className="flex-1 gap-1">
           <Badge tone={statusInfo.tone} className="self-start">
-            <Text className="text-xs font-bold">{statusInfo.label}</Text>
+            <Text className="text-[10px] font-bold">{statusInfo.label}</Text>
           </Badge>
 
           <Pressable
@@ -97,11 +97,11 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
 
         {/* Estimate Box */}
         <View className="items-end rounded-xl border border-line/60 bg-surface-sunken p-2.5 min-w-[90px]">
-          <Text className="text-xs text-text-secondary">Estimate</Text>
+          <Text className="text-[10px] text-text-secondary">Estimate</Text>
           <Text className="text-sm font-black text-brand">
             {formatPaise(enquiry.total_quote_paise ?? 0)}
           </Text>
-          <Text className="text-xs text-text-muted">{durationStr}</Text>
+          <Text className="text-[10px] text-text-muted">{durationStr}</Text>
         </View>
       </View>
 
@@ -139,7 +139,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
       {/* Guest Note */}
       {enquiry.message ? (
         <View className="mt-3 rounded-xl bg-surface-sunken p-2.5">
-          <Text className="text-xs text-text-secondary">
+          <Text className="text-[11px] text-text-secondary">
             <Text className="font-semibold text-navy-900">Your note: </Text>
             {enquiry.message}
           </Text>
@@ -166,7 +166,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
       ) : enquiry.status === "SUBMITTED" && !hostPhone ? (
         <View className="mt-3 flex-row items-center gap-1.5 rounded-xl bg-surface-sunken p-2.5">
           <Clock size={13} color={COLOR_TOKENS.textMuted} />
-          <Text className="text-xs text-text-secondary">
+          <Text className="text-[11px] text-text-secondary">
             The owner will call you shortly to discuss availability.
           </Text>
         </View>
@@ -178,7 +178,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
           <View className="flex-row items-center justify-between">
             <View>
               <Text className="text-xs font-bold text-navy-900">{hostName}</Text>
-              <Text className="text-xs text-text-secondary">Property Host</Text>
+              <Text className="text-[10px] text-text-secondary">Property Host</Text>
             </View>
             <Pressable
               onPress={() => Linking.openURL(`tel:${hostPhone}`)}
@@ -190,7 +190,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
               </Text>
             </Pressable>
           </View>
-          <Text className="mt-2 text-xs text-text-muted">
+          <Text className="mt-2 text-[10px] text-text-muted">
             Direct owner contact · Discuss room, move-in, and deposits directly.
           </Text>
         </View>
@@ -204,7 +204,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
               <Text className="text-xs font-bold text-danger">
                 Withdraw this enquiry?
               </Text>
-              <Text className="text-xs text-text-secondary">
+              <Text className="text-[11px] text-text-secondary">
                 The host will be notified that you are no longer seeking this stay.
               </Text>
               <View className="flex-row gap-2 pt-1">

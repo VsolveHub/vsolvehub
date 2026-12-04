@@ -45,12 +45,25 @@ building blocks (`Screen`, `AppHeader`, `ActionBar`, `ListCard`, `Tabs`, `useToa
 `useConfirm`) and keep to its phone-first rules (nothing cut short, theme colours only, the text
 scale, tap sizes). `scripts/ui-guard.mjs` runs with `pnpm lint` and fails if a file gets worse.
 
-### Owner directive, 3 December 2026: the catalog page looks exactly like the website
+### Owner directives, 3 and 4 December 2026: catalog, Rentals and Stays look exactly like the website
 
-The customer catalog page (`category-screen.tsx`: tile rail, service cards, "What you can book"
-sheet) follows the website at phone width exactly, including its text sizes and its two-line
-cut-offs (`line-clamp-2` → `numberOfLines={2}`). `ui-guard.mjs` lists it in `WEB_PARITY_FILES`,
-which exempts it from the small-text, off-scale-text and line-limit rules only.
+These customer pages follow the website at the same phone width exactly: its layout, its text
+sizes (`text-[10px]`, `min-[400px]:text-sm` → a width check), its cut-offs (`line-clamp-2` →
+`numberOfLines={2}`, `truncate` → `numberOfLines={1}`), and the website's text size whatever the
+phone's own text-size setting, because Chrome does not enlarge a page's text:
+
+- the catalog page (`category-screen.tsx`: tile rail, service cards, "What you can book" sheet);
+- Rentals and Stays (`features/rentals/`, `features/stays/`, the shared `features/browse/`
+  shell, and their routes `app/(tabs)/rentals/`, `app/(tabs)/stays/`).
+
+How: the routes wrap their screen in `<FontScaleCap max={1}>` from `@vsolve/mobile-ui` (every kit
+`Text` and `Input` inside follows it; a raw `TextInput` passes `useMaxFontScale()`); the left rails
+use the shared `RailLabel` (`features/browse/rail-label.tsx`), which keeps names in whole words;
+the app's top bar is hidden on `/rentals` and `/stays` on phones, as the website hides its header.
+`ui-guard.mjs` lists these paths in `WEB_PARITY_PATHS`, which exempts them from the small-text,
+off-scale-text and line-limit rules only. Every other customer screen, and the whole partner app,
+keeps the phone-first rules above until the owner says otherwise (Careers stays as it is: owner,
+4 December 2026).
 
 ---
 

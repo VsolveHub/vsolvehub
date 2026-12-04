@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, COLOR_TOKENS, Text, useToast, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Badge, Button, COLOR_TOKENS, Text, useMaxFontScale, useToast } from "@vsolve/mobile-ui";
 import { Truck } from "lucide-react-native";
 import { useState } from "react";
 import { TextInput, View } from "react-native";
@@ -60,6 +60,7 @@ type Action = "accept" | "reject" | "switch-to-pickup";
  * leaves two ways forward: switch to self pickup (and pay the pickup amount) or cancel.
  */
 export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
+  const maxFontScale = useMaxFontScale();
   const toast = useToast();
   const qc = useQueryClient();
   const transport = booking.transport;
@@ -169,7 +170,7 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
           {rejecting ? (
             <View className="flex-col gap-2">
               <TextInput
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                maxFontSizeMultiplier={maxFontScale}
                 accessibilityLabel="Tell the owner why"
                 placeholder="Optional: tell the owner why (e.g. too high)"
                 placeholderTextColor={COLOR_TOKENS.placeholderText}

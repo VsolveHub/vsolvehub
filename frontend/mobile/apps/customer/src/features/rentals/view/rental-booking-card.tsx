@@ -110,10 +110,10 @@ export function RentalBookingCard({
         <View className="flex-1 gap-1">
           <View className="flex-row items-center gap-2">
             <Badge tone={statusBadge.tone} className="self-start">
-              <Text className="text-xs font-bold">{statusBadge.label}</Text>
+              <Text className="text-[10px] font-bold">{statusBadge.label}</Text>
             </Badge>
             <Badge tone={depositBadge.tone} className="self-start">
-              <Text className="text-xs font-bold">{depositBadge.label}</Text>
+              <Text className="text-[10px] font-bold">{depositBadge.label}</Text>
             </Badge>
           </View>
           <Text className="mt-1 text-base font-extrabold text-navy-900">
@@ -127,16 +127,16 @@ export function RentalBookingCard({
         </View>
 
         <View className="items-end rounded-xl bg-canvas p-2.5">
-          <Text className="text-xs text-text-muted">Total Rental Fee</Text>
+          <Text className="text-[10px] text-text-muted">Total Rental Fee</Text>
           <Text className="text-base font-black text-brand tabular-nums">
             {formatPaise((booking.price_paise ?? 0) + (booking.platform_fee_paise ?? 0))}
           </Text>
           {(booking.platform_fee_paise ?? 0) > 0 ? (
-            <Text className="mt-0.5 text-xs text-text-secondary tabular-nums">
+            <Text className="mt-0.5 text-[10px] text-text-secondary tabular-nums">
               Fee ({booking.platform_fee_percent ?? 0}%): {formatPaise(booking.platform_fee_paise ?? 0)}
             </Text>
           ) : null}
-          <Text className="mt-0.5 text-xs text-text-secondary tabular-nums">
+          <Text className="mt-0.5 text-[10px] text-text-secondary tabular-nums">
             Deposit: {formatPaise(deposit?.amount_paise ?? booking.deposit_paise ?? 0)}
           </Text>
         </View>
@@ -248,7 +248,7 @@ export function RentalBookingCard({
           >
             {handoverPin}
           </Text>
-          <Text className="text-xs text-text-secondary">
+          <Text className="text-[11px] text-text-secondary">
             Share this 4-digit PIN with the equipment partner when you collect or receive the tool.
           </Text>
         </View>
@@ -260,7 +260,7 @@ export function RentalBookingCard({
           <ShieldCheck size={16} color={COLOR_TOKENS.success} />
           <View className="flex-1">
             <Text className="text-xs font-bold text-navy-900">Handover & Protection Protocol:</Text>
-            <Text className="mt-0.5 text-xs leading-relaxed text-text-secondary">
+            <Text className="mt-0.5 text-[11px] leading-relaxed text-text-secondary">
               Inspect equipment condition with the owner upon handover. Return in good condition to
               trigger prompt security deposit release.
             </Text>

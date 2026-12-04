@@ -1,6 +1,6 @@
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useQuery } from "@tanstack/react-query";
-import { Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Text, useMaxFontScale } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowLeft, ArrowRight, FileCheck2, Heart, IndianRupee, Layers, MapPin, Search, Wrench } from "lucide-react-native";
@@ -40,6 +40,7 @@ const PRICE_PRESETS: { label: string; min?: number; max?: number }[] = [
 ];
 
 export function DesktopRentalsBrowse() {
+  const maxFontScale = useMaxFontScale();
   const router = useRouter();
   const params = useLocalSearchParams<{ category?: string; service?: string }>();
 
@@ -208,7 +209,7 @@ export function DesktopRentalsBrowse() {
             <View className="flex-1 flex-row items-center gap-3 rounded-xl border border-[#E5E1DC] bg-warm-50 px-3.5 py-2.5 focus-within:border-navy-900">
               <Search size={16} color="#6B6560" />
               <TextInput
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                maxFontSizeMultiplier={maxFontScale}
                 value={draftQuery}
                 onChangeText={setDraftQuery}
                 onSubmitEditing={handleSearchSubmit}
@@ -624,11 +625,12 @@ function DesktopRentalCard({ asset }: { asset: RentalAsset }) {
         >
           <Text
             className="text-base sm:text-lg font-bold text-navy-900 group-hover:text-[#EA580C]"
+            numberOfLines={2}
           >
             {asset.title}
           </Text>
           {partnerDisplay ? (
-            <Text className="mt-0.5 text-xs font-medium text-slate-500">
+            <Text numberOfLines={1} className="mt-0.5 text-xs font-medium text-slate-500">
               Offered by <Text className="font-semibold text-navy-900">{partnerDisplay}</Text>
             </Text>
           ) : null}
@@ -636,7 +638,7 @@ function DesktopRentalCard({ asset }: { asset: RentalAsset }) {
 
         {/* Description */}
         {asset.description ? (
-          <Text className="text-xs leading-relaxed text-slate-500">
+          <Text numberOfLines={2} className="text-xs leading-relaxed text-slate-500">
             {asset.description}
           </Text>
         ) : null}
@@ -645,7 +647,7 @@ function DesktopRentalCard({ asset }: { asset: RentalAsset }) {
         {asset.location_text ? (
           <View className="flex-row items-center gap-1.5 text-xs text-slate-500">
             <MapPin size={14} color="#94A3B8" />
-            <Text className="text-xs text-slate-500 shrink truncate">
+            <Text numberOfLines={1} className="text-xs text-slate-500 shrink truncate">
               {asset.location_text}
             </Text>
             {asset.distance_km != null ? (

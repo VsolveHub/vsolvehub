@@ -10,7 +10,8 @@ import { I18nProvider } from "./i18n";
 import { ListCard, ListCardMedia } from "./list-card";
 import { Screen } from "./screen";
 import { Tabs } from "./tabs";
-import { MAX_FONT_SCALE, Text } from "./text";
+import { Input } from "./input";
+import { FontScaleCap, MAX_FONT_SCALE, Text } from "./text";
 import { isCompactLayout } from "./use-compact-layout";
 
 /** A 360dp Android phone with a status bar and gesture navigation. */
@@ -29,6 +30,19 @@ describe("Text", () => {
     );
     expect(view.getByText("Capped").props.maxFontSizeMultiplier).toBe(MAX_FONT_SCALE);
     expect(view.getByText("Own cap").props.maxFontSizeMultiplier).toBe(2);
+  });
+
+  it("uses the website's size inside FontScaleCap, for text and inputs", async () => {
+    const view = await render(
+      <FontScaleCap max={1}>
+        <Text>Website size</Text>
+        <Text maxFontSizeMultiplier={2}>Own cap</Text>
+        <Input placeholder="Search" />
+      </FontScaleCap>,
+    );
+    expect(view.getByText("Website size").props.maxFontSizeMultiplier).toBe(1);
+    expect(view.getByText("Own cap").props.maxFontSizeMultiplier).toBe(2);
+    expect(view.getByPlaceholderText("Search").props.maxFontSizeMultiplier).toBe(1);
   });
 });
 

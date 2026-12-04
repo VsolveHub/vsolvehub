@@ -4,7 +4,7 @@ import { RentalPhotos } from "./rental-photos";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useAuthStore, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
-import { Text, TouchDatePicker, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Text, TouchDatePicker, useMaxFontScale } from "@vsolve/mobile-ui";
 import { AlertCircle, ArrowLeft, Calendar, CheckCircle2, Clock, Info, MapPin, ShieldCheck, Wrench } from "lucide-react-native";
 
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
@@ -39,6 +39,7 @@ function checkDateOverlap(
 }
 
 export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
+  const maxFontScale = useMaxFontScale();
   const router = useRouter();
   const queryClient = useQueryClient();
   const authStatus = useAuthStore((state) => state.status);
@@ -554,7 +555,7 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                   Notes / Special Instructions (Optional)
                 </Text>
                 <TextInput
-                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  maxFontSizeMultiplier={maxFontScale}
                   multiline
                   numberOfLines={2}
                   maxLength={1000}

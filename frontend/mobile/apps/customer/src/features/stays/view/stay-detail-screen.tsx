@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiRequestError } from "@vsolve/api-client";
 import { useAuthStore } from "@vsolve/mobile-core";
-import { COLOR_TOKENS, ErrorState, Skeleton, Text, TouchDatePicker, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ErrorState, Skeleton, Text, TouchDatePicker, useMaxFontScale } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import {
@@ -200,6 +200,7 @@ function StayDetailLoaded({
   isRefetching: boolean;
   refetch: () => void;
 }) {
+  const maxFontScale = useMaxFontScale();
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -517,7 +518,7 @@ function StayDetailLoaded({
                 </Pressable>
 
                 <View className="absolute bottom-3 right-3 rounded-lg border border-line bg-white/90 px-2 py-0.5 backdrop-blur-xs">
-                  <Text className="text-xs font-bold text-navy-900">
+                  <Text className="text-[11px] font-bold text-navy-900">
                     {activePhotoIdx + 1}/{images.length}
                   </Text>
                 </View>
@@ -646,7 +647,7 @@ function StayDetailLoaded({
                 <View className="mt-3 flex-row flex-wrap">
                   {highlights.map((h, i) => (
                     <View key={i} className="w-1/2 py-1.5 pr-2">
-                      <Text className="text-xs text-text-muted">{h.label}</Text>
+                      <Text className="text-[11px] text-text-muted">{h.label}</Text>
                       <Text className="text-xs font-bold text-navy-900">
                         {h.value}
                       </Text>
@@ -691,7 +692,7 @@ function StayDetailLoaded({
                       <Text className="text-base font-extrabold text-brand">
                         {formatPaise(unit.nightly_rate_paise)}
                       </Text>
-                      <Text className="text-xs text-text-secondary">
+                      <Text className="text-[10px] text-text-secondary">
                         {period === "NIGHT" ? "per night" : "per month"}
                       </Text>
                     </View>
@@ -973,7 +974,7 @@ function StayDetailLoaded({
                   <Text className="text-xs font-bold text-info-text">
                     Existing active enquiry
                   </Text>
-                  <Text className="text-xs text-info-text">
+                  <Text className="text-[11px] text-info-text">
                     Move-in on {formatToIndianDate(existingEnquiry.check_in)}
                   </Text>
                 </View>
@@ -1049,7 +1050,7 @@ function StayDetailLoaded({
                   {monthly ? "For how many months" : "For how many nights"}
                 </Text>
                 <TextInput
-                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  maxFontSizeMultiplier={maxFontScale}
                   keyboardType="number-pad"
                   value={lengthText}
                   onChangeText={(raw) => {
@@ -1077,7 +1078,7 @@ function StayDetailLoaded({
               <View className="flex-row items-center justify-between rounded-xl border border-line bg-surface-sunken px-3.5 py-2.5">
                 <View>
                   <Text className="text-sm font-semibold text-navy-900">Adults</Text>
-                  <Text className="text-xs text-text-secondary">Age 13+</Text>
+                  <Text className="text-[11px] text-text-secondary">Age 13+</Text>
                 </View>
                 <View className="flex-row items-center gap-3">
                   <Pressable
@@ -1110,7 +1111,7 @@ function StayDetailLoaded({
               <View className="flex-row items-center justify-between rounded-xl border border-line bg-surface-sunken px-3.5 py-2.5">
                 <View>
                   <Text className="text-sm font-semibold text-navy-900">Children</Text>
-                  <Text className="text-xs text-text-secondary">Under 13</Text>
+                  <Text className="text-[11px] text-text-secondary">Under 13</Text>
                 </View>
                 <View className="flex-row items-center gap-3">
                   <Pressable
@@ -1141,7 +1142,7 @@ function StayDetailLoaded({
 
               {/* Total Headcount summary */}
               <View className="flex-row items-center justify-between px-1">
-                <Text className="text-xs text-text-secondary">
+                <Text className="text-[11px] text-text-secondary">
                   <Text className="font-semibold text-navy-900">{totalGuests}</Text>{" "}
                   guest{totalGuests === 1 ? "" : "s"} total{" "}
                   {maxGuests > 1 ? (
@@ -1152,7 +1153,7 @@ function StayDetailLoaded({
                 </Text>
                 {totalGuests >= maxGuests && (
                   <View className="rounded-full bg-warning-surface px-2 py-0.5 border border-warning-line">
-                    <Text className="text-xs font-semibold text-warning-text">
+                    <Text className="text-[10px] font-semibold text-warning-text">
                       Max {maxGuests} guest{maxGuests === 1 ? "" : "s"}
                     </Text>
                   </View>
@@ -1166,7 +1167,7 @@ function StayDetailLoaded({
                 Message to the host (optional)
               </Text>
               <TextInput
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                maxFontSizeMultiplier={maxFontScale}
                 value={message}
                 onChangeText={setMessage}
                 multiline
@@ -1190,14 +1191,14 @@ function StayDetailLoaded({
               </View>
               <View className="flex-row items-start gap-1.5 pt-1">
                 <Phone size={13} color={THEME_COLORS.muted} className="mt-0.5" />
-                <Text className="flex-1 text-xs text-text-secondary leading-tight">
+                <Text className="flex-1 text-[11px] text-text-secondary leading-tight">
                   Your name and phone number are shared with the host so they can call
                   you.
                 </Text>
               </View>
               <View className="flex-row items-start gap-1.5">
                 <Info size={13} color={THEME_COLORS.muted} className="mt-0.5" />
-                <Text className="flex-1 text-xs text-text-secondary leading-tight">
+                <Text className="flex-1 text-[11px] text-text-secondary leading-tight">
                   An estimate only — you agree the final price and payment with the
                   host.
                 </Text>
@@ -1394,7 +1395,7 @@ function SimilarStaysSection({
           <Text className="text-base font-extrabold text-navy-900">
             Similar stays
           </Text>
-          <Text className="text-xs text-text-secondary">
+          <Text className="text-[11px] text-text-secondary">
             Other verified rooms and accommodation in this area
           </Text>
         </View>

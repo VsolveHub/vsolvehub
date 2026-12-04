@@ -20,9 +20,9 @@ import { ArrowRight, ChevronLeft, ChevronRight, ClipboardList, Clock, ShoppingBa
 
 import { useEffect, useState } from "react";
 import { Modal, Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from "react-native";
-import type { LayoutChangeEvent, TextLayoutEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { RailLabel } from "@/features/browse/rail-label";
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useCategories, useCategoryServices, useServiceDetail, type Category, type ServiceCard } from "@/features/catalog/client-queries";
 import { priceLineFontPx, servicePriceLine } from "@/features/catalog/price-line";
@@ -90,42 +90,6 @@ function PriceLineText({ service, fontSize }: { service: ServiceCard; fontSize: 
     <Text className="min-w-0 shrink font-bold leading-4 text-navy-900" style={{ fontSize }}>
       {line.text}
     </Text>
-  );
-}
-
-/**
- * A side-menu name in whole words, at the website's size in the website's 80-wide rail.
- *
- * A browser lets a word longer than its box run into the rail's padding; Android splits it
- * instead ("Constr / uction", "Waterproo / fing"). So the name's widest word is measured once,
- * unseen, and the size steps down only as far as that word needs: at 10px "Construction" is
- * 64.3 wide and fits the 68 box; "Waterproofing" is 72.5 and is drawn a little smaller.
- */
-function RailLabel({ name, basePx, className }: { name: string; basePx: number; className: string }) {
-  const [box, setBox] = useState(0);
-  const [widest, setWidest] = useState(0);
-  // 1% under an exact fit, so rounding cannot tip the word back onto two lines.
-  const fontSize = box > 0 && widest > box ? ((basePx * box) / widest) * 0.99 : basePx;
-  const onBox = (event: LayoutChangeEvent) => setBox(event.nativeEvent.layout.width);
-  const onWords = (event: TextLayoutEvent) =>
-    setWidest(Math.max(0, ...event.nativeEvent.lines.map((line) => line.width)));
-  return (
-    // `pl-1` keeps the name clear of the active tile's 4-wide orange bar.
-    <View className="w-full pl-1">
-      <Text
-        aria-hidden
-        accessible={false}
-        importantForAccessibility="no-hide-descendants"
-        className={className}
-        style={{ position: "absolute", left: 0, top: 0, width: 1000, opacity: 0, fontSize: basePx }}
-        onTextLayout={onWords}
-      >
-        {name.split(/\s+/).join("\n")}
-      </Text>
-      <Text numberOfLines={2} className={className} style={{ fontSize }} onLayout={onBox}>
-        {name}
-      </Text>
-    </View>
   );
 }
 
@@ -490,6 +454,8 @@ function CategoryTileBrowser({
                   key={tile.name}
                   name={tile.name}
                   basePx={wide ? 11 : 10}
+                  // `pl-1` keeps the name clear of the active tile's 4-wide orange bar.
+                  boxClassName="w-full pl-1"
                   className={cn(
                     "text-center font-bold leading-tight",
                     wide ? "text-[11px]" : "text-[10px]",

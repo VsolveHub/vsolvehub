@@ -1,6 +1,6 @@
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useQuery } from "@tanstack/react-query";
-import { Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Text, useMaxFontScale } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { ArrowLeft, ArrowRight, Building2, Check, ChevronDown, Coffee, FileCheck2, Heart, Layers, MapPin, Search, ShieldCheck, Star, Users, Wind } from "lucide-react-native";
@@ -42,6 +42,7 @@ const PRICE_PRESETS = [
 ];
 
 export function DesktopStaysBrowse() {
+  const maxFontScale = useMaxFontScale();
   const router = useRouter();
 
   // Search & Filter State
@@ -222,7 +223,7 @@ export function DesktopStaysBrowse() {
             <View className="flex-1 flex-row items-center gap-3 rounded-xl border border-[#E5E1DC] bg-warm-50 px-3.5 py-2.5 focus-within:border-navy-900">
               <Search size={16} color="#6B6560" />
               <TextInput
-                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                maxFontSizeMultiplier={maxFontScale}
                 value={draftQuery}
                 onChangeText={setDraftQuery}
                 onSubmitEditing={handleSearchSubmit}
@@ -758,6 +759,7 @@ function DesktopStayCard({ property }: { property: StayPropertySummary }) {
         <View className="gap-0.5">
           <Text
             className="text-lg font-bold text-navy-900 group-hover:text-[#EA580C] transition"
+            numberOfLines={1}
           >
             {property.title}
           </Text>
@@ -770,7 +772,7 @@ function DesktopStayCard({ property }: { property: StayPropertySummary }) {
 
         {/* Description (2 lines clamp) */}
         {property.description ? (
-          <Text className="text-xs leading-relaxed text-[#6B6560]">
+          <Text numberOfLines={2} className="text-xs leading-relaxed text-[#6B6560]">
             {property.description}
           </Text>
         ) : null}
@@ -779,7 +781,7 @@ function DesktopStayCard({ property }: { property: StayPropertySummary }) {
         {property.location_text ? (
           <View className="flex-row items-center gap-1.5">
             <MapPin size={13} color="#8C827A" />
-            <Text className="flex-1 text-xs text-[#6B6560]">
+            <Text numberOfLines={1} className="flex-1 text-xs text-[#6B6560]">
               {property.location_text}
             </Text>
           </View>
@@ -825,7 +827,7 @@ function DesktopStayCard({ property }: { property: StayPropertySummary }) {
                 / {period === "NIGHT" ? "night" : "month"}
               </Text>
             </View>
-            <Text className="mt-0.5 text-[11px] font-medium text-[#8C827A]">
+            <Text numberOfLines={1} className="mt-0.5 text-[11px] font-medium text-[#8C827A]">
               {typeof property.min_stay_nights === "number" && property.min_stay_nights > 1
                 ? `Minimum stay ${stayLengthLabel(property.min_stay_nights, period)} · `
                 : ""}

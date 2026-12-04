@@ -22,10 +22,20 @@ const SCOPES = {
 };
 // The colour values themselves live here.
 const SKIP_FILES = new Set(["packages/ui/src/tokens.ts"]);
-// Owner directive, 3 December 2026: these screens look exactly like the website at phone width,
-// so they use the website's text sizes and its line limits (line-clamp → numberOfLines).
-const WEB_PARITY_FILES = new Set(["apps/customer/src/features/catalog/view/category-screen.tsx"]);
+// Owner directives, 3 and 4 December 2026: these screens look exactly like the website at phone
+// width, so they use the website's text sizes and its line limits (line-clamp → numberOfLines).
+// A path ending in "/" covers its whole folder.
+const WEB_PARITY_PATHS = [
+  "apps/customer/src/features/catalog/view/category-screen.tsx",
+  "apps/customer/src/features/browse/",
+  "apps/customer/src/features/rentals/",
+  "apps/customer/src/features/stays/",
+  "apps/customer/app/(tabs)/rentals/",
+  "apps/customer/app/(tabs)/stays/",
+];
 const WEB_PARITY_RULES = new Set(["small-text", "off-scale-text", "line-limit"]);
+const isWebParity = (file) =>
+  WEB_PARITY_PATHS.some((path) => (path.endsWith("/") ? file.startsWith(path) : file === path));
 
 const RULES = {
   "hex-colour": {
@@ -137,7 +147,7 @@ function scan(scopes) {
           for (const [rule, { count, window = 1, before = 0, onlyIn, onlyExt }] of Object.entries(RULES)) {
             if (onlyIn && !file.startsWith(onlyIn)) continue;
             if (onlyExt && !file.endsWith(onlyExt)) continue;
-            if (WEB_PARITY_FILES.has(file) && WEB_PARITY_RULES.has(rule)) continue;
+            if (WEB_PARITY_RULES.has(rule) && isWebParity(file)) continue;
             const prev = lines.slice(Math.max(0, index - before), index).join("\n");
             const n = count(line, lines.slice(index, index + window).join("\n"), prev);
             if (n === 0) continue;

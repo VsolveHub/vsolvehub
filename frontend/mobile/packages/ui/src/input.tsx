@@ -5,7 +5,7 @@ import { Platform, TextInput, type TextInputProps, type TextStyle } from "react-
 import { cn } from "./cn";
 import { controlChrome, useFieldContext } from "./field";
 import { useTranslator } from "./i18n";
-import { MAX_FONT_SCALE } from "./text";
+import { useMaxFontScale } from "./text";
 
 const baseInputStyle: TextStyle = {
   fontFamily: "PlusJakartaSans_500Medium",
@@ -22,10 +22,11 @@ export function Input({
   id,
   ref,
   style,
-  maxFontSizeMultiplier = MAX_FONT_SCALE,
+  maxFontSizeMultiplier,
   placeholder,
   ...props
 }: InputProps) {
+  const cap = useMaxFontScale();
   const field = useFieldContext();
   const translate = useTranslator().translateText;
   const labelId = field ? `${field.controlId}-label` : undefined;
@@ -40,7 +41,7 @@ export function Input({
       style={[baseInputStyle, style]}
       className={cn(controlChrome, "py-2.5 text-base text-text", field?.invalid && "border-danger-text bg-danger-surface", className)}
       placeholderTextColor="#756c5e"
-      maxFontSizeMultiplier={maxFontSizeMultiplier}
+      maxFontSizeMultiplier={maxFontSizeMultiplier ?? cap}
       placeholder={placeholder && translate ? (translate(placeholder) ?? placeholder) : placeholder}
       {...props}
     />
@@ -56,9 +57,10 @@ export function Textarea({
   id,
   rows = 4,
   style,
-  maxFontSizeMultiplier = MAX_FONT_SCALE,
+  maxFontSizeMultiplier,
   ...props
 }: TextareaProps) {
+  const cap = useMaxFontScale();
   const field = useFieldContext();
   const labelId = field ? `${field.controlId}-label` : undefined;
   return (
@@ -73,7 +75,7 @@ export function Textarea({
       style={[baseInputStyle, style]}
       className={cn(controlChrome, "py-2.5 text-base text-text", field?.invalid && "border-danger-text bg-danger-surface", className)}
       placeholderTextColor="#756c5e"
-      maxFontSizeMultiplier={maxFontSizeMultiplier}
+      maxFontSizeMultiplier={maxFontSizeMultiplier ?? cap}
       {...props}
     />
   );

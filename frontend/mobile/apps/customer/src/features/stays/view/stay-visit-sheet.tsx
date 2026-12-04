@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Dialog, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Button, Dialog, Text, useMaxFontScale } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   AlertCircle,
@@ -48,6 +48,7 @@ export function StayVisitSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const maxFontScale = useMaxFontScale();
   const router = useRouter();
   const queryClient = useQueryClient();
   const period = pricePeriodOf(property.price_period);
@@ -173,7 +174,7 @@ export function StayVisitSheet({
                   Confirmation Details
                 </Text>
               </View>
-              <Text className="mt-1 text-xs leading-relaxed text-success-text/80">
+              <Text className="mt-1 text-[11px] leading-relaxed text-success-text/80">
                 The owner will review your visiting slot. Once accepted, you will
                 receive a notification and the owner&apos;s phone number will become
                 available in My Visits.
@@ -277,7 +278,7 @@ export function StayVisitSheet({
                     <CalendarClock size={14} color={THEME_COLORS.muted} />
                     <Text className="text-xs font-bold text-navy-900">Pick a day</Text>
                   </View>
-                  <Text className="text-xs font-semibold text-text-muted">
+                  <Text className="text-[11px] font-semibold text-text-muted">
                     {monthLabel}
                   </Text>
                 </View>
@@ -287,7 +288,7 @@ export function StayVisitSheet({
                   {WEEK.map((w, idx) => (
                     <Text
                       key={idx}
-                      className="w-9 text-center text-xs font-bold text-text-muted"
+                      className="w-9 text-center text-[10px] font-bold text-text-muted"
                     >
                       {w}
                     </Text>
@@ -340,7 +341,7 @@ export function StayVisitSheet({
 
                 <View className="flex-row items-center gap-1.5 pt-1">
                   <View className="size-1.5 rounded-full bg-brand" />
-                  <Text className="text-xs text-text-secondary">
+                  <Text className="text-[10px] text-text-secondary">
                     Host offers visiting times on dotted days
                   </Text>
                 </View>
@@ -395,7 +396,7 @@ export function StayVisitSheet({
                   Message to Host (optional)
                 </Text>
                 <TextInput
-                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  maxFontSizeMultiplier={maxFontScale}
                   placeholder="e.g. Coming with a colleague around 5 PM."
                   placeholderTextColor="rgba(107,101,96,0.6)"
                   value={message}

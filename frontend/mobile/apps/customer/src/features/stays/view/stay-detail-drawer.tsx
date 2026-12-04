@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { COLOR_TOKENS, QuantityStepper, Text, TouchDatePicker, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, QuantityStepper, Text, TouchDatePicker, useMaxFontScale } from "@vsolve/mobile-ui";
 import { useAuthStore } from "@vsolve/mobile-core";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
@@ -62,6 +62,7 @@ function formatToIndianDate(isoDate: string): string {
 }
 
 export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
+  const maxFontScale = useMaxFontScale();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const authStatus = useAuthStore((s) => s.status);
@@ -175,7 +176,7 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
         <View className="flex-1 min-w-0">
           <View className="flex-row items-center gap-1 mb-0.5">
             <ShieldCheck size={14} color={COLOR_TOKENS.successText} />
-            <Text className="text-xs font-semibold text-success-text">
+            <Text className="text-[11px] font-semibold text-success-text">
               Verified host
             </Text>
           </View>
@@ -183,7 +184,7 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
             {detail.title}
           </Text>
           {hostName ? (
-            <Text className="mt-0.5 text-xs text-text-secondary">
+            <Text className="mt-0.5 text-[12px] text-text-secondary">
               Hosted by{" "}
               <Text className="font-semibold text-navy-900">{hostName}</Text>
             </Text>
@@ -240,7 +241,7 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
                     <ChevronRight size={16} color={COLOR_TOKENS.text} />
                   </Pressable>
                   <View className="absolute bottom-2 right-2 rounded-full bg-black/70 px-2 py-0.5">
-                    <Text className="text-xs font-bold text-white">
+                    <Text className="text-[10px] font-bold text-white">
                       {activePhotoIdx + 1}/{photos.length}
                     </Text>
                   </View>
@@ -277,7 +278,7 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
         {detail.location_text ? (
           <View className="flex-row items-start gap-2 rounded-xl border border-warm-200 bg-warm-50 px-3.5 py-2.5">
             <MapPin size={14} color={COLOR_TOKENS.actionStrong} style={{ marginTop: 2 }} />
-            <Text className="flex-1 text-xs text-text-secondary">
+            <Text numberOfLines={2} className="flex-1 text-[12px] text-text-secondary">
               {detail.location_text}
             </Text>
           </View>
@@ -291,7 +292,7 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
             </Text>
             <View className="flex-row items-center gap-1 rounded-full border border-success-line bg-success-surface px-2 py-0.5">
               <ShieldCheck size={11} color={THEME_COLORS.emerald600} />
-              <Text className="text-xs font-semibold text-success-text">
+              <Text className="text-[10px] font-semibold text-success-text">
                 Verified host
               </Text>
             </View>
@@ -392,7 +393,7 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
               Message to the host (optional)
             </Text>
             <TextInput
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              maxFontSizeMultiplier={maxFontScale}
               value={message}
               onChangeText={setMessage}
               placeholder="e.g. Working professional, can visit this weekend."
@@ -420,10 +421,10 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
                 about {formatPaise(quoteQuery.data?.total_quote_paise ?? minRate * length)}
               </Text>
             </View>
-            <Text className="text-xs leading-snug text-text-secondary">
+            <Text className="text-[11px] leading-snug text-text-secondary">
               Your name and phone number are shared with the host so they can call you.
             </Text>
-            <Text className="text-xs leading-snug text-text-secondary">
+            <Text className="text-[11px] leading-snug text-text-secondary">
               An estimate only — you agree the final price and payment with the host.
             </Text>
           </View>
@@ -480,7 +481,7 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
       >
         <View className="flex-row items-center justify-between gap-3">
           <View className="min-w-0 flex-1">
-            <Text className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
+            <Text className="text-[10px] font-semibold uppercase tracking-wide text-text-secondary">
               Starts at
             </Text>
             <View className="flex-row items-baseline gap-1 mt-0.5">
@@ -529,7 +530,7 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
           }}
           className="flex-row items-center gap-1 self-start pt-1 active:opacity-70"
         >
-          <Text className="text-xs font-bold text-action-strong">
+          <Text className="text-[12px] font-bold text-action-strong">
             See full property details
           </Text>
           <ArrowRight size={13} color={COLOR_TOKENS.actionStrong} />

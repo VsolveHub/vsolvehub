@@ -175,21 +175,14 @@
   },
   "apps/customer/src/features/rentals/view/desktop-rental-detail.tsx": {
     "hex-colour": 54,
-    "off-theme-colour": 42,
-    "small-text": 3,
-    "off-scale-text": 3
+    "off-theme-colour": 42
   },
   "apps/customer/src/features/rentals/view/desktop-rentals-browse.tsx": {
     "hex-colour": 54,
-    "off-theme-colour": 37,
-    "small-text": 3,
-    "off-scale-text": 3
+    "off-theme-colour": 37
   },
   "apps/customer/src/features/rentals/view/rental-booking-card.tsx": {
     "hex-colour": 2
-  },
-  "apps/customer/src/features/rentals/view/rentals-browse-screen.tsx": {
-    "hex-colour": 1
   },
   "apps/customer/src/features/requirement/model/fit-out-services.ts": {
     "hex-colour": 12
@@ -206,18 +199,11 @@
   },
   "apps/customer/src/features/stays/view/desktop-stay-detail.tsx": {
     "hex-colour": 49,
-    "small-text": 9,
-    "off-scale-text": 9,
     "off-theme-colour": 71
   },
   "apps/customer/src/features/stays/view/desktop-stays-browse.tsx": {
     "hex-colour": 88,
-    "off-theme-colour": 34,
-    "small-text": 6,
-    "off-scale-text": 6
-  },
-  "apps/customer/src/features/stays/view/stays-browse-screen.tsx": {
-    "hex-colour": 1
+    "off-theme-colour": 34
   },
   "apps/partner/app/(app)/(tabs)/_layout.tsx": {
     "hex-colour": 9

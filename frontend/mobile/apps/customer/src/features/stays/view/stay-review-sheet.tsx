@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button, Dialog, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Button, Dialog, Text, useMaxFontScale } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import {
@@ -35,6 +35,7 @@ export function StayReviewSheet({
   onOpenChange: (open: boolean) => void;
   onSuccess?: () => void;
 }) {
+  const maxFontScale = useMaxFontScale();
   const queryClient = useQueryClient();
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -181,7 +182,7 @@ export function StayReviewSheet({
         <View className="gap-1.5">
           <Text className="text-xs font-bold text-navy-900">Your Comments</Text>
           <TextInput
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            maxFontSizeMultiplier={maxFontScale}
             placeholder="Tell other guests about the cleanliness, host communication, room condition, and amenities..."
             placeholderTextColor="rgba(107,101,96,0.6)"
             value={comment}
@@ -198,7 +199,7 @@ export function StayReviewSheet({
             <Text className="text-xs font-bold text-navy-900">
               Photos (optional)
             </Text>
-            <Text className="text-xs text-text-muted">
+            <Text className="text-[10px] text-text-muted">
               Up to {MAX_REVIEW_PHOTOS} photos (max 10MB)
             </Text>
           </View>
@@ -234,7 +235,7 @@ export function StayReviewSheet({
                 ) : (
                   <View className="items-center gap-1">
                     <ImagePlus size={16} color={THEME_COLORS.muted} />
-                    <Text className="text-xs font-bold text-text-muted">Add</Text>
+                    <Text className="text-[9px] font-bold text-text-muted">Add</Text>
                   </View>
                 )}
               </Pressable>

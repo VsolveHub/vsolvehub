@@ -86,10 +86,10 @@ export function NearbyNotice({
   return (
     <View
       accessibilityRole="alert"
-      className="flex-row items-start gap-2 rounded-xl border border-warning-line bg-warning-surface p-3"
+      className="flex-row items-start gap-2 rounded-control border border-warning-line bg-warning-surface px-3.5 py-2.5"
     >
       <MapPin size={16} color={COLOR_TOKENS.warningText} style={{ marginTop: 2 }} />
-      <Text className="flex-1 text-xs font-medium text-warning-text leading-relaxed">
+      <Text className="flex-1 text-sm font-medium text-warning-text">
         {text}
       </Text>
     </View>

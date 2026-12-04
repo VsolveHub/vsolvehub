@@ -3,7 +3,7 @@ import { LocateFixed, MapPin, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 
-import { COLOR_TOKENS, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, useMaxFontScale } from "@vsolve/mobile-ui";
 import { EMPTY_PLACE, type PlaceFilterValue } from "./nearby";
 
 export interface PlaceFilterProps {
@@ -36,6 +36,7 @@ export function PlaceFilter({
   className,
   onSubmit,
 }: PlaceFilterProps) {
+  const maxFontScale = useMaxFontScale();
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [open, setOpen] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -187,7 +188,7 @@ export function PlaceFilter({
       <View className="flex-row items-center rounded-xl border border-line bg-surface-sunken px-3 py-1.5 focus:border-line-strong">
         <MapPin size={16} color={COLOR_TOKENS.textMuted} />
         <TextInput
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          maxFontSizeMultiplier={maxFontScale}
           accessibilityLabel="City or area"
           placeholder={placeholder}
           placeholderTextColor={COLOR_TOKENS.placeholderText}
@@ -228,7 +229,7 @@ export function PlaceFilter({
           ) : (
             <LocateFixed size={13} color={COLOR_TOKENS.action} />
           )}
-          <Text className="text-xs font-bold text-action">Near me</Text>
+          <Text className="text-[11px] font-bold text-action">Near me</Text>
         </Pressable>
       </View>
 
@@ -245,7 +246,7 @@ export function PlaceFilter({
               <View className="flex-1">
                 <Text className="text-xs font-bold text-navy-900">{item.main}</Text>
                 {item.secondary ? (
-                  <Text className="text-xs text-text-muted">
+                  <Text numberOfLines={1} className="text-[11px] text-text-muted">
                     {item.secondary}
                   </Text>
                 ) : null}
@@ -256,7 +257,7 @@ export function PlaceFilter({
       ) : null}
 
       {errorMsg ? (
-        <Text className="mt-1 text-xs font-medium text-danger-text">{errorMsg}</Text>
+        <Text className="mt-1 text-[11px] font-medium text-danger-text">{errorMsg}</Text>
       ) : null}
     </View>
   );

@@ -1,20 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { COLOR_TOKENS, EmptyState, ErrorState, Text } from "@vsolve/mobile-ui";
+import { useAuthStore } from "@vsolve/mobile-core";
+import { Button, EmptyState, ErrorState, PALETTE, Skeleton, Text } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import {
-  Building2,
-  CalendarCheck2,
-  FileCheck2,
-  MessageSquare,
-  ShieldCheck,
-} from "lucide-react-native";
+import { CalendarCheck2, FileCheck2, MessageSquare, ShieldCheck } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 
 import {
   EMPTY_PLACE,
@@ -48,6 +38,7 @@ export function StaysBrowseScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isNarrow = width < 400;
+  const signedIn = useAuthStore((state) => state.status) === "signedIn";
   const params = useLocalSearchParams<{ category?: string; service?: string }>();
 
   const [draftQuery, setDraftQuery] = useState("");
@@ -185,29 +176,37 @@ export function StaysBrowseScreen() {
       ? stays.find((p) => p.id === selectedProperty.id)!
       : selectedProperty;
 
+  // As on the website: the count sits beside the category's name.
+  const heroSummary = staysQuery.isLoading
+    ? "Loading stays…"
+    : `${stays.length} ${stays.length === 1 ? "property" : "properties"} available`;
+
+  // As on the website: only a signed-in customer has bookings to open.
+  const myBookingsLink = signedIn ? (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel="My bookings"
+      onPress={() => router.push("/activity?type=stays" as never)}
+      className={`h-8 flex-row items-center gap-1 rounded-full border border-line bg-canvas ${
+        width >= 640 ? "px-3" : "px-2.5"
+      }`}
+    >
+      <FileCheck2 size={14} color={PALETTE.signal[600]} />
+      <Text className="text-[11px] font-bold text-navy-900">{isNarrow ? "Bookings" : "My bookings"}</Text>
+    </Pressable>
+  ) : null;
+
   return (
     <SplitBrowseShell
       sidebarTitle="Stays"
       sidebarDescription="Rooms, PG accommodation, hostels & co-living spaces with verified hosts."
       selectLabel="Select stay type"
       seeAllLabel="See all stay types"
-      seeAllModalTitle="All Stay Types"
-      seeAllModalSubtitle="Choose a stay type to browse verified properties"
+      seeAllModalTitle="All Stay Categories"
+      seeAllModalSubtitle="Explore all rooms, PG & short stays available on V Solve Hub"
       backLabel="Home"
       backHref="/"
-      headerAction={
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="My stay enquiries"
-          onPress={() => router.push("/stays/mine" as never)}
-          className="flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1.5 shadow-2xs active:bg-surface-sunken"
-        >
-          <FileCheck2 size={13} color="#D97706" />
-          <Text className="text-xs font-bold text-navy-900">
-            {isNarrow ? "Bookings" : "My bookings"}
-          </Text>
-        </Pressable>
-      }
+      headerAction={myBookingsLink}
       tiles={tiles}
       activeTile={activeTile}
       onSelectTile={handleSelectTile}
@@ -238,59 +237,44 @@ export function StaysBrowseScreen() {
           onClearFilters={clearAllFilters}
         />
       }
-      heroSummary="Verified coliving, PG accommodation, hostels, and short stay rooms with direct host communication."
+      heroSummary={heroSummary}
       trustBadges={STAY_TRUST_BADGES}
       centerToolbar={
-        <View className="gap-2">
+        !staysQuery.isLoading && !staysQuery.error && sort === "newest" ? (
           <NearbyNotice
             place={appliedPlace}
+            noun="stays"
             count={stays.length}
-            nearestKm={stays[0]?.distance_km ?? null}
-            noun="property"
+            nearestKm={stays[0]?.distance_km}
           />
-          <View className="flex-row items-center justify-between gap-2">
-            <Text className="text-xs font-medium text-text-secondary">
-              {stays.length} {stays.length === 1 ? "property" : "properties"}{" "}
-              available
-            </Text>
-            {hasActiveFilters ? (
-              <Pressable onPress={clearAllFilters} hitSlop={8}>
-                <Text className="text-xs font-bold text-action">Reset filters</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
+        ) : null
       }
       centerContent={
         staysQuery.isLoading ? (
-          <View className="items-center justify-center py-12">
-            <ActivityIndicator size="large" color={COLOR_TOKENS.text} />
+          <View className="gap-3">
+            {[0, 1, 2, 3].map((idx) => (
+              <Skeleton key={idx} className="h-28 w-full rounded-[1.25rem]" />
+            ))}
           </View>
         ) : staysQuery.error ? (
           <ErrorState
-            title="Could not load stays"
-            message="Failed to load stays."
+            title="Could not load stay properties"
+            message={staysQuery.error.message}
             actionLabel="Retry"
             onAction={() => void staysQuery.refetch()}
           />
         ) : stays.length === 0 ? (
           <EmptyState
-            icon={<Building2 size={28} color={COLOR_TOKENS.textMuted} />}
-            title="No stays found"
-            description="Try adjusting your stay type or location filters to see more properties."
+            title="No stay properties found"
+            description="Try switching stay categories or broadening your filters."
             action={
-              hasActiveFilters ? (
-                <Pressable
-                  onPress={clearAllFilters}
-                  className="rounded-xl bg-navy-900 px-4 py-2"
-                >
-                  <Text className="text-xs font-bold text-white">Clear filters</Text>
-                </Pressable>
-              ) : undefined
+              <Button variant="secondary" onPress={clearAllFilters}>
+                Reset Filters
+              </Button>
             }
           />
         ) : (
-          <View className="gap-3">
+          <View className="gap-3 pb-6">
             {stays.map((property) => (
               <StayRowCard
                 key={property.id}

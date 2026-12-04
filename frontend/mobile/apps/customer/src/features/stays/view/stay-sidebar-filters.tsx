@@ -1,4 +1,4 @@
-import { COLOR_TOKENS, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, useMaxFontScale } from "@vsolve/mobile-ui";
 import { RotateCcw, Search, X } from "lucide-react-native";
 import { Pressable, TextInput, View } from "react-native";
 
@@ -51,6 +51,7 @@ export function StaySidebarFilters({
   hasActiveFilters,
   onClearFilters,
 }: StaySidebarFiltersProps) {
+  const maxFontScale = useMaxFontScale();
   return (
     <View className="gap-4">
       {/* Search box */}
@@ -59,7 +60,7 @@ export function StaySidebarFilters({
         <View className="flex-row items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2">
           <Search size={15} color={COLOR_TOKENS.textMuted} />
           <TextInput
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            maxFontSizeMultiplier={maxFontScale}
             value={draftQuery}
             onChangeText={onDraftQueryChange}
             onSubmitEditing={onSearchSubmit}
@@ -101,7 +102,7 @@ export function StaySidebarFilters({
                 }`}
             >
               <Text
-                className={`text-xs font-semibold ${!selectedServiceSlug ? "text-white" : "text-navy-900"
+                className={`text-[11px] font-semibold ${!selectedServiceSlug ? "text-white" : "text-navy-900"
                   }`}
               >
                 All
@@ -119,7 +120,7 @@ export function StaySidebarFilters({
                     }`}
                 >
                   <Text
-                    className={`text-xs font-semibold ${active ? "text-white" : "text-navy-900"
+                    className={`text-[11px] font-semibold ${active ? "text-white" : "text-navy-900"
                       }`}
                   >
                     {svc.name}
@@ -143,7 +144,7 @@ export function StaySidebarFilters({
               }`}
           >
             <Text
-              className={`text-xs font-semibold ${filterAc === true ? "text-white" : "text-navy-900"
+              className={`text-[11px] font-semibold ${filterAc === true ? "text-white" : "text-navy-900"
                 }`}
             >
               AC rooms
@@ -157,7 +158,7 @@ export function StaySidebarFilters({
               }`}
           >
             <Text
-              className={`text-xs font-semibold ${filterFood === true ? "text-white" : "text-navy-900"
+              className={`text-[11px] font-semibold ${filterFood === true ? "text-white" : "text-navy-900"
                 }`}
             >
               Food included
@@ -184,7 +185,7 @@ export function StaySidebarFilters({
                   }`}
               >
                 <Text
-                  className={`text-xs font-semibold ${active ? "text-white" : "text-navy-900"
+                  className={`text-[11px] font-semibold ${active ? "text-white" : "text-navy-900"
                     }`}
                 >
                   {pref.label}
@@ -211,7 +212,7 @@ export function StaySidebarFilters({
                   }`}
               >
                 <Text
-                  className={`text-xs font-semibold ${active ? "text-white" : "text-navy-900"
+                  className={`text-[11px] font-semibold ${active ? "text-white" : "text-navy-900"
                     }`}
                 >
                   {opt.label}

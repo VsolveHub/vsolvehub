@@ -80,7 +80,9 @@ these instead of hand-made versions:
 | `Button` `size="xl"` | The 56dp main action on screens used on the move (the Partner app's Accept) |
 | `useCompactLayout()` | true on phones under 400dp or with large text: switch to the compact layout |
 
-`Text` and `Input` follow the phone's text-size setting up to `MAX_FONT_SCALE` (1.3x).
+`Text` and `Input` follow the phone's text-size setting up to `MAX_FONT_SCALE` (1.3x). A page that
+must look exactly like the website wraps itself in `<FontScaleCap max={1}>`, the website's size
+(today: the customer app's Rentals and Stays routes; see `AGENTS.md`).
 
 ## 4. Visual check (every screen)
 

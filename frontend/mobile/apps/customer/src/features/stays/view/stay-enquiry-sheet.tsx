@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { COLOR_TOKENS, Button, Dialog, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, Dialog, Text, useMaxFontScale } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   AlertCircle,
@@ -45,6 +45,7 @@ export function StayEnquirySheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const maxFontScale = useMaxFontScale();
   const router = useRouter();
   const queryClient = useQueryClient();
   const period = pricePeriodOf(property.price_period);
@@ -185,7 +186,7 @@ export function StayEnquirySheet({
                   What happens next?
                 </Text>
               </View>
-              <Text className="mt-1 text-xs leading-relaxed text-success-text/80">
+              <Text className="mt-1 text-[11px] leading-relaxed text-success-text/80">
                 The host will review your request and call your registered phone
                 number. You can discuss rent negotiations, visit schedules, and
                 deposit terms directly.
@@ -249,7 +250,7 @@ export function StayEnquirySheet({
                         >
                           {unit.name}
                         </Text>
-                        <Text className="text-xs text-text-secondary">
+                        <Text className="text-[10px] text-text-secondary">
                           Fits up to {unit.max_guests ?? 1} guest(s)
                         </Text>
                       </View>
@@ -293,7 +294,7 @@ export function StayEnquirySheet({
                       }`}
                     >
                       <Text
-                        className={`text-xs font-bold ${
+                        className={`text-[10px] font-bold ${
                           isSelected ? "text-brand" : "text-text-secondary"
                         }`}
                       >
@@ -320,7 +321,7 @@ export function StayEnquirySheet({
             <View className="flex-row items-center gap-3">
               <View className="flex-1 flex-row items-center rounded-xl border border-line bg-surface-sunken px-3 py-2">
                 <TextInput
-                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  maxFontSizeMultiplier={maxFontScale}
                   value={lengthText}
                   onChangeText={(val) => {
                     setLengthText(val);
@@ -373,7 +374,7 @@ export function StayEnquirySheet({
             </View>
 
             {minimum > 1 ? (
-              <Text className="text-xs text-text-secondary">
+              <Text className="text-[11px] text-text-secondary">
                 Minimum required stay: {minimumLabel}
               </Text>
             ) : null}
@@ -395,7 +396,7 @@ export function StayEnquirySheet({
             <View className="flex-row items-center justify-between rounded-xl border border-line bg-surface-sunken px-3 py-2">
               <View>
                 <Text className="text-xs font-bold text-navy-900">Adults</Text>
-                <Text className="text-xs text-text-secondary">Age 13+</Text>
+                <Text className="text-[10px] text-text-secondary">Age 13+</Text>
               </View>
               <View className="flex-row items-center gap-3">
                 <Pressable
@@ -428,7 +429,7 @@ export function StayEnquirySheet({
             <View className="flex-row items-center justify-between rounded-xl border border-line bg-surface-sunken px-3 py-2">
               <View>
                 <Text className="text-xs font-bold text-navy-900">Children</Text>
-                <Text className="text-xs text-text-secondary">Under 13</Text>
+                <Text className="text-[10px] text-text-secondary">Under 13</Text>
               </View>
               <View className="flex-row items-center gap-3">
                 <Pressable
@@ -457,7 +458,7 @@ export function StayEnquirySheet({
               </View>
             </View>
 
-            <Text className="text-xs text-text-muted">
+            <Text className="text-[10px] text-text-muted">
               {totalGuests} guest{totalGuests === 1 ? "" : "s"} total
               {maxGuests > 1 ? ` · room fits up to ${maxGuests}` : ""}
             </Text>
@@ -469,7 +470,7 @@ export function StayEnquirySheet({
               Message to Host (optional)
             </Text>
             <TextInput
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              maxFontSizeMultiplier={maxFontScale}
               placeholder="e.g. Working professional, can move in this weekend..."
               placeholderTextColor="rgba(107,101,96,0.6)"
               value={message}
@@ -493,14 +494,14 @@ export function StayEnquirySheet({
 
             <View className="flex-row items-start gap-1.5 pt-1">
               <Phone size={12} color={COLOR_TOKENS.textMuted} className="mt-0.5" />
-              <Text className="flex-1 text-xs leading-relaxed text-text-secondary">
+              <Text className="flex-1 text-[11px] leading-relaxed text-text-secondary">
                 Your name and phone number are shared with the host so they can
                 call you.
               </Text>
             </View>
             <View className="flex-row items-start gap-1.5">
               <Info size={12} color={COLOR_TOKENS.textMuted} className="mt-0.5" />
-              <Text className="flex-1 text-xs leading-relaxed text-text-secondary">
+              <Text className="flex-1 text-[11px] leading-relaxed text-text-secondary">
                 An estimate only — you agree the final price and payment with the host.
               </Text>
             </View>

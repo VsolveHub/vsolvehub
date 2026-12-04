@@ -74,10 +74,11 @@ export function LookSwitcher({
               <View className="p-2 gap-0.5">
                 <Text
                   className="text-xs font-bold text-text"
+                  numberOfLines={1}
                 >
                   {look.name || look.display_name}
                 </Text>
-                <Text className="text-xs font-semibold text-success-text">
+                <Text className="text-[11px] font-semibold text-success-text">
                   {availabilityLabel(look.available_count, roomStyle)}
                 </Text>
               </View>
