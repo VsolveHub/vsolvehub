@@ -66,6 +66,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   version: "1.3.0",
   orientation: "portrait",
   userInterfaceStyle: "light",
+  // The window behind every screen. Without it Android paints its own dark-theme grey on a phone
+  // in dark mode (userInterfaceStyle alone needs expo-system-ui on Android), and that grey shows
+  // wherever a screen draws no background of its own. Native: takes effect from the next build.
+  backgroundColor: "#ffffff",
   icon: "./assets/icon.png",
   runtimeVersion: { policy: "appVersion" },
   updates: isDev

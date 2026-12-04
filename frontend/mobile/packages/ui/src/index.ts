@@ -78,6 +78,8 @@ export { OtpForm } from "./otp-form";
 export type { OtpFormProps } from "./otp-form";
 
 export { Logo } from "./logo";
+export { UpdateRequiredScreen } from "./update-required";
+export type { UpdateRequiredLink, UpdateRequiredScreenProps } from "./update-required";
 
 export { I18nProvider, useTranslator, useT, createTranslator, setFallbackCatalog, DEFAULT_LOCALE } from "./i18n";
 export type { Catalog, Locale, Message, Translator } from "./i18n";

@@ -20,6 +20,7 @@ import { catalogsByLocale as stays } from "./stays";
 import { catalogsByLocale as rentals } from "./rentals";
 import { catalogsByLocale as screens } from "./screens";
 import { catalogsByLocale as jobAlerts } from "./job-alerts";
+import { catalogsByLocale as appUpdate } from "./app-update";
 
 /**
  * One domain file per feature area, each holding en/te/hi side by side so a
@@ -47,6 +48,7 @@ const MODULES: readonly Record<Locale, Catalog>[] = [
   rentals,
   screens,
   jobAlerts,
+  appUpdate,
 ];
 
 function merge(locale: Locale): Catalog {

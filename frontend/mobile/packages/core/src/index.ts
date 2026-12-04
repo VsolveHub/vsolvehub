@@ -69,7 +69,8 @@ export {
 } from "./location/errors";
 export type { CurrentPosition, PositionError } from "./location/errors";
 
-export { VersionGate, UpdateRequiredScreen } from "./version/VersionGate";
+export { VersionGate, openAppStore } from "./version/VersionGate";
+export type { RequiredUpdate } from "./version/VersionGate";
 export { compareVersions, versionIsBelow } from "./version/compare";
 
 export { kvGet, kvSet, kvRemove } from "./storage/kv";

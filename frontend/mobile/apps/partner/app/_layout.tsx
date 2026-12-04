@@ -45,6 +45,7 @@ import { useEffect } from "react";
 import { catalogs } from "@/i18n/catalogs";
 import { useLocaleStore } from "@/i18n/locale-store";
 import { announceTestAlertArrived } from "@/features/job-alerts/model/test-alert-bus";
+import { PartnerUpdateRequired } from "@/features/app-update/update-required";
 import { isJobAlertTestPush, isOfferPush, resolvePartnerPushData } from "@/features/notifications/push-routing";
 import { requestOpenAlerts } from "@/features/notifications/alerts-bus";
 
@@ -132,12 +133,13 @@ export default function RootLayout() {
         <I18nProvider locale={locale} catalog={catalogs[locale] ?? catalogs["en-IN"]} source={catalogs["en-IN"]}>
           <ToastProvider>
             <ConfirmProvider>
-              <VersionGate>
+              {/* Dark status-bar icons (time, network, battery) on our light screens, whatever the
+                  phone's theme: left to Android, dark mode drew white icons on our white header.
+                  Screens with a dark top set light icons while they are open. Outside the gate, so
+                  the update screen gets them too. */}
+              <StatusBar style="dark" />
+              <VersionGate renderUpdate={(update) => <PartnerUpdateRequired update={update} />}>
                 <PushRouting />
-                {/* Dark status-bar icons (time, network, battery) on our light screens, whatever the
-                    phone's theme: left to Android, dark mode drew white icons on our white header.
-                    Screens with a dark top set light icons while they are open. */}
-                <StatusBar style="dark" />
                 <ProviderCheckoutHost>
                   <Stack screenOptions={{ headerShown: false }} />
                 </ProviderCheckoutHost>

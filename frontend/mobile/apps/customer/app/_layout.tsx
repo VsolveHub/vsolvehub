@@ -40,6 +40,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 
 import { requestOpenNotifications } from "@/features/notifications/alerts-bus";
+import { CustomerUpdateRequired } from "@/features/app-update/update-required";
 import { resolveCustomerPushData } from "@/features/notifications/push-routing";
 
 import { LogBox, Platform, View } from "react-native";
@@ -116,12 +117,13 @@ export default function RootLayout() {
     <MobileQueryProvider>
       <ToastProvider>
         <ConfirmProvider>
-          <VersionGate>
+          {/* Dark status-bar icons (time, network, battery) on our light screens, whatever the
+              phone's theme: left to Android, dark mode drew white icons on our white header.
+              Screens with a dark top set light icons while they are open. Outside the gate, so
+              the update screen gets them too. */}
+          <StatusBar style="dark" />
+          <VersionGate renderUpdate={(update) => <CustomerUpdateRequired update={update} />}>
             <PushRouting />
-            {/* Dark status-bar icons (time, network, battery) on our light screens, whatever the
-                phone's theme: left to Android, dark mode drew white icons on our white header.
-                Screens with a dark top set light icons while they are open. */}
-            <StatusBar style="dark" />
             <ProviderCheckoutHost>
               <Stack screenOptions={{ headerShown: false }} />
             </ProviderCheckoutHost>
