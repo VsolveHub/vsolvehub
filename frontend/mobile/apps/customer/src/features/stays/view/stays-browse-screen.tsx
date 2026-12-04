@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { EmptyState, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import { useAuthStore } from "@vsolve/mobile-core";
+import { Button, EmptyState, ErrorState, PALETTE, Skeleton, Text } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   CalendarCheck2,
@@ -48,6 +49,7 @@ export function StaysBrowseScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isNarrow = width < 400;
+  const signedIn = useAuthStore((state) => state.status) === "signedIn";
   const params = useLocalSearchParams<{ category?: string; service?: string }>();
 
   const [draftQuery, setDraftQuery] = useState("");
@@ -61,6 +63,19 @@ export function StaysBrowseScreen() {
   const [selectedServiceSlug, setSelectedServiceSlug] = useState<string | undefined>(
     params.service || undefined,
   );
+
+  // Sync route param updates when navigating back to the mounted Stays tab.
+  const [prevCategoryParam, setPrevCategoryParam] = useState(params.category);
+  if (params.category !== prevCategoryParam) {
+    setPrevCategoryParam(params.category);
+    setSelectedCategorySlug(params.category || undefined);
+  }
+
+  const [prevServiceParam, setPrevServiceParam] = useState(params.service);
+  if (params.service !== prevServiceParam) {
+    setPrevServiceParam(params.service);
+    setSelectedServiceSlug(params.service || undefined);
+  }
   const [filterAc, setFilterAc] = useState<boolean | undefined>(undefined);
   const [filterFood, setFilterFood] = useState<boolean | undefined>(undefined);
   const [tenantPreference, setTenantPreference] = useState<string | undefined>(
@@ -100,7 +115,7 @@ export function StaysBrowseScreen() {
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       fetchStays({
-        q: appliedQuery,
+        q: appliedQuery || undefined,
         ...placeQuery(appliedPlace),
         service: activeServiceParam,
         ac: filterAc,
@@ -116,6 +131,7 @@ export function StaysBrowseScreen() {
       lastPage.length < BROWSE_PAGE_SIZE
         ? undefined
         : allPages.reduce((total, page) => total + page.length, 0),
+    staleTime: 30_000,
   });
 
   const stays = (staysQuery.data?.pages.flat() as StayPropertySummary[] | undefined) ?? [];
@@ -153,8 +169,8 @@ export function StaysBrowseScreen() {
     setSelectedServiceSlug(undefined);
   };
 
-  const handleSearchSubmit = () => {
-    setAppliedQuery(draftQuery);
+  const handleSearchSubmit = (overrideQuery?: string) => {
+    setAppliedQuery(typeof overrideQuery === "string" ? overrideQuery : draftQuery);
     setAppliedPlace(draftPlace);
   };
 
@@ -198,29 +214,37 @@ export function StaysBrowseScreen() {
       ? stays.find((p) => p.id === selectedProperty.id)!
       : selectedProperty;
 
+  // As on the website: the count sits beside the category's name.
+  const heroSummary = staysQuery.isLoading
+    ? "Loading stays…"
+    : `${stays.length} ${stays.length === 1 ? "property" : "properties"} available`;
+
+  // As on the website: only a signed-in customer has bookings to open.
+  const myBookingsLink = signedIn ? (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel="My bookings"
+      onPress={() => router.push("/activity?type=stays" as never)}
+      className={`h-8 flex-row items-center gap-1 rounded-full border border-line bg-canvas ${
+        width >= 640 ? "px-3" : "px-2.5"
+      }`}
+    >
+      <FileCheck2 size={14} color={PALETTE.signal[600]} />
+      <Text className="text-[11px] font-bold text-navy-900">{isNarrow ? "Bookings" : "My bookings"}</Text>
+    </Pressable>
+  ) : null;
+
   return (
     <SplitBrowseShell
       sidebarTitle="Stays"
       sidebarDescription="Rooms, PG accommodation, hostels & co-living spaces with verified hosts."
       selectLabel="Select stay type"
       seeAllLabel="See all stay types"
-      seeAllModalTitle="All Stay Types"
-      seeAllModalSubtitle="Choose a stay type to browse verified properties"
+      seeAllModalTitle="All Stay Categories"
+      seeAllModalSubtitle="Explore all rooms, PG & short stays available on V Solve Hub"
       backLabel="Home"
       backHref="/"
-      headerAction={
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="My stay enquiries"
-          onPress={() => router.push("/stays/mine" as never)}
-          className="flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1.5 shadow-2xs active:bg-surface-sunken"
-        >
-          <FileCheck2 size={13} color="#D97706" />
-          <Text className="text-xs font-bold text-navy-900">
-            {isNarrow ? "Bookings" : "My bookings"}
-          </Text>
-        </Pressable>
-      }
+      headerAction={myBookingsLink}
       tiles={tiles}
       activeTile={activeTile}
       onSelectTile={handleSelectTile}
@@ -258,18 +282,14 @@ export function StaysBrowseScreen() {
           onClearFilters={clearAllFilters}
         />
       }
-      heroSummary={
-        staysQuery.isLoading
-          ? "Loading stays…"
-          : `${stays.length} ${stays.length === 1 ? "property" : "properties"} available`
-      }
+      heroSummary={heroSummary}
       trustBadges={STAY_TRUST_BADGES}
       centerToolbar={
         !staysQuery.isLoading && !staysQuery.error && sort === "newest" ? (
           <NearbyNotice
             place={appliedPlace}
             count={stays.length}
-            nearestKm={stays[0]?.distance_km ?? null}
+            nearestKm={stays[0]?.distance_km}
             noun="stays"
           />
         ) : null
@@ -277,8 +297,8 @@ export function StaysBrowseScreen() {
       centerContent={
         staysQuery.isLoading ? (
           <View className="gap-3">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <Skeleton key={index} className="h-28 w-full rounded-2xl" />
+            {[0, 1, 2, 3].map((idx) => (
+              <Skeleton key={idx} className="h-28 w-full rounded-[1.25rem]" />
             ))}
           </View>
         ) : staysQuery.error ? (
@@ -293,16 +313,13 @@ export function StaysBrowseScreen() {
             title="No stay properties found"
             description="Try switching stay categories or broadening your filters."
             action={
-              <Pressable
-                onPress={clearAllFilters}
-                className="rounded-xl bg-navy-900 px-4 py-2"
-              >
-                <Text className="text-xs font-bold text-white">Reset Filters</Text>
-              </Pressable>
+              <Button variant="secondary" onPress={clearAllFilters}>
+                Reset Filters
+              </Button>
             }
           />
         ) : (
-          <View className="gap-3">
+          <View className="gap-3 pb-6">
             {stays.map((property) => (
               <StayRowCard
                 key={property.id}
@@ -334,6 +351,7 @@ export function StaysBrowseScreen() {
       drawerContent={
         activeDrawerProperty ? (
           <StayDetailDrawer
+            key={activeDrawerProperty.id}
             property={activeDrawerProperty}
             onClose={() => setSelectedProperty(null)}
           />

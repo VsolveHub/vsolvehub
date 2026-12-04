@@ -1,5 +1,5 @@
-import { COLOR_TOKENS, MAX_FONT_SCALE, Text } from "@vsolve/mobile-ui";
-import { ChevronDown, Coffee, RotateCcw, Search, Wind } from "lucide-react-native";
+import { COLOR_TOKENS, Text, useMaxFontScale } from "@vsolve/mobile-ui";
+import { ChevronDown, Coffee, RotateCcw, Search, Wind, X } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 
@@ -37,10 +37,11 @@ function PriceRange({
 
   const updateFromX = (x: number) => {
     if (!trackWidth) return;
-    const value = Math.round(
-      Math.max(SLIDER_MIN_PAISE, Math.min(SLIDER_MAX_PAISE, (x / trackWidth) * SLIDER_MAX_PAISE)) /
-        STEP_PAISE,
-    ) * STEP_PAISE;
+    const clampedX = Math.max(0, Math.min(trackWidth, x));
+    const raw =
+      SLIDER_MIN_PAISE +
+      (clampedX / trackWidth) * (SLIDER_MAX_PAISE - SLIDER_MIN_PAISE);
+    const value = Math.round(raw / STEP_PAISE) * STEP_PAISE;
     if (Math.abs(value - min) <= Math.abs(value - max)) {
       onChange(Math.min(value, max - STEP_PAISE), max);
     } else {
@@ -65,6 +66,7 @@ function PriceRange({
         onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
         onResponderGrant={(event) => updateFromX(event.nativeEvent.locationX)}
         onResponderMove={(event) => updateFromX(event.nativeEvent.locationX)}
         className="h-8 justify-center"
@@ -93,7 +95,7 @@ function PriceRange({
 export interface StaySidebarFiltersProps {
   draftQuery: string;
   onDraftQueryChange: (q: string) => void;
-  onSearchSubmit: () => void;
+  onSearchSubmit: (overrideQuery?: string) => void;
   draftPlace: PlaceFilterValue;
   appliedPlace: PlaceFilterValue;
   onPlaceChange: (place: PlaceFilterValue, applyNow: boolean) => void;
@@ -139,6 +141,7 @@ export function StaySidebarFilters({
   hasActiveFilters,
   onClearFilters,
 }: StaySidebarFiltersProps) {
+  const maxFontScale = useMaxFontScale();
   const sortOptions = SORT_OPTIONS.map((option) =>
     option.value === "newest" && hasPoint(appliedPlace)
       ? { ...option, label: "Nearest First" }
@@ -162,7 +165,14 @@ export function StaySidebarFilters({
         <Text className="text-xs font-medium text-text-secondary">Filter stays</Text>
         <View className="h-px flex-1 bg-line" />
         {hasActiveFilters ? (
-          <Pressable accessibilityRole="button" onPress={onClearFilters} className="min-h-8 flex-row items-center gap-1">
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setSortMenuOpen(false);
+              onClearFilters();
+            }}
+            className="min-h-8 flex-row items-center gap-1"
+          >
             <RotateCcw size={12} color={COLOR_TOKENS.action} />
             <Text className="text-xs font-bold text-action">Reset</Text>
           </Pressable>
@@ -173,25 +183,44 @@ export function StaySidebarFilters({
         <View className="flex-row items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2">
           <Search size={14} color={COLOR_TOKENS.textSecondary} />
           <TextInput
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            maxFontSizeMultiplier={maxFontScale}
+            accessibilityLabel="Search stays"
             value={draftQuery}
             onChangeText={onDraftQueryChange}
-            onSubmitEditing={onSearchSubmit}
+            onSubmitEditing={() => onSearchSubmit()}
             returnKeyType="search"
             placeholder="Search PG, hostel, hotel..."
             placeholderTextColor={COLOR_TOKENS.textMuted}
             className="flex-1 py-1 text-xs text-navy-900"
           />
+          {draftQuery ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              hitSlop={8}
+              onPress={() => {
+                onDraftQueryChange("");
+                onSearchSubmit("");
+              }}
+            >
+              <X size={14} color={COLOR_TOKENS.textMuted} />
+            </Pressable>
+          ) : null}
         </View>
-        <PlaceFilter value={draftPlace} onChange={onPlaceChange} placeholder="City or Area (e.g. Gachibowli)" />
-        <Pressable accessibilityRole="button" onPress={onSearchSubmit} className="min-h-9 items-center justify-center rounded-lg bg-navy-900">
+        <PlaceFilter
+          value={draftPlace}
+          onChange={onPlaceChange}
+          placeholder="City or Area (e.g. Gachibowli)"
+          onSubmit={() => onSearchSubmit()}
+        />
+        <Pressable accessibilityRole="button" onPress={() => onSearchSubmit()} className="min-h-9 items-center justify-center rounded-lg bg-navy-900">
           <Text className="text-xs font-bold text-white">Apply Search</Text>
         </Pressable>
       </View>
 
       <View
         className="gap-2 border-t border-line/70 pt-3"
-        style={{ zIndex: sortMenuOpen ? 20 : undefined }}
+        style={{ zIndex: sortMenuOpen ? 30 : 1 }}
       >
         <View className="flex-row items-center justify-between gap-2">
           <Text className="text-xs font-semibold text-navy-900">Sort by</Text>
@@ -209,7 +238,10 @@ export function StaySidebarFilters({
               <ChevronDown size={14} color={COLOR_TOKENS.text} />
             </Pressable>
             {sortMenuOpen ? (
-              <View className="absolute right-0 top-9 z-50 w-[190px] rounded-xl border border-line bg-surface p-1 shadow-lg">
+              <View
+                style={{ elevation: 8 }}
+                className="absolute right-0 top-9 z-50 w-[190px] rounded-xl border border-line bg-surface p-1 shadow-lg"
+              >
                 {sortOptions.map((option) => {
                   const active = sort === option.value;
                   return (
