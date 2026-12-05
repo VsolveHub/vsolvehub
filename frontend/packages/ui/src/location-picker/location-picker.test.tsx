@@ -60,15 +60,17 @@ const fetchAutocompleteSuggestions = vi.fn(() =>
   }),
 );
 
+const fakePlacesLibrary = {
+  AutocompleteSessionToken: class {},
+  AutocompleteSuggestion: { fetchAutocompleteSuggestions },
+};
+
 vi.mock("@vis.gl/react-google-maps", () => ({
   APIProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
   APILoadingStatus: { LOADED: "LOADED", FAILED: "FAILED", AUTH_FAILURE: "AUTH_FAILURE" },
   useApiLoadingStatus: () => "LOADED",
   useMap: () => fakeMap,
-  useMapsLibrary: () => ({
-    AutocompleteSessionToken: class {},
-    AutocompleteSuggestion: { fetchAutocompleteSuggestions },
-  }),
+  useMapsLibrary: () => fakePlacesLibrary,
   Map: (props: MapEventProps) => {
     mapProps = props;
     return <div data-testid="map" />;
