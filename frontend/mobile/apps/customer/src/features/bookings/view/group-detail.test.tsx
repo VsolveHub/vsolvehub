@@ -61,6 +61,12 @@ jest.mock("@/features/ratings/queries", () => ({
   }),
 }));
 
+// The rating questions have their own tests; here only whether the page asks, and about which visit.
+jest.mock("@/features/ratings/view/service-feedback-dialog", () => {
+  const { Text } = jest.requireActual("react-native");
+  return { ServiceFeedbackDialog: ({ id }: { id: string }) => <Text>{`Rating questions for ${id}`}</Text> };
+});
+
 jest.mock("../queries", () => ({
   ...jest.requireActual("../queries"),
   useBookingGroup: () => mockGroupQuery,
@@ -220,7 +226,8 @@ test("booked: the real professional, when they arrive, paid and the receipt; no 
   expect(view.getAllByText("Paid")).toHaveLength(1);
   expect(view.queryByLabelText(/^Step \d of \d$/)).toBeNull();
   expect(view.getByText("View receipt")).toBeTruthy();
-  expect(view.getByText("Track this visit")).toBeTruthy();
+  expect(view.getByText("Visit details")).toBeTruthy();
+  expect(view.queryByText("Track this visit")).toBeNull();
   expect(view.queryByText("Cancel booking")).toBeNull();
   expect(view.queryByText("Pay now")).toBeNull();
 });
@@ -362,5 +369,33 @@ describe("work reported done", () => {
 
     expect(view.getByText("We're looking into it")).toBeTruthy();
     expect(view.queryByText(/You're booked/)).toBeNull();
+  });
+});
+
+describe("rating on the booking page", () => {
+  test("a completed visit is asked about, as on the website", async () => {
+    const view = await showing(
+      group({
+        status: "COMPLETED",
+        recovery_action: "NONE",
+        order_id: "order-1",
+        units: [unit({ status: "COMPLETED", booking_id: "booking-1", booking_status: "COMPLETED" })],
+      }),
+    );
+
+    expect(view.getByText("Rating questions for booking-1")).toBeTruthy();
+  });
+
+  test("a visit not yet done is not asked about", async () => {
+    const view = await showing(
+      group({
+        status: "BOOKED",
+        recovery_action: "NONE",
+        order_id: "order-1",
+        units: [unit({ status: "BOOKED", booking_id: "booking-1", booking_status: "CONFIRMED" })],
+      }),
+    );
+
+    expect(view.queryByText(/Rating questions/)).toBeNull();
   });
 });

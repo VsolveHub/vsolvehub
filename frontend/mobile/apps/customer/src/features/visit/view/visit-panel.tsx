@@ -315,12 +315,7 @@ function ProfessionalBlock({
   return (
     <View className="gap-3">
       {unit !== null && unit.professional && isPaid ? (
-        <View className="gap-2">
-          <View className="flex-row items-center gap-1.5 self-start rounded-full border border-success-line bg-success-surface px-2.5 py-0.5">
-            <Text className="text-xs font-semibold text-success-text">✓ Real Partner Details Unlocked</Text>
-          </View>
-          <ProfessionalCard professional={unit.professional} embedded />
-        </View>
+        <ProfessionalCard professional={unit.professional} embedded />
       ) : unit !== null && (unit.professional || unit.status === "HELD" || unit.status === "PAYMENT_PENDING") ? (
         <MockProfessionalCard serviceName={unit.lines[0]?.label} />
       ) : partnerDisplayName ? (

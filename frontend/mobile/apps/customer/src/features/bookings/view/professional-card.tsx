@@ -27,7 +27,9 @@ export function ProfessionalCard({
         <Text className="font-semibold text-text">
           {professional.display_name}
         </Text>
-        {professional.headline ? (
+        {/* The headline is the professional's skills ("Access Point Installation +76 more"): its
+            first skill is usually unrelated to the booking, so a card inside a booking leaves it out. */}
+        {professional.headline && !embedded ? (
           <Text className="text-sm text-text-secondary">
             {professional.headline}
           </Text>

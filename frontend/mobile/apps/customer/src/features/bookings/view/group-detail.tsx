@@ -26,6 +26,7 @@ import { formatServiceDuration } from "@/features/checkout/view/duration";
 import { useBookingPayment, type BookingPayment } from "@/features/payment/use-booking-payment";
 import { CheckoutLoyaltyOptions } from "@/features/payment/view/checkout-loyalty-options";
 import { Money } from "@/features/payment/view/money";
+import { CompletedVisitsFeedback } from "@/features/ratings/view/visit-feedback-form";
 import { BookingSupport } from "@/features/support/view/booking-support";
 import { useVisit } from "@/features/visit/queries";
 import { bookingVisitHref } from "@/lib/routes";
@@ -186,7 +187,7 @@ function VisitCard({
             accessibilityRole="link"
             className="mt-3 min-h-11 flex-row items-center justify-between border-t border-line/70 pt-3"
           >
-            <Text className="text-sm font-semibold text-text-link">Track this visit</Text>
+            <Text className="text-sm font-semibold text-text-link">Visit details</Text>
             <ChevronRight size={18} color={COLOR_TOKENS.text} />
           </Pressable>
         </Link>
@@ -650,6 +651,10 @@ export function GroupDetail({ groupId }: { groupId: string }) {
           setIsCancelOpen(false);
         }}
       />
+
+      {/* Ported from the website's booking page: the rating questions for the next completed visit
+          the server still has a question about (one at a time). */}
+      <CompletedVisitsFeedback units={group.units} isPaid={isPaid} />
     </Screen>
   );
 
