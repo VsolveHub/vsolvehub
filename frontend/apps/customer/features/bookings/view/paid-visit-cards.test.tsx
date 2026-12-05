@@ -67,7 +67,7 @@ describe("a one-visit booking the professional has reported done", () => {
       "href",
       "/bookings/group-1/visits/booking-1",
     );
-    expect(screen.queryByRole("button", { name: /confirm it is done/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /yes, the work is done/i })).not.toBeInTheDocument();
   });
 
   it("draws no empty start-code box once work has started", async () => {
@@ -93,6 +93,6 @@ describe("a one-visit booking the professional has reported done", () => {
     );
 
     expect(await screen.findByText("Work started")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /confirm it is done/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /yes, the work is done/i })).not.toBeInTheDocument();
   });
 });

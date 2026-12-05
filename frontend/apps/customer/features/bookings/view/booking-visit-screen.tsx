@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { canRespondToCompletion, useVisit } from "@/features/visit/queries";
 import { VisitPanel } from "@/features/visit/view/visit-panel";
 import { bookingGroupHref } from "@/lib/routes";
 
@@ -22,6 +23,8 @@ export function BookingVisitScreen({
   bookingId: string;
 }) {
   const groupQuery = useBookingGroup(groupId);
+  // The same cached read the panel below uses.
+  const visit = useVisit(bookingId).data;
   const group = groupQuery.data;
   const unitIndex =
     group?.units.findIndex((unit) => unit.booking_id === bookingId) ?? -1;
@@ -29,7 +32,9 @@ export function BookingVisitScreen({
   const visitTotal = group?.units.length ?? null;
 
   const heading =
-    visitPosition !== null && visitTotal !== null && visitTotal > 1
+    visit !== undefined && canRespondToCompletion(visit)
+      ? "Confirm the work"
+      : visitPosition !== null && visitTotal !== null && visitTotal > 1
       ? `Visit ${visitPosition} of ${visitTotal}`
       : "Your visit";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, ErrorState, Spinner, buttonStyles, formatMoney } from "@vsolve/ui";
+import { Badge, Button, Card, Disclosure, ErrorState, Spinner, buttonStyles, formatMoney } from "@vsolve/ui";
 import { useState } from "react";
 
 import { useBookingGroup, type FulfilmentUnit } from "@/features/bookings/queries";
@@ -201,139 +201,128 @@ export function VisitPanel({
     data.work_tasks.length > 0 ||
     (groupId !== undefined && groupQuery.isPending);
 
-  return (
-    <div className="flex flex-col gap-4">
-      <div
-        className={
-          showPaymentColumn
-            ? "lg:grid lg:grid-cols-12 lg:gap-8 items-start space-y-4 lg:space-y-0"
-            : undefined
-        }
-      >
-        <div className={showPaymentColumn ? "lg:col-span-8 min-w-0 space-y-4" : "space-y-4"}>
-          <article className="rounded-card border border-line bg-surface p-5 shadow-xs">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                {unit !== null ? (
-                  <VisitChip unit={unit} bookingStatus={data.status} visit={data} />
-                ) : (
-                  <VisitStatusBadge status={data.status} late={isVisitLate(data)} />
-                )}
-                <p className="mt-2 text-sm leading-6 text-text-secondary">
-                  {isVisitLate(data) ? LATE_VISIT_DESCRIPTION : VISIT_STATUS_DESCRIPTIONS[data.status]}
-                </p>
-              </div>
-            </div>
-
-            {/* The visit read, like the chip above it: the group read can lag behind it, and a
-                code left up after work has started invites someone to read it out again. */}
-            {unit?.booking_id ? (
-              <div className="mt-4">
-                <VisitStartCode bookingId={unit.booking_id} status={data.status} />
-              </div>
-            ) : null}
-
-            {data.status === "RECOVERY_REQUIRED" ? (
-              isChoosingAfterHandBack(data) ? null : (
-                <p className="mt-4 rounded-control bg-surface-sunken p-3 text-sm leading-6 text-text-secondary">
-                  Your professional had to step back. We are assigning someone else now — if we cannot,
-                  this visit is cancelled and refunded in full automatically.
-                </p>
-              )
-            ) : (
-              <section className="mt-6" aria-labelledby="visit-professional">
-                <h2 id="visit-professional" className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                  Professional
-                </h2>
-                <div className="mt-2">
-                  {groupQuery.isPending && unit === null && !data.partner_display_name ? (
-                    <p className="text-sm text-text-secondary">Loading professional details…</p>
-                  ) : (
-                    <ProfessionalBlock
-                      unit={unit}
-                      isPaid={isPaid}
-                      partnerDisplayName={data.partner_display_name}
-                    />
-                  )}
-                  {/* The server sends the number only from two hours before the
-                      visit until it ends — the same window the professional gets
-                      yours — so its presence is the whole rule. */}
-                  {data.partner_phone ? (
-                    <a
-                      href={`tel:${data.partner_phone}`}
-                      className={buttonStyles({ variant: "outline", className: "mt-3 w-full sm:w-auto" })}
-                    >
-                      Call your professional
-                    </a>
-                  ) : null}
-                </div>
-              </section>
-            )}
-
-            <section className="mt-6 border-t border-line pt-5" aria-labelledby="visit-schedule">
-              <h2 id="visit-schedule" className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                Schedule
-              </h2>
-              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
-                <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">Date</dt>
-                  <dd className="mt-0.5 font-medium text-text">
-                    <time dateTime={startsAt}>{formatBookingDate(startsAt)}</time>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">Time</dt>
-                  <dd className="mt-0.5 font-medium text-text">
-                    <time dateTime={startsAt}>{formatBookingTime(startsAt)}</time>
-                  </dd>
-                </div>
-                {unit !== null ? (
-                  <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                      Arrival window
-                    </dt>
-                    <dd className="mt-0.5 font-medium text-text">{unit.arrival_window_minutes} min</dd>
-                  </div>
-                ) : null}
-                <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                    Estimated work
-                  </dt>
-                  <dd className="mt-0.5 font-medium text-text">
-                    about {unit?.estimated_duration_minutes ?? data.estimated_duration_minutes} min
-                  </dd>
-                </div>
-              </dl>
-            </section>
-
-            {unit !== null && services.length > 0 ? (
-              <section className="mt-6 border-t border-line pt-5" aria-labelledby="visit-service">
-                <h2 id="visit-service" className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                  Service
-                </h2>
-                <ul className="mt-2 flex flex-col gap-1 text-sm text-text">
-                  {services.map((line) => (
-                    <li key={line.id}>
-                      {line.label}
-                      {line.quantity > 1 ? (
-                        <span className="text-text-secondary"> × {line.quantity}</span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            {canRequestStartOtp(data) ? <StartCodePrompt visit={data} /> : null}
-            {canRespondToCompletion(data) ? <CompletionDecision visit={data} /> : null}
-
-            <VisitActions visit={data} />
-          </article>
+  // While the work waits for the Customer's answer, the answer comes first and the rest folds away.
+  const deciding = canRespondToCompletion(data);
+  const details = (
+    <article className={deciding ? undefined : "rounded-card border border-line bg-surface p-5 shadow-xs"}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          {unit !== null ? (
+            <VisitChip unit={unit} bookingStatus={data.status} visit={data} />
+          ) : (
+            <VisitStatusBadge status={data.status} late={isVisitLate(data)} />
+          )}
+          <p className="mt-2 text-sm leading-6 text-text-secondary">
+            {isVisitLate(data) ? LATE_VISIT_DESCRIPTION : VISIT_STATUS_DESCRIPTIONS[data.status]}
+          </p>
         </div>
+      </div>
 
-        {showPaymentColumn ? (
-          <div className="min-w-0 lg:col-span-4">
-            {unit !== null ? (
+      {/* The visit read, like the chip above it: the group read can lag behind it, and a
+          code left up after work has started invites someone to read it out again. */}
+      {unit?.booking_id ? (
+        <div className="mt-4">
+          <VisitStartCode bookingId={unit.booking_id} status={data.status} />
+        </div>
+      ) : null}
+
+      {data.status === "RECOVERY_REQUIRED" ? (
+        isChoosingAfterHandBack(data) ? null : (
+          <p className="mt-4 rounded-control bg-surface-sunken p-3 text-sm leading-6 text-text-secondary">
+            Your professional had to step back. We are assigning someone else now — if we cannot,
+            this visit is cancelled and refunded in full automatically.
+          </p>
+        )
+      ) : (
+        <section className="mt-6" aria-labelledby="visit-professional">
+          <h2 id="visit-professional" className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+            Professional
+          </h2>
+          <div className="mt-2">
+            {groupQuery.isPending && unit === null && !data.partner_display_name ? (
+              <p className="text-sm text-text-secondary">Loading professional details…</p>
+            ) : (
+              <ProfessionalBlock
+                unit={unit}
+                isPaid={isPaid}
+                partnerDisplayName={data.partner_display_name}
+              />
+            )}
+            {/* The server sends the number only from two hours before the
+                visit until it ends — the same window the professional gets
+                yours — so its presence is the whole rule. */}
+            {data.partner_phone ? (
+              <a
+                href={`tel:${data.partner_phone}`}
+                className={buttonStyles({ variant: "outline", className: "mt-3 w-full sm:w-auto" })}
+              >
+                Call your professional
+              </a>
+            ) : null}
+          </div>
+        </section>
+      )}
+
+      <section className="mt-6 border-t border-line pt-5" aria-labelledby="visit-schedule">
+        <h2 id="visit-schedule" className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+          Schedule
+        </h2>
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">Date</dt>
+            <dd className="mt-0.5 font-medium text-text">
+              <time dateTime={startsAt}>{formatBookingDate(startsAt)}</time>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">Time</dt>
+            <dd className="mt-0.5 font-medium text-text">
+              <time dateTime={startsAt}>{formatBookingTime(startsAt)}</time>
+            </dd>
+          </div>
+          {unit !== null ? (
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+                Arrival window
+              </dt>
+              <dd className="mt-0.5 font-medium text-text">{unit.arrival_window_minutes} min</dd>
+            </div>
+          ) : null}
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+              Estimated work
+            </dt>
+            <dd className="mt-0.5 font-medium text-text">
+              about {unit?.estimated_duration_minutes ?? data.estimated_duration_minutes} min
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      {unit !== null && services.length > 0 ? (
+        <section className="mt-6 border-t border-line pt-5" aria-labelledby="visit-service">
+          <h2 id="visit-service" className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+            Service
+          </h2>
+          <ul className="mt-2 flex flex-col gap-1 text-sm text-text">
+            {services.map((line) => (
+              <li key={line.id}>
+                {line.label}
+                {line.quantity > 1 ? (
+                  <span className="text-text-secondary"> × {line.quantity}</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {canRequestStartOtp(data) ? <StartCodePrompt visit={data} /> : null}
+
+      <VisitActions visit={data} />
+    </article>
+  );
+  const payment = unit !== null ? (
               <PaidVisitPaymentCard
                 unit={unit}
                 groupId={groupId ?? group?.id ?? ""}
@@ -348,6 +337,36 @@ export function VisitPanel({
                   Loading payment summary…
                 </div>
               </aside>
+            );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div
+        className={
+          showPaymentColumn
+            ? "lg:grid lg:grid-cols-12 lg:gap-8 items-start space-y-4 lg:space-y-0"
+            : undefined
+        }
+      >
+        <div className={showPaymentColumn ? "lg:col-span-8 min-w-0 space-y-4" : "space-y-4"}>
+          {deciding ? <CompletionDecision visit={data} /> : null}
+          {deciding ? (
+            <div className="rounded-card border border-line bg-surface px-5 py-3 shadow-xs">
+              <Disclosure summary="Visit details">{details}</Disclosure>
+            </div>
+          ) : (
+            details
+          )}
+        </div>
+
+        {showPaymentColumn ? (
+          <div className="min-w-0 lg:col-span-4">
+            {deciding ? (
+              <div className="rounded-card border border-line bg-surface px-5 py-3 shadow-xs">
+                <Disclosure summary="Payment summary">{payment}</Disclosure>
+              </div>
+            ) : (
+              payment
             )}
           </div>
         ) : null}
