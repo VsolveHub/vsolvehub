@@ -2,6 +2,9 @@
 import type { Schemas } from "@vsolve/api-client";
 import { Badge } from "@vsolve/mobile-ui";
 
+import type { Visit, VisitStatus } from "@/features/visit/queries";
+import { isVisitLate } from "@/features/visit/view/visit-status";
+
 import type { BookingGroup, FulfilmentUnit, GroupStatus, RecoveryAction } from "../queries";
 
 export const GROUP_STATUS_LABELS: Record<GroupStatus, string> = {
@@ -92,6 +95,53 @@ export function GroupStatusBadge({ group }: { group: BookingGroup }) {
 
 export function UnitStatusBadge({ unit }: { unit: FulfilmentUnit }) {
   return <Badge tone={UNIT_TONES[unit.status]}>{UNIT_STATUS_LABELS[unit.status]}</Badge>;
+}
+
+type ChipTone = "neutral" | "success" | "warning" | "danger" | "info";
+
+/** The chip beside a paid visit's service name, from the visit's own status. */
+const VISIT_CHIPS: Record<VisitStatus, { label: string; tone: ChipTone }> = {
+  CONFIRMED: { label: "Booked", tone: "success" },
+  EN_ROUTE: { label: "On the way", tone: "info" },
+  ARRIVED: { label: "At your door", tone: "info" },
+  IN_PROGRESS: { label: "Work started", tone: "info" },
+  COMPLETION_SUBMITTED: { label: "Check work", tone: "warning" },
+  COMPLETED: { label: "Completed", tone: "success" },
+  PARTIALLY_COMPLETED: { label: "Partly done", tone: "warning" },
+  DISPUTED: { label: "Under review", tone: "warning" },
+  RECOVERY_REQUIRED: { label: "Finding new pro", tone: "warning" },
+  // The group reads an aborted visit as needing a new professional too.
+  ABORTED: { label: "Finding new pro", tone: "warning" },
+  CANCELLED: { label: "Cancelled", tone: "neutral" },
+};
+
+/**
+ * Where one visit is, in a word or two. `bookingStatus` is the newer of the group and visit reads
+ * (`newestBookingStatus`); `visit` adds what only the visit read knows (late, the hand-back
+ * choice). Before payment there is no visit yet, so the unit's own label is used.
+ */
+export function visitChip(
+  unit: FulfilmentUnit,
+  bookingStatus: VisitStatus | null,
+  visit: Visit | undefined,
+): { label: string; tone: ChipTone } {
+  if (bookingStatus === null) return { label: UNIT_STATUS_LABELS[unit.status], tone: UNIT_TONES[unit.status] };
+  if (isVisitLate({ status: bookingStatus, late_declared_at: visit?.late_declared_at })) {
+    return { label: "Running late", tone: "danger" };
+  }
+  if (bookingStatus === "RECOVERY_REQUIRED" && visit?.customer_choice_until != null) {
+    return { label: "Choose new time", tone: "warning" };
+  }
+  return VISIT_CHIPS[bookingStatus];
+}
+
+export function VisitChip(props: {
+  unit: FulfilmentUnit;
+  bookingStatus: VisitStatus | null;
+  visit: Visit | undefined;
+}) {
+  const chip = visitChip(props.unit, props.bookingStatus, props.visit);
+  return <Badge tone={chip.tone}>{chip.label}</Badge>;
 }
 
 export function heldUnitCount(group: BookingGroup): number {

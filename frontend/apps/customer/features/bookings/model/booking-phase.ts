@@ -70,8 +70,8 @@ export function bookingPhase(group: BookingGroup): BookingPhase {
   return { kind: "searching" };
 }
 
-/** The booking's name: its first service, and how many more there are. */
-export function bookingTitle(group: BookingGroup): string {
+/** The booking's name (or one visit's, given `{ units: [unit] }`): its first service, and how many more. */
+export function bookingTitle(group: Pick<BookingGroup, "units">): string {
   const names = [
     ...new Set(
       group.units.flatMap((unit) =>

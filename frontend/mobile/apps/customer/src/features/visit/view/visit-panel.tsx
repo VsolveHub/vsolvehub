@@ -13,7 +13,6 @@ import {
 import { MockProfessionalCard } from "@/features/bookings/view/mock-professional-card";
 import { PaidVisitPaymentCard } from "@/features/bookings/view/paid-visit-cards";
 import { ProfessionalCard } from "@/features/bookings/view/professional-card";
-import { VisitProgress } from "@/features/bookings/view/visit-progress";
 import { VisitStartCode } from "@/features/bookings/view/visit-start-code";
 import { Money } from "@/features/payment/view/money";
 import { CompletionRating } from "@/features/ratings/view/completion-rating";
@@ -393,10 +392,6 @@ export function VisitPanel({
     <View className="gap-4">
       <Card className="p-5 shadow-xs">
         <VisitHero visit={data} />
-
-        <View className="mt-4">
-          <VisitProgress status={data.status} />
-        </View>
 
         {unit?.booking_id ? (
           <View className="mt-4">
