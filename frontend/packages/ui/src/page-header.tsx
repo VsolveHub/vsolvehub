@@ -33,21 +33,21 @@ export interface PageHeaderProps {
  */
 export function PageHeader({ breadcrumbs, title, description, actions }: PageHeaderProps) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex flex-col gap-1.5">
+    <div className="mb-6 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+      <div className="flex min-w-0 flex-col gap-1.5">
         {breadcrumbs && (
           <div className="text-sm text-text-secondary mb-1">
             {breadcrumbs}
           </div>
         )}
-        <h1 className="text-2xl font-bold text-text tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-text">{title}</h1>
         {description && (
           <p className="text-sm text-text-secondary max-w-2xl">{description}</p>
         )}
       </div>
       
       {actions && (
-        <div className="flex max-w-full flex-wrap items-center gap-3 sm:shrink-0">
+        <div className="flex max-w-full flex-wrap items-center gap-2 sm:shrink-0">
           {actions}
         </div>
       )}

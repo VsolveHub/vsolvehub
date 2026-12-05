@@ -24,6 +24,7 @@ import {
   Field,
   Input,
   Select,
+  Sheet,
   Spinner,
   formatMoney,
 } from "@vsolve/ui";
@@ -268,14 +269,14 @@ function HistoryCard({
   skillName: string | null;
 }) {
   const [showAll, setShowAll] = useState(false);
-  const visible = showAll ? history.cards : history.cards.slice(0, 1);
+  const visible = showAll ? history.cards : [history.live ?? history.cards[0]].filter((card): card is OperationsRateCard => card !== undefined);
 
   return (
     <Card className="p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-base font-bold text-text">
-            {cityName ?? `City ${maskId(history.serviceArea)}`}
+            {skillName ?? `Skill ${maskId(history.skill)}`}
           </h3>
           {/*
             Named since 1.33.0: `PartnerSkillOption` gained `id`, so the uuid a
@@ -284,7 +285,7 @@ function HistoryCard({
             than rendering a uuid as if it were a name.
           */}
           <p className="mt-0.5 text-sm text-text-secondary">
-            {skillName ?? (
+            {cityName ?? (
               <>
                 Skill <span className="font-mono">{maskId(history.skill)}</span> — not in the
                 published skill list
@@ -426,14 +427,14 @@ function PublishForm({
   }
 
   return (
-    <Card className="p-5">
-      <h2 className="text-base font-bold text-text">Publish a card</h2>
+    <div className="space-y-6 px-1 py-5 sm:px-3">
+      <h3 className="text-base font-bold text-text">Location and skill</h3>
       <p className="mt-1 max-w-prose text-sm leading-6 text-text-secondary">
         One city, one skill, one effective date. A card is never edited — this creates a new row,
         and every booking already made keeps the number it was made at.
       </p>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="City" required>
           <Select
             value={serviceAreaId}
@@ -457,7 +458,7 @@ function PublishForm({
         */}
         <Field
           label="Skill"
-          description="The statutory skill this rate is published against. The wage floor is checked for this skill in this city's state."
+
           required
         >
           <Select value={skillId} onChange={(event) => setSkillId(event.target.value)}>
@@ -471,19 +472,17 @@ function PublishForm({
         </Field>
       </div>
 
-      <fieldset className="mt-4 rounded-control border border-line p-4">
+      <fieldset className="rounded-control border border-line bg-surface-sunken/30 p-4 sm:p-5">
         <legend className="px-1 text-sm font-semibold text-text">
           The three components — published separately
         </legend>
         <p className="max-w-prose text-sm leading-6 text-text-secondary">
-          They are stored and shown apart, and the customer&rsquo;s day rate and the lead&rsquo;s
-          receipt are derived from them by the server. Only the first is checked against the
-          statutory floor.
+          Enter each component separately. The worker wage must meet the statutory minimum.
         </p>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field
             label="Worker day wage (₹)"
-            description="Checked against the statutory floor at publish."
+
             required
           >
             <Input
@@ -518,13 +517,11 @@ function PublishForm({
           somebody trusted.
         */}
         <p className="mt-3 text-sm text-text-secondary">
-          The customer&rsquo;s day rate and the lead&rsquo;s receipt appear on the published card
-          below. They are not previewed here, because they are the server&rsquo;s arithmetic and
-          not this screen&rsquo;s.
+          Final customer and lead totals are calculated when the card is published.
         </p>
       </fieldset>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field
           label="Standard day (hours)"
           description="1 to 24. Anything beyond it is overtime."
@@ -548,10 +545,10 @@ function PublishForm({
         </Field>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field
           label="Effective from"
-          description="Required, and deliberately empty until you set it. This is the value that lands under live bookings; a card cannot be backdated under one."
+
           required
         >
           <Input
@@ -560,7 +557,7 @@ function PublishForm({
             onChange={(event) => setEffectiveFrom(event.target.value)}
           />
         </Field>
-        <Field label="Source reference" description="The decision, note or sheet this came from.">
+        <Field label="Source reference" >
           <Input
             value={sourceReference}
             maxLength={200}
@@ -569,7 +566,7 @@ function PublishForm({
         </Field>
       </div>
 
-      <fieldset className="mt-4 rounded-control border border-line p-4">
+      <fieldset className="rounded-control border border-line bg-surface-sunken/30 p-4 sm:p-5">
         <legend className="px-1 text-sm font-semibold text-text">
           Printed inclusion list — at least one line
         </legend>
@@ -615,8 +612,8 @@ function PublishForm({
         </div>
       </fieldset>
 
-      <fieldset className="mt-4 rounded-control border border-line p-4">
-        <legend className="px-1 text-sm font-semibold text-text">Published add-on rates</legend>
+      <fieldset className="rounded-control border border-line bg-surface-sunken/30 p-4 sm:p-5">
+        <legend className="px-1 text-sm font-semibold text-text">Add-ons (optional)</legend>
         <p className="text-sm text-text-secondary">
           Optional. Each is a name and a price the customer can be charged on top of the day rate.
         </p>
@@ -686,7 +683,7 @@ function PublishForm({
       ) : null}
 
       <Button
-        className="mt-4"
+        className="w-full sm:w-auto"
         disabled={!ready || publish.isPending}
         loading={publish.isPending}
         loadingLabel="Publishing"
@@ -694,7 +691,7 @@ function PublishForm({
       >
         Publish this card
       </Button>
-    </Card>
+    </div>
   );
 }
 
@@ -704,6 +701,11 @@ function PublishForm({
 
 export function RateCardBoard() {
   const [city, setCity] = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [sort, setSort] = useState("skill");
+  const [publishing, setPublishing] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
   const cards = useRateCards(city === "" ? null : city);
   const areas = useServiceAreas();
   const skills = useSkillOptions();
@@ -727,6 +729,17 @@ export function RateCardBoard() {
     [cards.data],
   );
 
+  const filtered = histories.filter((history) =>
+    (skillNames.get(history.skill) ?? history.skill).toLowerCase().includes(search.trim().toLowerCase()) &&
+    (status === "" || (status === "live" ? history.live !== null : history.live === null))
+  ).sort((a, b) => {
+    const first = a.live ?? a.cards[0];
+    const second = b.live ?? b.cards[0];
+    if (sort === "price" && first && second) return rateCardTotals(first).customerPaysPaise - rateCardTotals(second).customerPaysPaise;
+    if (sort === "date" && first && second) return second.effective_from.localeCompare(first.effective_from);
+    return (skillNames.get(a.skill) ?? a.skill).localeCompare(skillNames.get(b.skill) ?? b.skill);
+  });
+
   return (
     <div className="space-y-6">
       {/*
@@ -736,16 +749,18 @@ export function RateCardBoard() {
       */}
       <DeclineAlarmPanel />
 
-      <Field label="City" className="max-w-sm">
-        <Select value={city} onChange={(event) => setCity(event.target.value)}>
-          <option value="">Every city</option>
-          {(areas.data ?? []).map((area) => (
-            <option key={area.id} value={area.id}>
-              {area.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      <div className="rounded-card border border-line bg-surface p-4 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="text-lg font-bold text-navy-900">Published rates</h2><p className="text-sm text-text-secondary">Compare daily rates and open a card for its full breakdown.</p></div>
+          <Button onClick={() => setPublishing(true)}>Publish rate card</Button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Field label="Search skills" showOptional={false}><Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a skill?" /></Field>
+          <Field label="City" showOptional={false}><Select value={city} onChange={(event) => setCity(event.target.value)}><option value="">Every city</option>{(areas.data ?? []).map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</Select></Field>
+          <Field label="Status" showOptional={false}><Select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All statuses</option><option value="live">Live</option><option value="scheduled">Scheduled only</option></Select></Field>
+          <Field label="Sort by" showOptional={false}><Select value={sort} onChange={(event) => setSort(event.target.value)}><option value="skill">Skill name</option><option value="price">Customer rate: low to high</option><option value="date">Effective date: newest</option></Select></Field>
+        </div>
+      </div>
 
       {cards.isPending ? (
         <p className="flex items-center gap-2 text-sm text-text-secondary">
@@ -770,19 +785,54 @@ export function RateCardBoard() {
         />
       ) : null}
 
-      <div className="space-y-4">
-        {histories.map((history) => (
-          <HistoryCard
-            key={history.groupKey}
-            history={history}
-            serverNow={cards.data?.server_now ?? ""}
-            cityName={areaNames.get(history.serviceArea) ?? null}
-            skillName={skillNames.get(history.skill) ?? null}
-          />
-        ))}
+      <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:hidden">
+        <p className="text-sm text-text-secondary md:col-span-2">{filtered.length} rate groups</p>
+        {!cards.isPending && !cards.isError && filtered.length === 0 && histories.length > 0 ? <p className="text-sm text-text-secondary md:col-span-2">No rates match these filters. Try another skill or status.</p> : null}
+        {filtered.map((history) => {
+          const card = history.live ?? history.cards[0];
+          if (!card) return null;
+          const totals = rateCardTotals(card);
+          return <Card key={history.groupKey} padding="md" className="min-w-0">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0"><h3 className="break-words font-semibold text-navy-900">{skillNames.get(history.skill) ?? `Skill ${maskId(history.skill)}`}</h3><p className="mt-1 text-sm text-text-secondary">{areaNames.get(history.serviceArea) ?? maskId(history.serviceArea)}</p></div>
+              <Badge tone={history.live ? "success" : "info"}>{history.live ? "Live" : "Scheduled"}</Badge>
+            </div>
+            <dl className="my-4 grid grid-cols-2 gap-3 rounded-control bg-surface-sunken p-3">
+              <div><dt className="text-xs text-text-secondary">Customer / day</dt><dd className="mt-1 font-bold tabular-nums">{formatMoney(totals.customerPaysPaise)}</dd></div>
+              <div><dt className="text-xs text-text-secondary">Lead / day</dt><dd className="mt-1 font-bold tabular-nums">{formatMoney(totals.leadReceivesPaise)}</dd></div>
+            </dl>
+            <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-text-secondary">Effective {card.effective_from}</p><Button size="sm" variant="outline" onClick={() => setSelected(history.groupKey)}>View details</Button></div>
+          </Card>;
+        })}
       </div>
-
-      <PublishForm areas={areas.data ?? []} skills={skills.data ?? []} />
+      <div className="hidden xl:block overflow-hidden rounded-card border border-line bg-surface">
+        <div className="hidden overflow-x-auto xl:block">
+          <table className="w-full text-left text-sm">
+            <caption className="border-b border-line px-5 py-3 text-left text-sm text-text-secondary">{filtered.length} rate group{filtered.length === 1 ? "" : "s"}</caption>
+            <thead className="bg-surface-sunken text-xs text-text-secondary"><tr>{["Skill / city", "Customer / day", "Lead / day", "Effective from", "Status", ""].map((label, index) => <th key={index} scope="col" className="whitespace-nowrap px-5 py-3 font-semibold">{label}</th>)}</tr></thead>
+            <tbody className="divide-y divide-line">{filtered.map((history) => {
+              const card = history.live ?? history.cards[0];
+              if (!card) return null;
+              const totals = rateCardTotals(card);
+              return <tr key={history.groupKey} className="hover:bg-surface-sunken/50">
+                <td className="px-5 py-4"><p className="font-semibold text-navy-900">{skillNames.get(history.skill) ?? `Skill ${maskId(history.skill)}`}</p><p className="mt-1 text-xs text-text-secondary">{areaNames.get(history.serviceArea) ?? maskId(history.serviceArea)}</p></td>
+                <td className="whitespace-nowrap px-5 py-4 font-semibold tabular-nums">{formatMoney(totals.customerPaysPaise)}</td>
+                <td className="whitespace-nowrap px-5 py-4 tabular-nums">{formatMoney(totals.leadReceivesPaise)}</td>
+                <td className="whitespace-nowrap px-5 py-4 text-text-secondary">{card.effective_from}</td>
+                <td className="px-5 py-4"><Badge tone={history.live ? "success" : "info"}>{history.live ? "Live" : "Scheduled"}</Badge></td>
+                <td className="px-5 py-4"><Button size="sm" variant="outline" onClick={() => setSelected(history.groupKey)} aria-label={`View ${skillNames.get(history.skill) ?? "rate"} details`}>View details</Button></td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+        {!cards.isPending && !cards.isError && filtered.length === 0 && histories.length > 0 ? <p className="p-6 text-sm text-text-secondary">No rates match these filters. Try another skill or status.</p> : null}
+      </div>
+      <Sheet side="end" open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }} title="Rate card details">
+        {histories.filter((history) => history.groupKey === selected).map((history) => <HistoryCard key={history.groupKey} history={history} serverNow={cards.data?.server_now ?? ""} cityName={areaNames.get(history.serviceArea) ?? null} skillName={skillNames.get(history.skill) ?? null} />)}
+      </Sheet>
+      <Sheet side="end" className="!h-dvh !max-h-none !max-w-none !rounded-none lg:!max-w-3xl [&>div]:!h-dvh [&>div]:!max-h-none" open={publishing} onOpenChange={setPublishing} title="Publish rate card">
+        <PublishForm areas={areas.data ?? []} skills={skills.data ?? []} />
+      </Sheet>
     </div>
   );
 }

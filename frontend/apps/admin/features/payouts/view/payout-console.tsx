@@ -172,13 +172,13 @@ function BatchDetail({ batchId }: { batchId: string }) {
   }
 
   return (
-    <Card className="p-6">
+    <Card className="p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Badge tone={BATCH_TONE[batch.status] ?? "neutral"}>
             {batchLabel(batch.status)}
           </Badge>
-          <h2 className="mt-2 text-lg font-bold text-text">
+          <h2 className="mt-3 break-words text-lg font-bold tracking-tight text-navy-900">
             {batch.reference}
           </h2>
           <p className="mt-1 text-sm text-text-secondary">
@@ -241,11 +241,12 @@ function BatchDetail({ batchId }: { batchId: string }) {
         ) : null}
       </div>
 
-      <section aria-labelledby="batch-items" className="mt-6">
+      <section aria-labelledby="batch-items" className="mt-6 border-t border-line pt-5">
         <h3 id="batch-items" className="text-sm font-semibold text-text">
           Payouts in this run
         </h3>
-        <ul className="mt-2 list-none space-y-2 text-sm">
+        {batch.items.length === 0 ? <div className="mt-3 rounded-control border border-dashed border-line bg-surface-sunken/30 p-5"><p className="text-sm font-semibold text-text">No payouts in this run</p><p className="mt-1 text-sm text-text-secondary">This run contains no partner payments.</p></div> : null}
+        <ul className="mt-3 list-none space-y-2 text-sm">
           {batch.items.map((item) => (
             <li
               key={item.id}
@@ -373,7 +374,7 @@ export function PayoutConsole() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface p-3">
         <div role="group" aria-label="Show runs" className={CHIP_STRIP_STYLES}>
           {(
             [
@@ -385,8 +386,8 @@ export function PayoutConsole() {
             <Button
               key={value}
               size="sm"
-              className="shrink-0 whitespace-nowrap"
-              variant={filter === value ? "primary" : "outline"}
+              className={filter === value ? "shrink-0 whitespace-nowrap !bg-navy-900 !text-white" : "shrink-0 whitespace-nowrap text-text-secondary"}
+              variant="ghost"
               aria-pressed={filter === value}
               onClick={() => setFilter(value)}
             >
@@ -410,8 +411,8 @@ export function PayoutConsole() {
         />
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
-        <div className="min-w-0">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(18rem,0.85fr)_minmax(0,2fr)]">
+        <div className={selectedId ? "hidden min-w-0 xl:block" : "min-w-0"}>
           {batches.isPending ? (
             <p className="flex items-center gap-2 text-sm text-text-secondary">
               <Spinner size="sm" />
@@ -437,12 +438,12 @@ export function PayoutConsole() {
                   onClick={() => setSelectedId(row.id)}
                   aria-current={selectedId === row.id ? "true" : undefined}
                   className={[
-                    "flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left text-sm",
-                    selectedId === row.id ? "bg-selected-surface" : "hover:bg-surface-hover",
+                    "flex w-full items-start justify-between gap-3 border-l-[3px] px-4 py-4 text-left text-sm transition-colors",
+                    selectedId === row.id ? "border-l-navy-900 bg-selected-surface" : "border-l-transparent hover:bg-surface-hover",
                   ].join(" ")}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate font-semibold text-text">{row.reference}</span>
+                    <span className="block break-words font-semibold text-text">{row.reference}</span>
                     <span className="mt-1 block">
                       <Badge tone={BATCH_TONE[row.status] ?? "neutral"}>{batchLabel(row.status)}</Badge>
                     </span>
@@ -473,10 +474,11 @@ export function PayoutConsole() {
           ) : null}
         </div>
 
-        <div className="min-w-0">
+        <div className={selectedId ? "min-w-0" : "hidden min-w-0 xl:block"}>
+          {selectedId ? <Button variant="ghost" size="sm" className="mb-3 xl:hidden" onClick={() => setSelectedId(null)}>Back to payout runs</Button> : null}
           {selectedId === null ? (
             <Card className="p-6 text-sm text-text-secondary">
-              Pick a run on the left to see who it pays and to approve or pay it.
+              Select a payout run to review its payments and available actions.
             </Card>
           ) : (
             <BatchDetail batchId={selectedId} />

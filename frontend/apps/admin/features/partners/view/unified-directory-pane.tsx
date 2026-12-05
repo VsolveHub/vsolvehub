@@ -299,7 +299,7 @@ export function UnifiedDirectoryPane({
       </div>
 
       {/* Directory List */}
-      <div className="divide-y divide-line lg:max-h-[640px] lg:overflow-y-auto overscroll-contain">
+      <div className="divide-y divide-line xl:max-h-[65dvh] xl:overflow-y-auto overscroll-contain">
         {directory.isError ? (
           <div className="p-4">
             <ErrorState
@@ -354,7 +354,7 @@ export function UnifiedDirectoryPane({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <span className="truncate text-sm font-bold text-text">
-                            {row.display_name}
+                            {row.display_name?.trim() || "Unnamed partner"}
                           </span>
                           <Badge
                             tone={STATUS_TONES[row.application_status] ?? "neutral"}

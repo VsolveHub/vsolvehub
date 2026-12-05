@@ -86,12 +86,12 @@ export function LoyaltyBoard() {
   }
 
   return (
-    <div className="mt-6 grid gap-4">
-      <Card padding="md">
+    <div className="mt-6 grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+      <Card padding="md" className="xl:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-text">Wallet liability</h2>
-            <p className="mt-1 text-lg font-bold tabular-nums text-navy-900">
+            <h2 className="text-base font-semibold text-navy-900">Wallet liability</h2>
+            <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-navy-900">
               {liability.isError
                 ? "Liability total is unavailable for this sign-in."
                 : `${formatMoney(liability.data?.total_liability_paise ?? 0, { showPaise: true })} across ${(liability.data?.active_wallets_count ?? 0).toLocaleString("en-IN")} wallets`}
@@ -107,13 +107,13 @@ export function LoyaltyBoard() {
         </div>
       </Card>
 
-      <Card padding="md">
-        <h2 className="text-sm font-semibold text-text">V Coins at checkout</h2>
-        <p className="mt-1 text-sm text-text-secondary">
+      <Card padding="md" className="h-full">
+        <h2 className="text-base font-semibold text-navy-900">V Coins at checkout</h2>
+        <p className="mt-2 text-sm leading-relaxed text-text-secondary">
           Max % of an order customers can pay with coins, and what one coin is worth (10 paise =
           100 coins for ₹10).
         </p>
-        <ul className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+        <ul className="mt-4 flex flex-wrap items-center gap-2 rounded-control bg-surface-sunken px-3 py-2.5 text-sm text-text-secondary">
           {(burn.data ?? []).map((policy) => (
             <li key={policy.id} className="inline-flex items-center gap-2">
               <span className="font-medium text-text tabular-nums">
@@ -123,7 +123,7 @@ export function LoyaltyBoard() {
             </li>
           ))}
         </ul>
-        <div className="mt-4 grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+        <div className="mt-5 grid grid-cols-1 gap-4 border-t border-line pt-5 sm:grid-cols-2 sm:items-end">
           <Field label="Max % of an order" showOptional={false}>
             <Input value={maxPercent} onChange={(event) => setMaxPercent(event.target.value)} />
           </Field>
@@ -131,7 +131,7 @@ export function LoyaltyBoard() {
             <Input value={coinValue} onChange={(event) => setCoinValue(event.target.value)} />
           </Field>
           <Button
-            className="w-full whitespace-nowrap sm:w-auto"
+            className="w-full whitespace-nowrap sm:col-span-2 sm:justify-self-start sm:w-auto"
             loading={publishBurn.isPending}
             disabled={
               maxPercent.trim() === "" ||
@@ -146,9 +146,12 @@ export function LoyaltyBoard() {
         </div>
       </Card>
 
-      <Card padding="md">
-        <h2 className="text-sm font-semibold text-text">Wallet top-up limits</h2>
-        <ul className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+      <Card padding="md" className="h-full">
+        <h2 className="text-base font-semibold text-navy-900">Wallet top-up limits</h2>
+        <p className="mt-2 text-sm leading-relaxed text-text-secondary">
+          Set the minimum and maximum amount customers can add to their wallet. Enter amounts in paise.
+        </p>
+        <ul className="mt-4 flex flex-wrap items-center gap-2 rounded-control bg-surface-sunken px-3 py-2.5 text-sm text-text-secondary">
           {(policies.data ?? []).map((policy) => (
             <li key={policy.id} className="inline-flex items-center gap-2">
               <span className="font-medium text-text tabular-nums">
@@ -158,7 +161,7 @@ export function LoyaltyBoard() {
             </li>
           ))}
         </ul>
-        <div className="mt-4 grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+        <div className="mt-5 grid grid-cols-1 gap-4 border-t border-line pt-5 sm:grid-cols-2 sm:items-end">
           <Field label="Minimum paise" showOptional={false}>
             <Input value={minPaise} onChange={(event) => setMinPaise(event.target.value)} />
           </Field>
@@ -166,7 +169,7 @@ export function LoyaltyBoard() {
             <Input value={maxPaise} onChange={(event) => setMaxPaise(event.target.value)} />
           </Field>
           <Button
-            className="w-full whitespace-nowrap sm:w-auto"
+            className="w-full whitespace-nowrap sm:col-span-2 sm:justify-self-start sm:w-auto"
             loading={publishWallet.isPending}
             disabled={
               minPaise.trim() === "" ||
@@ -181,7 +184,9 @@ export function LoyaltyBoard() {
         </div>
       </Card>
 
-      <RewardRulesCard />
+      <div className="xl:col-span-2">
+        <RewardRulesCard />
+      </div>
     </div>
   );
 }

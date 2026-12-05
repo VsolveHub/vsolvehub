@@ -71,7 +71,7 @@ export function CustomerDirectory() {
         />
       ) : null}
 
-      <ul className="flex flex-col gap-3">
+      <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         {customers.items.map((row) => (
           <li key={row.id}>
             <CustomerCard row={row} />

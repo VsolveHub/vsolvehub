@@ -329,8 +329,9 @@ describe("UnifiedPartnersWorkspace", () => {
     render(<UnifiedPartnersWorkspace />, { wrapper });
 
     expect(await screen.findByText("Ramesh Verma")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /waiting review/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /unclaimed queue/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /awaiting review/i })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Review queue filter" })).toHaveValue("all");
+    expect(screen.getByRole("option", { name: "Unassigned" })).toBeInTheDocument();
 
     // Auto-selects first queue item immediately and displays Readiness gates on KYC tab
     expect(await screen.findByText("Audited KYC documents")).toBeInTheDocument();

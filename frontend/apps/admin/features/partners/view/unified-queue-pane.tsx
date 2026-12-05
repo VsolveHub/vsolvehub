@@ -1,7 +1,7 @@
 "use client";
 
 import { useCurrentSession } from "@vsolve/query";
-import { Badge, Button, EmptyState, ErrorState, Spinner } from "@vsolve/ui";
+import { Badge, Button, EmptyState, ErrorState, Spinner, Field, Select } from "@vsolve/ui";
 import { Filter, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -19,13 +19,13 @@ import {
 } from "../model/unified-meta";
 
 export const QUEUE_FILTER_TABS: { id: string; label: string; filters: QueueFilters }[] = [
-  { id: "all", label: "All in-review", filters: {} },
+  { id: "all", label: "All applications", filters: {} },
   { id: "unassigned", label: "Unassigned", filters: { unassigned: true } },
   { id: "mine", label: "Mine", filters: { assignedToMe: true } },
   { id: "area_pending", label: "Area pending", filters: { areaPending: true } },
   { id: "SUBMITTED", label: "Submitted", filters: { status: "SUBMITTED" } },
   { id: "UNDER_REVIEW", label: "Under review", filters: { status: "UNDER_REVIEW" } },
-  { id: "CHANGES_REQUIRED", label: "Changes req.", filters: { status: "CHANGES_REQUIRED" } },
+  { id: "CHANGES_REQUIRED", label: "Changes requested", filters: { status: "CHANGES_REQUIRED" } },
 ];
 
 export interface UnifiedQueuePaneProps {
@@ -130,7 +130,7 @@ export function UnifiedQueuePane({
               value={search}
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Filter by applicant, area, or PIN…"
-              className="h-9 w-full rounded-control border border-line bg-canvas pl-8 pr-7 text-xs text-text placeholder:text-text-muted focus:border-navy-700 focus:outline-none"
+              className="h-11 w-full rounded-control border border-line bg-canvas pl-8 pr-7 text-base sm:text-sm text-text placeholder:text-text-muted focus:border-navy-700 focus:outline-none"
             />
             {search ? (
               <button
@@ -150,7 +150,7 @@ export function UnifiedQueuePane({
             aria-haspopup="dialog"
             onClick={() => setTypePopoverOpen((prev) => !prev)}
             className={[
-              "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-control border px-2.5 text-xs font-semibold transition-colors",
+              "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-control border px-2.5 text-xs font-semibold transition-colors",
               typePopoverOpen || track
                 ? "border-navy-700 bg-selected-surface text-text-link"
                 : "border-line bg-canvas text-text-secondary hover:border-line-strong hover:text-text",
@@ -228,37 +228,16 @@ export function UnifiedQueuePane({
           ) : null}
         </div>
 
-        {/* Filter Chips */}
-        <div
-          role="tablist"
-          aria-label="Queue filters"
-          className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap"
-        >
-          {QUEUE_FILTER_TABS.map((entry) => {
-            const isSelected = activeTabId === entry.id;
-            return (
-              <button
-                key={entry.id}
-                role="tab"
-                type="button"
-                aria-selected={isSelected}
-                onClick={() => onTabChange(entry.id)}
-                className={[
-                  "shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold transition-colors",
-                  isSelected
-                    ? "bg-navy-900 text-text-inverse"
-                    : "border border-line bg-canvas text-text-secondary hover:border-line-strong hover:text-text",
-                ].join(" ")}
-              >
-                {entry.label}
-              </button>
-            );
-          })}
-        </div>
+        <Field label="Review queue filter" showOptional={false}>
+          <Select value={activeTabId} onChange={(event) => onTabChange(event.target.value)}>
+            {QUEUE_FILTER_TABS.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+          </Select>
+        </Field>
+        {activeTabId !== "all" || track || search ? <button type="button" className="min-h-11 text-xs font-semibold text-text-link" onClick={() => { onTabChange("all"); onTrackChange(""); onSearchChange(""); }}>Reset filters</button> : null}
       </div>
 
       {/* Queue List */}
-      <div className="divide-y divide-line lg:max-h-[640px] lg:overflow-y-auto overscroll-contain">
+      <div className="divide-y divide-line xl:max-h-[65dvh] xl:overflow-y-auto overscroll-contain">
         {queue.isPending ? (
           <p className="flex items-center gap-2 p-5 text-sm text-text-secondary">
             <Spinner size="sm" />
@@ -320,17 +299,17 @@ export function UnifiedQueuePane({
                             {item.display_name}
                           </span>
                           {isClaimedByMe ? (
-                            <Badge tone="success" className="shrink-0">
+                            <span className="shrink-0 text-xs font-medium text-text-secondary">
                               Yours
-                            </Badge>
+                            </span>
                           ) : isClaimedByOther ? (
-                            <Badge tone="neutral" className="shrink-0">
+                            <span className="shrink-0 text-xs font-medium text-text-secondary">
                               Claimed
-                            </Badge>
+                            </span>
                           ) : (
-                            <Badge tone="info" className="shrink-0">
+                            <span className="shrink-0 text-xs font-medium text-text-secondary">
                               Unassigned
-                            </Badge>
+                            </span>
                           )}
                         </div>
 
@@ -338,9 +317,7 @@ export function UnifiedQueuePane({
                           <Badge tone={STATUS_TONES[item.status] ?? "neutral"}>
                             {STATUS_LABELS[item.status] ?? item.status}
                           </Badge>
-                          <Badge tone="neutral">
-                            {TRACK_BADGE[item.track] ?? item.track}
-                          </Badge>
+                          <span className="text-xs text-text-secondary">{TRACK_BADGE[item.track] ?? item.track}</span>
                           {item.area_pending ? <Badge tone="warning">Area pending</Badge> : null}
                           {(item.area_tag ?? "").startsWith("Ready") ? (
                             <Badge tone="success">PIN ready</Badge>

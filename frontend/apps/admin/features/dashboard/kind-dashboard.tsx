@@ -493,29 +493,29 @@ export function DashboardView({ kind }: { kind: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="pb-4 border-b border-line flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-end sm:justify-between sm:gap-5">
         <h1 className="text-2xl font-bold text-text">
           {/* The tab's own name, so "vendor" reads as Partners like the tab above it. */}
           {DASHBOARD_TABS.find((tab) => tab.href.endsWith(`/${kind}`))?.label ?? humanize(kind)} dashboard
         </h1>
-        <div className="flex w-full flex-wrap items-end gap-x-4 gap-y-2 sm:w-auto">
-          <div className="flex w-full flex-col sm:w-auto">
+        <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto sm:gap-3">
+          <div className="flex min-w-0 flex-1 flex-col sm:flex-none">
             <label htmlFor="dashboard-from" className="text-xs font-semibold text-text-muted mb-0.5">From</label>
             <input
               id="dashboard-from"
               type="date"
-              className="min-h-10 w-full bg-surface border border-line rounded-md px-3 py-1.5 text-sm text-text sm:w-auto"
+              className="min-h-10 w-full rounded-control border border-line bg-surface px-3 py-1.5 text-sm text-text sm:w-auto"
               value={dateStart}
               max={dateEnd || undefined}
               onChange={(e) => setDateStart(e.target.value)}
             />
           </div>
-          <div className="flex w-full flex-col sm:w-auto">
+          <div className="flex min-w-0 flex-1 flex-col sm:flex-none">
             <label htmlFor="dashboard-to" className="text-xs font-semibold text-text-muted mb-0.5">To</label>
             <input
               id="dashboard-to"
               type="date"
-              className="min-h-10 w-full bg-surface border border-line rounded-md px-3 py-1.5 text-sm text-text sm:w-auto"
+              className="min-h-10 w-full rounded-control border border-line bg-surface px-3 py-1.5 text-sm text-text sm:w-auto"
               value={dateEnd}
               min={dateStart || undefined}
               onChange={(e) => setDateEnd(e.target.value)}
@@ -552,7 +552,7 @@ export function DashboardView({ kind }: { kind: string }) {
         ) : data ? (
           <div className="flex flex-col gap-6">
             {tiles.length > 0 ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {tiles.map(([key, value]) => (
                   <MetricTile key={key} kind={kind} metricKey={key} value={value} />
                 ))}
@@ -561,7 +561,7 @@ export function DashboardView({ kind }: { kind: string }) {
             <TrendCharts kind={kind} data={data} dateStart={dateStart} dateEnd={dateEnd} />
             {statusBreakdown ? <BookingOutcomes breakdown={statusBreakdown} /> : null}
             {breakdowns.length > 0 ? (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 {breakdowns.map(([key, table]) => (
                   <BreakdownCard key={key} kind={kind} metricKey={key} table={table} />
                 ))}

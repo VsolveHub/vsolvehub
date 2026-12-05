@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Badge, Button, EmptyState, ErrorState, PageHeader, Select, Spinner } from "@vsolve/ui";
+import { Badge, Button, EmptyState, ErrorState, PageHeader, Field, Input, Sheet, Select, Spinner } from "@vsolve/ui";
 import { describeError } from "@vsolve/query";
 import { Download, Globe, Megaphone } from "lucide-react";
 import { CHIP_STRIP_STYLES } from "@/features/money/service-tabs";
@@ -46,7 +46,7 @@ function SupplyBar({
   flag: string;
 }) {
   if (!target) {
-    return <span className="font-mono text-text-secondary">{approved}</span>;
+    return <span className="font-semibold tabular-nums text-text">{approved} approved</span>;
   }
   const pct = Math.min(100, Math.round((approved / target) * 100));
   return (
@@ -86,7 +86,8 @@ function Sparkline({ points }: { points: ReadonlyArray<number | null> }) {
 export function CoveragePage() {
   const [selectedZone, setSelectedZone] = useState<string>("ALL");
   const [selectedTrade, setSelectedTrade] = useState<string>("ALL");
-  const [expandedTrades, setExpandedTrades] = useState<Record<string, boolean>>({});
+  const [tradeArea, setTradeArea] = useState<OperationsCoverageLiteArea | null>(null);
+  const [tradeSearch, setTradeSearch] = useState("");
 
   const {
     data: coverage,
@@ -143,8 +144,8 @@ export function CoveragePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Coverage Overview"
-        description="Cross-zone service areas, PIN coverage, partner capacity, and unmet demand."
+        title="Coverage"
+        description="Monitor service coverage, partner capacity and unmet demand."
         actions={
           <div className={CHIP_STRIP_STYLES}>
             <Button
@@ -171,13 +172,13 @@ export function CoveragePage() {
 
       {/* Summary KPI Cards */}
       {summary ? (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <div className="rounded-control border border-line bg-surface p-3.5">
             <span className="block text-xs font-semibold text-text-secondary">
               Service areas
             </span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-2xl font-extrabold text-text tabular-nums">
+              <span className="text-2xl font-bold text-text tabular-nums">
                 {summary.total_areas}
               </span>
               <span className="text-xs text-text-muted">areas</span>
@@ -189,7 +190,7 @@ export function CoveragePage() {
               Operational zones
             </span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-2xl font-extrabold text-text tabular-nums">
+              <span className="text-2xl font-bold text-text tabular-nums">
                 {summary.total_zones}
               </span>
               <span className="text-xs text-text-muted">zones</span>
@@ -201,7 +202,7 @@ export function CoveragePage() {
               Covered PIN codes
             </span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-2xl font-extrabold text-text tabular-nums">
+              <span className="text-2xl font-bold text-text tabular-nums">
                 {summary.total_pins}
               </span>
               <span className="text-xs text-text-muted">PINs</span>
@@ -213,7 +214,7 @@ export function CoveragePage() {
               Approved partners
             </span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-2xl font-extrabold text-success-text tabular-nums">
+              <span className="text-2xl font-bold text-success-text tabular-nums">
                 {summary.total_partners}
               </span>
               <span className="text-xs text-text-muted">live</span>
@@ -225,10 +226,10 @@ export function CoveragePage() {
               Unmet demand
             </span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-2xl font-extrabold text-warning-text tabular-nums">
+              <span className="text-2xl font-bold text-warning-text tabular-nums">
                 {summary.total_open_asked_pins}
               </span>
-              <span className="text-xs text-text-muted">asked PINs</span>
+              <span className="text-xs text-text-muted">requested PINs</span>
             </div>
           </div>
 
@@ -237,7 +238,7 @@ export function CoveragePage() {
               Turned away (28d)
             </span>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-2xl font-extrabold text-danger-text tabular-nums">
+              <span className="text-2xl font-bold text-danger-text tabular-nums">
                 {summary.total_turned_away_28d}
               </span>
               <span className="text-xs text-text-muted">customers</span>
@@ -248,14 +249,14 @@ export function CoveragePage() {
             <span className="block text-xs font-semibold text-text-secondary">
               Supply vs target
             </span>
-            <div className="mt-1 flex items-center gap-1.5 text-sm font-extrabold tabular-nums">
+            <div className="mt-1 flex items-center gap-1.5 text-sm font-bold tabular-nums">
               <span className="text-danger-text" title="Short">{summary.red_areas}</span>
-              <span className="text-text-muted">/</span>
+              <span className="text-xs font-normal text-text-secondary">short</span>
               <span className="text-warning-text" title="Thin">{summary.amber_areas}</span>
-              <span className="text-text-muted">/</span>
-              <span className="text-success-text" title="Healthy">{summary.green_areas}</span>
+              <span className="text-xs font-normal text-text-secondary">thin</span>
+              <span className="text-success-text" title="Healthy">{summary.green_areas}</span><span className="text-xs font-normal text-text-secondary">healthy</span>
             </div>
-            <span className="text-xs text-text-muted">short / thin / healthy</span>
+            <span className="text-xs text-text-muted">Areas with configured targets</span>
           </div>
 
           <div className="rounded-control border border-line bg-surface p-3.5">
@@ -269,49 +270,12 @@ export function CoveragePage() {
         </div>
       ) : null}
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-line bg-surface p-3">
-        <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-          <div className="flex items-center gap-2 text-xs text-text-secondary">
-            <span className="font-medium shrink-0">Zone:</span>
-            <Select
-              aria-label="Zone"
-              value={selectedZone}
-              onChange={(e) => setSelectedZone(e.target.value)}
-              className="w-full py-2 text-sm sm:w-44 sm:text-xs"
-            >
-              <option value="ALL">All Zones ({zones.length})</option>
-              {zones.map((z) => (
-                <option key={z} value={z}>
-                  {z}
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          {trades.length > 0 ? (
-            <div className="flex items-center gap-2 text-xs text-text-secondary">
-              <span className="font-medium shrink-0">Trade:</span>
-              <Select
-                aria-label="Trade"
-                value={selectedTrade}
-                onChange={(e) => setSelectedTrade(e.target.value)}
-                className="w-full py-2 text-sm sm:w-44 sm:text-xs"
-              >
-                <option value="ALL">All Trades ({trades.length})</option>
-                {trades.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          ) : null}
+      <div className="space-y-4 rounded-card border border-line bg-surface p-4 sm:p-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Zone" showOptional={false}><Select value={selectedZone} onChange={(event) => setSelectedZone(event.target.value)}><option value="ALL">All zones</option>{Array.from(new Set([...zones, ...(selectedZone !== "ALL" ? [selectedZone] : [])])).map((zone) => <option key={zone} value={zone}>{zone}</option>)}</Select></Field>
+          <Field label="Trade" showOptional={false}><Select value={selectedTrade} onChange={(event) => setSelectedTrade(event.target.value)}><option value="ALL">All trades</option>{Array.from(new Set([...trades, ...(selectedTrade !== "ALL" ? [selectedTrade] : [])])).map((trade) => <option key={trade} value={trade}>{trade}</option>)}</Select></Field>
         </div>
-
-        <div className="text-xs text-text-muted font-medium">
-          Showing {areas.length} area(s)
-        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-text-secondary"><p>{areas.length} service areas matching filters</p>{selectedZone !== "ALL" || selectedTrade !== "ALL" ? <Button size="sm" variant="ghost" onClick={() => { setSelectedZone("ALL"); setSelectedTrade("ALL"); }}>Reset filters</Button> : null}</div>
       </div>
 
       {/* Main Table */}
@@ -333,19 +297,19 @@ export function CoveragePage() {
           description="There are no service areas matching your selected filters."
         />
       ) : (
-        <div className="lg:overflow-x-auto lg:rounded-control lg:border lg:border-line lg:bg-surface">
-          <table className="block w-full text-left text-xs lg:table lg:divide-y lg:divide-line">
-            <thead className="hidden bg-surface-sunken font-semibold text-text-secondary lg:table-header-group">
+        <div className="xl:overflow-x-auto xl:rounded-control xl:border xl:border-line xl:bg-surface">
+          <table className="block w-full text-left text-xs xl:table [&>tr+tr]:xl:border-t [&>tr+tr]:xl:border-line">
+            <thead className="hidden bg-surface-sunken font-semibold text-text-secondary xl:table-header-group">
               <tr>
-                <th className="p-3 lg:px-3 xl:px-4">Service Area</th>
-                <th className="p-3 lg:px-3 xl:px-4">Top Trades</th>
-                <th className="p-3 lg:px-3 xl:px-4">Supply &amp; Pipeline</th>
-                <th className="p-3 text-right lg:px-3 xl:px-4">Demand (28d)</th>
-                <th className="p-3 text-right lg:px-3 xl:px-4">Bookings (28d)</th>
-                <th className="p-3 lg:px-3 xl:px-4">12w Trend</th>
+                <th className="p-3 xl:px-3 xl:px-4">Service Area</th>
+                <th className="p-3 xl:px-3 xl:px-4">Top Trades</th>
+                <th className="p-3 xl:px-3 xl:px-4">Supply &amp; Pipeline</th>
+                <th className="p-3 text-right xl:px-3 xl:px-4">Demand (28d)</th>
+                <th className="p-3 text-right xl:px-3 xl:px-4">Bookings (28d)</th>
+                <th className="p-3 xl:px-3 xl:px-4">12w Trend</th>
               </tr>
             </thead>
-            <tbody className="block space-y-3 lg:table-row-group lg:space-y-0 lg:divide-y lg:divide-line">
+            <tbody className="block space-y-3 xl:table-row-group xl:space-y-0 [&>tr+tr]:xl:border-t [&>tr+tr]:xl:border-line">
               {areas.map((row: OperationsCoverageLiteArea) => {
                 const approvedCount = row.partner_counts["APPROVED"] ?? 0;
                 const underReview = row.partner_counts["UNDER_REVIEW"] ?? 0;
@@ -354,16 +318,15 @@ export function CoveragePage() {
                 const tradeEntries = Object.entries(row.partner_trades).sort(
                   (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
                 );
-                const isExpanded = Boolean(expandedTrades[row.id]);
-                const visibleTrades = isExpanded ? tradeEntries : tradeEntries.slice(0, 4);
-                const hiddenTradeCount = Math.max(0, tradeEntries.length - 4);
+                const visibleTrades = tradeEntries.slice(0, 3);
+                const hiddenTradeCount = Math.max(0, tradeEntries.length - 3);
 
                 return (
                   <tr
                     key={row.id}
-                    className="block space-y-1.5 rounded-control border border-line bg-surface p-3.5 hover:bg-surface-hover/50 lg:table-row lg:space-y-0 lg:rounded-none lg:border-0 lg:p-0"
+                    className="block space-y-1.5 rounded-control border border-line bg-surface p-3.5 hover:bg-surface-hover/50 xl:table-row xl:space-y-0 xl:rounded-none xl:border-0 xl:p-0"
                   >
-                    <td className="flex items-center justify-between gap-3 py-1 font-semibold text-text-secondary lg:hidden">
+                    <td className="flex items-center justify-between gap-3 py-1 font-semibold text-text-secondary xl:hidden">
                       <span className="font-medium text-text-secondary">Zone</span>
                       <span>
                         {row.zone ? (
@@ -375,11 +338,11 @@ export function CoveragePage() {
                         )}
                       </span>
                     </td>
-                    <td className="block pb-2 border-b border-line/60 lg:table-cell lg:border-b-0 lg:px-3 lg:py-3 xl:px-4">
+                    <td className="block pb-2 border-b border-line/60 xl:table-cell xl:align-top xl:border-b-0 xl:px-3 xl:py-4 xl:px-4">
                       <span className="font-bold text-text block text-sm">{row.name}</span>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-text-muted text-xs">{row.slug}</span>
-                        <span className="hidden items-center gap-1.5 lg:inline-flex">
+
+                        <span className="hidden items-center gap-1.5 xl:inline-flex">
                           {row.zone ? (
                             <Badge tone="neutral" className="whitespace-nowrap">
                               {row.zone}
@@ -396,15 +359,15 @@ export function CoveragePage() {
                         </Badge>
                       </div>
                     </td>
-                    <td className="flex items-center justify-between gap-3 py-1 font-mono font-bold text-text lg:hidden">
+                    <td className="flex items-center justify-between gap-3 py-1 font-mono font-bold text-text xl:hidden">
                       <span className="font-sans font-medium text-text-secondary">PINs</span>
                       <span>{row.postal_codes.length}</span>
                     </td>
-                    <td className="flex flex-col gap-1.5 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
-                      <span className="font-medium text-text-secondary lg:hidden">
+                    <td className="flex flex-col gap-1.5 py-1 xl:table-cell xl:align-top xl:px-3 xl:py-4 xl:px-4">
+                      <span className="font-medium text-text-secondary xl:hidden">
                         Top Trades ({tradeEntries.length})
                       </span>
-                      <div className="flex flex-wrap items-center gap-1.5 lg:max-w-[19rem]">
+                      <div className="flex flex-col items-start gap-2 xl:max-w-[19rem]">
                         {tradeEntries.length === 0 ? (
                           <span className="text-text-muted italic">None</span>
                         ) : (
@@ -412,7 +375,7 @@ export function CoveragePage() {
                             {visibleTrades.map(([tradeName, count]) => (
                               <span
                                 key={tradeName}
-                                className="inline-flex rounded bg-surface-sunken px-2 py-0.5 text-xs font-medium border border-line"
+                                className="inline-flex text-xs font-medium text-text-secondary"
                               >
                                 {tradeName}{" "}
                                 <span className="ml-1 font-bold text-text-secondary">({count})</span>
@@ -421,23 +384,18 @@ export function CoveragePage() {
                             {hiddenTradeCount > 0 ? (
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setExpandedTrades((prev) => ({
-                                    ...prev,
-                                    [row.id]: !isExpanded,
-                                  }))
-                                }
+                                onClick={() => { setTradeArea(row); setTradeSearch(""); }}
                                 className="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold text-text-link hover:bg-selected-surface"
                               >
-                                {isExpanded ? "Show top 4" : `+${hiddenTradeCount} more (${tradeEntries.length} total)`}
+                                {`View all ${tradeEntries.length} trades`}
                               </button>
                             ) : null}
                           </>
                         )}
                       </div>
                     </td>
-                    <td className="flex flex-col gap-1.5 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
-                      <span className="font-medium text-text-secondary lg:hidden">Supply vs target</span>
+                    <td className="flex flex-col gap-1.5 py-1 xl:table-cell xl:align-top xl:px-3 xl:py-4 xl:px-4">
+                      <span className="font-medium text-text-secondary xl:hidden">Supply vs target</span>
                       <div>
                         <SupplyBar
                           approved={approvedCount}
@@ -458,24 +416,24 @@ export function CoveragePage() {
                             ))}
                           </div>
                         ) : null}
-                        <div className="hidden mt-1.5 text-xs text-text-secondary tabular-nums lg:block">
-                          Pipeline:{" "}
-                          <span title="Under review">{underReview}</span>
+                        <div className="hidden mt-2 max-w-40 text-xs leading-relaxed text-text-secondary tabular-nums xl:block">
+                          Review pipeline:{" "}
+                          <span title="Under review">{underReview} in review</span>
                           <span className="text-text-muted"> / </span>
                           <span title="Changes required" className="text-warning-text">
-                            {changesRequired}
+                            {changesRequired} changes
                           </span>
                           <span className="text-text-muted"> / </span>
                           <span title="Submitted" className="text-text-muted">
-                            {submitted}
+                            {submitted} submitted
                           </span>
                         </div>
                       </div>
                     </td>
-                    <td className="flex items-center justify-between gap-3 py-1 text-text-secondary lg:hidden">
+                    <td className="flex items-center justify-between gap-3 py-1 text-text-secondary xl:hidden">
                       <span className="font-medium text-text-secondary">Pipeline</span>
                       <span>
-                        <span title="Under review">{underReview}</span>
+                        <span title="Under review">{underReview} in review</span>
                         <span className="text-text-muted"> / </span>
                         <span title="Changes required" className="text-warning-text">
                           {changesRequired}
@@ -486,9 +444,9 @@ export function CoveragePage() {
                         </span>
                       </span>
                     </td>
-                    <td className="flex items-center justify-between gap-3 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4 lg:text-right">
-                      <span className="font-sans font-medium text-text-secondary lg:hidden">Turned away 28d</span>
-                      <div className="lg:flex lg:flex-col lg:items-end lg:gap-0.5">
+                    <td className="flex items-center justify-between gap-3 py-1 xl:table-cell xl:align-top xl:px-3 xl:py-4 xl:px-4 xl:text-right">
+                      <span className="font-sans font-medium text-text-secondary xl:hidden">Turned away 28d</span>
+                      <div className="xl:flex xl:flex-col xl:items-end xl:gap-0.5">
                         <span
                           className="font-mono font-semibold text-danger-text tabular-nums"
                           title="Turned away (28d)"
@@ -496,29 +454,28 @@ export function CoveragePage() {
                           {row.turned_away_28d_count}
                         </span>
                         <span
-                          className="hidden text-xs font-medium text-warning-text tabular-nums lg:block"
-                          title="Open asked PINs"
+                          className="hidden text-xs font-medium text-warning-text tabular-nums xl:block"
+                          title="Open requested PINs"
                         >
-                          {row.open_asked_pins_count} asked PINs
+                          {row.open_asked_pins_count} requested PINs
                         </span>
                       </div>
                     </td>
-                    <td className="flex items-center justify-between gap-3 py-1 font-mono font-semibold text-warning-text lg:hidden">
+                    <td className="flex items-center justify-between gap-3 py-1 font-mono font-semibold text-warning-text xl:hidden">
                       <span className="font-sans font-medium text-text-secondary">Open Asked PINs</span>
                       <span>{row.open_asked_pins_count}</span>
                     </td>
-                    <td className="flex items-center justify-between gap-3 py-1 font-mono text-text-secondary tabular-nums lg:table-cell lg:px-3 lg:py-3 xl:px-4 lg:text-right">
-                      <span className="font-sans font-medium text-text-secondary lg:hidden">Bookings / expired 28d</span>
-                      <span className="whitespace-nowrap">
-                        {row.bookings_28d_count}
-                        <span className="text-text-muted"> / </span>
+                    <td className="flex items-center justify-between gap-3 py-1 font-mono text-text-secondary tabular-nums xl:table-cell xl:align-top xl:px-3 xl:py-4 xl:px-4 xl:text-right">
+                      <span className="font-sans font-medium text-text-secondary xl:hidden">Bookings / expired 28d</span>
+                      <span className="flex flex-col gap-1">
+                        {row.bookings_28d_count} bookings
                         <span className={row.offer_expiries_28d_count > 0 ? "text-warning-text" : ""}>
-                          {row.offer_expiries_28d_count}
+                          {row.offer_expiries_28d_count} expired offers
                         </span>
                       </span>
                     </td>
-                    <td className="flex items-center justify-between gap-3 pt-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
-                      <span className="font-medium text-text-secondary lg:hidden">12-week trend</span>
+                    <td className="flex items-center justify-between gap-3 pt-1 xl:table-cell xl:align-top xl:px-3 xl:py-4 xl:px-4">
+                      <span className="font-medium text-text-secondary xl:hidden">12-week trend</span>
                       <Sparkline points={row.trend} />
                     </td>
                   </tr>
@@ -528,6 +485,14 @@ export function CoveragePage() {
           </table>
         </div>
       )}
+      <Sheet side="end" open={tradeArea !== null} onOpenChange={(open) => { if (!open) setTradeArea(null); }} title={tradeArea ? `Trades in ${tradeArea.name}` : "Area trades"}>
+        <div className="space-y-4 py-4">
+          <p className="text-sm text-text-secondary">Approved partner counts by trade. A partner may offer more than one trade.</p>
+          <Field label="Search trades" showOptional={false}><Input type="search" value={tradeSearch} onChange={(event) => setTradeSearch(event.target.value)} placeholder="Find a trade" /></Field>
+          <ul className="divide-y divide-line">{Object.entries(tradeArea?.partner_trades ?? {}).filter(([name]) => name.toLowerCase().includes(tradeSearch.trim().toLowerCase())).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, count]) => <li key={name} className="flex items-start justify-between gap-4 py-3 text-sm"><span className="min-w-0 break-words text-text">{name}</span><span className="shrink-0 font-semibold tabular-nums">{count}</span></li>)}</ul>
+          {tradeArea && !Object.keys(tradeArea.partner_trades).some((name) => name.toLowerCase().includes(tradeSearch.trim().toLowerCase())) ? <p className="text-sm text-text-secondary">No matching trades.</p> : null}
+        </div>
+      </Sheet>
     </div>
   );
 }

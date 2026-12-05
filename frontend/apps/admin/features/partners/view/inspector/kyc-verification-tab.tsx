@@ -61,7 +61,7 @@ export function KycVerificationTab({
       <div className="space-y-3">
         {nonSupersededDocs.length === 0 ? (
           <div className="rounded-card border border-line bg-canvas p-4 text-center text-xs text-text-secondary">
-            No KYC documents have been uploaded yet.
+            No documents uploaded. Check the required verification steps before approving this application.
           </div>
         ) : (
           nonSupersededDocs.map((document) => (

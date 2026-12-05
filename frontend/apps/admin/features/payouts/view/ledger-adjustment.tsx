@@ -170,15 +170,17 @@ export function LedgerAdjustment({
   const ready = missing.length === 0;
 
   return (
-    <Card className="p-5">
+    <Card className="p-4 sm:p-6">
       <h2 className="text-base font-bold text-text">
         Correct a partner&apos;s balance
       </h2>
-      <p className="mt-1 text-sm text-text-secondary">
+      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-text-secondary">
         Add money a partner is owed, or take back an overpayment. The next
         payout run includes it. Entries are never edited, only added.
       </p>
-      <div className="mt-4 flex flex-col gap-4">
+      <div className="mt-6 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-5 rounded-control border border-line bg-surface-sunken/20 p-4 sm:p-5">
+          <h3 className="text-sm font-bold text-navy-900">1. Partner and correction</h3>
         <PartnerPicker value={partner} onChange={setPartner} />
 
         <ChoiceChips
@@ -190,7 +192,7 @@ export function LedgerAdjustment({
           onChange={(next) => setDirection(next as Direction)}
         />
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3">
           <Field
             label="Amount ₹"
             required
@@ -203,13 +205,14 @@ export function LedgerAdjustment({
               onChange={(event) => setAmount(event.target.value.replace(/^-/, ""))}
             />
           </Field>
-          <div className="flex flex-wrap items-end gap-2" aria-label="Quick amounts">
+          <div className="flex flex-wrap items-center gap-2" aria-label="Quick amounts">
             {QUICK_AMOUNTS.map((rupees) => (
               <Button
                 key={rupees}
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="ghost"
+                className="border border-line bg-surface"
                 onClick={() => setAmount(String(rupees))}
               >
                 {formatMoney(rupees * 100)}
@@ -220,26 +223,32 @@ export function LedgerAdjustment({
 
         {partner ? <BalanceChange partnerId={partnerId} paise={paise} /> : null}
 
+        </div>
+        <div className="min-w-0 space-y-4 rounded-control border border-line p-4 sm:p-5">
+        <h3 className="text-sm font-bold text-navy-900">2. Reason for correction</h3>
         <Field
           label="Reason"
           required
-          description="Kept with the entry for audit. Pick one, then add a job or date if it helps."
+          description="Include the job or date. This note is saved in the audit history."
         >
           <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap gap-2" aria-label="Suggested reasons">
+            <details className="rounded-control border border-line bg-surface-sunken/30 p-3"><summary className="cursor-pointer text-xs font-semibold text-text-secondary">Use a suggested reason</summary><div className="mt-3 grid gap-2" aria-label="Suggested reasons">
               {SUGGESTED_REASONS[direction].map((suggestion) => (
                 <Button
                   key={suggestion}
                   type="button"
                   size="sm"
-                  variant={reason.trim() === suggestion ? "primary" : "outline"}
+                  variant="ghost"
+                  className="!h-auto min-h-11 justify-start whitespace-normal text-left !text-xs"
+                  aria-pressed={reason.trim() === suggestion}
                   onClick={() => setReason(suggestion)}
                 >
                   {suggestion}
                 </Button>
               ))}
-            </div>
+            </div></details>
             <Textarea
+              rows={5}
               value={reason}
               maxLength={240}
               placeholder="For example: Missed earning for the 12 Nov cleaning job"
@@ -247,8 +256,9 @@ export function LedgerAdjustment({
             />
           </div>
         </Field>
+        </div>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-5">
         <Button
           disabled={!ready}
           onClick={() => {

@@ -16,7 +16,7 @@ export function DashboardTabs() {
   const pathname = usePathname();
   return (
     <nav aria-label="Dashboards" className="w-full border-b border-line">
-      <ul className="flex list-none flex-wrap gap-1 p-0">
+      <ul className="flex min-w-0 list-none gap-1 overflow-x-auto p-0 [scrollbar-width:thin]">
         {DASHBOARD_TABS.map((tab) => {
           const active = pathname === tab.href;
           return (
