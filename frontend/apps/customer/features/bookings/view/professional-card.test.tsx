@@ -18,6 +18,19 @@ describe("ProfessionalCard", () => {
     expect(screen.getByText("Approved for this work")).toBeInTheDocument();
   });
 
+  it("leaves the skills line out inside a booking: its first skill is rarely the one booked", () => {
+    render(
+      <ProfessionalCard
+        professional={{ display_name: "Rohith", headline: "Access Point Installation +76 more", experience_years: 1 }}
+        embedded
+      />,
+    );
+
+    expect(screen.getByText("Rohith")).toBeInTheDocument();
+    expect(screen.getByText("1 year of experience")).toBeInTheDocument();
+    expect(screen.queryByText(/Access Point Installation/)).not.toBeInTheDocument();
+  });
+
   it("claims no rating or job count", () => {
     render(
       <ProfessionalCard professional={{ display_name: "Ravi", headline: "", experience_years: 0 }} />,

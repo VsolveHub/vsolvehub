@@ -125,7 +125,10 @@ describe("VisitPanel", () => {
 
     render(<VisitPanel bookingId="booking-1" groupId="group-1" />, { wrapper });
 
-    expect(await screen.findByText("Real Partner Details Unlocked")).toBeInTheDocument();
+    expect(await screen.findByText("Carpenter Pro")).toBeInTheDocument();
+    // Neither the old badge nor the professional's skills list (the first of their skills was
+    // unrelated to the booking) shows on an embedded card.
+    expect(screen.queryByText("Real Partner Details Unlocked")).not.toBeInTheDocument();
     expect(screen.getAllByText("Cupboard / Hinge Repair").length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Payment summary" })).toBeInTheDocument();
     expect(screen.getByText("Visit total")).toBeInTheDocument();

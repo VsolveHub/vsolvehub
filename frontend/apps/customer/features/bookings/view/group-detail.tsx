@@ -43,9 +43,9 @@ import {
 } from "../queries";
 import { StatusHero } from "./booking-hero";
 import {
+  arrivalWindow,
   cleanServiceLabel,
   formatBookingDate,
-  formatBookingTime,
   formatBookingWhen,
   linePresentationLabel,
   serviceLinesOf,
@@ -105,11 +105,6 @@ function Header({ title, subtitle }: { title: string; subtitle?: string }) {
       </div>
     </header>
   );
-}
-
-function arrivalWindow(unit: FulfilmentUnit): string {
-  const end = new Date(Date.parse(unit.starts_at) + unit.arrival_window_minutes * 60_000).toISOString();
-  return `${formatBookingTime(unit.starts_at)} – ${formatBookingTime(end)}`;
 }
 
 /** A visit before payment: what, when, and whether someone is reserved yet. */
@@ -571,7 +566,12 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
           <StatusHero group={group} phase={phase} />
 
           {isSinglePaidVisit && group.units[0] !== undefined ? (
-            <SingleVisitDetailCard unit={group.units[0]} isPaid={isPaid} groupReadAt={groupQuery.dataUpdatedAt} />
+            <SingleVisitDetailCard
+              unit={group.units[0]}
+              groupId={group.id}
+              isPaid={isPaid}
+              groupReadAt={groupQuery.dataUpdatedAt}
+            />
           ) : isMultiPaidVisit ? (
             <ul className="flex flex-col gap-3">
               {group.units.map((unit, index) => (
