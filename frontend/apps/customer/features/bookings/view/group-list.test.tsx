@@ -117,6 +117,46 @@ describe("BookingGroupRow", () => {
     expect(screen.queryByText(/₹/)).not.toBeInTheDocument();
   });
 
+  it("asks the customer to check the work once the professional marks it done", () => {
+    render(
+      <BookingGroupRow
+        group={group({
+          status: "BOOKED",
+          units: [
+            unit({
+              booking_status: "COMPLETION_SUBMITTED",
+              professional: { display_name: "Rohith", headline: "", experience_years: 1 },
+            }),
+          ],
+        })}
+      />,
+      { wrapper },
+    );
+
+    expect(screen.getByText("Check Rohith's work")).toBeInTheDocument();
+  });
+
+  it("asks for the start code while the professional is at the door, before any other line", () => {
+    render(
+      <BookingGroupRow
+        group={group({
+          status: "BOOKED",
+          units: [
+            unit({ booking_status: "COMPLETION_SUBMITTED" }),
+            unit({
+              booking_status: "ARRIVED",
+              professional: { display_name: "Rohith", headline: "", experience_years: 1 },
+            }),
+          ],
+        })}
+      />,
+      { wrapper },
+    );
+
+    expect(screen.getByText("Rohith is at your door. Share code")).toBeInTheDocument();
+    expect(screen.queryByText(/Check .*work/)).not.toBeInTheDocument();
+  });
+
   it("keeps expired bookings recognisable by the same service image", async () => {
     render(
       <BookingGroupRow
