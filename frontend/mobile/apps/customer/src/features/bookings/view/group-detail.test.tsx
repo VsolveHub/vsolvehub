@@ -344,6 +344,10 @@ describe("work reported done", () => {
     expect(view.getByText(/Ravi Kumar marked the job done\. Auto-confirms /)).toBeTruthy();
     expect(view.queryByText(/You're booked/)).toBeNull();
     expect(view.getByLabelText("Check Ravi Kumar's work & confirm")).toBeTruthy();
+    // The chip sits beside the service name in the card header.
+    // The page title and the card header both name the service.
+    expect(view.getAllByRole("header", { name: "Fan installation" })).toHaveLength(2);
+    expect(view.getByText("Check work")).toBeTruthy();
   });
 
   test("says Work finished from the group read alone while the visit loads", async () => {

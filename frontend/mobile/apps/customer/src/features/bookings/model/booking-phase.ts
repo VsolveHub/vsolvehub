@@ -71,7 +71,7 @@ export function bookingPhase(group: BookingGroup): BookingPhase {
 }
 
 /** The booking's name: its first service, and how many more there are. */
-export function bookingTitle(group: BookingGroup): string {
+export function bookingTitle(group: Pick<BookingGroup, "units">): string {
   const names = [
     ...new Set(
       group.units.flatMap((unit) =>

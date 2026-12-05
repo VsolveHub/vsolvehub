@@ -27,6 +27,7 @@ import { useBookingPayment, type BookingPayment } from "@/features/payment/use-b
 import { CheckoutLoyaltyOptions } from "@/features/payment/view/checkout-loyalty-options";
 import { Money } from "@/features/payment/view/money";
 import { BookingSupport } from "@/features/support/view/booking-support";
+import { useVisit } from "@/features/visit/queries";
 import { bookingVisitHref } from "@/lib/routes";
 
 import {
@@ -44,6 +45,7 @@ import {
   isGroupVersionConflict,
   isPartnerOnTheWayOrBeyond,
   isTerminal,
+  newestBookingStatus,
   useBookingGroup,
   useCancelBookingGroup,
   type BookingGroup,
@@ -57,18 +59,15 @@ import {
   formatBookingTime,
   formatBookingWhen,
   linePresentationLabel,
-  serviceLinesOf,
 } from "./booking-format";
-import { UnitStatusBadge } from "./group-status";
+import { VisitChip } from "./group-status";
 import { ProfessionalCard } from "./professional-card";
-import { VisitProgress } from "./visit-progress";
 import { VisitStartCode } from "./visit-start-code";
 
 const ICON_INK = COLOR_TOKENS.textMuted;
 /** After a payment hold ends: how often, and for how long, the booking is re-read. */
 const HOLD_ENDED_POLL_MS = 3_000;
 const HOLD_ENDED_POLL_FOR_MS = 60_000;
-const LIVE_VISIT_STATUSES: readonly string[] = ["EN_ROUTE", "ARRIVED", "IN_PROGRESS"];
 
 function Header({ title, subtitle }: { title: string; subtitle?: string }) {
   const router = useRouter();
@@ -125,33 +124,37 @@ function VisitCard({
   unit,
   index,
   isPaid,
+  groupReadAt,
 }: {
   group: BookingGroup;
   unit: FulfilmentUnit;
   index: number;
   isPaid: boolean;
+  /** When the group read this unit came from was fetched (`dataUpdatedAt`). */
+  groupReadAt: number;
 }) {
   const total = group.units.length;
-  const services = serviceLinesOf(unit);
-  const isLive = unit.booking_status !== null && LIVE_VISIT_STATUSES.includes(unit.booking_status);
+  // The same cached read the next-step bar uses: the chip follows whichever read is newer.
+  const visit = useVisit(unit.booking_id);
+  const bookingStatus = newestBookingStatus(
+    { status: unit.booking_status, readAt: groupReadAt },
+    visit.data === undefined ? null : { status: visit.data.status, readAt: visit.dataUpdatedAt },
+  );
 
   return (
     <View className="rounded-2xl border border-line bg-surface p-4 shadow-xs">
       {total > 1 ? (
-        <View className="mb-2 flex-row items-center justify-between gap-2">
-          <Text className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-            Visit {index + 1} of {total}
-          </Text>
-          <UnitStatusBadge unit={unit} />
-        </View>
+        <Text className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-muted">
+          Visit {index + 1} of {total}
+        </Text>
       ) : null}
 
-      {services.map((line) => (
-        <Text key={line.id} className="text-base font-semibold text-text">
-          {cleanServiceLabel(line.label, line.quantity)}
-          {line.quantity > 1 ? <Text className="font-normal text-text-secondary"> × {line.quantity}</Text> : null}
+      <View className="flex-row items-start justify-between gap-2">
+        <Text accessibilityRole="header" className="flex-1 text-base font-semibold text-text">
+          {bookingTitle({ units: [unit] })}
         </Text>
-      ))}
+        <VisitChip unit={unit} bookingStatus={bookingStatus} visit={visit.data} />
+      </View>
 
       <View className="mt-2 gap-1.5">
         <InfoRow icon={<CalendarClock size={16} color={ICON_INK} />}>
@@ -171,14 +174,9 @@ function VisitCard({
         </Text>
       ) : null}
 
-      {isLive && unit.booking_status ? (
+      {unit.booking_id && bookingStatus ? (
         <View className="mt-3">
-          <VisitProgress status={unit.booking_status} />
-        </View>
-      ) : null}
-      {unit.booking_id && unit.booking_status ? (
-        <View className="mt-3">
-          <VisitStartCode bookingId={unit.booking_id} status={unit.booking_status} />
+          <VisitStartCode bookingId={unit.booking_id} status={bookingStatus} />
         </View>
       ) : null}
 
@@ -603,7 +601,14 @@ export function GroupDetail({ groupId }: { groupId: string }) {
         <StatusHero group={group} phase={phase} />
 
         {group.units.map((unit, index) => (
-          <VisitCard key={unit.id} group={group} unit={unit} index={index} isPaid={isPaid} />
+          <VisitCard
+            key={unit.id}
+            group={group}
+            unit={unit}
+            index={index}
+            isPaid={isPaid}
+            groupReadAt={groupQuery.dataUpdatedAt}
+          />
         ))}
 
         <PaymentCard group={group} phase={phase} isPaid={isPaid} payment={payment} />
