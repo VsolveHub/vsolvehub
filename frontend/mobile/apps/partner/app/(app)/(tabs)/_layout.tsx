@@ -3,7 +3,7 @@ import { Logo, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useRouter, usePathname, Slot } from "expo-router";
 import { ArrowLeft, Bell, UserCircle2, type LucideIcon } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NotificationPanel } from "@/features/notifications/view/notification-panel";
@@ -15,12 +15,15 @@ import { focusedHeaderTitle, getPartnerChromeMode } from "@/features/session/chr
 import { handleFocusedBack } from "@/features/session/focused-back";
 import {
   primaryShellNavFor,
+  RIDES_TAP_FIRST_NAV,
   dockNavFor,
   resolveWorkspaces,
   specialtyShellHome,
   type WorkspaceNavItem,
 } from "@/features/workspace/registry";
 import { usePartnerWorkspaceGrants } from "@/features/workspace/queries";
+import { isCaptainShell } from "@/features/rides/model/shell";
+import { useCaptainStatus } from "@/features/rides/queries";
 
 export default function TabsLayout() {
   const t = useT();
@@ -38,6 +41,13 @@ export default function TabsLayout() {
   const isDarkHero = (pathname === "/home" && (specialty as string) === "work") || pathname.startsWith("/work");
 
   useEffect(() => subscribeOpenAlerts(() => setAlertsOpen(true)), []);
+
+  // Rides (brief Revision 2): a captain gets the Rides tabs and the Rides home; everyone else, and
+  // every iPhone, keeps the shell below unchanged.
+  const isCaptain = isCaptainShell(useCaptainStatus().data, Platform.OS);
+  useEffect(() => {
+    if (isCaptain && pathname === "/home") router.replace("/rides");
+  }, [isCaptain, pathname, router]);
 
   // The job pages (post a job, a job's applicants) carry their own back control and title, so they
   // get no bar of their own, only room for the status bar.
@@ -81,7 +91,7 @@ export default function TabsLayout() {
     );
   }
 
-  const rawNav = primaryShellNavFor(grants.grants ?? []);
+  const rawNav = isCaptain ? RIDES_TAP_FIRST_NAV : primaryShellNavFor(grants.grants ?? []);
   const activeNav = dockNavFor(rawNav);
   // Home leads the bar as an ordinary tab, then the rest in their registry order.
   const homeItems = activeNav.filter((item) => item.href === "/home" || item.label === "Home");
@@ -202,7 +212,8 @@ function renderTab(
   }
 
   const owned = item.activePrefix ?? item.href;
-  const isCurrent = item.href === "/home" ? pathname === "/home" : pathname === owned || pathname.startsWith(`${owned}/`);
+  // Home matches exactly: a captain's Home is /rides, which also prefixes History and Wallet.
+  const isCurrent = item.label === "Home" ? pathname === item.href : pathname === owned || pathname.startsWith(`${owned}/`);
 
   return (
     <Pressable

@@ -137,6 +137,7 @@ describe("the workspaces", () => {
       "/operations/requests",
       "/operations/rentals",
       "/operations/stays",
+      "/operations/rides",
       "/operations/listings",
       // Partners (Applications, All partners and Crew documents are unified on /operations/partners)
       "/operations/partners",

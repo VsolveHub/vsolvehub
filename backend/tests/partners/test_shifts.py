@@ -160,6 +160,7 @@ def test_push_subscription_sync_api(
     assert resp.status_code in (401, 403)
 
     client.force_authenticate(user=partner_user)
+    # A new subscription returns 201; syncing an existing one returns 200.
     # Sync active subscription
     resp = client.post(
         "/api/v1/partner/push-subscriptions/sync/",
@@ -171,7 +172,7 @@ def test_push_subscription_sync_api(
         },
         format="json",
     )
-    assert resp.status_code == 200
+    assert resp.status_code == 201
     data = resp.json()
     assert data["onesignal_subscription_id"] == "sub-123"
     assert data["is_active"] is True
@@ -190,7 +191,7 @@ def test_push_subscription_sync_api(
         },
         format="json",
     )
-    assert resp2.status_code == 200
+    assert resp2.status_code == 201
     sub.refresh_from_db()
     assert sub.is_active is False
     sub2 = PartnerPushSubscription.objects.get(onesignal_subscription_id="sub-456")

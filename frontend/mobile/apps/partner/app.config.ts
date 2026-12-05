@@ -62,7 +62,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   // the server's MOBILE_PARTNER_MIN_VERSION can retire the Firebase 1.1.0 builds.
   // 1.3.0: the native job alert (`modules/vsolve-job-alerts`): offers ring on the alarm stream
   // through silent and Do Not Disturb, over the lock screen, until answered or expired. It adds
-  // USE_FULL_SCREEN_INTENT, which needs the Play Console declaration before release.
+  // USE_FULL_SCREEN_INTENT, which needs the Play Console declaration before release. Also Rides,
+  // Pick up & Drop and Taxi, with the on-duty location foreground service.
   version: "1.3.0",
   orientation: "portrait",
   userInterfaceStyle: "light",
@@ -112,12 +113,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "POST_NOTIFICATIONS",
       "VIBRATE",
     ],
-    // Location is used only while the app is open, so no location foreground service either:
-    // Google Play asks for a declaration and a demo video for every foreground-service type.
+    // Location is used while the app is open and, for on-duty captains, by the "You're on duty"
+    // foreground service (Rides brief §5.13). Background location stays blocked.
     blockedPermissions: [
       "ACCESS_BACKGROUND_LOCATION",
       "RECORD_AUDIO",
-      "FOREGROUND_SERVICE_LOCATION",
       "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
     ],
     ...(googleServicesFile ? { googleServicesFile } : {}),
@@ -167,6 +167,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         locationWhenInUsePermission:
           "Vsolve Hub uses your location to find work near you and to confirm arrival.",
+        // Rides captains on duty: a location foreground service ("You're on duty") keeps pings
+        // going with the screen off. Adds FOREGROUND_SERVICE and FOREGROUND_SERVICE_LOCATION
+        // only; ACCESS_BACKGROUND_LOCATION stays blocked above (Rides brief §5.13).
+        isAndroidForegroundServiceEnabled: true,
+        androidForegroundServiceIcon: "./assets/android-icon-monochrome.png",
       },
     ],
     [

@@ -18,6 +18,7 @@ import {
 } from "@/features/catalog/view/grouped-category-modal";
 import { PromoBanners } from "@/features/catalog/view/promo-banners";
 import { HomepageClientSections } from "@/features/catalog/view/homepage-sections";
+import { PickupDropTile, usePickupDropOnHome } from "@/features/rides/pickup-drop-entry";
 import { SafetyStoriesTray } from "@/features/stories/view/safety-stories-tray";
 import { DesktopHeroCarousel, HeroBannerCarousel } from "@/features/catalog/view/hero-banner-carousel";
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
@@ -284,10 +285,15 @@ function MobileHomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [repairsModalOpen, setRepairsModalOpen] = useState(false);
 
-  const mobileItems = groupHomeRepairs(categories.data ?? []);
+  const catalogItems = groupHomeRepairs(categories.data ?? []);
   const groupedMembers =
-    mobileItems.find((item): item is Extract<HomeItem, { kind: "group" }> => item.kind === "group")
+    catalogItems.find((item): item is Extract<HomeItem, { kind: "group" }> => item.kind === "group")
       ?.members ?? [];
+  // Pick up & Drop is the first service, like any other category (owner decision, 4 Dec).
+  const pickupDropShown = usePickupDropOnHome();
+  const mobileItems: (HomeItem | { kind: "pickup-drop" })[] = pickupDropShown
+    ? [{ kind: "pickup-drop" }, ...catalogItems]
+    : catalogItems;
 
   const navigateToCategory = (category: Category) => {
     router.push(categoryDestination(category.slug) as never);
@@ -408,7 +414,11 @@ function MobileHomeScreen() {
                 return (
                   <View key={`cat-row-${rowIndex}`} className="flex-row gap-3">
                     {rowItems.map((item) =>
-                      item.kind === "group" ? (
+                      item.kind === "pickup-drop" ? (
+                        <View key="pickup-drop" className="flex-1">
+                          <PickupDropTile />
+                        </View>
+                      ) : item.kind === "group" ? (
                         <View key="repairs-maintenance" className="flex-1">
                           <GroupedMobileTile
                             members={item.members}

@@ -8,6 +8,7 @@ const googleServiceInfoPlist = process.env.GOOGLE_SERVICE_INFO_PLIST;
 // Android draws Google maps with a key restricted to this app's package and signing certificate
 // (EAS secret GOOGLE_MAPS_ANDROID_API_KEY, never committed); iOS uses Apple Maps and needs none.
 // Without the key the dialog offers search and "Use my current location" and draws no map.
+// The Rides screens draw maps under the same key.
 const googleMapsAndroidKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim() ?? "";
 
 // Firebase, for Crashlytics crash reports only: sign-in is Django's own code (MSG91) since
@@ -68,10 +69,10 @@ export default ({ config }: ConfigContext): ExpoConfig =>
   slug: "vsolve-customer",
   owner: "webaura7000s",
   scheme: "vsolvehub",
-  // 1.1.0: the address dialog's map (react-native-maps) and the receipt's Download PDF
-  // (expo-file-system + expo-sharing) add native modules. With the `appVersion` runtime policy this
-  // keeps their JS off 1.0.0 binaries, which would crash on it. 1.0.0 updates are published from
-  // the commit before this one.
+  // 1.1.0: Rides, Pick up & Drop and Taxi, and the address dialog's map (react-native-maps) and the
+  // receipt's Download PDF (expo-file-system + expo-sharing) add native modules. With the
+  // `appVersion` runtime policy this keeps their JS off 1.0.0 binaries, which would crash on it.
+  // 1.0.0 updates are published from the commit before this one.
   version: "1.1.0",
   orientation: "portrait",
   userInterfaceStyle: "light",

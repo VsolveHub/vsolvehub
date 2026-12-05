@@ -1,0 +1,628 @@
+import {
+  PERMISSION_DENIED,
+  getCurrentPosition,
+  usePlaceSearch,
+  useReverseGeocode,
+  type PlaceSuggestion,
+} from "@vsolve/mobile-core";
+import { Text } from "@vsolve/mobile-ui";
+import { describeError } from "@vsolve/query/native";
+import { useRouter } from "expo-router";
+import { ArrowLeft, ChevronDown, Clock, LocateFixed, MapPin, Search } from "lucide-react-native";
+import { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  TextInput,
+  View,
+} from "react-native";
+import MapView, { Marker, PROVIDER_DEFAULT, PROVIDER_GOOGLE, type MapPressEvent } from "react-native-maps";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { LaterSheet } from "../LaterSheet";
+import { whenLabel } from "../later";
+import { defaultPackage, rentalPackages } from "../rental";
+import { rideTabs, type RideTab } from "../ride-tabs";
+import { useAvailability, type RideKind } from "../queries";
+
+interface Coords {
+  latitude: number;
+  longitude: number;
+}
+
+interface Place extends Coords {
+  label: string;
+}
+
+type Field = "pickup" | "drop";
+type PickupStatus = "locating" | "ready" | "denied" | "failed";
+
+// The server refuses a search shorter than this (`PlaceSearchQuerySerializer`).
+const MIN_SEARCH_CHARS = 3;
+const SEARCH_PAUSE_MS = 250;
+const AREA_DELTA = 0.02;
+
+// Token values from guide/03-design-system.md, for props that take a colour and not a class.
+const NAVY = "#00246b";
+const MUTED = "#756c5e";
+const SIGNAL = "#f87000";
+const DANGER = "#b3261e";
+
+const TAB_NAMES: Record<RideTab, string> = { RIDE: "Ride", RENTAL: "Rental", OUTSTATION: "Outstation" };
+
+/** "Forum Mall, Koramangala, Bengaluru" -> a bold name and a grey line for the rest. */
+function splitLabel(label: string): { title: string; subtitle: string } {
+  const [title, ...rest] = label.split(",");
+  return { title: (title ?? label).trim(), subtitle: rest.join(",").trim() };
+}
+
+/**
+ * Where to: opens as a search list, like a ride app does, not as a map. The map is one tap away
+ * ("Set location on map") and only used to drop a pin. For Pick up & Drop it is the same screen,
+ * destination first, asking "Where should it go?" and going on to the parcel's vehicle choice.
+ */
+export function WhereToScreen({
+  kind = "RIDE",
+  initialTab = "RIDE",
+}: { kind?: RideKind; initialTab?: RideTab } = {}) {
+  const parcel = kind === "PARCEL";
+  const question = parcel ? "Where should it go?" : "Where to?";
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const mapRef = useRef<MapView>(null);
+  const reverse = useReverseGeocode();
+
+  const [pickup, setPickup] = useState<Place | null>(null);
+  const [drop, setDrop] = useState<Place | null>(null);
+  const [deviceCoords, setDeviceCoords] = useState<Coords | null>(null);
+  const [pickupStatus, setPickupStatus] = useState<PickupStatus>("locating");
+  // The field being typed into. Drop first: that is what the rider came to do. A rental has no drop.
+  const [active, setActive] = useState<Field | null>(initialTab === "RENTAL" ? null : "drop");
+  const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [mapMode, setMapMode] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+  const centeredRef = useRef(false);
+  const hadInitialRegionRef = useRef(false);
+  const pickupChosenRef = useRef(false);
+  const [pickupAt, setPickupAt] = useState<Date | null>(null);
+  const [whenOpen, setWhenOpen] = useState(false);
+  // Rides only: how far ahead this pickup can be booked. Pick up & Drop is always now.
+  const availability = useAvailability(parcel ? null : pickup);
+  const limits = !parcel && availability.data?.vehicle_types.length ? availability.data.book_ahead : null;
+  // Ride · Rental · Outstation, each only where it runs (Taxi brief D1, D19).
+  const tabs = rideTabs(availability.data, kind);
+  // Home's Rental and Outstation tiles open on their tab; one that does not run here shows Ride.
+  const [tab, setTab] = useState<RideTab>(initialTab);
+  const rental = tab === "RENTAL" && tabs.includes("RENTAL");
+  const outstation = tab === "OUTSTATION" && tabs.includes("OUTSTATION");
+  const [roundTrip, setRoundTrip] = useState(false);
+  const [returnAt, setReturnAt] = useState<Date | null>(null);
+  const [returnOpen, setReturnOpen] = useState(false);
+  // A return must come after leaving (D14): a leave time moved past it clears it.
+  const leaveAt = pickupAt ?? new Date();
+  const returnTime = outstation && roundTrip && returnAt && returnAt > leaveAt ? returnAt : null;
+  const packages = rentalPackages(availability.data);
+  const [hours, setHours] = useState<number | null>(null);
+  const chosenHours = hours ?? defaultPackage(packages);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(query), SEARCH_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const search = usePlaceSearch(active ? debounced : "");
+  const results = search.data?.results ?? [];
+  const showResults = active !== null && debounced.trim().length >= MIN_SEARCH_CHARS;
+
+  const setters = { pickup: setPickup, drop: setDrop };
+
+  function activate(field: Field | null) {
+    setActive(field);
+    setQuery("");
+    setDebounced("");
+  }
+
+  // Set a place now, then swap its label for the street address once the server answers.
+  function placeAt(field: Field, latitude: number, longitude: number, label: string) {
+    const set = setters[field];
+    set({ latitude, longitude, label });
+    reverse.mutate(
+      { latitude: latitude.toFixed(6), longitude: longitude.toFixed(6) },
+      { onSuccess: (res) => set((p) => (p ? { ...p, label: res.formatted_address || p.label } : p)) },
+    );
+  }
+
+  const mapCenter = (active === "drop" ? drop ?? pickup : pickup ?? drop) ?? deviceCoords;
+
+  function applyDeviceCoords(coords: Coords) {
+    setDeviceCoords({ latitude: coords.latitude, longitude: coords.longitude });
+    if (!pickupChosenRef.current) {
+      placeAt("pickup", coords.latitude, coords.longitude, "Your location");
+      setPickupStatus("ready");
+    }
+  }
+
+  // Current location as the default pickup. No fallback city: if we can't locate,
+  // we say so and let the rider type the pickup instead.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { coords } = await getCurrentPosition({ prompt: true, maxAgeMs: 60_000, timeoutMs: 15_000 });
+        if (!cancelled) applyDeviceCoords(coords);
+      } catch (error) {
+        if (cancelled || pickupChosenRef.current) return;
+        const code = typeof error === "object" && error !== null && "code" in error ? error.code : null;
+        setPickupStatus(code === PERMISSION_DENIED ? "denied" : "failed");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Runs once on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // If the rider opens the map after initial locating failed, try once more to center on their area.
+  useEffect(() => {
+    if (!mapMode || mapCenter || pickupStatus === "locating") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { coords } = await getCurrentPosition({ prompt: true, maxAgeMs: 5 * 60_000, timeoutMs: 10_000 });
+        if (!cancelled) applyDeviceCoords(coords);
+      } catch {
+        // Map stays usable; user can pan or search.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Retry only when entering map mode without a coordinate.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapMode]);
+
+  // Center the map once per open on the rider's area (especially when location arrives after mount).
+  useEffect(() => {
+    if (!mapMode || !mapReady || centeredRef.current || !mapCenter) return;
+    centeredRef.current = true;
+    mapRef.current?.animateToRegion(
+      {
+        latitude: mapCenter.latitude,
+        longitude: mapCenter.longitude,
+        latitudeDelta: AREA_DELTA,
+        longitudeDelta: AREA_DELTA,
+      },
+      hadInitialRegionRef.current ? 0 : 300,
+    );
+  }, [mapMode, mapReady, mapCenter]);
+
+  function handlePick(field: Field, s: PlaceSuggestion) {
+    const place = { label: s.label, latitude: Number(s.latitude), longitude: Number(s.longitude) };
+    if (field === "pickup") {
+      pickupChosenRef.current = true;
+      setPickupStatus("ready");
+    }
+    setters[field](place);
+    // Move on to the next empty field, or close the editor. A rental has no drop.
+    const next = field === "pickup" && !drop && !rental ? "drop" : null;
+    activate(next);
+    if (next === null) Keyboard.dismiss();
+  }
+
+  function closeMap() {
+    setMapMode(false);
+    setMapReady(false);
+    centeredRef.current = false;
+  }
+
+  function handleMapPress(e: MapPressEvent) {
+    const { latitude, longitude } = e.nativeEvent.coordinate;
+    const field = active ?? "drop";
+    if (field === "pickup") {
+      pickupChosenRef.current = true;
+      setPickupStatus("ready");
+    }
+    placeAt(field, latitude, longitude, "Pinned location");
+    activate(null);
+    closeMap();
+  }
+
+  function openMap() {
+    Keyboard.dismiss();
+    centeredRef.current = false;
+    hadInitialRegionRef.current = mapCenter !== null;
+    setMapReady(false);
+    setMapMode(true);
+  }
+
+  function next() {
+    const later = limits && pickupAt ? { pickupAt: pickupAt.toISOString() } : {};
+    if (rental && pickup && chosenHours !== null) {
+      router.push({
+        pathname: "/rides/choose-ride",
+        params: {
+          pickupLat: String(pickup.latitude),
+          pickupLng: String(pickup.longitude),
+          pickupLabel: pickup.label,
+          rentalHours: String(chosenHours),
+          ...later,
+        },
+      });
+      return;
+    }
+    if (!pickup || !drop) return;
+    router.push({
+      pathname: parcel ? "/rides/parcel/choose" : "/rides/choose-ride",
+      params: {
+        pickupLat: String(pickup.latitude),
+        pickupLng: String(pickup.longitude),
+        pickupLabel: pickup.label,
+        dropLat: String(drop.latitude),
+        dropLng: String(drop.longitude),
+        dropLabel: drop.label,
+        ...later,
+        ...(outstation ? { outstation: "1" } : {}),
+        ...(outstation && roundTrip && returnTime ? { roundTrip: "1", returnAt: returnTime.toISOString() } : {}),
+      },
+    });
+  }
+
+  if (mapMode) {
+    return (
+      <View
+        style={{ paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 16) }}
+        className="flex-1 gap-3 bg-canvas px-4"
+      >
+        <View className="min-h-40 flex-1 overflow-hidden rounded-2xl border border-line">
+          <MapView
+            ref={mapRef}
+            provider={Platform.OS === "android" ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
+            style={{ flex: 1 }}
+            initialRegion={
+              mapCenter
+                ? {
+                    latitude: mapCenter.latitude,
+                    longitude: mapCenter.longitude,
+                    latitudeDelta: AREA_DELTA,
+                    longitudeDelta: AREA_DELTA,
+                  }
+                : undefined
+            }
+            onMapReady={() => setMapReady(true)}
+            onUserLocationChange={(event) => {
+              const coord = event.nativeEvent.coordinate;
+              if (!coord) return;
+              setDeviceCoords((prev) => prev ?? { latitude: coord.latitude, longitude: coord.longitude });
+            }}
+            onPress={handleMapPress}
+            userInterfaceStyle="light"
+            showsUserLocation
+            showsMyLocationButton
+          >
+            {pickup && <Marker coordinate={pickup} title="Pickup" pinColor={NAVY} />}
+            {drop && <Marker coordinate={drop} title="Drop" pinColor={SIGNAL} />}
+          </MapView>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back to search"
+            onPress={closeMap}
+            className="absolute left-3 top-3 h-11 w-11 items-center justify-center rounded-full bg-surface shadow-lg active:bg-surface-hover"
+          >
+            <ArrowLeft size={22} color={NAVY} />
+          </Pressable>
+        </View>
+        <View className="rounded-2xl border border-line bg-surface p-4">
+          <Text className="text-base font-bold text-text">
+            {`Tap the map to set your ${(active ?? "drop") === "pickup" ? "pickup" : "drop-off"}`}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  function renderField(field: Field, value: Place | null, placeholder: string) {
+    if (active === field) {
+      return (
+        <View className="min-h-11 flex-row items-center gap-2 rounded-control border border-selected bg-surface px-3">
+          <Search size={16} color={MUTED} />
+          <TextInput
+            autoFocus
+            value={query}
+            onChangeText={setQuery}
+            placeholder={placeholder}
+            placeholderTextColor={MUTED}
+            autoCorrect={false}
+            returnKeyType="search"
+            accessibilityLabel={placeholder}
+            className="flex-1 py-2 text-base text-text"
+          />
+        </View>
+      );
+    }
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={placeholder}
+        onPress={() => activate(field)}
+        className="min-h-11 justify-center rounded-control bg-surface-sunken px-3 active:bg-surface-hover"
+      >
+        <Text numberOfLines={1} className={value ? "text-base text-text" : "text-base text-text-muted"}>
+          {value?.label ?? placeholder}
+        </Text>
+      </Pressable>
+    );
+  }
+
+  const activeName = active === "pickup" ? "pickup" : "drop-off";
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      style={{ paddingTop: insets.top }}
+      className="flex-1 bg-canvas"
+    >
+      <View className="flex-row items-center gap-3 px-4 py-3">
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => router.back()}>
+          <ArrowLeft size={24} color={NAVY} />
+        </Pressable>
+        <Text className="flex-1 text-xl font-extrabold text-text">
+          {rental ? "Rental" : outstation ? "Outstation" : question}
+        </Text>
+        <Pressable accessibilityRole="link" hitSlop={10} onPress={() => router.push("/rides/history" as never)}>
+          <Text className="text-sm font-semibold text-text-link">Your rides</Text>
+        </Pressable>
+      </View>
+
+      {tabs.length > 0 ? (
+        <View accessibilityRole="tablist" className="mx-4 mb-2 flex-row gap-2">
+          {tabs.map((name) => {
+            const selected = name === tab;
+            return (
+              <Pressable
+                key={name}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  setTab(name);
+                  if (name === "RENTAL") {
+                    Keyboard.dismiss();
+                    activate(null);
+                  }
+                }}
+                className={`min-h-11 justify-center rounded-full px-4 ${selected ? "bg-selected" : "bg-surface-sunken"}`}
+              >
+                <Text className={`text-sm font-semibold ${selected ? "text-white" : "text-text"}`}>
+                  {TAB_NAMES[name]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {limits ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Choose when"
+          onPress={() => {
+            Keyboard.dismiss();
+            setWhenOpen(true);
+          }}
+          className="mx-4 mb-2 min-h-11 flex-row items-center gap-2 self-start rounded-full border border-line bg-surface px-4 active:bg-surface-hover"
+        >
+          <Clock size={16} color={NAVY} />
+          <Text className="text-sm font-semibold text-text">
+            {`${outstation ? "Leave · " : ""}${pickupAt ? whenLabel(pickupAt) : "Now"}`}
+          </Text>
+          <ChevronDown size={16} color={MUTED} />
+        </Pressable>
+      ) : null}
+
+      <View className="mx-4 flex-row gap-3 rounded-card border border-line bg-surface p-3">
+        {/* Pickup dot, connector line, drop square */}
+        <View className="items-center py-4">
+          <View className="h-2.5 w-2.5 rounded-full border-2 border-selected" />
+          {rental ? null : (
+            <>
+              <View className="my-1 w-0.5 flex-1 bg-line-strong" />
+              <View className="h-2.5 w-2.5 bg-selected" />
+            </>
+          )}
+        </View>
+        <View className="flex-1 gap-2">
+          {pickupStatus === "locating" && active !== "pickup" ? (
+            <View className="min-h-11 flex-row items-center gap-2 rounded-control bg-surface-sunken px-3">
+              <ActivityIndicator size="small" color={NAVY} />
+              <Text className="text-base text-text-muted">Finding your location…</Text>
+            </View>
+          ) : (
+            renderField("pickup", pickup, "Pickup location")
+          )}
+          {rental ? null : renderField("drop", drop, question)}
+        </View>
+      </View>
+
+      {outstation ? (
+        <View className="mx-4 mt-3 gap-2">
+          <View className="flex-row gap-2">
+            {[false, true].map((round) => (
+              <Pressable
+                key={String(round)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: roundTrip === round }}
+                onPress={() => setRoundTrip(round)}
+                className={`min-h-11 flex-1 items-center justify-center rounded-full border ${
+                  roundTrip === round ? "border-selected bg-action-surface" : "border-line bg-surface"
+                }`}
+              >
+                <Text className="text-sm font-semibold text-text">{round ? "Round trip" : "One way"}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {roundTrip && limits ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Choose return"
+              onPress={() => {
+                Keyboard.dismiss();
+                setReturnOpen(true);
+              }}
+              className="min-h-11 flex-row items-center gap-2 rounded-control border border-line bg-surface px-3 active:bg-surface-hover"
+            >
+              <Clock size={16} color={NAVY} />
+              <Text className="flex-1 text-sm font-semibold text-text">
+                {`Return · ${returnTime ? whenLabel(returnTime) : "Choose a time"}`}
+              </Text>
+              <ChevronDown size={16} color={MUTED} />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+
+      {rental ? (
+        <View className="mx-4 mt-3 flex-row gap-2">
+          {packages.map((pack) => {
+            const selected = pack.hours === chosenHours;
+            return (
+              <Pressable
+                key={pack.hours}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                accessibilityLabel={`${pack.hours} hours, ${pack.km} km`}
+                onPress={() => setHours(pack.hours)}
+                className={`min-h-touch flex-1 items-center justify-center rounded-card border ${
+                  selected ? "border-selected bg-action-surface" : "border-line bg-surface"
+                }`}
+              >
+                <Text className="text-base font-bold text-text">{`${pack.hours} h`}</Text>
+                <Text className="text-xs text-text-muted">{`${pack.km} km`}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {pickupStatus === "locating" && !pickup ? (
+        <Text className="mx-4 mt-3 text-xs text-text-muted">We use your location to find your pickup.</Text>
+      ) : null}
+      {pickupStatus === "denied" && !pickup ? (
+        <Pressable onPress={() => Linking.openSettings()} className="mx-4 mt-3 flex-row items-center gap-1.5">
+          <LocateFixed size={14} color={DANGER} />
+          <Text className="flex-1 text-xs text-danger-text">
+            Location is off. We use it to find your pickup. Tap to allow, or type your pickup.
+          </Text>
+        </Pressable>
+      ) : null}
+      {pickupStatus === "failed" && !pickup ? (
+        <Text className="mx-4 mt-3 text-xs text-danger-text">We couldn&apos;t find your location. Type your pickup.</Text>
+      ) : null}
+
+      <ScrollView className="mt-2 flex-1" keyboardShouldPersistTaps="handled">
+        {active && !showResults ? (
+          <Text className="px-4 py-3 text-sm text-text-muted">
+            {`Type at least ${MIN_SEARCH_CHARS} letters of the ${activeName} place.`}
+          </Text>
+        ) : null}
+
+        {showResults ? (
+          search.isFetching && results.length === 0 ? (
+            <View className="flex-row items-center gap-2 px-4 py-4">
+              <ActivityIndicator size="small" color={NAVY} />
+              <Text className="text-sm text-text-muted">Searching…</Text>
+            </View>
+          ) : search.isError ? (
+            <Text accessibilityRole="alert" className="px-4 py-4 text-sm text-danger-text">
+              {describeError(search.error, "read").message}
+            </Text>
+          ) : results.length === 0 ? (
+            <Text className="px-4 py-4 text-sm text-text-muted">
+              No matching place. Try a nearby landmark, or set it on the map.
+            </Text>
+          ) : (
+            results.map((place, index) => {
+              const { title, subtitle } = splitLabel(place.label);
+              return (
+                <Pressable
+                  key={`${place.latitude},${place.longitude},${index}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={place.label}
+                  onPress={() => active && handlePick(active, place)}
+                  className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+                >
+                  <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken">
+                    <MapPin size={20} color={NAVY} />
+                  </View>
+                  <View className="flex-1 border-b border-line pb-3">
+                    <Text numberOfLines={1} className="text-base font-semibold text-text">
+                      {title}
+                    </Text>
+                    {subtitle ? (
+                      <Text numberOfLines={1} className="text-sm text-text-muted">
+                        {subtitle}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+              );
+            })
+          )
+        ) : null}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Set location on map"
+          onPress={openMap}
+          className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+        >
+          <View className="h-10 w-10 items-center justify-center rounded-full bg-action-surface">
+            <MapPin size={20} color={SIGNAL} />
+          </View>
+          <Text className="text-base font-semibold text-text">Set location on map</Text>
+        </Pressable>
+      </ScrollView>
+
+      {pickup && (rental ? chosenHours !== null : drop && (!outstation || !roundTrip || returnTime)) ? (
+        <View style={{ paddingBottom: insets.bottom + 12 }} className="border-t border-line bg-surface px-4 pt-3">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Continue"
+            onPress={next}
+            className="min-h-touch items-center justify-center rounded-control bg-action active:bg-action-active"
+          >
+            <Text className="text-base font-bold text-action-text">Continue</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {limits ? (
+        <LaterSheet
+          open={whenOpen}
+          onOpenChange={setWhenOpen}
+          limits={limits}
+          value={pickupAt}
+          onChange={setPickupAt}
+        />
+      ) : null}
+      {limits && outstation ? (
+        <LaterSheet
+          open={returnOpen}
+          onOpenChange={setReturnOpen}
+          title="Return"
+          // A return may be any step after leaving, up to the furthest day ahead.
+          limits={{ ...limits, min_minutes: limits.step_minutes }}
+          from={pickupAt ?? undefined}
+          allowNow={false}
+          value={returnTime}
+          onChange={setReturnAt}
+        />
+      ) : null}
+    </KeyboardAvoidingView>
+  );
+}

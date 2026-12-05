@@ -7,6 +7,7 @@ import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import {
   BedDouble,
+  Bike,
   Briefcase,
   Check,
   ChevronRight,
@@ -16,14 +17,21 @@ import {
   Wrench,
 } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 
 import { progressSummary, stepProgress, type StepProgress } from "../model/progress";
 import { isEditable, replaceableRejectedDocuments } from "../model/readiness";
 import { documentLabel } from "../model/status";
 import { JobAlertsCard } from "@/features/job-alerts/view/job-alerts-card";
 
-import { firstStepHref, isListingTrack, isUnchosenDraft, trackPreview, type StartTrack } from "../model/steps";
+import {
+  firstStepHref,
+  isListingTrack,
+  isTrackOffered,
+  isUnchosenDraft,
+  trackPreview,
+  type StartTrack,
+} from "../model/steps";
 import { usePartnerApplication, usePartnerAvailability, useUpdateApplication } from "../queries";
 import { ApplicationStatusTracker } from "./status-banner";
 
@@ -153,7 +161,7 @@ function NotStarted() {
         accessibilityLabel={t("apply.overview.notStarted.whatWillYouDo")}
         style={{ gap: 12, width: "100%" }}
       >
-        {TRACK_CHOICES.map(({ track, titleKey, descriptionKey, icon: Icon }) => (
+        {OFFERED_TRACKS.map(({ track, titleKey, descriptionKey, icon: Icon }) => (
           <TrackCard
             key={track}
             icon={<Icon size={22} color="#ea580c" />}
@@ -210,8 +218,18 @@ const TRACK_CHOICES = [
     descriptionKey: "apply.overview.track.employer.description",
     icon: Briefcase,
   },
+  {
+    track: "RIDE_CAPTAIN",
+    titleKey: "apply.overview.track.rides.title",
+    descriptionKey: "apply.overview.track.rides.description",
+    icon: Bike,
+  },
 ] as const;
 
+/** The ways of joining this device offers: no rides track on iOS (captains are Android only). */
+const OFFERED_TRACKS = TRACK_CHOICES.filter((choice) => isTrackOffered(choice.track, Platform.OS));
+
+/** What a chosen way of joining asks for, before the applicant commits to it. */
 function TrackPreview({
   track,
   pending,
@@ -595,7 +613,7 @@ function SwitchTrack({ current }: { current: string }) {
   const t = useT();
   const router = useRouter();
   const update = useUpdateApplication();
-  const others = TRACK_CHOICES.filter((choice) => choice.track !== current);
+  const others = OFFERED_TRACKS.filter((choice) => choice.track !== current);
 
   return (
     <View
