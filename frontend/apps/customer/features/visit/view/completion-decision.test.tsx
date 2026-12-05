@@ -123,4 +123,43 @@ describe("CompletionDecision", () => {
     const [, init] = client.POST.mock.calls[0]!;
     expect(init.body).toEqual({ expected_version: 4 });
   });
+
+  it("opens Something is not right with Send off until a problem is picked", async () => {
+    render(<CompletionDecision visit={submitted()} />, { wrapper });
+
+    fireEvent.click(screen.getByRole("button", { name: "Something is not right" }));
+
+    expect(await screen.findByRole("heading", { name: "What is not right?" })).toBeInTheDocument();
+    expect(screen.getByText("We hold Rohith's payment until we sort this out with you.")).toBeInTheDocument();
+    // One job: no "Which job?".
+    expect(screen.queryByText("Which job?")).not.toBeInTheDocument();
+    const send = screen.getByRole("button", { name: "Send report" });
+    expect(send).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Not working" }));
+    expect(send).toBeEnabled();
+  });
+
+  it("sends the picked problems, the note and the chosen jobs, within 240 characters", async () => {
+    client.POST.mockResolvedValue(ok({ ...submitted(), status: "DISPUTED" }));
+    const visit = submitted({
+      outcomes: [outcome("o-1", "t-1", "COMPLETED"), outcome("o-2", "t-2", "PARTIAL")],
+    });
+    render(<CompletionDecision visit={visit} />, { wrapper });
+
+    fireEvent.click(screen.getByRole("button", { name: "Something is not right" }));
+    expect(await screen.findByText("Which job?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Poor quality" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Not finished" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Door alignment" }));
+    fireEvent.change(screen.getByLabelText("Anything else? (optional)"), { target: { value: "z".repeat(400) } });
+    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+
+    await waitFor(() => expect(client.POST).toHaveBeenCalled());
+    const [, init] = client.POST.mock.calls[0]!;
+    expect(init.body.expected_version).toBe(4);
+    expect(init.body.disputed_outcome_ids).toEqual(["o-2"]);
+    expect(init.body.dispute_reason.startsWith("Not finished, Poor quality — z")).toBe(true);
+    expect(init.body.dispute_reason.length).toBeLessThanOrEqual(240);
+  });
 });

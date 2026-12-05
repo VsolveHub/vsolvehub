@@ -7,7 +7,8 @@ import { useState } from "react";
 
 import { formatBookingDate, formatBookingTime } from "@/features/bookings/view/booking-format";
 
-import { useConfirmCompletion, useDisputeCompletion, type Visit } from "../queries";
+import { useConfirmCompletion, type Visit } from "../queries";
+import { ReportProblemDialog } from "./report-problem-dialog";
 
 type Outcome = Schemas["WorkOutcomeEnum"];
 
@@ -60,10 +61,7 @@ export function outcomeRows(visit: Visit): OutcomeRow[] {
  */
 export function CompletionDecision({ visit }: { visit: Visit }) {
   const confirm = useConfirmCompletion();
-  const dispute = useDisputeCompletion();
   const [reporting, setReporting] = useState(false);
-  const [reason, setReason] = useState("");
-  const busy = confirm.isPending || dispute.isPending;
 
   const completion = visit.completion;
   const name = visit.partner_display_name?.trim() || null;
@@ -120,7 +118,7 @@ export function CompletionDecision({ visit }: { visit: Visit }) {
         </section>
       ) : null}
 
-      {confirm.isError || dispute.isError ? (
+      {confirm.isError ? (
         <ErrorState
           inline
           className="mt-4"
@@ -129,55 +127,27 @@ export function CompletionDecision({ visit }: { visit: Visit }) {
         />
       ) : null}
 
-      {reporting ? (
-        <div className="mt-5">
-          <label htmlFor="dispute-reason" className="text-sm font-semibold text-text">
-            What is wrong?
-          </label>
-          <textarea
-            id="dispute-reason"
-            className="mt-1 min-h-24 w-full rounded-control border border-line bg-surface p-2 text-sm"
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            maxLength={240}
-          />
-          <div className="mt-3 flex flex-wrap gap-3">
-            <Button
-              disabled={reason.trim().length === 0 || busy}
-              loading={dispute.isPending}
-              loadingLabel="Sending"
-              onClick={() =>
-                dispute.mutate({
-                  bookingId: visit.id,
-                  expectedVersion: visit.version,
-                  disputeReason: reason.trim(),
-                })
-              }
-            >
-              Send report
-            </Button>
-            <Button variant="ghost" disabled={busy} onClick={() => setReporting(false)}>
-              Back
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-5 flex flex-col gap-3">
-          <Button
-            size="lg"
-            className="w-full"
-            loading={confirm.isPending}
-            loadingLabel="Confirming"
-            disabled={busy}
-            onClick={() => confirm.mutate({ bookingId: visit.id, expectedVersion: visit.version })}
-          >
-            Yes, the work is done
-          </Button>
-          <Button size="lg" variant="outline" className="w-full" disabled={busy} onClick={() => setReporting(true)}>
-            Something is not right
-          </Button>
-        </div>
-      )}
+      <div className="mt-5 flex flex-col gap-3">
+        <Button
+          size="lg"
+          className="w-full"
+          loading={confirm.isPending}
+          loadingLabel="Confirming"
+          disabled={confirm.isPending}
+          onClick={() => confirm.mutate({ bookingId: visit.id, expectedVersion: visit.version })}
+        >
+          Yes, the work is done
+        </Button>
+        <Button
+          size="lg"
+          variant="outline"
+          className="w-full"
+          disabled={confirm.isPending}
+          onClick={() => setReporting(true)}
+        >
+          Something is not right
+        </Button>
+      </div>
 
       {completion ? (
         <p className="mt-4 text-sm leading-6 text-text-secondary">
@@ -185,6 +155,8 @@ export function CompletionDecision({ visit }: { visit: Visit }) {
           confirm it for you.
         </p>
       ) : null}
+
+      <ReportProblemDialog visit={visit} rows={rows} open={reporting} onClose={() => setReporting(false)} />
     </section>
   );
 }
