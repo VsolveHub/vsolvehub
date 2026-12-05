@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/ratings/queries.ts
 import { request, type Schemas } from "@vsolve/api-client";
 import { VOLATILE_STATE } from "@vsolve/query/native";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getApiClient } from "@vsolve/mobile-core";
 
@@ -11,7 +11,12 @@ export type RatingSubject = "booking" | "engagement";
 export const ratingKey = (subject: RatingSubject, id: string) => ["service-ratings", subject, id] as const;
 
 export function useRatings(subject: RatingSubject, id: string, enabled: boolean) {
-  return useQuery({
+  return useQuery(ratingsQuery(subject, id, enabled));
+}
+
+/** The ratings read as query options, for `useQueries` over several visits (same cache as `useRatings`). */
+export function ratingsQuery(subject: RatingSubject, id: string, enabled: boolean) {
+  return queryOptions({
     queryKey: ratingKey(subject, id),
     queryFn: () =>
       subject === "booking"
