@@ -35,7 +35,6 @@ import {
   canPay,
   holdDeadline,
   isPaidGroup,
-  trackerStep,
   type BookingPhase,
 } from "../model/booking-phase";
 import { CANCEL_FEEDBACK_MAX, CANCEL_REASONS } from "../model/cancel-reasons";
@@ -50,7 +49,8 @@ import {
   type BookingGroup,
   type FulfilmentUnit,
 } from "../queries";
-import { ProgressTracker, StatusHero } from "./booking-hero";
+import { StatusHero } from "./booking-hero";
+import { NextStepBar } from "./next-step-bar";
 import {
   cleanServiceLabel,
   formatBookingDate,
@@ -522,8 +522,8 @@ function describeCancelFailure(error: unknown): string {
 }
 
 /**
- * One booking, in every state it can be in: a status card with the one next step, a progress
- * tracker, each visit, the payment, and the way out. The server's poll keeps it current; pull
+ * One booking, in every state it can be in: a one-line next step, a status card, each visit,
+ * the payment, and the way out. The server's poll keeps it current; pull
  * to refresh asks now.
  */
 export function GroupDetail({ groupId }: { groupId: string }) {
@@ -579,7 +579,6 @@ export function GroupDetail({ groupId }: { groupId: string }) {
   }
 
   const phase = bookingPhase(group);
-  const step = trackerStep(phase);
   const isPaid = isPaidGroup(group);
   const canCancel = !isTerminal(group) && !isPartnerOnTheWayOrBeyond(group);
   const showPayBar = phase.kind === "pay" && canPay(group) && !holdEnded;
@@ -599,13 +598,9 @@ export function GroupDetail({ groupId }: { groupId: string }) {
       header={<Header title={bookingTitle(group)} subtitle={`Requested ${formatBookingWhen(group.created_at)}`} />}
       footer={payment !== null ? <PayBar group={group} payment={payment} /> : undefined}
     >
-        <StatusHero group={group} phase={phase} />
+        <NextStepBar group={group} />
 
-        {step !== null ? (
-          <View className="rounded-2xl border border-line bg-surface px-2 py-3">
-            <ProgressTracker step={step} />
-          </View>
-        ) : null}
+        <StatusHero group={group} phase={phase} />
 
         {group.units.map((unit, index) => (
           <VisitCard key={unit.id} group={group} unit={unit} index={index} isPaid={isPaid} />

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render } from "@testing-library/react-native";
 
 import { group, money, unit, unitLine } from "../fixtures";
@@ -40,6 +41,26 @@ jest.mock("@/features/checkout/queries", () => ({
 }));
 jest.mock("@/features/booking/view/cancellation-ladder", () => ({ CancellationLadder: () => null }));
 
+// The visit read the top card and the next-step bar use. Unset, nothing is read.
+let mockVisit: Record<string, unknown> | undefined;
+jest.mock("@/features/visit/queries", () => {
+  const actual = jest.requireActual("@/features/visit/queries");
+  const query = (bookingId: string | null) => ({
+    queryKey: ["visit", bookingId],
+    queryFn: () => Promise.resolve(mockVisit),
+    enabled: mockVisit !== undefined,
+  });
+  const { useQuery } = jest.requireActual("@tanstack/react-query");
+  return { ...actual, visitQuery: query, useVisit: (bookingId: string | null) => useQuery(query(bookingId)) };
+});
+jest.mock("@/features/ratings/queries", () => ({
+  ...jest.requireActual("@/features/ratings/queries"),
+  ratingsQuery: (_subject: string, id: string) => ({
+    queryKey: ["ratings", id],
+    queryFn: () => Promise.resolve({ can_rate: false }),
+  }),
+}));
+
 jest.mock("../queries", () => ({
   ...jest.requireActual("../queries"),
   useBookingGroup: () => mockGroupQuery,
@@ -52,12 +73,18 @@ function minutesFromNow(minutes: number): string {
 
 function showing(data: ReturnType<typeof group>) {
   mockGroupQuery = { data, isPending: false, isError: false, error: null, refetch: jest.fn() };
-  return render(<GroupDetail groupId={data.id} />);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <GroupDetail groupId={data.id} />
+    </QueryClientProvider>,
+  );
 }
 
 beforeEach(() => {
   mockCancel.mockClear();
   mockCartItems = [];
+  mockVisit = undefined;
 });
 
 test("searching: names the service, says when we stop trying, and offers no fake status or refresh", async () => {
@@ -70,7 +97,8 @@ test("searching: names the service, says when we stop trying, and offers no fake
   expect(view.getByRole("header", { name: "Finding your professional" })).toBeTruthy();
   expect(view.getByText(/We'll keep trying until/)).toBeTruthy();
   expect(view.getByText("Not charged yet — you pay once a professional is found.")).toBeTruthy();
-  expect(view.getByText("Requested")).toBeTruthy();
+  // No tracker, stepper or timeline: the status card says where things are (owner decision).
+  expect(view.queryByText("Requested")).toBeNull();
   // The old screen said "Confirmed" while still looking, and asked to be refreshed by hand.
   expect(view.queryByText("Confirmed")).toBeNull();
   expect(view.queryByText("Refresh now")).toBeNull();
@@ -188,8 +216,9 @@ test("booked: the real professional, when they arrive, paid and the receipt; no 
 
   expect(view.getByText(/You're booked for/)).toBeTruthy();
   expect(view.getByText(/Ravi Kumar will arrive between/)).toBeTruthy();
-  // The tracker's done step and the payment card's chip.
-  expect(view.getAllByText("Paid")).toHaveLength(2);
+  // The payment card's chip; there is no tracker any more.
+  expect(view.getAllByText("Paid")).toHaveLength(1);
+  expect(view.queryByLabelText(/^Step \d of \d$/)).toBeNull();
   expect(view.getByText("View receipt")).toBeTruthy();
   expect(view.getByText("Track this visit")).toBeTruthy();
   expect(view.queryByText("Cancel booking")).toBeNull();
@@ -277,4 +306,57 @@ test("help for this booking is on the page", async () => {
   const view = await showing(group({ status: "MATCHING" }));
 
   expect(view.getByText("Need help with this booking?")).toBeTruthy();
+});
+
+describe("work reported done", () => {
+  const paidAt = (bookingStatus: "COMPLETION_SUBMITTED" | "DISPUTED") =>
+    group({
+      status: "BOOKED",
+      recovery_action: "NONE",
+      order_id: "order-1",
+      units: [
+        unit({
+          status: "BOOKED",
+          booking_id: "booking-1",
+          booking_status: bookingStatus,
+          professional: { display_name: "Ravi Kumar", headline: "Carpenter", experience_years: 6 },
+        }),
+      ],
+    });
+
+  test("says Work finished with the server's times, never You're booked, and the bar leads to the answer", async () => {
+    mockVisit = {
+      id: "booking-1",
+      status: "COMPLETION_SUBMITTED",
+      partner_display_name: "Ravi Kumar",
+      customer_choice_until: null,
+      more_time: { pending: null, arriving_by: null },
+      completion: {
+        submitted_at: "2026-09-01T09:22:00.000Z",
+        responds_by: "2026-09-02T09:22:00.000Z",
+        outcomes: [],
+        notes: "",
+      },
+    };
+    const view = await showing(paidAt("COMPLETION_SUBMITTED"));
+
+    expect(await view.findByText(/^Work finished at /)).toBeTruthy();
+    expect(view.getByText(/Ravi Kumar marked the job done\. Auto-confirms /)).toBeTruthy();
+    expect(view.queryByText(/You're booked/)).toBeNull();
+    expect(view.getByLabelText("Check Ravi Kumar's work & confirm")).toBeTruthy();
+  });
+
+  test("says Work finished from the group read alone while the visit loads", async () => {
+    const view = await showing(paidAt("COMPLETION_SUBMITTED"));
+
+    expect(view.getByText("Work finished")).toBeTruthy();
+    expect(view.getByLabelText("Check Ravi Kumar's work & confirm")).toBeTruthy();
+  });
+
+  test("says We're looking into it once the customer reported a problem", async () => {
+    const view = await showing(paidAt("DISPUTED"));
+
+    expect(view.getByText("We're looking into it")).toBeTruthy();
+    expect(view.queryByText(/You're booked/)).toBeNull();
+  });
 });
