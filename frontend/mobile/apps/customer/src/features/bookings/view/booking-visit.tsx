@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 
 import { useBookingGroup } from "@/features/bookings/queries";
-import { useVisit } from "@/features/visit/queries";
+import { canRespondToCompletion, useVisit } from "@/features/visit/queries";
 import { VisitPanel } from "@/features/visit/view/visit-panel";
 import { VisitStatusBadge, isVisitLate } from "@/features/visit/view/visit-status";
 
@@ -26,8 +26,11 @@ export function BookingVisit({ groupId, bookingId }: { groupId: string; bookingI
   const visitPosition = unitIndex >= 0 ? unitIndex + 1 : null;
   const visitTotal = group?.units.length ?? null;
 
+  const visit = visitQuery.data;
   const heading =
-    visitPosition !== null && visitTotal !== null && visitTotal > 1
+    visit !== undefined && canRespondToCompletion(visit)
+      ? "Confirm the work"
+      : visitPosition !== null && visitTotal !== null && visitTotal > 1
       ? `Visit ${visitPosition} of ${visitTotal}`
       : "Your visit";
 
