@@ -230,7 +230,8 @@ describe("the screen says where the booking is", () => {
     expect(await screen.findByRole("heading", { name: "Finding your professional" })).toBeInTheDocument();
     expect(screen.getByText(/you can close this page/i)).toBeInTheDocument();
     expect(screen.getByText("Not charged yet — you pay once a professional is found.")).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: /progress: step 2 of 4/i })).toBeInTheDocument();
+    // No tracker, stepper or timeline: the status card says where things are (owner decision).
+    expect(screen.queryByRole("list", { name: /progress/i })).not.toBeInTheDocument();
     // The old screen's jargon, and a by-hand refresh while nothing is live.
     expect(screen.queryByText(/live matching active/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /refresh now/i })).not.toBeInTheDocument();
@@ -458,6 +459,50 @@ function paidGroupAt(bookingStatus: import("@vsolve/api-client").Schemas["Bookin
 function visitTrack() {
   return within(screen.getByText("Visit status").closest("div")!);
 }
+
+describe("work reported done", () => {
+  function serve(groupStatus: "COMPLETION_SUBMITTED" | "DISPUTED", visit: unknown) {
+    client.GET.mockImplementation((path: string) => {
+      if (path === "/api/v1/booking-groups/{group_id}/") return Promise.resolve(ok(paidGroupAt(groupStatus)));
+      if (path === "/api/v1/bookings/{booking_id}/") return Promise.resolve(ok(visit));
+      return Promise.resolve(refusal("not_found", 404));
+    });
+  }
+
+  it("says Work finished with the server's times, never You're booked, and leads to the answer", async () => {
+    serve("COMPLETION_SUBMITTED", {
+      ...customerVisit("COMPLETION_SUBMITTED"),
+      completion: {
+        id: "c-1",
+        notes: "",
+        safety_damage_declared: false,
+        submitted_at: "2026-09-01T09:22:00.000Z",
+        responds_by: "2026-09-02T09:22:00.000Z",
+        outcomes: [],
+        response: null,
+      },
+    });
+
+    renderDetail();
+
+    expect(await screen.findByRole("heading", { name: /^Work finished at / })).toBeInTheDocument();
+    expect(screen.getByText(/Blockage Pro marked the job done\. Auto-confirms /)).toBeInTheDocument();
+    expect(screen.queryByText(/you're booked/i)).not.toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Check Blockage Pro's work & confirm" })).toHaveAttribute(
+      "href",
+      "/bookings/group-1/visits/booking-1",
+    );
+  });
+
+  it("says We're looking into it once the customer reported a problem", async () => {
+    serve("DISPUTED", customerVisit("DISPUTED"));
+
+    renderDetail();
+
+    expect(await screen.findByRole("heading", { name: "We're looking into it" })).toBeInTheDocument();
+    expect(screen.queryByText(/you're booked/i)).not.toBeInTheDocument();
+  });
+});
 
 describe("a visit that moves while the page is open", () => {
   it("moves the track on and takes the start code down when the visit read is newer", async () => {

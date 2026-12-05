@@ -26,7 +26,6 @@ import {
   canPay,
   holdDeadline,
   isPaidGroup,
-  trackerStep,
   type BookingPhase,
 } from "../model/booking-phase";
 import { CANCEL_FEEDBACK_MAX, CANCEL_REASONS } from "../model/cancel-reasons";
@@ -42,7 +41,7 @@ import {
   type CancelReason,
   type FulfilmentUnit,
 } from "../queries";
-import { ProgressTracker, StatusHero } from "./booking-hero";
+import { StatusHero } from "./booking-hero";
 import {
   cleanServiceLabel,
   formatBookingDate,
@@ -52,6 +51,7 @@ import {
   serviceLinesOf,
 } from "./booking-format";
 import { GROUP_STATUS_LABELS, UnitStatusBadge } from "./group-status";
+import { NextStepBar } from "./next-step-bar";
 import {
   MultiVisitOverviewCard,
   PaidGroupPaymentCard,
@@ -61,7 +61,7 @@ import {
 
 /**
  * One Booking Group, in every state it can be in (redesigned with the app, owner decision
- * 2026-11-29): a status card with the one next step, a progress tracker, each visit, the payment,
+ * 2026-11-29): a one-line next step, a status card, each visit, the payment,
  * help, and the way out.
  *
  * ## This screen does not drive anything
@@ -535,7 +535,6 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
   }
 
   const phase = bookingPhase(group);
-  const step = trackerStep(phase);
   const isPaid = isPaidGroup(group);
   const isPartnerOnTheWay = isPartnerOnTheWayOrBeyond(group);
   const canCancel = !isTerminal(group) && !isPartnerOnTheWay;
@@ -565,13 +564,11 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
     <div className={showPayBar ? "space-y-4 pb-28 lg:pb-12" : "space-y-4 pb-20 lg:pb-12"}>
       <Header title={bookingTitle(group)} subtitle={`Requested ${formatBookingWhen(group.created_at)}`} />
 
-      <CustomerPushPromptCard bookingId={groupId} />
-      <WhatsAppUpdatesPrompt />
+      <NextStepBar group={group} />
 
       <div className="space-y-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:space-y-0">
         <div className="min-w-0 space-y-4 lg:col-span-8">
           <StatusHero group={group} phase={phase} />
-          {step !== null ? <ProgressTracker step={step} /> : null}
 
           {isSinglePaidVisit && group.units[0] !== undefined ? (
             <SingleVisitDetailCard unit={group.units[0]} isPaid={isPaid} groupReadAt={groupQuery.dataUpdatedAt} />
@@ -596,6 +593,9 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
               ))}
             </ul>
           )}
+
+          <CustomerPushPromptCard bookingId={groupId} />
+          <WhatsAppUpdatesPrompt />
         </div>
 
         <div className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
