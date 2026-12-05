@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.137.0
+  version: 1.138.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -25177,6 +25177,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FareQuoteList'
+          description: ''
+  /api/v1/rides/recent-places/:
+    get:
+      operationId: rides_recent_places_list
+      description: The rider's last few drop places, newest first (Taxi brief §5.1,
+        RECENT).
+      tags:
+      - rides
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceSearchResponse'
           description: ''
   /api/v1/safety-stories/:
     get:

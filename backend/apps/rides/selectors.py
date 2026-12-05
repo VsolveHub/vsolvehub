@@ -52,6 +52,7 @@ __all__ = [
     "captains_for_operations",
     "open_duty_session",
     "queued_pass",
+    "recent_drop_places",
 ]
 
 #: What `approval` says when the partner has not started a captain application.
@@ -291,6 +292,38 @@ def captain_earnings(partner: PartnerProfile, *, period: str) -> Earnings:
         earned_paise=int(totals["earned"] or 0),
         cash_collected_paise=int(totals["collected"] or 0),
     )
+
+
+# --- Rider: recent places ---------------------------------------------------------------------
+
+#: How many recent drop places the Where To screen lists (Taxi brief §5.1, RECENT).
+RECENT_PLACES_LIMIT = 5
+#: How many of the rider's latest rides are read to find them. Bounds the query.
+RECENT_PLACES_SCAN = 50
+
+
+def recent_drop_places(rider: Any, *, limit: int = RECENT_PLACES_LIMIT) -> list[dict[str, Any]]:
+    """The rider's last distinct drop places from completed rides, newest first.
+
+    A rental has no drop, so it never appears. Places repeat by address; the newest one wins.
+    """
+    rows = (
+        Ride.objects.filter(rider=rider, state=RideState.COMPLETED)
+        .exclude(kind=RideKind.RENTAL)
+        .order_by("-created_at")
+        .values_list("drop_label", "drop_latitude", "drop_longitude")[:RECENT_PLACES_SCAN]
+    )
+    places: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for label, latitude, longitude in rows:
+        key = label.strip().casefold()
+        if not key or latitude is None or longitude is None or key in seen:
+            continue
+        seen.add(key)
+        places.append({"label": label, "latitude": latitude, "longitude": longitude})
+        if len(places) == limit:
+            break
+    return places
 
 
 # --- Operations: the captains list ------------------------------------------------------------

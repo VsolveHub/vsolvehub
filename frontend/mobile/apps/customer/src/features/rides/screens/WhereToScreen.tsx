@@ -28,7 +28,7 @@ import { LaterSheet } from "../LaterSheet";
 import { whenLabel } from "../later";
 import { defaultPackage, rentalPackages } from "../rental";
 import { rideTabs, type RideTab } from "../ride-tabs";
-import { useAvailability, type RideKind } from "../queries";
+import { useAvailability, useRecentPlaces, type RideKind } from "../queries";
 
 interface Coords {
   latitude: number;
@@ -119,6 +119,10 @@ export function WhereToScreen({
   const search = usePlaceSearch(active ? debounced : "");
   const results = search.data?.results ?? [];
   const showResults = active !== null && debounced.trim().length >= MIN_SEARCH_CHARS;
+  // Recent drop places, under "Where to?" until the rider types (Taxi brief §5.1).
+  const showRecent = active === "drop" && query.trim() === "";
+  const recent = useRecentPlaces(showRecent);
+  const recentPlaces = recent.data?.results ?? [];
 
   const setters = { pickup: setPickup, drop: setDrop };
 
@@ -529,6 +533,37 @@ export function WhereToScreen({
           <Text className="px-4 py-3 text-sm text-text-muted">
             {`Type at least ${MIN_SEARCH_CHARS} letters of the ${activeName} place.`}
           </Text>
+        ) : null}
+
+        {showRecent && recent.isError ? (
+          <Text accessibilityRole="alert" className="px-4 py-3 text-sm text-danger-text">
+            {describeError(recent.error, "read").message}
+          </Text>
+        ) : null}
+        {showRecent && recentPlaces.length > 0 ? (
+          <View>
+            <Text className="px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-text-muted">Recent</Text>
+            {recentPlaces.map((place, index) => {
+              const { title, subtitle } = splitLabel(place.label);
+              return (
+                <Pressable
+                  key={`recent-${place.latitude},${place.longitude},${index}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={place.label}
+                  onPress={() => handlePick("drop", place)}
+                  className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-hover"
+                >
+                  <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-sunken">
+                    <Clock size={20} color={NAVY} />
+                  </View>
+                  <View className="flex-1 border-b border-line pb-3">
+                    <Text className="text-base font-semibold text-text">{title}</Text>
+                    {subtitle ? <Text className="text-sm text-text-muted">{subtitle}</Text> : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
         ) : null}
 
         {showResults ? (

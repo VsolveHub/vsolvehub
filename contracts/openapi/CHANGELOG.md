@@ -1,5 +1,13 @@
 # API Contract Changelog
 
+## 1.138.0 - Rides v2 (11 December 2026)
+
+Customer:
+
+- **Added** `GET /rides/recent-places/`: the rider's last 5 distinct drop places from completed
+  rides, newest first (§5.1 RECENT). Same shape as the place search: `{results: [{label,
+  latitude, longitude}]}`.
+
 ## 1.137.0 - Customer and Partner accounts are deleted separately (10 December 2026)
 
 One phone number can hold a Customer account and a Partner account. A deletion now removes only

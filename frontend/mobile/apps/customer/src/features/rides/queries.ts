@@ -243,6 +243,15 @@ export function useRideHistory() {
   });
 }
 
+/** The rider's last few drop places, newest first, from the server (Taxi brief §5.1, RECENT). */
+export function useRecentPlaces(enabled: boolean) {
+  return useQuery({
+    queryKey: ["rides", "recent-places"],
+    queryFn: () => request(() => getApiClient().GET("/api/v1/rides/recent-places/")),
+    enabled,
+  });
+}
+
 /** The rider's trips booked for later, soonest first (Taxi brief §5.6). */
 export function useBookedRides() {
   return useQuery({

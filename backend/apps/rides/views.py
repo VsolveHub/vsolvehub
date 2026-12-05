@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 
 from apps.foundation.services import execute_idempotent
 from apps.locations.models import ServiceArea
+from apps.locations.serializers import PlaceSearchResponseSerializer
 from apps.partners.models import PartnerProfile
 from apps.partners.permissions import IsOperationsUser, IsPartnerUser
 from apps.rides import engine, selectors, services
@@ -511,6 +512,17 @@ class BookedRidesView(APIView):
         return paginated(
             request, self, rides, RideHistorySerializer, pagination=SoonestFirstPagination
         )
+
+
+class RecentPlacesView(APIView):
+    """The rider's last few drop places, newest first (Taxi brief §5.1, RECENT)."""
+
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(operation_id="rides_recent_places_list", responses=PlaceSearchResponseSerializer)
+    def get(self, request: Any) -> Response:
+        places = selectors.recent_drop_places(request.user)
+        return Response(PlaceSearchResponseSerializer({"results": places}).data)
 
 
 class RideDetailView(APIView):

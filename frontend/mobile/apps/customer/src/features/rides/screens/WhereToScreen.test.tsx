@@ -46,7 +46,14 @@ jest.mock("../LaterSheet", () => ({
     return null;
   },
 }));
-jest.mock("../queries", () => ({ useAvailability: () => ({ data: mockAvailability }) }));
+let mockRecent: { label: string; latitude: string; longitude: string }[] = [];
+jest.mock("../queries", () => ({
+  useAvailability: () => ({ data: mockAvailability }),
+  useRecentPlaces: (enabled: boolean) => ({
+    data: enabled ? { results: mockRecent } : undefined,
+    isError: false,
+  }),
+}));
 
 const BOOK_AHEAD = { min_minutes: 60, max_days: 7, step_minutes: 15 };
 const pack = (hours: number) => ({ hours, km: hours * 10, price_paise: hours * 20000 });
@@ -59,6 +66,33 @@ beforeEach(() => {
   mockGetCurrentPosition.mockReset();
   mockGetCurrentPosition.mockResolvedValue({ coords: { latitude: 17.44, longitude: 78.35, accuracy: 10 } });
   mockAvailability = { vehicle_types: ["CAB"], rental: [], outstation: [], book_ahead: BOOK_AHEAD };
+  mockRecent = [];
+});
+
+describe("the RECENT list", () => {
+  it("shows the server's recent drop places, and a tap makes one the drop", async () => {
+    mockRecent = [WARANGAL];
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
+
+    await fireEvent.press(view.getByLabelText("Where to?"));
+    expect(view.getByText("Recent")).toBeTruthy();
+    await fireEvent.press(view.getByLabelText(WARANGAL.label));
+
+    await waitFor(() => expect(view.getByLabelText("Continue")).toBeTruthy());
+    await fireEvent.press(view.getByLabelText("Continue"));
+    const [target] = mockPush.mock.calls[0] ?? [];
+    expect(target.params.dropLabel).toBe(WARANGAL.label);
+    expect(target.params.dropLat).toBe("17.968");
+  });
+
+  it("shows nothing when the rider has no recent places", async () => {
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
+    await fireEvent.press(view.getByLabelText("Where to?"));
+
+    expect(view.queryByText("Recent")).toBeNull();
+  });
 });
 
 describe("the Now / Later pill", () => {
