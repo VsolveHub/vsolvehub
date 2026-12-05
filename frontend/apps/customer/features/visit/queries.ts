@@ -2,7 +2,7 @@
 
 import { ApiRequestError, getStableIdempotencyKey, request, type Schemas } from "@vsolve/api-client";
 import { EXPIRING_STATE, VOLATILE_STATE, boundedPoll, queryKeys } from "@vsolve/query";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { toWindowsView, type WindowsView } from "@/features/booking/adapters";
 import { getApiClient } from "@/lib/api/browser";
@@ -131,7 +131,12 @@ export function canRequestStartOtp(visit: Visit): boolean {
 }
 
 export function useVisit(bookingId: string | null) {
-  return useQuery({
+  return useQuery(visitQuery(bookingId));
+}
+
+/** The visit read as query options, for `useQueries` over several visits (same cache as `useVisit`). */
+export function visitQuery(bookingId: string | null) {
+  return queryOptions({
     queryKey: queryKeys.booking.visit(bookingId ?? ""),
     queryFn: () =>
       request(() =>
