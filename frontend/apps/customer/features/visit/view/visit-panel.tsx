@@ -11,9 +11,8 @@ import {
 } from "@/features/bookings/view/booking-format";
 import { PaidVisitPaymentCard } from "@/features/bookings/view/paid-visit-cards";
 import { ProfessionalCard } from "@/features/bookings/view/professional-card";
-import { UnitStatusBadge } from "@/features/bookings/view/group-status";
+import { VisitChip } from "@/features/bookings/view/group-status";
 import { MockProfessionalCard } from "@/features/bookings/view/mock-professional-card";
-import { VisitProgress } from "@/features/bookings/view/visit-progress";
 import { VisitStartCode } from "@/features/bookings/view/visit-start-code";
 import { Money } from "@/features/checkout/view/money";
 import {
@@ -138,15 +137,7 @@ function ProfessionalBlock({
   partnerDisplayName: string | null;
 }) {
   if (unit !== null && unit.professional && isPaid) {
-    return (
-      <div className="space-y-2">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-          <span>✓</span>
-          <span>Real Partner Details Unlocked</span>
-        </div>
-        <ProfessionalCard professional={unit.professional} embedded />
-      </div>
-    );
+    return <ProfessionalCard professional={unit.professional} embedded />;
   }
 
   if (
@@ -223,8 +214,8 @@ export function VisitPanel({
           <article className="rounded-card border border-line bg-surface p-5 shadow-xs">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                {unit !== null && !isVisitLate(data) ? (
-                  <UnitStatusBadge unit={unit} />
+                {unit !== null ? (
+                  <VisitChip unit={unit} bookingStatus={data.status} visit={data} />
                 ) : (
                   <VisitStatusBadge status={data.status} late={isVisitLate(data)} />
                 )}
@@ -234,11 +225,7 @@ export function VisitPanel({
               </div>
             </div>
 
-            <div className="mt-4">
-              <VisitProgress status={data.status} />
-            </div>
-
-            {/* The visit read, like the track above it: the group read can lag behind it, and a
+            {/* The visit read, like the chip above it: the group read can lag behind it, and a
                 code left up after work has started invites someone to read it out again. */}
             {unit?.booking_id ? (
               <div className="mt-4">

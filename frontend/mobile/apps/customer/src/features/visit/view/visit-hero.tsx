@@ -6,8 +6,8 @@ import { LATE_VISIT_DESCRIPTION, VISIT_STATUS_DESCRIPTIONS, isVisitLate } from "
 
 /**
  * The one line that says what is happening, in the professional's name when we have it.
- * It reads the visit's own status, the same field the stepper below reads, so the headline, the
- * badge and the stepper can never disagree.
+ * It reads the visit's own status, the same field the booking page's chip reads, so the two can
+ * never disagree.
  */
 function headline(visit: Visit): string {
   const name = visit.partner_display_name?.trim() || "Your professional";

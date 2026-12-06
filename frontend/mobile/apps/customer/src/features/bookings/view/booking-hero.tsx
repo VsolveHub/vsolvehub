@@ -2,16 +2,18 @@ import { useServerCountdown } from "@vsolve/query/native";
 import { COLOR_TOKENS, Text, cn } from "@vsolve/mobile-ui";
 import { Link } from "expo-router";
 import LottieView from "lottie-react-native";
-import { CalendarClock, CheckCircle2, MapPin, RotateCcw, Wrench, X } from "lucide-react-native";
+import { CalendarClock, CheckCircle2, MapPin, RotateCcw, SearchCheck, Wrench, X } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { useCart } from "@/features/checkout/queries";
+import { useVisit } from "@/features/visit/queries";
+import { VISIT_STATUS_DESCRIPTIONS } from "@/features/visit/view/visit-status";
 import { bookingVisitHref } from "@/lib/routes";
 
-import { TRACKER_STEPS, canPay, holdDeadline, type BookingPhase } from "../model/booking-phase";
+import { canPay, holdDeadline, type BookingPhase } from "../model/booking-phase";
 import type { BookingGroup, FulfilmentUnit } from "../queries";
-import { formatBookingDate, formatBookingTime } from "./booking-format";
+import { formatBookingDate, formatBookingTime, formatBookingWhen } from "./booking-format";
 import { GROUP_STATUS_MEANING, heldUnitCount } from "./group-status";
 import searchAnimationData from "./search-lottie.json";
 
@@ -199,6 +201,28 @@ function LiveHero({ group, unit }: { group: BookingGroup; unit: FulfilmentUnit }
   );
 }
 
+/**
+ * The professional reported the work done. The times and the name come from the visit read; until
+ * it arrives the card says only what the group read knows.
+ */
+function CheckHero({ unit }: { unit: FulfilmentUnit }) {
+  const visit = useVisit(unit.booking_id).data;
+  const completion = visit?.completion ?? null;
+  const name = visit?.partner_display_name ?? unit.professional?.display_name ?? "Your professional";
+  return (
+    <HeroFrame
+      tone="success"
+      icon={(color) => <CheckCircle2 size={22} color={color} />}
+      title={completion ? `Work finished at ${formatBookingTime(completion.submitted_at)}` : "Work finished"}
+    >
+      <Body>
+        {name} marked the job done.
+        {completion?.responds_by ? ` Auto-confirms ${formatBookingWhen(completion.responds_by)}.` : null}
+      </Body>
+    </HeroFrame>
+  );
+}
+
 const CLOSED_TITLES: Record<"CANCELLED" | "EXPIRED" | "FAILED", string> = {
   CANCELLED: "Booking cancelled",
   // Both a search that ran out and a hold that ended unpaid end here, so it names neither.
@@ -217,6 +241,14 @@ export function StatusHero({ group, phase }: { group: BookingGroup; phase: Booki
       return <BookedHero group={group} />;
     case "live":
       return <LiveHero group={group} unit={phase.unit} />;
+    case "check":
+      return <CheckHero unit={phase.unit} />;
+    case "review":
+      return (
+        <HeroFrame tone="warning" icon={(color) => <SearchCheck size={22} color={color} />} title="We're looking into it">
+          <Body>{VISIT_STATUS_DESCRIPTIONS.DISPUTED}</Body>
+        </HeroFrame>
+      );
     case "completed":
       return (
         <HeroFrame
@@ -273,50 +305,5 @@ function ClosedHero({ group, status }: { group: BookingGroup; status: "CANCELLED
     <HeroFrame tone="neutral" icon={(color) => <X size={22} color={color} />} title={CLOSED_TITLES[status]} action={action}>
       {isPaid ? null : <Body>{GROUP_STATUS_MEANING[status]}</Body>}
     </HeroFrame>
-  );
-}
-
-/** Requested → Professional found → Paid → Done, with the step in progress marked. */
-export function ProgressTracker({ step }: { step: number }) {
-  return (
-    <View
-      accessibilityLabel={`Step ${Math.min(step + 1, TRACKER_STEPS.length)} of ${TRACKER_STEPS.length}`}
-      className="flex-row items-start px-1"
-    >
-      {TRACKER_STEPS.map((label, index) => {
-        const isDone = index < step;
-        const isCurrent = index === step;
-        return (
-          <View key={label} className="flex-1 items-center">
-            <View className="w-full flex-row items-center">
-              <View className={cn("h-0.5 flex-1", index === 0 ? "bg-transparent" : index <= step ? "bg-action" : "bg-line")} />
-              <View
-                className={cn(
-                  "size-5 items-center justify-center rounded-full border-2",
-                  isDone ? "border-action bg-action" : isCurrent ? "border-action bg-surface" : "border-line bg-surface",
-                )}
-              >
-                {isDone ? <Text className="text-xs font-bold text-white">✓</Text> : null}
-                {isCurrent ? <View className="size-2 rounded-full bg-action" /> : null}
-              </View>
-              <View
-                className={cn(
-                  "h-0.5 flex-1",
-                  index === TRACKER_STEPS.length - 1 ? "bg-transparent" : index < step ? "bg-action" : "bg-line",
-                )}
-              />
-            </View>
-            <Text
-              className={cn(
-                "mt-1.5 text-center text-xs",
-                isDone || isCurrent ? "font-semibold text-navy-900" : "text-text-muted",
-              )}
-            >
-              {label}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
   );
 }

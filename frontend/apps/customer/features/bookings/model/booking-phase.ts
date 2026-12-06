@@ -3,7 +3,7 @@ import type { BookingGroup, FulfilmentUnit } from "../queries";
 /**
  * Where a booking is, from the customer's side, in one word.
  *
- * The booking screen is one layout whose top card, progress tracker and bottom bar follow this.
+ * The booking screen is one layout whose top card and bottom bar follow this.
  * It is read from the server's `status`, `recovery_action`, `order_id` and each visit's
  * `booking_status`, with the same rules the screen used before; nothing here is inferred that
  * the server does not say.
@@ -13,6 +13,10 @@ export type BookingPhase =
   | { kind: "pay" }
   | { kind: "booked" }
   | { kind: "live"; unit: FulfilmentUnit }
+  /** The professional reported the work done and the customer has to answer. */
+  | { kind: "check"; unit: FulfilmentUnit }
+  /** The customer reported a problem and it is being looked into. */
+  | { kind: "review"; unit: FulfilmentUnit }
   | { kind: "completed" }
   | { kind: "replan" }
   | { kind: "closed"; status: "CANCELLED" | "EXPIRED" | "FAILED" };
@@ -45,6 +49,14 @@ export function bookingPhase(group: BookingGroup): BookingPhase {
   if (group.status === "CANCELLED" || group.status === "EXPIRED" || group.status === "FAILED") {
     return { kind: "closed", status: group.status };
   }
+  if (isPaidGroup(group)) {
+    // Before "completed": the server keeps the unit at BOOKED while the work waits for an answer,
+    // and a group can complete while one of its visits is still disputed.
+    const check = group.units.find((unit) => unit.booking_status === "COMPLETION_SUBMITTED");
+    if (check) return { kind: "check", unit: check };
+    const review = group.units.find((unit) => unit.booking_status === "DISPUTED");
+    if (review) return { kind: "review", unit: review };
+  }
   if (group.status === "COMPLETED") return { kind: "completed" };
   if (isPaidGroup(group)) {
     const live = group.units.find(
@@ -58,31 +70,8 @@ export function bookingPhase(group: BookingGroup): BookingPhase {
   return { kind: "searching" };
 }
 
-export const TRACKER_STEPS = ["Requested", "Professional found", "Paid", "Done"] as const;
-
-/**
- * The tracker step in progress (earlier steps are done), or `null` when the booking ended
- * without being fulfilled and a tracker would only show how far it did not get.
- */
-export function trackerStep(phase: BookingPhase): number | null {
-  switch (phase.kind) {
-    case "searching":
-      return 1;
-    case "pay":
-      return 2;
-    case "booked":
-    case "live":
-      return 3;
-    case "completed":
-      return TRACKER_STEPS.length;
-    case "replan":
-    case "closed":
-      return null;
-  }
-}
-
-/** The booking's name: its first service, and how many more there are. */
-export function bookingTitle(group: BookingGroup): string {
+/** The booking's name (or one visit's, given `{ units: [unit] }`): its first service, and how many more. */
+export function bookingTitle(group: Pick<BookingGroup, "units">): string {
   const names = [
     ...new Set(
       group.units.flatMap((unit) =>

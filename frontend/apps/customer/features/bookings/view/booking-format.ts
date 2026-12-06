@@ -28,6 +28,12 @@ export function formatBookingTime(instant: string): string {
   });
 }
 
+/** "2:05 pm – 3:05 pm": when the professional arrives, from the server's start and window. */
+export function arrivalWindow(unit: FulfilmentUnit): string {
+  const end = new Date(Date.parse(unit.starts_at) + unit.arrival_window_minutes * 60_000).toISOString();
+  return `${formatBookingTime(unit.starts_at)} – ${formatBookingTime(end)}`;
+}
+
 /**
  * How a fulfilment line is named on a payment summary.
  *
