@@ -60,7 +60,7 @@ def test_waiting_coins_carry_the_day_they_can_be_used() -> None:
     assert (reward.coins, reward.status, reward.usable_from) == (70, "WAITING", usable)
 
 
-def test_earned_coins_are_ready_even_once_spent() -> None:
+def test_coins_are_ready_while_some_can_still_be_spent() -> None:
     customer = _user("3")
     booking_id = uuid.uuid4()
     _grant(customer, booking_id, coins=50, status=CoinGrant.Status.UNLOCKED)
@@ -70,6 +70,26 @@ def test_earned_coins_are_ready_even_once_spent() -> None:
 
     assert reward is not None
     assert (reward.coins, reward.status, reward.usable_from) == (60, "READY", None)
+
+
+def test_spent_or_expired_coins_are_earned_not_ready() -> None:
+    customer = _user("10")
+    booking_id = uuid.uuid4()
+    _grant(customer, booking_id, coins=50, status=CoinGrant.Status.EXHAUSTED)
+    _grant(customer, booking_id, coins=10, status=CoinGrant.Status.EXPIRED)
+
+    reward = coins_reward_for_booking(customer_id=customer.id, booking_id=booking_id)
+
+    assert reward is not None
+    assert (reward.coins, reward.status, reward.usable_from) == (60, "EARNED", None)
+
+
+def test_coins_operations_reversed_are_not_called_a_refund() -> None:
+    customer = _user("11")
+    booking_id = uuid.uuid4()
+    _grant(customer, booking_id, coins=100, status=CoinGrant.Status.REVERSED)
+
+    assert coins_reward_for_booking(customer_id=customer.id, booking_id=booking_id) is None
 
 
 def test_a_refund_in_the_waiting_period_cancels_them() -> None:

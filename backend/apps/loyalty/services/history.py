@@ -59,6 +59,8 @@ def coin_transaction_descriptions(transactions: Iterable[CoinTransaction]) -> di
 
 
 def _describe(row: CoinTransaction, booking_words: dict[UUID, str]) -> str:
+    if row.kind == CoinTransaction.Kind.ADJUSTMENT and row.amount < 0:
+        return "Removed by V Solve Hub"
     if row.kind in _KIND_WORDS:
         return _KIND_WORDS[row.kind]
     grant = row.grant

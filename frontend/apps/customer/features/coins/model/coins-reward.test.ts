@@ -25,6 +25,13 @@ describe("coinsRewardLine", () => {
     });
   });
 
+  it("never calls coins since spent or expired ready to use", () => {
+    expect(coinsRewardLine({ coins: 50, status: "EARNED", usable_from: null })).toEqual({
+      text: "+50 V Coins earned",
+      earned: true,
+    });
+  });
+
   it("says cancelled coins were cancelled, not earned", () => {
     expect(coinsRewardLine({ coins: 50, status: "CANCELLED", usable_from: null })).toEqual({
       text: "50 V Coins cancelled (booking refunded)",

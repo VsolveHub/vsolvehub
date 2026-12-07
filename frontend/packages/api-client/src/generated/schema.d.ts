@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.125.0)
- * Checksum: 07d04da33f1697c9
+ * Checksum: f1485fc1e50d9775
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -11233,7 +11233,7 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["CoinTransaction"][];
         };
-        /** @description The V Coins this visit earned: waiting, ready to use, or cancelled (after a refund). */
+        /** @description The V Coins this visit earned: waiting, ready to use, since spent, or cancelled (refund). */
         CoinsReward: {
             coins: number;
             status: components["schemas"]["CoinsRewardStatusEnum"];
@@ -11243,10 +11243,11 @@ export interface components {
         /**
          * @description * `WAITING` - WAITING
          *     * `READY` - READY
+         *     * `EARNED` - EARNED
          *     * `CANCELLED` - CANCELLED
          * @enum {string}
          */
-        CoinsRewardStatusEnum: "WAITING" | "READY" | "CANCELLED";
+        CoinsRewardStatusEnum: "WAITING" | "READY" | "EARNED" | "CANCELLED";
         /**
          * @description * `PARTNER_QUOTE` - Partner quote total
          *     * `TAXABLE_VALUE` - Taxable value

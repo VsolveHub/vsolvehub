@@ -9,9 +9,10 @@ Additive. The customer's next step and their V Coins, made visible (action bar +
 - **Added** `coins_reward` on `CustomerBooking` (`GET /bookings/{booking_id}/`): null when the visit
   earned no coins (or none yet), else `coins`, `status` and `usable_from`. `status` is `WAITING`
   (in the waiting period or locked; `usable_from` is the earliest day they can be used, or null
-  when no day is known), `READY` (earned, even if since spent or expired) or `CANCELLED` (every
-  grant cancelled or reversed, such as after a refund; `coins` is then what was cancelled). Only
-  the Customer's own coins are ever counted.
+  when no day is known), `READY` (some can be spent now), `EARNED` (earned, since spent or
+  expired) or `CANCELLED` (every grant cancelled because the booking was refunded; `coins` is then
+  what was cancelled). Coins Operations reversed are left out. Only the Customer's own coins are
+  ever counted.
 
 **Coin history**
 

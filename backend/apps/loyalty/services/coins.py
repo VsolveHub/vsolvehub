@@ -505,8 +505,13 @@ def release_due_coin_grants(*, now: datetime | None = None) -> int:
                 status=CoinTransaction.Status.CAPTURED,
                 notes="Waiting period over",
             )
-            # Same transaction as the unlock: both are saved, or neither is.
-            notify_coins_ready(grant, amount)
+
+            # After the unlock is saved, and `robust`: a notice that fails is logged and never
+            # undoes the unlock or stops the rest of the sweep.
+            def send_notice(grant: CoinGrant = grant, amount: int = amount) -> None:
+                notify_coins_ready(grant, amount)
+
+            transaction.on_commit(send_notice, robust=True)
             released += 1
     return released
 

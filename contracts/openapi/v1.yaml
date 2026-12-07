@@ -27422,8 +27422,8 @@ components:
       - results
     CoinsReward:
       type: object
-      description: 'The V Coins this visit earned: waiting, ready to use, or cancelled
-        (after a refund).'
+      description: 'The V Coins this visit earned: waiting, ready to use, since spent,
+        or cancelled (refund).'
       properties:
         coins:
           type: integer
@@ -27442,11 +27442,13 @@ components:
       enum:
       - WAITING
       - READY
+      - EARNED
       - CANCELLED
       type: string
       description: |-
         * `WAITING` - WAITING
         * `READY` - READY
+        * `EARNED` - EARNED
         * `CANCELLED` - CANCELLED
     CommercialAmountBasisEnum:
       enum:

@@ -317,10 +317,10 @@ def _requests_of(booking: Booking) -> list[MoreTimeRequest]:
 
 
 class CoinsRewardSerializer(serializers.Serializer[object]):
-    """The V Coins this visit earned: waiting, ready to use, or cancelled (after a refund)."""
+    """The V Coins this visit earned: waiting, ready to use, since spent, or cancelled (refund)."""
 
     coins = serializers.IntegerField(min_value=0)
-    status = serializers.ChoiceField(choices=("WAITING", "READY", "CANCELLED"))
+    status = serializers.ChoiceField(choices=("WAITING", "READY", "EARNED", "CANCELLED"))
     usable_from = serializers.DateTimeField(allow_null=True)
 
 

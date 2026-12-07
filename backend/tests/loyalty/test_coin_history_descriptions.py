@@ -96,6 +96,8 @@ def test_other_sources_and_movements_have_plain_words() -> None:
             -50,
             "Cancelled (booking refunded)",
         ),
+        (_grant(customer, sources.MANUAL_OPS), "ADJUSTMENT", 30, "From V Solve Hub"),
+        (_grant(customer, sources.MANUAL_OPS), "ADJUSTMENT", -30, "Removed by V Solve Hub"),
     ]
     expected = {
         _txn(customer, grant, kind, amount).id: words for grant, kind, amount, words in cases

@@ -63,10 +63,16 @@ export function readPaidCelebrated(groupId: string): boolean {
 
 /** Called when the popup opens: remember it, and drop the session flag it answered. */
 export function markPaidCelebrated(groupId: string): void {
+  // Drop the session flag first, on its own: if the lasting write below fails (Safari private
+  // mode), the popup must still not open again on this tab.
   try {
-    window.localStorage.setItem(paidCelebratedKey(groupId), "1");
     window.sessionStorage.removeItem(payStartedKey(groupId));
   } catch {
-    // Storage off: readPaidCelebrated already says "shown".
+    // Storage off: readPayStarted already says "not started".
+  }
+  try {
+    window.localStorage.setItem(paidCelebratedKey(groupId), "1");
+  } catch {
+    // The flag above is gone, so this tab will not show it again.
   }
 }

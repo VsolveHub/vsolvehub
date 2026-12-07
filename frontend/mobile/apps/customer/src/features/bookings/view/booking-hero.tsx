@@ -208,7 +208,9 @@ function LiveHero({ group, unit }: { group: BookingGroup; unit: FulfilmentUnit }
 function CheckHero({ unit }: { unit: FulfilmentUnit }) {
   const visit = useVisit(unit.booking_id).data;
   const completion = visit?.completion ?? null;
-  const name = visit?.partner_display_name ?? unit.professional?.display_name ?? "Your professional";
+  // `||`, not `??`: a blank name from the server is no name.
+  const name =
+    visit?.partner_display_name?.trim() || unit.professional?.display_name?.trim() || "Your professional";
   return (
     <HeroFrame
       tone="success"

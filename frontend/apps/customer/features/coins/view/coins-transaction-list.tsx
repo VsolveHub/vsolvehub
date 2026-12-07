@@ -14,56 +14,48 @@ function getCoinTxnMeta(kind: CoinTransaction["kind"]) {
       return {
         label: "Coins Promised",
         icon: Sparkles,
-        isCredit: true,
         tone: "info" as const,
       };
     case "UNLOCK":
       return {
         label: "Coins Unlocked",
         icon: Coins,
-        isCredit: true,
         tone: "success" as const,
       };
     case "BURN":
       return {
         label: "Redeemed at Checkout",
         icon: ArrowUpRight,
-        isCredit: false,
         tone: "neutral" as const,
       };
     case "RESERVE":
       return {
         label: "Held for Checkout",
         icon: Clock,
-        isCredit: false,
         tone: "warning" as const,
       };
     case "RELEASE":
       return {
         label: "Hold Released",
         icon: Coins,
-        isCredit: true,
         tone: "info" as const,
       };
     case "EXPIRE":
       return {
         label: "Expired",
         icon: Clock,
-        isCredit: false,
         tone: "warning" as const,
       };
     case "CANCEL":
       return {
         label: "Cancelled (booking refunded)",
         icon: Clock,
-        isCredit: false,
         tone: "warning" as const,
       };
     case "REVERSE":
       return {
         label: "Reward withdrawn",
         icon: Clock,
-        isCredit: false,
         tone: "warning" as const,
       };
     case "ADJUSTMENT":
@@ -71,7 +63,6 @@ function getCoinTxnMeta(kind: CoinTransaction["kind"]) {
       return {
         label: "Adjustment",
         icon: Sparkles,
-        isCredit: true,
         tone: "neutral" as const,
       };
   }
@@ -103,13 +94,16 @@ export function CoinsTransactionList({ transactions }: CoinsTransactionListProps
           const meta = getCoinTxnMeta(txn.kind);
           const Icon = meta.icon;
           const formattedDate = formatDate(txn.created_at);
+          // The server signs every amount (spent, expired, removed are negative), so the sign and
+          // colour come from it, never from the kind: an Operations adjustment can go either way.
+          const isCredit = txn.amount > 0;
 
           return (
             <div key={txn.id} className="flex items-center justify-between px-6 py-4 hover:bg-[#FAF9F7]/60 transition-colors">
               <div className="flex items-center gap-3.5">
                 <span
                   className={`grid size-9 shrink-0 place-items-center rounded-xl ${
-                    meta.isCredit ? "bg-amber-50 text-amber-600" : "bg-slate-100 text-slate-600"
+                    isCredit ? "bg-amber-50 text-amber-600" : "bg-slate-100 text-slate-600"
                   }`}
                 >
                   <Icon className="size-4.5" />
@@ -119,7 +113,9 @@ export function CoinsTransactionList({ transactions }: CoinsTransactionListProps
                   {/* `description` is written for the customer; `notes` is for Operations and
                       can name internal rules, so it is never shown here. */}
                   <span className="block text-xs text-text-muted mt-0.5">
-                    {txn.description} · {formattedDate}
+                    {/* Some kinds ("Expired") already say it all in the label. */}
+                    {txn.description !== meta.label ? `${txn.description} · ` : ""}
+                    {formattedDate}
                   </span>
                 </div>
               </div>
@@ -128,11 +124,11 @@ export function CoinsTransactionList({ transactions }: CoinsTransactionListProps
                 <span
                   data-numeric
                   className={`text-sm font-bold tabular-nums ${
-                    meta.isCredit ? "text-emerald-700" : "text-slate-700"
+                    isCredit ? "text-emerald-700" : "text-slate-700"
                   }`}
                 >
-                  {meta.isCredit ? "+" : "-"}
-                  {txn.amount.toLocaleString("en-IN")} coins
+                  {isCredit ? "+" : "-"}
+                  {Math.abs(txn.amount).toLocaleString("en-IN")} coins
                 </span>
               </div>
             </div>

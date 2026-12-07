@@ -57,6 +57,8 @@ const HREF_BY_KIND: Record<string, (id: string) => string> = {
   STAY: () => "/activity",
   ORDER: () => "/activity",
   LISTING: () => "/activity",
+  // "Your V Coins are ready" (1.125.0): open the Customer's coins.
+  COINS: () => "/account/coins",
 };
 
 /**

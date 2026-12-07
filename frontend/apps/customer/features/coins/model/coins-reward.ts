@@ -22,6 +22,9 @@ export function coinsRewardLine(reward: CoinsReward | null): { text: string; ear
       };
     case "READY":
       return { text: `+${coins} V Coins earned · Ready to use`, earned: true };
+    case "EARNED":
+      // Since spent or expired: earned, but never "ready to use".
+      return { text: `+${coins} V Coins earned`, earned: true };
     case "CANCELLED":
       return { text: `${coins} V Coins cancelled (booking refunded)`, earned: false };
   }

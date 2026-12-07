@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { group, unit } from "../fixtures";
 import {
@@ -58,6 +58,18 @@ describe("shouldCelebratePaid", () => {
     expect(readPaidCelebrated("g-1")).toBe(true);
     // Even if Pay is pressed again in this tab.
     markPayStarted("g-1");
+    expect(shouldCelebratePaid({ group: paid, payStarted: readPayStarted("g-1"), celebrated: readPaidCelebrated("g-1") })).toBe(false);
+  });
+
+  test("closing it still sticks in this tab when the lasting write fails (Safari private mode)", () => {
+    markPayStarted("g-1");
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+
+    markPaidCelebrated("g-1");
+    setItem.mockRestore();
+
     expect(shouldCelebratePaid({ group: paid, payStarted: readPayStarted("g-1"), celebrated: readPaidCelebrated("g-1") })).toBe(false);
   });
 

@@ -88,3 +88,21 @@ def test_nothing_is_sent_before_the_waiting_period_ends() -> None:
 
     assert release_due_coin_grants() == 0
     assert _notices(customer) == []
+
+
+def test_a_notice_that_fails_never_undoes_the_unlock_or_stops_the_sweep(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = _pending(_user("5"))
+    second = _pending(_user("6"))
+
+    def broken(*_args: object) -> None:
+        raise RuntimeError("notice store down")
+
+    monkeypatch.setattr("apps.loyalty.services.coins.notify_coins_ready", broken)
+
+    assert release_due_coin_grants() == 2
+
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert first.status == second.status == CoinGrant.Status.UNLOCKED

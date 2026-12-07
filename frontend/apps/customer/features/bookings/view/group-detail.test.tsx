@@ -494,6 +494,26 @@ describe("work reported done", () => {
     );
   });
 
+  it("never starts the sentence with a blank name", async () => {
+    serve("COMPLETION_SUBMITTED", {
+      ...customerVisit("COMPLETION_SUBMITTED"),
+      partner_display_name: "  ",
+      completion: {
+        id: "c-1",
+        notes: "",
+        safety_damage_declared: false,
+        submitted_at: "2026-09-01T09:22:00.000Z",
+        responds_by: "2026-09-02T09:22:00.000Z",
+        outcomes: [],
+        response: null,
+      },
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText(/^Your professional marked the job done\./)).toBeInTheDocument();
+  });
+
   it("says We're looking into it once the customer reported a problem", async () => {
     serve("DISPUTED", customerVisit("DISPUTED"));
 
