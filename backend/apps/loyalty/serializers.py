@@ -51,6 +51,14 @@ class CoinBurnPreviewResponseSerializer(serializers.Serializer[dict[str, object]
 
 
 class CoinTransactionSerializer(serializers.ModelSerializer[CoinTransaction]):
+    """One line of the Customer's coin history.
+
+    `description` is what customers read ("Fan installation, 4 Aug"). `notes` is kept for older
+    apps; it is written for Operations and can name internal rules, so new screens never show it.
+    """
+
+    description = serializers.SerializerMethodField()
+
     class Meta:
         model = CoinTransaction
         fields = (
@@ -58,9 +66,17 @@ class CoinTransactionSerializer(serializers.ModelSerializer[CoinTransaction]):
             "kind",
             "status",
             "amount",
+            "description",
             "notes",
             "created_at",
         )
+
+    def get_description(self, instance: CoinTransaction) -> str:
+        """What the coins were for, in the Customer's words. Show this, never `notes`."""
+
+        # Built once per page by the view (`coin_transaction_descriptions`), not per row.
+        descriptions: dict[Any, str] = self.context.get("descriptions", {})
+        return descriptions.get(instance.id, "V Coins")
 
 
 class ReferralRewardTierSerializer(serializers.ModelSerializer[ReferralProgramRewardTier]):
