@@ -54,10 +54,11 @@ import {
 } from "../queries";
 import { StatusHero } from "./booking-hero";
 import { NextStepBar } from "./next-step-bar";
+import { PaidCelebration } from "./paid-celebration";
 import {
+  arrivalWindow,
   cleanServiceLabel,
   formatBookingDate,
-  formatBookingTime,
   formatBookingWhen,
   linePresentationLabel,
 } from "./booking-format";
@@ -89,11 +90,6 @@ function InfoRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
       <Text className="min-w-0 flex-1 text-sm text-text-secondary">{children}</Text>
     </View>
   );
-}
-
-function arrivalWindow(unit: FulfilmentUnit): string {
-  const end = new Date(Date.parse(unit.starts_at) + unit.arrival_window_minutes * 60_000).toISOString();
-  return `${formatBookingTime(unit.starts_at)} – ${formatBookingTime(end)}`;
 }
 
 /** Who is coming: the real professional once paid, a reserved place before, nothing while searching. */
@@ -598,6 +594,7 @@ export function GroupDetail({ groupId }: { groupId: string }) {
       footer={payment !== null ? <PayBar group={group} payment={payment} /> : undefined}
     >
         <NextStepBar group={group} />
+        <PaidCelebration group={group} />
 
         <StatusHero group={group} phase={phase} />
 

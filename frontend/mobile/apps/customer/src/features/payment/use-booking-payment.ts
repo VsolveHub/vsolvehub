@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 
 import { useProfileCompletionGate } from "@/features/account/view/profile-completion-dialog";
+import { markPayStarted } from "@/features/bookings/model/celebrations";
 import type { BookingGroup } from "@/features/bookings/queries";
 
 import { paymentPhase, type PaymentAttempt } from "./model/outcome";
@@ -121,7 +122,12 @@ export function useBookingPayment(group: BookingGroup) {
           : "ready";
 
   return {
-    handlePay: () => profileGate.run(() => void executePayment()),
+    handlePay: () =>
+      profileGate.run(() => {
+        // Lets the booking screen say "Booking confirmed" once this payment lands.
+        markPayStarted(group.id);
+        void executePayment();
+      }),
     isPaying: startPayment.isPending || isHandingOff,
     payError,
     state,
