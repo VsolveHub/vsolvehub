@@ -19,6 +19,7 @@ from apps.loyalty.models import (
     CustomerCompletion,
     LoyaltySettings,
 )
+from apps.loyalty.services.notifications import notify_coins_ready
 
 
 class InsufficientCoinsError(Exception):
@@ -504,6 +505,8 @@ def release_due_coin_grants(*, now: datetime | None = None) -> int:
                 status=CoinTransaction.Status.CAPTURED,
                 notes="Waiting period over",
             )
+            # Same transaction as the unlock: both are saved, or neither is.
+            notify_coins_ready(grant, amount)
             released += 1
     return released
 

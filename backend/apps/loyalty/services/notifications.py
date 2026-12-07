@@ -3,6 +3,7 @@
 from uuid import UUID
 
 from apps.foundation.models import OutboxEvent
+from apps.loyalty.models import CoinGrant
 from apps.notifications.models import NotificationIntent
 from apps.notifications.services import request_notification
 
@@ -28,4 +29,22 @@ def notify_booking_completed(event: OutboxEvent) -> NotificationIntent | None:
         template_code="booking_completed",
         context={"booking_id": str(booking_id)},
         idempotency_key=f"notify-booking-completed:{booking_id}",
+    )
+
+
+def notify_coins_ready(grant: CoinGrant, coins: int) -> NotificationIntent:
+    """Tell the Customer their coins left the waiting period and can be spent.
+
+    In-app, which also reaches their phone as a push; one notice per grant, however often the
+    release task runs. The notice opens their coins (`target_kind` COINS, the grant's id).
+    """
+
+    return request_notification(
+        recipient_id=grant.customer_id,
+        purpose="loyalty.coins_ready",
+        channel=NotificationIntent.Channel.IN_APP,
+        audience=NotificationIntent.Audience.CUSTOMER,
+        template_code="customer_coins_ready",
+        context={"coins": coins, "target_kind": "COINS", "target_id": str(grant.id)},
+        idempotency_key=f"coins-ready:{grant.id}",
     )
