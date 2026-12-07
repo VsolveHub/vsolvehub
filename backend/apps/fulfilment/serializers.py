@@ -46,6 +46,7 @@ from apps.fulfilment.models import (
 from apps.locations.models import Address
 from apps.locations.pins import directions_url
 from apps.locations.serializers import PartnerSiteAddressSerializer, site_address_payload
+from apps.loyalty.services.rewards import coins_reward_for_booking
 from apps.payouts.models import PartnerLedgerEntry
 from apps.payouts.services import estimated_booking_earning
 
@@ -315,6 +316,14 @@ def _requests_of(booking: Booking) -> list[MoreTimeRequest]:
     return sorted(booking.more_time_requests.all(), key=lambda row: row.created_at, reverse=True)
 
 
+class CoinsRewardSerializer(serializers.Serializer[object]):
+    """The V Coins this visit earned: waiting, ready to use, or cancelled (after a refund)."""
+
+    coins = serializers.IntegerField(min_value=0)
+    status = serializers.ChoiceField(choices=("WAITING", "READY", "CANCELLED"))
+    usable_from = serializers.DateTimeField(allow_null=True)
+
+
 class CustomerBookingSerializer(serializers.ModelSerializer[Booking]):
     """One visit, as the Customer who paid for it sees it.
 
@@ -335,6 +344,7 @@ class CustomerBookingSerializer(serializers.ModelSerializer[Booking]):
     cancellation_preview = serializers.SerializerMethodField()
     reschedule_preview = serializers.SerializerMethodField()
     more_time = serializers.SerializerMethodField()
+    coins_reward = serializers.SerializerMethodField()
     server_now = serializers.SerializerMethodField()
 
     class Meta:
@@ -360,9 +370,17 @@ class CustomerBookingSerializer(serializers.ModelSerializer[Booking]):
             "completion",
             "cancellation_preview",
             "reschedule_preview",
+            "coins_reward",
             "server_now",
         )
         read_only_fields = fields
+
+    @extend_schema_field(CoinsRewardSerializer(allow_null=True))
+    def get_coins_reward(self, instance: Booking) -> Any:
+        """The Customer's own coins for this visit; null when it earned none (or none yet)."""
+
+        reward = coins_reward_for_booking(customer_id=instance.customer_id, booking_id=instance.id)
+        return None if reward is None else CoinsRewardSerializer(reward).data
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_partner_phone(self, instance: Booking) -> str | None:
