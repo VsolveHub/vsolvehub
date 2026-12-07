@@ -52,6 +52,7 @@ import {
 } from "./booking-format";
 import { GROUP_STATUS_LABELS, UnitStatusBadge } from "./group-status";
 import { NextStepBar } from "./next-step-bar";
+import { PaidCelebration } from "./paid-celebration";
 import {
   MultiVisitOverviewCard,
   PaidGroupPaymentCard,
@@ -560,6 +561,7 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
       <Header title={bookingTitle(group)} subtitle={`Requested ${formatBookingWhen(group.created_at)}`} />
 
       <NextStepBar group={group} />
+      <PaidCelebration group={group} />
 
       <div className="space-y-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:space-y-0">
         <div className="min-w-0 space-y-4 lg:col-span-8">
