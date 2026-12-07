@@ -130,9 +130,6 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
               </View>
               <Text className="text-lg font-extrabold text-navy-900">Saved addresses</Text>
             </View>
-            <Text className="mt-2 text-sm leading-relaxed text-text-secondary">
-              Where we send someone when you book. Pick one at checkout instead of typing it again.
-            </Text>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -152,6 +149,10 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
             <Text className="text-sm font-bold text-action-strong">Add address</Text>
           </Pressable>
         </View>
+
+        <Text className="text-sm leading-relaxed text-text-secondary">
+          Where we send someone when you book. Pick one at checkout instead of typing it again.
+        </Text>
 
         {addressesQuery.isPending ? (
           <View className="py-8 items-center justify-center">

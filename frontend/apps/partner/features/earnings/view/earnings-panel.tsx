@@ -24,6 +24,7 @@ import {
 import { EarningsChart, toDailyEarnings } from "./earnings-chart";
 import { PayoutAccountCard } from "./payout-account-card";
 import { WithdrawCard } from "./withdraw-card";
+import { usePartnerWorkspaceGrants } from "@/features/workspace/queries";
 
 /**
  * What the Partner has earned.
@@ -173,6 +174,8 @@ export function EarningsPanel() {
   const balance = usePartnerBalance();
   const ledger = usePartnerLedger();
   const performance = usePartnerPerformance();
+  const workspaceGrants = usePartnerWorkspaceGrants();
+  const hasStayWorkspace = workspaceGrants.grants?.some((grant) => grant.workspaceKey === "A9_STAY") ?? false;
 
   if (balance.isPending) {
     return (
@@ -202,6 +205,12 @@ export function EarningsPanel() {
 
   return (
     <div className="space-y-5">
+      {hasStayWorkspace ? (
+        <div className="rounded-card border border-info-line bg-info-surface p-4 text-sm leading-5 text-info-text">
+          {t("money.earnings.staysNotIncluded")} {" "}
+          <Link className="font-semibold underline underline-offset-2" href="/stays/bookings">{t("stays.sections.bookings")}</Link>
+        </div>
+      ) : null}
       {/* Warning banner */}
       {data.held_paise > 0 ? (
         <div className="flex gap-3 rounded-card border border-warning-line bg-warning-surface p-4">

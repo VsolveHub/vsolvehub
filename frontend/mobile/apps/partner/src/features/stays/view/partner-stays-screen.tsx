@@ -1,8 +1,10 @@
-import { Button, EmptyState, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
+import { Button } from "./stays-controls";
+import { EmptyState, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock } from "lucide-react-native";
+import { useRouter } from "expo-router";
 
 import {
   type PartnerStayVisit,
@@ -10,7 +12,6 @@ import {
   type StayProperty,
   type StayReservation,
   type StayReservationAction,
-  type StayUnit,
   type VisitDeclineReason,
   clockWindow,
   dayLabel,
@@ -34,7 +35,6 @@ import { EnquiryCard } from "./enquiry-card";
 import { VisitCard } from "./visit-card";
 import { StayReservationCard } from "./stay-reservation-card";
 import { PropertySheet } from "./property-sheet";
-import { UnitSheet } from "./unit-sheet";
 import { VisitingHoursSheet } from "./visiting-hours-sheet";
 import { StaySummaryCards } from "./stay-summary-cards";
 import { StayEnquiryDetailSheet } from "./stay-enquiry-detail-sheet";
@@ -57,6 +57,7 @@ export function PartnerStaysScreen({
   initialTab?: "properties" | "enquiries" | "visits" | "bookings";
 }) {
   const tr = useT();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<"properties" | "enquiries" | "visits" | "bookings">(initialTab);
 
@@ -65,10 +66,6 @@ export function PartnerStaysScreen({
   const [propertySheetOpen, setPropertySheetOpen] = useState(false);
   const [editingProperty, setEditingProperty] = useState<StayProperty | null>(null);
 
-  // Unit Sheet
-  const [unitSheetOpen, setUnitSheetOpen] = useState(false);
-  const [unitProperty, setUnitProperty] = useState<StayProperty | null>(null);
-  const [editingUnit, setEditingUnit] = useState<StayUnit | null>(null);
 
   // Visiting Hours Sheet
   const [visitingHoursSheetOpen, setVisitingHoursSheetOpen] = useState(false);
@@ -260,114 +257,15 @@ export function PartnerStaysScreen({
 
   // Reservations
   const allReservations = useMemo(() => reservationsQuery.data ?? [], [reservationsQuery.data]);
-  const confirmedReservationsCount = allReservations.filter(
-    (r) => r.status === "CONFIRMED",
-  ).length;
-
-  return (
+return (
     <View className="flex-1 bg-canvas">
-      <ScrollView
+      <ScrollView showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="px-4 py-4 pb-32"
+        contentContainerClassName="mx-auto w-full max-w-5xl gap-6 px-4 py-6 pb-24"
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />}
       >
-        {/* Hero Section */}
-        <View className="mb-4">
-          <Text className="text-xs font-semibold uppercase tracking-[0.18em] text-signal-500">
-            {tr("screens.stayListings")}
-          </Text>
-          <Text className="mt-1 text-2xl font-black tracking-tight text-navy-900">
-            {tr("stays.workspace.heading")}
-          </Text>
-          <Text className="mt-1.5 text-xs font-medium leading-relaxed text-text-secondary">
-            {tr("stays.workspace.intro")}
-          </Text>
-          <Pressable
-            onPress={() => {
-              setEditingProperty(null);
-              setPropertySheetOpen(true);
-            }}
-            className="mt-3.5 self-start rounded-xl bg-signal-500 px-4 py-2.5 shadow-xs active:opacity-90"
-          >
-            <Text className="text-xs font-bold text-white">{tr("stays.workspace.addProperty")}</Text>
-          </Pressable>
-        </View>
-
-        {/* Segmented Section Tabs */}
-        <View className="mb-4 flex-row items-center rounded-2xl border border-line/60 bg-surface-sunken p-1">
-          <Pressable
-            onPress={() => setTab("properties")}
-            className={cn(
-              "flex-1 items-center justify-center rounded-xl py-2 px-3",
-              tab === "properties"
-                ? "bg-surface shadow-xs"
-                : "bg-transparent active:bg-surface-hover/50"
-            )}
-          >
-            <Text
-              className={cn(
-                "text-xs",
-                tab === "properties"
-                  ? "font-bold text-navy-900"
-                  : "font-semibold text-text-secondary"
-              )}
-            >
-              {tr("stays.sections.properties")}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setTab("enquiries")}
-            className={cn(
-              "flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2 px-3",
-              tab === "enquiries"
-                ? "bg-surface shadow-xs"
-                : "bg-transparent active:bg-surface-hover/50"
-            )}
-          >
-            <Text
-              className={cn(
-                "text-xs",
-                tab === "enquiries"
-                  ? "font-bold text-navy-900"
-                  : "font-semibold text-text-secondary"
-              )}
-            >
-              {tr("stays.sections.enquiries")}
-            </Text>
-            {openEnquiriesCount > 0 ? (
-              <View className="rounded-full bg-signal-500 px-1.5 py-0.2">
-                <Text className="text-xs font-bold text-white">{openEnquiriesCount}</Text>
-              </View>
-            ) : null}
-          </Pressable>
-
-          <Pressable
-            onPress={() => setTab("visits")}
-            className={cn(
-              "flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2 px-3",
-              tab === "visits"
-                ? "bg-surface shadow-xs"
-                : "bg-transparent active:bg-surface-hover/50"
-            )}
-          >
-            <Text
-              className={cn(
-                "text-xs",
-                tab === "visits"
-                  ? "font-bold text-navy-900"
-                  : "font-semibold text-text-secondary"
-              )}
-            >
-              {tr("stays.sections.visits")}
-            </Text>
-            {requestedVisitsCount > 0 ? (
-              <View className="rounded-full bg-signal-500 px-1.5 py-0.2">
-                <Text className="text-xs font-bold text-white">{requestedVisitsCount}</Text>
-              </View>
-            ) : null}
-          </Pressable>
-        </View>
+        <View className="flex-row flex-wrap items-end justify-between gap-3"><View className="w-full"><Text className="text-xs font-semibold uppercase tracking-[0.18em] text-action">{tr("stays.workspace.eyebrow")}</Text><Text className="mt-1 text-2xl font-extrabold text-navy-900">{tr("stays.workspace.heading")}</Text><Text className="mt-1 text-sm leading-5 text-text-secondary">{tr("stays.workspace.intro")}</Text></View><Button onPress={() => { setEditingProperty(null); setPropertySheetOpen(true); }}>{tr("stays.workspace.addProperty")}</Button></View>
+        <View className="flex-row gap-1 rounded-control bg-surface-sunken p-1 lg:hidden">{(["properties", "enquiries", "visits"] as const).map(item => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: tab === item }} onPress={() => { setTab(item); if (item !== "properties") router.push('/stays/' + item); }} className={cn("min-h-10 flex-1 items-center justify-center rounded-control px-3", tab === item && "bg-surface shadow-sm")}><Text className={cn("text-sm font-bold tracking-tight", tab === item ? "text-text" : "text-text-secondary")}>{tr('stays.sections.' + item)}</Text></Pressable>)}</View>
 
         {actionError ? (
           <View className="mb-3 rounded-lg bg-rose-50 p-3">
@@ -428,8 +326,7 @@ export function PartnerStaysScreen({
                       setPropertySheetOpen(true);
                     }}
                     onManageRooms={(p) => {
-                      setUnitProperty(p);
-                      setUnitSheetOpen(true);
+                      router.push(`/stays/properties/${p.id}/rooms`);
                     }}
                     onVisitingHours={(p) => {
                       setVisitingHoursProperty(p);
@@ -669,12 +566,6 @@ export function PartnerStaysScreen({
         editingProperty={editingProperty}
       />
 
-      <UnitSheet
-        open={unitSheetOpen}
-        onOpenChange={setUnitSheetOpen}
-        property={unitProperty}
-        editingUnit={editingUnit}
-      />
 
       <VisitingHoursSheet
         open={visitingHoursSheetOpen}

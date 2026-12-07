@@ -3,6 +3,9 @@ import type { Catalog, Locale } from "@vsolve/mobile-ui";
 /** `/me/*` — profile, rate card, crew, language, account, specialist-work (capability). */
 
 const en: Catalog = {
+  "me.home.documentsTitle": "Application & KYC Documents",
+  "me.home.documentsSubtitle": "Verified KYC files, agreements & records",
+  "me.home.sectionNotifications": "Notifications",
   "me.language.backToAccount": "Back to Account",
   "me.language.confirm": "Confirm language",
   "me.language.title": "App Language",
@@ -355,6 +358,9 @@ const en: Catalog = {
 };
 
 const te: Catalog = {
+  "me.home.documentsTitle": "అప్లికేషన్ & KYC పత్రాలు",
+  "me.home.documentsSubtitle": "ధృవీకరించిన KYC ఫైళ్లు, ఒప్పందాలు & రికార్డులు",
+  "me.home.sectionNotifications": "నోటిఫికేషన్లు",
   "me.language.backToAccount": "అకౌంట్‌కి తిరిగి వెళ్ళండి",
   "me.language.confirm": "భాష కన్ఫర్మ్ చేయండి",
   "me.language.title": "యాప్ భాష",
@@ -706,6 +712,9 @@ const te: Catalog = {
 };
 
 const hi: Catalog = {
+  "me.home.documentsTitle": "आवेदन और KYC दस्तावेज़",
+  "me.home.documentsSubtitle": "सत्यापित KYC फ़ाइलें, समझौते और रिकॉर्ड",
+  "me.home.sectionNotifications": "सूचनाएं",
   "me.language.backToAccount": "अकाउंट पर वापस जाएं",
   "me.language.confirm": "भाषा कन्फर्म करें",
   "me.language.title": "ऐप की भाषा",

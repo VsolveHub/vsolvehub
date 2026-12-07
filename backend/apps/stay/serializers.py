@@ -95,6 +95,8 @@ class UnitSerializer(serializers.ModelSerializer[Unit]):
             "media",
             "looks",
             "name",
+            "room_type",
+            "configuration_name",
             "sharing_count",
             "quantity",
             #: Rooms of this type a guest can ask for right now.
@@ -109,17 +111,25 @@ class UnitSerializer(serializers.ModelSerializer[Unit]):
 class RoomSerializer(serializers.ModelSerializer[Room]):
     """One numbered room, as the host manages it. Guests never see room numbers."""
 
+    #: Priced beds/units guests can book online. Zero means this room still needs setup.
+    space_count = serializers.SerializerMethodField()
+
+    def get_space_count(self, obj: Room) -> int:
+        return len(obj.spaces.all())
+
     class Meta:
         model = Room
         fields = (
             "id",
             "look",
             "number",
+            "floor",
             "status",
             "occupant_name",
             "booked_enquiry",
             "booked_visit",
             "booked_at",
+            "space_count",
         )
 
 
@@ -171,6 +181,10 @@ def _active_config(obj: Property) -> A9VariantConfiguration | None:
 
 
 def _extract_booking_mode(obj: Property) -> str:
+    from apps.stay.platform import policy  # noqa: PLC0415
+
+    if policy(obj).get("enabled"):
+        return "RESERVATION"
     config = _active_config(obj)
     if config is None:
         return str(A9VariantConfiguration.BookingMode.ENQUIRY)
@@ -179,6 +193,11 @@ def _extract_booking_mode(obj: Property) -> str:
 
 def _extract_price_period(obj: Property) -> str:
     """What room rates are quoted per: ``NIGHT`` or ``MONTH``."""
+    from apps.stay.platform import policy  # noqa: PLC0415
+
+    display = policy(obj).get("display_period")
+    if policy(obj).get("enabled") and display in ("HOUR", "DAY", "NIGHT", "WEEK", "MONTH"):
+        return str(display)
     config = _active_config(obj)
     if config is None:
         return str(A9VariantConfiguration.PricePeriod.MONTH)
@@ -418,12 +437,16 @@ class PartnerPropertySerializer(PropertySerializer):
     """
 
     units = PartnerUnitSerializer(many=True, read_only=True)
+    managed_floors = serializers.ListField(
+        child=serializers.CharField(max_length=60), read_only=True
+    )
     visit_slots = serializers.SerializerMethodField()
     visit_blocked_dates = serializers.SerializerMethodField()
 
     class Meta(PropertySerializer.Meta):
         fields = (
             *PropertySerializer.Meta.fields,
+            "managed_floors",
             # The exact pin, for the host only. Guests get `area_latitude`/`area_longitude`.
             "latitude",
             "longitude",
@@ -490,6 +513,7 @@ class StayTaxonomySubcategorySerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class CreatePropertySerializer(PropertyPinFields):
+    total_floors = serializers.IntegerField(min_value=1, max_value=100, required=False)
     variant_id = serializers.UUIDField()
     title = serializers.CharField(max_length=180)
     description = serializers.CharField(required=False, allow_blank=True, default="")
@@ -526,10 +550,15 @@ class CreateUnitSerializer(serializers.Serializer[dict[str, Any]]):
     name = serializers.CharField(max_length=120)
     nightly_rate_paise = serializers.IntegerField(min_value=1)
     sharing_count = serializers.IntegerField(min_value=1, required=False, default=1)
-    quantity = serializers.IntegerField(min_value=1, max_value=500, required=False, default=1)
+    quantity = serializers.IntegerField(min_value=0, max_value=500, required=False, default=1)
+    room_type_id = serializers.UUIDField(required=False, allow_null=True)
+    configuration_name = serializers.CharField(max_length=60, required=False, allow_blank=True)
+    room_floors = serializers.ListField(
+        child=serializers.CharField(max_length=60, allow_blank=True), required=False, max_length=500
+    )
     #: Defaults to the sharing count when omitted.
     max_guests = serializers.IntegerField(min_value=1, max_value=50, required=False)
-    attributes = serializers.JSONField(required=False, default=dict)
+    attributes = serializers.DictField(required=False, default=dict)
     is_active = serializers.BooleanField(required=False, default=True)
     #: Numbers for each room ("101", "102"). When given, ``quantity`` is their count.
     room_numbers = serializers.ListField(
@@ -568,18 +597,23 @@ class AddLookMediaSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class UpdateUnitSerializer(serializers.Serializer[dict[str, Any]]):
+    configuration_name = serializers.CharField(max_length=60, required=False)
     name = serializers.CharField(max_length=120, required=False)
     nightly_rate_paise = serializers.IntegerField(min_value=1, required=False)
     sharing_count = serializers.IntegerField(min_value=1, required=False)
     quantity = serializers.IntegerField(min_value=1, max_value=500, required=False)
     max_guests = serializers.IntegerField(min_value=1, max_value=50, required=False)
-    attributes = serializers.JSONField(required=False)
+    attributes = serializers.DictField(required=False)
     is_active = serializers.BooleanField(required=False)
 
 
 class PartnerReservationActionSerializer(serializers.Serializer[dict[str, Any]]):
     #: Required when cancelling: it is the explanation the guest receives.
     reason = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+    deposit_return_paise = serializers.IntegerField(min_value=0, required=False)
+    deposit_deduction_reason = serializers.CharField(
+        max_length=240, required=False, allow_blank=True, default=""
+    )
 
 
 class CreateEnquirySerializer(serializers.Serializer[dict[str, Any]]):
@@ -707,6 +741,9 @@ class StayModerationSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class StayReservationSerializer(serializers.ModelSerializer[StayReservation]):
+    space_label = serializers.CharField(source="space.label", read_only=True, default="")
+    room_number = serializers.CharField(source="space.room.number", read_only=True, default="")
+    floor = serializers.CharField(source="space.room.floor", read_only=True, default="")
     property_title = serializers.CharField(source="property.title", read_only=True)
     unit_name = serializers.CharField(source="unit.name", read_only=True, default="Standard room")
     customer_name = serializers.CharField(source="customer.full_name", read_only=True)
@@ -724,6 +761,20 @@ class StayReservationSerializer(serializers.ModelSerializer[StayReservation]):
             "customer_name",
             "customer_phone",
             "payment_attempt",
+            "space",
+            "space_label",
+            "room_number",
+            "floor",
+            "starts_at",
+            "ends_at",
+            "price_period",
+            "stay_length",
+            "guest_name",
+            "guest_phone",
+            "deposit_paise",
+            "deposit_deduction_paise",
+            "deposit_deduction_reason",
+            "due_now_paise",
             "status",
             "check_in",
             "check_out",
@@ -773,6 +824,7 @@ class OpsCancelStayReservationSerializer(serializers.Serializer[dict[str, Any]])
 
 
 class AddRoomSerializer(serializers.Serializer[dict[str, Any]]):
+    floor = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
     number = serializers.CharField(max_length=40)
     available = serializers.BooleanField(required=False, default=True)
     #: Share this existing look's photos. Omit (and omit ``new_look``) for the first look.
@@ -782,11 +834,16 @@ class AddRoomSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class UpdateRoomSerializer(serializers.Serializer[dict[str, Any]]):
+    floor = serializers.CharField(max_length=60, required=False, allow_blank=True)
     number = serializers.CharField(max_length=40, required=False)
     #: Move the room to another look of its type.
     look_id = serializers.UUIDField(required=False)
     #: The ON / OFF switch. Not for booked rooms: use the "release" action.
     available = serializers.BooleanField(required=False)
+
+
+class PropertyFloorsSerializer(serializers.Serializer[dict[str, Any]]):
+    floors = serializers.ListField(child=serializers.CharField(max_length=60), max_length=100)
 
 
 class MarkRoomBookedSerializer(serializers.Serializer[dict[str, Any]]):
@@ -798,6 +855,8 @@ class MarkRoomBookedSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class HostStaySummarySerializer(serializers.Serializer[dict[str, Any]]):
+    total_beds = serializers.IntegerField()
+    total_bookings = serializers.IntegerField()
     total_properties = serializers.IntegerField()
     live_properties = serializers.IntegerField()
     total_rooms = serializers.IntegerField()

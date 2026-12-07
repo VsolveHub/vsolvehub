@@ -21,6 +21,7 @@ import {
   type WorkspaceNavItem,
 } from "@/features/workspace/registry";
 import { usePartnerWorkspaceGrants } from "@/features/workspace/queries";
+import { StaysPortalShell } from "@/features/stays/view/stays-portal-shell";
 
 export default function TabsLayout() {
   const t = useT();
@@ -87,6 +88,10 @@ export default function TabsLayout() {
   const homeItems = activeNav.filter((item) => item.href === "/home" || item.label === "Home");
   const otherItems = activeNav.filter((item) => item.href !== "/home" && item.label !== "Home");
   const tabItems = [...homeItems, ...otherItems];
+
+  if (pathname === "/stays" || pathname.startsWith("/stays/") || ((pathname === "/home" || pathname === "/money" || pathname === "/me") && specialty === "stays")) {
+    return <><StaysPortalShell pathname={pathname} items={tabItems} onAlerts={() => setAlertsOpen(true)} navigation={tabItems.map(item => renderTab(item, pathname, router, setAlertsOpen, unread, badge))}><Slot /></StaysPortalShell><NotificationPanel open={alertsOpen} onOpenChange={setAlertsOpen} unreadCount={unread} workspaceKeys={(grants.grants ?? []).map(grant => grant.workspaceKey)} /></>;
+  }
 
   return (
     <View className={cn("flex-1", isDarkHero ? "bg-navy-900" : "bg-canvas")}>

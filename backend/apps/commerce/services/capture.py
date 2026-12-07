@@ -529,6 +529,10 @@ def capture_authorized_payment(*, attempt_id: UUID) -> PaymentAttempt:
         return attempt
     if not _group_attempt_still_payable(attempt):
         return _decline_capture(attempt_id=attempt.id)
+    if attempt.purpose == PaymentAttempt.Purpose.A9_STAY_RESERVATION:
+        from apps.stay.payment_policy import require_sandbox_provider  # noqa: PLC0415
+
+        require_sandbox_provider(attempt.provider)
     provider = get_payment_provider(provider_code=attempt.provider)
     try:
         payment = provider.capture_payment(

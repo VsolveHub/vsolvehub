@@ -169,9 +169,10 @@ def test_stay_property_capacity_gating(stays_sub_setup):
         host=host,
         variant_id=variant.id,
         title="Host Property 1",
-        monthly_rate_paise=1500000,
+        image_urls=["https://cdn.example.com/cover.jpg"],
+        nightly_rate_paise=1500000,
     )
-    with pytest.raises(StayPlanCapError, match="Active subscription plan required"):
+    with pytest.raises(StayPlanCapError, match="active subscription plan is required"):
         submit_property(prop=p1, host=host)
 
     # 2. Host purchases Basic plan (limit: 2)
@@ -196,7 +197,8 @@ def test_stay_property_capacity_gating(stays_sub_setup):
         host=host,
         variant_id=variant.id,
         title="Host Property 2",
-        monthly_rate_paise=1800000,
+        image_urls=["https://cdn.example.com/cover.jpg"],
+        nightly_rate_paise=1800000,
     )
     submit_property(prop=p2, host=host)
     p2.moderation_status = Property.ModerationStatus.APPROVED
@@ -208,9 +210,10 @@ def test_stay_property_capacity_gating(stays_sub_setup):
         host=host,
         variant_id=variant.id,
         title="Host Property 3",
-        monthly_rate_paise=2200000,
+        image_urls=["https://cdn.example.com/cover.jpg"],
+        nightly_rate_paise=2200000,
     )
-    with pytest.raises(StayPlanCapError, match="reached their property limit"):
+    with pytest.raises(StayPlanCapError, match="allows at most 2 live properties"):
         submit_property(prop=p3, host=host)
 
 
@@ -242,13 +245,19 @@ def test_resuming_paused_property_respects_capacity(stays_sub_setup):
     p2.save(update_fields=("moderation_status", "listing_status"))
 
     # p3 was previously PAUSED
-    p3 = create_property(host=host, variant_id=variant.id, title="Prop 3")
+    p3 = create_property(
+        host=host,
+        variant_id=variant.id,
+        title="Prop 3",
+        nightly_rate_paise=1500000,
+        image_urls=["https://cdn.example.com/cover.jpg"],
+    )
     p3.moderation_status = Property.ModerationStatus.APPROVED
     p3.listing_status = Property.ListingStatus.PAUSED
     p3.save(update_fields=("moderation_status", "listing_status"))
 
     # Resuming p3 must fail because host already has 2 LIVE properties
-    with pytest.raises(StayPlanCapError, match="reached their property limit"):
+    with pytest.raises(StayPlanCapError, match="allows at most 2 live properties"):
         set_property_listing(prop=p3, host=host, action="resume")
 
 
@@ -265,9 +274,8 @@ def test_stay_subscription_purchase_and_capture(stays_sub_setup):
     assert sub.payment_attempt.amount_paise == basic_plan.price_paise
 
     # Complete payment
-    activated = complete_stay_subscription_payment(
-        subscription_id=sub.id, payment_attempt_id=sub.payment_attempt.id
-    )
+    complete_stay_subscription_payment(payment_attempt_id=sub.payment_attempt.id)
+    activated = StaySubscription.objects.get(id=sub.id)
     assert activated.status == StaySubscription.Status.ACTIVE
     assert activated.starts_at is not None
     assert activated.ends_at is not None

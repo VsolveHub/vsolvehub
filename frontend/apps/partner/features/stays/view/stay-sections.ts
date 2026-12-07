@@ -20,7 +20,7 @@ import type { SectionNavItem } from "@/features/workspace/view/section-nav";
  */
 export const STAY_SECTIONS: ReadonlyArray<{ href: string; labelKey: string }> = [
   { href: "/stays", labelKey: "stays.sections.properties" },
-  // Stays are enquiry-only now; the old paid "Bookings" page is reachable by URL only.
+  { href: "/stays/bookings", labelKey: "stays.sections.bookings" },
   { href: "/stays/enquiries", labelKey: "stays.sections.enquiries" },
   { href: "/stays/visits", labelKey: "stays.sections.visits" },
 ];

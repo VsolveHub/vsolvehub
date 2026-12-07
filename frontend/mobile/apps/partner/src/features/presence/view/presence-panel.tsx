@@ -59,9 +59,9 @@ function AreaPickerButton({
         disabled ? "opacity-50" : "active:bg-surface-sunken"
       )}
     >
-      <View className="flex-row items-center gap-2.5">
-        <MapPin size={18} color="#64748B" />
-        <View className="min-w-0">
+      <View className="min-w-0 flex-1 flex-row items-center gap-2.5">
+        <MapPin size={18} color="#64748B" className="shrink-0" />
+        <View className="min-w-0 flex-1">
           <Text className="text-xs font-bold uppercase tracking-[0.06em] text-text-muted">
             {t("screens.workingIn")}
           </Text>
@@ -70,7 +70,7 @@ function AreaPickerButton({
           </Text>
         </View>
       </View>
-      <ChevronDown size={18} color="#64748B" />
+      <ChevronDown size={18} color="#64748B" className="shrink-0" />
     </Pressable>
   );
 }

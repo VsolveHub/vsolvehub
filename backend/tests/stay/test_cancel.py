@@ -16,7 +16,7 @@ from apps.catalog.models import (
 )
 from apps.commerce.models import PaymentAttempt
 from apps.identity.models import Role, UserRole
-from apps.partners.models import PartnerCapability, PartnerProfile
+from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
 from apps.stay.models import Property, StayEnquiry, StayReservation, Unit, UnitReservation
 from apps.stay.services import (
     StayStateError,
@@ -80,6 +80,9 @@ def _seed(*, booking_mode: str, slug: str) -> tuple[Property, Unit, PartnerProfi
     partner, _ = PartnerProfile.objects.get_or_create(
         user=host_user,
         defaults={"display_name": f"Host {slug}"},
+    )
+    PartnerApplication.objects.get_or_create(
+        partner=partner, defaults={"status": PartnerApplication.Status.APPROVED}
     )
     PartnerCapability.objects.get_or_create(
         partner=partner,

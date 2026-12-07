@@ -83,36 +83,23 @@ def stay_env(db):  # noqa: ARG001
     host_user = User.objects.create_user(
         phone_number="+919876543210", email="host@example.com", full_name="Host User"
     )
-    app = PartnerApplication.objects.create(
-        user=host_user,
-        business_name="Host Stays",
-        experience_years=3,
-        aadhaar_hash="host123",
-        status=PartnerApplication.Status.APPROVED,
-    )
     partner = PartnerProfile.objects.create(
         user=host_user,
-        application=app,
         display_name="Host Stays",
-        operating_city="Bengaluru",
-        rating=5.0,
     )
-    PartnerCapability.objects.create(
-        partner=partner,
-        archetype="A9_STAY",
-        status="APPROVED",
-    )
-    UserRole.objects.create(user=host_user, role=Role.PARTNER)
+    PartnerApplication.objects.create(partner=partner, status=PartnerApplication.Status.APPROVED)
+    for variant in (variant_res, variant_enq):
+        PartnerCapability.objects.create(
+            partner=partner, variant=variant, archetype="A9_STAY", status="APPROVED"
+        )
 
     cust_user = User.objects.create_user(
         phone_number="+919876543211", email="guest@example.com", full_name="Guest User"
     )
-    UserRole.objects.create(user=cust_user, role=Role.CUSTOMER)
 
     ops_user = User.objects.create_user(
         phone_number="+919876543212", email="ops@example.com", full_name="Ops User"
     )
-    UserRole.objects.create(user=ops_user, role=Role.OPERATIONS)
 
     return {
         "variant_res": variant_res,
@@ -121,6 +108,12 @@ def stay_env(db):  # noqa: ARG001
         "guest": cust_user,
         "ops": ops_user,
     }
+
+
+def _role_client(user, role_code):
+    role, _ = Role.objects.get_or_create(code=role_code, defaults={"name": role_code.title()})
+    UserRole.objects.get_or_create(user=user, role=role, revoked_at=None)
+    return force_role_client(user=user, role_code=role_code)
 
 
 def _create_published_prop(variant, partner, title="Test Prop", nightly_rate_paise=100000):
@@ -262,7 +255,7 @@ def test_stay_review_for_reservation_customer(stay_env, client):
     assert exc.value.code == "duplicate_review"
 
     # API endpoint test
-    force_role_client(client, stay_env["guest"], Role.CUSTOMER)
+    client = _role_client(stay_env["guest"], "customer")
     resp = client.post(
         "/api/v1/stays/reviews",
         data={
@@ -271,11 +264,11 @@ def test_stay_review_for_reservation_customer(stay_env, client):
             "rating": 5,
             "comment": "Super clean stay!",
         },
-        content_type="application/json",
+        format="json",
     )
     # Since guest already submitted a review above, endpoint should reject duplicate
     assert resp.status_code == status.HTTP_400_BAD_REQUEST
-    assert resp.data["code"] == "duplicate_review"
+    assert resp.json()["error"]["code"] == "duplicate_review"
 
 
 @pytest.mark.django_db
@@ -293,11 +286,11 @@ def test_ops_cancel_reservation(stay_env, client):
         check_out=check_out,
     )
 
-    force_role_client(client, stay_env["ops"], Role.OPERATIONS)
+    client = _role_client(stay_env["ops"], "operations")
     resp = client.post(
         f"/api/v1/ops/stays/reservations/{res.id}/cancel",
         data={"reason": "Emergency site closure"},
-        content_type="application/json",
+        format="json",
     )
     assert resp.status_code == status.HTTP_200_OK
     assert resp.data["status"] == "CANCELLED"
@@ -329,11 +322,11 @@ def test_ops_cannot_cancel_and_refund_once_the_guest_has_arrived(stay_env, clien
     )
     StayReservation.objects.filter(id=res.id).update(status=stayed_status)
 
-    force_role_client(client, stay_env["ops"], Role.OPERATIONS)
+    client = _role_client(stay_env["ops"], "operations")
     resp = client.post(
         f"/api/v1/ops/stays/reservations/{res.id}/cancel",
         data={"reason": "Guest complained"},
-        content_type="application/json",
+        format="json",
     )
 
     assert resp.status_code >= status.HTTP_400_BAD_REQUEST
@@ -346,7 +339,7 @@ def test_ops_cannot_cancel_and_refund_once_the_guest_has_arrived(stay_env, clien
 def test_partner_property_media_management(stay_env, client):
     prop = _create_published_prop(stay_env["variant_res"], stay_env["partner"])
 
-    force_role_client(client, stay_env["partner"].user, Role.PARTNER)
+    client = _role_client(stay_env["partner"].user, "partner")
 
     # Add photo — only a photo this partner uploaded may be attached.
     StayPhotoUpload.objects.create(
@@ -362,9 +355,9 @@ def test_partner_property_media_management(stay_env, client):
             "url": "https://cdn.example.com/media/stay-ads/test/balcony.jpg",
             "caption": "Balcony view",
         },
-        content_type="application/json",
+        format="json",
     )
-    assert add_resp.status_code == status.HTTP_201_CREATED
+    assert add_resp.status_code == status.HTTP_201_CREATED, add_resp.json()
     media_id = add_resp.data["id"]
 
     prop.refresh_from_db()
@@ -387,7 +380,7 @@ def test_max_stay_nights_exceeded(stay_env):
 
     with pytest.raises(StayStateError) as exc_info:
         create_reservation(
-            customer=stay_env["customer"],
+            customer=stay_env["guest"],
             property_id=prop.id,
             unit_id=unit.id,
             check_in=check_in,
@@ -416,10 +409,10 @@ def test_stay_sorting_price_and_rating(stay_env, client):
 
     # Ratings
     StayReview.objects.create(
-        property=prop1, customer=stay_env["customer"], rating=RATING_THREE, body="Average"
+        property=prop1, customer=stay_env["guest"], rating=RATING_THREE, body="Average"
     )
     StayReview.objects.create(
-        property=prop2, customer=stay_env["customer"], rating=TARGET_RATING, body="Superb"
+        property=prop2, customer=stay_env["guest"], rating=TARGET_RATING, body="Superb"
     )
 
     # Price ASC
@@ -454,7 +447,7 @@ def test_stay_enquiry_notifications(stay_env):
     check_out = check_in + timedelta(days=3)
 
     enq = create_enquiry(
-        customer=stay_env["customer"],
+        customer=stay_env["guest"],
         property_id=prop.id,
         unit_id=unit.id,
         check_in=check_in,
@@ -473,7 +466,7 @@ def test_stay_enquiry_notifications(stay_env):
 
     # Check notification intent for responded
     notif = NotificationIntent.objects.filter(
-        recipient_id=stay_env["customer"].id,
+        recipient_id=stay_env["guest"].id,
         template_code="stay_enquiry_responded",
     ).first()
     assert notif is not None
@@ -486,7 +479,7 @@ def test_stay_enquiry_notifications(stay_env):
 
     # Check notification intent for confirmed
     conf_notif = NotificationIntent.objects.filter(
-        recipient_id=stay_env["customer"].id,
+        recipient_id=stay_env["guest"].id,
         template_code="stay_enquiry_confirmed",
     ).first()
     assert conf_notif is not None
@@ -500,7 +493,7 @@ def test_duplicate_stay_review_prevention(stay_env):
     check_out = check_in + timedelta(days=2)
 
     enq = create_enquiry(
-        customer=stay_env["customer"],
+        customer=stay_env["guest"],
         property_id=prop.id,
         unit_id=unit.id,
         check_in=check_in,
@@ -510,7 +503,7 @@ def test_duplicate_stay_review_prevention(stay_env):
 
     # First review succeeds
     rev = create_stay_review(
-        customer=stay_env["customer"],
+        customer=stay_env["guest"],
         property_id=prop.id,
         enquiry_id=enq.id,
         rating=TARGET_RATING,
@@ -521,7 +514,7 @@ def test_duplicate_stay_review_prevention(stay_env):
     # Duplicate review fails
     with pytest.raises(StayStateError) as exc_info:
         create_stay_review(
-            customer=stay_env["customer"],
+            customer=stay_env["guest"],
             property_id=prop.id,
             enquiry_id=enq.id,
             rating=ALTERNATIVE_RATING,

@@ -27,6 +27,8 @@ import {
   pricePeriodOf,
   reviewPhotoUrls,
   roomOccupancyLabel,
+  roomConfigurationName,
+  roomConfigurationFacilities,
   stayLengthLabel,
 } from "@/features/stays/model";
 import {
@@ -158,7 +160,7 @@ export default function StayDetailPage() {
   const reviews = property.reviews ?? [];
   const averageRating =
     reviews.length > 0
-      ? (reviews.reduce((acc: number, r: any) => acc + (r.rating || 0), 0) / reviews.length).toFixed(1)
+      ? (reviews.reduce((acc, r) => acc + (r.rating || 0), 0) / reviews.length).toFixed(1)
       : null;
 
   return (
@@ -280,7 +282,8 @@ export default function StayDetailPage() {
                     className="flex items-center justify-between rounded-control border border-line bg-surface-sunken p-3.5"
                   >
                     <div>
-                      <div className="text-sm font-bold text-text">{unit.name}</div>
+                      <div className="text-sm font-bold text-text">{roomConfigurationName(unit)}</div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">{roomConfigurationFacilities(unit.attributes).map((facility) => <span key={facility} className="rounded-control border border-line bg-surface px-2 py-1 text-[11px] text-text-secondary">{facility}</span>)}</div>
                       <div className="text-xs text-text-secondary">
                         {roomOccupancyLabel(unit, property.room_style)}
                       </div>
@@ -328,12 +331,12 @@ export default function StayDetailPage() {
           <div className="rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-xs space-y-3">
             <h3 className="text-sm font-bold text-text flex items-center gap-2">
               <CheckCircle2 className="size-4 text-emerald-600" />
-              How enquiries work
+              {property.booking_mode === "RESERVATION" ? "How booking works" : "How enquiries work"}
             </h3>
             <p className="text-xs text-text-secondary leading-relaxed">
-              Send your dates. The host sees your name and phone number and calls you to
+              {property.booking_mode === "RESERVATION" ? "Select your room, unit or bed, enter your dates and guest details, and review availability and pricing. Pay after instant acceptance or owner approval, then receive your booking confirmation for check-in." : <>Send your dates. The host sees your name and phone number and calls you to
               confirm. Nothing is paid online, and you can withdraw any time before the host
-              confirms.
+              confirms.</>}
             </p>
           </div>
 

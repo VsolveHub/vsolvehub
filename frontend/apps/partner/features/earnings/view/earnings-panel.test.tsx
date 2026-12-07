@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { catalogs } from "@/i18n/catalogs";
 
+vi.mock("@/features/workspace/queries", () => ({
+  usePartnerWorkspaceGrants: () => ({ grants: [] }),
+}));
+
 vi.mock("../queries", () => ({
   usePartnerBalance: vi.fn(),
   usePartnerLedger: vi.fn(),
@@ -91,7 +95,7 @@ describe("EarningsPanel", () => {
     expect(screen.getByText(/Nothing is due from Vsolve/)).toBeInTheDocument();
     expect(screen.getByText("Earned today")).toBeInTheDocument();
     expect(screen.getAllByText(/₹7,550/).length).toBeGreaterThanOrEqual(3);
-    expect(screen.getByText("Jobs done this month")).toBeInTheDocument();
+    expect(screen.getByText("Completed this month")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByText(/Direct customer payments are included/)).toBeInTheDocument();
   });

@@ -239,7 +239,7 @@ export function getEnquiryStatusBadge(status?: string): {
 } {
   switch ((status ?? "").toUpperCase()) {
     case "SUBMITTED":
-      return { label: "Sent · Waiting for host", tone: "brand" };
+      return { label: "Sent · The host will call you", tone: "brand" };
     case "RESPONDED":
       return { label: "Host Responded", tone: "success" };
     case "DECLINED":
@@ -284,15 +284,27 @@ export function getVisitStatusBadge(status?: string): {
 }
 
 export const DIRECT_PAYMENT_NOTE =
-  "Payment is made directly to the property owner. V Solve Hub does not collect room rent.";
+  "Payment is made directly to the property owner. V Solve Hub does not collect the room rent.";
 
 export function formatPhone(value?: string | null): string {
+  const raw = (value ?? "").trim();
+  const match = /^\+91(\d{5})(\d{5})$/.exec(raw);
+  return match ? `+91 ${match[1]} ${match[2]}` : raw;
+}
+
+/** Matches the customer website's DD/MM/YYYY booking dates without shifting date-only values. */
+export function formatStayBookingDate(value?: string): string {
   if (!value) return "";
-  const cleaned = value.replace(/\D/g, "");
-  if (cleaned.length === 10) {
-    return `${cleaned.slice(0, 5)} ${cleaned.slice(5)}`;
-  }
-  return value;
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  const date = dateOnly
+    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]), 12)
+    : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
 }
 
 export const SLIDER_MIN_PAISE = 0;

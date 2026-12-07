@@ -170,13 +170,15 @@ export function Pictogram({
   name,
   size = "md",
   className,
+  color: overrideColor,
 }: {
   name: PictogramName;
   size?: PictogramSize;
   className?: string;
+  color?: string;
 }) {
   const filled = FILLED.has(name);
-  const color = inkFrom(className);
+  const color = overrideColor ?? inkFrom(className);
   const px = SIZE_PX[size];
   return (
     <Svg

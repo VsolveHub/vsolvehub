@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { StatCard, useT } from "@vsolve/ui";
-import { BedDouble, Building2, CalendarClock, CheckCircle2, Lock, Star } from "lucide-react";
+import { BedDouble, Building2, CalendarClock, CheckCircle2, CircleOff, Lock, Star } from "lucide-react";
 
 import { fetchPartnerStaySummary } from "@/features/stays/queries";
 
@@ -21,15 +21,18 @@ export function StaySummaryCards() {
   const rating = data.average_rating != null ? ` · ★ ${data.average_rating}` : "";
   return (
     <section aria-label={t("stays.summary.ariaLabel")} className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard label={t("stays.summary.properties")} value={data.total_properties} icon={<Building2 className="size-4" />} />
         <StatCard label={t("stays.summary.totalRooms")} value={data.total_rooms} icon={<BedDouble className="size-4" />} />
+        <StatCard label={t("stays.setup.beds")} value={data.total_beds} icon={<BedDouble className="size-4" />} />
+        <Link href="/stays/bookings"><StatCard label={t("stays.sections.bookings")} value={data.total_bookings} icon={<CalendarClock className="size-4" />} /></Link>
         <StatCard
           label={t("stays.summary.available")}
           value={data.available_rooms}
           icon={<CheckCircle2 className="size-4" />}
         />
         <StatCard label={t("stays.summary.booked")} value={data.booked_rooms} icon={<Lock className="size-4" />} />
+        <StatCard label={t("stays.summary.unavailable")} value={data.unavailable_rooms} icon={<CircleOff className="size-4" />} />
         <StatCard
           label={t("stays.summary.reviews")}
           value={`${data.review_count}${rating}`}

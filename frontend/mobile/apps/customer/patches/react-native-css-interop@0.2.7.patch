@@ -1,0 +1,35 @@
+diff --git a/dist/runtime/native/render-component.js b/dist/runtime/native/render-component.js
+index 7d15c93..3e7f64a 100644
+--- a/dist/runtime/native/render-component.js
++++ b/dist/runtime/native/render-component.js
+@@ -124,18 +124,29 @@
+ function stringify(object) {
+     const seen = new WeakSet();
+     return JSON.stringify(object, function replace(_, value) {
+         if (!(value !== null && typeof value === "object")) {
+             return value;
+         }
++        // React elements retain router context objects through owner/fiber data.
++        // Context defaults may expose getters that intentionally throw outside providers.
++        if (value.$$typeof === Symbol.for("react.element") ||
++            value.$$typeof === Symbol.for("react.transitional.element")) {
++            return "[React element]";
++        }
+         if (seen.has(value)) {
+             return "[Circular]";
+         }
+         seen.add(value);
+         const newValue = Array.isArray(value) ? [] : {};
+-        for (const entry of Object.entries(value)) {
++        for (const key of Object.keys(value)) {
++            const descriptor = Object.getOwnPropertyDescriptor(value, key);
++            // Diagnostic formatting must not invoke getters on library runtime objects.
++            if (!descriptor || !("value" in descriptor))
++                continue;
++            const entry = [key, descriptor.value];
+             newValue[entry[0]] = replace(entry[0], entry[1]);
+         }
+         seen.delete(value);
+         return newValue;
+     }, 2);
+ }

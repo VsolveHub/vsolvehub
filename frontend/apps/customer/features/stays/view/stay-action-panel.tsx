@@ -41,7 +41,7 @@ export function StayActionPanel({
       {embedded ? null : (
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xl font-bold text-text">
-            {mode === "visit" ? "Schedule a visit" : "Send an enquiry"}
+            {mode === "visit" ? "Schedule a visit" : property.booking_mode === "RESERVATION" ? "Book your stay" : "Send an enquiry"}
           </h2>
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
             <ShieldCheck className="size-3.5" aria-hidden />
@@ -58,7 +58,7 @@ export function StayActionPanel({
         >
           {(
             [
-              ["enquire", "Enquire"],
+              ["enquire", property.booking_mode === "RESERVATION" ? "Book now" : "Enquire"],
               ["visit", "Schedule a visit"],
             ] as const
           ).map(([value, label]) => (

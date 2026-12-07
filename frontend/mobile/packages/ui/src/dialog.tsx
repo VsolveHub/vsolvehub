@@ -27,6 +27,10 @@ interface BaseProps {
   className?: string;
   /** Sheet only: set false to show no dimmed backdrop (tapping outside still closes it). */
   backdrop?: boolean;
+  /** Use a right-side inspector on wide screens; retain the bottom sheet on phones. */
+  side?: "bottom" | "end";
+  /** Website-style notification sheet; other sheets retain native chrome. */
+  portal?: boolean;
 }
 
 export interface BlurBackdropProps {
@@ -167,12 +171,13 @@ export function Dialog({
  */
 export function Sheet(props: BaseProps) {
   const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const keyboardHeight = useKeyboardHeight();
-  const { open, onOpenChange, title, description, children, footer, dismissable = true, className, backdrop = true } = props;
+  const { open, onOpenChange, title, description, children, footer, dismissable = true, className, backdrop = true, side = "bottom", portal = false } = props;
+  const atEnd = side === "end" && windowWidth >= 1024;
   const maxSheetHeight = Math.min(
     windowHeight - keyboardHeight - Math.max(insets.top, 24) - 24,
-    Math.floor(windowHeight * 0.85),
+    Math.floor(windowHeight * (portal ? 0.96 : 0.85)),
   );
 
   return (
@@ -197,17 +202,17 @@ export function Sheet(props: BaseProps) {
             style={StyleSheet.absoluteFill}
           />
         ) : null}
-        <View className="justify-end" style={{ paddingBottom: keyboardHeight }} pointerEvents="box-none">
+        <View className={cn("justify-end", atEnd && "flex-1 items-end")} style={{ paddingBottom: keyboardHeight }} pointerEvents="box-none">
           <View
-            className={cn("rounded-t-card bg-surface px-5 pt-3 flex-col", !backdrop && "border-t border-line shadow-2xl", className)}
+            className={cn("bg-surface flex-col", portal ? "w-full self-center max-w-2xl pt-0" : "px-5 pt-3", atEnd ? "h-full w-full max-w-xl border-l border-line" : "rounded-t-card", !backdrop && "border-t border-line shadow-2xl", className)}
             style={{
-              maxHeight: maxSheetHeight,
+              maxHeight: atEnd ? windowHeight - keyboardHeight : maxSheetHeight,
               // The keyboard covers the home indicator, so its inset is only needed without one.
               paddingBottom: keyboardHeight > 0 ? 12 : Math.max(16, insets.bottom),
             }}
           >
-            <View className="mb-2 h-1.5 w-12 self-center rounded-full bg-line-strong/60" />
-            <View className="flex-row items-center justify-between pb-2 border-b border-line/40">
+            {!atEnd && !portal && <View className="mb-2 h-1.5 w-12 self-center rounded-full bg-line-strong/60" />}
+            <View className={cn("flex-row items-center justify-between border-b border-line/40", portal ? "p-4" : "pb-2")}>
               <View className="min-w-0 flex-1 mr-2">
                 <Text className="text-lg font-bold text-navy-900">{title}</Text>
                 {description ? <Text className="mt-0.5 text-xs text-text-secondary leading-snug">{description}</Text> : null}
@@ -216,15 +221,15 @@ export function Sheet(props: BaseProps) {
             </View>
             {children ? (
               <ScrollView
-                className="mt-3"
-                style={{ flexShrink: 1 }}
+                className={portal ? "px-2 pt-2" : "mt-3"}
+                style={atEnd ? { flex: 1 } : { flexShrink: 1 }}
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
                 {children}
               </ScrollView>
             ) : null}
-            {footer ? <View className="mt-3 shrink-0 pt-2 border-t border-line/40">{footer}</View> : null}
+            {footer ? <View className={cn("mt-3 shrink-0 border-t border-line/40", portal ? "px-4 pt-3" : "pt-2")}>{footer}</View> : null}
           </View>
         </View>
       </View>

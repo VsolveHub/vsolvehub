@@ -46,7 +46,8 @@ const en: Catalog = {
     "We could not load your last 7 days just now. Your balance above is still correct.",
   "money.earnings.trend.loading": "Loading your last 7 days…",
   "money.earnings.earnedToday": "Earned today",
-  "money.earnings.jobsDoneThisMonth": "Jobs done this month",
+  "money.earnings.jobsDoneThisMonth": "Completed this month",
+  "money.earnings.staysNotIncluded": "Guest stay payments are not included in this payout balance. View stay bookings.",
   "money.earnings.recentActivity": "Recent Activity",
   "money.earnings.loading": "Loading…",
   "money.earnings.noActivity":
@@ -209,7 +210,8 @@ const te: Catalog = {
     "మీ గత 7 రోజుల డేటాను ఇప్పుడు లోడ్ చేయలేకపోయాం. పై బ్యాలెన్స్ సరైనదే.",
   "money.earnings.trend.loading": "మీ గత 7 రోజులు లోడ్ అవుతోంది…",
   "money.earnings.earnedToday": "ఈ రోజు ఆర్జన",
-  "money.earnings.jobsDoneThisMonth": "ఈ నెల పూర్తి చేసిన పనులు",
+  "money.earnings.jobsDoneThisMonth": "ఈ నెల పూర్తయినవి",
+  "money.earnings.staysNotIncluded": "అతిథుల స్టే చెల్లింపులు ఈ చెల్లింపు బ్యాలెన్స్‌లో లేవు. స్టే బుకింగ్‌లను చూడండి.",
   "money.earnings.recentActivity": "ఇటీవలి కార్యకలాపం",
   "money.earnings.loading": "లోడ్ అవుతోంది…",
   "money.earnings.noActivity":
@@ -368,7 +370,8 @@ const hi: Catalog = {
     "हम आपके पिछले 7 दिन अभी लोड नहीं कर सके। ऊपर दिखा बैलेंस फिर भी सही है।",
   "money.earnings.trend.loading": "आपके पिछले 7 दिन लोड हो रहे हैं…",
   "money.earnings.earnedToday": "आज की कमाई",
-  "money.earnings.jobsDoneThisMonth": "इस महीने पूरे किए काम",
+  "money.earnings.jobsDoneThisMonth": "इस महीने पूरे हुए",
+  "money.earnings.staysNotIncluded": "मेहमानों के स्टे भुगतान इस पेआउट बैलेंस में शामिल नहीं हैं। स्टे बुकिंग देखें।",
   "money.earnings.recentActivity": "हाल की गतिविधि",
   "money.earnings.loading": "लोड हो रहा है…",
   "money.earnings.noActivity":

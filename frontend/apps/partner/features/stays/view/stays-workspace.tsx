@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
 import { Button, EmptyState, useT } from "@vsolve/ui";
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import {
   fetchPartnerDefaultLocation,
@@ -11,6 +12,7 @@ import {
   fetchStayTaxonomy,
   stayPropertyTypes,
   type StayTaxonomyVariant,
+  type StayProperty,
 } from "@/features/stays/queries";
 import { useStaySections } from "@/features/stays/view/stay-sections";
 import { SectionNav } from "@/features/workspace/view/section-nav";
@@ -29,10 +31,10 @@ import { StaySummaryCards } from "./stay-summary-cards";
  */
 export function PartnerStaysWorkspace() {
   const t = useT();
+  const router = useRouter();
   const sections = useStaySections();
   const qc = useQueryClient();
   const [creating, setCreating] = useState(false);
-  const [justCreatedId, setJustCreatedId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [defaultLocation, setDefaultLocation] = useState("");
 
@@ -90,8 +92,9 @@ export function PartnerStaysWorkspace() {
           onCancel={all.length > 0 ? () => setCreating(false) : undefined}
           onCreated={(created) => {
             setCreating(false);
-            setJustCreatedId(created.id);
+            qc.setQueryData<StayProperty[]>(["partner-stays", "properties"], (current) => [created, ...(current ?? []).filter((p) => p.id !== created.id)]);
             void qc.invalidateQueries({ queryKey: ["partner-stays"] });
+            router.push(`/stays/properties/${created.id}/setup`);
           }}
         />
       ) : null}
@@ -111,7 +114,6 @@ export function PartnerStaysWorkspace() {
               <PropertyCard
                 property={property}
                 variant={variantById.get(property.variant)}
-                initialPanel={property.id === justCreatedId ? "rooms" : null}
               />
             </li>
           ))}

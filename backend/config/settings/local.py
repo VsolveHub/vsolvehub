@@ -49,6 +49,7 @@ ALLOWED_HOSTS = list(
 # payout run settles without RazorpayX credentials; `PAYOUTS_ALLOW_FAKE_PROVIDER` is what
 # `get_payout_provider` checks before letting it run outside `DEBUG`. Production refuses both fakes.
 PAYMENT_PROVIDER = env("PAYMENT_PROVIDER", default="razorpay")
+STAY_SANDBOX_RESERVATIONS_ENABLED = env.bool("STAY_SANDBOX_RESERVATIONS_ENABLED", default=True)
 PAYOUT_PROVIDER = env("PAYOUT_PROVIDER", default="fake")
 PAYOUTS_ALLOW_FAKE_PROVIDER = env.bool("PAYOUTS_ALLOW_FAKE_PROVIDER", default=True)
 # Trying RazorpayX locally means test-mode keys. A live key here would pay real bank accounts.
