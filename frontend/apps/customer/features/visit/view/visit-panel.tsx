@@ -15,6 +15,7 @@ import { VisitChip } from "@/features/bookings/view/group-status";
 import { MockProfessionalCard } from "@/features/bookings/view/mock-professional-card";
 import { VisitStartCode } from "@/features/bookings/view/visit-start-code";
 import { Money } from "@/features/checkout/view/money";
+import { CoinsCelebration } from "@/features/coins/view/coins-earned";
 import { CoinsRewardRow } from "@/features/coins/view/coins-reward-row";
 import {
   isVisitWorkComplete,
@@ -26,11 +27,13 @@ import {
   canRequestStartOtp,
   canRespondToCompletion,
   isChoosingAfterHandBack,
+  useConfirmCompletion,
   useRequestStartOtp,
   useVisit,
   type Visit,
 } from "../queries";
 import { CompletionDecision } from "./completion-decision";
+import { ThanksForConfirming } from "./thanks-for-confirming";
 import { VisitActions } from "./visit-actions";
 import { LATE_VISIT_DESCRIPTION, VISIT_STATUS_DESCRIPTIONS, VisitStatusBadge, isVisitLate } from "./visit-status";
 
@@ -168,6 +171,10 @@ export function VisitPanel({
 }) {
   const visit = useVisit(bookingId);
   const groupQuery = useBookingGroup(groupId ?? null);
+  // Here, not in the decision card: a confirm that succeeds removes the card, and the thanks
+  // sheet still has to open.
+  const confirm = useConfirmCompletion();
+  const [thanksClosed, setThanksClosed] = useState(false);
 
   if (visit.isPending) {
     return (
@@ -204,6 +211,7 @@ export function VisitPanel({
 
   // While the work waits for the Customer's answer, the answer comes first and the rest folds away.
   const deciding = canRespondToCompletion(data);
+  const thanksOpen = confirm.isSuccess && !thanksClosed;
   const details = (
     <article className={deciding ? undefined : "rounded-card border border-line bg-surface p-5 shadow-xs"}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -352,7 +360,7 @@ export function VisitPanel({
         }
       >
         <div className={showPaymentColumn ? "lg:col-span-8 min-w-0 space-y-4" : "space-y-4"}>
-          {deciding ? <CompletionDecision visit={data} /> : null}
+          {deciding ? <CompletionDecision visit={data} confirm={confirm} /> : null}
           {deciding ? (
             <div className="rounded-card border border-line bg-surface px-5 py-3 shadow-xs">
               <Disclosure summary="Visit details">{details}</Disclosure>
@@ -380,6 +388,16 @@ export function VisitPanel({
       {isVisitWorkComplete(data.status) ? (
         <VisitFeedbackForm bookingId={data.id} isComplete />
       ) : null}
+
+      {thanksOpen ? (
+        <ThanksForConfirming
+          bookingId={data.id}
+          name={data.partner_display_name?.trim() || null}
+          onClose={() => setThanksClosed(true)}
+        />
+      ) : null}
+      {/* Coins that arrived after the thanks sheet, or an auto-confirmed visit: once, on the next open. */}
+      <CoinsCelebration visits={[data]} paused={confirm.isSuccess} />
     </div>
   );
 }

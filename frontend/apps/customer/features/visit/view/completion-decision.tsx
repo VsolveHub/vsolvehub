@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { formatBookingDate, formatBookingTime } from "@/features/bookings/view/booking-format";
 
-import { useConfirmCompletion, type Visit } from "../queries";
+import type { Visit, useConfirmCompletion } from "../queries";
 import { ReportProblemDialog } from "./report-problem-dialog";
 
 type Outcome = Schemas["WorkOutcomeEnum"];
@@ -59,8 +59,17 @@ export function outcomeRows(visit: Visit): OutcomeRow[] {
  * here. Both answers are full-width and the same size on purpose. A quiet "report a problem" link
  * beside a prominent Confirm is a nudge past a problem, not a choice.
  */
-export function CompletionDecision({ visit }: { visit: Visit }) {
-  const confirm = useConfirmCompletion();
+/**
+ * `confirm` is owned by the visit panel, not this card: a successful confirm completes the visit and
+ * removes this card, and the panel still has to know it succeeded to open "Thanks for confirming".
+ */
+export function CompletionDecision({
+  visit,
+  confirm,
+}: {
+  visit: Visit;
+  confirm: ReturnType<typeof useConfirmCompletion>;
+}) {
   const [reporting, setReporting] = useState(false);
 
   const completion = visit.completion;

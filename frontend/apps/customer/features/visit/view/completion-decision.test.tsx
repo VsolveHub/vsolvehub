@@ -12,6 +12,12 @@ const client = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELE
 vi.mock("@/lib/api/browser", () => ({ getApiClient: () => client }));
 
 const { CompletionDecision, outcomeRows } = await import("./completion-decision");
+const { useConfirmCompletion } = await import("../queries");
+
+/** As the visit panel mounts it: the panel owns the confirm. */
+function Decision({ visit }: { visit: Visit }) {
+  return <CompletionDecision visit={visit} confirm={useConfirmCompletion()} />;
+}
 
 function ok<T>(data: T) {
   return { data, error: undefined, response: new Response(null, { status: 200 }) };
@@ -89,7 +95,7 @@ describe("outcomeRows", () => {
 
 describe("CompletionDecision", () => {
   it("leads with the decision, what was done, the note and the server's deadline", () => {
-    render(<CompletionDecision visit={submitted()} />, { wrapper });
+    render(<Decision visit={submitted()} />, { wrapper });
 
     expect(screen.getByRole("heading", { name: "Rohith says the work is done" })).toBeInTheDocument();
     expect(screen.getByText("What was done")).toBeInTheDocument();
@@ -106,7 +112,7 @@ describe("CompletionDecision", () => {
   });
 
   it("hides what was done and the note when the server sent neither", () => {
-    render(<CompletionDecision visit={submitted({ outcomes: [], notes: "" })} />, { wrapper });
+    render(<Decision visit={submitted({ outcomes: [], notes: "" })} />, { wrapper });
 
     expect(screen.queryByText("What was done")).not.toBeInTheDocument();
     expect(screen.queryByText(/Note from/)).not.toBeInTheDocument();
@@ -115,7 +121,7 @@ describe("CompletionDecision", () => {
 
   it("confirms with the version the customer saw", async () => {
     client.POST.mockResolvedValue(ok({ ...submitted(), status: "COMPLETED" }));
-    render(<CompletionDecision visit={submitted()} />, { wrapper });
+    render(<Decision visit={submitted()} />, { wrapper });
 
     fireEvent.click(screen.getByRole("button", { name: "Yes, the work is done" }));
 
@@ -125,7 +131,7 @@ describe("CompletionDecision", () => {
   });
 
   it("opens Something is not right with Send off until a problem is picked", async () => {
-    render(<CompletionDecision visit={submitted()} />, { wrapper });
+    render(<Decision visit={submitted()} />, { wrapper });
 
     fireEvent.click(screen.getByRole("button", { name: "Something is not right" }));
 
@@ -145,7 +151,7 @@ describe("CompletionDecision", () => {
     const visit = submitted({
       outcomes: [outcome("o-1", "t-1", "COMPLETED"), outcome("o-2", "t-2", "PARTIAL")],
     });
-    render(<CompletionDecision visit={visit} />, { wrapper });
+    render(<Decision visit={visit} />, { wrapper });
 
     fireEvent.click(screen.getByRole("button", { name: "Something is not right" }));
     expect(await screen.findByText("Which job?")).toBeInTheDocument();

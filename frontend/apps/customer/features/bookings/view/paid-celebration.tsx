@@ -3,9 +3,9 @@
 import { describeError } from "@vsolve/query";
 import { Button, Dialog, WhatsAppUpdatesSwitch } from "@vsolve/ui";
 import { CheckCircle2 } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 
+import { LottiePlayer, prefersReducedMotion } from "@/components/lottie-player";
 import { useCommunicationPreferences, useSetCommunicationPreference } from "@/features/account/queries";
 import {
   WHATSAPP_UPDATES_ENABLED,
@@ -24,29 +24,6 @@ import {
 import type { BookingGroup } from "../queries";
 import { arrivalWindow, formatBookingDate } from "./booking-format";
 import paidCheckAnimation from "./paid-check-lottie.json";
-
-/** The tick, client-only and skipped where a canvas is not available (tests, old browsers). Same as booking-hero.tsx. */
-const LottiePlayer = dynamic(
-  () => {
-    if (typeof window === "undefined") return Promise.resolve(() => null);
-    try {
-      const canvas = document.createElement("canvas");
-      if (!canvas?.getContext?.("2d")) return Promise.resolve(() => null);
-    } catch {
-      return Promise.resolve(() => null);
-    }
-    return import("lottie-react").then((mod) => mod.Lottie);
-  },
-  { ssr: false, loading: () => null },
-);
-
-function prefersReducedMotion(): boolean {
-  try {
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  } catch {
-    return false;
-  }
-}
 
 /**
  * "Booking confirmed" (S8): once, on the booking page, right after this device paid for it.

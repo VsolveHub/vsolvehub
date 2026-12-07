@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueries } from "@tanstack/react-query";
 import { describeError, useServerCountdown } from "@vsolve/query";
 import { Button, Dialog, ErrorState, Skeleton, Textarea, buttonStyles } from "@vsolve/ui";
 import { CalendarClock, ChevronLeft, Clock, UserCheck } from "lucide-react";
@@ -8,6 +9,7 @@ import { useEffect, useState } from "react";
 
 import { WhatsAppUpdatesPrompt } from "@/features/account/view/whatsapp-updates-prompt";
 import { formatServiceDuration } from "@/features/checkout/view/duration";
+import { CoinsCelebration } from "@/features/coins/view/coins-earned";
 import { Money } from "@/features/checkout/view/money";
 import { CustomerPushPromptCard } from "@/features/notifications/view/CustomerPushPromptCard";
 import { useBookingPayment } from "@/features/payment/use-booking-payment";
@@ -18,6 +20,7 @@ import {
   VisitFeedbackForm,
 } from "@/features/ratings/view/visit-feedback-form";
 import { BookingSupport } from "@/features/support/view/booking-support";
+import { visitQuery } from "@/features/visit/queries";
 import { claimViewport } from "@/lib/focus-mode";
 
 import {
@@ -562,6 +565,7 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
 
       <NextStepBar group={group} />
       <PaidCelebration group={group} />
+      <GroupCoinsCelebration group={group} />
 
       <div className="space-y-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:space-y-0">
         <div className="min-w-0 space-y-4 lg:col-span-8">
@@ -670,3 +674,14 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
 }
 
 export { GROUP_STATUS_LABELS };
+
+/** "V Coins earned" for this booking's finished visits, one at a time (same cached reads as the cards). */
+function GroupCoinsCelebration({ group }: { group: BookingGroup }) {
+  const finished = group.units
+    .filter((unit) => unit.booking_status === "COMPLETED")
+    .map((unit) => unit.booking_id)
+    .filter((id): id is string => id !== null);
+  const reads = useQueries({ queries: finished.map((id) => visitQuery(id)) });
+
+  return <CoinsCelebration visits={reads.map((read) => read.data)} />;
+}
