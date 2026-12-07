@@ -1,5 +1,32 @@
 # API Contract Changelog
 
+## 1.125.0 - Coins on the visit, coin history descriptions, coins-ready notice
+
+Additive. The customer's next step and their V Coins, made visible (action bar + V Coins plan).
+
+**Visit**
+
+- **Added** `coins_reward` on `CustomerBooking` (`GET /bookings/{booking_id}/`): null when the visit
+  earned no coins (or none yet), else `coins`, `status` and `usable_from`. `status` is `WAITING`
+  (in the waiting period or locked; `usable_from` is the earliest day they can be used, or null
+  when no day is known), `READY` (earned, even if since spent or expired) or `CANCELLED` (every
+  grant cancelled or reversed, such as after a refund; `coins` is then what was cancelled). Only
+  the Customer's own coins are ever counted.
+
+**Coin history**
+
+- **Added** `description` on `CoinTransaction` (`GET /customer/coins/transactions/`): what the
+  coins were for, in the Customer's words, such as "Fan installation, 4 Aug", "Referral reward",
+  "Used on a booking" or "Cancelled (booking refunded)". Show this one.
+- **Changed** `notes` stays for older apps but is written for Operations and can name internal
+  rules. New screens should not show it.
+
+**Notifications**
+
+- **Added** the in-app notice `customer_coins_ready` ("Your V Coins are ready"), also sent as a
+  push, once per grant when its coins become spendable. Its `target` is `{kind: "COINS", id:
+  <grant id>}`: open the Customer's coins. No SMS or WhatsApp.
+
 ## 1.124.0 - One-tap accept, 4-digit job codes, job alerts that ring
 
 Additive. Built from the owner's 2 December 2026 report: "Take this job" needed a second tap, the

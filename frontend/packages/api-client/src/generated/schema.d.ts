@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.124.0)
- * Checksum: 129c2b73655c8e91
+ * Source:   contracts/openapi/v1.yaml (version 1.125.0)
+ * Checksum: 07d04da33f1697c9
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -11208,12 +11208,20 @@ export interface components {
             is_active?: boolean;
             tiers?: components["schemas"]["CoinEarnTierRequest"][];
         };
+        /**
+         * @description One line of the Customer's coin history.
+         *
+         *     `description` is what customers read ("Fan installation, 4 Aug"). `notes` is kept for older
+         *     apps; it is written for Operations and can name internal rules, so new screens never show it.
+         */
         CoinTransaction: {
             /** Format: uuid */
             readonly id: string;
             kind: components["schemas"]["Kind1c9Enum"];
             status?: components["schemas"]["Status4a3Enum"];
             amount: number;
+            /** @description What the coins were for, in the Customer's words. Show this, never `notes`. */
+            readonly description: string;
             notes?: string;
             /** Format: date-time */
             readonly created_at: string;
@@ -11225,6 +11233,20 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["CoinTransaction"][];
         };
+        /** @description The V Coins this visit earned: waiting, ready to use, or cancelled (after a refund). */
+        CoinsReward: {
+            coins: number;
+            status: components["schemas"]["CoinsRewardStatusEnum"];
+            /** Format: date-time */
+            usable_from: string | null;
+        };
+        /**
+         * @description * `WAITING` - WAITING
+         *     * `READY` - READY
+         *     * `CANCELLED` - CANCELLED
+         * @enum {string}
+         */
+        CoinsRewardStatusEnum: "WAITING" | "READY" | "CANCELLED";
         /**
          * @description * `PARTNER_QUOTE` - Partner quote total
          *     * `TAXABLE_VALUE` - Taxable value
@@ -12100,6 +12122,7 @@ export interface components {
             readonly completion: components["schemas"]["CompletionSubmission"] | null;
             readonly cancellation_preview: components["schemas"]["CancellationPreview"] | null;
             readonly reschedule_preview: components["schemas"]["ReschedulePreview"] | null;
+            readonly coins_reward: components["schemas"]["CoinsReward"] | null;
             /** Format: date-time */
             readonly server_now: string;
         };
