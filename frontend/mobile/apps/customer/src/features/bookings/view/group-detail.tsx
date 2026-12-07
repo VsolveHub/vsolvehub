@@ -1,5 +1,6 @@
 // Ported from frontend/apps/customer/features/bookings/view/group-detail.tsx, redesigned for the
 // phone (owner decision 2026-11-29): one screen for every state of a booking.
+import { useQueries } from "@tanstack/react-query";
 import { describeError, useServerCountdown } from "@vsolve/query/native";
 import {
   ActionBar,
@@ -21,6 +22,7 @@ import { CalendarClock, ChevronRight, Clock, UserCheck } from "lucide-react-nati
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
+import { CoinsCelebration } from "@/features/account/view/coins-earned";
 import { CoinsRewardRow } from "@/features/account/view/coins-reward-row";
 import { CancellationLadder } from "@/features/booking/view/cancellation-ladder";
 import { formatServiceDuration } from "@/features/checkout/view/duration";
@@ -29,7 +31,7 @@ import { CheckoutLoyaltyOptions } from "@/features/payment/view/checkout-loyalty
 import { Money } from "@/features/payment/view/money";
 import { CompletedVisitsFeedback } from "@/features/ratings/view/visit-feedback-form";
 import { BookingSupport } from "@/features/support/view/booking-support";
-import { useVisit } from "@/features/visit/queries";
+import { useVisit, visitQuery } from "@/features/visit/queries";
 import { bookingVisitHref } from "@/lib/routes";
 
 import {
@@ -598,6 +600,7 @@ export function GroupDetail({ groupId }: { groupId: string }) {
     >
         <NextStepBar group={group} />
         <PaidCelebration group={group} />
+        <GroupCoinsCelebration group={group} />
 
         <StatusHero group={group} phase={phase} />
 
@@ -659,4 +662,15 @@ export function GroupDetail({ groupId }: { groupId: string }) {
   );
 
   return showPayBar ? <WithPayment group={group}>{screen}</WithPayment> : screen(null);
+}
+
+/** "V Coins earned" for this booking's finished visits, one at a time (same cached reads as the cards). */
+function GroupCoinsCelebration({ group }: { group: BookingGroup }) {
+  const finished = group.units
+    .filter((unit) => unit.booking_status === "COMPLETED")
+    .map((unit) => unit.booking_id)
+    .filter((id): id is string => id !== null);
+  const reads = useQueries({ queries: finished.map((id) => visitQuery(id)) });
+
+  return <CoinsCelebration visits={reads.map((read) => read.data)} />;
 }

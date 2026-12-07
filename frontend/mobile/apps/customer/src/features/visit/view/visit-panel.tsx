@@ -4,6 +4,7 @@ import { Badge, Button, Card, ErrorState, Spinner, Text, buttonStyles, formatMon
 import { useState, type ReactNode } from "react";
 import { Linking, Pressable, View } from "react-native";
 
+import { CoinsCelebration } from "@/features/account/view/coins-earned";
 import { CoinsRewardRow } from "@/features/account/view/coins-reward-row";
 import { useBookingGroup, type FulfilmentUnit } from "@/features/bookings/queries";
 import {
@@ -28,6 +29,7 @@ import {
   canRespondToCompletion,
   isChoosingAfterHandBack,
   useApproveAmendment,
+  useConfirmCompletion,
   useDeclineAmendment,
   useRequestStartOtp,
   useVisit,
@@ -35,6 +37,7 @@ import {
   type Visit,
 } from "../queries";
 import { CompletionDecision } from "./completion-decision";
+import { ThanksForConfirming } from "./thanks-for-confirming";
 import { VisitActions } from "./visit-actions";
 import { VisitHero } from "./visit-hero";
 
@@ -295,6 +298,10 @@ export function VisitPanel({
 }) {
   const visit = useVisit(bookingId);
   const groupQuery = useBookingGroup(groupId ?? null);
+  // Here, not in the decision card: a confirm that succeeds removes the card, and the thanks
+  // sheet still has to open.
+  const confirm = useConfirmCompletion();
+  const [thanksClosed, setThanksClosed] = useState(false);
 
   if (visit.isPending) {
     return (
@@ -331,6 +338,7 @@ export function VisitPanel({
 
   // While the work waits for the Customer's answer, the answer comes first and the rest folds away.
   const deciding = canRespondToCompletion(data);
+  const thanksOpen = confirm.isSuccess && !thanksClosed;
   const details = (
       <View className={deciding ? undefined : "rounded-card border border-line bg-surface p-5 shadow-xs"}>
         <VisitHero visit={data} />
@@ -453,7 +461,7 @@ export function VisitPanel({
 
   return (
     <View className="gap-4">
-      {deciding ? <CompletionDecision visit={data} /> : null}
+      {deciding ? <CompletionDecision visit={data} confirm={confirm} /> : null}
       {deciding ? <Fold summary="Visit details">{details}</Fold> : details}
       {showPaymentColumn ? (deciding ? <Fold summary="Payment summary">{payment}</Fold> : payment) : null}
 
@@ -465,6 +473,16 @@ export function VisitPanel({
           <CompletionRating subject="booking" id={data.id} isComplete />
         </>
       ) : null}
+
+      {thanksOpen ? (
+        <ThanksForConfirming
+          bookingId={data.id}
+          name={data.partner_display_name?.trim() || null}
+          onClose={() => setThanksClosed(true)}
+        />
+      ) : null}
+      {/* Coins that arrived after the thanks sheet, or an auto-confirmed visit: once, on the next open. */}
+      <CoinsCelebration visits={[data]} paused={confirm.isSuccess} />
     </View>
   );
 }

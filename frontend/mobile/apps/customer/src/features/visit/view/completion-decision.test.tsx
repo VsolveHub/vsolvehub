@@ -2,7 +2,7 @@
 import type { Schemas } from "@vsolve/api-client";
 import { fireEvent, render } from "@testing-library/react-native";
 
-import type { Visit } from "../queries";
+import { useConfirmCompletion, type Visit } from "../queries";
 import { CompletionDecision, outcomeRows } from "./completion-decision";
 
 const mockConfirm = { mutate: jest.fn(), isPending: false, isError: false };
@@ -12,6 +12,11 @@ jest.mock("../queries", () => ({
   useConfirmCompletion: () => mockConfirm,
   useDisputeCompletion: () => mockDispute,
 }));
+
+/** As the visit panel mounts it: the panel owns the confirm. */
+function Decision({ visit }: { visit: Visit }) {
+  return <CompletionDecision visit={visit} confirm={useConfirmCompletion()} />;
+}
 
 function task(id: string, label: string) {
   return { id, label, quantity: 1 } as Visit["work_tasks"][number];
@@ -79,7 +84,7 @@ describe("outcomeRows", () => {
 
 describe("CompletionDecision", () => {
   it("leads with the decision, what was done, the note and the server's deadline", async () => {
-    const screen = await render(<CompletionDecision visit={submitted()} />);
+    const screen = await render(<Decision visit={submitted()} />);
 
     expect(screen.getByRole("header", { name: "Rohith says the work is done" })).toBeTruthy();
     expect(screen.getByText("What was done")).toBeTruthy();
@@ -95,7 +100,7 @@ describe("CompletionDecision", () => {
   });
 
   it("hides what was done and the note when the server sent neither", async () => {
-    const screen = await render(<CompletionDecision visit={submitted({ outcomes: [], notes: "" })} />);
+    const screen = await render(<Decision visit={submitted({ outcomes: [], notes: "" })} />);
 
     expect(screen.queryByText("What was done")).toBeNull();
     expect(screen.queryByText(/Note from/)).toBeNull();
@@ -103,7 +108,7 @@ describe("CompletionDecision", () => {
   });
 
   it("confirms with the version the customer saw", async () => {
-    const screen = await render(<CompletionDecision visit={submitted()} />);
+    const screen = await render(<Decision visit={submitted()} />);
 
     await fireEvent.press(screen.getByRole("button", { name: "Yes, the work is done" }));
 
@@ -111,7 +116,7 @@ describe("CompletionDecision", () => {
   });
 
   it("opens Something is not right with Send off until a problem is picked", async () => {
-    const screen = await render(<CompletionDecision visit={submitted()} />);
+    const screen = await render(<Decision visit={submitted()} />);
 
     await fireEvent.press(screen.getByRole("button", { name: "Something is not right" }));
 
@@ -131,7 +136,7 @@ describe("CompletionDecision", () => {
     const visit = submitted({
       outcomes: [outcome("o-1", "t-1", "COMPLETED"), outcome("o-2", "t-2", "PARTIAL")],
     });
-    const screen = await render(<CompletionDecision visit={visit} />);
+    const screen = await render(<Decision visit={visit} />);
 
     await fireEvent.press(screen.getByRole("button", { name: "Something is not right" }));
     expect((await screen.findAllByText("Which job?")).length).toBeGreaterThan(0);

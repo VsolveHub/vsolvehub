@@ -24,13 +24,10 @@ const COUNT_UP_MS = 1_000;
 
 /** 0 → `target` over about a second; the end value at once when `animate` is false. */
 function useCountUp(target: number, animate: boolean): number {
-  const [value, setValue] = useState(animate ? 0 : target);
+  const [value, setValue] = useState(0);
 
   useEffect(() => {
-    if (!animate) {
-      setValue(target);
-      return;
-    }
+    if (!animate) return;
     let frame = 0;
     let startedAt: number | null = null;
     const step = (now: number) => {
@@ -43,7 +40,7 @@ function useCountUp(target: number, animate: boolean): number {
     return () => cancelAnimationFrame(frame);
   }, [target, animate]);
 
-  return value;
+  return animate ? value : target;
 }
 
 /**
