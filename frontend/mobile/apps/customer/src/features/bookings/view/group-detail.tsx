@@ -21,6 +21,7 @@ import { CalendarClock, ChevronRight, Clock, UserCheck } from "lucide-react-nati
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
+import { CoinsRewardRow } from "@/features/account/view/coins-reward-row";
 import { CancellationLadder } from "@/features/booking/view/cancellation-ladder";
 import { formatServiceDuration } from "@/features/checkout/view/duration";
 import { useBookingPayment, type BookingPayment } from "@/features/payment/use-booking-payment";
@@ -176,6 +177,8 @@ function VisitCard({
           <VisitStartCode bookingId={unit.booking_id} status={bookingStatus} />
         </View>
       ) : null}
+
+      {visit.data?.status === "COMPLETED" ? <CoinsRewardRow visit={visit.data} className="mt-3" /> : null}
 
       {unit.booking_id ? (
         <Link href={bookingVisitHref(group.id, unit.booking_id) as never} asChild>

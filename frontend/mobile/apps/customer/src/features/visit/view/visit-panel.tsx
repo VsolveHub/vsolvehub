@@ -4,6 +4,7 @@ import { Badge, Button, Card, ErrorState, Spinner, Text, buttonStyles, formatMon
 import { useState, type ReactNode } from "react";
 import { Linking, Pressable, View } from "react-native";
 
+import { CoinsRewardRow } from "@/features/account/view/coins-reward-row";
 import { useBookingGroup, type FulfilmentUnit } from "@/features/bookings/queries";
 import {
   formatBookingDate,
@@ -333,6 +334,7 @@ export function VisitPanel({
   const details = (
       <View className={deciding ? undefined : "rounded-card border border-line bg-surface p-5 shadow-xs"}>
         <VisitHero visit={data} />
+        {data.status === "COMPLETED" ? <CoinsRewardRow visit={data} className="mt-4" /> : null}
 
         {unit?.booking_id ? (
           <View className="mt-4">

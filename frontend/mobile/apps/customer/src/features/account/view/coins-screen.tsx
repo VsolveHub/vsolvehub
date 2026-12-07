@@ -123,7 +123,8 @@ export function CoinsScreen({ embedded = false }: { embedded?: boolean } = {}) {
             ) : txnsQuery.data && txnsQuery.data.length > 0 ? (
               <View className="mt-3 divide-y divide-surface-sunken">
                 {txnsQuery.data.map((txn) => {
-                  const isEarned = !["BURN", "RESERVE", "EXPIRE", "CANCEL", "REVERSE"].includes(txn.kind);
+                  // The server signs every amount (spent, expired, removed are negative).
+                  const isEarned = txn.amount > 0;
                   const formattedDate = new Date(txn.created_at).toLocaleDateString("en-IN", {
                     day: "numeric",
                     month: "short",
@@ -132,11 +133,12 @@ export function CoinsScreen({ embedded = false }: { embedded?: boolean } = {}) {
                   return (
                     <View key={txn.id} className="flex-row items-center justify-between py-3">
                       <View className="flex-1 min-w-0 pr-2">
-                        <Text className="text-sm font-semibold text-navy-900">{txn.notes || txn.kind.replace("_", " ")}</Text>
+                        {/* `description` is written for the customer; `notes` is for Operations. */}
+                        <Text className="text-sm font-semibold text-navy-900">{txn.description}</Text>
                         <Text className="text-xs text-text-muted mt-0.5">{formattedDate}</Text>
                       </View>
                       <Text className={`text-base font-bold ${isEarned ? "text-success-text" : "text-action-strong"}`}>
-                        {isEarned ? "+" : "-"}{txn.amount} Coins
+                        {isEarned ? "+" : "-"}{Math.abs(txn.amount).toLocaleString("en-IN")} Coins
                       </Text>
                     </View>
                   );

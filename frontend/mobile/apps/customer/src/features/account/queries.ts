@@ -317,27 +317,8 @@ export function useInitiateWalletTopUp() {
    V Coins queries
    ------------------------------------------------------------------------- */
 
-export interface CustomerCoinsSummary {
-  spendable_coins: number;
-  promised_coins: number;
-  locked_coins: number;
-  pending_coins: number;
-  next_pending_available_at: string | null;
-  expiring_soon_coins: number;
-  active_burn_policy?: {
-    max_burn_percent: number;
-    coin_value_paise: number;
-  };
-}
-
-export interface CoinTransaction {
-  id: string;
-  kind: string;
-  status: string;
-  amount: number;
-  notes?: string;
-  created_at: string;
-}
+export type CustomerCoinsSummary = Schemas["CustomerCoinsSummary"];
+export type CoinTransaction = Schemas["CoinTransaction"];
 
 export const coinsKeys = {
   summary: ["customer", "coins", "summary"] as const,
@@ -347,12 +328,7 @@ export const coinsKeys = {
 export function useCustomerCoins() {
   return useQuery({
     queryKey: coinsKeys.summary,
-    queryFn: async () => {
-      const data = await request(() =>
-        getApiClient().GET("/api/v1/customer/coins/"),
-      );
-      return data as unknown as CustomerCoinsSummary;
-    },
+    queryFn: () => request(() => getApiClient().GET("/api/v1/customer/coins/")),
     ...SESSION_STATE,
   });
 }
@@ -360,15 +336,10 @@ export function useCustomerCoins() {
 export function useCoinTransactions() {
   return useQuery({
     queryKey: coinsKeys.transactions,
-    queryFn: async () => {
-      const data = await request(() =>
-        getApiClient().GET("/api/v1/customer/coins/transactions/"),
-      );
-      if (Array.isArray(data)) {
-        return data as CoinTransaction[];
-      }
-      const page = data as unknown as { results?: CoinTransaction[] } | null;
-      return page?.results ?? [];
+    queryFn: async (): Promise<CoinTransaction[]> => {
+      // The newest page; the screen shows recent activity only.
+      const page = await request(() => getApiClient().GET("/api/v1/customer/coins/transactions/"));
+      return page.results;
     },
     ...SESSION_STATE,
   });
