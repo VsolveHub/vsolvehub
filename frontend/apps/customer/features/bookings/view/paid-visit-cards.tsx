@@ -7,6 +7,7 @@ import Link from "next/link";
 import { formatServiceDuration } from "@/features/checkout/view/duration";
 import { Money } from "@/features/checkout/view/money";
 import { useVisit, type Visit, type VisitStatus } from "@/features/visit/queries";
+import { CoinsRewardRow } from "@/features/coins/view/coins-reward-row";
 import { VisitActions } from "@/features/visit/view/visit-actions";
 import { bookingVisitHref } from "@/lib/routes";
 
@@ -72,11 +73,13 @@ function VisitCardBody({
   groupId,
   isPaid,
   bookingStatus,
+  visit,
 }: {
   unit: FulfilmentUnit;
   groupId: string;
   isPaid: boolean;
   bookingStatus: VisitStatus | null;
+  visit: Visit | undefined;
 }) {
   return (
     <>
@@ -102,6 +105,8 @@ function VisitCardBody({
       </div>
 
       <RecoveryNote unit={unit} />
+
+      {visit?.status === "COMPLETED" ? <CoinsRewardRow visit={visit} /> : null}
 
       {unit.booking_id ? (
         <Link
@@ -139,7 +144,7 @@ export function SingleVisitDetailCard({
         <VisitChip unit={unit} bookingStatus={bookingStatus} visit={visit} />
       </div>
 
-      <VisitCardBody unit={unit} groupId={groupId} isPaid={isPaid} bookingStatus={bookingStatus} />
+      <VisitCardBody unit={unit} groupId={groupId} isPaid={isPaid} bookingStatus={bookingStatus} visit={visit} />
 
       {visit ? <VisitActions visit={visit} /> : null}
     </article>
@@ -177,7 +182,7 @@ export function MultiVisitOverviewCard({
         <VisitChip unit={unit} bookingStatus={bookingStatus} visit={visit} />
       </div>
 
-      <VisitCardBody unit={unit} groupId={groupId} isPaid={isPaid} bookingStatus={bookingStatus} />
+      <VisitCardBody unit={unit} groupId={groupId} isPaid={isPaid} bookingStatus={bookingStatus} visit={visit} />
     </li>
   );
 }

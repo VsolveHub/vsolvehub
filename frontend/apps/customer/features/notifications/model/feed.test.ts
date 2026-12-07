@@ -36,6 +36,10 @@ describe("targetHref", () => {
     );
   });
 
+  it("opens the customer's coins for a coins-ready notice", () => {
+    expect(targetHref(target({ kind: "COINS", id: "grant-9" }))).toBe("/account/coins");
+  });
+
   it("leads nowhere when the server says the notice is about no record", () => {
     // `null` is a real answer, not a missing field: an account-level notice is
     // about nothing that has a page. Inventing `/requests` here would be a guess

@@ -65,6 +65,8 @@ const HREF_BY_KIND: Record<string, (id: string) => string> = {
   BOOKING_GROUP: bookingGroupHref,
   // Every rental notice: confirmed, handed over, returned, cancelled, a damage claim, overdue.
   RENTAL_BOOKING: rentalBookingHref,
+  // "Your V Coins are ready" (1.125.0). The id is the grant; the coins page shows them all.
+  COINS: () => "/account/coins",
 };
 
 /**

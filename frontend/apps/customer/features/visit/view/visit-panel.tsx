@@ -15,6 +15,7 @@ import { VisitChip } from "@/features/bookings/view/group-status";
 import { MockProfessionalCard } from "@/features/bookings/view/mock-professional-card";
 import { VisitStartCode } from "@/features/bookings/view/visit-start-code";
 import { Money } from "@/features/checkout/view/money";
+import { CoinsRewardRow } from "@/features/coins/view/coins-reward-row";
 import {
   isVisitWorkComplete,
   VisitFeedbackForm,
@@ -217,6 +218,8 @@ export function VisitPanel({
           </p>
         </div>
       </div>
+
+      {data.status === "COMPLETED" ? <CoinsRewardRow visit={data} className="mt-4" /> : null}
 
       {/* The visit read, like the chip above it: the group read can lag behind it, and a
           code left up after work has started invites someone to read it out again. */}

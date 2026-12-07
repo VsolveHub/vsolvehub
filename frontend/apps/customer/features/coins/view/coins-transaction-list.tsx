@@ -116,7 +116,11 @@ export function CoinsTransactionList({ transactions }: CoinsTransactionListProps
                 </span>
                 <div>
                   <span className="text-sm font-semibold text-navy-900">{meta.label}</span>
-                  <span className="block text-xs text-text-muted mt-0.5">{formattedDate}</span>
+                  {/* `description` is written for the customer; `notes` is for Operations and
+                      can name internal rules, so it is never shown here. */}
+                  <span className="block text-xs text-text-muted mt-0.5">
+                    {txn.description} · {formattedDate}
+                  </span>
                 </div>
               </div>
 
@@ -130,11 +134,6 @@ export function CoinsTransactionList({ transactions }: CoinsTransactionListProps
                   {meta.isCredit ? "+" : "-"}
                   {txn.amount.toLocaleString("en-IN")} coins
                 </span>
-                {txn.notes && (
-                  <span className="block text-[11px] text-text-muted max-w-[140px] truncate">
-                    {txn.notes}
-                  </span>
-                )}
               </div>
             </div>
           );
