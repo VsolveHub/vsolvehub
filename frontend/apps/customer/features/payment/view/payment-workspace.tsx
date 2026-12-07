@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { useProfileCompletionGate } from "@/features/account/view/profile-completion-dialog";
+import { markPayStarted } from "@/features/bookings/model/celebrations";
 import { useBookingGroup, type BookingGroup } from "@/features/bookings/queries";
 import { Money } from "@/features/checkout/view/money";
 
@@ -187,6 +188,8 @@ export function PaymentWorkspace({ groupId }: { groupId: string }) {
   }, [refreshAttempt]);
 
   async function handlePay(current: PaymentAttempt) {
+    // Lets the booking page say "Booking confirmed" once this payment lands.
+    markPayStarted(groupId);
     setHandoffError(null);
     setIsHandingOff(true);
     try {
