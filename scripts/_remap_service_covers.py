@@ -127,6 +127,13 @@ def main() -> None:
     new_map: dict[str, str] = {}
     for slug, filename in sorted(SUBCATEGORY_TO_COVER.items()):
         new_map[slug] = url_for(filename)
+        if slug == "event-staff":
+            # The R2 object was replaced in place. A versioned URL bypasses the stale
+            # immutable response cached under the old URL by the media custom domain.
+            new_map[slug] = new_map[slug].replace(
+                "pub-32e84da8140449ddbc61c13539728e0e.r2.dev",
+                "media.vsolvehub.com",
+            ) + "?v=20261204"
 
     # AC tiles have no Service Cover asset; keep existing photographs.
     for slug, url in old.items():

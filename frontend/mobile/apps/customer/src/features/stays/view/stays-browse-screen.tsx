@@ -1,10 +1,19 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@vsolve/mobile-core";
 import { Button, EmptyState, ErrorState, PALETTE, Skeleton, Text } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { CalendarCheck2, FileCheck2, MessageSquare, ShieldCheck } from "lucide-react-native";
+import {
+  CalendarCheck2,
+  FileCheck2,
+  MessageSquare,
+  ShieldCheck,
+} from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import {
+  Pressable,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import {
   EMPTY_PLACE,
@@ -27,6 +36,8 @@ import { fetchStays, fetchStayTaxonomy } from "../queries";
 import { StayDetailDrawer } from "./stay-detail-drawer";
 import { StayRowCard } from "./stay-row-card";
 import { StaySidebarFilters } from "./stay-sidebar-filters";
+
+const BROWSE_PAGE_SIZE = 24;
 
 const STAY_TRUST_BADGES: readonly TrustBadgeItem[] = [
   { label: "Verified hosts & properties", icon: ShieldCheck },
@@ -52,11 +63,26 @@ export function StaysBrowseScreen() {
   const [selectedServiceSlug, setSelectedServiceSlug] = useState<string | undefined>(
     params.service || undefined,
   );
+
+  // Sync route param updates when navigating back to the mounted Stays tab.
+  const [prevCategoryParam, setPrevCategoryParam] = useState(params.category);
+  if (params.category !== prevCategoryParam) {
+    setPrevCategoryParam(params.category);
+    setSelectedCategorySlug(params.category || undefined);
+  }
+
+  const [prevServiceParam, setPrevServiceParam] = useState(params.service);
+  if (params.service !== prevServiceParam) {
+    setPrevServiceParam(params.service);
+    setSelectedServiceSlug(params.service || undefined);
+  }
   const [filterAc, setFilterAc] = useState<boolean | undefined>(undefined);
   const [filterFood, setFilterFood] = useState<boolean | undefined>(undefined);
   const [tenantPreference, setTenantPreference] = useState<string | undefined>(
     undefined,
   );
+  const [minPrice, setMinPrice] = useState<number | undefined>(undefined);
+  const [maxPrice, setMaxPrice] = useState<number | undefined>(undefined);
   const [sort, setSort] = useState<string>("newest");
   const [selectedProperty, setSelectedProperty] =
     useState<StayPropertySummary | null>(null);
@@ -71,35 +97,44 @@ export function StaysBrowseScreen() {
   const taxonomy = taxonomyQuery.data ?? [];
   const activeCategory = taxonomy.find((c) => c.slug === selectedCategorySlug);
   const subServices = activeCategory?.services ?? [];
+  const activeServiceParam = selectedServiceSlug || selectedCategorySlug || undefined;
 
-  const staysQuery = useQuery({
+  const staysQuery = useInfiniteQuery({
     queryKey: [
       "stays",
       appliedQuery,
       placeKey(appliedPlace),
-      selectedCategorySlug,
-      selectedServiceSlug,
       filterAc,
       filterFood,
+      minPrice,
+      maxPrice,
       tenantPreference,
+      activeServiceParam,
       sort,
     ],
-    queryFn: () =>
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
       fetchStays({
         q: appliedQuery || undefined,
         ...placeQuery(appliedPlace),
-        service: selectedServiceSlug || selectedCategorySlug || undefined,
+        service: activeServiceParam,
         ac: filterAc,
         food: filterFood,
         tenant_preference: tenantPreference || undefined,
+        min_price: minPrice,
+        max_price: maxPrice,
         sort,
-        limit: 100,
-        offset: 0,
+        limit: BROWSE_PAGE_SIZE,
+        offset: pageParam,
       }),
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.length < BROWSE_PAGE_SIZE
+        ? undefined
+        : allPages.reduce((total, page) => total + page.length, 0),
     staleTime: 30_000,
   });
 
-  const stays = (staysQuery.data as StayPropertySummary[]) ?? [];
+  const stays = (staysQuery.data?.pages.flat() as StayPropertySummary[] | undefined) ?? [];
 
   const tiles = useMemo(() => {
     const stayCategory = (categoriesQuery.data ?? []).find(
@@ -107,7 +142,7 @@ export function StaysBrowseScreen() {
     );
     return buildBrowseTiles({
       category: stayCategory,
-      taxonomy: taxonomy.map((c) => ({
+      taxonomy: (taxonomyQuery.data ?? []).map((c) => ({
         id: c.id,
         name: c.name,
         slug: c.slug ?? c.id,
@@ -122,7 +157,7 @@ export function StaysBrowseScreen() {
         "Verified coliving, PG accommodation, hostels, and short stay rooms with direct host communication.",
       fallbackIconKey: "building",
     });
-  }, [categoriesQuery.data, taxonomy]);
+  }, [categoriesQuery.data, taxonomyQuery.data]);
 
   const activeTile = useMemo(() => {
     const slug = selectedCategorySlug ?? ALL_TILE_SLUG;
@@ -134,8 +169,8 @@ export function StaysBrowseScreen() {
     setSelectedServiceSlug(undefined);
   };
 
-  const handleSearchSubmit = () => {
-    setAppliedQuery(draftQuery);
+  const handleSearchSubmit = (overrideQuery?: string) => {
+    setAppliedQuery(typeof overrideQuery === "string" ? overrideQuery : draftQuery);
     setAppliedPlace(draftPlace);
   };
 
@@ -157,16 +192,19 @@ export function StaysBrowseScreen() {
     setFilterAc(undefined);
     setFilterFood(undefined);
     setTenantPreference(undefined);
+    setMinPrice(undefined);
+    setMaxPrice(undefined);
     setSort("newest");
   };
 
   const activeFilterCount =
-    (appliedQuery ? 1 : 0) +
-    (appliedPlace.name ? 1 : 0) +
+    (appliedQuery.trim() ? 1 : 0) +
+    (appliedPlace.name.trim() || appliedPlace.latitude !== null ? 1 : 0) +
     (selectedServiceSlug ? 1 : 0) +
     (filterAc === true ? 1 : 0) +
     (filterFood === true ? 1 : 0) +
     (tenantPreference ? 1 : 0) +
+    (minPrice !== undefined || maxPrice !== undefined ? 1 : 0) +
     (sort !== "newest" ? 1 : 0);
 
   const hasActiveFilters = activeFilterCount > 0 || Boolean(selectedCategorySlug);
@@ -217,6 +255,7 @@ export function StaysBrowseScreen() {
           onDraftQueryChange={setDraftQuery}
           onSearchSubmit={handleSearchSubmit}
           draftPlace={draftPlace}
+          appliedPlace={appliedPlace}
           onPlaceChange={handlePlaceChange}
           subServices={subServices}
           selectedServiceSlug={selectedServiceSlug}
@@ -233,6 +272,12 @@ export function StaysBrowseScreen() {
           onSelectTenantPreference={setTenantPreference}
           sort={sort}
           onSelectSort={setSort}
+          minPrice={minPrice}
+          maxPrice={maxPrice}
+          onPriceChange={(min, max) => {
+            setMinPrice(min);
+            setMaxPrice(max);
+          }}
           hasActiveFilters={hasActiveFilters}
           onClearFilters={clearAllFilters}
         />
@@ -243,9 +288,9 @@ export function StaysBrowseScreen() {
         !staysQuery.isLoading && !staysQuery.error && sort === "newest" ? (
           <NearbyNotice
             place={appliedPlace}
-            noun="stays"
             count={stays.length}
             nearestKm={stays[0]?.distance_km}
+            noun="stays"
           />
         ) : null
       }
@@ -259,7 +304,7 @@ export function StaysBrowseScreen() {
         ) : staysQuery.error ? (
           <ErrorState
             title="Could not load stay properties"
-            message={staysQuery.error.message}
+            message={(staysQuery.error as Error).message}
             actionLabel="Retry"
             onAction={() => void staysQuery.refetch()}
           />
@@ -283,6 +328,21 @@ export function StaysBrowseScreen() {
                 onCheckDates={(item) => setSelectedProperty(item)}
               />
             ))}
+            {stays.length > 0 && staysQuery.hasNextPage ? (
+              <View className="items-center py-2">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: staysQuery.isFetchingNextPage }}
+                  disabled={staysQuery.isFetchingNextPage}
+                  onPress={() => void staysQuery.fetchNextPage()}
+                  className="min-h-11 items-center justify-center rounded-xl border border-line bg-surface px-4"
+                >
+                  <Text className="text-sm font-semibold text-navy-900">
+                    {staysQuery.isFetchingNextPage ? "Loading" : "Show more stays"}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
         )
       }
@@ -291,6 +351,7 @@ export function StaysBrowseScreen() {
       drawerContent={
         activeDrawerProperty ? (
           <StayDetailDrawer
+            key={activeDrawerProperty.id}
             property={activeDrawerProperty}
             onClose={() => setSelectedProperty(null)}
           />

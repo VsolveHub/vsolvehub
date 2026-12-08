@@ -217,11 +217,19 @@ export function SplitBrowseShell({
   const insets = useSafeAreaInsets();
   const [seeAllOpen, setSeeAllOpen] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [shellHeight, setShellHeight] = useState(0);
 
   const isWide400 = width >= 400;
   const isWide420 = width >= 420;
   const isTablet = width >= 640;
   const previewTiles = sidebarTilesForDisplay(tiles, activeTile.slug);
+  const mobileFilterSheetHeight = Math.max(
+    320,
+    Math.min(
+      windowHeight * 0.85 - 64,
+      shellHeight > 0 ? shellHeight - 128 : windowHeight * 0.85 - 64,
+    ),
+  );
 
   if (isDesktop) {
     return (
@@ -394,6 +402,12 @@ export function SplitBrowseShell({
   const pagePaddingX = width >= DESKTOP_BREAKPOINT ? 24 : isTablet ? 16 : 8;
   return (
     <View
+      onLayout={(event) => {
+        const nextHeight = event.nativeEvent.layout.height;
+        setShellHeight((currentHeight) =>
+          currentHeight === nextHeight ? currentHeight : nextHeight,
+        );
+      }}
       className="flex-1 bg-canvas"
       style={{ paddingTop: (topBarShown ? 0 : insets.top) + 8, paddingHorizontal: pagePaddingX, paddingBottom: 4 }}
     >
@@ -531,10 +545,16 @@ export function SplitBrowseShell({
           <View
             accessibilityViewIsModal
             accessibilityLabel={`${sidebarTitle} filters`}
-            className={`max-h-[85%] w-full max-w-lg gap-3 border-line bg-surface shadow-2xl ${
+            className={`w-full max-w-lg gap-3 border-line bg-surface shadow-2xl ${
               isTablet ? "rounded-2xl border p-5" : "rounded-t-3xl border-t p-4"
             }`}
-            style={isTablet ? undefined : { paddingBottom: Math.max(insets.bottom, 16) }}
+            style={{
+              // Native ScrollView cannot derive a flex height from maxHeight alone.
+              // Give the sheet a bounded height so its filter body receives space in Expo Go.
+              height: mobileFilterSheetHeight,
+              maxHeight: mobileFilterSheetHeight,
+              ...(isTablet ? {} : { paddingBottom: Math.max(insets.bottom, 16) }),
+            }}
           >
             <View className="flex-row items-center justify-between border-b border-line pb-3">
               <Text className="text-base font-extrabold text-navy-900">Filter {sidebarTitle}</Text>
@@ -548,7 +568,12 @@ export function SplitBrowseShell({
                 <X size={16} color={COLOR_TOKENS.textMuted} />
               </Pressable>
             </View>
-            <ScrollView showsVerticalScrollIndicator={false} className="min-h-0 shrink">
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              className="min-h-0 flex-1"
+              style={{ flex: 1 }}
+            >
               <View className="gap-3">{sidebarFilters}</View>
             </ScrollView>
             <Pressable
