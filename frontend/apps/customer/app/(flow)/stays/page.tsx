@@ -6,9 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useBrowseList } from "@vsolve/query";
 import { BadgeCheck, FileCheck2, ShieldCheck, Tag } from "lucide-react";
-import { Button, EmptyState, ErrorState, Field, Input, Select, LoadMore, Skeleton } from "@vsolve/ui";
-import { request } from "@vsolve/api-client";
-import { getApiClient } from "@/lib/api/browser";
+import { Button, EmptyState, ErrorState, Field, Select, LoadMore, Skeleton } from "@vsolve/ui";
 import { EMPTY_PLACE, type PlaceFilterValue } from "@vsolve/ui/location-picker";
 
 import { NearbyNotice, placeKey, placeQuery } from "@/features/browse/nearby";
@@ -20,7 +18,7 @@ import {
 } from "@/features/browse/taxonomy-tiles";
 import { useCategories } from "@/features/catalog/client-queries";
 import { useCustomerSession } from "@/features/session/queries";
-import type { StayProperty, StayPropertySummary } from "@/features/stays/model";
+import type { PricePeriod, StayProperty, StayPropertySummary } from "@/features/stays/model";
 import { fetchStays, fetchStayTaxonomy } from "@/features/stays/queries";
 import {
   StayDetailDrawer,
@@ -39,11 +37,7 @@ function StaysBrowseContent() {
   const session = useCustomerSession();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [arrival, setArrival] = useState(searchParams.get("arrival") ?? "");
-  const [duration, setDuration] = useState(searchParams.get("duration") ?? "1");
-  const [period, setPeriod] = useState<"HOUR" | "DAY" | "NIGHT" | "WEEK" | "MONTH">("MONTH");
-  const [occupants, setOccupants] = useState("1");
-  const [bookingSearch, setBookingSearch] = useState<{ starts_at: string; length: number; period: typeof period; guest_count: number } | null>(null);
+  const [period, setPeriod] = useState<PricePeriod | "">("");
   const urlTile = searchParams.get("tile") ?? searchParams.get("category") ?? ALL_TILE_SLUG;
 
   const [selectedTileSlug, setSelectedTileSlug] = useState<string>(urlTile);
@@ -125,6 +119,7 @@ function StaysBrowseContent() {
     setTenantPreference(undefined);
     setMinPrice(undefined);
     setMaxPrice(undefined);
+    setPeriod("");
     setSelectedProperty(null);
     router.replace("/stays", { scroll: false });
   };
@@ -152,15 +147,16 @@ function StaysBrowseContent() {
       tenantPreference,
       activeServiceParam,
       sort,
-      bookingSearch,
+      period,
     ],
     (offset, limit) =>
-      bookingSearch ? request(() => getApiClient().POST("/api/v1/stays/search", { body: { ...bookingSearch, location: appliedPlace.name, service: activeServiceParam ?? "", offset, limit } })) : fetchStays({
+      fetchStays({
         q: appliedQuery,
         ...placeQuery(appliedPlace),
         ac,
         food,
         min_price: minPrice,
+        price_period: period || undefined,
         max_price: maxPrice,
         tenant_preference: tenantPreference,
         service: activeServiceParam,
@@ -188,12 +184,12 @@ function StaysBrowseContent() {
 
   const myBookingsLink = session.isAuthenticated ? (
     <Link
-      href="/activity?type=stays"
+      href="/stays/mine"
       className="inline-flex h-8 items-center gap-1 rounded-full border border-[#e7e2da] bg-[#FAF9F7] px-2.5 sm:px-3 text-[11px] font-bold text-navy-900 transition-colors hover:border-navy-300"
     >
       <FileCheck2 className="size-3.5 shrink-0 text-[#EA580C]" />
-      <span className="hidden min-[400px]:inline">My bookings</span>
-      <span className="min-[400px]:hidden">Bookings</span>
+      <span className="hidden min-[400px]:inline">My stays</span>
+      <span className="min-[400px]:hidden">My stays</span>
     </Link>
   ) : null;
 
@@ -244,21 +240,18 @@ function StaysBrowseContent() {
       heroSummary={heroSummary}
       trustBadges={STAY_TRUST_BADGES}
       centerToolbar={
-        <div className="space-y-3"><form className="grid items-end gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-2 xl:grid-cols-5" onSubmit={(event) => { event.preventDefault(); setBookingSearch({ starts_at: new Date(arrival).toISOString(), length: Number(duration), period, guest_count: Number(occupants) }); const next = new URLSearchParams(searchParams.toString()); next.set("arrival", arrival); next.set("duration", duration); next.set("period", period); router.replace(`/stays?${next.toString()}`, { scroll: false }); }}>
-          <Field label="Arrival" required><Input required type="datetime-local" value={arrival} onChange={(event) => setArrival(event.target.value)} /></Field>
-          <Field label="Stay duration"><Select value={period} onChange={(event) => setPeriod(event.target.value as typeof period)}><option value="HOUR">Hourly</option><option value="DAY">Daily</option><option value="NIGHT">Nightly</option><option value="WEEK">Weekly</option><option value="MONTH">Monthly</option></Select></Field>
-          <Field label="Duration" required><Input required type="number" min={1} max={90} value={duration} onChange={(event) => setDuration(event.target.value)} /></Field>
-          <Field label="Occupants" required><Input required type="number" min={1} max={50} value={occupants} onChange={(event) => setOccupants(event.target.value)} /></Field>
-          <Button type="submit">Search stays</Button>
-        </form>{bookingSearch ? <button type="button" className="text-xs text-text-link underline" onClick={() => setBookingSearch(null)}>Clear date and duration filter</button> : null}{
-        !isLoading && !error && sort === "newest" ? (
-          <NearbyNotice
-            place={appliedPlace}
-            noun="stays"
-            count={stays.length}
-            nearestKm={stays[0]?.distance_km}
-          />
-        ) : null}</div>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <Field label="Price period">
+            <Select value={period} onChange={(event) => setPeriod(event.target.value as PricePeriod | "")} className="min-h-11">
+              <option value="">All periods</option>
+              <option value="MONTH">Per month</option><option value="WEEK">Per week</option>
+              <option value="NIGHT">Per night</option><option value="DAY">Per day</option><option value="HOUR">Per hour</option>
+            </Select>
+          </Field>
+          {!isLoading && !error && sort === "newest" ? (
+            <NearbyNotice place={appliedPlace} noun="stays" count={stays.length} nearestKm={stays[0]?.distance_km} />
+          ) : null}
+        </div>
       }
       centerContent={
         isLoading ? (

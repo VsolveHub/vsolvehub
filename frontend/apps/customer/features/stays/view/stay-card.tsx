@@ -8,7 +8,7 @@ import { SaveHeart, useSavedItems } from "@/features/part-a";
 import { stayHref } from "@/lib/routes";
 
 import {
-  formatPaise,
+  startingPriceText,
   pricePeriodOf,
   roomOccupancyLabel,
   stayLengthLabel,
@@ -23,10 +23,6 @@ interface StayCardProps {
 
 export function StayCard({ property }: StayCardProps) {
   const saved = useSavedItems("stay");
-  const minRate = property.units.reduce(
-    (min, u) => (u.nightly_rate_paise < min ? u.nightly_rate_paise : min),
-    property.units[0]?.nightly_rate_paise ?? 0,
-  );
 
   const primaryUnit = property.units[0];
   const occupancy = primaryUnit ? roomOccupancyLabel(primaryUnit, property.room_style) : null;
@@ -90,7 +86,7 @@ export function StayCard({ property }: StayCardProps) {
               <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-xs font-bold text-amber-700 border border-amber-200">
                 ★ {averageRating} {reviewCount ? `(${reviewCount})` : ""}
               </span>
-            ) : null}
+            ) : <span className="text-xs text-text-secondary">New</span>}
           </div>
         </div>
 
@@ -159,10 +155,7 @@ export function StayCard({ property }: StayCardProps) {
           <div>
             <div className="flex items-baseline gap-1">
               <span className="text-xl font-extrabold text-text">
-                {formatPaise(minRate)}
-              </span>
-              <span className="text-xs font-medium text-text-secondary">
-                / {pricePeriodOf(property.price_period) === "NIGHT" ? "night" : "month"}
+                {startingPriceText(property)}
               </span>
             </div>
             <p className="mt-0.5 text-[11px] font-medium text-text-secondary">

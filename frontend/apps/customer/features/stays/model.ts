@@ -31,6 +31,7 @@ export interface StayFilterParams {
   food?: boolean;
   min_price?: number;
   max_price?: number;
+  price_period?: PricePeriod;
   tenant_preference?: string;
   service?: string;
   sort?: string;
@@ -52,7 +53,7 @@ export function reviewPhotoUrls(value: unknown): string[] {
 }
 
 export function formatPaise(paise: number): string {
-  return `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
+  return `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }
 
 /** What a stay's rate is quoted per. Stays are never paid online; this is for display. */
@@ -64,7 +65,20 @@ export function pricePeriodOf(value: string | undefined | null): PricePeriod {
 
 /** "₹9,000 / month" or "₹2,500 / night". */
 export function formatRate(paise: number, period: PricePeriod): string {
-  return `${formatPaise(paise)} / ${period.toLowerCase()}`;
+  return `${formatPaise(paise)}/${period.toLowerCase()}`;
+}
+
+/** Every host-entered period, in its original order. */
+export function unitPriceText(unit: StayUnit): string {
+  return unit.prices.map((price, index) =>
+    `${formatRate(price.amount_paise, price.period)}${index === 0 ? unit.price_basis === "PER_BED" ? " per bed" : " per room" : ""}`,
+  ).join(" · ") || "Price on enquiry";
+}
+
+export function startingPriceText(property: Pick<StayProperty, "starting_price">): string {
+  return property.starting_price
+    ? formatRate(property.starting_price.amount_paise, property.starting_price.period)
+    : "Price on enquiry";
 }
 
 /**

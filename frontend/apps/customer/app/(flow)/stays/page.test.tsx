@@ -53,15 +53,15 @@ describe("stays browse", () => {
     renderPage();
 
     await screen.findByRole("heading", { level: 1, name: /all stays/i });
-    await waitFor(() => expect(screen.queryByRole("link", { name: /my bookings/i })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("link", { name: /my stays/i })).toBeNull());
   });
 
   it("offers My bookings once signed in, opened on stays", async () => {
     api.signIn({ id: "u-1", phone_number: "+919876543210", roles: ["customer"] });
     renderPage();
 
-    const links = await screen.findAllByRole("link", { name: /my bookings/i });
+    const links = await screen.findAllByRole("link", { name: /my stays/i });
     expect(links.length).toBeGreaterThan(0);
-    expect(links[0]).toHaveAttribute("href", "/activity?type=stays");
+    expect(links[0]).toHaveAttribute("href", "/stays/mine");
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Calendar, Clock, MessageSquare } from "lucide-react";
 import { Badge, Button, formatDate } from "@vsolve/ui";
@@ -146,12 +147,12 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
                 loading={cancel.isPending}
                 onClick={() => cancel.mutate()}
               >
-                Confirm cancel
+                Withdraw
               </Button>
             </div>
           ) : (
             <Button size="sm" variant="secondary" onClick={() => setConfirming(true)}>
-              Cancel enquiry
+              Withdraw
             </Button>
           )}
           {cancel.isError ? (
@@ -159,6 +160,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
           ) : null}
         </div>
       ) : null}
+      {enquiry.status === "CONFIRMED" ? <Link href={`/stays/${enquiry.property_slug}?review=1`} className="mt-3 inline-flex min-h-11 items-center text-sm font-bold text-text-link">Review your stay</Link> : null}
     </article>
   );
 }

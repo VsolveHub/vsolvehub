@@ -6,7 +6,7 @@ import { StayRoomCard, type StayRoomCardChip } from "@vsolve/ui";
 import { stayHref } from "@/lib/routes";
 
 import { otherLooksLabel } from "../looks";
-import { availabilityLabel, formatPaise, pricePeriodOf, roomOccupancyLabel } from "../model";
+import { availabilityLabel, formatPaise, roomOccupancyLabel } from "../model";
 import type { RoomCard as RoomCardData } from "../room-cards";
 
 const TENANT_LABELS: Record<string, string> = {
@@ -36,7 +36,7 @@ export function tenantLabel(structuredFields: unknown): string | undefined {
  */
 export function RoomCard({ card }: { card: RoomCardData }) {
   const { property, unit, look, otherLooks, moreHere } = card;
-  const period = pricePeriodOf(property.price_period);
+  const price = unit.prices[0];
   const tenant = tenantLabel(property.structured_fields);
   const title = look.display_name || unit.name;
   const photo =
@@ -61,8 +61,8 @@ export function RoomCard({ card }: { card: RoomCardData }) {
       subtitle={property.title}
       location={property.location_text}
       chips={chips}
-      price={formatPaise(unit.nightly_rate_paise)}
-      period={period === "NIGHT" ? "night" : "month"}
+      price={price ? formatPaise(price.amount_paise) : "Price on enquiry"}
+      period={price?.period.toLowerCase() ?? ""}
       overlay={
         <Link
           href={roomHref(property.slug, unit.id, look.id || undefined)}

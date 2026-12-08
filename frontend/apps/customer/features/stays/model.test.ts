@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { reviewPhotoUrls, roomOccupancyLabel } from "./model";
+import { formatPaise, reviewPhotoUrls, roomOccupancyLabel, startingPriceText, unitPriceText, type StayUnit } from "./model";
 
 describe("roomOccupancyLabel", () => {
   it("describes a hotel room by the guests it fits, never as shared", () => {
@@ -30,5 +30,15 @@ describe("reviewPhotoUrls", () => {
   it("keeps only text links", () => {
     expect(reviewPhotoUrls(["https://a/1.jpg", 3, null])).toEqual(["https://a/1.jpg"]);
     expect(reviewPhotoUrls({})).toEqual([]);
+  });
+});
+
+describe("enquiry launch prices", () => {
+  it("keeps every entered period and its order without converting hourly prices to monthly", () => {
+    const unit = { prices: [{ period: "HOUR", amount_paise: 100_000 }, { period: "MONTH", amount_paise: 650_000 }], price_basis: "PER_BED" } as StayUnit;
+    expect(unitPriceText(unit)).toBe("₹1,000/hour per bed · ₹6,500/month");
+    expect(startingPriceText({ starting_price: { period: "MONTH", amount_paise: 650_000 } })).toBe("₹6,500/month");
+    expect(startingPriceText({ starting_price: null })).toBe("Price on enquiry");
+    expect(formatPaise(100_050)).toBe("₹1,000.5");
   });
 });

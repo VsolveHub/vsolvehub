@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { request, type Schemas } from "@vsolve/api-client";
-import { friendlyErrorMessage } from "@vsolve/query";
+import { UserFacingError, friendlyErrorMessage } from "@vsolve/query";
 import { Button, Field, Input, Select, formatMoney } from "@vsolve/ui";
 import { CheckCircle2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -33,7 +33,7 @@ export function StayBookingPanel({ propertyId }: { propertyId: string }) {
   const bookings = useQuery({ queryKey: ["my-stay-reservations", reservation?.id], queryFn: () => fetchBooking(reservation!.id), enabled: Boolean(reservation), refetchInterval: reservation ? 4000 : false });
   const current = bookings.data ?? reservation;
   const payload = () => {
-    if (!spaceId || !startsAt) throw new Error("Choose a room or bed and an arrival date.");
+    if (!spaceId || !startsAt) throw new UserFacingError("Choose a room or bed and an arrival date.");
     return { property_id: propertyId, space_id: spaceId, starts_at: new Date(startsAt).toISOString(), period: period as "HOUR" | "DAY" | "NIGHT" | "WEEK" | "MONTH", length: Number(length), guest_count: Number(guests) };
   };
   const quote = useMutation({ mutationFn: () => request(() => getApiClient().POST("/api/v1/stays/booking-quote", { body: payload() })), onSuccess: () => setStep(1) });
@@ -44,7 +44,7 @@ export function StayBookingPanel({ propertyId }: { propertyId: string }) {
     return created;
   }});
   const pay = useMutation({ mutationFn: async () => {
-    if (!current?.payment_attempt) throw new Error("Payment is not ready yet.");
+    if (!current?.payment_attempt) throw new UserFacingError("Payment is not ready yet.");
     await completeOrOpenCheckout(current.payment_attempt, { businessName: "V Solve Hub" });
     await bookings.refetch();
   }});

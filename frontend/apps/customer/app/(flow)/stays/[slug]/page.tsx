@@ -16,7 +16,7 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { Badge, Button, Dialog, ErrorState, Skeleton, Textarea } from "@vsolve/ui";
+import { Badge, Button, Dialog, ErrorState, Sheet, Skeleton, Textarea } from "@vsolve/ui";
 import { MapEmbed } from "@vsolve/ui/map-embed";
 
 import {
@@ -24,6 +24,9 @@ import {
   MAX_REVIEW_PHOTOS,
   PHOTO_TOO_LARGE,
   formatPaise,
+  formatVisitTime,
+  startingPriceText,
+  unitPriceText,
   pricePeriodOf,
   reviewPhotoUrls,
   roomOccupancyLabel,
@@ -37,7 +40,7 @@ import {
   submitStayReview,
   uploadStayReviewPhoto,
 } from "@/features/stays/queries";
-import { StayCard, StayImageGallery, StayQuotePanel, amenityIcon } from "@/features/stays/view";
+import { StayActionPanel, StayCard, StayImageGallery, amenityIcon } from "@/features/stays/view";
 import { LookSwitcher } from "@/features/stays/view/look-switcher";
 import { lookTitle, pickLook, visibleLooks } from "@/features/stays/looks";
 import { GOOGLE_MAPS_KEY } from "@/lib/google-maps";
@@ -50,15 +53,17 @@ export default function StayDetailPage() {
   const params = useParams<{ slug: string }>();
   const pageKey = params.slug;
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const [actionMode, setActionMode] = useState<"enquire" | "visit">(() => searchParams?.get("action") === "visit" ? "visit" : "enquire");
+  const [actionOpen, setActionOpen] = useState(() => searchParams?.get("action") === "visit");
 
-  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [reviewModalOpen, setReviewModalOpen] = useState(() => searchParams?.get("review") === "1");
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewPhotos, setReviewPhotos] = useState<string[]>([]);
   const [photoUploading, setPhotoUploading] = useState(false);
   // A search card opens the page on its room type and look: ?room=<unit>&look=<look>.
-  const searchParams = useSearchParams();
   const [selectedUnitId, setSelectedUnitId] = useState<string>(() => searchParams?.get("room") ?? "");
   const [selectedLookId, setSelectedLookId] = useState<string>(() => searchParams?.get("look") ?? "");
 
@@ -164,7 +169,7 @@ export default function StayDetailPage() {
       : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 pb-32 lg:pb-8">
       {/* Top back navigation */}
       <nav aria-label="Breadcrumb">
         <Link
@@ -274,27 +279,24 @@ export default function StayDetailPage() {
 
             {/* Room Units */}
             <div className="mt-6 border-t border-line/70 pt-5">
-              <h2 className="text-sm font-bold text-text">Available Room Configurations</h2>
+              <h2 className="text-sm font-bold text-text">Room types</h2>
               <div className="mt-3 grid gap-3">
                 {property.units.map((unit) => (
                   <div
                     key={unit.id}
-                    className="flex items-center justify-between rounded-control border border-line bg-surface-sunken p-3.5"
+                    className="flex flex-col gap-3 rounded-control border border-line bg-surface-sunken p-3.5 sm:flex-row sm:justify-between"
                   >
                     <div>
                       <div className="text-sm font-bold text-text">{roomConfigurationName(unit)}</div>
-                      <div className="mt-2 flex flex-wrap gap-1.5">{roomConfigurationFacilities(unit.attributes).map((facility) => <span key={facility} className="rounded-control border border-line bg-surface px-2 py-1 text-[11px] text-text-secondary">{facility}</span>)}</div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">{[...roomConfigurationFacilities(unit.attributes), ...unit.custom_features].map((facility) => <span key={facility} className="rounded-control border border-line bg-surface px-2 py-1 text-xs text-text-secondary">{facility}</span>)}</div>
                       <div className="text-xs text-text-secondary">
                         {roomOccupancyLabel(unit, property.room_style)}
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="text-base font-extrabold text-action">
-                        {formatPaise(unit.nightly_rate_paise)}
-                      </div>
-                      <div className="text-[10px] text-text-secondary">
-                        {pricePeriodOf(property.price_period) === "NIGHT" ? "per night" : "per month"}
-                      </div>
+                    <div className="max-w-full space-y-2 sm:max-w-60 sm:text-right">
+                      <p className="text-sm font-bold text-action">{unitPriceText(unit)}</p>
+                      {unit.deposit_paise != null ? <p className="text-xs text-text-secondary">Deposit {formatPaise(unit.deposit_paise)} · paid to owner</p> : null}
+                      <Button variant="secondary" className="min-h-11" onClick={() => { setSelectedUnitId(unit.id); setActionMode("enquire"); setActionOpen(true); }}>Enquire</Button>
                     </div>
                   </div>
                 ))}
@@ -304,7 +306,7 @@ export default function StayDetailPage() {
             {/* Amenities: only what the host said yes to, labelled by the server. */}
             <div className="mt-6 border-t border-line/70 pt-5">
               <h2 className="text-sm font-bold text-text">Amenities</h2>
-              {amenities.length > 0 ? (
+              {amenities.length > 0 || property.custom_amenities.length > 0 ? (
                 <ul className="mt-3 grid grid-cols-2 gap-3 text-xs text-text sm:grid-cols-3">
                   {amenities.map((amenity) => {
                     const Icon = amenityIcon(amenity.key);
@@ -318,6 +320,7 @@ export default function StayDetailPage() {
                       </li>
                     );
                   })}
+                  {property.custom_amenities.map((amenity) => <li key={`custom-${amenity}`} className="flex items-center gap-2 rounded-control border border-line/60 bg-surface-sunken p-2.5"><CheckCircle2 className="size-4 shrink-0 text-action" aria-hidden /><span>{amenity}</span></li>)}
                 </ul>
               ) : (
                 <p className="mt-2 text-xs text-text-secondary">
@@ -331,14 +334,20 @@ export default function StayDetailPage() {
           <div className="rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-xs space-y-3">
             <h3 className="text-sm font-bold text-text flex items-center gap-2">
               <CheckCircle2 className="size-4 text-emerald-600" />
-              {property.booking_mode === "RESERVATION" ? "How booking works" : "How enquiries work"}
+              How enquiries work
             </h3>
             <p className="text-xs text-text-secondary leading-relaxed">
-              {property.booking_mode === "RESERVATION" ? "Select your room, unit or bed, enter your dates and guest details, and review availability and pricing. Pay after instant acceptance or owner approval, then receive your booking confirmation for check-in." : <>Send your dates. The host sees your name and phone number and calls you to
-              confirm. Nothing is paid online, and you can withdraw any time before the host
-              confirms.</>}
+              The owner calls → visit first → the owner marks it booked.
             </p>
+            <p className="text-sm font-semibold text-text">Never pay before you see the room.</p>
           </div>
+
+          <section className="rounded-card border border-line bg-surface p-6">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-text"><Clock className="size-4 text-action" aria-hidden />Visiting hours</h2>
+            {property.visits_offered && property.visit_slots.length ? <ul className="mt-3 space-y-2 text-sm text-text-secondary">
+              {property.visit_slots.map((slot) => <li key={slot.id} className="flex justify-between gap-3"><span>{["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][slot.weekday]}</span><span className="tabular-nums">{formatVisitTime(slot.start_time)}–{formatVisitTime(slot.end_time)}</span></li>)}
+            </ul> : <p className="mt-2 text-sm text-text-secondary">Ask the owner about visiting times.</p>}
+          </section>
 
           {/* House Rules Card */}
           {property.house_rules && (
@@ -423,12 +432,13 @@ export default function StayDetailPage() {
         </div>
 
         {/* Right Column: Interactive Quote and Enquiry Panel */}
-        <div className="lg:col-span-5 sticky top-24">
-          <StayQuotePanel
+        <div className="hidden lg:col-span-5 lg:block lg:sticky lg:top-24">
+          <StayActionPanel
+            key={actionMode}
             property={property}
             initialUnitId={currentUnit?.id}
-            lookId={currentLook?.id || undefined}
-            lookName={currentUnit ? lookTitle(currentUnit, currentLook) : undefined}
+            initialLookId={currentLook?.id || undefined}
+            initialMode={actionMode}
             onSelectUnit={(unitId) => {
               setSelectedUnitId(unitId);
               setSelectedLookId("");
@@ -439,9 +449,18 @@ export default function StayDetailPage() {
     );
   })()}
 
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+        <p className="min-w-0 flex-1 text-sm font-bold text-text">{startingPriceText(property)}</p>
+        <Button className="min-h-11" onClick={() => { setActionMode("enquire"); setActionOpen(true); }}>Enquire</Button>
+        <Button variant="secondary" className="min-h-11" disabled={!property.visits_offered} onClick={() => { setActionMode("visit"); setActionOpen(true); }}>Visit</Button>
+      </div>
+      <Sheet open={actionOpen} onOpenChange={setActionOpen} title={actionMode === "visit" ? "Book a visit" : "Enquire"}>
+        <StayActionPanel key={`${actionMode}-${selectedUnitId}`} property={property} initialUnitId={selectedUnitId} initialLookId={selectedLookId} initialMode={actionMode} embedded />
+      </Sheet>
+
       {/* Review Submission Dialog */}
       <Dialog
-        open={reviewModalOpen}
+        open={reviewModalOpen && property.can_review}
         onOpenChange={setReviewModalOpen}
         title="Review This Stay"
         description="Tell other guests how your stay went."
@@ -461,7 +480,8 @@ export default function StayDetailPage() {
                   key={star}
                   type="button"
                   onClick={() => setReviewRating(star)}
-                  className="p-1 hover:scale-110 transition"
+                  className="grid size-11 place-items-center rounded-control hover:bg-surface-sunken transition"
+                  aria-pressed={star === reviewRating}
                   aria-label={`Rate ${star} star`}
                 >
                   <Star
@@ -480,8 +500,9 @@ export default function StayDetailPage() {
           </div>
 
           <div>
-            <label className="text-xs font-bold text-text">Your Comments</label>
+            <label htmlFor="stay-review-comment" className="text-xs font-bold text-text">Your comments</label>
             <Textarea
+              id="stay-review-comment"
               value={reviewComment}
               onChange={(e) => setReviewComment(e.target.value)}
               placeholder="Tell other guests about the cleanliness, host communication, room condition, and amenities..."
@@ -504,7 +525,7 @@ export default function StayDetailPage() {
                     type="button"
                     aria-label="Remove photo"
                     onClick={() => setReviewPhotos((current) => current.filter((item) => item !== url))}
-                    className="absolute -right-1.5 -top-1.5 inline-flex size-5 items-center justify-center rounded-full bg-surface text-text shadow-xs"
+                    className="absolute -right-1.5 -top-1.5 inline-flex size-11 items-center justify-center rounded-full bg-surface text-text shadow-xs"
                   >
                     <X className="size-3" />
                   </button>

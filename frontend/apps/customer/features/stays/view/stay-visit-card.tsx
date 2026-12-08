@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock } from "lucide-react";
 import { friendlyErrorMessage } from "@vsolve/query";
@@ -28,7 +29,7 @@ export function StayVisitCard({ visit }: { visit: StayVisit }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-1">
           <Badge tone={badge.tone} className="text-xs font-bold">
-            {badge.label}
+            {visit.booked_at ? "Booked" : badge.label}
           </Badge>
           <h3 className="pt-1 text-lg font-bold text-text">{visit.property_title}</h3>
           {visit.unit_name ? (
@@ -70,7 +71,7 @@ export function StayVisitCard({ visit }: { visit: StayVisit }) {
           </div>
         ) : null}
 
-        {canCancelStayVisit(visit.status) ? (
+        {visit.booked_at ? <Link href={`/stays/${visit.property_slug}?review=1`} className="inline-flex min-h-11 items-center text-sm font-bold text-text-link">Review your stay</Link> : canCancelStayVisit(visit.status) ? (
           confirming ? (
             <div className="flex flex-wrap items-center gap-2">
               <p className="w-full text-xs text-text-secondary">Cancel this visit?</p>

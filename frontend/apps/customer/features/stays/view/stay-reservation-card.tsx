@@ -7,7 +7,7 @@ import { Badge, Button, formatDate } from "@vsolve/ui";
 
 import { formatPaise } from "../model";
 import { completeOrOpenCheckout } from "@/features/payment/standalone-handoff";
-import { friendlyErrorMessage } from "@vsolve/query";
+import { UserFacingError, friendlyErrorMessage } from "@vsolve/query";
 import {
   canCancelStayReservation,
   cancelStayReservation,
@@ -22,7 +22,7 @@ export function StayReservationCard({ reservation }: StayReservationCardProps) {
   const qc = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const payment = useMutation({ mutationFn: async () => {
-    if (!reservation.payment_attempt) throw new Error("Payment is not ready yet.");
+    if (!reservation.payment_attempt) throw new UserFacingError("Payment is not ready yet.");
     await completeOrOpenCheckout(reservation.payment_attempt, { businessName: "V Solve Hub" });
     await qc.invalidateQueries({ queryKey: ["my-stay-reservations"] });
   }});

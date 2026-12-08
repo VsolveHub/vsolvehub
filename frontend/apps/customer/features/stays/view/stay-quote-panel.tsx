@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Calendar, Info, Phone, ShieldCheck, Users } from "lucide-react";
 import { isApiRequestError } from "@vsolve/api-client";
 import { friendlyErrorMessage } from "@vsolve/query";
@@ -12,6 +11,7 @@ import {
   formatPaise,
   formatRate,
   pricePeriodOf,
+  unitPriceText,
   roomConfigurationName,
   stayLengthLabel,
   type StayProperty,
@@ -19,12 +19,13 @@ import {
 import { createStayEnquiry, fetchStayQuote } from "../queries";
 import { useCustomerSession } from "@/features/session/queries";
 import { SignInCard, isSignInError } from "@/features/session/view/sign-in-gate";
-import { StayBookingPanel } from "./stay-booking-panel";
+import { StayEnquirySent } from "./stay-enquiry-sent";
 
 interface StayQuotePanelProps {
   property: StayProperty;
   onSelectUnit?: (unitId: string) => void;
   onViewProperty?: () => void;
+  onBookVisit?: () => void;
   embedded?: boolean;
   initialUnitId?: string;
   /** The look the guest is looking at, sent with the enquiry so the host knows which room. */
@@ -69,11 +70,6 @@ function refusalMessage(err: unknown, minimumLabel: string): string {
  * before the call.
  */
 export function StayQuotePanel(props: StayQuotePanelProps) {
-  const fields = props.property.structured_fields;
-  const policy = fields && typeof fields === "object" && "stay_platform" in fields ? fields.stay_platform : null;
-  if (policy && typeof policy === "object" && "enabled" in policy && policy.enabled) {
-    return <StayBookingPanel propertyId={props.property.id} />;
-  }
   return <StayEnquiryPanel {...props} />;
 }
 
@@ -81,18 +77,15 @@ function StayEnquiryPanel({
   property,
   onSelectUnit,
   onViewProperty: _onViewProperty,
+  onBookVisit,
   embedded = false,
   initialUnitId,
   lookId,
   lookName,
 }: StayQuotePanelProps) {
-  const router = useRouter();
-  const period = pricePeriodOf(property.price_period);
-  const monthly = period === "MONTH";
+  const queryClient = useQueryClient();
+  const [chosenPeriod, setChosenPeriod] = useState<string | null>(null);
   const minimum = Math.max(property.min_stay_nights ?? 1, 1);
-  const minimumLabel = stayLengthLabel(minimum, period);
-
-  const maxLength = LENGTH_CHOICES[period];
   const [checkIn, setCheckIn] = useState(addDaysIso(todayIso(), 7));
   const [length, setLength] = useState(minimum);
   const [lengthText, setLengthText] = useState(String(minimum));
@@ -105,6 +98,12 @@ function StayEnquiryPanel({
   const [error, setError] = useState<string | null>(null);
 
   const selectedUnit = property.units.find((u) => u.id === selectedUnitId) ?? property.units[0];
+  const prices = selectedUnit?.prices ?? [];
+  const selectedPrice = prices.find((price) => price.period === chosenPeriod) ?? prices[0];
+  const period = pricePeriodOf(selectedPrice?.period);
+  const monthly = period === "MONTH";
+  const minimumLabel = stayLengthLabel(minimum, period);
+  const maxLength = LENGTH_CHOICES[period];
   // Only a look of the chosen room type travels with the enquiry.
   const chosenLookId =
     lookId && (selectedUnit?.looks ?? []).some((look) => look.id === lookId) ? lookId : undefined;
@@ -116,20 +115,22 @@ function StayEnquiryPanel({
   const totalGuests = adults + children;
 
   const quote = useQuery({
-    queryKey: ["stay-quote", property.id, selectedUnitId, checkIn, length],
+    queryKey: ["stay-quote", property.id, selectedUnitId, checkIn, length, period, totalGuests],
     queryFn: () =>
       fetchStayQuote({
         property_id: property.id,
         unit_id: selectedUnitId || null,
         check_in: checkIn,
         length,
+        price_period: period,
+        guest_count: totalGuests,
       }),
-    enabled: Boolean(property.id && checkIn && selectedUnitId),
+    enabled: Boolean(property.id && checkIn && selectedUnitId && selectedPrice),
     retry: false,
   });
 
-  const rate = quote.data?.nightly_rate_paise ?? selectedUnit?.nightly_rate_paise ?? 0;
-  const estimate = quote.data?.total_quote_paise ?? rate * length;
+  const rate = quote.data?.nightly_rate_paise ?? selectedPrice?.amount_paise;
+  const estimate = quote.data?.total_quote_paise ?? (rate == null ? null : rate * length * (selectedUnit?.price_basis === "PER_BED" ? totalGuests : 1));
   const quoteProblem = quote.error ? refusalMessage(quote.error, minimumLabel) : null;
 
   // The quote is open to everyone; sending an enquiry shares the guest's name and phone, so it
@@ -142,19 +143,26 @@ function StayEnquiryPanel({
         unit_id: selectedUnitId || null,
         look_id: chosenLookId ?? null,
         check_in: checkIn,
-        length,
+        stay_length: length,
+        price_period: period,
         guest_count: totalGuests,
-        adult_count: adults,
-        child_count: children,
+        adults,
+        children,
         message,
       }),
-    onSuccess: () => router.push("/activity?type=stays"),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["my-stay-enquiries"] });
+    },
     // A 401 shows as the "session ended" card, not as a message.
     onError: (err: unknown) => {
       if (!isSignInError(err)) setError(refusalMessage(err, minimumLabel));
     },
   });
   const sessionEnded = isSignInError(mutation.error);
+
+  if (mutation.data) {
+    return <StayEnquirySent enquiry={mutation.data} onViewProperty={_onViewProperty} onBookVisit={onBookVisit} />;
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -215,10 +223,13 @@ function StayEnquiryPanel({
                   type="button"
                   onClick={() => {
                     setSelectedUnitId(unit.id);
+                    setChosenPeriod(null);
+                    setAdultCount(1);
+                    setChildCount(0);
                     onSelectUnit?.(unit.id);
                     reset();
                   }}
-                  className={`flex items-center justify-between rounded-control border p-3 text-left transition ${
+                  className={`flex min-h-11 items-center justify-between rounded-control border p-3 text-left transition ${
                     selectedUnitId === unit.id
                       ? "border-action bg-action-surface font-bold text-action"
                       : "border-line bg-surface text-text-secondary hover:border-line-strong"
@@ -226,7 +237,7 @@ function StayEnquiryPanel({
                 >
                   <div className="text-xs font-bold text-text">{roomConfigurationName(unit)}</div>
                   <div className="text-xs font-extrabold text-action">
-                    {formatRate(unit.nightly_rate_paise, period)}
+                    {unitPriceText(unit)}
                   </div>
                 </button>
               ))}
@@ -259,7 +270,7 @@ function StayEnquiryPanel({
 
           <label className="flex flex-col gap-1.5">
             <span className="text-xs font-bold text-text">
-              {monthly ? "For how many months" : "For how many nights"}
+              {`For how many ${period.toLowerCase()}s`}
             </span>
             <input
               type="number"
@@ -279,10 +290,20 @@ function StayEnquiryPanel({
                 }
               }}
               onBlur={() => commitLength(lengthText)}
-              className="rounded-control border border-line bg-surface-sunken px-3.5 py-2.5 text-sm font-medium text-text focus:border-line-strong focus:outline-none"
+              className="min-h-11 rounded-control border border-line bg-surface-sunken px-3.5 py-2.5 text-sm font-medium text-text focus:border-line-strong focus:outline-none"
             />
           </label>
         </div>
+
+        <label className="flex flex-col gap-1.5 text-xs font-bold text-text">
+          Price period
+          <select value={period} onChange={(event) => { setChosenPeriod(event.target.value); reset(); }}
+            className="min-h-11 rounded-control border border-line bg-surface px-3 text-sm">
+            {prices.map((price) => <option key={price.period} value={price.period}>
+              {formatRate(price.amount_paise, price.period)}{selectedUnit?.price_basis === "PER_BED" ? " per bed" : " per room"}
+            </option>)}
+          </select>
+        </label>
 
         {/* Adults + Children breakdown */}
         <div className="flex flex-col gap-2">
@@ -302,7 +323,7 @@ function StayEnquiryPanel({
                 type="button"
                 disabled={adultCount <= 1}
                 onClick={() => setAdultCount((n) => Math.max(1, n - 1))}
-                className="flex size-10 items-center justify-center rounded-full border border-line bg-surface text-text transition hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex size-11 items-center justify-center rounded-full border border-line bg-surface text-text transition hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-40"
                 aria-label="Decrease adults"
               >
                 –
@@ -312,7 +333,7 @@ function StayEnquiryPanel({
                 type="button"
                 disabled={adultCount + childCount >= maxGuests}
                 onClick={() => setAdultCount((n) => Math.min(n + 1, maxGuests - childCount))}
-                className="flex size-10 items-center justify-center rounded-full border border-line bg-surface text-text transition hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex size-11 items-center justify-center rounded-full border border-line bg-surface text-text transition hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-40"
                 aria-label="Increase adults"
               >
                 +
@@ -331,7 +352,7 @@ function StayEnquiryPanel({
                 type="button"
                 disabled={childCount <= 0}
                 onClick={() => setChildCount((n) => Math.max(0, n - 1))}
-                className="flex size-10 items-center justify-center rounded-full border border-line bg-surface text-text transition hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex size-11 items-center justify-center rounded-full border border-line bg-surface text-text transition hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-40"
                 aria-label="Decrease children"
               >
                 –
@@ -341,7 +362,7 @@ function StayEnquiryPanel({
                 type="button"
                 disabled={adultCount + childCount >= maxGuests}
                 onClick={() => setChildCount((n) => Math.min(n + 1, maxGuests - adultCount))}
-                className="flex size-10 items-center justify-center rounded-full border border-line bg-surface text-text transition hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex size-11 items-center justify-center rounded-full border border-line bg-surface text-text transition hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-40"
                 aria-label="Increase children"
               >
                 +
@@ -373,19 +394,19 @@ function StayEnquiryPanel({
         <div className="space-y-2.5 rounded-control border border-line bg-surface-sunken p-4 text-xs">
           <div className="flex items-center justify-between text-text-secondary">
             <span>
-              {formatRate(rate, period)} × {stayLengthLabel(length, period)}
+              {rate == null ? "Price unavailable" : `${formatRate(rate, period)} × ${length}${selectedUnit?.price_basis === "PER_BED" ? ` × ${totalGuests} guests` : ""}`}
             </span>
             <span className="text-sm font-bold text-text">
-              {quote.isLoading ? "…" : `about ${formatPaise(estimate)}`}
+              {estimate == null ? "Ask the owner" : `about ${formatPaise(estimate)}`}
             </span>
           </div>
           <p className="flex items-start gap-1.5 pt-1 text-[11px] text-text-secondary/80">
             <Phone className="mt-0.5 size-3.5 shrink-0 text-text-secondary" />
-            Your name and phone number are shared with the host so they can call you.
+            Your name and phone go to the owner.
           </p>
           <p className="flex items-start gap-1.5 text-[11px] text-text-secondary/80">
             <Info className="mt-0.5 size-3.5 shrink-0 text-text-secondary" />
-            An estimate only — you agree the final price and payment with the host.
+            Estimate only. Agree the final price with the owner.
           </p>
         </div>
 
@@ -406,7 +427,7 @@ function StayEnquiryPanel({
         ) : (
           <Button
             type="submit"
-            disabled={mutation.isPending || Boolean(quoteProblem)}
+            disabled={mutation.isPending || quote.isFetching || !selectedPrice || Boolean(quoteProblem)}
             loading={mutation.isPending}
             loadingLabel="Sending enquiry…"
             className="w-full py-3 text-sm font-bold"

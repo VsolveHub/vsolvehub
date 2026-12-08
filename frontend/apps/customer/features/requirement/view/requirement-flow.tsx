@@ -1,6 +1,6 @@
 "use client";
 
-import { describeError, isLifecycleUnsupported } from "@vsolve/query";
+import { UserFacingError, describeError, isLifecycleUnsupported } from "@vsolve/query";
 
 import { BROWSE_HREF, requestHref } from "@/lib/routes";
 import { ErrorState, useIsWideScreen } from "@vsolve/ui";
@@ -958,11 +958,11 @@ export async function persistCustomerVisitSlotsForSubmit({
   choose,
 }: PersistCustomerVisitSlotsInput): Promise<void> {
   const rawGrid = await refreshGrid();
-  if (rawGrid === null) throw new Error("Visit times could not be refreshed.");
+  if (rawGrid === null) throw new UserFacingError("Visit times could not be refreshed.");
   const grid = readCustomerVisitSlotGrid(rawGrid);
   const slotIds = tokensForCustomerVisitSelection(grid, selectedStarts, planSize);
   if (slotIds === null) {
-    throw new Error("One or more selected visit times are no longer available.");
+    throw new UserFacingError("One or more selected visit times are no longer available.");
   }
   await choose({
     requirementId,

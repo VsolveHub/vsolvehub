@@ -20,6 +20,7 @@ export function StayActionPanel({
   initialUnitId,
   initialLookId,
   embedded = false,
+  initialMode = "enquire",
 }: {
   property: StayProperty;
   onSelectUnit?: (unitId: string) => void;
@@ -29,8 +30,9 @@ export function StayActionPanel({
   /** Its look, when the room type has several. */
   initialLookId?: string;
   embedded?: boolean;
+  initialMode?: Mode;
 }) {
-  const [mode, setMode] = useState<Mode>("enquire");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const visits = Boolean(property.visits_offered);
   const frame = embedded
     ? "space-y-4"
@@ -41,7 +43,7 @@ export function StayActionPanel({
       {embedded ? null : (
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xl font-bold text-text">
-            {mode === "visit" ? "Schedule a visit" : property.booking_mode === "RESERVATION" ? "Book your stay" : "Send an enquiry"}
+            {mode === "visit" ? "Book a visit" : "Send an enquiry"}
           </h2>
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
             <ShieldCheck className="size-3.5" aria-hidden />
@@ -58,8 +60,8 @@ export function StayActionPanel({
         >
           {(
             [
-              ["enquire", property.booking_mode === "RESERVATION" ? "Book now" : "Enquire"],
-              ["visit", "Schedule a visit"],
+              ["enquire", "Enquire"],
+              ["visit", "Visit"],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -68,7 +70,7 @@ export function StayActionPanel({
               role="tab"
               aria-selected={mode === value}
               onClick={() => setMode(value)}
-              className={`rounded-[calc(var(--radius-control)-2px)] px-3 py-2 text-xs font-bold transition ${
+              className={`min-h-11 rounded-[calc(var(--radius-control)-2px)] px-3 py-2 text-xs font-bold transition ${
                 mode === value ? "bg-surface text-text shadow-xs" : "text-text-secondary hover:text-text"
               }`}
             >
@@ -86,6 +88,7 @@ export function StayActionPanel({
             property={property}
             onSelectUnit={onSelectUnit}
             onViewProperty={onViewProperty}
+            onBookVisit={visits ? () => setMode("visit") : undefined}
             initialUnitId={initialUnitId}
             lookId={initialLookId}
             embedded
