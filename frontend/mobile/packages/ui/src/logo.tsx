@@ -6,7 +6,7 @@ import { Text } from "./text";
 
 const logoMark = require("./logo-mark.png");
 
-export function Logo({ className, dark = false }: { className?: string; dark?: boolean }) {
+export function Logo({ className, dark = false, wordmarkClassName }: { className?: string; dark?: boolean; wordmarkClassName?: string }) {
   return (
     <View className={cn("flex-row items-center gap-2", className)}>
       <View
@@ -23,7 +23,7 @@ export function Logo({ className, dark = false }: { className?: string; dark?: b
         />
       </View>
       <Text className={cn("font-sans text-[1.15rem] font-extrabold tracking-tight", dark ? "text-white" : "text-navy-900")}>
-        V Solve <Text className={dark ? "text-[#FF8F50]" : "text-[#EA580C]"}>Hub</Text>
+        V Solve <Text className={cn(dark ? "text-[#FF8F50]" : "text-[#EA580C]", wordmarkClassName)}>Hub</Text>
       </Text>
     </View>
   );

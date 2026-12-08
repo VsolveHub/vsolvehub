@@ -177,7 +177,7 @@ def test_review_photo_upload_enforces_ten_megabytes(world):
 
     ok = client.post("/api/v1/stays/reviews/photos", {"file": _photo(2048)}, format="multipart")
     assert ok.status_code == status.HTTP_201_CREATED
-    assert "/stay-reviews/" in ok.data["url"]
+    assert "/images/reviews/stays/" in ok.data["url"]
 
 
 @pytest.mark.django_db
@@ -272,3 +272,18 @@ def test_detail_shows_highlights_amenities_and_who_can_review(world):
     create_stay_review(customer=world["guest"], property_id=prop.id, rating=4)
     assert customer_can_review(customer=world["guest"], prop=prop) is False
     assert customer_can_review(customer=world["other"], prop=prop) is False
+
+
+def test_apartment_layout_is_set_per_unit_not_asked_for_the_building():
+    schema = {
+        "type": "object",
+        "required": ["layout", "furnishing"],
+        "properties": {
+            "layout": {"type": "string", "enum": ["1 BHK", "2 BHK"]},
+            "furnishing": {"type": "string"},
+        },
+    }
+    property_schema, _room, names = split_stay_schema(schema)
+    assert list(property_schema["properties"]) == ["furnishing"]
+    assert property_schema["required"] == ["furnishing"]
+    assert names == ["1 BHK", "2 BHK"]

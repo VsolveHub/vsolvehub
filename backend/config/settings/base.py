@@ -472,7 +472,7 @@ M1_CANCELLATION_BAND_VERIFIED_ARRIVAL = "verified-arrival"
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.124.0",
+    "VERSION": "1.128.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -1635,11 +1635,14 @@ GEMINI_API_BASE_URL = env(
 )
 OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
 
-# Paid stay reservations (A9 `RESERVATION` mode). Off until hosts can be paid: a paid stay is
-# collected by V Solve Hub in full, and there is no host earning, commission or GST on
-# accommodation (owed by the platform for stays booked through it) built yet. Every live stay
-# today is in `ENQUIRY` mode, which takes no payment, so this changes nothing that works now.
+# Live stays remain closed until host settlement, commission and accommodation GST are ready.
+# The separate sandbox switch exercises the booking journey using test credentials only.
+# The legacy paid flag is retained for compatibility; it cannot bypass the sandbox guard.
 STAY_PAID_RESERVATIONS_ENABLED = env.bool("STAY_PAID_RESERVATIONS_ENABLED", default=False)
+STAY_ENQUIRY_ONLY_LAUNCH = True
+STAY_SANDBOX_RESERVATIONS_ENABLED = env.bool("STAY_SANDBOX_RESERVATIONS_ENABLED", default=False)
+# Only automated-test settings opt in to the deterministic provider.
+STAY_ALLOW_FAKE_PAYMENTS = False
 OPENAI_MODEL = env("OPENAI_MODEL", default="")
 OPENAI_API_BASE_URL = env("OPENAI_API_BASE_URL", default="https://api.openai.com/v1")
 ASSISTANT_LLM_CONNECT_TIMEOUT_SECONDS = env.float(

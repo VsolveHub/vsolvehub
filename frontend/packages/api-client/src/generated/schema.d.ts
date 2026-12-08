@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.124.0)
- * Checksum: 129c2b73655c8e91
+ * Source:   contracts/openapi/v1.yaml (version 1.128.0)
+ * Checksum: c14c21f01e9ffb20
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -2634,6 +2634,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["me_stay_reservations_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/stay-reservations/{reservation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_stay_booking_detail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8064,6 +8080,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/partner/stays/properties/{property_id}/booking-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["partner_stays_properties_booking_policy_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/stays/properties/{property_id}/floors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["partner_stays_properties_floors_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/stays/properties/{property_id}/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["partner_stays_properties_inventory_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/partner/stays/properties/{property_id}/media": {
         parameters: {
             query?: never;
@@ -8164,6 +8228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/partner/stays/reservations/{reservation_id}/approval/{decision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["partner_stays_reservations_approval_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/partner/stays/rooms/{room_id}": {
         parameters: {
             query?: never;
@@ -8193,6 +8273,22 @@ export interface paths {
         put?: never;
         /** @description ``book``: mark the room Booked. ``release``: the guest left; it is available again. */
         post: operations["partner_stays_room_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/stays/spaces/{space_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["partner_stays_spaces_update"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8312,6 +8408,23 @@ export interface paths {
         put?: never;
         /** @description Add one numbered room to a room type. */
         post: operations["partner_stays_units_rooms_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/stays/units/{unit_id}/rooms/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Add one numbered room to a room type. */
+        post: operations["partner_stays_units_rooms_bulk_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9796,6 +9909,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stays/book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stays_book_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stays/booking-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stays_booking_quote_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stays/enquire": {
         parameters: {
             query?: never;
@@ -9806,6 +9951,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["stays_enquire_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stays/properties/{property_id}/spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stays_properties_spaces_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9872,6 +10033,22 @@ export interface paths {
         put?: never;
         /** @description A guest uploads one photo for a review (JPEG, PNG or WebP, up to 10 MB). */
         post: operations["stays_reviews_photos_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stays/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stays_search_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10109,12 +10286,12 @@ export interface components {
             display_order: number;
         };
         AddRoomRequest: {
-            number: string;
-            /** @default true */
-            available: boolean;
+            floor: string;
+            numbers: string[];
             /** Format: uuid */
             look_id?: string | null;
-            new_look?: components["schemas"]["CreateLookRequest"];
+            /** @default true */
+            available: boolean;
         };
         AddUnitMediaRequest: {
             url: string;
@@ -10289,6 +10466,12 @@ export interface components {
         ApplicationStatusRequest: {
             status: components["schemas"]["Status8ebEnum"];
         };
+        /**
+         * @description * `INSTANT` - INSTANT
+         *     * `OWNER` - OWNER
+         * @enum {string}
+         */
+        ApprovalEnum: "INSTANT" | "OWNER";
         /**
          * @description * `LEGACY` - Legacy
          *     * `A1_TASK_VISIT` - A1 task visit
@@ -11540,6 +11723,11 @@ export interface components {
             notes: string;
         };
         CreateEnquiryRequest: {
+            price_period: components["schemas"]["PricePeriodEnum"];
+            stay_length: number;
+            adults?: number;
+            /** @default 0 */
+            children: number;
             /** Format: uuid */
             property_id: string;
             /** Format: uuid */
@@ -11572,6 +11760,8 @@ export interface components {
             latitude?: string | null;
             /** Format: decimal */
             longitude?: string | null;
+            custom_amenities?: string[];
+            total_floors?: number;
             /** Format: uuid */
             variant_id: string;
             title: string;
@@ -11618,14 +11808,24 @@ export interface components {
             image_urls?: string[];
         };
         CreateUnitRequest: {
+            prices: components["schemas"]["StayPriceRequest"][];
+            price_basis: components["schemas"]["PriceBasisEnum"];
+            deposit_paise?: number | null;
+            custom_features?: string[];
             name: string;
-            nightly_rate_paise: number;
+            nightly_rate_paise?: number;
             /** @default 1 */
             sharing_count: number;
-            /** @default 1 */
+            /** @default 0 */
             quantity: number;
+            /** Format: uuid */
+            room_type_id?: string | null;
+            configuration_name?: string;
+            room_floors?: string[];
             max_guests?: number;
-            attributes?: unknown;
+            attributes?: {
+                [key: string]: unknown;
+            };
             /** @default true */
             is_active: boolean;
             room_numbers?: string[];
@@ -13181,6 +13381,13 @@ export interface components {
          */
         FulfilmentUnitStatusEnum: "PLANNED" | "MATCHING" | "HELD" | "PAYMENT_PENDING" | "BOOKED" | "RECOVERY_REQUIRED" | "CANCELLED" | "FAILED" | "COMPLETED" | "PARTIALLY_COMPLETED" | "DISPUTED";
         /**
+         * @description * `Furnished` - Furnished
+         *     * `Semi-furnished` - Semi-furnished
+         *     * `Unfurnished` - Unfurnished
+         * @enum {string}
+         */
+        FurnishingEnum: "Furnished" | "Semi-furnished" | "Unfurnished";
+        /**
          * @description * `SUBMIT_APPLICATION` - Submit the Partner application
          *     * `ADD_PAYOUT_ACCOUNT` - Add a payout account
          *     * `ADD_CREW_MEMBER` - Add a crew member
@@ -13302,6 +13509,8 @@ export interface components {
          */
         HiringAsEnum: "INDIVIDUAL" | "BUSINESS";
         HostStaySummary: {
+            total_beds: number;
+            total_bookings: number;
             total_properties: number;
             live_properties: number;
             total_rooms: number;
@@ -14018,7 +14227,7 @@ export interface components {
             revenue_paise: number;
         };
         MoneySummary: {
-            period: components["schemas"]["PeriodEnum"];
+            period: components["schemas"]["MoneySummaryPeriodEnum"];
             /** Format: date-time */
             starts_at: string | null;
             /** Format: date-time */
@@ -14028,6 +14237,13 @@ export interface components {
             plans: components["schemas"]["MoneyPlan"][];
             listing_counts: components["schemas"]["ListingCount"][];
         };
+        /**
+         * @description * `this_month` - this_month
+         *     * `last_month` - last_month
+         *     * `all` - all
+         * @enum {string}
+         */
+        MoneySummaryPeriodEnum: "this_month" | "last_month" | "all";
         MoneyTotal: {
             key: string;
             label: string;
@@ -16740,6 +16956,10 @@ export interface components {
             readonly units: components["schemas"]["PartnerUnit"][];
             readonly booking_mode: string;
             readonly price_period: string;
+            readonly starting_price: components["schemas"]["StayPrice"] | null;
+            readonly booking_enabled: boolean;
+            readonly custom_amenities: string[];
+            readonly visit_slots: components["schemas"]["StayVisitSlot"][];
             readonly room_style: string;
             readonly amenities: components["schemas"]["StayAmenity"][];
             readonly highlights: components["schemas"]["StayHighlight"][];
@@ -16751,6 +16971,8 @@ export interface components {
             readonly area_longitude: string | null;
             /** Format: date-time */
             readonly created_at: string;
+            readonly managed_floors: string[];
+            readonly review_on_publish: boolean;
             /** Format: decimal */
             latitude?: string | null;
             /** Format: decimal */
@@ -16758,7 +16980,6 @@ export interface components {
             moderation_reason?: string;
             listing_status?: components["schemas"]["ListingStatusEnum"];
             visits_enabled?: boolean;
-            readonly visit_slots: components["schemas"]["StayVisitSlot"][];
             readonly visit_blocked_dates: string[];
         };
         PartnerPushSubscriptionSyncRequest: {
@@ -16833,6 +17054,9 @@ export interface components {
         PartnerReservationActionRequest: {
             /** @default  */
             reason: string;
+            deposit_return_paise?: number;
+            /** @default  */
+            deposit_deduction_reason: string;
         };
         /** @description Where the Partner is now. Used for this one route and not stored. */
         PartnerRouteOriginRequest: {
@@ -16930,8 +17154,12 @@ export interface components {
             nights?: number;
             stay_length?: number;
             price_period?: string;
+            /** Format: int64 */
             total_quote_paise?: number;
             guest_count?: number;
+            readonly adults: number;
+            readonly children: number;
+            readonly estimate_paise: number;
             message?: string;
             host_response?: string;
             /** Format: date-time */
@@ -16980,6 +17208,8 @@ export interface components {
             message?: string;
             status?: components["schemas"]["Status0a1Enum"];
             readonly reason_text: string;
+            /** Format: date-time */
+            readonly booked_at: string | null;
             readonly host_name: string;
             readonly host_phone: string;
             /** Format: date-time */
@@ -17008,11 +17238,18 @@ export interface components {
             readonly media: components["schemas"]["UnitMedia"][];
             readonly looks: components["schemas"]["RoomLook"][];
             name: string;
+            /** Format: uuid */
+            room_type?: string | null;
+            configuration_name?: string;
             sharing_count?: number;
             quantity?: number;
             available_count?: number;
             max_guests?: number;
             nightly_rate_paise: number;
+            readonly prices: components["schemas"]["StayPrice"][];
+            readonly price_basis: components["schemas"]["PriceBasisEnum"];
+            readonly deposit_paise: number | null;
+            readonly custom_features: string[];
             is_active?: boolean;
             attributes?: unknown;
             readonly upcoming_booking_count: number;
@@ -17442,6 +17679,7 @@ export interface components {
             latitude?: string | null;
             /** Format: decimal */
             longitude?: string | null;
+            custom_amenities?: string[];
             title?: string;
             description?: string;
             location_text?: string;
@@ -17451,18 +17689,26 @@ export interface components {
             min_stay_nights?: number;
         };
         PatchedUpdateRoomRequest: {
+            floor?: string;
             number?: string;
             /** Format: uuid */
             look_id?: string;
             available?: boolean;
         };
         PatchedUpdateUnitRequest: {
+            prices?: components["schemas"]["StayPriceRequest"][];
+            price_basis?: components["schemas"]["PriceBasisEnum"];
+            deposit_paise?: number | null;
+            custom_features?: string[];
+            configuration_name?: string;
             name?: string;
             nightly_rate_paise?: number;
             sharing_count?: number;
             quantity?: number;
             max_guests?: number;
-            attributes?: unknown;
+            attributes?: {
+                [key: string]: unknown;
+            };
             is_active?: boolean;
         };
         /** @description A partial edit. Every field optional — Operations edits one thing at a time. */
@@ -17536,6 +17782,12 @@ export interface components {
          * @enum {string}
          */
         PaymentAttemptStatusEnum: "PROVIDER_PENDING" | "CREATED" | "AUTHORIZED" | "CAPTURED" | "FAILED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED";
+        /**
+         * @description * `SANDBOX` - SANDBOX
+         *     * `CLOSED` - CLOSED
+         * @enum {string}
+         */
+        PaymentModeEnum: "SANDBOX" | "CLOSED";
         /**
          * @description * `PENDING` - Pending verification
          *     * `VERIFIED` - Verified
@@ -17746,12 +17998,14 @@ export interface components {
             applied: boolean;
         };
         /**
-         * @description * `this_month` - this_month
-         *     * `last_month` - last_month
-         *     * `all` - all
+         * @description * `HOUR` - HOUR
+         *     * `DAY` - DAY
+         *     * `NIGHT` - NIGHT
+         *     * `WEEK` - WEEK
+         *     * `MONTH` - MONTH
          * @enum {string}
          */
-        PeriodEnum: "this_month" | "last_month" | "all";
+        Period54fEnum: "HOUR" | "DAY" | "NIGHT" | "WEEK" | "MONTH";
         /**
          * @description * `` -
          *     * `granted` - granted
@@ -17949,6 +18203,12 @@ export interface components {
             /** Format: date-time */
             starts_at: string;
         };
+        /**
+         * @description * `PER_BED` - PER_BED
+         *     * `PER_ROOM` - PER_ROOM
+         * @enum {string}
+         */
+        PriceBasisEnum: "PER_BED" | "PER_ROOM";
         /** @description One catalog item, with its band context and this Partner's own saved rate, if any. */
         PriceBookEntry: {
             work_item: components["schemas"]["WorkItem"];
@@ -17965,6 +18225,15 @@ export interface components {
         PriceBookList: {
             items: components["schemas"]["PriceBookEntry"][];
         };
+        /**
+         * @description * `HOUR` - HOUR
+         *     * `DAY` - DAY
+         *     * `NIGHT` - NIGHT
+         *     * `WEEK` - WEEK
+         *     * `MONTH` - MONTH
+         * @enum {string}
+         */
+        PricePeriodEnum: "HOUR" | "DAY" | "NIGHT" | "WEEK" | "MONTH";
         PrivacyRequest: {
             /** Format: uuid */
             readonly id: string;
@@ -18356,6 +18625,10 @@ export interface components {
             readonly units: components["schemas"]["Unit"][];
             readonly booking_mode: string;
             readonly price_period: string;
+            readonly starting_price: components["schemas"]["StayPrice"] | null;
+            readonly booking_enabled: boolean;
+            readonly custom_amenities: string[];
+            readonly visit_slots: components["schemas"]["StayVisitSlot"][];
             readonly room_style: string;
             readonly amenities: components["schemas"]["StayAmenity"][];
             readonly highlights: components["schemas"]["StayHighlight"][];
@@ -18367,6 +18640,9 @@ export interface components {
             readonly area_longitude: string | null;
             /** Format: date-time */
             readonly created_at: string;
+        };
+        PropertyFloorsRequest: {
+            floors: string[];
         };
         PropertyMedia: {
             /** Format: uuid */
@@ -18403,6 +18679,9 @@ export interface components {
             readonly units: components["schemas"]["Unit"][];
             readonly booking_mode: string;
             readonly price_period: string;
+            readonly starting_price: components["schemas"]["StayPrice"] | null;
+            readonly booking_enabled: boolean;
+            readonly custom_amenities: string[];
             readonly room_style: string;
             readonly amenities: components["schemas"]["StayAmenity"][];
             readonly review_count: number;
@@ -20403,6 +20682,7 @@ export interface components {
             /** Format: uuid */
             look: string;
             number: string;
+            floor?: string;
             status?: components["schemas"]["RoomStatusEnum"];
             occupant_name?: string;
             /** Format: uuid */
@@ -20411,6 +20691,7 @@ export interface components {
             booked_visit?: string | null;
             /** Format: date-time */
             booked_at?: string | null;
+            readonly space_count: number;
         };
         /**
          * @description One look of a room type, as guests see it: its photos and how many of its rooms are
@@ -21303,12 +21584,49 @@ export interface components {
             key: string;
             label: string;
         };
-        /**
-         * @description The guest's view of their enquiry, with the owner's name and number to call.
-         *
-         *     The guest's details go to the owner the moment they enquire; the owner's number comes back
-         *     the same way, so either side can make the call.
-         */
+        StayBookingCreateRequest: {
+            /** Format: uuid */
+            property_id: string;
+            /** Format: uuid */
+            space_id: string;
+            /** Format: date-time */
+            starts_at: string;
+            period: components["schemas"]["Period54fEnum"];
+            length: number;
+            /** @default 1 */
+            guest_count: number;
+            guest_name: string;
+            guest_phone: string;
+            /** Format: uuid */
+            request_key: string;
+        };
+        StayBookingQuote: {
+            payment_mode: components["schemas"]["PaymentModeEnum"];
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            period: string;
+            length: number;
+            rent_paise: number;
+            deposit_paise: number;
+            due_now_paise: number;
+            balance_paise: number;
+            approval: string;
+            payment_enabled: boolean;
+        };
+        StayBookingQuoteRequestRequest: {
+            /** Format: uuid */
+            property_id: string;
+            /** Format: uuid */
+            space_id: string;
+            /** Format: date-time */
+            starts_at: string;
+            period: components["schemas"]["Period54fEnum"];
+            length: number;
+            /** @default 1 */
+            guest_count: number;
+        };
         StayEnquiry: {
             /** Format: uuid */
             readonly id: string;
@@ -21330,8 +21648,12 @@ export interface components {
             nights?: number;
             stay_length?: number;
             price_period?: string;
+            /** Format: int64 */
             total_quote_paise?: number;
             guest_count?: number;
+            readonly adults: number;
+            readonly children: number;
+            readonly estimate_paise: number;
             message?: string;
             host_response?: string;
             /** Format: date-time */
@@ -21364,6 +21686,28 @@ export interface components {
             label: string;
             value: string;
         };
+        /**
+         * @description * `ROOM` - ROOM
+         *     * `UNIT` - UNIT
+         *     * `BED` - BED
+         * @enum {string}
+         */
+        StayInventoryCreateKindEnum: "ROOM" | "UNIT" | "BED";
+        StayInventoryCreateRequest: {
+            floor: string;
+            number: string;
+            room_type: string;
+            kind: components["schemas"]["StayInventoryCreateKindEnum"];
+            /** @default 1 */
+            beds: number;
+            /** @default 1 */
+            capacity: number;
+            furnishing: components["schemas"]["FurnishingEnum"];
+            rates: {
+                [key: string]: number;
+            };
+            image_urls?: string[];
+        };
         StayModerationRequest: {
             action: components["schemas"]["Action68eEnum"];
             reason: string;
@@ -21374,6 +21718,25 @@ export interface components {
             /** Format: uri */
             url: string;
             original_name: string;
+        };
+        StayPlatformPolicyRequest: {
+            /** @default true */
+            enabled: boolean;
+            approval: components["schemas"]["ApprovalEnum"];
+            /** @default 0 */
+            deposit_paise: number;
+            /** @default 100 */
+            advance_percent: number;
+            /** @default 1 */
+            minimum_length: number;
+        };
+        StayPrice: {
+            period: components["schemas"]["Period54fEnum"];
+            amount_paise: number;
+        };
+        StayPriceRequest: {
+            period: components["schemas"]["Period54fEnum"];
+            amount_paise: number;
         };
         StayQuoteResponse: {
             /** Format: uuid */
@@ -21408,6 +21771,26 @@ export interface components {
             readonly customer_phone: string;
             /** Format: uuid */
             payment_attempt?: string | null;
+            /** Format: uuid */
+            space?: string | null;
+            /** @default  */
+            readonly space_label: string;
+            /** @default  */
+            readonly room_number: string;
+            /** @default  */
+            readonly floor: string;
+            /** Format: date-time */
+            starts_at?: string | null;
+            /** Format: date-time */
+            ends_at?: string | null;
+            price_period?: string;
+            stay_length?: number;
+            guest_name?: string;
+            guest_phone?: string;
+            deposit_paise?: number;
+            deposit_deduction_paise?: number;
+            deposit_deduction_reason?: string;
+            due_now_paise?: number;
             status?: components["schemas"]["StayReservationStatusEnum"];
             /** Format: date */
             check_in: string;
@@ -21434,7 +21817,8 @@ export interface components {
             results: components["schemas"]["StayReservation"][];
         };
         /**
-         * @description * `HELD` - Held (awaiting payment)
+         * @description * `AWAITING_APPROVAL` - Awaiting owner approval
+         *     * `HELD` - Held (awaiting payment)
          *     * `PAYMENT_PENDING` - Payment pending
          *     * `CONFIRMED` - Confirmed
          *     * `CHECKED_IN` - Checked in
@@ -21443,7 +21827,7 @@ export interface components {
          *     * `NO_SHOW` - No show
          * @enum {string}
          */
-        StayReservationStatusEnum: "HELD" | "PAYMENT_PENDING" | "CONFIRMED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED" | "NO_SHOW";
+        StayReservationStatusEnum: "AWAITING_APPROVAL" | "HELD" | "PAYMENT_PENDING" | "CONFIRMED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED" | "NO_SHOW";
         StayReview: {
             /** Format: uuid */
             readonly id: string;
@@ -21459,6 +21843,48 @@ export interface components {
             upload_id: string;
             /** Format: uri */
             url: string;
+        };
+        StaySearchRequest: {
+            /** Format: date-time */
+            starts_at: string;
+            period: components["schemas"]["Period54fEnum"];
+            length: number;
+            /** @default 1 */
+            guest_count: number;
+            /** @default  */
+            location: string;
+            /** @default  */
+            service: string;
+            /** @default 0 */
+            offset: number;
+            /** @default 20 */
+            limit: number;
+        };
+        StaySpace: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            room: string;
+            readonly room_number: string;
+            readonly room_type: string;
+            readonly floor: string;
+            label: string;
+            kind: components["schemas"]["StaySpaceKindEnum"];
+            rates?: unknown;
+            capacity?: number;
+            is_active?: boolean;
+        };
+        /**
+         * @description * `ROOM` - Room
+         *     * `UNIT` - Whole unit
+         *     * `BED` - Bed
+         * @enum {string}
+         */
+        StaySpaceKindEnum: "ROOM" | "UNIT" | "BED";
+        StaySpaceRatesRequest: {
+            rates: {
+                [key: string]: number;
+            };
         };
         StaySubscription: {
             /** Format: uuid */
@@ -21552,6 +21978,8 @@ export interface components {
             message?: string;
             status?: components["schemas"]["Status0a1Enum"];
             readonly reason_text: string;
+            /** Format: date-time */
+            readonly booked_at: string | null;
             readonly host_name: string;
             readonly host_phone: string;
             /** Format: date-time */
@@ -21851,11 +22279,18 @@ export interface components {
             readonly media: components["schemas"]["UnitMedia"][];
             readonly looks: components["schemas"]["RoomLook"][];
             name: string;
+            /** Format: uuid */
+            room_type?: string | null;
+            configuration_name?: string;
             sharing_count?: number;
             quantity?: number;
             available_count?: number;
             max_guests?: number;
             nightly_rate_paise: number;
+            readonly prices: components["schemas"]["StayPrice"][];
+            readonly price_basis: components["schemas"]["PriceBasisEnum"];
+            readonly deposit_paise: number | null;
+            readonly custom_features: string[];
             is_active?: boolean;
             attributes?: unknown;
         };
@@ -28270,6 +28705,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StayReservationPage"];
+                };
+            };
+        };
+    };
+    me_stay_booking_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayReservation"];
                 };
             };
         };
@@ -41017,6 +41473,87 @@ export interface operations {
             };
         };
     };
+    partner_stays_properties_booking_policy_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                property_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StayPlatformPolicyRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["StayPlatformPolicyRequest"];
+                "multipart/form-data": components["schemas"]["StayPlatformPolicyRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerProperty"];
+                };
+            };
+        };
+    };
+    partner_stays_properties_floors_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                property_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PropertyFloorsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PropertyFloorsRequest"];
+                "multipart/form-data": components["schemas"]["PropertyFloorsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerProperty"];
+                };
+            };
+        };
+    };
+    partner_stays_properties_inventory_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                property_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StayInventoryCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["StayInventoryCreateRequest"];
+                "multipart/form-data": components["schemas"]["StayInventoryCreateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerProperty"];
+                };
+            };
+        };
+    };
     partner_stays_properties_media_create: {
         parameters: {
             query?: never;
@@ -41192,6 +41729,28 @@ export interface operations {
             };
         };
     };
+    partner_stays_reservations_approval_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision: string;
+                reservation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayReservation"];
+                };
+            };
+        };
+    };
     partner_stays_rooms_destroy: {
         parameters: {
             query?: never;
@@ -41263,6 +41822,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Room"];
+                };
+            };
+        };
+    };
+    partner_stays_spaces_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                space_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaySpaceRatesRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaySpaceRatesRequest"];
+                "multipart/form-data": components["schemas"]["StaySpaceRatesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaySpace"];
                 };
             };
         };
@@ -41454,7 +42040,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Room"];
+                    "application/json": components["schemas"]["Room"][];
+                };
+            };
+        };
+    };
+    partner_stays_units_rooms_bulk_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddRoomRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AddRoomRequest"];
+                "multipart/form-data": components["schemas"]["AddRoomRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Room"][];
                 };
             };
         };
@@ -44991,6 +45604,7 @@ export interface operations {
                 max_price?: number;
                 min_price?: number;
                 offset?: number;
+                price_period?: string;
                 q?: string;
                 service?: string;
                 sharing_count?: number;
@@ -45057,6 +45671,56 @@ export interface operations {
             };
         };
     };
+    stays_book_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StayBookingCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["StayBookingCreateRequest"];
+                "multipart/form-data": components["schemas"]["StayBookingCreateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayReservation"];
+                };
+            };
+        };
+    };
+    stays_booking_quote_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StayBookingQuoteRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["StayBookingQuoteRequestRequest"];
+                "multipart/form-data": components["schemas"]["StayBookingQuoteRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayBookingQuote"];
+                };
+            };
+        };
+    };
     stays_enquire_create: {
         parameters: {
             query?: never;
@@ -45082,13 +45746,44 @@ export interface operations {
             };
         };
     };
+    stays_properties_spaces_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                property_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaySpace"][];
+                };
+            };
+        };
+    };
     stays_quote_retrieve: {
         parameters: {
             query: {
                 check_in: string;
                 check_out?: string | null;
+                guest_count?: number;
                 length?: number | null;
+                /**
+                 * @description * `HOUR` - HOUR
+                 *     * `DAY` - DAY
+                 *     * `NIGHT` - NIGHT
+                 *     * `WEEK` - WEEK
+                 *     * `MONTH` - MONTH
+                 */
+                price_period?: "HOUR" | "DAY" | "NIGHT" | "WEEK" | "MONTH";
                 property_id: string;
+                stay_length?: number;
                 unit_id?: string | null;
             };
             header?: never;
@@ -45176,6 +45871,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StayReviewPhotoUpload"];
+                };
+            };
+        };
+    };
+    stays_search_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaySearchRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaySearchRequest"];
+                "multipart/form-data": components["schemas"]["StaySearchRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropertySummary"][];
                 };
             };
         };

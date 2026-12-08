@@ -73,7 +73,7 @@ export function StayImageGallery({ media, title, className, fit = "cover" }: Sta
               type="button"
               onClick={() => go(-1)}
               aria-label="Previous photo"
-              className="absolute left-3 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface/90 text-text shadow-xs backdrop-blur-sm transition hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+              className="absolute left-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface/90 text-text shadow-xs backdrop-blur-sm transition hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
             >
               <ChevronLeft className="size-4" aria-hidden />
             </button>
@@ -81,7 +81,7 @@ export function StayImageGallery({ media, title, className, fit = "cover" }: Sta
               type="button"
               onClick={() => go(1)}
               aria-label="Next photo"
-              className="absolute right-3 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface/90 text-text shadow-xs backdrop-blur-sm transition hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+              className="absolute right-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface/90 text-text shadow-xs backdrop-blur-sm transition hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
             >
               <ChevronRight className="size-4" aria-hidden />
             </button>
@@ -100,7 +100,7 @@ export function StayImageGallery({ media, title, className, fit = "cover" }: Sta
               type="button"
               onClick={() => setIndex(idx)}
               aria-label={`Show photo ${idx + 1}`}
-              className={`relative aspect-[16/10] w-16 shrink-0 overflow-hidden rounded-control border transition ${
+              className={`relative min-h-11 aspect-[16/10] w-20 shrink-0 overflow-hidden rounded-control border transition ${
                 idx === index
                   ? "border-action ring-2 ring-action/40"
                   : "border-line opacity-70 hover:opacity-100"

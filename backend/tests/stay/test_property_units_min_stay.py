@@ -315,16 +315,14 @@ def test_confirm_enquiry_holds_unit_reservation(stay_world):
     # ENQUIRY mode no longer uses UnitReservation natively
     assert confirmed.unit_reservation_id is None
 
-    # Verify double book fails
-
-    with pytest.raises(StayStateError) as exc:
-        create_enquiry(
-            customer=stay_world["guest"],
-            property_id=prop.id,
-            check_in=today + timedelta(days=8),
-            check_out=today + timedelta(days=12),
-        )
-    assert exc.value.code == "dates_unavailable"
+    # An enquiry-mode confirmation holds no dates: the host manages the room by hand.
+    another = create_enquiry(
+        customer=stay_world["guest"],
+        property_id=prop.id,
+        check_in=today + timedelta(days=8),
+        check_out=today + timedelta(days=12),
+    )
+    assert another.status == "SUBMITTED"
 
     cancelled = cancel_enquiry(enquiry=confirmed, actor=stay_world["host"], as_host=True)
     assert cancelled.status == "CANCELLED"

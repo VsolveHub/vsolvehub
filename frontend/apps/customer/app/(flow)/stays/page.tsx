@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useBrowseList } from "@vsolve/query";
 import { BadgeCheck, FileCheck2, ShieldCheck, Tag } from "lucide-react";
-import { Button, EmptyState, ErrorState, LoadMore, Skeleton } from "@vsolve/ui";
+import { Button, EmptyState, ErrorState, Field, Select, LoadMore, Skeleton } from "@vsolve/ui";
 import { EMPTY_PLACE, type PlaceFilterValue } from "@vsolve/ui/location-picker";
 
 import { NearbyNotice, placeKey, placeQuery } from "@/features/browse/nearby";
@@ -18,7 +18,7 @@ import {
 } from "@/features/browse/taxonomy-tiles";
 import { useCategories } from "@/features/catalog/client-queries";
 import { useCustomerSession } from "@/features/session/queries";
-import type { StayProperty, StayPropertySummary } from "@/features/stays/model";
+import type { PricePeriod, StayProperty, StayPropertySummary } from "@/features/stays/model";
 import { fetchStays, fetchStayTaxonomy } from "@/features/stays/queries";
 import {
   StayDetailDrawer,
@@ -37,6 +37,7 @@ function StaysBrowseContent() {
   const session = useCustomerSession();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [period, setPeriod] = useState<PricePeriod | "">("");
   const urlTile = searchParams.get("tile") ?? searchParams.get("category") ?? ALL_TILE_SLUG;
 
   const [selectedTileSlug, setSelectedTileSlug] = useState<string>(urlTile);
@@ -118,6 +119,7 @@ function StaysBrowseContent() {
     setTenantPreference(undefined);
     setMinPrice(undefined);
     setMaxPrice(undefined);
+    setPeriod("");
     setSelectedProperty(null);
     router.replace("/stays", { scroll: false });
   };
@@ -145,6 +147,7 @@ function StaysBrowseContent() {
       tenantPreference,
       activeServiceParam,
       sort,
+      period,
     ],
     (offset, limit) =>
       fetchStays({
@@ -153,6 +156,7 @@ function StaysBrowseContent() {
         ac,
         food,
         min_price: minPrice,
+        price_period: period || undefined,
         max_price: maxPrice,
         tenant_preference: tenantPreference,
         service: activeServiceParam,
@@ -180,12 +184,12 @@ function StaysBrowseContent() {
 
   const myBookingsLink = session.isAuthenticated ? (
     <Link
-      href="/activity?type=stays"
+      href="/stays/mine"
       className="inline-flex h-8 items-center gap-1 rounded-full border border-[#e7e2da] bg-[#FAF9F7] px-2.5 sm:px-3 text-[11px] font-bold text-navy-900 transition-colors hover:border-navy-300"
     >
       <FileCheck2 className="size-3.5 shrink-0 text-[#EA580C]" />
-      <span className="hidden min-[400px]:inline">My bookings</span>
-      <span className="min-[400px]:hidden">Bookings</span>
+      <span className="hidden min-[400px]:inline">My stays</span>
+      <span className="min-[400px]:hidden">My stays</span>
     </Link>
   ) : null;
 
@@ -236,14 +240,18 @@ function StaysBrowseContent() {
       heroSummary={heroSummary}
       trustBadges={STAY_TRUST_BADGES}
       centerToolbar={
-        !isLoading && !error && sort === "newest" ? (
-          <NearbyNotice
-            place={appliedPlace}
-            noun="stays"
-            count={stays.length}
-            nearestKm={stays[0]?.distance_km}
-          />
-        ) : null
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <Field label="Price period">
+            <Select value={period} onChange={(event) => setPeriod(event.target.value as PricePeriod | "")} className="min-h-11">
+              <option value="">All periods</option>
+              <option value="MONTH">Per month</option><option value="WEEK">Per week</option>
+              <option value="NIGHT">Per night</option><option value="DAY">Per day</option><option value="HOUR">Per hour</option>
+            </Select>
+          </Field>
+          {!isLoading && !error && sort === "newest" ? (
+            <NearbyNotice place={appliedPlace} noun="stays" count={stays.length} nearestKm={stays[0]?.distance_km} />
+          ) : null}
+        </div>
       }
       centerContent={
         isLoading ? (

@@ -3,7 +3,8 @@
 import { StayRoomCard, formatMoney, useT, type StayRoomCardChip } from "@vsolve/ui";
 import { Eye } from "lucide-react";
 
-import type { StayLook, StayProperty, StayUnit } from "@/features/stays/queries";
+import { periodUnitKey, stayListingStatus, unitPrices, type StayLook, type StayProperty, type StayUnit } from "@/features/stays/queries";
+import { configurationFacilities } from "./room-management-model";
 
 type Translate = ReturnType<typeof useT>;
 
@@ -68,8 +69,9 @@ export function GuestPreview({ property, unit }: { property: StayProperty; unit:
   const fields = (property.structured_fields ?? {}) as { tenant_preference?: string };
   const tenantKey = fields.tenant_preference ? TENANT_LABEL_KEYS[fields.tenant_preference] : undefined;
   const tenant = tenantKey ? t(tenantKey) : undefined;
-  const period =
-    property.price_period === "NIGHT" ? t("stays.guestPreview.night") : t("stays.guestPreview.month");
+  // The headline price, in the period the host chose for it.
+  const [headline] = unitPrices(unit, property.price_period);
+  const period = headline ? t(periodUnitKey(headline.period)) : "";
   const others = Math.max(shown - 1, 0);
   // Guests see the average of the property's reviews, to one decimal.
   const ratings = (property.reviews ?? []).map((r) => r.rating ?? 0).filter((r) => r > 0);
@@ -88,11 +90,12 @@ export function GuestPreview({ property, unit }: { property: StayProperty; unit:
           <Eye className="size-3.5" aria-hidden />
           {t("stays.guestPreview.heading")}
         </p>
-        <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-bold text-navy-700">{t("stays.guestPreview.live")}</span>
+        <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-bold text-navy-700">{stayListingStatus(property, t).label}</span>
       </div>
       {cards.map(({ look, visible, reason }) => {
         const chips: StayRoomCardChip[] = [
           { label: occupancy(unit, property.room_style, t), tone: "neutral" },
+          ...configurationFacilities(unit).map((label) => ({ label, tone: "neutral" as const })),
           ...(tenant ? [{ label: tenant, tone: "brand" as const }] : []),
           { label: available(look.available_count, property.room_style, t), tone: "success" },
           ...(visible && others > 0
@@ -116,7 +119,7 @@ export function GuestPreview({ property, unit }: { property: StayProperty; unit:
                 subtitle={property.title}
                 location={property.location_text}
                 chips={chips}
-                price={formatMoney(unit.nightly_rate_paise)}
+                price={formatMoney(headline?.amount_paise ?? unit.nightly_rate_paise)}
                 period={period}
               />
             </div>

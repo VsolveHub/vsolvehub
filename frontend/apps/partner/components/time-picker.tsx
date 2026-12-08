@@ -88,11 +88,17 @@ export function TimePicker({
       </button>
 
       {open ? (
+        // On a phone the panel is pinned across the bottom of the screen, above any action bar:
+        // hung under a chip half-way across a narrow screen, its 18rem ran off the right edge.
+        // From `sm` up there is room, so it drops down under the chip.
+        <div aria-hidden className="fixed inset-0 z-[60] bg-navy-900/30 sm:hidden" onClick={() => setOpen(false)} />
+      ) : null}
+      {open ? (
         <div
           id={panelId}
           role="dialog"
           aria-label={label}
-          className="absolute left-0 top-full z-30 mt-2 w-72 rounded-card border border-line bg-surface p-3 shadow-overlay"
+          className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] left-3 right-3 z-[61] rounded-card border border-line bg-surface p-3 shadow-overlay sm:absolute sm:bottom-auto sm:left-0 sm:right-auto sm:top-full sm:z-30 sm:mt-2 sm:w-72"
         >
           <p className="text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("common.timePicker.hour")}</p>
           <div className="mt-1.5 grid grid-cols-6 gap-1.5">

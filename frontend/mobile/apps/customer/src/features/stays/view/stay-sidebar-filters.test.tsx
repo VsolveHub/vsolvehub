@@ -1,0 +1,98 @@
+import { FontScaleCap } from "@vsolve/mobile-ui";
+import { fireEvent, render } from "@testing-library/react-native";
+
+import { EMPTY_PLACE } from "@/features/browse/nearby";
+import { StaySidebarFilters, type StaySidebarFiltersProps } from "./stay-sidebar-filters";
+
+async function renderFilters(overrides: Partial<StaySidebarFiltersProps> = {}) {
+  const props: StaySidebarFiltersProps = {
+    draftQuery: "",
+    onDraftQueryChange: jest.fn(),
+    onSearchSubmit: jest.fn(),
+    draftPlace: EMPTY_PLACE,
+    appliedPlace: EMPTY_PLACE,
+    onPlaceChange: jest.fn(),
+    subServices: [{ id: "svc-1", name: "PG", slug: "pg" }],
+    selectedServiceSlug: undefined,
+    onSelectServiceSlug: jest.fn(),
+    filterAc: undefined,
+    onToggleAc: jest.fn(),
+    filterFood: undefined,
+    onToggleFood: jest.fn(),
+    tenantPreference: undefined,
+    onSelectTenantPreference: jest.fn(),
+    sort: "newest",
+    onSelectSort: jest.fn(),
+    minPrice: undefined,
+    maxPrice: undefined,
+    onPriceChange: jest.fn(),
+    hasActiveFilters: false,
+    onClearFilters: jest.fn(),
+    ...overrides,
+  };
+
+  const view = await render(
+    <FontScaleCap max={1}>
+      <StaySidebarFilters {...props} />
+    </FontScaleCap>,
+  );
+
+  return { props, ...view };
+}
+
+describe("StaySidebarFilters", () => {
+  it("keeps inputs at website scale inside FontScaleCap and clears search immediately", async () => {
+    const { props, getByLabelText } = await renderFilters({ draftQuery: "sunrise" });
+
+    const searchInput = getByLabelText("Search stays");
+    const placeInput = getByLabelText("City or area");
+    expect(searchInput.props.maxFontSizeMultiplier).toBe(1);
+    expect(placeInput.props.maxFontSizeMultiplier).toBe(1);
+
+    await fireEvent.press(getByLabelText("Clear search"));
+    expect(props.onDraftQueryChange).toHaveBeenCalledWith("");
+    expect(props.onSearchSubmit).toHaveBeenCalledWith("");
+  });
+
+  it("shows Nearest First when a location point is applied and lets users pick a sort option", async () => {
+    const { props, getByLabelText, getByText, queryByText } = await renderFilters({
+      appliedPlace: { name: "Madhapur", latitude: 17.44, longitude: 78.39, source: "place" },
+    });
+
+    expect(getByText("Nearest First")).toBeTruthy();
+
+    await fireEvent.press(getByLabelText("Sort by"));
+    await fireEvent.press(getByText("Price: Low to High"));
+
+    expect(props.onSelectSort).toHaveBeenCalledWith("price_asc");
+    expect(queryByText("Top Rated")).toBeNull();
+  });
+
+  it("toggles amenities, tenant preference, stay type, price range, and closes sort menu on Reset", async () => {
+    const { props, getByLabelText, getByText, queryByText } = await renderFilters({
+      hasActiveFilters: true,
+    });
+
+    await fireEvent.press(getByText("AC Included"));
+    expect(props.onToggleAc).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(getByText("Meals Included"));
+    expect(props.onToggleFood).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(getByText("Ladies"));
+    expect(props.onSelectTenantPreference).toHaveBeenCalledWith("BACHELOR_FEMALE");
+
+    await fireEvent.press(getByText("PG"));
+    expect(props.onSelectServiceSlug).toHaveBeenCalledWith("pg");
+
+    const slider = getByLabelText("Monthly price range");
+    await fireEvent(slider, "accessibilityAction", { nativeEvent: { actionName: "increment" } });
+    expect(props.onPriceChange).toHaveBeenCalledWith(10_000, undefined);
+
+    await fireEvent.press(getByLabelText("Sort by"));
+    expect(getByText("Top Rated")).toBeTruthy();
+    await fireEvent.press(getByText("Reset"));
+    expect(props.onClearFilters).toHaveBeenCalledTimes(1);
+    expect(queryByText("Top Rated")).toBeNull();
+  });
+});

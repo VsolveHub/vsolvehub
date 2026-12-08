@@ -157,13 +157,13 @@ function AdminListingsContent() {
               Operations
             </Link>
             <span>/</span>
-            <span className="font-semibold text-text-secondary">Job & Career Listings</span>
+            <span className="font-semibold text-text-secondary">Jobs</span>
           </div>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-text">
-            Job & Career Listings Oversight
+            Jobs
           </h1>
           <p className="text-sm text-text-secondary">
-            Audit employer job postings, review moderation queues, and enforce safety standards.
+            Review job listings, manage publication and resolve safety concerns.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -287,7 +287,7 @@ export function PartnerUnifiedInspector({
     <Card className="flex flex-col overflow-hidden">
       {/* Mobile Back Bar */}
       {onMobileBack ? (
-        <div className="flex items-center justify-between border-b border-line bg-canvas px-4 py-2.5 lg:hidden">
+        <div className="flex items-center justify-between border-b border-line bg-canvas px-4 py-2.5 xl:hidden">
           <button
             type="button"
             onClick={onMobileBack}
@@ -508,8 +508,10 @@ export function PartnerUnifiedInspector({
 
         {/* Readiness Gate Strip (In-review records) */}
         {readiness && IN_REVIEW_STATUS_SET.has(status) ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-canvas p-2.5">
-            <span className="mr-0.5 text-xs font-bold text-text-muted">Readiness gates:</span>
+          <details className="rounded-card border border-line bg-canvas p-3">
+            <summary className="cursor-pointer text-sm font-semibold text-text">Review readiness{approveBlockerText ? " ? action needed" : " ? view checks"}</summary>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="sr-only">Readiness gates:</span>
             <button
               type="button"
               onClick={() => onTabChange("kyc")}
@@ -534,8 +536,7 @@ export function PartnerUnifiedInspector({
                     : "bg-warning-surface text-warning-text ring-warning-line",
               ].join(" ")}
             >
-              {readiness.allRequiredApproved ? "✓" : "○"} Docs{" "}
-              {readiness.approvedDocsCount}/{readiness.totalDocsCount}
+              {readiness.allRequiredApproved ? "✓" : "○"} Documents: {readiness.approvedDocsCount} approved of {readiness.totalDocsCount} uploaded
             </button>
             {track === "SERVICES" ? (
               <button
@@ -574,14 +575,14 @@ export function PartnerUnifiedInspector({
                   : "bg-warning-surface text-warning-text ring-warning-line",
               ].join(" ")}
             >
-              {readiness.consentsCount > 0 ? "✓" : "○"} Consents ({readiness.consentsCount})
+              {readiness.consentsCount > 0 ? "✓" : "○"} Consents recorded: {readiness.consentsCount}
             </span>
             {approveBlockerText ? (
               <span className="ml-auto text-xs font-medium text-text-secondary">
                 {approveBlockerText}
               </span>
             ) : null}
-          </div>
+          </div></details>
         ) : null}
 
         {/* Inline Decision Composer */}

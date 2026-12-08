@@ -327,6 +327,8 @@ def decline_visit(*, visit: StayVisit, host: Any, reason: str = "", note: str = 
     visit = _own_visit(visit, host)
     if visit.status not in _OPEN_STATUSES:
         raise StayStateError("This visit is already closed.", code="visit_closed")
+    if visit.booked_at is not None:
+        raise StayStateError("The owner has marked this stay booked.", code="visit_already_booked")
     reason = (reason or "").strip()
     if reason and reason not in StayVisit.DeclineReason.values:
         raise StayStateError("Choose one of the listed reasons.", code="reason_invalid")
@@ -369,6 +371,8 @@ def cancel_visit(*, visit: StayVisit, customer: Any) -> StayVisit:
     )
     if visit.status not in _OPEN_STATUSES:
         raise StayStateError("This visit is already closed.", code="visit_closed")
+    if visit.booked_at is not None:
+        raise StayStateError("The owner has marked this stay booked.", code="visit_already_booked")
     visit.status = StayVisit.Status.CANCELLED
     visit.cancelled_at = timezone.now()
     visit.save(update_fields=("status", "cancelled_at", "updated_at"))

@@ -24,6 +24,7 @@ export function fetchStays(params?: StayFilterParams) {
           food: params?.food,
           min_price: params?.min_price,
           max_price: params?.max_price,
+          price_period: params?.price_period,
           tenant_preference: params?.tenant_preference,
           sort: params?.sort,
           lat: params?.lat,
@@ -56,6 +57,8 @@ export function fetchStayQuote(params: {
   property_id: string;
   check_in: string;
   length: number;
+  price_period: Schemas["StayPrice"]["period"];
+  guest_count: number;
   unit_id?: string | null;
 }) {
   return request(() =>
@@ -65,6 +68,8 @@ export function fetchStayQuote(params: {
           property_id: params.property_id,
           check_in: params.check_in,
           length: params.length,
+          price_period: params.price_period,
+          guest_count: params.guest_count,
           unit_id: params.unit_id ?? undefined,
         },
       },
@@ -72,33 +77,10 @@ export function fetchStayQuote(params: {
   );
 }
 
-export function createStayEnquiry(payload: {
-  property_id: string;
-  check_in: string;
-  length: number;
-  guest_count?: number;
-  adult_count?: number;
-  child_count?: number;
-  message?: string;
-  unit_id?: string | null;
-  /** The look the guest picked, when the room type has several. */
-  look_id?: string | null;
-}) {
+export function createStayEnquiry(payload: CreateEnquiryRequest) {
   return request(() =>
     getApiClient().POST("/api/v1/stays/enquire", {
-      body: {
-        property_id: payload.property_id,
-        check_in: payload.check_in,
-        length: payload.length,
-        guest_count: payload.guest_count ?? 1,
-        // Forward adult/child breakdown when the server supports it.
-        // The backend will ignore unknown fields gracefully until the migration lands.
-        ...(payload.adult_count !== undefined && { adult_count: payload.adult_count }),
-        ...(payload.child_count !== undefined && { child_count: payload.child_count }),
-        message: payload.message ?? "",
-        unit_id: payload.unit_id ?? undefined,
-        look_id: payload.look_id ?? undefined,
-      },
+      body: payload,
     }),
   );
 }
@@ -148,7 +130,7 @@ export function canCancelStayEnquiry(status?: string): boolean {
 
 export function canCancelStayReservation(status?: string): boolean {
   const value = (status ?? "").toUpperCase();
-  return ["HELD", "PAYMENT_PENDING", "CONFIRMED"].includes(value);
+  return ["AWAITING_APPROVAL", "HELD", "PAYMENT_PENDING", "CONFIRMED"].includes(value);
 }
 
 export type StayVisit = Schemas["StayVisit"];

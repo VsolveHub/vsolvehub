@@ -1,5 +1,7 @@
 // Ported from frontend/apps/partner/features/notifications/view/notification-panel.tsx
-import { Button, EmptyState, Sheet, Text, cn, useT } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, EmptyState, FontScaleCap, Sheet, Text, cn, useT } from "@vsolve/mobile-ui";
+import { Button } from "@/features/stays/view/stays-controls";
+import { BellOff, X } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
@@ -15,7 +17,7 @@ import {
 } from "../queries";
 
 /** At most this share of the screen for the list, leaving the sheet's title and buttons in view. */
-export const LIST_SHARE_OF_SCREEN = 0.5;
+export const LIST_SHARE_OF_SCREEN = 0.75;
 
 export function NotificationPanel({
   open,
@@ -68,40 +70,12 @@ function NotificationPanelBody({
   const listMaxHeight = Math.floor(windowHeight * LIST_SHARE_OF_SCREEN);
 
   return (
-    <Sheet
+    <FontScaleCap max={1}><Sheet portal
       open={open}
       onOpenChange={onOpenChange}
-      title={t("notifications.bell.ariaLabel.unknown")}
+      title={t("notifications.panel.title")}
       backdrop={false}
-      description={t("screens.updatesAboutYourBookingsJobsAnd")}
-      footer={
-        <View className="flex-row items-center justify-between w-full">
-          {hasUnread ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              loading={markRead.isPending}
-              loadingLabel={t("screens.markingRead")}
-              onPress={() => {
-                setDismissedAll(true);
-                markRead.mutate({ all: true });
-              }}
-            >
-              {t("notifications.panel.markAllRead")}
-            </Button>
-          ) : (
-            <View />
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            onPress={() => onOpenChange(false)}
-            className="px-4"
-          >
-            {t("common.close")}
-          </Button>
-        </View>
-      }
+      footer={hasUnread ? <Button variant="ghost" loading={markRead.isPending} loadingLabel={t("notifications.panel.markingAllRead")} onPress={() => { setDismissedAll(true); markRead.mutate({ all: true }); }}>{t("notifications.panel.markAllRead")}</Button> : undefined}
     >
       <View>
         {markRead.isError ? (
@@ -120,6 +94,7 @@ function NotificationPanelBody({
           }}
           empty={
             <EmptyState
+              icon={<BellOff size={24} color={COLOR_TOKENS.textMuted} />}
               compact
               title={t("notifications.panel.empty.title")}
               description={t("notifications.panel.empty.description")}
@@ -133,7 +108,7 @@ function NotificationPanelBody({
                 testID="notification-list"
                 style={{ maxHeight: listMaxHeight }}
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ gap: 10, paddingBottom: 12 }}
+                contentContainerStyle={{ gap: 4, paddingBottom: 0 }}
                 keyboardShouldPersistTaps="handled"
               >
                 {visible.map((notification) => (
@@ -158,7 +133,7 @@ function NotificationPanelBody({
           }}
         </AsyncSection>
       </View>
-    </Sheet>
+    </Sheet></FontScaleCap>
   );
 }
 
@@ -177,50 +152,15 @@ function NotificationRow({
   const router = useRouter();
   const href = targetHref(notification.target, workspaceKeys);
   const unread = isUnread(notification);
-  return (
-    <View
-      className={cn(
-        "gap-1.5 rounded-card border p-3.5",
-        unread
-          ? "border-navy-200 bg-surface shadow-xs"
-          : "border-line bg-surface-sunken opacity-90"
-      )}
-    >
-      <View className="flex-row items-center justify-between">
-        <Text className={cn("text-sm flex-1", unread ? "font-bold text-navy-900" : "font-semibold text-text")}>
-          {notification.title}
-        </Text>
-        {unread ? (
-          <View className="h-2 w-2 rounded-full bg-brand ml-2" />
-        ) : null}
+  const timestamp = new Date(notification.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+  return <View className={cn("gap-1 rounded-card border border-line p-3", unread ? "bg-surface shadow-xs" : "bg-surface-sunken opacity-80")}>
+    <View className="flex-row items-start justify-between gap-2">
+      <View className="min-w-0 flex-1 flex-row items-start gap-2.5">
+        <View className={cn("mt-1.5 size-2 shrink-0 rounded-full", unread && "bg-signal-600")} />
+        <View className="min-w-0 flex-1"><Text className="text-sm font-semibold text-text">{notification.title}</Text><Text className="mt-0.5 text-sm leading-6 text-text-secondary">{notification.body}</Text><Text className="mt-1 text-xs text-text-muted">{timestamp}</Text></View>
       </View>
-      <Text className="text-xs text-text-secondary leading-relaxed">{notification.body}</Text>
-      <View className="mt-1 flex-row items-center gap-3">
-        {href ? (
-          <Pressable
-            accessibilityRole="link"
-            hitSlop={8}
-            className="py-1"
-            onPress={() => {
-              if (unread) onMarkRead();
-              onOpened();
-              router.push(href as never);
-            }}
-          >
-            <Text className="text-xs font-bold text-brand">{t("notifications.row.open")}</Text>
-          </Pressable>
-        ) : null}
-        {unread ? (
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={8}
-            className="py-1"
-            onPress={onMarkRead}
-          >
-            <Text className="text-xs font-semibold text-text-secondary">{t("notifications.row.markRead")}</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={t("notifications.row.clearAriaLabel", { title: notification.title })} onPress={onMarkRead} className="-mr-1 -mt-1 size-7 shrink-0 items-center justify-center rounded-full"><X size={16} color={COLOR_TOKENS.textMuted} /></Pressable>
     </View>
-  );
+    {href ? <View className="mt-1 flex-row"><Button size="sm" variant="secondary" accessibilityLabel={t("notifications.row.openSr", { title: notification.title })} onPress={() => { if (unread) onMarkRead(); onOpened(); router.push(href as never); }}>{t("notifications.row.open")}</Button></View> : unread ? <Pressable accessibilityRole="button" accessibilityLabel={t("notifications.row.markReadSr", { title: notification.title })} onPress={onMarkRead} className="min-h-9 self-start justify-center rounded-control px-2.5"><Text className="text-xs font-bold text-text-link">{t("notifications.row.markRead")}</Text></Pressable> : null}
+  </View>;
 }

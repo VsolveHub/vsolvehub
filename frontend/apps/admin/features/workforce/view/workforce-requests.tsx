@@ -56,7 +56,7 @@ function RequestRow({ row }: { row: WorkforceRequestRow }) {
   const hasValue = typeof row.engagement_total_paise === "number";
 
   return (
-    <ListRow gridCols={REQUEST_GRID_COLS}>
+    <ListRow gridCols={REQUEST_GRID_COLS} className="xl:!py-5">
       <ListTitleCell href={href} title={row.service_name} area={row.area} id={row.id} />
 
       <ListCell label="Timeline">
@@ -73,7 +73,7 @@ function RequestRow({ row }: { row: WorkforceRequestRow }) {
       <ListCell label="Vendor">
         <p
           className={cn(
-            "truncate text-sm xl:text-[13px]",
+            "break-words text-sm xl:text-[13px]",
             row.vendor_display_name ? "font-medium text-text" : "text-text-muted",
           )}
         >
@@ -177,11 +177,11 @@ export function WorkforceRequests() {
       <Card padding="none" className="overflow-hidden">
         {/* Unified Toolbar: Stage pills + Kind segmented control + Inline search */}
         <div className="flex flex-col gap-3 border-b border-line bg-surface p-4 sm:px-5">
-          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex min-w-0 flex-col gap-4">
             <div
               role="group"
               aria-label="Requests by stage"
-              className="flex min-w-0 flex-wrap items-center gap-1"
+              className="flex min-w-0 flex-wrap items-center gap-1 border-b border-line pb-4"
             >
               {REQUEST_GROUPS.map((entry) => {
                 const count = showCounts ? counts?.[entry.key] : undefined;
@@ -201,8 +201,8 @@ export function WorkforceRequests() {
                     {typeof count === "number" ? (
                       <span
                         className={cn(
-                          "tabular-nums text-xs font-bold",
-                          selected ? "opacity-80" : "text-text-muted",
+                          "rounded px-1.5 py-0.5 tabular-nums text-xs font-semibold",
+                          selected ? "bg-white/15 text-white" : "bg-surface-sunken text-text-secondary",
                         )}
                       >
                         {count}
@@ -213,7 +213,7 @@ export function WorkforceRequests() {
               })}
             </div>
 
-            <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row sm:items-center xl:justify-end">
+            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div
                 role="group"
                 aria-label="Kind of request"
@@ -247,7 +247,7 @@ export function WorkforceRequests() {
                 value={search}
                 onChange={setSearch}
                 onClear={() => setSearch("")}
-                className="w-full sm:w-64 xl:w-72"
+                className="w-full sm:w-80"
               />
             </div>
           </div>

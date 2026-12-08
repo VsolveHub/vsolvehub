@@ -12,11 +12,12 @@ const mockClient = {
   PUT: jest.fn(),
   DELETE: jest.fn(),
 };
+let mockPushPermissionState: "unavailable" | "granted" = "unavailable";
 
 jest.mock("@vsolve/mobile-core", () => ({
   getApiClient: () => mockClient,
   // Expo Go: OneSignal cannot run, so the phone reports push as unavailable.
-  pushPermission: async () => "unavailable",
+  pushPermission: async () => mockPushPermissionState,
   enablePush: jest.fn(async () => "unavailable"),
   useWhatsAppUpdates: () => ({ data: null, isPending: false }),
   useSetWhatsAppUpdates: () => ({ mutate: jest.fn(), isPending: false, isError: false, error: null }),
@@ -53,6 +54,13 @@ const mockPreferences = {
       is_mutable: false,
     },
     {
+      category: "DISPATCH_UPDATES",
+      label: "Dispatch & Assignment Updates",
+      description: "Real-time alerts when a professional is assigned to your job.",
+      is_enabled: true,
+      is_mutable: true,
+    },
+    {
       category: "MARKETING",
       label: "Special Offers",
       description: "Promotions and seasonal discounts.",
@@ -71,6 +79,7 @@ describe("PushPreferencesScreen", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPushPermissionState = "unavailable";
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
@@ -88,6 +97,29 @@ describe("PushPreferencesScreen", () => {
     expect(
       await view.findByText("Notifications are not available in Expo Go. They work in the installed app."),
     ).toBeTruthy();
+  });
+
+  it("wraps long preference labels and keeps their controls in a separate row when needed", async () => {
+    mockClient.GET.mockResolvedValue(ok(mockPreferences));
+
+    const view = await render(<PushPreferencesScreen embedded />, { wrapper: QueryWrapper });
+    const label = await view.findByText("Dispatch & Assignment Updates");
+    const heading = label.parent;
+    const content = heading?.parent;
+    const row = content?.parent;
+
+    expect(heading?.props.className).toContain("flex-wrap");
+    expect(row?.props.className).toContain("flex-wrap");
+  });
+
+  it("wraps the active notification status badge instead of clipping it", async () => {
+    mockPushPermissionState = "granted";
+    mockClient.GET.mockResolvedValue(ok(mockPreferences));
+
+    const view = await render(<PushPreferencesScreen embedded />, { wrapper: QueryWrapper });
+    const title = (await view.findAllByText("Notifications active"))[0];
+
+    expect(title.parent?.props.className).toContain("flex-wrap");
   });
 
   it("toggles mutable preference switch", async () => {

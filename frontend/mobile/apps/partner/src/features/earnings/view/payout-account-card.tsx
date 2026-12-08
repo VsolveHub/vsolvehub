@@ -1,8 +1,9 @@
 // Ported from frontend/apps/partner/features/earnings/view/payout-account-card.tsx
-import { Badge, Button, Card, COLOR_TOKENS, Spinner, Text, formatMoney, useT } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Spinner, Text, formatMoney, useT } from "@vsolve/mobile-ui";
+import { Badge, Button, Card } from "@/features/stays/view/stays-controls";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
-import { Building2 } from "lucide-react-native";
+import { Pictogram } from "@/features/work-stack/view/pictogram";
 
 import { isNoPayoutAccount, usePartnerBalance, usePartnerPayoutAccount, type PayoutAccount } from "../queries";
 
@@ -56,7 +57,7 @@ function StatusLine({ account }: { account: PayoutAccount }) {
   }
   return (
     <Text className="mt-1 text-sm text-text-secondary">
-      {t("money.payout.active.lead")} · {masked} · {account.ifsc} · {account.holder_name}
+      {t("money.payout.active.lead")} {masked} · {account.ifsc} · {account.holder_name}
     </Text>
   );
 }
@@ -89,10 +90,10 @@ export function PayoutAccountCard() {
   const openForm = () => router.push(BANK_ACCOUNT_ROUTE as never);
 
   return (
-    <Card className="p-4 sm:p-5">
+    <Card padding="none" className="p-5">
       <View className="flex-row items-start gap-3">
         <View className="size-10 shrink-0 items-center justify-center rounded-xl bg-info-surface">
-          <Building2 size={20} color={COLOR_TOKENS.info} />
+          <Pictogram name="money" size="sm" color={COLOR_TOKENS.info} />
         </View>
         <View className="min-w-0 flex-1">
           <View className="flex-row flex-wrap items-center gap-2">

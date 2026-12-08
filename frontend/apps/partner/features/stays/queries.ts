@@ -77,19 +77,8 @@ export type StayPhotoUpload = {
   original_name: string;
 };
 
-export type StayReservation = {
-  id: string;
-  property_title?: string;
-  unit_name?: string;
-  customer_name?: string;
-  customer_phone?: string;
-  status: string;
-  check_in: string;
-  check_out: string;
-  guest_count?: number;
-  nights?: number;
-  total_paise?: number;
-};
+export type StayReservation = Schemas["StayReservation"] & { status: NonNullable<Schemas["StayReservation"]["status"]> };
+export type StaySpace = Schemas["StaySpace"];
 
 export async function fetchPartnerDefaultLocation(): Promise<string> {
   try {
@@ -107,6 +96,13 @@ export async function fetchStayTaxonomy(): Promise<StayTaxonomySubcategory[]> {
 
 export async function fetchPartnerStayProperties(): Promise<StayProperty[]> {
   const data = await request(() => getApiClient().GET("/api/v1/partner/stays/properties"));
+  return Array.isArray(data) ? data : [];
+}
+
+export async function fetchStaySpaces(propertyId: string): Promise<StaySpace[]> {
+  const data = await request(() => getApiClient().GET("/api/v1/stays/properties/{property_id}/spaces", {
+    params: { path: { property_id: propertyId } },
+  }));
   return Array.isArray(data) ? data : [];
 }
 
@@ -140,6 +136,7 @@ export async function uploadPartnerStayPhoto(file: File): Promise<StayPhotoUploa
 }
 
 export async function createPartnerStayProperty(input: {
+  total_floors?: number;
   variant_id: string;
   title: string;
   description: string;
@@ -152,10 +149,13 @@ export async function createPartnerStayProperty(input: {
   cancellation_policy_text?: string;
   house_rules?: string;
   image_urls: string[];
+  /** The host's own amenities, beside the checklist (proposal 0032). */
+  custom_amenities?: string[];
   /** The host's map pin. Guests only ever see it rounded to an area. */
   pin?: { latitude: string; longitude: string } | null;
 }): Promise<StayProperty> {
-  const body: Schemas["CreatePropertyRequest"] = {
+  const body = {
+    total_floors: input.total_floors,
     variant_id: input.variant_id,
     title: input.title,
     description: input.description,
@@ -168,7 +168,8 @@ export async function createPartnerStayProperty(input: {
     image_urls: input.image_urls,
     min_stay_nights: input.min_stay_nights ?? 1,
     ...(input.pin ? { latitude: input.pin.latitude, longitude: input.pin.longitude } : {}),
-  };
+    ...(input.custom_amenities?.length ? { custom_amenities: input.custom_amenities } : {}),
+  } as Schemas["CreatePropertyRequest"];
   // Property-first: only attach a unit when an explicit rate is provided.
   if (input.nightly_rate_paise != null) {
     body.nightly_rate_paise = input.nightly_rate_paise;
@@ -183,12 +184,12 @@ export async function createPartnerStayProperty(input: {
 
 export async function updatePartnerStayProperty(
   propertyId: string,
-  input: PatchedUpdatePropertyRequest,
+  input: PatchedUpdatePropertyRequest & { custom_amenities?: string[] },
 ): Promise<StayProperty> {
   const data = await request(() =>
     getApiClient().PATCH("/api/v1/partner/stays/properties/{property_id}", {
       params: { path: { property_id: propertyId } },
-      body: input,
+      body: input as PatchedUpdatePropertyRequest,
     }),
   );
   return data as StayProperty;
@@ -203,20 +204,23 @@ export async function listPartnerStayUnits(propertyId: string): Promise<StayUnit
   return Array.isArray(data) ? data : [];
 }
 
+/**
+ * Create a room type with no rooms. Its rooms are added afterwards with `addPartnerStayRooms`:
+ * since proposal 0032 the server refuses rooms here, so `quantity` is always 0.
+ */
 export async function createPartnerStayUnit(
   propertyId: string,
-  input: {
+  input: UnitPricing & {
     name: string;
     nightly_rate_paise: number;
     sharing_count?: number;
-    quantity?: number;
     max_guests?: number;
     attributes?: Record<string, unknown>;
     is_active?: boolean;
-    /** "101", "102" — one per room. When given, the count is their number. */
-    room_numbers?: string[];
     /** Photos of this room type, already uploaded with `uploadPartnerStayPhoto`. */
     image_urls?: string[];
+    room_type_id?: string;
+    configuration_name?: string;
   },
 ): Promise<StayUnit> {
   const data = await request(() =>
@@ -226,26 +230,38 @@ export async function createPartnerStayUnit(
         name: input.name,
         nightly_rate_paise: input.nightly_rate_paise,
         sharing_count: input.sharing_count ?? 1,
-        quantity: input.quantity ?? 1,
+        quantity: 0,
         max_guests: input.max_guests,
         attributes: input.attributes ?? {},
         is_active: input.is_active ?? true,
-        room_numbers: input.room_numbers ?? [],
         image_urls: input.image_urls ?? [],
-      },
+        room_type_id: input.room_type_id,
+        configuration_name: input.configuration_name,
+        ...pricingBody(input),
+      } as CreateUnitRequest,
     }),
   );
   return data as StayUnit;
 }
 
+/** Only the pricing fields that were given, so an edit never clears what it did not touch. */
+function pricingBody(input: UnitPricing): UnitPricing {
+  return {
+    ...(input.prices ? { prices: input.prices } : {}),
+    ...(input.price_basis ? { price_basis: input.price_basis } : {}),
+    ...(input.deposit_paise !== undefined ? { deposit_paise: input.deposit_paise } : {}),
+    ...(input.custom_features ? { custom_features: input.custom_features } : {}),
+  };
+}
+
 export async function updatePartnerStayUnit(
   unitId: string,
-  input: PatchedUpdateUnitRequest,
+  input: PatchedUpdateUnitRequest & UnitPricing,
 ): Promise<StayUnit> {
   const data = await request(() =>
     getApiClient().PATCH("/api/v1/partner/stays/units/{unit_id}", {
       params: { path: { unit_id: unitId } },
-      body: input,
+      body: input as PatchedUpdateUnitRequest,
     }),
   );
   return data as StayUnit;
@@ -312,6 +328,89 @@ export function ratePeriodSuffix(
   return period === "NIGHT" ? t("stays.rate.perNight") : t("stays.rate.perMonth");
 }
 
+// --- room type prices (proposal 0032) -------------------------------------------------------
+
+/** The periods a host can price a room type by, most used first: the dropdown's order. */
+export const PRICE_PERIODS = ["MONTH", "NIGHT", "WEEK", "DAY", "HOUR"] as const;
+export type PricePeriod = (typeof PRICE_PERIODS)[number];
+export type UnitPrice = { period: PricePeriod; amount_paise: number };
+export type PriceBasis = "PER_BED" | "PER_ROOM";
+
+/** The fields proposal 0032 adds to a room type, read safely until every unit carries them. */
+type UnitPricing = {
+  prices?: UnitPrice[];
+  price_basis?: PriceBasis;
+  deposit_paise?: number;
+  custom_features?: string[];
+};
+
+function isPricePeriod(value: unknown): value is PricePeriod {
+  return typeof value === "string" && (PRICE_PERIODS as readonly string[]).includes(value);
+}
+
+/**
+ * A room type's prices exactly as the host entered them, headline first. A room type saved
+ * before per-period prices has one price, quoted per the property's own period.
+ */
+export function unitPrices(unit: StayUnit, propertyPeriod: string | null | undefined): UnitPrice[] {
+  const stored = (unit as StayUnit & UnitPricing).prices;
+  if (Array.isArray(stored) && stored.length > 0) {
+    return stored.filter((price) => isPricePeriod(price.period) && price.amount_paise > 0);
+  }
+  return [{ period: propertyPeriod === "NIGHT" ? "NIGHT" : "MONTH", amount_paise: unit.nightly_rate_paise }];
+}
+
+export function unitPriceBasis(unit: StayUnit): PriceBasis {
+  return (unit as StayUnit & UnitPricing).price_basis === "PER_BED" ? "PER_BED" : "PER_ROOM";
+}
+
+export function unitDeposit(unit: StayUnit): number {
+  return (unit as StayUnit & UnitPricing).deposit_paise ?? 0;
+}
+
+export function unitCustomFeatures(unit: StayUnit): string[] {
+  const features = (unit as StayUnit & UnitPricing).custom_features;
+  return Array.isArray(features) ? features.filter((feature) => typeof feature === "string") : [];
+}
+
+/** "per month", "per night"… — the catalogue key for one period. */
+export function periodKey(period: PricePeriod): string {
+  return `stays.price.per.${period}`;
+}
+
+/** "month", "night"… — the bare word, for cards that print "/ {period}" themselves. */
+export function periodUnitKey(period: PricePeriod): string {
+  return `stays.price.unit.${period}`;
+}
+
+/** The order guests' "from" price prefers a period in; the server's starting price uses it too. */
+const STARTING_PERIOD_ORDER: readonly PricePeriod[] = ["MONTH", "WEEK", "NIGHT", "DAY", "HOUR"];
+
+/** "From ₹6,500 per month": the lowest price in the first period any active room type offers. */
+export function startingPrice(property: StayProperty): UnitPrice | null {
+  const prices = (property.units ?? [])
+    .filter((unit) => unit.is_active !== false)
+    .flatMap((unit) => unitPrices(unit, property.price_period));
+  for (const period of STARTING_PERIOD_ORDER) {
+    const inPeriod = prices.filter((price) => price.period === period);
+    if (inPeriod.length) {
+      return inPeriod.reduce((lowest, price) => (price.amount_paise < lowest.amount_paise ? price : lowest));
+    }
+  }
+  return null;
+}
+
+/** The property's own amenities typed by the host, beside the fixed checklist. */
+export function propertyCustomAmenities(property: StayProperty): string[] {
+  const list = (property as StayProperty & { custom_amenities?: string[] }).custom_amenities;
+  return Array.isArray(list) ? list.filter((item) => typeof item === "string") : [];
+}
+
+/** True when publishing this property now goes to Operations for its one first-listing check. */
+export function reviewOnPublish(property: StayProperty): boolean {
+  return (property as StayProperty & { review_on_publish?: boolean }).review_on_publish === true;
+}
+
 export async function cancelPartnerStayEnquiry(enquiryId: string): Promise<StayEnquiry> {
   const data = await request(() =>
     getApiClient().POST("/api/v1/partner/stays/enquiries/{enquiry_id}/cancel", {
@@ -347,11 +446,22 @@ export async function partnerStayReservationAction(
   reservationId: string,
   action: StayReservationAction,
   reason = "",
+  depositReturnPaise?: number,
+  depositDeductionReason = "",
 ): Promise<StayReservation> {
   const data = await request(() =>
     getApiClient().POST("/api/v1/partner/stays/reservations/{reservation_id}/{action}", {
       params: { path: { reservation_id: reservationId, action } },
-      body: { reason },
+      body: {
+        reason,
+        deposit_deduction_reason: depositDeductionReason,
+        ...(depositReturnPaise !== undefined
+          ? {
+              deposit_return_paise: depositReturnPaise,
+              deposit_deduction_reason: depositDeductionReason,
+            }
+          : {}),
+      },
     }),
   );
   return data as StayReservation;
@@ -431,25 +541,50 @@ export async function fetchPartnerStaySummary(): Promise<HostStaySummary> {
 // --- numbered rooms -------------------------------------------------------------------------
 
 /**
- * Add a numbered room. It shares an existing look's photos (`look_id`), or starts a new look
- * with its own name and photos (`new_look`), which guests see as its own card.
+ * Add one numbered room. It shares an existing look's photos (`look_id`), or starts a new look
+ * with its own name and photos (`new_look`), which guests see as its own card. The endpoint
+ * takes a list since proposal 0032, so this sends a list of one.
  */
 export async function addPartnerStayRoom(
   unitId: string,
   input: {
     number: string;
+    floor?: string;
     available?: boolean;
     look_id?: string;
     new_look?: { name: string; image_urls: string[] };
   },
 ): Promise<StayRoom> {
-  return request(() =>
+  const rooms = await request(() =>
     getApiClient().POST("/api/v1/partner/stays/units/{unit_id}/rooms", {
       params: { path: { unit_id: unitId } },
       body: {
-        number: input.number,
+        numbers: [input.number],
+        floor: input.floor ?? "",
         available: input.available ?? true,
         ...(input.new_look ? { new_look: input.new_look } : { look_id: input.look_id ?? null }),
+      },
+    }),
+  );
+  return rooms[0]!;
+}
+
+/**
+ * Several numbered rooms on one floor of one room type, all or none (proposal 0032). They
+ * share one look's photos: `look_id`, or the room type's first look when it is left out.
+ */
+export async function addPartnerStayRooms(
+  unitId: string,
+  input: { floor: string; numbers: string[]; look_id?: string },
+): Promise<StayRoom[]> {
+  return request(() =>
+    getApiClient().POST("/api/v1/partner/stays/units/{unit_id}/rooms/bulk", {
+      params: { path: { unit_id: unitId } },
+      body: {
+        floor: input.floor,
+        numbers: input.numbers,
+        available: true,
+        ...(input.look_id ? { look_id: input.look_id } : {}),
       },
     }),
   );
@@ -458,7 +593,7 @@ export async function addPartnerStayRoom(
 /** `look_id` moves the room to another look of its type. */
 export async function updatePartnerStayRoom(
   roomId: string,
-  input: { number?: string; available?: boolean; look_id?: string },
+  input: { number?: string; available?: boolean; look_id?: string; floor?: string },
 ): Promise<StayRoom> {
   return request(() =>
     getApiClient().PATCH("/api/v1/partner/stays/rooms/{room_id}", {
@@ -474,6 +609,12 @@ export async function deletePartnerStayRoom(roomId: string): Promise<void> {
       params: { path: { room_id: roomId } },
     }),
   );
+}
+
+export async function setPartnerStayFloors(propertyId: string, floors: string[]): Promise<StayProperty> {
+  return request(() => getApiClient().PUT("/api/v1/partner/stays/properties/{property_id}/floors", {
+    params: { path: { property_id: propertyId } }, body: { floors },
+  }));
 }
 
 /** `book` marks the room Booked; `release` makes a booked room available again. */

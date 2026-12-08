@@ -21,6 +21,7 @@ const NAV_LABEL_KEYS: Record<string, string> = {
   Bookings: "workspaces.nav.bookings",
   Stays: "workspaces.nav.stays",
   Enquiries: "workspaces.nav.enquiries",
+  Visits: "workspaces.nav.visits",
   Workforce: "workspaces.nav.workforce",
   Offers: "workspaces.nav.offers",
   Shifts: "workspaces.nav.shifts",

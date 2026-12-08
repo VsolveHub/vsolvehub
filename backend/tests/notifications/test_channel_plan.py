@@ -17,7 +17,6 @@ from apps.notifications.channel_plan import (
     NOTICE_EXTRA_VALUES,
     PLAN,
     STATUS_LINK,
-    TWO_PART_SMS,
     LinkButton,
     Route,
     route_for,
@@ -62,8 +61,6 @@ _TYPICAL_LENGTH = {
     "receipt_url": len("https://www.vsolvehub.com/t?c=K7Q2MX9A3P&receipt=1"),
     "jobs_url": len("https://partner.vsolvehub.com/work/all"),
 }
-#: Two GSM parts: what the one long receipt SMS may run to.
-SMS_TWO_PARTS = 306
 
 ALL_ROUTES = [(code, route) for code, routes in PLAN.items() for route in routes]
 SMS_ROUTE_IDS = [code for code, route in ALL_ROUTES if route.channel == SMS]
@@ -144,8 +141,8 @@ def test_sms_texts_fit_one_dlt_template_and_one_segment(code: str) -> None:
     # Plain GSM text: a curly quote, a dash or ₹ would make it a Unicode SMS at twice the cost.
     assert text.isascii()
     typical = _PLACEHOLDER.sub(lambda match: "x" * _TYPICAL_LENGTH.get(match.group(1), 12), text)
-    limit = SMS_TWO_PARTS if code in TWO_PART_SMS else SMS_SEGMENT
-    assert len(typical) <= limit, f"{code} is {len(typical)} characters with typical values"
+    # Every SMS is one part, the payment receipt included (3 Dec 2026).
+    assert len(typical) <= SMS_SEGMENT, f"{code} is {len(typical)} characters with typical values"
     # Airtel's three values per template, without a separate justification.
     assert len(route.variables) <= DLT_MAX_VALUES, f"{code} has {len(route.variables)} values"
 

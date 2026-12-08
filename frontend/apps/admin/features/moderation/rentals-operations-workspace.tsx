@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { chipStripStyles } from "@/features/money/service-tabs";
 import { usePagedList } from "@vsolve/query";
 import {
   Badge,
@@ -19,10 +18,9 @@ import {
 import {
   CheckCircle2,
   ExternalLink,
-  Eye,
   MapPin,
+  MoreHorizontal,
   Package,
-  PowerOff,
   RefreshCw,
   Search,
   Truck,
@@ -97,13 +95,13 @@ function statusBadge(item: OpsRentalAsset) {
     return <Badge tone="success">Live</Badge>;
   }
   if (item.moderation_status === "PAUSED" || item.public_state === "PAUSED") {
-    return <Badge tone="warning">Paused</Badge>;
+    return <Badge tone="warning">Paused by owner</Badge>;
   }
   if (item.moderation_status === "REMOVED" || item.public_state === "REMOVED") {
-    return <Badge tone="danger">Taken Down</Badge>;
+    return <Badge tone="danger">Turned off</Badge>;
   }
   if (item.moderation_status === "PENDING" || item.public_state === "PENDING_REVIEW") {
-    return <Badge tone="neutral">Pending</Badge>;
+    return <Badge tone="neutral">Pending review</Badge>;
   }
   if (item.moderation_status === "REJECTED") {
     return <Badge tone="danger">Rejected</Badge>;
@@ -224,16 +222,16 @@ export function RentalsOperationsWorkspace() {
   const copy = decision ? ACTION_COPY[decision.action] : null;
 
   return (
-    <div className="flex w-full max-w-7xl flex-col gap-6">
+    <div className="flex w-full min-w-0 flex-col gap-6">
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <Package className="size-6 text-brand-600" />
-            <h1 className="text-2xl font-bold text-navy-900">Rentals Management</h1>
+            <h1 className="text-2xl font-bold text-navy-900">Rentals</h1>
           </div>
           <p className="mt-1 text-sm text-text-secondary">
-            Manage all rental items, turn listings off or reinstate them, inspect posters, and enforce operational compliance.
+            Manage listings, bookings, payments and disputes.
           </p>
         </div>
 
@@ -248,9 +246,10 @@ export function RentalsOperationsWorkspace() {
       {tab === "listings" ? (
       <>
       {/* Metrics Row */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <button
           type="button"
+          aria-pressed={filter === "ALL"}
           onClick={() => setFilter("ALL")}
           className={`flex flex-col rounded-xl border p-3 text-left transition ${
             filter === "ALL" ? "border-brand-500 bg-brand-50/50 shadow-sm" : "border-line bg-surface hover:bg-surface-sunken"
@@ -262,55 +261,60 @@ export function RentalsOperationsWorkspace() {
 
         <button
           type="button"
+          aria-pressed={filter === "ACTIVE"}
           onClick={() => setFilter("ACTIVE")}
           className={`flex flex-col rounded-xl border p-3 text-left transition ${
             filter === "ACTIVE" ? "border-success-line bg-success-surface shadow-sm" : "border-line bg-surface hover:bg-surface-sunken"
           }`}
         >
-          <span className="text-xs font-medium text-success-text">Live / Active</span>
+          <span className="text-xs font-medium text-success-text">Live</span>
           <span className="mt-1 text-xl font-bold text-navy-900">{counts.live}</span>
         </button>
 
         <button
           type="button"
+          aria-pressed={filter === "PAUSED"}
           onClick={() => setFilter("PAUSED")}
           className={`flex flex-col rounded-xl border p-3 text-left transition ${
             filter === "PAUSED" ? "border-warning-line bg-warning-surface shadow-sm" : "border-line bg-surface hover:bg-surface-sunken"
           }`}
         >
-          <span className="text-xs font-medium text-warning-text">Paused (Host)</span>
+          <span className="text-xs font-medium text-warning-text">Paused by owner</span>
           <span className="mt-1 text-xl font-bold text-navy-900">{counts.paused}</span>
         </button>
 
         <button
           type="button"
+          aria-pressed={filter === "REMOVED"}
           onClick={() => setFilter("REMOVED")}
           className={`flex flex-col rounded-xl border p-3 text-left transition ${
             filter === "REMOVED" ? "border-danger-line bg-danger-surface shadow-sm" : "border-line bg-surface hover:bg-surface-sunken"
           }`}
         >
-          <span className="text-xs font-medium text-danger-text">Turned Off (Admin)</span>
+          <span className="text-xs font-medium text-danger-text">Turned off</span>
           <span className="mt-1 text-xl font-bold text-navy-900">{counts.removed}</span>
         </button>
 
         <button
           type="button"
+          aria-pressed={filter === "PENDING"}
           onClick={() => setFilter("PENDING")}
           className={`col-span-2 flex flex-col rounded-xl border p-3 text-left transition sm:col-span-1 ${
             filter === "PENDING" ? "border-brand-500 bg-brand-50/50 shadow-sm" : "border-line bg-surface hover:bg-surface-sunken"
           }`}
         >
-          <span className="text-xs font-medium text-text-secondary">Pending Decision</span>
+          <span className="text-xs font-medium text-text-secondary">Pending review</span>
           <span className="mt-1 text-xl font-bold text-navy-900">{counts.pending}</span>
         </button>
       </div>
 
       {/* Search and Filters Bar */}
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:min-w-48 sm:flex-1 sm:max-w-md">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
           <input
-            type="text"
+            type="search"
+            aria-label="Search rental listings"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by rental item title, partner name, city..."
@@ -319,6 +323,7 @@ export function RentalsOperationsWorkspace() {
           {search && (
             <button
               type="button"
+              aria-label="Clear search"
               onClick={() => setSearch("")}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-text-muted hover:text-text"
             >
@@ -327,30 +332,7 @@ export function RentalsOperationsWorkspace() {
           )}
         </div>
 
-        <div className={chipStripStyles("gap-1.5")}>
-          {(["ALL", "ACTIVE", "PAUSED", "REMOVED", "PENDING"] as StatusFilter[]).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setFilter(tab)}
-              className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition sm:min-h-8 ${
-                filter === tab
-                  ? "bg-navy-900 text-white"
-                  : "bg-surface-sunken text-text-secondary hover:bg-surface-sunken/80"
-              }`}
-            >
-              {tab === "ALL"
-                ? "All Items"
-                : tab === "ACTIVE"
-                  ? "Live"
-                  : tab === "PAUSED"
-                    ? "Paused"
-                    : tab === "REMOVED"
-                      ? "Taken Down"
-                      : "Pending"}
-            </button>
-          ))}
-        </div>
+        <p className="text-xs text-text-secondary sm:pr-2">{filteredItems.length} matching listings (loaded items)</p>
       </div>
 
       {/* Main Items Table / Cards Grid */}
@@ -365,19 +347,19 @@ export function RentalsOperationsWorkspace() {
           description="Try selecting another status tab or clearing your search query."
         />
       ) : (
-        <div className="lg:overflow-hidden lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:shadow-card">
-          <div className="lg:overflow-x-auto">
-            <table className="block w-full text-left text-sm text-text lg:table">
-              <thead className="hidden border-b border-line bg-surface-sunken/70 text-xs font-semibold uppercase tracking-wider text-text-secondary lg:table-header-group">
+        <div className="xl:overflow-visible xl:rounded-xl xl:border xl:border-line xl:bg-surface xl:shadow-card">
+          <div className="xl:overflow-visible">
+            <table className="block w-full text-left text-sm text-text xl:table xl:table-fixed">
+              <thead className="hidden border-b border-line bg-surface-sunken/70 text-xs font-semibold uppercase tracking-wider text-text-secondary xl:table-header-group">
                 <tr>
-                  <th className="px-3 py-3 xl:px-4">Rental Item &amp; Pickup</th>
-                  <th className="px-3 py-3 xl:px-4">Pricing &amp; Stock</th>
-                  <th className="px-3 py-3 xl:px-4">Poster</th>
-                  <th className="px-3 py-3 xl:px-4">Status</th>
+                  <th className="px-3 py-3 xl:px-4 xl:w-[36%]">Rental item</th>
+                  <th className="px-3 py-3 xl:px-4 xl:w-[15%]">Daily rate</th>
+                  <th className="px-3 py-3 xl:px-4 xl:w-[17%]">Owner</th>
+                  <th className="px-3 py-3 xl:px-4 xl:w-[14%]">Status</th>
                   <th className="px-3 py-3 text-right xl:px-4">Actions</th>
                 </tr>
               </thead>
-              <tbody className="block space-y-3 lg:table-row-group lg:space-y-0 lg:divide-y lg:divide-line">
+              <tbody className="block space-y-3 xl:table-row-group xl:space-y-0 [&>tr+tr]:xl:border-t [&>tr+tr]:xl:border-line">
                 {filteredItems.map((item) => {
                   const media = (item as { media?: { url?: string }[] }).media;
                   const photoUrl = media?.[0]?.url;
@@ -395,28 +377,28 @@ export function RentalsOperationsWorkspace() {
                   return (
                     <tr
                       key={item.id}
-                      className="block space-y-2 rounded-xl border border-line bg-surface p-4 shadow-card hover:bg-surface-sunken/40 lg:table-row lg:space-y-0 lg:rounded-none lg:border-0 lg:p-0 lg:shadow-none"
+                      className="block space-y-2 rounded-xl border border-line bg-surface p-4 shadow-card hover:bg-surface-sunken/40 xl:table-row xl:space-y-0 xl:rounded-none xl:border-0 xl:p-0 xl:shadow-none"
                     >
                       {/* Title, Media & Pickup Location */}
-                      <td className="block pb-2 border-b border-line/60 lg:table-cell lg:border-b-0 lg:px-3 lg:py-3 xl:px-4">
+                      <td className="block pb-2 border-b border-line/60 xl:table-cell xl:border-b-0 xl:px-3 xl:py-3 xl:px-4">
                         <div className="flex items-start gap-3">
                           <div className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-surface-sunken">
                             {photoUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img src={photoUrl} alt="" className="size-full object-cover" />
+                              <img src={photoUrl} alt="" className="size-full object-contain p-1" />
                             ) : (
                               <div className="flex size-full items-center justify-center text-xs text-text-muted">
                                 No photo
                               </div>
                             )}
                           </div>
-                          <div className="flex min-w-0 flex-col gap-0.5">
-                            <span className="font-semibold text-navy-900 line-clamp-1">
+                          <div className="flex min-w-0 flex-col gap-1">
+                            <span className="font-semibold text-navy-900 line-clamp-2">
                               {item.title}
                             </span>
                             <span className="text-xs text-text-secondary">
                               {item.condition_grade
-                                ? `Condition: ${item.condition_grade}`
+                                ? `${item.condition_grade.charAt(0)}${item.condition_grade.slice(1).toLowerCase()} condition`
                                 : "Rental Equipment"}
                             </span>
                             <span className="inline-flex items-center gap-1 text-xs text-text-muted">
@@ -428,9 +410,9 @@ export function RentalsOperationsWorkspace() {
                       </td>
 
                       {/* Pricing, Stock & Delivery */}
-                      <td className="flex items-start justify-between gap-3 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
-                        <span className="text-xs font-medium text-text-secondary lg:hidden">Pricing &amp; Stock</span>
-                        <div className="flex flex-col items-end gap-0.5 text-xs lg:items-start">
+                      <td className="flex items-start justify-between gap-3 py-1 xl:table-cell xl:px-3 xl:py-3 xl:px-4">
+                        <span className="text-xs font-medium text-text-secondary xl:hidden">Pricing &amp; Stock</span>
+                        <div className="flex flex-col items-end gap-0.5 text-xs xl:items-start">
                           <span className="font-bold text-navy-900 whitespace-nowrap">
                             {formatMoney(item.daily_rate_paise)} / day
                           </span>
@@ -453,9 +435,9 @@ export function RentalsOperationsWorkspace() {
                       </td>
 
                       {/* Poster */}
-                      <td className="flex items-start justify-between gap-3 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
-                        <span className="text-xs font-medium text-text-secondary lg:hidden">Poster</span>
-                        <div className="flex flex-col items-end gap-0.5 lg:items-start">
+                      <td className="flex items-start justify-between gap-3 py-1 xl:table-cell xl:px-3 xl:py-3 xl:px-4">
+                        <span className="text-xs font-medium text-text-secondary xl:hidden">Poster</span>
+                        <div className="flex flex-col items-end gap-0.5 xl:items-start">
                           <button
                             type="button"
                             onClick={() =>
@@ -479,35 +461,21 @@ export function RentalsOperationsWorkspace() {
                       </td>
 
                       {/* Status */}
-                      <td className="flex items-center justify-between gap-3 py-1 lg:table-cell lg:px-3 lg:py-3 xl:px-4">
-                        <span className="text-xs font-medium text-text-secondary lg:hidden">Status</span>
+                      <td className="flex items-center justify-between gap-3 py-1 xl:table-cell xl:px-3 xl:py-3 xl:px-4">
+                        <span className="text-xs font-medium text-text-secondary xl:hidden">Status</span>
                         {statusBadge(item)}
                       </td>
 
                       {/* Actions */}
-                      <td className="block pt-2 border-t border-line/60 lg:table-cell lg:border-t-0 lg:px-3 lg:py-3 lg:text-right xl:px-4">
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setInspectItem(item)}
-                            title="Inspect complete rental details"
-                            aria-label={`Inspect ${item.title}`}
-                            className="grid size-10 place-items-center rounded-lg border border-line bg-surface text-text-secondary hover:bg-surface-sunken hover:text-navy-900 sm:size-8"
-                          >
-                            <Eye className="size-4" />
-                          </button>
-
-                          {isLive && (
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              onClick={() => openDecision(item, "REMOVE")}
-                              title="Turn off this rental item from marketplace"
-                            >
-                              <PowerOff className="mr-1 size-3.5" />
-                              Turn Off
-                            </Button>
-                          )}
+                      <td className="block pt-2 border-t border-line/60 xl:table-cell xl:border-t-0 xl:px-3 xl:py-3 xl:text-right xl:px-4">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <Button size="sm" variant="outline" onClick={() => setInspectItem(item)}>View details</Button>
+                          {isLive && !isPending ? (
+                            <details className="relative">
+                              <summary aria-label={`More actions for ${item.title}`} className="flex min-h-11 cursor-pointer list-none items-center rounded-control border border-line px-3 font-bold"><MoreHorizontal aria-hidden className="size-4" /></summary>
+                              <div className="absolute right-0 z-10 mt-1 w-40 rounded-control border border-line bg-surface p-1 shadow-lg"><button type="button" className="min-h-11 w-full rounded px-3 text-left text-sm text-danger-text hover:bg-danger-surface" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); openDecision(item, "REMOVE"); }}>Turn off listing</button></div>
+                            </details>
+                          ) : null}
 
                           {isRemoved && (
                             <Button

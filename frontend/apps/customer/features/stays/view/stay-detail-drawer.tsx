@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin, ShieldCheck, X } from "lucide-react";
-import { Skeleton } from "@vsolve/ui";
+import { ErrorState, Skeleton } from "@vsolve/ui";
 
 import { stayHref } from "@/lib/routes";
 
 import {
-  formatPaise,
-  pricePeriodOf,
+  startingPriceText,
   type StayProperty,
   type StayPropertySummary,
 } from "../model";
@@ -32,19 +31,14 @@ export function StayDetailDrawer({
 
   const resolvedProperty = detailQuery.data;
   const detailHref = stayHref(property.slug);
-  const minRate = property.units.reduce(
-    (min, u) => (u.nightly_rate_paise < min ? u.nightly_rate_paise : min),
-    property.units[0]?.nightly_rate_paise ?? 0,
-  );
-  const period = pricePeriodOf(property.price_period);
 
   return (
     <aside
       aria-labelledby="stay-drawer-heading"
-      className="flex h-full min-h-0 w-full lg:w-[400px] shrink-0 flex-col overflow-hidden rounded-t-3xl sm:rounded-[1.25rem] border border-[#e7e2da] bg-white shadow-xl xl:shadow-sm"
+      className="flex h-full min-h-0 w-full lg:w-[400px] shrink-0 flex-col overflow-hidden rounded-t-3xl sm:rounded-[1.25rem] border border-line bg-surface shadow-xl xl:shadow-sm"
     >
       {/* Header */}
-      <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#e7e2da] px-5 pb-3 pt-4">
+      <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 pb-3 pt-4">
         <div className="min-w-0">
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 mb-0.5">
             <ShieldCheck className="size-3.5 text-emerald-600" />
@@ -65,7 +59,7 @@ export function StayDetailDrawer({
           type="button"
           onClick={onClose}
           aria-label="Close stay details"
-          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-text-secondary transition-colors hover:bg-[#FAF9F7] hover:text-navy-900"
+          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-text-secondary transition-colors hover:bg-surface-sunken hover:text-navy-900"
         >
           <X className="size-4" strokeWidth={2.2} />
         </button>
@@ -82,13 +76,13 @@ export function StayDetailDrawer({
         ) : null}
 
         {property.location_text ? (
-          <div className="flex items-start gap-2 rounded-xl border border-[#e7e2da] bg-[#FAF9F7] px-3 py-2 text-[12px] text-text-secondary">
-            <MapPin className="mt-0.5 size-3.5 shrink-0 text-[#EA580C]" />
+          <div className="flex items-start gap-2 rounded-xl border border-line bg-surface-sunken px-3 py-2 text-[12px] text-text-secondary">
+            <MapPin className="mt-0.5 size-3.5 shrink-0 text-action" />
             <span>{property.location_text}</span>
           </div>
         ) : null}
 
-        {detailQuery.isLoading || !resolvedProperty ? (
+        {detailQuery.isError ? <ErrorState title="Could not load this stay" message="Try loading it again." actionLabel="Retry" onAction={() => detailQuery.refetch()} /> : detailQuery.isLoading || !resolvedProperty ? (
           <div className="space-y-3 pt-1">
             <Skeleton className="h-10 w-full rounded-xl" />
             <Skeleton className="h-36 w-full rounded-xl" />
@@ -99,18 +93,18 @@ export function StayDetailDrawer({
       </div>
 
       {/* Footer Link */}
-      <div className="shrink-0 border-t border-[#e7e2da] bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3">
+      <div className="shrink-0 border-t border-line bg-surface px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3">
         <div>
           <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-muted">
             Starts at
           </span>
           <span className="text-sm font-extrabold tabular-nums text-navy-900">
-            {formatPaise(minRate)}/{period === "NIGHT" ? "night" : "mo"}
+            {startingPriceText(property)}
           </span>
         </div>
         <Link
           href={detailHref}
-          className="inline-flex items-center gap-1 text-[12px] font-bold text-[#EA580C] hover:text-[#C2410C]"
+          className="inline-flex items-center gap-1 text-[12px] font-bold text-action hover:text-action"
         >
           See full property details
           <span aria-hidden>→</span>

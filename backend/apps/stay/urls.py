@@ -1,8 +1,28 @@
 from django.urls import path
 
-from apps.stay import money, views
+from apps.stay import money, platform_views, views
 
 urlpatterns = [
+    path("partner/stays/spaces/<uuid:space_id>", platform_views.PartnerStaySpaceView.as_view()),
+    path(
+        "me/stay-reservations/<uuid:reservation_id>", platform_views.StayBookingDetailView.as_view()
+    ),
+    path("stays/search", platform_views.StaySearchView.as_view()),
+    path(
+        "partner/stays/properties/<uuid:property_id>/booking-policy",
+        platform_views.PartnerStayPlatformPolicyView.as_view(),
+    ),
+    path(
+        "partner/stays/properties/<uuid:property_id>/inventory",
+        platform_views.PartnerStayInventoryView.as_view(),
+    ),
+    path("stays/properties/<uuid:property_id>/spaces", platform_views.StaySpacesView.as_view()),
+    path("stays/booking-quote", platform_views.StayBookingQuoteView.as_view()),
+    path("stays/book", platform_views.StayBookingCreateView.as_view()),
+    path(
+        "partner/stays/reservations/<uuid:reservation_id>/approval/<str:decision>",
+        platform_views.PartnerStayApprovalView.as_view(),
+    ),
     path("stays", views.StayBrowseView.as_view(), name="stay-browse"),
     path("stays/taxonomy", views.StayTaxonomyView.as_view(), name="stay-taxonomy"),
     path(
@@ -41,6 +61,11 @@ urlpatterns = [
         name="partner-stay-unit-rooms",
     ),
     path(
+        "partner/stays/units/<uuid:unit_id>/rooms/bulk",
+        views.PartnerUnitRoomCollectionView.as_view(),
+        name="partner-stay-unit-rooms-bulk",
+    ),
+    path(
         "partner/stays/units/<uuid:unit_id>/looks",
         views.PartnerUnitLookCollectionView.as_view(),
         name="partner-stay-unit-looks",
@@ -65,7 +90,13 @@ urlpatterns = [
         views.PartnerRoomActionView.as_view(),
         name="partner-stay-room-action",
     ),
-    # Before ".../properties/<id>/<action>", which would otherwise take "visiting-hours".
+    # Before ".../properties/<id>/<action>", which would otherwise take "media" and
+    # "visiting-hours".
+    path(
+        "partner/stays/properties/<uuid:property_id>/media",
+        views.PartnerPropertyMediaCreateView.as_view(),
+        name="partner-stay-property-media-create",
+    ),
     path(
         "partner/stays/properties/<uuid:property_id>/visiting-hours",
         views.PartnerVisitingHoursView.as_view(),
@@ -90,6 +121,11 @@ urlpatterns = [
         "partner/stays/properties/<uuid:property_id>/units",
         views.PartnerUnitCollectionView.as_view(),
         name="partner-stay-units",
+    ),
+    path(
+        "partner/stays/properties/<uuid:property_id>/floors",
+        views.PartnerPropertyFloorsView.as_view(),
+        name="partner-stay-floors",
     ),
     path(
         "partner/stays/units/<uuid:unit_id>",
@@ -172,11 +208,6 @@ urlpatterns = [
         "stays/reviews/photos",
         views.StayReviewPhotoUploadView.as_view(),
         name="stay-review-photos",
-    ),
-    path(
-        "partner/stays/properties/<uuid:property_id>/media",
-        views.PartnerPropertyMediaCreateView.as_view(),
-        name="partner-stay-property-media-create",
     ),
     path(
         "partner/stays/properties/<uuid:property_id>/media/<uuid:media_id>",

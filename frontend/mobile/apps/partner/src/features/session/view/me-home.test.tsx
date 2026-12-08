@@ -1,0 +1,35 @@
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import { Linking } from "react-native";
+import { MeHome } from "./me-home";
+const mockPush = jest.fn();
+const mockLogout = jest.fn();
+const mockEmbedded = jest.fn();
+const mockPresence = jest.fn();
+const mockGrants = jest.fn();
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock("@vsolve/mobile-core", () => ({ useMobileLogout: () => mockLogout }));
+jest.mock("@/features/profile/queries", () => ({ usePartnerProfile: () => ({ data: { display_name: "Lakeview PG", phone_number: "+919900000044", skills: [] } }) }));
+jest.mock("@/features/presence/view/partner-presence", () => ({ PartnerPresence: () => { mockPresence(); return null; } }));
+jest.mock("@/features/notifications/view/partner-push-preferences-screen", () => ({ PartnerPushPreferencesScreen: (props: unknown) => { mockEmbedded(props); return null; } }));
+jest.mock("@/features/workspace/queries", () => ({ usePartnerWorkspaceGrants: () => mockGrants() }));
+beforeEach(() => { jest.clearAllMocks(); mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A9_STAY", actions: [] }], isPending: false }); mockLogout.mockResolvedValue(undefined); });
+it("matches the website account sections and embeds notification preferences", async () => {
+  await render(<MeHome />);
+  for (const text of ["Lakeview PG", "Application & KYC Documents", "Verified KYC files, agreements & records", "English", "Notifications"]) expect(screen.getByText(text)).toBeTruthy();
+  expect(mockEmbedded).toHaveBeenCalledWith({ embedded: true }); expect(mockPresence).not.toHaveBeenCalled();
+  expect(screen.queryByText("Specialty Workspaces")).toBeNull();
+});
+it("keeps profile, bank and sign-out navigation functional", async () => {
+  await render(<MeHome />);
+  await fireEvent.press(screen.getByText("Personal Profile")); expect(mockPush).toHaveBeenCalledWith("/me/profile");
+  await fireEvent.press(screen.getByText("Money & Earnings")); expect(mockPush).toHaveBeenCalledWith("/money");
+  await fireEvent.press(screen.getByText("Sign Out")); expect(mockLogout).toHaveBeenCalledTimes(1);
+});
+it("calls the configured support contact", async () => {
+  const call = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+  try { await render(<MeHome />); await fireEvent.press(screen.getByText("Partner Helpline")); expect(call).toHaveBeenCalledWith("tel:+918790564634"); } finally { call.mockRestore(); }
+});
+it("does not show Money for a listing-only employer", async () => {
+  mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A10_LISTING", actions: [] }], isPending: false }); await render(<MeHome />);
+  expect(screen.queryByText("Money & Earnings")).toBeNull();
+});

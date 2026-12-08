@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
 import { Button, Input, useT } from "@vsolve/ui";
 import { Copy, Plus, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { TimePicker, clockText } from "@/components/time-picker";
 
@@ -46,7 +46,22 @@ function findOverlap(rows: SlotRow[], t: Translate): string | null {
  * The owner's weekly visiting hours for one property. Guests pick one of these slots when they
  * "Schedule a visit"; several guests may pick the same slot. Slots on the same day can't overlap.
  */
-export function VisitingHours({ property }: { property: StayProperty }) {
+export function VisitingHours({
+  property,
+  onSaved,
+  saveLabel,
+  embedded = false,
+  renderActions,
+}: {
+  property: StayProperty;
+  /** Called after a save succeeds; the listing setup moves to its next step. */
+  onSaved?: () => void;
+  saveLabel?: string;
+  /** Inside a step page that already has the heading: no card or title of its own. */
+  embedded?: boolean;
+  /** Draws the save control and its message elsewhere, such as a step's bottom bar. */
+  renderActions?: (controls: { save: () => void; saving: boolean; error: string | null }) => ReactNode;
+}) {
   const t = useT();
   const qc = useQueryClient();
   const [enabled, setEnabled] = useState(property.visits_enabled ?? true);
@@ -78,6 +93,7 @@ export function VisitingHours({ property }: { property: StayProperty }) {
       setSaved(true);
       setError(null);
       void qc.invalidateQueries({ queryKey: ["partner-stays"] });
+      onSaved?.();
     },
     onError: (err: unknown) => setError(friendlyErrorMessage(err)),
   });
@@ -135,14 +151,20 @@ export function VisitingHours({ property }: { property: StayProperty }) {
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-card border border-line bg-surface-sunken p-3 sm:p-4">
+    <section
+      className={
+        embedded ? "flex flex-col gap-4" : "flex flex-col gap-4 rounded-card border border-line bg-surface-sunken p-3 sm:p-4"
+      }
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="font-bold text-navy-900">{t("stays.visitingHours.heading")}</h3>
-          <p className="text-xs text-text-secondary">
-            {t("stays.visitingHours.intro")}
-          </p>
-        </div>
+        {embedded ? null : (
+          <div>
+            <h3 className="font-bold text-navy-900">{t("stays.visitingHours.heading")}</h3>
+            <p className="text-xs text-text-secondary">
+              {t("stays.visitingHours.intro")}
+            </p>
+          </div>
+        )}
         <button
           type="button"
           role="switch"
@@ -283,13 +305,19 @@ export function VisitingHours({ property }: { property: StayProperty }) {
         </div>
       </div>
 
-      {error ? <p className="text-sm text-danger-text">{error}</p> : null}
-      {saved ? <p className="text-sm text-success-text">{t("stays.visitingHours.saved")}</p> : null}
-      <div>
-        <Button onClick={onSave} loading={save.isPending} loadingLabel={t("stays.visitingHours.saving")}>
-          {t("stays.visitingHours.save")}
-        </Button>
-      </div>
+      {renderActions ? (
+        renderActions({ save: onSave, saving: save.isPending, error })
+      ) : (
+        <>
+          {error ? <p className="text-sm text-danger-text">{error}</p> : null}
+          {saved ? <p className="text-sm text-success-text">{t("stays.visitingHours.saved")}</p> : null}
+          <div>
+            <Button onClick={onSave} loading={save.isPending} loadingLabel={t("stays.visitingHours.saving")}>
+              {saveLabel ?? t("stays.visitingHours.save")}
+            </Button>
+          </div>
+        </>
+      )}
     </section>
   );
 }

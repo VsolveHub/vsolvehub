@@ -74,7 +74,7 @@ describe("PayoutsAttentionSummary", () => {
     expect(screen.getByRole("button", { name: /Payout runs waiting\s*1/ })).toHaveTextContent(
       "1 to approve · 0 to pay",
     );
-    expect(screen.getByRole("button", { name: /On the way to banks/ })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: /Transfers in progress/ })).toHaveTextContent(
       "₹15,554",
     );
   });

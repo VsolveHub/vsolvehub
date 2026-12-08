@@ -59,6 +59,10 @@ function mockProperty(overrides: Partial<StayProperty> = {}): StayProperty {
     location_text: "Gachibowli, Hyderabad",
     min_stay_nights: 1,
     booking_mode: "ENQUIRY",
+    booking_enabled: false,
+    starting_price: null,
+    custom_amenities: [],
+    visit_slots: [],
     price_period: "MONTH",
     room_style: "SHARED",
     amenities: [],
@@ -79,6 +83,10 @@ function mockProperty(overrides: Partial<StayProperty> = {}): StayProperty {
         sharing_count: 2,
         max_guests: 2,
         nightly_rate_paise: 900_000,
+        prices: [{ period: overrides.price_period === "NIGHT" ? "NIGHT" : "MONTH", amount_paise: 900_000 }],
+        price_basis: "PER_BED",
+        deposit_paise: null,
+        custom_features: [],
         is_active: true,
         media: [],
         looks: [],
@@ -140,7 +148,7 @@ describe("StayQuotePanel", () => {
     render(<StayQuotePanel property={mockProperty()} />, { wrapper });
 
     expect(
-      screen.getByText(/name and phone number are shared with the host/i),
+      screen.getByText(/Your name and phone go to the owner/i),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /pay/i })).not.toBeInTheDocument();
   });
@@ -150,13 +158,17 @@ describe("StayQuotePanel", () => {
     client.POST.mockResolvedValue(ok({ id: "enq-1" }, 201));
 
     render(<StayQuotePanel property={mockProperty()} />, { wrapper });
-    fireEvent.click(await screen.findByRole("button", { name: /Send enquiry/i }));
+    const send = await screen.findByRole("button", { name: /Send enquiry/i });
+    await waitFor(() => expect(send).toBeEnabled());
+    fireEvent.click(send);
 
     await waitFor(() => expect(client.POST).toHaveBeenCalled());
     const body = client.POST.mock.calls[0]![1].body;
-    expect(body).toMatchObject({ property_id: "prop-1", unit_id: "unit-1", length: 1 });
+    expect(body).toMatchObject({ property_id: "prop-1", unit_id: "unit-1", stay_length: 1, price_period: "MONTH", adults: 1, children: 0 });
     expect(body).not.toHaveProperty("check_out");
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/activity?type=stays"));
+    expect(await screen.findByText("Enquiry sent")).toBeInTheDocument();
+    expect(screen.getByText("Never pay before you see the room.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "My stays" })).toHaveAttribute("href", "/stays/mine");
   });
 
   it("explains a minimum stay in the property's unit", async () => {
@@ -186,11 +198,51 @@ describe("StayQuotePanel", () => {
     );
 
     render(<StayQuotePanel property={mockProperty()} />, { wrapper });
-    fireEvent.click(await screen.findByRole("button", { name: /Send enquiry/i }));
+    const send = await screen.findByRole("button", { name: /Send enquiry/i });
+    await waitFor(() => expect(send).toBeEnabled());
+    fireEvent.click(send);
 
     expect(
       await screen.findByRole("heading", { name: "Your session ended. Sign in again" }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Authentication credentials/)).not.toBeInTheDocument();
+  });
+
+  it("only offers the room type's periods and estimates per bed for all guests", async () => {
+    client.GET.mockImplementation((_path, options) => {
+      const query = options.params.query;
+      const rate = query.price_period === "WEEK" ? 450_000 : 100_000;
+      return Promise.resolve(ok({ nightly_rate_paise: rate, total_quote_paise: rate * query.length * query.guest_count }));
+    });
+    const property = mockProperty({
+      units: [{ ...mockProperty().units[0]!, prices: [{ period: "HOUR", amount_paise: 100_000 }, { period: "WEEK", amount_paise: 450_000 }] }],
+      // A legacy enabled policy must never render the payment panel.
+      structured_fields: { stay_platform: { enabled: true } },
+    });
+    render(<StayQuotePanel property={property} />, { wrapper });
+    const periods = screen.getByRole("combobox", { name: "Price period" });
+    expect(periods.querySelectorAll("option")).toHaveLength(2);
+    expect(screen.queryByText(/Razorpay|Test booking/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Increase adults" }));
+    expect(screen.getByText("about ₹2,000")).toBeInTheDocument();
+    fireEvent.change(periods, { target: { value: "WEEK" } });
+    expect(screen.getByText("about ₹9,000")).toBeInTheDocument();
+    await waitFor(() => expect(client.GET).toHaveBeenLastCalledWith("/api/v1/stays/quote", expect.objectContaining({ params: { query: expect.objectContaining({ price_period: "WEEK", guest_count: 2 }) } })));
+  });
+
+  it("retains the form while a signed-out guest signs in", async () => {
+    session.signedIn = false;
+    client.GET.mockResolvedValue(ok({ nightly_rate_paise: 900_000, total_quote_paise: 1_800_000 }));
+    client.POST.mockResolvedValue(ok({ id: "enq-1", property_slug: "demo-pg" }, 201));
+    const property = mockProperty();
+    const { rerender } = render(<StayQuotePanel property={property} />, { wrapper });
+    fireEvent.change(screen.getByRole("spinbutton", { name: "For how many months" }), { target: { value: "2" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Message to the host (optional)" }), { target: { value: "Can visit on Sunday" } });
+    session.signedIn = true;
+    rerender(<StayQuotePanel property={property} />);
+    const send = await screen.findByRole("button", { name: /Send enquiry/i });
+    await waitFor(() => expect(send).toBeEnabled());
+    fireEvent.click(send);
+    await waitFor(() => expect(client.POST).toHaveBeenCalledWith("/api/v1/stays/enquire", expect.objectContaining({ body: expect.objectContaining({ stay_length: 2, message: "Can visit on Sunday" }) })));
   });
 });

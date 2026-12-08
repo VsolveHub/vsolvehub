@@ -6,6 +6,23 @@ export type StayUnit = Schemas["Unit"];
 export type StayEnquiry = Schemas["StayEnquiry"];
 export type StayQuote = Schemas["StayQuoteResponse"];
 
+/** A configuration is independently priced; selectors must distinguish it from siblings. */
+export function roomConfigurationName(unit: Pick<StayUnit, "name" | "configuration_name">): string {
+  return unit.configuration_name ? `${unit.name} · ${unit.configuration_name}` : unit.name;
+}
+
+export function roomConfigurationFacilities(attributes: unknown): string[] {
+  const a = attributes && typeof attributes === "object" && !Array.isArray(attributes)
+    ? attributes as Record<string, unknown> : {};
+  return [
+    typeof a.ac === "string" ? a.ac : null,
+    a.balcony === "Private" ? "Private balcony" : a.balcony === "Shared" ? "Shared balcony" : null,
+    typeof a.bathroom === "string" ? `${a.bathroom} bathroom` : null,
+    typeof a.furnishing === "string" ? a.furnishing : null,
+    ...(Array.isArray(a.facilities) ? a.facilities.filter((s): s is string => typeof s === "string") : []),
+  ].filter((s): s is string => Boolean(s));
+}
+
 export interface StayFilterParams {
   q?: string;
   location?: string;
@@ -14,6 +31,7 @@ export interface StayFilterParams {
   food?: boolean;
   min_price?: number;
   max_price?: number;
+  price_period?: PricePeriod;
   tenant_preference?: string;
   service?: string;
   sort?: string;
@@ -35,19 +53,32 @@ export function reviewPhotoUrls(value: unknown): string[] {
 }
 
 export function formatPaise(paise: number): string {
-  return `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
+  return `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }
 
 /** What a stay's rate is quoted per. Stays are never paid online; this is for display. */
-export type PricePeriod = "NIGHT" | "MONTH";
+export type PricePeriod = "HOUR" | "DAY" | "NIGHT" | "WEEK" | "MONTH";
 
 export function pricePeriodOf(value: string | undefined | null): PricePeriod {
-  return value === "NIGHT" ? "NIGHT" : "MONTH";
+  return value && ["HOUR", "DAY", "NIGHT", "WEEK", "MONTH"].includes(value) ? value as PricePeriod : "MONTH";
 }
 
 /** "₹9,000 / month" or "₹2,500 / night". */
 export function formatRate(paise: number, period: PricePeriod): string {
-  return `${formatPaise(paise)} / ${period === "NIGHT" ? "night" : "month"}`;
+  return `${formatPaise(paise)}/${period.toLowerCase()}`;
+}
+
+/** Every host-entered period, in its original order. */
+export function unitPriceText(unit: StayUnit): string {
+  return unit.prices.map((price, index) =>
+    `${formatRate(price.amount_paise, price.period)}${index === 0 ? unit.price_basis === "PER_BED" ? " per bed" : " per room" : ""}`,
+  ).join(" · ") || "Price on enquiry";
+}
+
+export function startingPriceText(property: Pick<StayProperty, "starting_price">): string {
+  return property.starting_price
+    ? formatRate(property.starting_price.amount_paise, property.starting_price.period)
+    : "Price on enquiry";
 }
 
 /**
@@ -69,7 +100,7 @@ export function roomOccupancyLabel(
 
 /** "3 months", "1 night". */
 export function stayLengthLabel(length: number, period: PricePeriod): string {
-  const unit = period === "NIGHT" ? "night" : "month";
+  const unit = period.toLowerCase();
   return `${length} ${unit}${length === 1 ? "" : "s"}`;
 }
 

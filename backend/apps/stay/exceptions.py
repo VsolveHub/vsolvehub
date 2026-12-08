@@ -1,5 +1,7 @@
 """Stable API failures for A9 stay commands."""
 
+from typing import Any
+
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
@@ -12,7 +14,14 @@ class StayStateApiError(APIException):
     error_code = "stay_state_invalid"
     retryable = False
 
-    def __init__(self, *, reason: str, code: str = "stay_state_invalid") -> None:
+    def __init__(
+        self,
+        *,
+        reason: str,
+        code: str = "stay_state_invalid",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        self.api_details = details
         self.error_code = code
         self.default_code = code
         self.safe_message = reason

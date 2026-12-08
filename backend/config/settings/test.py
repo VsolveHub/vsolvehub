@@ -49,3 +49,5 @@ ONESIGNAL_CUSTOMER_REST_API_KEY = "test-customer-rest-key"
 # `STAY_PAID_RESERVATIONS_ENABLED` in base). The closed default has its own test:
 # `tests/stay/test_paid_reservations_closed.py`.
 STAY_PAID_RESERVATIONS_ENABLED = True
+STAY_SANDBOX_RESERVATIONS_ENABLED = False
+STAY_ALLOW_FAKE_PAYMENTS = True

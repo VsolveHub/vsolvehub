@@ -1,0 +1,146 @@
+Built, owner verification pending
+8 December 2026 | stays/enquiry-launch | C:\dev\vsolve\vsolvehub
+
+DELIVERY
+Extended the existing Stays models, serializers, domain services, room commands and customer
+components. No replacement application, dependencies, payment integration or demo data was added.
+The initial contract shape was generated before backend implementation and customer changes.
+
+Contract: 1.128.0. Unpublished branch entries 1.125-1.127 were consolidated into one CHANGELOG
+entry after main's 1.124.0. schema.d.ts was regenerated with the existing client generator.
+
+Implemented all ten backend launch requirements: ordered per-period room-type prices and basis;
+derived room/bed spaces; atomic bulk rooms and duplicate details; blank whole-room space labels;
+floor-removal details; custom amenities; first-listing review/trust and rejection/resubmission;
+closed online payments; public starting price with period-aware browse filters/sorts; selected-period
+enquiry estimates including guests for PER_BED; subscription GET without a plan and closed purchases.
+
+Customer: existing cards/drawers, gallery, enquiry confirmation, visit scheduler and review form
+were reused. Cards show the server's starting price and its actual period. Room types show every
+entered price, custom features and informational deposit. The existing enquiry form now selects
+an offered period, sends adults/children and preserves its form through sign-in. Confirmation has
+the three steps, visit/My stays actions and the visit-before-payment reminder. Desktop actions use
+the existing action panel; phones have a fixed action bar and the existing UI Sheet. /stays/mine
+reuses the existing enquiry/visit cards and usePagedList hook. Reviews remain available after the
+last room is booked, including bookings following visits. StayBookingPanel has no page consumers.
+
+MIGRATIONS APPLIED TO THE LOCAL DB
+apps/stay/migrations/0029_enquiry_launch.py
+  Adds ordered prices, price basis, deposit, features, custom amenities and guest breakdown;
+  permits zero-room types; adds price count/basis constraints; widens enquiry estimates;
+  backfills prices from existing explicit inventory periods or the stored category period,
+  derives missing spaces, repairs labels and trusts hosts with an approved property.
+apps/stay/migrations/0030_visit_booking_review.py
+  Adds persistent visit booked_at evidence and backfills it from booked rooms, so releasing a
+  room does not remove that guest's ability to review.
+Run from backend: .\.venv\Scripts\python.exe manage.py migrate
+Both migrations completed successfully. Existing migrations 0025-0028 were left unchanged.
+
+OWNER / CLAUDE INTEGRATION STILL PENDING
+The partner wizard is outside this session's ownership. At the last read,
+frontend/apps/partner/features/stays/view/configuration-editor.tsx still merged initial room
+numbers/floors/quantity into createPartnerStayUnit. Its initial-room path will receive 400.
+It must create the priced room type with quantity: 0 and no room_numbers/room_floors, then POST
+{floor, numbers} to /partner/stays/units/{unit_id}/rooms (or /rooms/bulk).
+The bulk alias also accepts existing optional look_id and available fields.
+Partner/admin/UI/query files and the owner's two notification files were not edited or staged.
+No git add/commit/push/branch switch or dev-server start/stop was performed.
+
+Browser checks at 360/768/1280+, complete owner acceptance, and partner/admin integration have
+not been run by this session. No Playwright or full test suite was run. Focused pytest used
+--no-cov, so this run does not establish the repository's overall branch-coverage threshold.
+The existing backend/.venv reports Python 3.12.5; AGENTS.md requests 3.13. The environment was
+not rebuilt and no packages were installed.
+
+STATIC CHECKS AS RUN
+From backend:
+  .\scripts\quality-static.cmd
+    Exit 1. Formatting check passed (985 files). Ruff stopped the script at 36 findings outside
+    Stays, including assignments, catalog, foundation, wallet, local settings and their tests.
+    The script did not reach its full-project MyPy or later stages. Unrelated files were not fixed.
+  .\.venv\Scripts\python.exe -m ruff check apps/stay tests/stay/test_enquiry_launch.py
+    Exit 0, all checks passed.
+  .\.venv\Scripts\python.exe -m mypy apps/stay
+    Exit 0, no issues in 20 source files.
+  .\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run --noinput
+    Exit 0, no changes detected.
+  .\.venv\Scripts\python.exe manage.py spectacular --file ..\contracts\openapi\v1.yaml --validate
+    Exit 0. Logs contain the existing 19 warnings and 44 serializer diagnostics (9 unique
+    views outside Stays). A separate generation to a temporary file matched the published
+    contract exactly after normalizing line endings.
+
+From frontend:
+  pnpm.cmd --filter @vsolve/api-client generate
+    Exit 0, generated contract 1.128.0; checksum c14c21f01e9ffb20.
+  pnpm.cmd --filter @vsolve/api-client generate:check
+    Exit 0, generated types up to date.
+  pnpm.cmd --filter customer typecheck
+    Exit 0.
+  pnpm.cmd --filter customer lint
+    Exit 1, seven existing errors outside Stays:
+      features/catalog/components/homepage-client-sections.tsx (unused import and render ref)
+      features/checkout/conflicts.ts (unused import and explicit any)
+      features/payment/view/checkout-loyalty-options.tsx (explicit any)
+      features/session/view/login-referral-input.tsx (two explicit any)
+  pnpm.cmd exec eslint apps/customer/features/stays 'apps/customer/app/**/stays/**' --max-warnings 0
+    Exit 0 for the scoped Stays check.
+  pnpm.cmd was used because this shell's execution policy refuses pnpm.ps1.
+
+FILES CHANGED BY THIS SESSION (relative to repository root)
+backend/apps/stay/exceptions.py
+backend/apps/stay/models.py
+backend/apps/stay/payment_policy.py
+backend/apps/stay/platform.py
+backend/apps/stay/room_management.py
+backend/apps/stay/serializers.py
+backend/apps/stay/services.py
+backend/apps/stay/urls.py
+backend/apps/stay/views.py
+backend/apps/stay/visits.py
+backend/apps/stay/migrations/0029_enquiry_launch.py (new)
+backend/apps/stay/migrations/0030_visit_booking_review.py (new)
+backend/config/settings/base.py
+backend/tests/stay/test_enquiry_launch.py (new)
+backend/stays-enquiry-launch-report.txt (this report)
+contracts/openapi/CHANGELOG.md
+contracts/openapi/v1.yaml (generated)
+frontend/packages/api-client/src/generated/schema.d.ts (generated)
+frontend/apps/customer/app/(flow)/stays/page.tsx
+frontend/apps/customer/app/(flow)/stays/page.test.tsx
+frontend/apps/customer/app/(flow)/stays/[slug]/page.tsx
+frontend/apps/customer/app/(flow)/stays/mine/page.tsx
+frontend/apps/customer/app/(flow)/stays/mine/page.test.ts -> page.test.tsx (renamed and updated)
+frontend/apps/customer/features/stays/model.ts
+frontend/apps/customer/features/stays/model.test.ts
+frontend/apps/customer/features/stays/queries.ts
+frontend/apps/customer/features/stays/view/room-card.tsx
+frontend/apps/customer/features/stays/view/stay-action-panel.tsx
+frontend/apps/customer/features/stays/view/stay-card.tsx
+frontend/apps/customer/features/stays/view/stay-detail-drawer.tsx
+frontend/apps/customer/features/stays/view/stay-enquiry-card.tsx
+frontend/apps/customer/features/stays/view/stay-enquiry-sent.tsx
+frontend/apps/customer/features/stays/view/stay-image-gallery.tsx
+frontend/apps/customer/features/stays/view/stay-quote-panel.tsx
+frontend/apps/customer/features/stays/view/stay-quote-panel.test.tsx
+frontend/apps/customer/features/stays/view/stay-row-card.tsx
+frontend/apps/customer/features/stays/view/stay-visit-card.tsx
+frontend/apps/customer/features/stays/view/stay-visit-panel.tsx
+
+TESTS WRITTEN / UPDATED AND EXACT RUN COMMANDS
+backend/tests/stay/test_enquiry_launch.py: 31 focused backend cases, covering requirements 1-10,
+review eligibility after enquiry/visit booking and release, and inherited configuration spaces.
+From backend:
+  .\.venv\Scripts\python.exe -m pytest tests/stay/test_enquiry_launch.py --no-cov -q --reuse-db
+Final result: 31 passed, one warning that the existing .pytest_cache could not be written.
+Earlier runs exposed missing customer-role fixtures and a custom-amenity validation exception;
+both were corrected before this final successful run.
+
+Updated customer tests:
+  frontend/apps/customer/features/stays/model.test.ts
+  frontend/apps/customer/features/stays/view/stay-quote-panel.test.tsx
+  frontend/apps/customer/app/(flow)/stays/page.test.tsx
+  frontend/apps/customer/app/(flow)/stays/mine/page.test.tsx
+Also ran the existing stay-image-gallery.test.tsx because gallery target sizes changed.
+From frontend (the short route filters avoid Windows cmd parsing of parentheses):
+  pnpm.cmd exec vitest run apps/customer/features/stays/model.test.ts apps/customer/features/stays/view/stay-quote-panel.test.tsx apps/customer/features/stays/view/stay-image-gallery.test.tsx stays/page.test.tsx stays/mine/page.test.tsx
+Final result: 20 passed across five files.

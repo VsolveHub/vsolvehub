@@ -1,5 +1,34 @@
 # API Contract Changelog
 
+## 1.128.0 - Stays enquiry and visits launch (8 December 2026)
+
+Consolidates unpublished branch versions 1.125-1.127 into one release after main's 1.124.0.
+
+- Room types expose ordered `prices` (1-5 unique HOUR/DAY/NIGHT/WEEK/MONTH periods),
+  `price_basis` (PER_BED/PER_ROOM), informational `deposit_paise` and `custom_features`.
+  Legacy `nightly_rate_paise` follows the headline; spaces derive rates from the room type.
+- `POST /partner/stays/units/{unit_id}/rooms` (also `/rooms/bulk`) accepts `{floor, numbers}`
+  for 1-50 rooms and returns `Room[]`, each with `space_count`. Other HTTP creation paths refuse.
+  Duplicate numbers return `room_number_taken` with `duplicates`/`numbers`.
+- Floors, room configurations and room photos remain supported. Removing a floor with rooms
+  returns `floor_has_rooms` with `floor` and `room_count`. ROOM/UNIT space labels are blank.
+- Property `custom_amenities`: up to 15 trimmed names, 2-30 chars, case-insensitive dedupe.
+  Public list/detail expose nullable `starting_price` and `booking_enabled`; detail has visit slots.
+  Starting prices prefer MONTH, WEEK, NIGHT, DAY, HOUR; filters/sorts use that price.
+  Browse `price_period` restricts comparisons to that displayed period.
+- Publishing requires photos, a priced room type and a room, without booking settings or plans.
+  First listings await Operations review; approval trusts the host for later listings.
+  Rejection includes a reason; resubmission awaits review. Live edits retain approval.
+  Partner properties expose `review_on_publish` for the setup wizard.
+- Enquiries accept offered `price_period`, `stay_length`, adults/children, and return
+  `estimate_paise`: rate times length (times guests for PER_BED). Deposits are information only.
+- Visit `booked_at` preserves the owner's booking decision for review eligibility, including
+  after the room is released. Sold-out property details stay accessible for guest reviews.
+- Guest payments and host plan purchases are closed for launch. Subscription GET is 200 with
+  `subscription: null` for a host without a plan, and no purchasable plans.
+- Existing timestamp allocation, approval, sandbox policy, checkout and deposit-deduction shapes
+  remain for legacy readers behind the payment gate. No launch payment is enabled.
+
 ## 1.124.0 - One-tap accept, 4-digit job codes, job alerts that ring
 
 Additive. Built from the owner's 2 December 2026 report: "Take this job" needed a second tap, the

@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { StatCard, useT } from "@vsolve/ui";
-import { BedDouble, Building2, CalendarClock, CheckCircle2, Lock, Star } from "lucide-react";
+import { Card, useT } from "@vsolve/ui";
+import { BedDouble, Building2, CalendarClock, CheckCircle2, Star } from "lucide-react";
 
 import { fetchPartnerStaySummary } from "@/features/stays/queries";
 
-/** The owner's overview: properties, rooms, what's available and booked, reviews, and what
- * needs an answer. */
+/** The owner's overview in one short strip: properties, rooms, what's free, reviews, and what
+ * needs an answer. Four numbers sit side by side even on a phone, so the list stays in view. */
 export function StaySummaryCards() {
   const t = useT();
   const summary = useQuery({
@@ -21,21 +21,24 @@ export function StaySummaryCards() {
   const rating = data.average_rating != null ? ` · ★ ${data.average_rating}` : "";
   return (
     <section aria-label={t("stays.summary.ariaLabel")} className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <StatCard label={t("stays.summary.properties")} value={data.total_properties} icon={<Building2 className="size-4" />} />
-        <StatCard label={t("stays.summary.totalRooms")} value={data.total_rooms} icon={<BedDouble className="size-4" />} />
-        <StatCard
-          label={t("stays.summary.available")}
-          value={data.available_rooms}
-          icon={<CheckCircle2 className="size-4" />}
-        />
-        <StatCard label={t("stays.summary.booked")} value={data.booked_rooms} icon={<Lock className="size-4" />} />
-        <StatCard
-          label={t("stays.summary.reviews")}
-          value={`${data.review_count}${rating}`}
-          icon={<Star className="size-4" />}
-        />
-      </div>
+      <Card padding="none">
+        <div className="grid grid-cols-4 divide-x divide-line">
+          {[
+            { label: t("stays.summary.properties"), value: data.total_properties, Icon: Building2 },
+            { label: t("stays.summary.totalRooms"), value: data.total_rooms, Icon: BedDouble },
+            { label: t("stays.summary.available"), value: data.available_rooms, Icon: CheckCircle2 },
+            { label: t("stays.summary.reviews"), value: `${data.review_count}${rating}`, Icon: Star },
+          ].map(({ label, value, Icon }) => (
+            <div key={label} className="flex flex-col items-center justify-center gap-0.5 px-1 py-3 text-center sm:flex-row sm:gap-3 sm:py-4">
+              <Icon className="hidden size-5 shrink-0 text-navy-700 sm:block" aria-hidden />
+              <div className="flex flex-col items-center sm:items-start">
+                <p className="text-lg font-extrabold leading-tight text-navy-900 sm:text-xl">{value}</p>
+                <p className="text-[11px] leading-tight text-text-secondary sm:text-xs">{label}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
       {data.new_enquiries > 0 || data.pending_visits > 0 ? (
         <div className="flex flex-wrap gap-2">
           {data.new_enquiries > 0 ? (

@@ -2,15 +2,19 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Badge, Button, Card, Field, Input, Textarea, formatMoney, useT } from "@vsolve/ui";
-import { Camera, MapPin, X } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { Badge, Button, Card, Field, Input, Textarea, buttonStyles, formatMoney, useT } from "@vsolve/ui";
+import { Camera, ChevronDown, MapPin, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 
 import {
   addPartnerStayPropertyMedia,
   deletePartnerStayPropertyMedia,
   partnerStayPropertyAction,
-  ratePeriodSuffix,
+  periodKey,
+  propertyCustomAmenities,
+  startingPrice,
   stayListingStatus,
   updatePartnerStayProperty,
   uploadPartnerStayPhoto,
@@ -20,7 +24,7 @@ import {
 } from "@/features/stays/queries";
 
 import { PropertyPhotoCarousel } from "./property-photo-carousel";
-import { PropertyRooms } from "./property-rooms";
+import { firstOpenStep } from "./setup-status";
 import { VisitingHours } from "./visiting-hours";
 import { AmenityChecklist } from "./amenity-checklist";
 import { SchemaQuestions } from "./schema-questions";
@@ -32,7 +36,7 @@ import {
   wholeNumber,
 } from "./stay-form-helpers";
 
-type Panel = "rooms" | "details" | "photos" | "visits" | null;
+type Panel = "details" | "photos" | "visits" | null;
 
 type DetailsDraft = {
   title: string;
@@ -42,6 +46,7 @@ type DetailsDraft = {
   minStay: string;
   answers: Record<string, string>;
   amenities: Record<string, boolean>;
+  customAmenities: string[];
 };
 
 function detailsFrom(property: StayProperty, variant: StayTaxonomyVariant | undefined): DetailsDraft {
@@ -53,6 +58,7 @@ function detailsFrom(property: StayProperty, variant: StayTaxonomyVariant | unde
     minStay: String(property.min_stay_nights ?? 1),
     answers: answersFrom(property.structured_fields),
     amenities: amenitiesFrom(property.structured_fields, variant?.amenity_options),
+    customAmenities: propertyCustomAmenities(property),
   };
 }
 
@@ -90,6 +96,7 @@ export function PropertyCard({
   initialPanel?: Panel;
 }) {
   const t = useT();
+  const router = useRouter();
   const qc = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [panel, setPanel] = useState<Panel>(initialPanel);
@@ -105,19 +112,36 @@ export function PropertyCard({
     (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0),
   );
   const rooms = property.units ?? [];
-  const activeRooms = rooms.filter((unit) => unit.is_active !== false);
-  const cheapest = activeRooms.reduce<number | null>(
-    (lowest, unit) =>
-      lowest === null || unit.nightly_rate_paise < lowest ? unit.nightly_rate_paise : lowest,
-    null,
-  );
+  const from = startingPrice(property);
   const approved = property.moderation_status === "APPROVED";
   const perNight = property.price_period === "NIGHT";
   const archived = property.listing_status === "ARCHIVED";
-  const canPublish =
-    !archived &&
-    (property.moderation_status === "DRAFT" || property.moderation_status === "REJECTED");
+  const unpublished =
+    !archived && (property.moderation_status === "DRAFT" || property.moderation_status === "REJECTED");
   const note = statusNote(property, t);
+  const setupHref = `/stays/properties/${property.id}/setup?step=${firstOpenStep(property)}`;
+  const menu = useRef<HTMLDetailsElement>(null);
+  /** Runs a menu choice and folds the menu away, as a native menu would. */
+  const choose = (action: () => void) => () => {
+    menu.current?.removeAttribute("open");
+    action();
+  };
+  // A tap anywhere else, or Esc, folds the menu away too.
+  useEffect(() => {
+    const close = (event: Event) => {
+      const el = menu.current;
+      if (!el?.open) return;
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !el.contains(event.target as Node)) {
+        el.removeAttribute("open");
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
 
   const act = useMutation({
     mutationFn: (action: StayPropertyAction) => partnerStayPropertyAction(property.id, action),
@@ -184,13 +208,20 @@ export function PropertyCard({
       return setDetailsError(t("stays.property.chooseMissing", { field: collected.missing }));
     }
     setDetailsError(null);
+    // The server replaces these answers whole, and this panel does not ask "Who can stay here?",
+    // so the saved answer is carried over rather than wiped.
+    const saved = property.structured_fields && typeof property.structured_fields === "object"
+      ? (property.structured_fields as Record<string, unknown>)
+      : {};
+    const tenant = typeof saved.tenant_preference === "string" ? { tenant_preference: saved.tenant_preference } : {};
     saveDetails.mutate({
       title: details.title.trim(),
       location_text: details.location.trim(),
       description: details.description.trim(),
       house_rules: details.houseRules.trim(),
       min_stay_nights: minStay,
-      structured_fields: { ...collected.values, ...details.amenities },
+      structured_fields: { ...collected.values, ...details.amenities, ...tenant },
+      custom_amenities: details.customAmenities,
     });
   }
 
@@ -200,9 +231,10 @@ export function PropertyCard({
   }
 
   return (
-    <Card padding="none" className="overflow-hidden">
+    <Card padding="none">
       <div className="grid gap-0 sm:grid-cols-[minmax(0,240px)_1fr]">
-        <div className="relative aspect-[4/3] bg-surface-sunken sm:aspect-auto sm:min-h-[180px]">
+        {/* Only the photo is clipped to the card's corners, so the Manage menu is never cut off. */}
+        <div className="relative aspect-[4/3] overflow-hidden rounded-t-[var(--radius-card)] bg-surface-sunken sm:aspect-auto sm:min-h-[180px] sm:rounded-r-none sm:rounded-l-[var(--radius-card)]">
           <PropertyPhotoCarousel
             fill
             label={property.title}
@@ -224,8 +256,50 @@ export function PropertyCard({
           />
         </div>
         <div className="flex flex-col gap-3 p-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+            <p className="min-w-0 break-words text-lg font-semibold text-navy-900 sm:pt-1">{property.title}</p>
+            {/* One clear next step, then everything else in the Manage dropdown. */}
+            <div className="flex shrink-0 items-center gap-2">
+              {archived ? (
+                <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate("restore")}>
+                  {t("stays.card.restore")}
+                </Button>
+              ) : unpublished ? (
+                <Link href={setupHref} className={buttonStyles({ size: "sm" })}>
+                  {t("stays.card.setup.finish")}
+                </Link>
+              ) : (
+                <Link href={`/stays/properties/${property.id}/rooms`} className={buttonStyles({ size: "sm", variant: "secondary" })}>
+                  {t("stays.card.rooms")}
+                </Link>
+              )}
+              {!archived ? (
+                <details ref={menu} className="group relative">
+                  <summary
+                    aria-label={t("stays.card.moreActions", { name: property.title })}
+                    className="flex h-9 cursor-pointer list-none items-center gap-1 rounded-control border border-line bg-surface px-3 text-sm font-semibold text-navy-900 hover:bg-surface-hover [&::-webkit-details-marker]:hidden"
+                  >
+                    {t("stays.card.manage")}
+                    <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
+                  </summary>
+                  <div className="absolute right-0 top-full z-30 mt-1 flex w-56 flex-col rounded-control border border-line bg-surface p-1 shadow-lg">
+                    <MenuItem onClick={choose(() => toggle("details"))}>{t("stays.card.editDetails")}</MenuItem>
+                    <MenuItem onClick={choose(() => toggle("photos"))}>{t("stays.card.buildingPhotos")}</MenuItem>
+                    <MenuItem onClick={choose(() => router.push(`/stays/properties/${property.id}/setup?step=rooms`))}>{t("stays.card.roomTypes")}</MenuItem>
+                    <MenuItem onClick={choose(() => toggle("visits"))}>{t("stays.visitingHours.heading")}</MenuItem>
+                    {approved && property.listing_status === "LIVE" ? (
+                      <MenuItem disabled={act.isPending} onClick={choose(() => act.mutate("pause"))}>{t("stays.card.pause")}</MenuItem>
+                    ) : null}
+                    {approved && property.listing_status === "PAUSED" ? (
+                      <MenuItem disabled={act.isPending} onClick={choose(() => act.mutate("resume"))}>{t("stays.card.resume")}</MenuItem>
+                    ) : null}
+                    <MenuItem tone="danger" disabled={act.isPending} onClick={choose(() => act.mutate("archive"))}>{t("stays.card.archive")}</MenuItem>
+                  </div>
+                </details>
+              ) : null}
+            </div>
+          </div>
           <div className="flex flex-col gap-1">
-            <p className="font-semibold text-navy-900">{property.title}</p>
             {property.location_text ? (
               <p className="inline-flex items-center gap-1 text-sm text-text-secondary">
                 <MapPin className="size-3.5 shrink-0" />
@@ -233,109 +307,22 @@ export function PropertyCard({
               </p>
             ) : null}
             <p className="text-sm text-text-secondary">
-              {cheapest !== null
-                ? `${t("stays.card.fromPrice", {
-                    price: formatMoney(cheapest),
-                    period: ratePeriodSuffix(property.price_period, t),
-                  })} · `
-                : ""}
+              {from ? `${t("stays.card.fromPrice", { price: formatMoney(from.amount_paise), period: t(periodKey(from.period)) })} · ` : ""}
               {t("stays.card.roomsAvailable", {
                 available: rooms.reduce((n, unit) => n + (unit.available_count ?? 0), 0),
                 total: rooms.reduce((n, unit) => n + (unit.quantity ?? 0), 0),
               })}
             </p>
             {note ? <p className="text-xs text-text-secondary">{note}</p> : null}
-            {(property.moderation_status === "REJECTED" ||
-              property.moderation_status === "REMOVED") &&
+            {(property.moderation_status === "REJECTED" || property.moderation_status === "REMOVED") &&
             property.moderation_reason ? (
               <p className="text-sm text-danger-text">{property.moderation_reason}</p>
             ) : null}
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {canPublish ? (
-              <Button
-                size="sm"
-                disabled={act.isPending || activeRooms.length === 0}
-                onClick={() => act.mutate("publish")}
-              >
-                {act.isPending ? t("stays.card.publishing") : t("stays.card.publish")}
-              </Button>
-            ) : null}
-            {approved && property.listing_status === "LIVE" ? (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={act.isPending}
-                onClick={() => act.mutate("pause")}
-              >
-                {t("stays.card.pause")}
-              </Button>
-            ) : null}
-            {approved && property.listing_status === "PAUSED" ? (
-              <Button size="sm" disabled={act.isPending} onClick={() => act.mutate("resume")}>
-                {t("stays.card.resume")}
-              </Button>
-            ) : null}
-            {!archived ? (
-              <>
-                <Button
-                  size="sm"
-                  variant={panel === "rooms" ? "secondary" : "outline"}
-                  onClick={() => toggle("rooms")}
-                >
-                  {t("stays.card.rooms")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant={panel === "details" ? "secondary" : "outline"}
-                  onClick={() => toggle("details")}
-                >
-                  {t("stays.card.editDetails")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant={panel === "photos" ? "secondary" : "outline"}
-                  onClick={() => toggle("photos")}
-                >
-                  {t("stays.card.buildingPhotos")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant={panel === "visits" ? "secondary" : "outline"}
-                  onClick={() => toggle("visits")}
-                >
-                  {t("stays.visitingHours.heading")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={act.isPending}
-                  onClick={() => act.mutate("archive")}
-                >
-                  {t("stays.card.archive")}
-                </Button>
-              </>
-            ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={act.isPending}
-                onClick={() => act.mutate("restore")}
-              >
-                {t("stays.card.restore")}
-              </Button>
-            )}
-          </div>
           {actionError ? <p className="text-sm text-danger-text">{actionError}</p> : null}
         </div>
       </div>
-
-      {panel === "rooms" ? (
-        <div className="border-t border-line p-4">
-          <PropertyRooms property={property} variant={variant} />
-        </div>
-      ) : null}
 
       {panel === "details" ? (
         <form className="flex flex-col gap-4 border-t border-line p-4" onSubmit={onSaveDetails}>
@@ -368,6 +355,8 @@ export function PropertyCard({
             options={variant?.amenity_options}
             value={details.amenities}
             onChange={(amenities) => setDetails({ ...details, amenities })}
+            custom={details.customAmenities}
+            onCustomChange={(customAmenities) => setDetails({ ...details, customAmenities })}
           />
           <Field label={t("stays.property.descriptionLabel")} showOptional>
             <Textarea
@@ -469,5 +458,30 @@ export function PropertyCard({
         </div>
       ) : null}
     </Card>
+  );
+}
+
+function MenuItem({
+  children,
+  onClick,
+  disabled = false,
+  tone = "neutral",
+}: {
+  children: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  tone?: "neutral" | "danger";
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={`min-h-11 w-full rounded px-3 text-left text-sm font-semibold disabled:opacity-50 ${
+        tone === "danger" ? "text-danger-text hover:bg-danger-surface" : "text-navy-900 hover:bg-surface-hover"
+      }`}
+    >
+      {children}
+    </button>
   );
 }

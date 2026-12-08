@@ -12,6 +12,7 @@ import {
   Input,
   LoadMore,
   Select,
+  Sheet,
   Textarea,
   formatDate,
   formatMoney,
@@ -43,6 +44,10 @@ function day(iso: string | null | undefined): string {
  */
 export function RentalBookings() {
   const qc = useQueryClient();
+  const [selected, setSelected] = useState<OpsRentalBooking | null>(null);
+  const [mode, setMode] = useState("");
+  const [from, setFrom] = useState("");
+  const [until, setUntil] = useState("");
   const [status, setStatus] = useState("");
   // `?q=` opens the list on one booking, from a link on the customer record.
   const params = useSearchParams();
@@ -55,7 +60,11 @@ export function RentalBookings() {
   const bookings = usePagedList(["ops-rental-bookings", status, q], (cursor) =>
     fetchOpsRentalBookingsPage(cursor, { status: status || undefined, q: q || undefined }),
   );
-  const rows = bookings.items;
+  const rows = bookings.items.filter((row) =>
+    (!mode || row.pickup_or_delivery_mode === mode) &&
+    (!from || (row.end_date ?? "") >= from) &&
+    (!until || (row.start_date ?? "") <= until)
+  );
 
   const cancel = useMutation({
     mutationFn: ({ id, note }: { id: string; note: string }) => cancelOpsRentalBooking(id, note),
@@ -68,19 +77,15 @@ export function RentalBookings() {
 
   return (
     <section className="flex flex-col gap-4">
-      <p className="text-sm text-text-secondary">
-        Newest first. Search covers every booking, not just the ones on screen. Use the status to
-        find delivery requests waiting on an owner, or payments that never finished.
-      </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_16rem]">
-        <Field label="Search">
+        <Field label="Search bookings" showOptional={false}>
           <Input
             value={search}
             placeholder="Customer, phone, owner, equipment or booking id"
             onChange={(event) => setSearch(event.target.value)}
           />
         </Field>
-        <Field label="Status">
+        <Field label="Status" showOptional={false}>
           <Select value={status} onChange={(event) => setStatus(event.target.value)}>
             {STATUS_FILTERS.map((value) => (
               <option key={value || "all"} value={value}>
@@ -91,21 +96,38 @@ export function RentalBookings() {
         </Field>
       </div>
 
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label="Fulfilment" showOptional={false}><Select value={mode} onChange={(event) => setMode(event.target.value)}><option value="">Pickup and delivery</option><option value="PICKUP">Pickup</option><option value="DELIVERY">Delivery</option></Select></Field>
+        <Field label="Rental from" showOptional={false}><Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></Field>
+        <Field label="Rental until" showOptional={false}><Input type="date" min={from || undefined} value={until} onChange={(event) => setUntil(event.target.value)} /></Field>
+        <div className="flex items-end"><Button variant="ghost" onClick={() => { setSearch(""); setStatus(""); setMode(""); setFrom(""); setUntil(""); }}>Reset filters</Button></div>
+      </div>
+      <p className="text-xs text-text-secondary">Date and fulfilment filters apply to loaded bookings. Load more to search additional results.</p>
       {bookings.isLoading ? <p className="text-sm text-text-secondary">Loading…</p> : null}
       {bookings.error ? (
         <p className="text-sm text-danger-text">{friendlyErrorMessage(bookings.error)}</p>
       ) : null}
-      {!bookings.isLoading && rows.length === 0 ? (
+      {!bookings.isLoading && !bookings.error && rows.length === 0 ? (
         <EmptyState title="No bookings" description="Rental bookings matching this filter appear here." />
       ) : null}
 
-      <ul className="flex flex-col gap-3">
-        {rows.map((row) => {
+      <p className="text-xs text-text-secondary">Showing {rows.length} bookings · Newest first</p>
+      <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
+        {rows.map((row) => <li key={row.id} className="rounded-card border border-line bg-surface p-4 sm:p-5">
+          <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] xl:items-center">
+            <div className="min-w-0"><h3 className="break-words font-semibold text-navy-900">{row.asset?.title ?? "Rental"}</h3><p className="mt-1 text-sm text-text-secondary">{day(row.start_date)} ? {day(row.end_date)} ? Qty {row.quantity ?? 1}</p><p className="mt-1 text-xs text-text-secondary">{row.pickup_or_delivery_mode === "DELIVERY" ? "Delivery" : "Pickup"}</p></div>
+            <div className="text-sm"><p className="text-xs text-text-muted">Customer / owner</p><p className="mt-1 break-words">{row.customer_name || "?"}</p><p className="break-words text-text-secondary">{row.partner_name || "?"}</p></div>
+            <div><p className="text-xs text-text-muted">Customer pays</p><p className="mt-1 font-semibold tabular-nums">{formatMoney(row.amount_due_paise ?? 0)}</p></div>
+            <div className="flex flex-wrap items-center gap-3 xl:flex-col xl:items-end"><Badge tone={RENTAL_STATUS_TONE[row.status ?? ""] ?? "neutral"}>{RENTAL_STATUS_LABEL[row.status ?? ""] ?? row.status}</Badge><Button size="sm" variant="outline" onClick={() => setSelected(row)}>View details</Button></div>
+          </div>
+        </li>)}
+      </ul>
+      <Sheet side="end" open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }} title="Booking details">
+        {selected ? (() => {
+          const row = selected;
           const delivery = row.pickup_or_delivery_mode === "DELIVERY";
           const transport = row.transport;
-          return (
-            <li key={row.id}>
-              <Card>
+          return (              <Card padding="md" className="border-0 shadow-none">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-semibold text-navy-900">{row.asset?.title ?? "Rental"}</p>
@@ -118,7 +140,7 @@ export function RentalBookings() {
                   </Badge>
                 </div>
 
-                <dl className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+                <dl className="mt-3 grid grid-cols-1 gap-3 text-sm grid-cols-1">
                   <div>
                     <dt className="text-xs font-semibold uppercase text-text-muted">Customer</dt>
                     <dd className="text-navy-900">{row.customer_name || "—"}</dd>
@@ -166,7 +188,7 @@ export function RentalBookings() {
                 ) : null}
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-text-muted">Booking {row.id}</p>
+                  <p className="text-xs text-text-muted">Booking <span className="break-all">{row.id}</span></p>
                   {canCancelRental(row.status) ? (
                     <Button
                       size="sm"
@@ -175,6 +197,7 @@ export function RentalBookings() {
                         setError(null);
                         setReason("");
                         cancel.reset();
+                        setSelected(null);
                         setCancelling(row);
                       }}
                     >
@@ -182,11 +205,9 @@ export function RentalBookings() {
                     </Button>
                   ) : null}
                 </div>
-              </Card>
-            </li>
-          );
-        })}
-      </ul>
+              </Card>);
+        })() : null}
+      </Sheet>
       <LoadMore hasMore={bookings.hasMore} loading={bookings.loadingMore} onLoadMore={bookings.loadMore} />
 
       <ConfirmAction

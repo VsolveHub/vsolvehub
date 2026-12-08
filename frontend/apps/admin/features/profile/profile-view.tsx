@@ -2,7 +2,7 @@
 
 import { useCurrentSession, useLogout, useSwitchRole } from "@vsolve/query";
 import { Badge, Button, Card, ErrorState, PageHeader, Spinner } from "@vsolve/ui";
-import { ShieldCheck, UserCheck, Phone, KeyRound, ArrowRightLeft, LogOut, CheckCircle2 } from "lucide-react";
+import { ShieldCheck, UserCheck, Phone, KeyRound, ArrowRightLeft, LogOut } from "lucide-react";
 
 import { getApiClient } from "@/lib/api/browser";
 
@@ -43,25 +43,22 @@ export function ProfileView() {
   const displayName = user.display_name || user.full_name || user.phone_number || "Your account";
 
   return (
-    <div className="w-full max-w-5xl space-y-6">
+    <div className="w-full min-w-0 space-y-5">
       <PageHeader
         title="My profile"
-        description="Active Operations identity, granted system roles, and verification status."
+        description="Manage your account access and sign-in information."
       />
 
       {/* Header Profile Banner */}
-      <Card className="p-6 bg-surface border border-line rounded-card shadow-card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="h-14 w-14 rounded-full bg-selected-surface flex items-center justify-center text-text-link font-bold text-xl border border-info-line">
+      <Card className="p-4 sm:p-6 bg-surface border border-line rounded-card shadow-none flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="h-14 w-14 shrink-0 rounded-full bg-selected-surface flex items-center justify-center text-text-link font-bold text-xl border border-info-line">
             {displayName.charAt(0)}
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-bold text-text">{displayName}</h2>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-success-surface text-success-text border border-success-line">
-                <CheckCircle2 className="h-3 w-3" />
-                Active Staff
-              </span>
+              <h2 className="break-words text-xl font-bold tracking-tight text-navy-900">{displayName}</h2>
+
             </div>
             <p className="text-sm text-text-secondary mt-0.5">
               Operations Staff Console • Logged in via Mobile OTP
@@ -83,12 +80,12 @@ export function ProfileView() {
       </Card>
 
       {/* Main Grid: Details & Security */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:items-stretch">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         {/* Account & Role Grants Card */}
-        <Card className="h-full p-6 bg-surface border border-line rounded-card shadow-card space-y-5">
+        <Card className="min-w-0 p-4 sm:p-6 bg-surface border border-line rounded-card shadow-none space-y-5">
           <div className="flex items-center gap-2 border-b border-line pb-3">
             <UserCheck className="h-5 w-5 text-text-link" />
-            <h2 className="text-base font-bold text-text">Operator identity &amp; grants</h2>
+            <h2 className="text-base font-bold text-text">Account and roles</h2>
           </div>
 
           <div className="space-y-4 text-sm">
@@ -104,21 +101,21 @@ export function ProfileView() {
 
             <div>
               <span className="block text-xs font-semibold text-text-secondary">
-                Current active session role
+                Current role
               </span>
               <div className="mt-1.5 flex items-center gap-2">
                 <Badge tone="info" className="capitalize font-bold">
                   {activeRole}
                 </Badge>
                 <span className="text-xs text-text-secondary">
-                  (Selected in Django Session)
+                  Active in this session
                 </span>
               </div>
             </div>
 
             <div>
               <span className="block text-xs font-semibold text-text-secondary">
-                All assigned system roles
+                Available roles
               </span>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {grantedRoles.map((role) => (
@@ -140,7 +137,7 @@ export function ProfileView() {
             {otherRoles.length > 0 && (
               <div className="pt-3 border-t border-line">
                 <span className="block text-xs font-semibold text-text-secondary mb-2">
-                  Switch active role
+                  Switch workspace
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {otherRoles.map((role) => (
@@ -151,7 +148,7 @@ export function ProfileView() {
                       onClick={() => switchRole.mutate(role)}
                       loading={switchRole.isPending}
                       loadingLabel="Switching"
-                      className="text-xs capitalize"
+                      className="min-h-11 text-xs capitalize"
                     >
                       <ArrowRightLeft className="h-3.5 w-3.5 mr-1.5" />
                       Switch to {role}
@@ -164,39 +161,39 @@ export function ProfileView() {
         </Card>
 
         {/* Security & Session Information Card */}
-        <Card className="h-full p-6 bg-surface border border-line rounded-card shadow-card space-y-5">
+        <Card className="min-w-0 p-4 sm:p-6 bg-surface border border-line rounded-card shadow-none space-y-5">
           <div className="flex items-center gap-2 border-b border-line pb-3">
             <ShieldCheck className="h-5 w-5 text-text-link" />
-            <h2 className="text-base font-bold text-text">Security &amp; authentication</h2>
+            <h2 className="text-base font-bold text-text">Sign-in and security</h2>
           </div>
 
           <div className="space-y-4 text-sm">
             <div>
               <span className="block text-xs font-semibold text-text-secondary">
-                Authentication method
+                Sign-in method
               </span>
               <div className="mt-1 flex items-center gap-2 text-text font-medium">
                 <KeyRound className="h-4 w-4 text-text-muted" />
-                <span>Passwordless Mobile OTP (SMS)</span>
+                <span>One-time code by SMS</span>
               </div>
             </div>
 
             <div>
               <span className="block text-xs font-semibold text-text-secondary">
-                Step-up verification status
+                Extra verification for sensitive actions
               </span>
               <p className="mt-1 text-xs text-text-secondary leading-relaxed">
-                Step-up OTP verification is enforced for high-privilege operations such as Payout runs and Finance refund approvals.
+                A one-time code is required when approving payouts, refunds and other sensitive actions.
               </p>
             </div>
 
             <div>
               <span className="block text-xs font-semibold text-text-secondary">
-                System boundary &amp; authorization
+                Account permissions
               </span>
               <div className="mt-1.5 p-3 rounded-md bg-surface-sunken border border-line text-xs text-text-secondary space-y-1">
-                <div className="font-semibold text-text">Django DRF Business Monolith</div>
-                <div>Session authorization enforced by server-side projections on every endpoint request.</div>
+                <div className="font-semibold text-text">Access follows your assigned role</div>
+                <div>Your current role determines which Operations screens and actions you can use.</div>
               </div>
             </div>
           </div>

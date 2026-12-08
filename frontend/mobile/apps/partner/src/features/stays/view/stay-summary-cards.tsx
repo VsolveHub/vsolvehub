@@ -1,148 +1,29 @@
+import { Card } from "./stays-controls";
+// Ported from frontend/apps/partner/features/stays/view/stay-summary-cards.tsx
 import { useQuery } from "@tanstack/react-query";
-import { Text, useT } from "@vsolve/mobile-ui";
-import {
-  BedDouble,
-  Building2,
-  CalendarClock,
-  Lock,
-  RotateCw,
-  Star,
-} from "lucide-react-native";
-import { Pressable, View } from "react-native";
-
+import { COLOR_TOKENS, Text, useT } from "@vsolve/mobile-ui";
+import { BedDouble, Building2, CalendarClock, CheckCircle2, Lock, Star } from "lucide-react-native";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { Pressable, View, useWindowDimensions } from "react-native";
 import { fetchPartnerStaySummary } from "../queries";
 
-export function StaySummaryCards({
-  onSelectTab,
-}: {
-  onSelectTab?: (tab: "enquiries" | "visits" | "bookings") => void;
-}) {
+export function StaySummaryCards({ onSelectTab }: { onSelectTab?: (tab: "enquiries" | "visits" | "bookings") => void }) {
   const t = useT();
-  const summary = useQuery({
-    queryKey: ["partner-stays", "summary"],
-    queryFn: fetchPartnerStaySummary,
-  });
-
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const [containerWidth, setContainerWidth] = useState(0);
+  const summary = useQuery({ queryKey: ["partner-stays", "summary"], queryFn: fetchPartnerStaySummary });
   const data = summary.data;
   if (!data) return null;
-
-  const ratingStr =
-    data.average_rating != null ? ` · ★ ${data.average_rating}` : "";
-
-  return (
-    <View className="mb-4 gap-3">
-      {/* 2-Column Grid of Metric Cards */}
-      <View className="flex-row flex-wrap justify-between gap-y-3">
-        {/* Properties */}
-        <View className="w-[48%] flex-col justify-between rounded-2xl border border-line bg-surface p-4 shadow-xs">
-          <View className="flex-row items-center justify-between">
-            <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-              {t("stays.sections.properties")}
-            </Text>
-            <View className="size-8 items-center justify-center rounded-xl bg-navy-50">
-              <Building2 size={16} color="#001a4e" />
-            </View>
-          </View>
-          <Text className="mt-3 text-2xl font-black text-navy-900">
-            {data.total_properties}
-          </Text>
-        </View>
-
-        {/* Total Rooms */}
-        <View className="w-[48%] flex-col justify-between rounded-2xl border border-line bg-surface p-4 shadow-xs">
-          <View className="flex-row items-center justify-between">
-            <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-              {t("stays.summary.totalRooms")}
-            </Text>
-            <View className="size-8 items-center justify-center rounded-xl bg-navy-50">
-              <BedDouble size={16} color="#001a4e" />
-            </View>
-          </View>
-          <Text className="mt-3 text-2xl font-black text-navy-900">
-            {data.total_rooms}
-          </Text>
-        </View>
-
-        {/* Available */}
-        <View className="w-[48%] flex-col justify-between rounded-2xl border border-line bg-surface p-4 shadow-xs">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-1.5">
-              <View className="size-2 rounded-full bg-emerald-500" />
-              <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                {t("rentals.home.available")}
-              </Text>
-            </View>
-            <View className="size-8 items-center justify-center rounded-xl bg-navy-50">
-              <RotateCw size={15} color="#001a4e" />
-            </View>
-          </View>
-          <Text className="mt-3 text-2xl font-black text-navy-900">
-            {data.available_rooms}
-          </Text>
-        </View>
-
-        {/* Booked */}
-        <Pressable
-          onPress={() => onSelectTab?.("bookings")}
-          className="w-[48%] flex-col justify-between rounded-2xl border border-line bg-surface p-4 shadow-xs active:bg-surface-hover"
-        >
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-1.5">
-              <View className="size-2 rounded-full bg-rose-500" />
-              <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                {t("stays.reservation.event.booked")}
-              </Text>
-            </View>
-            <View className="size-8 items-center justify-center rounded-xl bg-navy-50">
-              <Lock size={16} color="#001a4e" />
-            </View>
-          </View>
-          <Text className="mt-3 text-2xl font-black text-navy-900">
-            {data.booked_rooms}
-          </Text>
-        </Pressable>
-
-        {/* Reviews */}
-        <View className="w-[48%] flex-col justify-between rounded-2xl border border-line bg-surface p-4 shadow-xs">
-          <View className="flex-row items-center justify-between">
-            <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-              {t("stays.summary.reviews")}
-            </Text>
-            <View className="size-8 items-center justify-center rounded-xl bg-navy-50">
-              <Star size={16} color="#001a4e" />
-            </View>
-          </View>
-          <Text className="mt-3 text-2xl font-black text-navy-900">
-            {data.review_count}
-            <Text className="text-xl font-bold text-navy-900">{ratingStr}</Text>
-          </Text>
-        </View>
-      </View>
-
-      {/* Action Notification Pills */}
-      {data.new_enquiries > 0 ? (
-        <Pressable
-          onPress={() => onSelectTab?.("enquiries")}
-          className="mt-1 self-start rounded-full bg-signal-500 px-4 py-2 shadow-xs active:opacity-90"
-        >
-          <Text className="text-xs font-bold text-white">
-            {t("screens.newEnquiriesToCall", { count: data.new_enquiries })}
-          </Text>
-        </Pressable>
-      ) : null}
-
-      {data.pending_visits > 0 ? (
-        <Pressable
-          onPress={() => onSelectTab?.("visits")}
-          className="mt-1 flex-row items-center gap-1.5 self-start rounded-full border border-signal-500 bg-surface px-4 py-2 shadow-xs active:bg-signal-500/10"
-        >
-          <CalendarClock size={14} color="#f87000" />
-          <Text className="text-xs font-bold text-signal-500">
-            {t("screens.visitRequestsToAnswerCount", { count: data.pending_visits })}
-          </Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
+  const columns = width >= 1024 ? 5 : width >= 640 ? 3 : 2;
+  const cardWidth = ((containerWidth || Math.min(width, 1024) - 32) - (columns - 1) * 12) / columns;
+  const items = [
+    { label: t("stays.summary.properties"), value: data.total_properties, Icon: Building2 },
+    { label: t("stays.summary.totalRooms"), value: data.total_rooms, Icon: BedDouble },
+    { label: t("stays.summary.available"), value: data.available_rooms, Icon: CheckCircle2 },
+    { label: t("stays.summary.booked"), value: data.booked_rooms, Icon: Lock },
+    { label: t("stays.summary.reviews"), value: `${data.review_count}${data.average_rating != null ? ` · ★ ${data.average_rating}` : ""}`, Icon: Star },
+  ];
+  return <View className="gap-3"><View onLayout={event => setContainerWidth(event.nativeEvent.layout.width)} className="flex-row flex-wrap" style={{ gap: 12 }}>{items.map(({ label, value, Icon }) => <Card key={label} padding="lg" style={{ width: cardWidth }} className="justify-between shadow-sm"><View className="flex-row items-center justify-between gap-3"><View accessibilityLabel={label} className="min-w-0 flex-1 flex-row flex-wrap gap-x-1">{label.split(" ").map((word, index) => <Text key={index} className="shrink-0 text-xs font-bold uppercase tracking-wider text-text-muted">{word}</Text>)}</View><View className="size-9 shrink-0 items-center justify-center rounded-control bg-navy-50"><Icon size={16} color={COLOR_TOKENS.textLink} /></View></View><Text className="mt-3 text-2xl font-extrabold tracking-tight text-text">{value}</Text></Card>)}</View><View className="flex-row flex-wrap gap-2">{data.new_enquiries > 0 && <Pressable accessibilityRole="link" onPress={() => onSelectTab ? onSelectTab("enquiries") : router.push("/stays/enquiries")} className="self-start rounded-full bg-action px-4 py-2 shadow-sm"><Text className="text-sm font-bold text-action-text">{t("stays.summary.newEnquiries", { count: data.new_enquiries })}</Text></Pressable>}{data.pending_visits > 0 && <Pressable accessibilityRole="link" onPress={() => onSelectTab ? onSelectTab("visits") : router.push("/stays/visits")} className="flex-row items-center gap-2 self-start rounded-full border border-action bg-surface px-4 py-2"><CalendarClock size={16} color={COLOR_TOKENS.action} /><Text className="text-sm font-bold text-action">{t("stays.summary.pendingVisits", { count: data.pending_visits })}</Text></Pressable>}</View></View>;
 }
-

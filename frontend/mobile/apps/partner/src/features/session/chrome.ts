@@ -5,6 +5,7 @@ export type PartnerChromeMode = "full" | "focused" | "onboarding";
 
 export function getPartnerChromeMode(pathname: string): PartnerChromeMode {
   if (pathname.startsWith("/apply")) return "onboarding";
+  if (pathname.startsWith("/stays/properties/")) return "full";
   if (
     pathname === "/home" ||
     pathname === "/work/all" ||

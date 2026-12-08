@@ -94,6 +94,7 @@ def test_enquiry_happy_path(stay_world):
         host=stay_world["host"],
         variant_id=stay_world["variant"].id,
         title="Demo PG",
+        location_text="Hyderabad",
         nightly_rate_paise=90000,
         image_urls=["https://cdn.example.com/cover.jpg"],
     )
@@ -239,10 +240,16 @@ def test_partner_must_upload_stay_photos_not_paste_urls(stay_world):
 
 @pytest.mark.django_db(transaction=True)
 def test_stay_reservation_simulated_capture(stay_world):
+    A9VariantConfiguration.objects.filter(variant=stay_world["variant"]).update(
+        booking_mode=A9VariantConfiguration.BookingMode.RESERVATION
+    )
+    stay_world["host"].paid_stays_trusted_at = timezone.now()
+    stay_world["host"].save(update_fields=("paid_stays_trusted_at",))
     prop = create_property(
         host=stay_world["host"],
         variant_id=stay_world["variant"].id,
         title="Demo PG",
+        location_text="Hyderabad",
         nightly_rate_paise=90000,
         image_urls=["https://cdn.example.com/cover.jpg"],
     )

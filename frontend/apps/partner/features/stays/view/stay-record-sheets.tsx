@@ -4,6 +4,7 @@ import {
   Button,
   FactList,
   Field,
+  Input,
   Readout,
   Sheet,
   Textarea,
@@ -102,6 +103,20 @@ export function RoomChoice({
 }
 
 export interface StayReservationRow {
+  space?: string | null;
+  space_label?: string;
+  room_number?: string;
+  floor?: string;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  price_period?: string;
+  stay_length?: number;
+  guest_name?: string;
+  guest_phone?: string;
+  deposit_paise?: number;
+  deposit_deduction_paise?: number;
+  deposit_deduction_reason?: string;
+  due_now_paise?: number;
   id: string;
   property_title?: string;
   unit_name?: string;
@@ -137,6 +152,7 @@ export const STAY_RESERVATION_STATUS_LABELS: Record<string, string> = {
 };
 
 export function stayReservationStatusLabel(status: string | undefined, t: Translate): string {
+  if (status === "AWAITING_APPROVAL") return "Awaiting owner approval";
   if (!status) return t("stays.status.unknown");
   const key = STAY_RESERVATION_STATUS_LABELS[status];
   return key ? t(key) : status;
@@ -223,7 +239,7 @@ function localIsoDate(): string {
   return new Date().toLocaleDateString("en-CA");
 }
 
-const CANCELLABLE_RESERVATION_STATUSES = new Set(["HELD", "PAYMENT_PENDING", "CONFIRMED"]);
+const CANCELLABLE_RESERVATION_STATUSES = new Set(["AWAITING_APPROVAL", "HELD", "PAYMENT_PENDING", "CONFIRMED"]);
 
 export function StayReservationDetailSheet({
   reservation,
@@ -238,7 +254,7 @@ export function StayReservationDetailSheet({
   reservation: StayReservationRow | null;
   onOpenChange: (open: boolean) => void;
   onCheckIn: (id: string) => void;
-  onCheckOut: (id: string) => void;
+  onCheckOut: (id: string, depositReturnPaise?: number, deductionReason?: string) => void;
   onNoShow: (id: string) => void;
   onCancel: (id: string, reason: string) => void;
   isPending: boolean;
@@ -248,19 +264,37 @@ export function StayReservationDetailSheet({
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [depositReturn, setDepositReturn] = useState("");
+  const [deductionReason, setDeductionReason] = useState("");
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const reservationId = reservation?.id ?? null;
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
   useEffect(() => {
     setCancelling(false);
     setCancelReason("");
     setCancelError(null);
-  }, [reservationId]);
+    setCheckingOut(false);
+    setDepositReturn(String((reservation?.deposit_paise ?? 0) / 100));
+    setDeductionReason("");
+    setCheckoutError(null);
+  }, [reservationId, reservation?.deposit_paise]);
 
-  const stayHasStarted = reservation ? localIsoDate() >= reservation.check_in : false;
+  const stayHasStarted = reservation ? reservation.starts_at ? currentTime >= Date.parse(reservation.starts_at) : localIsoDate() >= reservation.check_in : false;
   const canCancel = reservation ? CANCELLABLE_RESERVATION_STATUSES.has(reservation.status) : false;
   const nights = reservation?.nights ?? 0;
   const total = reservation?.total_paise;
   const perNight =
-    nights > 0 && typeof total === "number" ? Math.round(total / nights) : null;
+    !reservation?.space && nights > 0 && typeof total === "number" ? Math.round(total / nights) : null;
+  // An online booking may collect only an advance; the host collects the rest on arrival.
+  const deposit = reservation?.deposit_paise ?? 0;
+  const dueOnline = reservation?.due_now_paise ?? 0;
+  const balance = Math.max((total ?? 0) - (dueOnline - deposit), 0);
+  const paidOnline = ["CONFIRMED", "CHECKED_IN", "CHECKED_OUT"].includes(reservation?.status ?? "");
 
   const timeline: Array<{ title: string; at: string; tone: "neutral" | "success" | "danger" }> =
     [];
@@ -324,9 +358,35 @@ export function StayReservationDetailSheet({
               <Button
                 variant="secondary"
                 disabled={isPending}
-                onClick={() => onCheckOut(reservation.id)}
+                onClick={() => {
+                  if (deposit > 0 && reservation.space) {
+                    setCheckingOut(true);
+                    return;
+                  }
+                  onCheckOut(reservation.id);
+                }}
               >
                 {t("stays.reservation.checkOut")}
+              </Button>
+            ) : null}
+            {reservation.status === "CHECKED_IN" && checkingOut ? (
+              <Button
+                disabled={isPending}
+                onClick={() => {
+                  const amount = Math.round(Number(depositReturn) * 100);
+                  if (!Number.isFinite(amount) || amount < 0 || amount > deposit) {
+                    setCheckoutError(t("stays.reservation.depositAmountError"));
+                    return;
+                  }
+                  if (amount < deposit && !deductionReason.trim()) {
+                    setCheckoutError(t("stays.reservation.depositReasonError"));
+                    return;
+                  }
+                  setCheckoutError(null);
+                  onCheckOut(reservation.id, amount, deductionReason.trim());
+                }}
+              >
+                {t("stays.reservation.confirmCheckout")}
               </Button>
             ) : null}
           </>
@@ -336,6 +396,20 @@ export function StayReservationDetailSheet({
       {reservation ? (
         <div className="flex flex-col gap-5 py-3">
           {actionError ? <p className="text-sm text-danger-text">{actionError}</p> : null}
+          {checkingOut && reservation.status === "CHECKED_IN" && deposit > 0 ? (
+            <SheetSection title={t("stays.reservation.depositReturnTitle")}>
+              <p className="text-sm text-text-secondary">{t("stays.reservation.depositReturnIntro")}</p>
+              <Field label={t("stays.reservation.depositRefundAmount")} required error={checkoutError ?? undefined}>
+                <Input inputMode="decimal" type="number" min="0" max={deposit / 100} step="0.01" value={depositReturn} onChange={(event) => { setDepositReturn(event.target.value); setCheckoutError(null); }} />
+              </Field>
+              {Math.round(Number(depositReturn || 0) * 100) < deposit ? (
+                <Field label={t("stays.reservation.depositDeductionReason")} required>
+                  <Textarea rows={2} maxLength={240} value={deductionReason} onChange={(event) => { setDeductionReason(event.target.value); setCheckoutError(null); }} placeholder={t("stays.reservation.depositDeductionPlaceholder")} />
+                </Field>
+              ) : null}
+              <p className="text-xs text-text-muted">Security deposit: {formatMoney(deposit)} · Returning: {formatMoney(Math.max(0, Math.round(Number(depositReturn || 0) * 100)))} · Kept: {formatMoney(Math.max(0, deposit - Math.round(Number(depositReturn || 0) * 100)) )}</p>
+            </SheetSection>
+          ) : null}
           {reservation.status === "CONFIRMED" && !stayHasStarted ? (
             <p className="text-sm text-text-secondary">
               {t("stays.reservation.checkInFrom", {
@@ -383,13 +457,14 @@ export function StayReservationDetailSheet({
 
           <SheetSection title={t("stays.sheet.guest")}>
             <GuestBlock
-              name={reservation.customer_name}
-              phone={reservation.customer_phone}
+              name={reservation.guest_name || reservation.customer_name}
+              phone={reservation.guest_phone || reservation.customer_phone}
               note={t("stays.reservation.noContact")}
             />
           </SheetSection>
 
           <SheetSection title={t("stays.reservation.stay")}>
+            {reservation.space ? <div className="mb-4 rounded-control border border-line bg-surface-sunken p-4 text-sm"><p className="font-semibold">{reservation.floor} · {reservation.room_number} · {reservation.space_label}</p><p className="mt-2">{reservation.starts_at ? new Date(reservation.starts_at).toLocaleString("en-IN") : ""} → {reservation.ends_at ? new Date(reservation.ends_at).toLocaleString("en-IN") : ""}</p><p className="mt-2">{reservation.stay_length} {reservation.price_period?.toLowerCase()}</p></div> : null}
             <FactList
               items={[
                 {
@@ -423,12 +498,26 @@ export function StayReservationDetailSheet({
               value={typeof total === "number" ? formatMoney(total) : "—"}
               tone="active"
               size="sm"
-              caption={nights > 0 ? t("stays.reservation.acrossNights", { count: nights }) : undefined}
+              caption={!reservation.space && nights > 0 ? t("stays.reservation.acrossNights", { count: nights }) : undefined}
             />
             {perNight !== null ? (
               <FactList items={[{ label: t("stays.reservation.perNight"), value: formatMoney(perNight) }]} />
             ) : null}
-            <InvoiceNotice />
+            {reservation.space ? (
+              <FactList
+                items={[
+                  { label: paidOnline ? "Paid online" : "Due online", value: formatMoney(dueOnline) },
+                  { label: "Security deposit (in online amount)", value: formatMoney(deposit) },
+                  { label: "Rent to collect at check-in", value: formatMoney(balance) },
+                  ...(reservation.status === "CHECKED_OUT" ? [
+                    { label: t("stays.reservation.depositReturnTitle"), value: formatMoney(Math.max(0, deposit - (reservation.deposit_deduction_paise ?? 0))) },
+                    ...(reservation.deposit_deduction_paise ? [{ label: t("stays.reservation.depositDeductionReason"), value: `${formatMoney(reservation.deposit_deduction_paise)} · ${reservation.deposit_deduction_reason}` }] : []),
+                  ] : []),
+                ]}
+              />
+            ) : (
+              <InvoiceNotice />
+            )}
           </SheetSection>
 
           {timeline.length > 0 ? (

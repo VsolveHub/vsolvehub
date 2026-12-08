@@ -120,7 +120,7 @@ describe("operations moderation queue", () => {
 
   it("does not mount a second operations shell on rentals or stays", async () => {
     const { unmount } = render(<OpsRentalsPage />, { wrapper });
-    expect(await screen.findByRole("heading", { name: "Rentals Management" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Rentals" })).toBeInTheDocument();
     expect(screen.queryByText("Checking your access")).not.toBeInTheDocument();
     unmount();
 

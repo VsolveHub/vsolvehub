@@ -186,17 +186,17 @@ function Money({ record }: { record: Record_ }) {
 
   return (
     <Card padding="md">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
           <h2 className="text-base font-bold text-navy-900">Wallet and coins</h2>
-          <dl className="mt-2 flex flex-wrap gap-6 text-sm">
-            <div>
+          <dl className="mt-4 flex flex-wrap gap-3 sm:gap-4">
+            <div className="min-w-36 rounded-control border border-line bg-surface-sunken/40 px-4 py-3">
               <dt className="text-text-secondary">Wallet</dt>
               <dd className="text-lg font-bold text-navy-900" data-numeric>
                 {formatMoney(record.wallet_balance_paise)}
               </dd>
             </div>
-            <div>
+            <div className="min-w-36 rounded-control border border-line bg-surface-sunken/40 px-4 py-3">
               <dt className="text-text-secondary">Spendable coins</dt>
               <dd className="text-lg font-bold text-navy-900" data-numeric>
                 {record.coins_spendable}
@@ -254,12 +254,12 @@ export function CustomerRecord({ customerId }: { customerId: string }) {
 
   const customer = record.data;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <Card padding="md">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold text-navy-900">{customer.full_name || "No name given"}</h1>
+              <h1 className="text-2xl font-bold tracking-tight text-navy-900">{customer.full_name || "No name given"}</h1>
               {customer.is_blocked ? <Badge tone="danger">Blocked</Badge> : null}
             </div>
             <p className="mt-1 text-sm text-text-secondary">
@@ -267,10 +267,10 @@ export function CustomerRecord({ customerId }: { customerId: string }) {
               {customer.email ? ` · ${customer.email}` : ""}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4 xl:max-w-[60%] xl:justify-end xl:border-0 xl:pt-0">
             <a
               href={`tel:${customer.phone_number}`}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-line px-3 text-sm font-semibold text-text hover:bg-surface-sunken"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-line bg-white px-3 text-sm font-semibold text-text transition-colors hover:bg-surface-sunken"
             >
               <Phone aria-hidden className="size-4" /> Call {customer.phone_number}
             </a>
@@ -279,13 +279,13 @@ export function CustomerRecord({ customerId }: { customerId: string }) {
           </div>
         </div>
         {customer.block ? (
-          <p className="mt-3 rounded-control border border-danger-line bg-danger-surface p-3 text-sm text-danger-text">
+          <p className="mt-4 rounded-control border border-danger-line bg-danger-surface p-3 text-sm leading-relaxed text-danger-text">
             Blocked {WHEN_TIME.format(new Date(customer.block.at))}
             {customer.block.by ? ` by ${customer.block.by}` : ""}: {customer.block.reason}
           </p>
         ) : null}
         {customer.partner_id ? (
-          <p className="mt-3 text-sm text-text-secondary">
+          <p className="mt-4 border-t border-line pt-4 text-sm text-text-secondary">
             This person is also a partner.{" "}
             <Link
               href={`/operations/partners?partner=${customer.partner_id}`}
@@ -302,7 +302,10 @@ export function CustomerRecord({ customerId }: { customerId: string }) {
       <Card padding="md">
         <h2 className="text-base font-bold text-navy-900">Bookings</h2>
         {customer.bookings.length === 0 ? (
-          <p className="mt-2 text-sm text-text-secondary">No bookings yet.</p>
+          <div className="mt-4 rounded-control border border-dashed border-line bg-surface-sunken/30 px-4 py-5">
+            <p className="text-sm font-medium text-navy-900">No bookings yet</p>
+            <p className="mt-1 text-sm text-text-secondary">Bookings will appear here when this customer makes one.</p>
+          </div>
         ) : (
           <ul className="mt-3 divide-y divide-line">
             {customer.bookings.map((booking) => (
@@ -359,7 +362,10 @@ export function CustomerRecord({ customerId }: { customerId: string }) {
       <Card padding="md">
         <h2 className="text-base font-bold text-navy-900">Open cases</h2>
         {customer.open_cases.length === 0 ? (
-          <p className="mt-2 text-sm text-text-secondary">No open cases.</p>
+          <div className="mt-4 rounded-control border border-dashed border-line bg-surface-sunken/30 px-4 py-5">
+            <p className="text-sm font-medium text-navy-900">No open cases</p>
+            <p className="mt-1 text-sm text-text-secondary">There are no active support cases for this customer.</p>
+          </div>
         ) : (
           <ul className="mt-3 divide-y divide-line">
             {customer.open_cases.map((item) => (

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Badge, Button, Drawer, Input, Spinner } from "@vsolve/ui";
 import { ApiRequestError } from "@vsolve/api-client";
-import { describeError } from "@vsolve/query";
+import { UserFacingError, describeError } from "@vsolve/query";
 import { Plus, X } from "lucide-react";
 import {
   useAddPin,
@@ -177,7 +177,7 @@ export function AreaDetailDrawer({ areaId, onClose, initialPin = "" }: AreaDetai
           </div>
         ) : error || !area ? (
           <div className="rounded bg-danger-surface p-3 text-xs text-danger-text border border-danger-line">
-            {describeError(error ?? new Error("Area not found")).message}
+            {describeError(error ?? new UserFacingError("Area not found")).message}
           </div>
         ) : (
           <>

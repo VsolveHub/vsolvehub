@@ -104,13 +104,7 @@ export function PartnerStayVisitsWorkspace() {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-action">{t("stays.bookings.eyebrow")}</p>
-        <h1 className="mt-1 text-2xl font-extrabold text-navy-900">{t("stays.visits.heading")}</h1>
-        <p className="mt-1 text-sm text-text-secondary">
-          {t("stays.visits.intro")}
-        </p>
-      </div>
+      <h1 className="text-2xl font-extrabold text-navy-900">{t("stays.visits.heading")}</h1>
 
       <SectionNav label={t("stays.sections.ariaLabel")} items={sections} />
 

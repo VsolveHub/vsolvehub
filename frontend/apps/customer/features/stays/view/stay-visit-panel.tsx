@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CalendarClock, CheckCircle2 } from "lucide-react";
 import { isApiRequestError } from "@vsolve/api-client";
 import { friendlyErrorMessage } from "@vsolve/query";
 import { Button } from "@vsolve/ui";
 
 import {
-  formatRate,
-  pricePeriodOf,
+  unitPriceText,
+  roomConfigurationName,
   visitDayLabel,
   visitWindowLabel,
   type StayProperty,
@@ -46,7 +46,7 @@ export function StayVisitPanel({
   /** The look opened from search, sent with the visit while that room type stays chosen. */
   initialLookId?: string;
 }) {
-  const period = pricePeriodOf(property.price_period);
+  const queryClient = useQueryClient();
   const slots = useQuery({
     queryKey: ["stay-visit-slots", property.id],
     queryFn: () => fetchVisitSlots(property.id),
@@ -81,7 +81,10 @@ export function StayVisitPanel({
           initialLookId && unitId && unitId === initialUnitId ? initialLookId : null,
         message,
       }),
-    onSuccess: (visit) => setRequested(visit as StayVisit),
+    onSuccess: (visit) => {
+      setRequested(visit as StayVisit);
+      void queryClient.invalidateQueries({ queryKey: ["my-stay-visits"] });
+    },
     // A 401 shows as the "session ended" card, not as a message.
     onError: (err: unknown) => {
       if (!isSignInError(err)) setError(visitRefusal(err));
@@ -105,7 +108,7 @@ export function StayVisitPanel({
           </div>
         </div>
         <Link
-          href="/activity?type=stays"
+          href="/stays/mine"
           className="text-center text-xs font-bold text-text-link hover:underline"
         >
           See my visits
@@ -179,7 +182,7 @@ export function StayVisitPanel({
                   setSlotId(slot.id);
                   setError(null);
                 }}
-                className={`rounded-control border px-3 py-2.5 text-xs font-bold transition ${
+                className={`min-h-11 rounded-control border px-3 py-2.5 text-xs font-bold transition ${
                   slotId === slot.id
                     ? "border-action bg-action-surface text-action"
                     : "border-line bg-surface text-text hover:border-line-strong"
@@ -203,7 +206,7 @@ export function StayVisitPanel({
             <option value="">Any room</option>
             {property.units.map((unit) => (
               <option key={unit.id} value={unit.id}>
-                {unit.name} · {formatRate(unit.nightly_rate_paise, period)}
+                {roomConfigurationName(unit)} · {unitPriceText(unit)}
               </option>
             ))}
           </select>
@@ -250,8 +253,6 @@ export function StayVisitPanel({
   );
 }
 
-const WEEK = ["M", "T", "W", "T", "F", "S", "S"];
-
 function isoOf(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -290,12 +291,7 @@ function VisitCalendar({
   return (
     <div className="rounded-control border border-line bg-surface p-3">
       <p className="mb-2 text-xs font-bold text-text">{month}</p>
-      <div className="grid grid-cols-7 gap-1 text-center">
-        {WEEK.map((letter, i) => (
-          <span key={i} className="pb-1 text-[11px] font-semibold text-text-muted">
-            {letter}
-          </span>
-        ))}
+      <div className="grid grid-cols-4 gap-2 text-center">
         {weeks.flat().map((d) => {
           const iso = isoOf(d);
           const open = openDays.has(iso);
@@ -310,7 +306,7 @@ function VisitCalendar({
               aria-pressed={selected}
               aria-label={`${d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}${open ? "" : ", no visits"}`}
               onClick={() => onChange(iso)}
-              className={`relative flex aspect-square flex-col items-center justify-center rounded-full text-sm font-bold transition ${
+              className={`relative flex min-h-14 flex-col items-center justify-center rounded-control text-sm font-bold transition ${
                 selected
                   ? "bg-action text-action-text shadow-sm"
                   : open
@@ -323,6 +319,7 @@ function VisitCalendar({
                   {d.toLocaleDateString("en-IN", { month: "short" })}
                 </span>
               ) : null}
+              <span className="text-xs font-medium">{d.toLocaleDateString("en-IN", { weekday: "short" })}</span>
               {d.getDate()}
               {open && !selected ? <span aria-hidden className="absolute bottom-1 size-1 rounded-full bg-action" /> : null}
               {isToday && !selected ? (

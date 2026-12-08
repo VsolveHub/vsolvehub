@@ -229,6 +229,10 @@ def submit_refund(*, refund_id: UUID) -> Refund:
                 refund=locked,
             )
             return locked
+    if attempt.purpose == PaymentAttempt.Purpose.A9_STAY_RESERVATION:
+        from apps.stay.payment_policy import require_sandbox_provider  # noqa: PLC0415
+
+        require_sandbox_provider(attempt.provider)
     provider = get_payment_provider(provider_code=attempt.provider)
     try:
         provider_refund = provider.create_refund(

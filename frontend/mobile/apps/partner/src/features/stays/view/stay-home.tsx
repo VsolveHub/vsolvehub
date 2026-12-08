@@ -1,36 +1,25 @@
+// Ported from frontend/apps/partner/features/stays/view/stay-home.tsx and work-stack/view/work-home.tsx.
 import { useQuery } from "@tanstack/react-query";
-import { Text, formatMoney, useT } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, FontScaleCap, Spinner, Text, formatMoney, useT } from "@vsolve/mobile-ui";
+import { ArrowRight, BedDouble, CalendarClock, LogIn, LogOut, MessageSquare, Phone, Star } from "lucide-react-native";
 import { useRouter } from "expo-router";
-import {
-  BedDouble,
-  CalendarClock,
-  LogIn,
-  LogOut,
-  MessageSquare,
-  Phone,
-  Star,
-} from "lucide-react-native";
-import { useMemo, useState } from "react";
-import {
-  Linking,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
-import Svg, { Defs, Pattern, Path, Rect } from "react-native-svg";
-
-import { usePartnerPerformance } from "../../earnings/queries";
-
+import { useState, type ReactNode } from "react";
+import { Linking, Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from "react-native";
+import Svg, { Defs, LinearGradient, Pattern, Path, Rect, Stop } from "react-native-svg";
+import { usePartnerPerformance, type PartnerPerformance } from "../../earnings/queries";
 import { clockWindow, dayLabel } from "../model";
-import {
-  fetchPartnerStayEnquiries,
-  fetchPartnerStayProperties,
-  fetchPartnerStayReservations,
-  fetchPartnerStaySummary,
-  fetchPartnerStayVisits,
-} from "../queries";
+import { fetchStayHomeSummary, fetchStayHomeEnquiries, fetchStayHomeVisits, fetchStayHomeReservations } from "../stay-home-queries";
+import { Button, Card } from "./stays-controls";
+import { roomError } from "./room-management-ui";
+import { StaysFontFaces } from "./stays-font-faces";
+type Row = {
+  key: string;
+  title: string;
+  who: string;
+  when: string;
+  phone?: string;
+  href: string;
+};
 
 function isoToday(now: Date): string {
   const m = String(now.getMonth() + 1).padStart(2, "0");
@@ -38,801 +27,170 @@ function isoToday(now: Date): string {
   return `${now.getFullYear()}-${m}-${d}`;
 }
 
+/** "2026-10-12" or "2026-10-12T…" → the calendar day only. */
 function dayOf(value: string | null | undefined): string {
   return (value ?? "").slice(0, 10);
 }
 
+
 export function StayHome() {
   const t = useT();
-  const router = useRouter();
   const [now] = useState(() => new Date());
   const today = isoToday(now);
-
   const performance = usePartnerPerformance();
-  const summaryQuery = useQuery({
-    queryKey: ["partner-stay-summary"],
-    queryFn: fetchPartnerStaySummary,
-  });
+  const summary = useQuery({ queryKey: ["partner-stays", "summary"], queryFn: fetchStayHomeSummary });
+  const enquiries = useQuery({ queryKey: ["partner-stays", "enquiries", "home"], queryFn: fetchStayHomeEnquiries });
+  const visits = useQuery({ queryKey: ["partner-stays", "visits", "home"], queryFn: fetchStayHomeVisits });
+  const reservations = useQuery({ queryKey: ["partner-stays", "reservations", "home"], queryFn: fetchStayHomeReservations });
+  const refreshing = [performance, summary, enquiries, visits, reservations].some(query => query.isRefetching);
+  const refresh = () => { void performance.refetch(); void summary.refetch(); void enquiries.refetch(); void visits.refetch(); void reservations.refetch(); };
+  const pending = summary.isPending || enquiries.isPending || visits.isPending;
+  const failure = summary.error ?? enquiries.error ?? visits.error;
+  const enquiryRows = enquiries.data ?? [];
+  const visitRows = visits.data ?? [];
+  const reservationRows = reservations.data ?? [];
 
-  const propertiesQuery = useQuery({
-    queryKey: ["partner-stay-properties"],
-    queryFn: fetchPartnerStayProperties,
-  });
+  const toCall: Row[] = enquiryRows
+    .filter((e) => e.status === "SUBMITTED")
+    .map((e) => ({
+      key: `enq-${e.id}`,
+      title: e.property_title + (e.unit_name ? ` · ${e.unit_name}` : ""),
+      who: e.customer_name || t("stays.sheet.guest"),
+      when: `${t("stays.home.wants", { day: dayLabel(dayOf(e.check_in)) })}${
+        e.guest_count ? ` · ${t("stays.guests.count", { count: e.guest_count })}` : ""
+      }`,
+      phone: e.customer_phone,
+      href: "/stays/enquiries",
+    }));
 
-  const enquiriesQuery = useQuery({
-    queryKey: ["partner-stay-enquiries"],
-    queryFn: fetchPartnerStayEnquiries,
-  });
+  const visitRequests: Row[] = visitRows
+    .filter((v) => v.status === "REQUESTED")
+    .sort((a, b) => (a.visit_date + a.start_time).localeCompare(b.visit_date + b.start_time))
+    .map((v) => ({
+      key: `vreq-${v.id}`,
+      title: v.property_title,
+      who: v.customer_name || t("stays.home.visitor"),
+      when: `${dayLabel(v.visit_date)}, ${clockWindow(v.start_time, v.end_time)}`,
+      phone: v.customer_phone,
+      href: "/stays/visits",
+    }));
 
-  const visitsQuery = useQuery({
-    queryKey: ["partner-stay-visits"],
-    queryFn: fetchPartnerStayVisits,
-  });
+  const visitsToday: Row[] = visitRows
+    .filter((v) => v.status === "ACCEPTED" && v.visit_date === today)
+    .sort((a, b) => a.start_time.localeCompare(b.start_time))
+    .map((v) => ({
+      key: `vtoday-${v.id}`,
+      title: v.property_title,
+      who: v.customer_name || t("stays.home.visitor"),
+      when: clockWindow(v.start_time, v.end_time),
+      phone: v.customer_phone,
+      href: "/stays/visits",
+    }));
 
-  const reservationsQuery = useQuery({
-    queryKey: ["partner-stay-reservations"],
-    queryFn: fetchPartnerStayReservations,
-  });
+  const arriving: Row[] = [
+    ...enquiryRows
+      .filter((e) => e.status === "CONFIRMED" && dayOf(e.check_in) === today)
+      .map((e) => ({
+        key: `arr-e-${e.id}`,
+        title: e.property_title + (e.unit_name ? ` · ${e.unit_name}` : ""),
+        who: e.customer_name || t("stays.sheet.guest"),
+        when: t("stays.home.movingIn"),
+        phone: e.customer_phone,
+        href: "/stays/enquiries",
+      })),
+    ...reservationRows
+      .filter((r) => r.status === "CONFIRMED" && dayOf(r.check_in) === today)
+      .map((r) => ({
+        key: `arr-r-${r.id}`,
+        title: (r.property_title ?? t("stays.bookings.fallbackStay")) + (r.unit_name ? ` · ${r.unit_name}` : ""),
+        who: r.customer_name || t("stays.sheet.guest"),
+        when: t("stays.home.checkingIn"),
+        phone: r.customer_phone,
+        href: "/stays/bookings",
+      })),
+  ];
 
-  const isRefreshing =
-    summaryQuery.isRefetching ||
-    propertiesQuery.isRefetching ||
-    enquiriesQuery.isRefetching ||
-    visitsQuery.isRefetching ||
-    reservationsQuery.isRefetching ||
-    performance.isRefetching;
+  const leaving: Row[] = [
+    ...enquiryRows
+      .filter((e) => e.status === "CONFIRMED" && dayOf(e.check_out) === today)
+      .map((e) => ({
+        key: `dep-e-${e.id}`,
+        title: e.property_title + (e.unit_name ? ` · ${e.unit_name}` : ""),
+        who: e.customer_name || t("stays.sheet.guest"),
+        when: t("stays.home.leaving"),
+        phone: e.customer_phone,
+        href: "/stays/enquiries",
+      })),
+    ...reservationRows
+      .filter((r) => r.status === "CHECKED_IN" && dayOf(r.check_out) <= today)
+      .map((r) => ({
+        key: `dep-r-${r.id}`,
+        title: (r.property_title ?? t("stays.bookings.fallbackStay")) + (r.unit_name ? ` · ${r.unit_name}` : ""),
+        who: r.customer_name || t("stays.sheet.guest"),
+        when:
+          dayOf(r.check_out) < today ? t("stays.home.checkOutOverdue") : t("stays.home.checkingOut"),
+        phone: r.customer_phone,
+        href: "/stays/bookings",
+      })),
+  ];
 
-  const onRefresh = () => {
-    void summaryQuery.refetch();
-    void propertiesQuery.refetch();
-    void enquiriesQuery.refetch();
-    void visitsQuery.refetch();
-    void reservationsQuery.refetch();
-    void performance.refetch();
-  };
+  const s = summary.data;
+  const width = useWindowDimensions().width;
+  const columns = width >= 640 ? 4 : 2;
+  const tallies = s ? [
+    { label: t("stays.home.roomsFree"), value: s.available_rooms, tone: "text-success-text" },
+    { label: t("stays.home.roomsBooked"), value: s.booked_rooms, tone: "text-warning-text" },
+    { label: t("stays.summary.totalRooms"), value: s.total_rooms, hint: t("stays.home.propertiesLive", { live: s.live_properties, total: s.total_properties }) },
+    { label: t("stays.summary.reviews"), value: s.review_count, hint: s.average_rating != null ? t("stays.home.averageRating", { rating: s.average_rating }) : t("stays.home.noRatings"), icon: <Star size={14} color={COLOR_TOKENS.textMuted} /> },
+  ] : [];
 
-  const summary = summaryQuery.data;
-  const properties = propertiesQuery.data ?? [];
-  const enquiries = enquiriesQuery.data ?? [];
-  const visits = visitsQuery.data ?? [];
-  const reservations = reservationsQuery.data ?? [];
-
-  // Counts from the server. Zero until it answers, never a sample number.
-  const roomsFree = summary?.available_rooms ?? 0;
-  const roomsBooked = summary?.booked_rooms ?? 0;
-  const totalRooms = summary?.total_rooms ?? 0;
-  const totalProperties = summary?.total_properties ?? properties.length;
-  const liveProperties =
-    (summary as any)?.live_properties ??
-    (properties.length > 0
-      ? properties.filter((p) => p.listing_status !== "ARCHIVED").length
-      : 0);
-  const reviewCount = summary?.review_count ?? 0;
-  const averageRating = summary?.average_rating ?? 0;
-
-  // 1. Calls to make: enquiries with status SUBMITTED
-  const toCall = useMemo(() => enquiries.filter((e) => e.status === "SUBMITTED"), [enquiries]);
-
-  // 2. Visits to answer: status REQUESTED
-  const visitRequests = useMemo(
-    () => visits.filter((v) => v.status === "REQUESTED"),
-    [visits],
-  );
-
-  // 3. Visits today: status ACCEPTED and visit_date === today
-  const visitsToday = useMemo(
-    () => visits.filter((v) => v.status === "ACCEPTED" && v.visit_date === today),
-    [visits, today],
-  );
-
-  // 4. Arriving today: check_in === today
-  const arriving = useMemo(() => {
-    const list: { id: string; title: string; who: string; phone?: string }[] = [];
-    for (const e of enquiries) {
-      if (e.status === "CONFIRMED" && dayOf(e.check_in) === today) {
-        list.push({
-          id: `arr-e-${e.id}`,
-          title: e.property_title + (e.unit_name ? ` · ${e.unit_name}` : ""),
-          who: e.customer_name || "Guest",
-          phone: e.customer_phone,
-        });
-      }
-    }
-    for (const r of reservations) {
-      if (r.status === "CONFIRMED" && dayOf(r.check_in) === today) {
-        list.push({
-          id: `arr-r-${r.id}`,
-          title: (r.property_title ?? "Stay") + (r.unit_name ? ` · ${r.unit_name}` : ""),
-          who: r.customer_name || "Guest",
-          phone: r.customer_phone,
-        });
-      }
-    }
-    return list;
-  }, [enquiries, reservations, today]);
-
-  // 5. Leaving today: check_out <= today
-  const leaving = useMemo(() => {
-    const list: { id: string; title: string; who: string; phone?: string }[] = [];
-    for (const e of enquiries) {
-      if (e.status === "CONFIRMED" && dayOf(e.check_out) === today) {
-        list.push({
-          id: `dep-e-${e.id}`,
-          title: e.property_title + (e.unit_name ? ` · ${e.unit_name}` : ""),
-          who: e.customer_name || "Guest",
-          phone: e.customer_phone,
-        });
-      }
-    }
-    for (const r of reservations) {
-      if (r.status === "CHECKED_IN" && dayOf(r.check_out) <= today) {
-        list.push({
-          id: `dep-r-${r.id}`,
-          title: (r.property_title ?? "Stay") + (r.unit_name ? ` · ${r.unit_name}` : ""),
-          who: r.customer_name || "Guest",
-          phone: r.customer_phone,
-        });
-      }
-    }
-    return list;
-  }, [enquiries, reservations, today]);
-
-  // Earnings strip values
-  const todayNetPaise = performance.data?.today_net_paise ?? 0;
-  const todayJobs = performance.data?.today_jobs ?? 0;
-  const monthNetPaise = performance.data?.month_net_paise ?? 0;
-  const monthJobs = performance.data?.month_jobs ?? 0;
-  const averageNetPaise = performance.data?.average_monthly_net_paise ?? 0;
-
-  return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl
-          refreshing={isRefreshing}
-          onRefresh={onRefresh}
-          tintColor="#f87000"
-          colors={["#f87000"]}
-        />
-      }
-    >
-      {/* 1. Dark Navy Top Hero: Earned Today & Performance Strip */}
-      <View style={styles.darkHero}>
-        {/* Subtle blueprint grid overlay matching mockup */}
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Svg width="100%" height="100%">
-            <Defs>
-              <Pattern
-                id="heroGrid"
-                width="34"
-                height="34"
-                patternUnits="userSpaceOnUse"
-              >
-                <Path
-                  d="M 34 0 L 0 0 0 34"
-                  fill="none"
-                  stroke="rgba(255, 255, 255, 0.05)"
-                  strokeWidth="1"
-                />
-              </Pattern>
-            </Defs>
-            <Rect width="100%" height="100%" fill="url(#heroGrid)" />
-          </Svg>
-        </View>
-
-        <View style={styles.heroTopRow}>
-          <View>
-            <Text style={styles.earnedTodayLabel}>{t("screens.earnedToday")}</Text>
-            <Text style={styles.earnedTodayValue}>
-              {formatMoney(todayNetPaise)}
-            </Text>
-          </View>
-          <Text style={styles.noJobsText}>
-            {todayJobs === 0 ? "No jobs\nyet today" : `${todayJobs} jobs\nfinished`}
-          </Text>
-        </View>
-
-        <View style={styles.metricsRow}>
-          <View style={styles.metricCard}>
-            <Text style={styles.metricValue}>{formatMoney(monthNetPaise)}</Text>
-            <Text style={styles.metricLabel}>{t("home.workHome.monthStrip.thisMonth")}</Text>
-          </View>
-          <View style={styles.metricCard}>
-            <Text style={styles.metricValue}>{monthJobs}</Text>
-            <Text style={styles.metricLabel}>{t("screens.jobsDone")}</Text>
-          </View>
-          <View style={styles.metricCard}>
-            <Text style={styles.metricValue}>{formatMoney(averageNetPaise)}</Text>
-            <Text style={styles.metricLabel}>{t("home.workHome.monthStrip.usualMonth")}</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* 2. White Sheet with Rounded Top Corners */}
-      <View style={styles.sheetContainer}>
-        {/* Subtle pill handle */}
-        <View style={styles.handleBar} />
-
-        {/* 2x2 Stat Cards Grid */}
-        <View style={styles.statsGrid}>
-          {/* Row 1 */}
-          <View style={styles.statsRow}>
-            <View style={styles.statCard}>
-              <Text style={styles.statLabel}>{t("stays.home.roomsFree")}</Text>
-              <Text style={styles.statNumberGreen}>{roomsFree}</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Text style={styles.statLabel}>{t("stays.home.roomsBooked")}</Text>
-              <Text style={styles.statNumberAmber}>{roomsBooked}</Text>
-            </View>
-          </View>
-
-          {/* Row 2 */}
-          <View style={styles.statsRow}>
-            <View style={styles.statCard}>
-              <Text style={styles.statLabel}>{t("stays.summary.totalRooms")}</Text>
-              <Text style={styles.statNumberNavy}>{totalRooms}</Text>
-              <Text style={styles.statSubtext}>
-                {t("screens.ofPropertiesLive", { liveProperties, totalProperties })}</Text>
-            </View>
-            <View style={styles.statCard}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-                <Star size={13} color="#64748b" />
-                <Text style={styles.statLabel}>{t("stays.summary.reviews")}</Text>
-              </View>
-              <Text style={styles.statNumberNavy}>{reviewCount}</Text>
-              <Text style={styles.statSubtext}>★ {averageRating} average</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Section: CALL BACK */}
-        <View style={styles.sectionHeader}>
-          <MessageSquare size={16} color="#64748b" />
-          <Text style={styles.sectionTitle}>{t("screens.callBack")}</Text>
-          {toCall.length > 0 ? (
-            <View style={styles.orangeBadge}>
-              <Text style={styles.orangeBadgeText}>{toCall.length}</Text>
-            </View>
-          ) : null}
-        </View>
-
-        {toCall.length > 0 ? (
-          toCall.map((item) => {
-            const customerName = item.customer_name || "Guest";
-            const propertyUnit =
-              (item.property_title || "Stay Property") +
-              (item.unit_name ? ` · ${item.unit_name}` : "");
-            const checkInDay = item.check_in
-              ? dayLabel(dayOf(item.check_in))
-              : "Mon, 9 Nov";
-            const guestCount = item.guest_count ?? 1;
-            const guestText = `${guestCount} ${guestCount === 1 ? "guest" : "guests"}`;
-
-            return (
-              <View key={item.id} style={styles.callBackCard}>
-                <View style={styles.callBackInfo}>
-                  <Text style={styles.callBackName}>{customerName}</Text>
-                  <Text style={styles.callBackProperty}>
-                    {propertyUnit}
-                  </Text>
-                  <Text style={styles.callBackMeta}>
-                    {t("screens.wants", { checkInDay, guestText })}</Text>
-                </View>
-
-                <Pressable cssInterop={false}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Call ${customerName}`}
-                  onPress={() => {
-                    if (item.customer_phone) {
-                      void Linking.openURL(`tel:${item.customer_phone}`);
-                    }
-                  }}
-                  style={({ pressed }) => [
-                    styles.callButton,
-                    pressed ? styles.callButtonPressed : null,
-                  ]}
-                >
-                  <Phone size={14} color="#00112e" />
-                  <Text style={styles.callButtonText}>{t("rentals.home.call")}</Text>
-                </Pressable>
-              </View>
-            );
-          })
-        ) : (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyCardText}>{t("screens.noCallsWaiting")}</Text>
-          </View>
-        )}
-
-        {/* Section: VISIT REQUESTS TO ANSWER */}
-        <View style={styles.sectionHeader}>
-          <CalendarClock size={16} color="#64748b" />
-          <Text style={styles.sectionTitle}>{t("screens.visitRequestsToAnswer")}</Text>
-        </View>
-
-        {visitRequests.length > 0 ? (
-          visitRequests.map((v) => (
-            <View key={v.id} style={styles.callBackCard}>
-              <View style={styles.callBackInfo}>
-                <Text style={styles.callBackName}>
-                  {v.customer_name || "Visitor"}
-                </Text>
-                <Text style={styles.callBackProperty}>
-                  {v.property_title}
-                </Text>
-                <Text style={styles.callBackMeta}>
-                  {dayLabel(v.visit_date)},{" "}
-                  {clockWindow(v.start_time, v.end_time)}
-                </Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push("/stays/visits" as any)}
-                style={styles.callButton}
-              >
-                <Text style={styles.callButtonText}>{t("screens.answer")}</Text>
-              </Pressable>
-            </View>
-          ))
-        ) : (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyCardText}>{t("stays.home.visitRequestsEmpty")}</Text>
-          </View>
-        )}
-
-        {/* Section: VISITS TODAY */}
-        <View style={styles.sectionHeader}>
-          <CalendarClock size={16} color="#64748b" />
-          <Text style={styles.sectionTitle}>{t("screens.visitsToday")}</Text>
-        </View>
-
-        {visitsToday.length > 0 ? (
-          visitsToday.map((v) => (
-            <View key={v.id} style={styles.callBackCard}>
-              <View style={styles.callBackInfo}>
-                <Text style={styles.callBackName}>
-                  {v.customer_name || "Visitor"}
-                </Text>
-                <Text style={styles.callBackProperty}>
-                  {v.property_title}
-                </Text>
-                <Text style={styles.callBackMeta}>
-                  {clockWindow(v.start_time, v.end_time)}
-                </Text>
-              </View>
-              {v.customer_phone ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => void Linking.openURL(`tel:${v.customer_phone}`)}
-                  style={styles.callButton}
-                >
-                  <Phone size={14} color="#00112e" />
-                  <Text style={styles.callButtonText}>{t("rentals.home.call")}</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ))
-        ) : (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyCardText}>{t("stays.home.visitsTodayEmpty")}</Text>
-          </View>
-        )}
-
-        {/* Section: ARRIVING TODAY */}
-        <View style={styles.sectionHeader}>
-          <LogIn size={16} color="#64748b" />
-          <Text style={styles.sectionTitle}>{t("screens.arrivingToday")}</Text>
-        </View>
-
-        {arriving.length > 0 ? (
-          arriving.map((item) => (
-            <View key={item.id} style={styles.callBackCard}>
-              <View style={styles.callBackInfo}>
-                <Text style={styles.callBackName}>{item.who}</Text>
-                <Text style={styles.callBackProperty}>
-                  {item.title}
-                </Text>
-                <Text style={styles.callBackMeta}>{t("stays.home.checkingIn")}</Text>
-              </View>
-              {item.phone ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => void Linking.openURL(`tel:${item.phone}`)}
-                  style={styles.callButton}
-                >
-                  <Phone size={14} color="#00112e" />
-                  <Text style={styles.callButtonText}>{t("rentals.home.call")}</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ))
-        ) : (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyCardText}>{t("stays.home.arrivingTodayEmpty")}</Text>
-          </View>
-        )}
-
-        {/* Section: LEAVING TODAY */}
-        <View style={styles.sectionHeader}>
-          <LogOut size={16} color="#64748b" />
-          <Text style={styles.sectionTitle}>{t("screens.leavingToday")}</Text>
-        </View>
-
-        {leaving.length > 0 ? (
-          leaving.map((item) => (
-            <View key={item.id} style={styles.callBackCard}>
-              <View style={styles.callBackInfo}>
-                <Text style={styles.callBackName}>{item.who}</Text>
-                <Text style={styles.callBackProperty}>
-                  {item.title}
-                </Text>
-                <Text style={styles.callBackMeta}>{t("stays.home.checkingOut")}</Text>
-              </View>
-              {item.phone ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => void Linking.openURL(`tel:${item.phone}`)}
-                  style={styles.callButton}
-                >
-                  <Phone size={14} color="#00112e" />
-                  <Text style={styles.callButtonText}>{t("rentals.home.call")}</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ))
-        ) : (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyCardText}>{t("stays.home.leavingTodayEmpty")}</Text>
-          </View>
-        )}
-
-        {/* Bottom Quick Action CTAs */}
-        <View className="mt-6 flex-row flex-wrap items-center gap-3">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("stays.home.manageRooms")}
-            onPress={() => router.push("/stays" as any)}
-            className="flex-row items-center gap-2 rounded-2xl bg-signal-500 px-5 py-3.5 shadow-sm active:opacity-90"
-            style={{
-              backgroundColor: "#f87000",
-              borderRadius: 14,
-              paddingHorizontal: 20,
-              paddingVertical: 14,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
-            }}
-          >
-            <BedDouble size={18} color="#ffffff" strokeWidth={2.4} />
-            <Text
-              className="text-sm font-bold text-white"
-              style={{ color: "#ffffff", fontSize: 14, fontWeight: "700" }}
-            >
-              {t("stays.home.manageRooms")}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("screens.viewEnquiries")}
-            onPress={() => router.push("/stays/enquiries" as any)}
-            className="flex-row items-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-5 py-3.5 shadow-sm active:bg-slate-50"
-            style={{
-              backgroundColor: "#ffffff",
-              borderWidth: 1.5,
-              borderColor: "#cbd5e1",
-              borderRadius: 14,
-              paddingHorizontal: 20,
-              paddingVertical: 14,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-            }}
-          >
-            <Text
-              className="text-sm font-bold text-navy-900"
-              style={{ color: "#00112e", fontSize: 14, fontWeight: "700" }}
-            >
-              {t("screens.enquiries")}
-            </Text>
-          </Pressable>
-        </View>
-
-        <View className="mt-3 self-start">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("screens.viewVisits")}
-            onPress={() => router.push("/stays/visits" as any)}
-            className="flex-row items-center gap-1.5 rounded-2xl border border-slate-300 bg-white px-5 py-3.5 shadow-sm active:bg-slate-50"
-            style={{
-              backgroundColor: "#ffffff",
-              borderWidth: 1.5,
-              borderColor: "#cbd5e1",
-              borderRadius: 14,
-              paddingHorizontal: 20,
-              paddingVertical: 14,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-            }}
-          >
-            <Text
-              className="text-sm font-bold text-navy-900"
-              style={{ color: "#00112e", fontSize: 14, fontWeight: "700" }}
-            >
-              {t("screens.visits")}
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-    </ScrollView>
-  );
+  return <HomeFrame performance={performance.data ?? null} refreshing={refreshing} onRefresh={refresh}>
+    {pending ? <View className="flex-row items-center justify-center gap-2 py-16"><Spinner size="sm" /><Text className="text-base text-text-secondary">{t("stays.home.loading")}</Text></View> : failure ? <Text accessibilityRole="alert" className="py-8 text-center text-sm text-danger-text">{roomError(failure)}</Text> : <View className="gap-5">
+      {!!tallies.length && <View className="gap-2">{Array.from({ length: Math.ceil(tallies.length / columns) }, (_, index) => <View key={index} className="flex-row gap-2">{tallies.slice(index * columns, (index + 1) * columns).map(tally => <Tally key={tally.label} {...tally} />)}</View>)}</View>}
+      <View style={{ flexDirection: width >= 1024 ? "row" : "column" }} className="gap-4"><Group title={t("stays.home.callBack")} icon={<MessageSquare size={16} color={COLOR_TOKENS.textMuted} />} empty={t("stays.home.callBackEmpty")} rows={toCall} more={{ href: "/stays/enquiries", label: t("stays.home.allEnquiries") }} /><Group title={t("stays.home.visitRequests")} icon={<CalendarClock size={16} color={COLOR_TOKENS.textMuted} />} empty={t("stays.home.visitRequestsEmpty")} rows={visitRequests} more={{ href: "/stays/visits", label: t("stays.home.allVisits") }} /></View>
+      <View style={{ flexDirection: width >= 1024 ? "row" : "column" }} className="gap-4"><Group title={t("stays.home.visitsToday")} icon={<CalendarClock size={16} color={COLOR_TOKENS.textMuted} />} empty={t("stays.home.visitsTodayEmpty")} rows={visitsToday} /><Group title={t("stays.home.arrivingToday")} icon={<LogIn size={16} color={COLOR_TOKENS.textMuted} />} empty={t("stays.home.arrivingTodayEmpty")} rows={arriving} /><Group title={t("stays.home.leavingToday")} icon={<LogOut size={16} color={COLOR_TOKENS.textMuted} />} empty={t("stays.home.leavingTodayEmpty")} rows={leaving} /></View>
+      <HomeActions />
+    </View>}
+  </HomeFrame>;
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#00112e",
-  },
-  scrollContent: {
-    paddingBottom: 130,
-  },
-  darkHero: {
-    backgroundColor: "#00112e",
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 32,
-    position: "relative",
-    overflow: "hidden",
-  },
-  heroTopRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-  },
-  earnedTodayLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#94a3b8",
-    letterSpacing: 0.9,
-    textTransform: "uppercase",
-  },
-  earnedTodayValue: {
-    fontSize: 34,
-    fontWeight: "900",
-    color: "#ffffff",
-    marginTop: 4,
-    letterSpacing: -0.5,
-  },
-  noJobsText: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#94a3b8",
-    textAlign: "right",
-    lineHeight: 18,
-    marginBottom: 4,
-  },
-  metricsRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginTop: 18,
-  },
-  metricCard: {
-    flex: 1,
-    backgroundColor: "rgba(255, 255, 255, 0.07)",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.12)",
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-  },
-  metricValue: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#ffffff",
-    letterSpacing: -0.2,
-  },
-  metricLabel: {
-    fontSize: 12,
-    fontWeight: "500",
-    color: "#94a3b8",
-    marginTop: 3,
-  },
-  sheetContainer: {
-    backgroundColor: "#ffffff",
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    marginTop: -16,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 48,
-  },
-  handleBar: {
-    width: 44,
-    height: 4,
-    backgroundColor: "#cbd5e1",
-    borderRadius: 2,
-    alignSelf: "center",
-    marginBottom: 16,
-  },
-  statsGrid: {
-    gap: 10,
-    marginBottom: 8,
-  },
-  statsRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-    padding: 14,
-    minHeight: 88,
-    justifyContent: "space-between",
-  },
-  statLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#64748b",
-  },
-  statNumberGreen: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: "#16a34a",
-    marginTop: 2,
-  },
-  statNumberAmber: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: "#b45309",
-    marginTop: 2,
-  },
-  statNumberNavy: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: "#00112e",
-    marginTop: 2,
-  },
-  statSubtext: {
-    fontSize: 12,
-    fontWeight: "500",
-    color: "#64748b",
-    marginTop: 2,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 22,
-    marginBottom: 10,
-  },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#64748b",
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-  },
-  orangeBadge: {
-    backgroundColor: "#f97316",
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: 2,
-  },
-  orangeBadgeText: {
-    color: "#ffffff",
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  callBackCard: {
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
-    padding: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
-  callBackInfo: {
-    flex: 1,
-    paddingRight: 12,
-  },
-  callBackName: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#00112e",
-  },
-  callBackProperty: {
-    fontSize: 12,
-    fontWeight: "500",
-    color: "#475569",
-    marginTop: 3,
-  },
-  callBackMeta: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#00112e",
-    marginTop: 4,
-  },
-  callButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "#ffffff",
-    borderWidth: 1.5,
-    borderColor: "#cbd5e1",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  callButtonPressed: {
-    backgroundColor: "#f1f5f9",
-  },
-  callButtonText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#00112e",
-  },
-  emptyCard: {
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    borderWidth: 1.2,
-    borderColor: "#e2e8f0",
-    borderStyle: "dashed",
-    paddingVertical: 18,
-    paddingHorizontal: 16,
-    marginBottom: 6,
-  },
-  emptyCardText: {
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#64748b",
-  },
-  actionButtonsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginTop: 22,
-  },
-  manageRoomsButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "#f97316",
-    borderRadius: 14,
-    paddingHorizontal: 18,
-    paddingVertical: 13,
-  },
-  manageRoomsButtonText: {
-    color: "#ffffff",
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  outlineActionButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "#ffffff",
-    borderWidth: 1.5,
-    borderColor: "#cbd5e1",
-    borderRadius: 14,
-    paddingHorizontal: 18,
-    paddingVertical: 13,
-  },
-  outlineActionButtonText: {
-    color: "#00112e",
-    fontSize: 14,
-    fontWeight: "700",
-  },
-});
+function HomeFrame({ children, performance, refreshing, onRefresh }: { children: ReactNode; performance: PartnerPerformance | null; refreshing: boolean; onRefresh: () => void }) {
+  const t = useT();
+  const width = useWindowDimensions().width;
+  const heroSize = Math.max(30, Math.min(width * 0.1, 56));
+  const metrics = performance ? [
+    { label: t("home.workHome.monthStrip.thisMonth"), value: formatMoney(performance.month_net_paise) },
+    { label: t("home.workHome.monthStrip.jobsDone", { count: performance.month_jobs }), value: String(performance.month_jobs) },
+    { label: t("home.workHome.monthStrip.usualMonth"), value: formatMoney(performance.average_monthly_net_paise) },
+  ] : [];
+  return <FontScaleCap max={1}><StaysFontFaces /><ScrollView className="flex-1 bg-ink-900" contentContainerStyle={{ flexGrow: 1, paddingBottom: 128 }} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />}>
+    <View className="relative overflow-hidden px-4 pb-12 pt-6 sm:pt-7"><View pointerEvents="none" className="absolute inset-0"><Svg width="100%" height="100%"><Defs><Pattern id="stayHomeGrid" width={28} height={28} patternUnits="userSpaceOnUse"><Path d="M 28 0 L 0 0 0 28" fill="none" stroke={COLOR_TOKENS.surface} strokeOpacity={0.07} strokeWidth={1} /></Pattern><LinearGradient id="stayHomeFade" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={COLOR_TOKENS.navy} stopOpacity={0} /><Stop offset="1" stopColor={COLOR_TOKENS.navy} stopOpacity={1} /></LinearGradient></Defs><Rect width="100%" height="100%" fill="url(#stayHomeGrid)" /><Rect y="60%" width="100%" height="40%" fill="url(#stayHomeFade)" /></Svg></View>
+      <View className="mx-auto w-full max-w-7xl lg:px-4"><View className="gap-1 pt-2"><Text className="text-[11px] font-bold uppercase tracking-[0.1em] text-surface/50">{t("home.workHome.today.label")}</Text><View className="min-w-0 flex-row items-end justify-between gap-3"><Text numberOfLines={1} style={{ fontSize: heroSize, lineHeight: heroSize, letterSpacing: heroSize * -0.03 }} className="min-w-0 shrink font-extrabold text-surface">{performance ? formatMoney(performance.today_net_paise) : "—"}</Text>{performance && <View className="mb-1 shrink-0 items-end"><Text style={{ color: `${COLOR_TOKENS.surface}8c` }} className="text-right text-sm font-medium leading-snug">{performance.today_jobs === 0 ? t("home.workHome.today.noJobsLine1") : t("home.workHome.today.jobCount", { count: performance.today_jobs })}</Text><Text style={{ color: `${COLOR_TOKENS.surface}8c` }} className="text-right text-sm font-medium leading-snug">{performance.today_jobs === 0 ? t("home.workHome.today.noJobsLine2") : t("home.workHome.today.finished")}</Text></View>}</View></View>
+        {!!metrics.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-3" contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>{metrics.map(metric => <View key={metric.label} style={{ minWidth: 120, backgroundColor: `${COLOR_TOKENS.surface}14`, borderColor: `${COLOR_TOKENS.surface}1a` }} className="shrink-0 gap-0.5 rounded-2xl border px-3.5 py-2.5"><Text numberOfLines={1} style={{ fontSize: 17, lineHeight: 17, letterSpacing: -0.34 }} className="font-extrabold text-surface">{metric.value}</Text><Text numberOfLines={1} style={{ color: `${COLOR_TOKENS.surface}8c` }} className="text-[11px] font-medium">{metric.label}</Text></View>)}</ScrollView>}
+      </View>
+    </View>
+    <View style={{ boxShadow: `0 -12px 48px ${COLOR_TOKENS.navy}40` }} className="-mt-6 min-w-0 flex-1 rounded-t-[1.75rem] bg-surface"><View className="mx-auto mt-3 h-1 w-10 rounded-full bg-line" /><View className="mx-auto w-full max-w-7xl px-4 pb-4 pt-4 lg:px-8">{children}</View></View>
+  </ScrollView></FontScaleCap>;
+}
+
+function Tally({ label, value, tone, hint, icon }: { label: string; value: number; tone?: string; hint?: string; icon?: ReactNode }) {
+  return <Card padding="none" className="min-w-0 flex-1 px-3 py-3"><View className="flex-row items-center gap-1">{icon}<Text className="shrink text-xs font-semibold text-text-muted">{label}</Text></View><Text className={`mt-0.5 text-2xl font-extrabold ${tone ?? "text-navy-900"}`}>{value}</Text>{hint && <Text className="text-[11px] text-text-secondary">{hint}</Text>}</Card>;
+}
+
+function Group({ title, icon, empty, rows, more }: { title: string; icon?: ReactNode; empty: string; rows: Row[]; more?: { href: string; label: string } }) {
+  const t = useT();
+  const router = useRouter();
+  const wide = useWindowDimensions().width >= 1024;
+  const [callError, setCallError] = useState("");
+  const shown = rows.slice(0, 5);
+  return <View style={wide ? { flex: 1 } : undefined} className="min-w-0 gap-2"><View className="flex-row items-center gap-2 px-0.5">{icon}<Text className="shrink text-xs font-bold uppercase tracking-[0.08em] text-text-muted">{title}</Text>{rows.length > 0 && <View className="rounded-full bg-action px-2 py-0.5"><Text className="text-[11px] font-bold tabular-nums text-action-text">{rows.length}</Text></View>}{more && rows.length > shown.length && <Pressable accessibilityRole="link" onPress={() => router.push(more.href as never)} className="ml-auto"><Text className="text-xs font-semibold text-text-link">{more.label} →</Text></Pressable>}</View>
+    {!rows.length ? <View className="rounded-card border border-dashed border-line px-4 py-4"><Text className="text-sm text-text-secondary">{empty}</Text></View> : <View className="gap-2">{shown.map(row => <Card key={row.key} padding="none" className="flex-row items-center gap-3 px-4 py-3"><Pressable accessibilityRole="link" onPress={() => router.push(row.href as never)} className="min-w-0 flex-1"><Text numberOfLines={1} className="text-base font-semibold text-navy-900">{row.who}</Text><Text numberOfLines={1} className="text-sm text-text-secondary">{row.title}</Text><Text className="text-sm font-semibold text-navy-900">{row.when}</Text></Pressable>{row.phone && <Button contentGap={0} size="sm" variant="outline" icon={<Phone size={16} color={COLOR_TOKENS.text} />} accessibilityLabel={t("stays.enquiry.call", { name: row.who })} onPress={() => { setCallError(""); void Linking.openURL(`tel:${row.phone}`).catch(error => setCallError(roomError(error))); }}>{t("stays.enquiries.call")}</Button>}</Card>)}</View>}
+    {!!callError && <Text accessibilityRole="alert" className="text-sm text-danger-text">{callError}</Text>}
+  </View>;
+}
+
+function HomeActions() {
+  const t = useT();
+  const router = useRouter();
+  return <View className="flex-row flex-wrap gap-2"><Button contentGap={0} icon={<BedDouble size={16} color={COLOR_TOKENS.text} />} onPress={() => router.push("/stays")}>{t("stays.home.manageRooms")}</Button><Button contentGap={0} variant="outline" onPress={() => router.push("/stays/enquiries")}>{t("stays.sections.enquiries")}<ArrowRight size={16} color={COLOR_TOKENS.text} /></Button><Button contentGap={0} variant="outline" onPress={() => router.push("/stays/visits")}>{t("stays.sections.visits")}<ArrowRight size={16} color={COLOR_TOKENS.text} /></Button></View>;
+}

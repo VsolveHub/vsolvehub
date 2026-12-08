@@ -111,8 +111,6 @@ DLT_TAGS: Final[dict[str, str]] = {
 }
 #: Airtel's limit on values per template without a business justification.
 DLT_MAX_VALUES: Final[int] = 3
-#: The one SMS allowed two parts (306 characters): the payment receipt, once per booking.
-TWO_PART_SMS: Final[frozenset[str]] = frozenset({"customer_booking_confirmed"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -669,15 +667,15 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: We have received your payment of Rs {paid_amount}. Your {booking} is "
-            "confirmed. See your receipt and booking details: {receipt_url}",
+            "V Solve Hub: You're all set! Rs {paid_amount} paid for {booking}. Receipt + live "
+            "updates: {receipt_url}",
         ),
     ),
     # Customer · High priority
     "customer_visit_en_route": (
         Route(
             SMS,
-            "V Solve Hub: {partner_name} is on the way for your {service}. Please keep your "
+            "V Solve Hub: Heads up! {partner_name} is on the way for your {service}. Keep your "
             "phone close. Track live: {status_url}",
         ),
     ),
@@ -729,8 +727,8 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: {partner_name} is running late and can reach you by {time}. Will you "
-            "wait? Answer here: {status_url}",
+            "V Solve Hub: {partner_name} is running a bit late and can reach you by {time}. OK to "
+            "wait? Tap to answer: {status_url}",
         ),
     ),
     # Customer · High priority. Handed back too late to find someone: the Customer chooses.
@@ -744,7 +742,7 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: Sorry, your professional cannot come for {service}. Pick a new time "
+            "V Solve Hub: So sorry! Your pro can't make it for {service}. Pick a new time for "
             "free or get a full refund: {status_url}",
         ),
     ),
@@ -772,8 +770,8 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: Your {service} booking is cancelled. Refund of Rs {refund_amount} "
-            "started, arrives in 5-7 working days: {status_url}",
+            "V Solve Hub: Your {service} booking is cancelled. Rs {refund_amount} is on its way "
+            "back to you in 5-7 working days: {status_url}",
         ),
     ),
     # Customer · High priority
@@ -786,8 +784,8 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: Sorry, your professional did not come for your {service}. Full refund "
-            "of Rs {refund_amount} started: {status_url}",
+            "V Solve Hub: Your pro didn't show up for {service}, and that's on us. Full refund of "
+            "Rs {refund_amount} is on its way: {status_url}",
         ),
     ),
     # Customer · High priority
@@ -826,8 +824,8 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: New job confirmed: {service} on {when}. The customer has paid. Open "
-            "your jobs: {jobs_url}",
+            "V Solve Hub: New job! {service} on {when}. The customer has paid, so it's "
+            "confirmed. See details: {jobs_url}",
         ),
     ),
     # Partner · High priority
@@ -840,8 +838,8 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
         ),
         Route(
             SMS,
-            "V Solve Hub: You have {service} tomorrow at {time}. Will you go? Confirm or hand "
-            "it back here: {jobs_url}",
+            "V Solve Hub: You have {service} tomorrow at {time}. Going? Confirm now, or hand it "
+            "back if you can't: {jobs_url}",
         ),
     ),
     # Partner · High priority
@@ -870,8 +868,8 @@ PLAN: Final[dict[str, tuple[Route, ...]]] = {
     "partner_job_cancelled": (
         Route(
             SMS,
-            "V Solve Hub: The customer cancelled {service} on {when}. Please do not go. See your "
-            "jobs: {jobs_url}",
+            "V Solve Hub: Job cancelled: {service} on {when}. Please don't go. See your jobs: "
+            "{jobs_url}",
         ),
     ),
     # --- Stays -----------------------------------------------------------------------------------

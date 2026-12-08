@@ -24,12 +24,14 @@ function ThumbGrid({
   uploading,
   onPick,
   label,
+  layout = "compact",
 }: {
   thumbs: Thumb[];
   canAdd: boolean;
   uploading: number;
   onPick: (files: FileList | null) => void;
   label: string;
+  layout?: "compact" | "spacious";
 }) {
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
@@ -49,11 +51,11 @@ function ThumbGrid({
           event.target.value = "";
         }}
       />
-      <ul className="flex flex-wrap gap-2">
+      <ul className={layout === "spacious" ? "grid grid-cols-2 gap-3 sm:grid-cols-3" : "flex flex-wrap gap-2"}>
         {thumbs.map((thumb) => (
           <li
             key={thumb.key}
-            className="relative size-20 overflow-hidden rounded-control border border-line bg-surface-sunken"
+            className={`relative overflow-hidden rounded-control border border-line bg-surface-sunken ${layout === "spacious" ? "aspect-[4/3]" : "size-20"}`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={thumb.url} alt="" className={`size-full object-cover ${thumb.busy ? "opacity-50" : ""}`} />
@@ -73,20 +75,21 @@ function ThumbGrid({
         {Array.from({ length: uploading }, (_, i) => (
           <li
             key={`up-${i}`}
-            className="flex size-20 items-center justify-center rounded-control border border-line bg-surface-sunken text-[11px] text-text-secondary"
+            className={`flex items-center justify-center rounded-control border border-line bg-surface-sunken text-[11px] text-text-secondary ${layout === "spacious" ? "aspect-[4/3]" : "size-20"}`}
           >
             {t("stays.photos.uploading")}
           </li>
         ))}
         {canAdd ? (
-          <li>
+          <li className={layout === "spacious" ? "col-span-full" : undefined}>
             <button
               type="button"
               onClick={() => input.current?.click()}
-              className="flex size-20 flex-col items-center justify-center gap-1 rounded-control border-2 border-dashed border-line-strong bg-surface-sunken text-text-secondary transition hover:border-action hover:text-navy-900"
+              className={`flex flex-col items-center justify-center rounded-control border border-dashed border-line-strong bg-canvas text-text-secondary transition hover:border-selected hover:bg-selected-surface hover:text-navy-900 ${layout === "spacious" ? "min-h-32 w-full gap-2 p-5" : "size-20 gap-1"}`}
             >
               <Camera className="size-5" />
-              <span className="text-[11px] font-semibold">{t("stays.photos.add")}</span>
+              <span className={layout === "spacious" ? "text-sm font-semibold" : "text-[11px] font-semibold"}>{t("stays.photos.add")}</span>
+              {layout === "spacious" && <span className="text-xs text-text-muted">JPG, PNG or WebP · Up to 10 MB each</span>}
             </button>
           </li>
         ) : null}
@@ -103,7 +106,7 @@ async function uploadAll(files: FileList, room: number): Promise<{ urls: string[
 }
 
 /** Photos for a room type that is not saved yet: uploaded now, attached when it is created. */
-export function RoomPhotosDraft({ urls, onChange }: { urls: string[]; onChange: (next: string[]) => void }) {
+export function RoomPhotosDraft({ urls, onChange, onBusyChange, layout }: { urls: string[]; onChange: (next: string[]) => void; onBusyChange?: (busy: boolean) => void; layout?: "compact" | "spacious" }) {
   const t = useT();
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -112,9 +115,11 @@ export function RoomPhotosDraft({ urls, onChange }: { urls: string[]; onChange: 
     if (!files?.length) return;
     const room = MAX_ROOM_PHOTOS - urls.length;
     setUploading(Math.min(files.length, room));
+    onBusyChange?.(true);
     setError(null);
     const result = await uploadAll(files, room);
     setUploading(0);
+    onBusyChange?.(false);
     onChange([...urls, ...result.urls]);
     if (result.failed) setError(t("stays.photos.uploadFailed", { count: result.failed }));
   }
@@ -122,9 +127,10 @@ export function RoomPhotosDraft({ urls, onChange }: { urls: string[]; onChange: 
   return (
     <div className="flex flex-col gap-1">
       <ThumbGrid
+        layout={layout}
         label={t("stays.photos.roomPhotos")}
         uploading={uploading}
-        canAdd={urls.length + uploading < MAX_ROOM_PHOTOS}
+        canAdd={uploading === 0 && urls.length < MAX_ROOM_PHOTOS}
         onPick={(files) => void pick(files)}
         thumbs={urls.map((url) => ({
           key: url,

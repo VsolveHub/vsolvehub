@@ -96,8 +96,8 @@ function ReadingRow({ reading }: { reading: DeclineAlarmReading }) {
         </div>
 
         <div className="text-left sm:text-right">
-          <p className="text-2xl font-bold text-text" data-numeric>
-            {basisPointsPercent(reading.rate_basis_points)}
+          <p className="text-lg font-bold text-text" data-numeric>
+            {state === "insufficient_offers" ? "Not enough data" : basisPointsPercent(reading.rate_basis_points)}
           </p>
           <p className="text-xs text-text-secondary">
             {reading.declines} of {reading.offers} offer{reading.offers === 1 ? "" : "s"} declined
@@ -192,6 +192,8 @@ export function DeclineAlarmPanel() {
               body: "A threshold is configured for every card and none is breached. This is the only state on this screen that means what it looks like it means.",
             };
 
+  const insufficient = rows.filter((reading) => declineAlarmState(reading) === "insufficient_offers").length;
+  const attention = rows.filter((reading) => ["breached", "unarmed"].includes(declineAlarmState(reading))).length;
   const HeadlineIcon = headline.icon;
   const surface =
     headline.tone === "danger"
@@ -212,24 +214,25 @@ export function DeclineAlarmPanel() {
         <HeadlineIcon aria-hidden className={`mt-0.5 h-5 w-5 shrink-0 ${iconTone}`} />
         <div className="min-w-0">
           <h2 className="text-base font-bold text-text">Decline-rate alarm</h2>
-          <p className="mt-1 font-semibold text-text">{headline.title}</p>
-          <p className="mt-2 max-w-prose text-sm leading-6 text-text-secondary">{headline.body}</p>
+          <p className="mt-1 font-semibold text-text">{attention === 0 && insufficient > 0 ? "No threshold breaches; some cards need more offers" : headline.title}</p>
+          <p className="mt-2 text-sm text-text-secondary">{attention} need attention; {insufficient} have insufficient data; {rows.length} cards monitored</p>
+          <details className="mt-3 text-sm text-text-secondary"><summary className="cursor-pointer font-medium text-text">How monitoring works</summary><p className="mt-2 max-w-prose leading-6">{headline.body}</p>
           <p className="mt-2 max-w-prose text-sm leading-6 text-text-secondary">
             Measured over the last <strong className="text-text">{board.window_hours} hours</strong>
             , as a share of offers <strong className="text-text">sent</strong> — a lead who ignores
             an offer until it expires is saying the same thing as one who declines it. When a lead
             does answer, <strong className="text-text">&ldquo;rate too low&rdquo;</strong> is the
             reason that matters; the individual reasons are on each request&rsquo;s own timeline.
-          </p>
+          </p></details>
         </div>
       </div>
 
       {rows.length > 0 ? (
-        <ul className="mt-4 list-none space-y-2 p-0">
+        <details className="mt-4 border-t border-line pt-3"><summary className="cursor-pointer text-sm font-semibold text-text">View monitoring details ({rows.length})</summary><ul className="mt-4 grid list-none gap-3 p-0 lg:grid-cols-2">
           {rows.map((reading) => (
             <ReadingRow key={reading.rate_card_id} reading={reading} />
           ))}
-        </ul>
+        </ul></details>
       ) : null}
     </Card>
   );

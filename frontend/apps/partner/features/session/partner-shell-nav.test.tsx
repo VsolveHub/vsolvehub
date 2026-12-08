@@ -51,15 +51,28 @@ describe("getPartnerChromeMode", () => {
     expect(getPartnerChromeMode("/listings/abc")).toBe("focused");
   });
 
-  it("gives full chrome to every stays and rentals destination", () => {
+  it("gives full chrome to stays and rentals management destinations", () => {
     // These stop being cards on one page and become destinations. A destination
     // with "focused" chrome has a back button and no dock, which is right for a
     // detail step and wrong for somewhere the nav points at.
     expect(getPartnerChromeMode("/stays")).toBe("full");
     expect(getPartnerChromeMode("/stays/enquiries")).toBe("full");
     expect(getPartnerChromeMode("/stays/bookings")).toBe("full");
+    expect(getPartnerChromeMode("/stays/properties/property-1/rooms")).toBe("full");
     expect(getPartnerChromeMode("/rentals")).toBe("full");
     expect(getPartnerChromeMode("/rentals/bookings")).toBe("full");
+  });
+
+  it.each([
+    "/stays/new",
+    "/stays/new/",
+    "/stays/properties/property-1/setup",
+    "/stays/properties/property-1/setup/",
+    "/stays/properties/property-1/rooms/new",
+    "/stays/properties/property-1/rooms/new/",
+  ])("keeps setup focused with its own navigation: %s", (pathname) => {
+    expect(getPartnerChromeMode(pathname)).toBe("focused");
+    expect(hasOwnFocusedHeader(pathname)).toBe(true);
   });
 
   it("does not mistake a same-prefix route for a workspace route", () => {

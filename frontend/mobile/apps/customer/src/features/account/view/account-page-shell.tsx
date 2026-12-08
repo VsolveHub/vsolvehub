@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ElementRef, type ReactNode } from "react";
 import { useRouter } from "expo-router";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
@@ -54,6 +54,7 @@ export function AccountPageShell({
   const router = useRouter();
   const isDesktop = useIsDesktop();
   const insets = useSafeAreaInsets();
+  const accountTabsRef = useRef<ElementRef<typeof ScrollView>>(null);
 
   if (isDesktop) {
     return (
@@ -132,6 +133,7 @@ export function AccountPageShell({
       >
         {/* Account Navigation Pills */}
         <ScrollView
+          ref={accountTabsRef}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerClassName="gap-2 py-0.5"
@@ -143,6 +145,11 @@ export function AccountPageShell({
                 key={tab.key}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isActive }}
+                onLayout={({ nativeEvent: { layout } }) => {
+                  if (isActive) {
+                    accountTabsRef.current?.scrollTo({ x: Math.max(0, layout.x - 12), animated: false });
+                  }
+                }}
                 onPress={() => {
                   if (!isActive) {
                     router.push(tab.href as never);

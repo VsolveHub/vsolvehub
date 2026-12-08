@@ -93,6 +93,11 @@ export const COLOR_TOKENS = {
   dangerLine: "#f4b8b3",
   dangerText: "#b3261e",
 
+  // Settings icon colours used by the website Me page (Tailwind 600 shades).
+  settingsProfile: "#2563eb",
+  settingsDocuments: "#059669",
+  settingsLanguage: "#9333ea",
+  settingsSupport: "#0d9488",
   brand: PALETTE.navy[700],
   navy: PALETTE.navy[900],
   placeholderText: "rgba(107, 101, 96, 0.5)",

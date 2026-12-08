@@ -1,9 +1,9 @@
 "use client";
 
 import type { Schemas } from "@vsolve/api-client";
-import { Badge, Button } from "@vsolve/ui";
+import { Badge, Button, Input } from "@vsolve/ui";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { useDismissAreaRequest } from "@/features/area-requests/queries";
 import {
@@ -30,19 +30,19 @@ function ChipList({
   items: { code: string; name: string }[];
   empty: string;
 }) {
-  if (items.length === 0) {
-    return <p className="text-xs text-text-muted">{empty}</p>;
-  }
+  const [expanded, setExpanded] = useState(false);
+  const [search, setSearch] = useState("");
+  if (items.length === 0) return <p className="text-sm text-text-muted">{empty}</p>;
+  const filtered = items.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const visible = expanded ? filtered : items.slice(0, 6);
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {items.map((item) => (
-        <span
-          key={`${item.code}:${item.name}`}
-          className="rounded-full border border-line bg-surface-sunken px-2.5 py-0.5 text-xs font-medium text-text-secondary"
-        >
-          {item.name}
-        </span>
-      ))}
+    <div className="space-y-3">
+      {expanded && items.length > 6 ? <Input type="search" aria-label="Search items in this section" placeholder="Search this list" value={search} onChange={(event) => setSearch(event.target.value)} /> : null}
+      <ul className="divide-y divide-line">
+        {visible.map((item, index) => <li key={`${item.code}:${index}`} className="break-words py-2 text-sm leading-relaxed text-text">{item.name}</li>)}
+      </ul>
+      {visible.length === 0 ? <p className="text-sm text-text-secondary">No matches. Try another search.</p> : null}
+      {items.length > 6 ? <Button size="sm" variant="ghost" onClick={() => { setExpanded(!expanded); setSearch(""); }}>{expanded ? "Show fewer" : `View all ${items.length}`}</Button> : null}
     </div>
   );
 }
@@ -90,7 +90,14 @@ export function OverviewTradeTab({
   const track = application?.track;
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
+      {(application?.services_not_offered?.length ?? 0) > 0 ? (
+        <details className="rounded-card border border-warning-line bg-warning-surface p-4 text-sm text-warning-text">
+          <summary className="cursor-pointer font-semibold">Service configuration needs attention: {application!.services_not_offered!.length} services have coverage mismatches</summary>
+          <p className="mt-2 leading-relaxed">Review these services against the selected areas before making a decision.</p>
+          <ul className="mt-3 list-disc space-y-1 pl-5">{application!.services_not_offered!.map((name, index) => <li key={index}>{name}</li>)}</ul>
+        </details>
+      ) : null}
       {changeRequestMessage ? (
         <div className="space-y-1 rounded-card border border-warning-line bg-warning-surface p-3.5 text-xs text-warning-text">
           <p className="font-bold uppercase tracking-wider">Changes requested from partner</p>
@@ -130,15 +137,15 @@ export function OverviewTradeTab({
 
       {application ? <EmployerDetailsSection application={application} /> : null}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-2 rounded-card border border-line bg-canvas p-3.5">
+      <div className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-2">
+        <div className="min-w-0 space-y-2 rounded-card border border-line bg-surface p-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-text-secondary">
             Skills ({skillItems.length})
           </h3>
           <ChipList items={skillItems} empty="No skills recorded." />
         </div>
 
-        <div className="space-y-2 rounded-card border border-line bg-canvas p-3.5">
+        <div className="min-w-0 space-y-2 rounded-card border border-line bg-surface p-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-text-secondary">
             Enabled services (
             {serviceItems.length || application?.service_variant_ids?.length || 0})
@@ -169,7 +176,7 @@ export function OverviewTradeTab({
                 </span>
               ) : (
                 <span className="text-xs font-semibold text-warning-text">
-                  Mismatch: {(application.services_not_offered ?? []).join(", ")}
+                  {application.services_not_offered?.length} service mismatches; see the notice above
                 </span>
               )
             ) : (
@@ -180,7 +187,7 @@ export function OverviewTradeTab({
           </div>
 
           {application && application.service_area_ids.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
+            <div className="grid gap-2">
               {application.service_area_ids.map((areaId) => {
                 const detail = (application.area_details ?? []).find(
                   (item) => item.service_area_id === areaId,
@@ -213,7 +220,7 @@ export function OverviewTradeTab({
                         {detail.hours_set ? "Hours ✓" : "No hours"}
                       </span>
                     ) : null}
-                    {mismatch ? <Badge tone="warning">Offers none of their services</Badge> : null}
+                    {mismatch ? <Badge tone="warning">No matching services</Badge> : null}
                     {isMine ? (
                       <button
                         type="button"
