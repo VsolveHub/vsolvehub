@@ -483,7 +483,7 @@ function PlaceSearch({ onPick }: { onPick: (point: LatLng) => void }) {
     if (places === null) return;
     const input = query.trim();
     if (picked.current || input.length < SEARCH_MIN_CHARS) {
-      setSuggestions([]);
+      setSuggestions((prev) => (prev.length === 0 ? prev : []));
       return;
     }
     let cancelled = false;

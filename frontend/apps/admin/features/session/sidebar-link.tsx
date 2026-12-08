@@ -39,7 +39,7 @@ export function SidebarLink({
       aria-current={active ? "page" : undefined}
       onClick={onClick}
       className={[
-        "relative flex items-center gap-3 px-2.5 min-h-11 lg:min-h-0 py-2.5 lg:py-[3.5px] rounded-lg text-sm lg:text-[13px] lg:leading-5 font-medium transition-colors",
+        "relative flex min-w-0 items-center gap-3 rounded-lg px-2.5 py-2.5 text-sm font-medium transition-colors lg:min-h-9 lg:py-1.5 lg:text-[13px] lg:leading-5",
         active
           ? "bg-signal-50 text-signal-700 font-semibold"
           : "text-text-secondary hover:bg-surface-hover hover:text-text",

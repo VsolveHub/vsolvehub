@@ -291,7 +291,7 @@ function ReportFilterCard({
         <div
           role="tablist"
           aria-label="Report categories"
-          className="flex flex-wrap gap-1 border-b border-line px-4 pt-1 sm:px-5"
+            className="flex min-w-0 gap-1 overflow-x-auto border-b border-line px-4 pt-1 [scrollbar-width:thin] sm:px-5"
         >
           {groups.map((group) => {
             const selected = group === activeGroup;

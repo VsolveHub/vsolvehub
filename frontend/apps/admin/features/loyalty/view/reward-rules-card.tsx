@@ -23,8 +23,8 @@ export function RewardRulesCard() {
 
   return (
     <Card padding="md">
-      <h2 className="text-sm font-semibold">Reward waiting period and referral limit</h2>
-      <p className="mt-1 text-sm text-text-secondary">
+      <h2 className="text-base font-semibold text-navy-900">Reward waiting period and referral limit</h2>
+      <p className="mt-2 max-w-4xl text-sm leading-relaxed text-text-secondary">
         Coins earned on a booking and referral rewards become usable this many days after the
         booking is completed. A refund in that window cancels them.
       </p>
@@ -33,8 +33,8 @@ export function RewardRulesCard() {
       ) : settings.isError ? (
         <ErrorState inline severity="warning" title="Settings could not be loaded" message="Try again." />
       ) : (
-        <div className="mt-4 max-w-3xl">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+        <div className="mt-5 border-t border-line pt-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
             <Field label="Waiting period (days, 0–90)" showOptional={false}>
               <Input value={holdDays} onChange={(e) => setHoldDays(e.target.value)} />
             </Field>

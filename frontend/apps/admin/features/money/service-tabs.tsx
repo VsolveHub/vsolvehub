@@ -46,7 +46,7 @@ export function ServiceTabs<K extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="flex shrink-0 flex-wrap gap-1 border-b border-line"
+      className="flex min-w-0 gap-1 overflow-x-auto border-b border-line [scrollbar-width:thin]"
     >
       {tabs.map((tab) => {
         const selected = active === tab.key;

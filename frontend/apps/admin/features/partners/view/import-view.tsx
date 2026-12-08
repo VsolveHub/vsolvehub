@@ -170,64 +170,15 @@ export function ImportView() {
   }
 
   return (
-    <div className="w-full max-w-5xl space-y-6">
-      <section className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
-        <h1 className="text-2xl font-bold text-text">Import partners</h1>
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      <header>        <h1 className="text-2xl font-bold text-text">Import partners</h1>
         <p className="mt-2 text-sm text-text-secondary">
-          Each row becomes a draft partner application. Nobody is approved by
-          importing. The partner signs in with their phone to accept the
-          agreements, upload their ID and submit.
+          Create draft applications from a CSV. Partners then sign in to accept agreements, upload ID and submit for review.
         </p>
-
-        <h2 className="mt-6 text-base font-semibold text-text">
-          What the file needs
-        </h2>
-        <p className="mt-1 text-sm text-text-secondary">
-          A CSV with these columns, up to {MAX_IMPORT_ROWS} rows and 1 MB.
-        </p>
-        <div className="mt-3 sm:overflow-x-auto sm:rounded-control sm:border sm:border-line">
-          <table className="block w-full text-left text-sm sm:table">
-            <caption className="sr-only">Import file columns</caption>
-            <thead className="hidden bg-surface-sunken sm:table-header-group">
-              <tr>
-                <th scope="col" className="p-2.5 font-medium">
-                  Column
-                </th>
-                <th scope="col" className="p-2.5 font-medium">
-                  Required
-                </th>
-                <th scope="col" className="p-2.5 font-medium">
-                  Rule
-                </th>
-              </tr>
-            </thead>
-            <tbody className="block space-y-2.5 sm:table-row-group sm:space-y-0 sm:divide-y sm:divide-line">
-              {IMPORT_COLUMNS.map((column) => (
-                <tr
-                  key={column.name}
-                  className="block rounded-control border border-line bg-surface-sunken/40 p-3 sm:table-row sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
-                >
-                  <td className="flex items-center justify-between gap-2 pb-1 font-mono text-xs font-semibold text-text sm:table-cell sm:p-2.5 sm:font-normal">
-                    <span>{column.name}</span>
-                    <span className="rounded bg-surface px-1.5 py-0.5 font-sans text-xs font-medium text-text-secondary ring-1 ring-line sm:hidden">
-                      Required: {column.required}
-                    </span>
-                  </td>
-                  <td className="hidden p-2.5 text-text-secondary sm:table-cell">
-                    {column.required}
-                  </td>
-                  <td className="block break-words text-xs leading-relaxed text-text-secondary sm:table-cell sm:p-2.5 sm:text-sm">
-                    {column.rule}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <CodeLists />
-      </section>
-
-      <section className="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
+      </header>
+      <section className="rounded-card border border-line bg-surface p-4 sm:p-6">
+        <h2 className="text-base font-bold text-navy-900">Upload and check your file</h2>
+        <p className="mb-5 mt-1 text-sm text-text-secondary">CSV only. Up to 500 rows and 1 MB. Review the results before importing.</p>
         <label
           htmlFor="partner-import-file"
           className="block text-sm font-medium text-text"
@@ -240,7 +191,7 @@ export function ImportView() {
           type="file"
           accept=".csv,text/csv"
           onChange={(event) => reset(event.target.files?.[0] ?? null)}
-          className="mt-2 block w-full cursor-pointer rounded-control border border-line-strong bg-surface p-1.5 text-sm text-text file:mr-4 file:cursor-pointer file:rounded-control file:border-0 file:bg-surface-sunken file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-text hover:file:bg-surface-hover"
+          className="mt-2 block w-full min-w-0 cursor-pointer rounded-control border border-dashed border-line-strong bg-surface-sunken/40 p-4 text-sm text-text file:mr-4 file:cursor-pointer file:rounded-control file:border-0 file:bg-surface-sunken file:px-3.5 file:py-2 file:text-xs file:font-semibold file:text-text hover:file:bg-surface-hover"
         />
         <div className="mt-4">
           <Button
@@ -326,6 +277,61 @@ export function ImportView() {
           </div>
         ) : null}
       </section>
+
+      <section className="rounded-card border border-line bg-surface p-4 sm:p-6">
+
+
+        <h2 className="text-base font-bold text-navy-900">
+          What the file needs
+        </h2>
+        <p className="mt-1 text-sm text-text-secondary">
+          A CSV with these columns, up to {MAX_IMPORT_ROWS} rows and 1 MB.
+        </p>
+        <details className="mt-4 rounded-control border border-line p-3 sm:p-4"><summary className="cursor-pointer text-sm font-semibold text-text">CSV columns and validation rules</summary>
+        <div className="mt-3 sm:overflow-x-auto sm:rounded-control sm:border sm:border-line">
+          <table className="block w-full text-left text-sm sm:table">
+            <caption className="sr-only">Import file columns</caption>
+            <thead className="hidden bg-surface-sunken sm:table-header-group">
+              <tr>
+                <th scope="col" className="p-2.5 font-medium">
+                  Column
+                </th>
+                <th scope="col" className="p-2.5 font-medium">
+                  Required
+                </th>
+                <th scope="col" className="p-2.5 font-medium">
+                  Rule
+                </th>
+              </tr>
+            </thead>
+            <tbody className="block space-y-2.5 sm:table-row-group sm:space-y-0 sm:divide-y sm:divide-line">
+              {IMPORT_COLUMNS.map((column) => (
+                <tr
+                  key={column.name}
+                  className="block rounded-control border border-line bg-surface-sunken/40 p-3 sm:table-row sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
+                >
+                  <td className="flex items-center justify-between gap-2 pb-1 font-mono text-xs font-semibold text-text sm:table-cell sm:p-2.5 sm:font-normal">
+                    <span>{column.name}</span>
+                    <span className="rounded bg-surface px-1.5 py-0.5 font-sans text-xs font-medium text-text-secondary ring-1 ring-line sm:hidden">
+                      Required: {column.required}
+                    </span>
+                  </td>
+                  <td className="hidden p-2.5 text-text-secondary sm:table-cell">
+                    {column.required}
+                  </td>
+                  <td className="block break-words text-xs leading-relaxed text-text-secondary sm:table-cell sm:p-2.5 sm:text-sm">
+                    {column.rule}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        </details>
+        <CodeLists />
+      </section>
+
+
 
       {confirming ? (
         <Dialog
@@ -416,7 +422,7 @@ function CodeLists() {
           Download template
         </Button>
       </div>
-      <details className="mt-4 text-sm">
+      <details className="mt-4 rounded-control border border-line p-3 text-sm">
         <summary className="cursor-pointer font-medium text-text">
           Area and skill codes you can use
         </summary>

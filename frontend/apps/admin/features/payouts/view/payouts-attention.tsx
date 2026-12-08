@@ -135,8 +135,8 @@ export function PayoutsAttentionSummary({ attention }: { attention: PayoutsAtten
   const nothing = (t: Tally) => t.count === 0 && !t.more;
 
   return (
-    <section aria-label="Needs you" className="flex flex-col gap-2">
-      <h2 className="text-sm font-semibold text-text-secondary">Needs you</h2>
+    <section aria-label="Payout overview" className="flex flex-col gap-2">
+      <h2 className="text-sm font-semibold text-text-secondary">Payout overview</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile
           label="Withdrawals to approve"
@@ -168,11 +168,11 @@ export function PayoutsAttentionSummary({ attention }: { attention: PayoutsAtten
           onOpen={() => open("runs")}
         />
         <Tile
-          label="On the way to banks"
+          label="Transfers in progress"
           value={formatMoney(sending.paise)}
           detail={
             nothing(sending)
-              ? "Nothing sending right now"
+              ? "No transfers in progress"
               : `${countLabel(sending)} transfer${sending.count === 1 && !sending.more ? "" : "s"} sending`
           }
           tone="info"

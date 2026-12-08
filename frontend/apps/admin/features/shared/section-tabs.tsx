@@ -57,7 +57,7 @@ export function SectionTabs({
       <div
         role="tablist"
         aria-label={title}
-        className="flex shrink-0 flex-wrap gap-1 border-b border-line"
+        className="flex min-w-0 gap-1 overflow-x-auto border-b border-line [scrollbar-width:thin]"
       >
         {tabs.map((entry) => {
           const on = entry.id === current;

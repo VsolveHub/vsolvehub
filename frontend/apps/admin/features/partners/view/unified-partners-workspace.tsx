@@ -263,7 +263,7 @@ export function UnifiedPartnersWorkspace() {
       <Card
         className={[
           "space-y-4 p-4 sm:p-5",
-          isSplitDetailOnMobile ? "hidden lg:block" : "block",
+          isSplitDetailOnMobile ? "hidden xl:block" : "block",
         ].join(" ")}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -301,7 +301,7 @@ export function UnifiedPartnersWorkspace() {
             <div className="min-w-0">
               <h1 className="text-lg font-bold tracking-tight text-text sm:text-xl">Partners</h1>
               <p className="mt-0.5 text-xs text-text-secondary sm:text-sm">
-                One cockpit for application reviews, partner records, and crew verification.
+                Review applications and manage partner records.
               </p>
             </div>
           </div>
@@ -314,10 +314,10 @@ export function UnifiedPartnersWorkspace() {
               className="hidden sm:inline-flex"
             >
               <Keyboard className="h-3.5 w-3.5" aria-hidden />
-              <span>J / K keys</span>
+              <span>Shortcuts</span>
             </Button>
             <Link href="/operations/partners/import">
-              <Button size="sm" variant="primary">
+              <Button size="sm" variant="outline">
                 <Upload className="h-3.5 w-3.5" aria-hidden />
                 <span>Import partners</span>
               </Button>
@@ -326,7 +326,7 @@ export function UnifiedPartnersWorkspace() {
         </div>
 
         {/* Clickable Live Pulse Strip (strictly from live queries) */}
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <button
             type="button"
             onClick={() => {
@@ -339,7 +339,7 @@ export function UnifiedPartnersWorkspace() {
             ].join(" ")}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-text-secondary">Waiting review</span>
+              <span className="text-xs font-semibold text-text-secondary">Awaiting review</span>
               <Badge tone={reviewCount > 0 ? "warning" : "neutral"} className="tabular-nums">
                 {allReviewQuery.isPending ? "…" : `${reviewCount}${reviewMore ? "+" : ""}`}
               </Badge>
@@ -349,30 +349,6 @@ export function UnifiedPartnersWorkspace() {
                 ? "Checking unassigned…"
                 : `${unassignedCount}${unassignedMore ? "+" : ""} unassigned`}
             </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              switchMode("review");
-              setQueueTabId("unassigned");
-            }}
-            className={[
-              "rounded-card border bg-canvas p-3 text-left transition-colors hover:border-navy-700",
-              mode === "review" && queueTabId === "unassigned"
-                ? "border-navy-700"
-                : "border-line",
-            ].join(" ")}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-text-secondary">Unclaimed queue</span>
-              <Badge tone={unassignedCount > 0 ? "info" : "neutral"} className="tabular-nums">
-                {unassignedReviewQuery.isPending
-                  ? "…"
-                  : `${unassignedCount}${unassignedMore ? "+" : ""}`}
-              </Badge>
-            </div>
-            <p className="mt-1 text-xs text-text-muted">Open to claim</p>
           </button>
 
           <button
@@ -412,7 +388,7 @@ export function UnifiedPartnersWorkspace() {
             ].join(" ")}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-text-secondary">Crew IDs waiting</span>
+              <span className="text-xs font-semibold text-text-secondary">Crew documents</span>
               <Badge tone={crewWaitingCount > 0 ? "info" : "neutral"} className="tabular-nums">
                 {crewPendingQuery.isPending ? "…" : crewWaitingCount}
               </Badge>
@@ -515,11 +491,11 @@ export function UnifiedPartnersWorkspace() {
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[350px_minmax(0,1fr)]">
           <div
             className={[
               "min-w-0",
-              showDetailOnMobile ? "hidden lg:block" : "block",
+              showDetailOnMobile ? "hidden xl:block" : "block",
             ].join(" ")}
           >
             {mode === "review" ? (
@@ -548,7 +524,7 @@ export function UnifiedPartnersWorkspace() {
           <div
             className={[
               "min-w-0",
-              showDetailOnMobile ? "block" : "hidden lg:block",
+              showDetailOnMobile ? "block" : "hidden xl:block",
             ].join(" ")}
           >
             <PartnerUnifiedInspector
