@@ -1,7 +1,7 @@
 import { ApiContractError, ApiNetworkError, ApiRequestError } from "@vsolve/api-client";
 import { describe, expect, it } from "vitest";
 
-import { describeError, isFieldError } from "./error-presentation";
+import { UserFacingError, describeError, friendlyErrorMessage, isFieldError } from "./error-presentation";
 
 const detail = (code: string, message = "Readable message.", details: unknown = null) => ({
   code,
@@ -125,6 +125,18 @@ describe("message provenance", () => {
     const presentation = describeError(new TypeError("cannot read property of undefined"));
     expect(presentation.message).toContain("could not be displayed");
     expect(presentation.message).not.toContain("connection");
+  });
+
+  it("shows a message the screen wrote for the person as it is", () => {
+    // A partner saving a room type with none chosen was told "This screen could not
+    // be displayed. You have not been charged." in place of this sentence.
+    const problem = new UserFacingError("Select a room type, or choose Other and enter a name.");
+    expect(describeError(problem, "mutation").message).toBe("Select a room type, or choose Other and enter a name.");
+    expect(friendlyErrorMessage(problem)).toBe("Select a room type, or choose Other and enter a name.");
+  });
+
+  it("still hides a bare Error's text, which may be a programming fault", () => {
+    expect(friendlyErrorMessage(new Error("t is not a function"))).toContain("could not be displayed");
   });
 });
 

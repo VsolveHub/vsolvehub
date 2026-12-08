@@ -33,6 +33,24 @@ export type OperationKind =
   /** A write with financial or capacity effect: checkout, payment, payout. */
   | "financial";
 
+/**
+ * An error whose message was written for the person reading the screen: a check of
+ * what they entered ("Enter a price"), or a step the screen can name ("The upload
+ * link expired"). `describeError` and `friendlyErrorMessage` show its message as it
+ * is.
+ *
+ * Throw this, never a bare `Error`, for a message meant to be read. Anything that is
+ * neither an API error nor this is taken for a fault in the screen itself and shown
+ * as "This screen could not be displayed" — which is what a partner saw in place of
+ * "Select a room type" when saving a room type with none chosen.
+ */
+export class UserFacingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UserFacingError";
+  }
+}
+
 /** Whether server-side state may have changed despite the error. */
 export type StateChange =
   /** Nothing was submitted or nothing was applied. Safe to say "not charged". */
@@ -201,6 +219,21 @@ export function describeError(
       message: `${error.message}${reassurance(stateChange, operation)}`,
       stateChange,
       action: { intent: error.recovery, ...ACTION_COPY[error.recovery] },
+      reference: null,
+      severity: "error",
+    };
+  }
+
+  // The screen's own words. No reassurance is added: whoever wrote the message
+  // knows what was and was not sent, and says so in it where it matters.
+  if (error instanceof UserFacingError) {
+    return {
+      titleKey: "error.userFacing.title",
+      title: "That did not go through",
+      messageKey: "error.userFacing.message",
+      message: error.message,
+      stateChange,
+      action: { intent: "retry", ...ACTION_COPY.retry },
       reference: null,
       severity: "error",
     };

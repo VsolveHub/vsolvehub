@@ -43,6 +43,7 @@ export {
   isFieldError,
   categorizeError,
   isPendingCategory,
+  UserFacingError,
 } from "./error-presentation";
 export type {
   ErrorCategory,
