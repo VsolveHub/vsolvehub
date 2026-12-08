@@ -67,7 +67,7 @@ export function StayCard({ property }: StayCardProps) {
           <img
             src={hero}
             alt={property.title}
-            className="h-full w-full object-cover transition duration-slow group-hover:scale-[1.03]"
+            className="h-full w-full object-cover object-[50%_35%] transition duration-slow group-hover:scale-[1.03]"
           />
         </div>
       ) : null}

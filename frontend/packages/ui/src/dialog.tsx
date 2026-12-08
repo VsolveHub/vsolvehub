@@ -54,7 +54,8 @@ interface BaseProps {
   className?: string;
 }
 
-function useModalDialog(open: boolean, onOpenChange: (open: boolean) => void) {
+/** Opens a native `<dialog>` modally, keeps `open` in step with it, locks the page and returns focus. */
+export function useModalDialog(open: boolean, onOpenChange: (open: boolean) => void) {
   const ref = useRef<HTMLDialogElement>(null);
   /**
    * What had focus before the dialog opened — almost always the trigger.

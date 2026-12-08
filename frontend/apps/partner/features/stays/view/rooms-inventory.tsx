@@ -2,10 +2,9 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { useT, Badge, Button, Card, Field, Input, Select, Sheet, formatMoney } from "@vsolve/ui";
+import { useT, Badge, Button, Card, Field, Input, Select, Sheet, WholePhoto, formatMoney } from "@vsolve/ui";
 import { Check, ChevronDown, ChevronUp, Layers3, MoreHorizontal, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
-import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
@@ -36,8 +35,8 @@ export function RoomsInventory({ property, spaces, query, status, floor, groupBy
 
       return <Card key={root.id} padding="none" className="overflow-hidden">
         <div className="p-4 sm:p-5">
-          <div className="grid grid-cols-[72px_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[96px_minmax(0,1fr)_auto] sm:gap-4">
-            {photo && !failedPhotos.has(photo) ? <Image unoptimized width={192} height={192} src={photo} alt={root.name} onError={() => setFailedPhotos((current) => new Set(current).add(photo))} className="size-[72px] rounded-control object-cover sm:size-24" /> : <span role="img" aria-label="Room photo unavailable" className="grid size-[72px] place-items-center rounded-control bg-canvas text-text-muted sm:size-24"><Layers3 className="size-6" /></span>}
+          <div className="grid grid-cols-[96px_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[112px_minmax(0,1fr)_auto] sm:gap-4">
+            {photo && !failedPhotos.has(photo) ? <WholePhoto src={photo} alt={root.name} onError={() => setFailedPhotos((current) => new Set(current).add(photo))} className="size-24 rounded-control border border-line sm:size-28" /> : <span role="img" aria-label="Room photo unavailable" className="grid size-24 place-items-center rounded-control border border-line bg-canvas text-text-muted sm:size-28"><Layers3 className="size-6" /></span>}
             <div className="min-w-0">
               <div className="flex items-start gap-1"><h3 className="min-w-0 flex-1 break-words text-base font-semibold leading-6 tracking-tight text-navy-900 sm:text-lg">{root.name}</h3><Link aria-label={`Edit ${root.name} room type`} href={`${roomsPath(property.id)}/new?edit=${root.id}&type=1`} className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-text-link hover:bg-selected-surface"><Pencil className="size-3.5" /></Link></div>
               <p className="mt-1 text-sm font-semibold text-navy-900">{unitPrices(root, property.price_period).map((price) => `${formatMoney(price.amount_paise)} ${t(periodKey(price.period))}`).join(" · ")}</p>

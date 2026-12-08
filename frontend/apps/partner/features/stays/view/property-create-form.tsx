@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Button, ChoiceChips, Field, Input, Skeleton, Textarea, useT } from "@vsolve/ui";
+import { Button, ChoiceChips, Field, Input, Skeleton, Textarea, WholePhoto, useT } from "@vsolve/ui";
 import { Camera, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
@@ -27,6 +27,7 @@ import { FindOnMap } from "@/features/location/view/find-on-map";
 
 import { AmenityChecklist } from "./amenity-checklist";
 import { SchemaQuestions } from "./schema-questions";
+import { SidewaysHint } from "./sideways-hint";
 import {
   DETAIL_STEPS,
   stepPath,
@@ -355,8 +356,7 @@ function PhotoGrid({
             key={tile.key}
             className="relative aspect-square overflow-hidden rounded-card border border-line bg-surface-sunken"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={tile.url} alt="" className="size-full object-cover" />
+            <WholePhoto src={tile.url} alt="" className="size-full" />
             {index === 0 ? (
               <span className="absolute left-1.5 top-1.5 rounded-control bg-navy-900 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                 {t("stays.property.cover")}
@@ -397,6 +397,7 @@ function PhotoGrid({
           </li>
         ) : null}
       </ul>
+      <SidewaysHint urls={tiles.map((tile) => tile.url)} />
       <p className="text-sm text-text-secondary">{t("stays.property.photosHint")}</p>
       <p id={limitsId} className="text-xs text-text-muted">
         {t("stays.property.photosDescription", { n: MAX_PHOTOS })}
