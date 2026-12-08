@@ -731,7 +731,7 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
         "Set off for {service}",
         "It starts at {time}. Tap On my way, or tell the customer if you are running late.",
     ),
-    # ---- V Coins (`loyalty.services.coins.release_due_coin_grants`) ----------------------------
+    # ---- V Coins (`loyalty.services.notifications.notify_coins_ready`) --------------------------
     # In-app and push only: not in `channel_plan`, so no SMS (that would need a DLT template).
     "customer_coins_ready": (
         "Your V Coins are ready",
