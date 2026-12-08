@@ -1,5 +1,6 @@
 "use client";
 
+import { describeError } from "@vsolve/query";
 import { Button, ErrorState } from "@vsolve/ui";
 import type { Schemas } from "@vsolve/api-client";
 import { CheckCircle2 } from "lucide-react";
@@ -132,7 +133,7 @@ export function CompletionDecision({
           inline
           className="mt-4"
           title="We could not record that"
-          message="Nothing has changed. We have re-checked the visit — try again."
+          message={describeError(confirm.error, "mutation").message}
         />
       ) : null}
 

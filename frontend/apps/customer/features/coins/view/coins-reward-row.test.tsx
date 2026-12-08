@@ -11,7 +11,7 @@ function visit(coinsReward: Visit["coins_reward"] | undefined): Visit {
 
 describe("CoinsRewardRow", () => {
   it("shows what the visit earned and leads to the coins page", () => {
-    render(<CoinsRewardRow visit={visit({ coins: 50, status: "READY", usable_from: null })} />);
+    render(<CoinsRewardRow visit={visit({ coins: 50, status: "READY", usable_from: null, worth_paise: null })} />);
 
     expect(screen.getByText("+50 V Coins earned · Ready to use")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "My coins" })).toHaveAttribute("href", "/account/coins");

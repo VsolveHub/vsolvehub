@@ -154,6 +154,5 @@ function words(step: NextStep, countdownText: string | null): string {
 }
 
 function professionalName(unit: FulfilmentUnit, visit: Visit | undefined): string | null {
-  const name = visit?.partner_display_name ?? unit.professional?.display_name ?? null;
-  return name !== null && name.trim() !== "" ? name : null;
+  return visit?.partner_display_name?.trim() || unit.professional?.display_name?.trim() || null;
 }

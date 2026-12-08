@@ -486,6 +486,10 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
   const groupQuery = useBookingGroup(groupId);
   const cancelGroup = useCancelBookingGroup();
   const [isCancelOpen, setIsCancelOpen] = useState(false);
+  // One dialog at a time: the ratings wait while a celebration shows, and the coins wait for
+  // "Booking confirmed".
+  const [paidShowing, setPaidShowing] = useState(false);
+  const [coinsShowing, setCoinsShowing] = useState(false);
   const group = groupQuery.data;
 
   // A booking waiting for payment is not polled (only the customer can move it), so when its
@@ -564,8 +568,8 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
       <Header title={bookingTitle(group)} subtitle={`Requested ${formatBookingWhen(group.created_at)}`} />
 
       <NextStepBar group={group} />
-      <PaidCelebration group={group} />
-      <GroupCoinsCelebration group={group} />
+      <PaidCelebration group={group} onShowingChange={setPaidShowing} />
+      <GroupCoinsCelebration group={group} paused={paidShowing} onShowingChange={setCoinsShowing} />
 
       <div className="space-y-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:space-y-0">
         <div className="min-w-0 space-y-4 lg:col-span-8">
@@ -646,8 +650,12 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
         </div>
       </div>
 
-      {singleVisitFeedbackId === null ? null : <VisitFeedbackForm bookingId={singleVisitFeedbackId} isComplete />}
-      {isMultiPaidVisit ? <CompletedVisitsFeedback units={group.units} isPaid={isPaid} /> : null}
+      {paidShowing || coinsShowing ? null : (
+        <>
+          {singleVisitFeedbackId === null ? null : <VisitFeedbackForm bookingId={singleVisitFeedbackId} isComplete />}
+          {isMultiPaidVisit ? <CompletedVisitsFeedback units={group.units} isPaid={isPaid} /> : null}
+        </>
+      )}
 
       {/* Only where a cancel is possible: its "nothing has been charged" must never sit in the page
           of a booking that was paid for. Kept while open so a cancel that just landed can close it. */}
@@ -676,12 +684,26 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
 export { GROUP_STATUS_LABELS };
 
 /** "V Coins earned" for this booking's finished visits, one at a time (same cached reads as the cards). */
-function GroupCoinsCelebration({ group }: { group: BookingGroup }) {
+function GroupCoinsCelebration({
+  group,
+  paused,
+  onShowingChange,
+}: {
+  group: BookingGroup;
+  paused: boolean;
+  onShowingChange: (showing: boolean) => void;
+}) {
   const finished = group.units
     .filter((unit) => unit.booking_status === "COMPLETED")
     .map((unit) => unit.booking_id)
     .filter((id): id is string => id !== null);
   const reads = useQueries({ queries: finished.map((id) => visitQuery(id)) });
 
-  return <CoinsCelebration visits={reads.map((read) => read.data)} />;
+  return (
+    <CoinsCelebration
+      visits={reads.map((read) => read.data)}
+      paused={paused}
+      onShowingChange={onShowingChange}
+    />
+  );
 }

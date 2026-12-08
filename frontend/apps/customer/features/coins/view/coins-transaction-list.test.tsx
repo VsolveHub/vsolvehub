@@ -26,6 +26,15 @@ describe("CoinsTransactionList", () => {
     expect(screen.getByText("-20 coins")).toBeInTheDocument();
   });
 
+  it("shows a hold that was given back without a minus, since it took nothing", () => {
+    const held = { ...txn("t-1", "RESERVE", -50, "Held for a booking"), status: "RESERVED" } as CoinTransaction;
+    const returned = { ...txn("t-2", "RESERVE", -40, "Held, then returned to your balance"), status: "RELEASED" } as CoinTransaction;
+    render(<CoinsTransactionList transactions={[held, returned]} />);
+
+    expect(screen.getByText("-50 coins")).toBeInTheDocument();
+    expect(screen.getByText("40 coins")).toBeInTheDocument();
+  });
+
   it("does not repeat words the label already says", () => {
     render(<CoinsTransactionList transactions={[txn("t-1", "EXPIRE", -5, "Expired")]} />);
 

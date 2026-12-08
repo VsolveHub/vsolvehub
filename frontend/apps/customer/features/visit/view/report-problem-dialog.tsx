@@ -1,9 +1,10 @@
 "use client";
 
+import { describeError } from "@vsolve/query";
 import { Button, Dialog, ErrorState, Textarea, cn } from "@vsolve/ui";
 import { useState } from "react";
 
-import { DISPUTE_PROBLEMS, disputeReason, noteRoom, type DisputeProblem } from "../dispute-report";
+import { DISPUTE_PROBLEMS, clipText, disputeReason, noteRoom, type DisputeProblem } from "../dispute-report";
 import { useDisputeCompletion, type Visit } from "../queries";
 import type { OutcomeRow } from "./completion-decision";
 
@@ -128,7 +129,7 @@ export function ReportProblemDialog({
             maxLength={room}
             disabled={busy}
             value={note}
-            onChange={(event) => setNote(event.target.value.slice(0, room))}
+            onChange={(event) => setNote(clipText(event.target.value, room))}
           />
         </div>
 
@@ -140,7 +141,7 @@ export function ReportProblemDialog({
           <ErrorState
             inline
             title="We could not send that"
-            message="Nothing has changed. We have re-checked the visit — try again."
+            message={describeError(dispute.error, "mutation").message}
           />
         ) : null}
 

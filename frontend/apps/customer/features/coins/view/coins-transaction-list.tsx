@@ -97,6 +97,8 @@ export function CoinsTransactionList({ transactions }: CoinsTransactionListProps
           // The server signs every amount (spent, expired, removed are negative), so the sign and
           // colour come from it, never from the kind: an Operations adjustment can go either way.
           const isCredit = txn.amount > 0;
+          // A hold that was given back keeps its negative amount but took nothing: no sign.
+          const returned = txn.kind === "RESERVE" && txn.status === "RELEASED";
 
           return (
             <div key={txn.id} className="flex items-center justify-between px-6 py-4 hover:bg-[#FAF9F7]/60 transition-colors">
@@ -127,7 +129,7 @@ export function CoinsTransactionList({ transactions }: CoinsTransactionListProps
                     isCredit ? "text-emerald-700" : "text-slate-700"
                   }`}
                 >
-                  {isCredit ? "+" : "-"}
+                  {returned ? "" : isCredit ? "+" : "-"}
                   {Math.abs(txn.amount).toLocaleString("en-IN")} coins
                 </span>
               </div>

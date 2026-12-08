@@ -29,7 +29,14 @@ import paidCheckAnimation from "./paid-check-lottie.json";
  * "Booking confirmed" (S8): once, on the booking page, right after this device paid for it.
  * When is `shouldCelebratePaid`; the flag is set as it opens, so a reload never shows it again.
  */
-export function PaidCelebration({ group }: { group: BookingGroup }) {
+export function PaidCelebration({
+  group,
+  onShowingChange,
+}: {
+  group: BookingGroup;
+  /** Lets the page hold its own dialogs back while this one shows: one dialog at a time. */
+  onShowingChange?: (showing: boolean) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -46,6 +53,10 @@ export function PaidCelebration({ group }: { group: BookingGroup }) {
     setReducedMotion(prefersReducedMotion());
     setOpen(true);
   }, [group, open]);
+
+  useEffect(() => {
+    onShowingChange?.(open);
+  }, [open, onShowingChange]);
 
   // Focus the title, so a screen reader starts at "Booking confirmed". Runs after the dialog's own
   // effect has opened it (a child's effects run first).

@@ -1,9 +1,10 @@
 // Ported from frontend/apps/customer/features/visit/view/report-problem-dialog.tsx (a Sheet on the phone)
+import { describeError } from "@vsolve/query/native";
 import { Button, ErrorState, MultiChoiceChips, Sheet, Text, Textarea } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { DISPUTE_PROBLEMS, disputeReason, noteRoom, type DisputeProblem } from "../dispute-report";
+import { DISPUTE_PROBLEMS, clipText, disputeReason, noteRoom, type DisputeProblem } from "../dispute-report";
 import { useDisputeCompletion, type Visit } from "../queries";
 import type { OutcomeRow } from "./completion-decision";
 
@@ -89,7 +90,7 @@ export function ReportProblemSheet({
             maxLength={room}
             editable={!busy}
             value={note}
-            onChangeText={(text) => setNote(text.slice(0, room))}
+            onChangeText={(text) => setNote(clipText(text, room))}
           />
         </View>
 
@@ -101,7 +102,7 @@ export function ReportProblemSheet({
           <ErrorState
             inline
             title="We could not send that"
-            message="Nothing has changed. We have re-checked the visit — try again."
+            message={describeError(dispute.error, "mutation").message}
           />
         ) : null}
 

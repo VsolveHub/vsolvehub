@@ -531,6 +531,10 @@ export function GroupDetail({ groupId }: { groupId: string }) {
   const cancelGroup = useCancelBookingGroup();
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // One dialog at a time (iOS shows only one Modal): the ratings wait while a celebration shows,
+  // and the coins wait for "Booking confirmed".
+  const [paidShowing, setPaidShowing] = useState(false);
+  const [coinsShowing, setCoinsShowing] = useState(false);
   const group = groupQuery.data;
 
   // A booking waiting for payment is not polled (only the customer can move it), so when its
@@ -599,8 +603,8 @@ export function GroupDetail({ groupId }: { groupId: string }) {
       footer={payment !== null ? <PayBar group={group} payment={payment} /> : undefined}
     >
         <NextStepBar group={group} />
-        <PaidCelebration group={group} />
-        <GroupCoinsCelebration group={group} />
+        <PaidCelebration group={group} onShowingChange={setPaidShowing} />
+        <GroupCoinsCelebration group={group} paused={paidShowing} onShowingChange={setCoinsShowing} />
 
         <StatusHero group={group} phase={phase} />
 
@@ -657,7 +661,7 @@ export function GroupDetail({ groupId }: { groupId: string }) {
 
       {/* Ported from the website's booking page: the rating questions for the next completed visit
           the server still has a question about (one at a time). */}
-      <CompletedVisitsFeedback units={group.units} isPaid={isPaid} />
+      {paidShowing || coinsShowing ? null : <CompletedVisitsFeedback units={group.units} isPaid={isPaid} />}
     </Screen>
   );
 
@@ -665,12 +669,26 @@ export function GroupDetail({ groupId }: { groupId: string }) {
 }
 
 /** "V Coins earned" for this booking's finished visits, one at a time (same cached reads as the cards). */
-function GroupCoinsCelebration({ group }: { group: BookingGroup }) {
+function GroupCoinsCelebration({
+  group,
+  paused,
+  onShowingChange,
+}: {
+  group: BookingGroup;
+  paused: boolean;
+  onShowingChange: (showing: boolean) => void;
+}) {
   const finished = group.units
     .filter((unit) => unit.booking_status === "COMPLETED")
     .map((unit) => unit.booking_id)
     .filter((id): id is string => id !== null);
   const reads = useQueries({ queries: finished.map((id) => visitQuery(id)) });
 
-  return <CoinsCelebration visits={reads.map((read) => read.data)} />;
+  return (
+    <CoinsCelebration
+      visits={reads.map((read) => read.data)}
+      paused={paused}
+      onShowingChange={onShowingChange}
+    />
+  );
 }

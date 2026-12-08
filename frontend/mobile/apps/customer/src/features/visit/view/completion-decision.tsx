@@ -1,5 +1,6 @@
 // Ported from frontend/apps/customer/features/visit/view/completion-decision.tsx
 import type { Schemas } from "@vsolve/api-client";
+import { describeError } from "@vsolve/query/native";
 import { Button, COLOR_TOKENS, ErrorState, Text } from "@vsolve/mobile-ui";
 import { CheckCircle2 } from "lucide-react-native";
 import { useState } from "react";
@@ -124,7 +125,7 @@ export function CompletionDecision({
         <ErrorState
           inline
           title="We could not record that"
-          message="Nothing has changed. We have re-checked the visit — try again."
+          message={describeError(confirm.error, "mutation").message}
         />
       ) : null}
 

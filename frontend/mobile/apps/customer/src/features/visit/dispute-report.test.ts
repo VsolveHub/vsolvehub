@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/visit/dispute-report.test.ts
-import { DISPUTE_REASON_MAX, disputeReason, noteRoom } from "./dispute-report";
+import { DISPUTE_REASON_MAX, clipText, disputeReason, noteRoom } from "./dispute-report";
 
 describe("disputeReason", () => {
   test("joins the picked problems in the list's order, then the note", () => {
@@ -15,6 +15,16 @@ describe("disputeReason", () => {
   test("never passes the server's 240 characters, however long the note", () => {
     const reason = disputeReason(["Not finished", "Damage at home"], "x".repeat(500));
     expect(reason.length).toBe(DISPUTE_REASON_MAX);
+  });
+
+  test("counts and cuts whole characters, never half an emoji", () => {
+    // "🙂" is one character to the server but two UTF-16 halves here.
+    const reason = disputeReason(["Not working"], "🙂".repeat(300));
+    const chars = Array.from(reason);
+    expect(chars.length).toBe(DISPUTE_REASON_MAX);
+    expect(chars.at(-1)).toBe("🙂");
+    expect(clipText("ab🙂", 3)).toBe("ab🙂");
+    expect(clipText("ab\uD83D", 3)).toBe("ab");
   });
 
   test("the note's room is what the problems leave", () => {

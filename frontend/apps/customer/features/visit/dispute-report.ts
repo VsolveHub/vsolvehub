@@ -32,10 +32,20 @@ export function noteRoom(problems: readonly DisputeProblem[]): number {
   return Math.max(0, DISPUTE_REASON_MAX - problemsText(problems).length - NOTE_SEPARATOR.length);
 }
 
+/**
+ * At most `max` characters as the server counts them (whole code points, not UTF-16 halves), and
+ * never ending in half an emoji: a lone surrogate cannot be saved and would fail the report.
+ */
+export function clipText(text: string, max: number): string {
+  const chars = Array.from(text);
+  const clipped = chars.length > max ? chars.slice(0, max).join("") : text;
+  return clipped.replace(/[\uD800-\uDBFF]$/, "");
+}
+
 /** The picked problems joined with ", ", then " — " and the note when there is one. */
 export function disputeReason(problems: readonly DisputeProblem[], note: string): string {
   const head = problemsText(problems);
   const trimmed = note.trim();
   const text = trimmed ? `${head}${NOTE_SEPARATOR}${trimmed}` : head;
-  return text.slice(0, DISPUTE_REASON_MAX);
+  return clipText(text, DISPUTE_REASON_MAX);
 }

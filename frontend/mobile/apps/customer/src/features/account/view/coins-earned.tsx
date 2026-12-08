@@ -10,13 +10,11 @@ import { formatBookingDate } from "@/features/bookings/view/booking-format";
 import type { Visit } from "@/features/visit/queries";
 
 import {
-  coinsWorthPaise,
   markCoinsCelebrated,
   readCoinsCelebrated,
   shouldCelebrateCoins,
 } from "../model/coins-celebration";
 import type { CoinsReward } from "../model/coins-reward";
-import { useCustomerCoins } from "../queries";
 import coinBurstAnimation from "./coin-burst-lottie.json";
 
 export const COINS_EARNED_TITLE = "V Coins earned";
@@ -69,8 +67,6 @@ export function CoinsEarnedBody({
 }) {
   const router = useRouter();
   const shown = useCountUp(reward.coins, !reducedMotion);
-  const summary = useCustomerCoins();
-  const worth = coinsWorthPaise(reward.coins, summary.data?.active_burn_policy.coin_value_paise);
 
   return (
     <View className="items-center gap-2">
@@ -95,8 +91,8 @@ export function CoinsEarnedBody({
         +{shown.toLocaleString("en-IN")}
       </Text>
 
-      {worth !== null ? (
-        <Text className="text-center text-sm font-semibold text-text">Worth up to {formatMoney(worth)} on a booking</Text>
+      {reward.worth_paise !== null ? (
+        <Text className="text-center text-sm font-semibold text-text">Worth up to {formatMoney(reward.worth_paise)} on a booking</Text>
       ) : null}
       {reward.status === "READY" ? (
         <Text className="text-center text-sm text-text-secondary">Ready to use on your next booking</Text>
@@ -123,28 +119,51 @@ export function CoinsEarnedBody({
   );
 }
 
+/** What decides a celebration, per visit: a newer read that changes none of it is no news. */
+function visitsKey(visits: readonly (Visit | undefined)[]): string {
+  return visits
+    .map((visit) =>
+      visit === undefined
+        ? "-"
+        : `${visit.id}:${visit.status}:${visit.coins_reward?.status ?? ""}:${visit.completion?.response?.responded_at ?? ""}`,
+    )
+    .join("|");
+}
+
 /**
  * "V Coins earned" on opening a screen (S9b): once per visit on this phone, for the first of
  * `visits` that `shouldCelebrateCoins`. After it closes, the next one (if any) gets its turn.
- * `paused` while the thanks sheet is open, which shows the same celebration itself.
+ * `paused` while another dialog has the screen (the thanks sheet shows the same celebration
+ * itself). `onShowingChange` lets the screen hold its own dialogs back: one dialog at a time.
  */
 export function CoinsCelebration({
   visits,
   paused = false,
+  onShowingChange,
 }: {
   visits: readonly (Visit | undefined)[];
   paused?: boolean;
+  onShowingChange?: (showing: boolean) => void;
 }) {
   const [showing, setShowing] = useState<{ id: string; reward: CoinsReward } | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [recheck, setRecheck] = useState(0);
   // The "shown" read is async; this keeps a re-render from starting a second check meanwhile.
   const checking = useRef(false);
+  // A newer visit read can land during that check: it reads the latest visits from here, and
+  // runs again when they changed meanwhile, so no read is ever missed.
+  const key = visitsKey(visits);
+  const latest = useRef({ visits, key });
+  useEffect(() => {
+    latest.current = { visits, key };
+  });
 
   useEffect(() => {
     if (showing !== null || paused || checking.current) return;
     checking.current = true;
     void (async () => {
-      for (const visit of visits) {
+      const { visits: current, key: startedWith } = latest.current;
+      for (const visit of current) {
         if (visit?.coins_reward == null) continue;
         const celebrated = await readCoinsCelebrated(visit.id);
         if (!shouldCelebrateCoins({ visit, celebrated })) continue;
@@ -153,11 +172,17 @@ export function CoinsCelebration({
         setShowing({ id: visit.id, reward: visit.coins_reward });
         // The app's dialog title is not a heading, so say it.
         AccessibilityInfo.announceForAccessibility(COINS_EARNED_TITLE);
-        break;
+        checking.current = false;
+        return;
       }
       checking.current = false;
+      if (latest.current.key !== startedWith) setRecheck((n) => n + 1);
     })();
-  }, [visits, paused, showing]);
+  }, [key, paused, showing, recheck]);
+
+  useEffect(() => {
+    onShowingChange?.(showing !== null);
+  }, [showing, onShowingChange]);
 
   if (showing === null) return null;
 

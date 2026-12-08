@@ -125,6 +125,8 @@ export function CoinsScreen({ embedded = false }: { embedded?: boolean } = {}) {
                 {txnsQuery.data.map((txn) => {
                   // The server signs every amount (spent, expired, removed are negative).
                   const isEarned = txn.amount > 0;
+                  // A hold that was given back keeps its negative amount but took nothing: no sign.
+                  const returned = txn.kind === "RESERVE" && txn.status === "RELEASED";
                   const formattedDate = new Date(txn.created_at).toLocaleDateString("en-IN", {
                     day: "numeric",
                     month: "short",
@@ -137,8 +139,12 @@ export function CoinsScreen({ embedded = false }: { embedded?: boolean } = {}) {
                         <Text className="text-sm font-semibold text-navy-900">{txn.description}</Text>
                         <Text className="text-xs text-text-muted mt-0.5">{formattedDate}</Text>
                       </View>
-                      <Text className={`text-base font-bold ${isEarned ? "text-success-text" : "text-action-strong"}`}>
-                        {isEarned ? "+" : "-"}{Math.abs(txn.amount).toLocaleString("en-IN")} Coins
+                      <Text
+                        className={`text-base font-bold ${
+                          returned ? "text-text-secondary" : isEarned ? "text-success-text" : "text-action-strong"
+                        }`}
+                      >
+                        {returned ? "" : isEarned ? "+" : "-"}{Math.abs(txn.amount).toLocaleString("en-IN")} Coins
                       </Text>
                     </View>
                   );

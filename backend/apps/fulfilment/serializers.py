@@ -46,7 +46,7 @@ from apps.fulfilment.models import (
 from apps.locations.models import Address
 from apps.locations.pins import directions_url
 from apps.locations.serializers import PartnerSiteAddressSerializer, site_address_payload
-from apps.loyalty.services.rewards import coins_reward_for_booking
+from apps.loyalty.selectors import coins_reward_for_booking
 from apps.payouts.models import PartnerLedgerEntry
 from apps.payouts.services import estimated_booking_earning
 
@@ -322,6 +322,13 @@ class CoinsRewardSerializer(serializers.Serializer[object]):
     coins = serializers.IntegerField(min_value=0)
     status = serializers.ChoiceField(choices=("WAITING", "READY", "EARNED", "CANCELLED"))
     usable_from = serializers.DateTimeField(allow_null=True)
+    worth_paise = serializers.IntegerField(
+        allow_null=True,
+        help_text=(
+            "What `coins` are worth at checkout under the active coin value, in paise: the most"
+            " they can take off a booking. Null when cancelled or no coin value is set."
+        ),
+    )
 
 
 class CustomerBookingSerializer(serializers.ModelSerializer[Booking]):

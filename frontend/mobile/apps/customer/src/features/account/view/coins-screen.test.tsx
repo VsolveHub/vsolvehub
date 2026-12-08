@@ -8,7 +8,19 @@ const mockTransactions: CoinTransaction[] = [
   { id: "t-1", kind: "ADJUSTMENT", amount: -50, description: "Removed by V Solve Hub", notes: "ops: rule X" },
   { id: "t-2", kind: "UNLOCK", amount: 30, description: "Fan installation, 4 Aug", notes: "Granted via rule: Q4" },
   { id: "t-3", kind: "BURN", amount: -20, description: "Used on a booking", notes: "" },
-].map((row) => ({ ...row, status: "CAPTURED", created_at: "2026-08-04T10:00:00Z" }) as CoinTransaction);
+]
+  .map((row) => ({ ...row, status: "CAPTURED", created_at: "2026-08-04T10:00:00Z" }) as CoinTransaction)
+  .concat([
+    {
+      id: "t-4",
+      kind: "RESERVE",
+      status: "RELEASED",
+      amount: -40,
+      description: "Held, then returned to your balance",
+      notes: "",
+      created_at: "2026-08-04T10:00:00Z",
+    } as CoinTransaction,
+  ]);
 
 jest.mock("../queries", () => ({
   useCustomerCoins: () => ({ isPending: false, isError: false, data: undefined, refetch: jest.fn() }),
@@ -37,5 +49,11 @@ describe("CoinsScreen history", () => {
     expect(screen.getByText("-50 Coins")).toBeTruthy();
     expect(screen.getByText("+30 Coins")).toBeTruthy();
     expect(screen.getByText("-20 Coins")).toBeTruthy();
+  });
+
+  it("shows a hold that was given back without a minus, since it took nothing", async () => {
+    await render(<CoinsScreen embedded />);
+
+    expect(screen.getByText("40 Coins")).toBeTruthy();
   });
 });

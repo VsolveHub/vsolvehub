@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.125.0)
- * Checksum: f1485fc1e50d9775
+ * Checksum: d1ce1c88615f565c
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -11239,6 +11239,8 @@ export interface components {
             status: components["schemas"]["CoinsRewardStatusEnum"];
             /** Format: date-time */
             usable_from: string | null;
+            /** @description What `coins` are worth at checkout under the active coin value, in paise: the most they can take off a booking. Null when cancelled or no coin value is set. */
+            worth_paise: number | null;
         };
         /**
          * @description * `WAITING` - WAITING

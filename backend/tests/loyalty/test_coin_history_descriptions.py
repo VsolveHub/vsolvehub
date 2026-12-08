@@ -46,12 +46,19 @@ def _grant(customer: User, source_type: str, source_id: uuid.UUID | None = None)
     )
 
 
-def _txn(customer: User, grant: CoinGrant | None, kind: str, amount: int = 50) -> CoinTransaction:
+def _txn(
+    customer: User,
+    grant: CoinGrant | None,
+    kind: str,
+    amount: int = 50,
+    status: str = CoinTransaction.Status.CAPTURED,
+) -> CoinTransaction:
     return CoinTransaction.objects.create(
         customer=customer,
         grant=grant,
         amount=amount,
         kind=kind,
+        status=status,
         notes=f"Granted via rule: {RULE_NAME}",
     )
 
@@ -65,11 +72,9 @@ def _descriptions(client: APIClient) -> dict[str, str]:
 def test_a_booking_reward_names_the_service_and_day() -> None:
     booked = create_booked_group(key_prefix="coin-history")
     booking = booked.booking
-    txn = _txn(
-        booked.customer,
-        _grant(booked.customer, CoinGrant.SourceType.BOOKING, booking.id),
-        CoinTransaction.Kind.EARN_PROMISE,
-    )
+    grant = _grant(booked.customer, CoinGrant.SourceType.BOOKING, booking.id)
+    txn = _txn(booked.customer, grant, CoinTransaction.Kind.EARN_PROMISE)
+    unlock = _txn(booked.customer, grant, CoinTransaction.Kind.UNLOCK)
     unit = booking.fulfilment_unit
     assert unit is not None
     service = unit.lines.filter(kind="SERVICE").order_by("position").first()
@@ -79,28 +84,48 @@ def test_a_booking_reward_names_the_service_and_day() -> None:
     described = _descriptions(booked.client)
 
     assert described[str(txn.id)] == f"{service.label}, {day.day} {day:%b}"
+    # The same reward unlocking later never reads as a second reward.
+    assert described[str(unlock.id)] == f"Ready to use · {service.label}, {day.day} {day:%b}"
 
 
 def test_other_sources_and_movements_have_plain_words() -> None:
     customer = _user("1")
     sources = CoinGrant.SourceType
     cases = [
-        (_grant(customer, sources.REFERRAL), "UNLOCK", 50, "Referral reward"),
-        (_grant(customer, sources.SIGNUP), "UNLOCK", 50, "Welcome coins"),
-        (_grant(customer, sources.MANUAL_OPS), "UNLOCK", 50, "From V Solve Hub"),
-        (None, "BURN", -20, "Used on a booking"),
-        (_grant(customer, sources.SIGNUP), "EXPIRE", -5, "Expired"),
+        (_grant(customer, sources.REFERRAL), "EARN_PROMISE", 50, "Referral reward", "CAPTURED"),
+        (_grant(customer, sources.SIGNUP), "EARN_PROMISE", 50, "Welcome coins", "CAPTURED"),
+        (
+            _grant(customer, sources.SIGNUP),
+            "UNLOCK",
+            50,
+            "Ready to use · Welcome coins",
+            "CAPTURED",
+        ),
+        (_grant(customer, sources.MANUAL_OPS), "EARN_PROMISE", 50, "From V Solve Hub", "CAPTURED"),
+        (None, "BURN", -20, "Used on a booking", "CAPTURED"),
+        # A checkout hold says "used" only once it was captured (then it is a BURN row).
+        (None, "RESERVE", -20, "Held for a booking", "RESERVED"),
+        (None, "RESERVE", -20, "Held, then returned to your balance", "RELEASED"),
+        (_grant(customer, sources.SIGNUP), "EXPIRE", -5, "Expired", "CAPTURED"),
         (
             _grant(customer, sources.BOOKING, uuid.uuid4()),
             "CANCEL",
             -50,
             "Cancelled (booking refunded)",
+            "CAPTURED",
         ),
-        (_grant(customer, sources.MANUAL_OPS), "ADJUSTMENT", 30, "From V Solve Hub"),
-        (_grant(customer, sources.MANUAL_OPS), "ADJUSTMENT", -30, "Removed by V Solve Hub"),
+        (_grant(customer, sources.MANUAL_OPS), "ADJUSTMENT", 30, "From V Solve Hub", "CAPTURED"),
+        (
+            _grant(customer, sources.MANUAL_OPS),
+            "ADJUSTMENT",
+            -30,
+            "Removed by V Solve Hub",
+            "CAPTURED",
+        ),
     ]
     expected = {
-        _txn(customer, grant, kind, amount).id: words for grant, kind, amount, words in cases
+        _txn(customer, grant, kind, amount, status).id: words
+        for grant, kind, amount, words, status in cases
     }
 
     described = _descriptions(_client(customer))
@@ -125,13 +150,20 @@ def test_rule_names_never_reach_the_description() -> None:
 def test_one_page_costs_the_same_queries_however_many_bookings_it_names() -> None:
     customer = _user("3")
     client = _client(customer)
-    _txn(customer, _grant(customer, CoinGrant.SourceType.BOOKING, uuid.uuid4()), "EARN_PROMISE")
+    # Real bookings with service lines, so the batch read is actually used.
+    bookings = [create_booked_group(key_prefix=f"coin-history-q{n}").booking for n in range(6)]
+
+    first = _txn(
+        customer, _grant(customer, CoinGrant.SourceType.BOOKING, bookings[0].id), "EARN_PROMISE"
+    )
     with CaptureQueriesContext(connection) as one:
-        client.get(URL)
+        described_one = _descriptions(client)
 
-    for _ in range(5):
-        _txn(customer, _grant(customer, CoinGrant.SourceType.BOOKING, uuid.uuid4()), "EARN_PROMISE")
+    for booking in bookings[1:]:
+        _txn(customer, _grant(customer, CoinGrant.SourceType.BOOKING, booking.id), "EARN_PROMISE")
     with CaptureQueriesContext(connection) as six:
-        client.get(URL)
+        described_six = _descriptions(client)
 
+    assert described_one[str(first.id)] != "Booking reward", "The booking's own words were found."
+    assert len(described_six) == 6
     assert len(six.captured_queries) == len(one.captured_queries)

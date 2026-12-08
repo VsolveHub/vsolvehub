@@ -7,7 +7,6 @@ import {
   COINS_POLL_INTERVAL_MS,
   COINS_POLL_LIMIT_MS,
   coinsPollDelay,
-  coinsWorthPaise,
   markCoinsCelebrated,
   readCoinsCelebrated,
   shouldCelebrateCoins,
@@ -26,7 +25,7 @@ function done(
   } as Visit;
 }
 
-const waiting = { coins: 50, status: "WAITING", usable_from: "2026-12-12T09:00:00Z" } as const;
+const waiting = { coins: 50, status: "WAITING", usable_from: "2026-12-12T09:00:00Z", worth_paise: null } as const;
 
 afterEach(() => window.localStorage.clear());
 
@@ -85,12 +84,5 @@ describe("celebrated flag", () => {
     setItem.mockRestore();
 
     expect(readCoinsCelebrated("b-flag-3")).toBe(true);
-  });
-});
-
-describe("coinsWorthPaise", () => {
-  it("multiplies by the server's coin value, and is unknown without it", () => {
-    expect(coinsWorthPaise(50, 10)).toBe(500);
-    expect(coinsWorthPaise(50, undefined)).toBeNull();
   });
 });

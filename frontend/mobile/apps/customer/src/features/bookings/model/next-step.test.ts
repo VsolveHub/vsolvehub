@@ -134,4 +134,10 @@ describe("nextSteps", () => {
       nextStepText(nextSteps(input({ group: g, visits: { "b-1": { ...noName, status: "COMPLETION_SUBMITTED" } } }))[0]!, null),
     ).toBe("Check the work & confirm");
   });
+
+  test("a blank name on the visit falls back to the booked professional's name", () => {
+    const g = paidGroup([unit({ status: "BOOKED", booking_id: "b-1", booking_status: "ARRIVED", professional: ROHITH })]);
+    const [step] = nextSteps(input({ group: g, visits: { "b-1": visit({ status: "ARRIVED", partner_display_name: "  " }) } }));
+    expect(nextStepText(step!, null)).toBe("Rohith is at your door. Share code");
+  });
 });

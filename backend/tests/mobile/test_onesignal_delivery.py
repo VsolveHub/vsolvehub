@@ -213,3 +213,21 @@ def test_a_customer_notice_goes_to_the_customer_app() -> None:
         )
 
     assert send.call_args.kwargs["app_id"] == "customer-app"
+
+
+def test_a_coins_ready_notice_opens_the_customers_coins_in_the_browser() -> None:
+    user = _user("+919800000003")
+    with (
+        override_settings(CUSTOMER_SITE_URL="https://vsolve.example"),
+        patch(SEND, side_effect=_accepted) as send,
+    ):
+        request_notification(
+            recipient_id=user.id,
+            purpose="loyalty.coins_ready",
+            channel=NotificationIntent.Channel.IN_APP,
+            audience=NotificationIntent.Audience.CUSTOMER,
+            template_code="customer_coins_ready",
+            context={"coins": 50, "target_kind": "COINS", "target_id": OFFER_ID},
+        )
+
+    assert send.call_args.kwargs["url"] == "https://vsolve.example/account/coins"

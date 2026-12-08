@@ -16,7 +16,7 @@ function visit(coinsReward: Visit["coins_reward"] | undefined): Visit {
 
 describe("CoinsRewardRow", () => {
   it("shows what the visit earned and leads to the coins screen", async () => {
-    await render(<CoinsRewardRow visit={visit({ coins: 50, status: "READY", usable_from: null })} />);
+    await render(<CoinsRewardRow visit={visit({ coins: 50, status: "READY", usable_from: null, worth_paise: null })} />);
 
     expect(screen.getByText("+50 V Coins earned · Ready to use")).toBeTruthy();
     expect(screen.getByRole("link", { name: "My coins" })).toBeTruthy();

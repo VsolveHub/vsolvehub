@@ -10,13 +10,11 @@ import { formatBookingDate } from "@/features/bookings/view/booking-format";
 import type { Visit } from "@/features/visit/queries";
 
 import {
-  coinsWorthPaise,
   markCoinsCelebrated,
   readCoinsCelebrated,
   shouldCelebrateCoins,
 } from "../model/coins-celebration";
 import type { CoinsReward } from "../model/coins-reward";
-import { useCustomerCoins } from "../queries";
 import coinBurstAnimation from "./coin-burst-lottie.json";
 
 export const COINS_EARNED_TITLE = "V Coins earned";
@@ -57,8 +55,6 @@ export function CoinsEarnedBody({
   onDone: () => void;
 }) {
   const shown = useCountUp(reward.coins, !reducedMotion);
-  const summary = useCustomerCoins();
-  const worth = coinsWorthPaise(reward.coins, summary.data?.active_burn_policy.coin_value_paise);
 
   return (
     <div className="flex flex-col items-center gap-2 pb-3 text-center">
@@ -82,8 +78,8 @@ export function CoinsEarnedBody({
         <span className="sr-only">+{reward.coins.toLocaleString("en-IN")} V Coins</span>
       </p>
 
-      {worth !== null ? (
-        <p className="text-sm font-semibold text-text">Worth up to {formatMoney(worth)} on a booking</p>
+      {reward.worth_paise !== null ? (
+        <p className="text-sm font-semibold text-text">Worth up to {formatMoney(reward.worth_paise)} on a booking</p>
       ) : null}
       {reward.status === "READY" ? (
         <p className="text-sm text-text-secondary">Ready to use on your next booking</p>
@@ -106,14 +102,17 @@ export function CoinsEarnedBody({
 /**
  * "V Coins earned" on opening a page (S9b): once per visit on this device, for the first of
  * `visits` that `shouldCelebrateCoins`. After it closes, the next one (if any) gets its turn.
- * `paused` while the thanks sheet is open, which shows the same celebration itself.
+ * `paused` while another dialog has the screen (the thanks sheet shows the same celebration
+ * itself). `onShowingChange` lets the page hold its own dialogs back: one dialog at a time.
  */
 export function CoinsCelebration({
   visits,
   paused = false,
+  onShowingChange,
 }: {
   visits: readonly (Visit | undefined)[];
   paused?: boolean;
+  onShowingChange?: (showing: boolean) => void;
 }) {
   const [showing, setShowing] = useState<{ id: string; reward: CoinsReward } | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -130,6 +129,10 @@ export function CoinsCelebration({
     setReducedMotion(prefersReducedMotion());
     setShowing({ id: next.id, reward: next.coins_reward });
   }, [visits, paused, showing]);
+
+  useEffect(() => {
+    onShowingChange?.(showing !== null);
+  }, [showing, onShowingChange]);
 
   // Focus the title, as the paid popup does.
   useEffect(() => {

@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from apps.identity.models import User
 from apps.loyalty.models import CoinTransaction, ReferralAttribution, ReferralReward
+from apps.loyalty.selectors import coin_transaction_descriptions
 from apps.loyalty.serializers import (
     CoinBurnPreviewRequestSerializer,
     CoinBurnPreviewResponseSerializer,
@@ -28,7 +29,6 @@ from apps.loyalty.services.coins import (
     get_customer_coin_balances,
     get_loyalty_settings,
 )
-from apps.loyalty.services.history import coin_transaction_descriptions
 from apps.loyalty.services.referral import (
     ReferralValidationError,
     get_active_referral_program,

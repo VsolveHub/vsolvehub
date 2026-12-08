@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/bookings/view/paid-celebration.test.tsx
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { sessionRemove } from "@vsolve/mobile-core/storage";
-import { render } from "@testing-library/react-native";
+import { act, render } from "@testing-library/react-native";
 import { AccessibilityInfo } from "react-native";
 
 import { group, money, unit } from "../fixtures";
@@ -79,6 +79,27 @@ test("shows a still tick when reduce motion is on", async () => {
   const screen = await render(<PaidCelebration group={paidGroup()} />);
 
   expect(await screen.findByTestId("paid-tick-static", { includeHiddenElements: true })).toBeTruthy();
+});
+
+test("still opens when the booking turns confirmed while the 'shown' flag is being read", async () => {
+  markPayStarted("g-1");
+  let finishRead: (value: string | null) => void = () => undefined;
+  jest.spyOn(AsyncStorage, "getItem").mockImplementationOnce(
+    () =>
+      new Promise<string | null>((resolve) => {
+        finishRead = resolve;
+      }),
+  );
+  const paying = group({ id: "g-1", status: "PAYMENT_PENDING", recovery_action: "PAYMENT_REQUIRED" });
+  const screen = await render(<PaidCelebration group={paying} />);
+
+  // Back from the payment page: the group re-read lands before the storage read does.
+  await screen.rerender(<PaidCelebration group={paidGroup()} />);
+  await act(async () => {
+    finishRead(null);
+  });
+
+  expect(await screen.findByText("Booking confirmed")).toBeTruthy();
 });
 
 test("stays hidden for a booking this app did not just pay for", async () => {

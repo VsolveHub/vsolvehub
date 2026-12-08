@@ -10,6 +10,7 @@ from django.db.models import F, Q, Sum
 from django.utils import timezone
 
 from apps.commerce.models import PaymentAttempt
+from apps.foundation.services import enqueue_outbox_event
 from apps.identity.models import User
 from apps.loyalty.models import (
     CoinBurnPolicy,
@@ -19,7 +20,6 @@ from apps.loyalty.models import (
     CustomerCompletion,
     LoyaltySettings,
 )
-from apps.loyalty.services.notifications import notify_coins_ready
 
 
 class InsufficientCoinsError(Exception):
@@ -149,6 +149,23 @@ def _check_eligibility(user: User, rule: CoinGrantRule) -> bool:
     return True
 
 
+def queue_coins_ready_notice(grant: CoinGrant, coins: int) -> None:
+    """Queue "Your V Coins are ready" for a grant that just became spendable.
+
+    Called inside the transaction that unlocks the grant: the outbox row commits with the unlock
+    (or not at all), and the outbox delivers it after commit and retries it if sending fails. One
+    per grant, however often this runs. Used for every grant an earn rule unlocks: right away,
+    after the waiting period, or after enough completions.
+    """
+    enqueue_outbox_event(
+        aggregate_type="coin_grant",
+        aggregate_id=grant.id,
+        event_type="loyalty.coins_ready",
+        idempotency_key=f"coins-ready:{grant.id}",
+        payload={"grant_id": str(grant.id), "customer_id": str(grant.customer_id), "coins": coins},
+    )
+
+
 @transaction.atomic
 def grant_coins(
     *,
@@ -244,6 +261,8 @@ def grant_coins(
             status=CoinTransaction.Status.CAPTURED,
             notes=f"Granted via rule: {rule.name}",
         )
+        if status == CoinGrant.Status.UNLOCKED:
+            queue_coins_ready_notice(grant, amount)
         grants.append(grant)
 
     return grants
@@ -307,6 +326,7 @@ def unlock_coins_for_customer(*, customer: User, completion_count: int) -> list[
             status=CoinTransaction.Status.CAPTURED,
             notes=f"Unlocked after {completion_count} completion(s)",
         )
+        queue_coins_ready_notice(grant, amount)
         unlocked.append(grant)
 
     return unlocked
@@ -505,13 +525,7 @@ def release_due_coin_grants(*, now: datetime | None = None) -> int:
                 status=CoinTransaction.Status.CAPTURED,
                 notes="Waiting period over",
             )
-
-            # After the unlock is saved, and `robust`: a notice that fails is logged and never
-            # undoes the unlock or stops the rest of the sweep.
-            def send_notice(grant: CoinGrant = grant, amount: int = amount) -> None:
-                notify_coins_ready(grant, amount)
-
-            transaction.on_commit(send_notice, robust=True)
+            queue_coins_ready_notice(grant, amount)
             released += 1
     return released
 

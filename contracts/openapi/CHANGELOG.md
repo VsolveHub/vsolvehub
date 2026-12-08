@@ -7,26 +7,30 @@ Additive. The customer's next step and their V Coins, made visible (action bar +
 **Visit**
 
 - **Added** `coins_reward` on `CustomerBooking` (`GET /bookings/{booking_id}/`): null when the visit
-  earned no coins (or none yet), else `coins`, `status` and `usable_from`. `status` is `WAITING`
-  (in the waiting period or locked; `usable_from` is the earliest day they can be used, or null
-  when no day is known), `READY` (some can be spent now), `EARNED` (earned, since spent or
-  expired) or `CANCELLED` (every grant cancelled because the booking was refunded; `coins` is then
-  what was cancelled). Coins Operations reversed are left out. Only the Customer's own coins are
-  ever counted.
+  earned no coins (or none yet), else `coins`, `status`, `usable_from` and `worth_paise`.
+  `status` is `READY` (some can be spent now), `WAITING` (none yet: in the waiting period or
+  locked; `usable_from` is the earliest day they can be used, or null when no day is known),
+  `EARNED` (earned, since spent or expired) or `CANCELLED` (every grant cancelled because the
+  booking was refunded; `coins` is then what was cancelled). `worth_paise` is what `coins` are
+  worth at checkout under the active coin value (null when cancelled or none is set): show it,
+  never multiply on the device. Coins Operations reversed are left out. Only the Customer's own
+  coins are ever counted.
 
 **Coin history**
 
 - **Added** `description` on `CoinTransaction` (`GET /customer/coins/transactions/`): what the
-  coins were for, in the Customer's words, such as "Fan installation, 4 Aug", "Referral reward",
-  "Used on a booking" or "Cancelled (booking refunded)". Show this one.
+  coins were for, in the Customer's words, such as "Fan installation, 4 Aug", "Ready to use · Fan
+  installation, 4 Aug" (the same reward unlocking), "Referral reward", "Held, then returned to your
+  balance" or "Cancelled (booking refunded)". Show this one.
 - **Changed** `notes` stays for older apps but is written for Operations and can name internal
   rules. New screens should not show it.
 
 **Notifications**
 
 - **Added** the in-app notice `customer_coins_ready` ("Your V Coins are ready"), also sent as a
-  push, once per grant when its coins become spendable. Its `target` is `{kind: "COINS", id:
-  <grant id>}`: open the Customer's coins. No SMS or WhatsApp.
+  push, once per grant an earn rule made when its coins become spendable: at once, after the
+  waiting period, or after enough completions. Its `target` is `{kind: "COINS", id: <grant id>}`:
+  open the Customer's coins (a browser push click opens `/account/coins`). No SMS or WhatsApp.
 
 ## 1.124.0 - One-tap accept, 4-digit job codes, job alerts that ring
 

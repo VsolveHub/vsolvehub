@@ -32,18 +32,33 @@ async function reduceMotionEnabled(): Promise<boolean> {
  * "Booking confirmed" (S8): once, on the booking screen, right after this app paid for it.
  * When is `shouldCelebratePaid`; the flag is set as it opens, so it never shows again.
  */
-export function PaidCelebration({ group }: { group: BookingGroup }) {
+export function PaidCelebration({
+  group,
+  onShowingChange,
+}: {
+  group: BookingGroup;
+  /** Lets the screen hold its own dialogs back while this one shows: one dialog at a time. */
+  onShowingChange?: (showing: boolean) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   // The "shown" read is async; this keeps a group re-read from starting a second check meanwhile.
   const checking = useRef(false);
+  // ...and a re-read that lands during the check (PAYMENT_PENDING → BOOKED on return from the
+  // payment page) is judged from here once the read is back, never dropped: a booked group is
+  // not polled again, so nothing else would re-run the check.
+  const latestGroup = useRef(group);
+  useEffect(() => {
+    latestGroup.current = group;
+  });
 
   useEffect(() => {
     if (open || checking.current || !readPayStarted(group.id)) return;
     checking.current = true;
     void (async () => {
       const celebrated = await readPaidCelebrated(group.id);
-      if (shouldCelebratePaid({ group, payStarted: readPayStarted(group.id), celebrated })) {
+      const current = latestGroup.current;
+      if (shouldCelebratePaid({ group: current, payStarted: readPayStarted(current.id), celebrated })) {
         void markPaidCelebrated(group.id);
         setReducedMotion(await reduceMotionEnabled());
         setOpen(true);
@@ -52,6 +67,10 @@ export function PaidCelebration({ group }: { group: BookingGroup }) {
       checking.current = false;
     })();
   }, [group, open]);
+
+  useEffect(() => {
+    onShowingChange?.(open);
+  }, [open, onShowingChange]);
 
   if (!open) return null;
 

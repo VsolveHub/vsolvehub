@@ -1,14 +1,24 @@
-""" "Your V Coins are ready": one in-app notice (which also pushes) when a grant becomes usable."""
+""" "Your V Coins are ready": one in-app notice (which also pushes) when a grant becomes usable.
+
+Queued through the outbox in the same transaction as the unlock, from every way a grant an earn
+rule made becomes spendable: right away, after the waiting period, or after enough completions.
+"""
 
 import uuid
 from datetime import timedelta
 
 import pytest
+from django.db import transaction
 from django.utils import timezone
 
+from apps.foundation.models import OutboxEvent
 from apps.identity.models import User
 from apps.loyalty.models import CoinGrant, CoinGrantRule
-from apps.loyalty.services.coins import release_due_coin_grants
+from apps.loyalty.services.coins import (
+    grant_coins,
+    release_due_coin_grants,
+    unlock_coins_for_customer,
+)
 from apps.loyalty.services.notifications import notify_coins_ready
 from apps.notifications.models import NotificationIntent
 from apps.notifications.templates_registry import render_notification
@@ -40,6 +50,12 @@ def _notices(customer: User) -> list[NotificationIntent]:
     )
 
 
+def _event(grant: CoinGrant) -> OutboxEvent:
+    return OutboxEvent.objects.get(
+        event_type="loyalty.coins_ready", idempotency_key=f"coins-ready:{grant.id}"
+    )
+
+
 def test_usable_coins_send_one_customer_notice_that_opens_the_coins() -> None:
     customer = _user("1")
     grant = _pending(customer, coins=50)
@@ -62,9 +78,10 @@ def test_running_the_task_again_sends_no_second_notice() -> None:
 
     release_due_coin_grants()
     release_due_coin_grants()
-    # Even a direct repeat of the same grant's notice is the same row.
-    notify_coins_ready(grant, 50)
+    # Even the outbox delivering the same event twice gives the same row.
+    notify_coins_ready(_event(grant))
 
+    assert OutboxEvent.objects.filter(event_type="loyalty.coins_ready").count() == 1
     assert len(_notices(customer)) == 1
 
 
@@ -90,7 +107,7 @@ def test_nothing_is_sent_before_the_waiting_period_ends() -> None:
     assert _notices(customer) == []
 
 
-def test_a_notice_that_fails_never_undoes_the_unlock_or_stops_the_sweep(
+def test_a_notice_that_fails_never_undoes_the_unlock_and_is_kept_for_a_retry(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     first = _pending(_user("5"))
@@ -99,10 +116,43 @@ def test_a_notice_that_fails_never_undoes_the_unlock_or_stops_the_sweep(
     def broken(*_args: object) -> None:
         raise RuntimeError("notice store down")
 
-    monkeypatch.setattr("apps.loyalty.services.coins.notify_coins_ready", broken)
+    monkeypatch.setattr("apps.loyalty.handlers.notify_coins_ready", broken)
 
     assert release_due_coin_grants() == 2
 
     first.refresh_from_db()
     second.refresh_from_db()
     assert first.status == second.status == CoinGrant.Status.UNLOCKED
+    # Not lost: the outbox keeps each event unpublished, and its recovery sweep sends it again.
+    assert _event(first).published_at is None
+    assert _event(second).published_at is None
+
+
+def test_coins_unlocked_by_a_later_completion_send_the_notice() -> None:
+    customer = _user("7")
+    rule = CoinGrantRule.objects.create(name="Second booking unlocks", completions_required=2)
+    grant = _pending(customer, rule=rule)
+    release_due_coin_grants()
+    assert _notices(customer) == []
+
+    with transaction.atomic():
+        unlock_coins_for_customer(customer=customer, completion_count=2)
+
+    grant.refresh_from_db()
+    assert grant.status == CoinGrant.Status.UNLOCKED
+    [notice] = _notices(customer)
+    assert notice.context["target_id"] == str(grant.id)
+
+
+def test_coins_usable_at_once_send_the_notice() -> None:
+    customer = _user("8")
+    CoinGrantRule.objects.create(
+        name="Welcome", coins_amount=25, grant_trigger=CoinGrantRule.GrantTrigger.SIGNUP
+    )
+
+    with transaction.atomic():
+        [grant] = grant_coins(customer=customer, trigger=CoinGrantRule.GrantTrigger.SIGNUP)
+
+    assert grant.status == CoinGrant.Status.UNLOCKED
+    [notice] = _notices(customer)
+    assert notice.context["coins"] == 25

@@ -168,4 +168,29 @@ describe("CompletionDecision", () => {
     expect(init.body.dispute_reason.startsWith("Not finished, Poor quality — z")).toBe(true);
     expect(init.body.dispute_reason.length).toBeLessThanOrEqual(240);
   });
+
+  it("says why a report was refused, from the server, instead of asking to try again", async () => {
+    client.POST.mockResolvedValue({
+      data: undefined,
+      error: {
+        error: {
+          code: "completion_already_answered",
+          message: "This visit was already confirmed.",
+          details: null,
+          retryable: false,
+          request_id: "req_1",
+        },
+      },
+      response: new Response(null, { status: 409 }),
+    });
+    client.GET.mockResolvedValue(ok(submitted()));
+    render(<Decision visit={submitted()} />, { wrapper });
+
+    fireEvent.click(screen.getByRole("button", { name: "Something is not right" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Not working" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+
+    expect(await screen.findByText(/This visit was already confirmed\./)).toBeInTheDocument();
+    expect(screen.queryByText(/try again/)).not.toBeInTheDocument();
+  });
 });

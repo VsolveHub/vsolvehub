@@ -27434,10 +27434,17 @@ components:
           type: string
           format: date-time
           nullable: true
+        worth_paise:
+          type: integer
+          nullable: true
+          description: 'What `coins` are worth at checkout under the active coin value,
+            in paise: the most they can take off a booking. Null when cancelled or
+            no coin value is set.'
       required:
       - coins
       - status
       - usable_from
+      - worth_paise
     CoinsRewardStatusEnum:
       enum:
       - WAITING

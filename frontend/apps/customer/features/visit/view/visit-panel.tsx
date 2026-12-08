@@ -175,6 +175,7 @@ export function VisitPanel({
   // sheet still has to open.
   const confirm = useConfirmCompletion();
   const [thanksClosed, setThanksClosed] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
 
   if (visit.isPending) {
     return (
@@ -212,6 +213,8 @@ export function VisitPanel({
   // While the work waits for the Customer's answer, the answer comes first and the rest folds away.
   const deciding = canRespondToCompletion(data);
   const thanksOpen = confirm.isSuccess && !thanksClosed;
+  // One dialog at a time: the rating waits for the thanks sheet and the coins celebration.
+  const otherDialogOpen = thanksOpen || celebrating;
   const details = (
     <article className={deciding ? undefined : "rounded-card border border-line bg-surface p-5 shadow-xs"}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -385,7 +388,7 @@ export function VisitPanel({
 
       <BookingSupport reference={groupId ?? data.id} />
 
-      {isVisitWorkComplete(data.status) ? (
+      {isVisitWorkComplete(data.status) && !otherDialogOpen ? (
         <VisitFeedbackForm bookingId={data.id} isComplete />
       ) : null}
 
@@ -397,7 +400,7 @@ export function VisitPanel({
         />
       ) : null}
       {/* Coins that arrived after the thanks sheet, or an auto-confirmed visit: once, on the next open. */}
-      <CoinsCelebration visits={[data]} paused={confirm.isSuccess} />
+      <CoinsCelebration visits={[data]} paused={confirm.isSuccess} onShowingChange={setCelebrating} />
     </div>
   );
 }

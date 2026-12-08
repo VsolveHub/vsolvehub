@@ -11,9 +11,6 @@ import { CoinsCelebration } from "./coins-earned";
 
 jest.mock("lottie-react-native", () => () => null);
 
-// The coin value never loads here: the "Worth up to" line is simply left out.
-jest.mock("@vsolve/mobile-core", () => ({ getApiClient: () => ({ GET: () => new Promise(() => {}) }) }));
-
 function finished(id: string, coinsReward: Visit["coins_reward"]): Visit {
   return {
     id,
@@ -44,12 +41,13 @@ afterEach(async () => {
 
 describe("CoinsCelebration", () => {
   it("shows once per visit, with when the coins can be used", async () => {
-    const visit = finished("b-once", { coins: 50, status: "WAITING", usable_from: "2026-12-12T09:00:00Z" });
+    const visit = finished("b-once", { coins: 50, status: "WAITING", usable_from: "2026-12-12T09:00:00Z", worth_paise: null });
 
     const first = await render(<CoinsCelebration visits={[visit]} />, { wrapper });
     expect(await screen.findByText("V Coins earned")).toBeTruthy();
     expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith("V Coins earned");
     expect(screen.getByText("Usable from Sat, 12 Dec")).toBeTruthy();
+    // No coin value from the server: the "Worth up to" line is left out, never guessed.
     expect(screen.queryByText(/Worth up to/)).toBeNull();
     first.unmount();
 
@@ -60,7 +58,7 @@ describe("CoinsCelebration", () => {
 
   it("never for cancelled coins", async () => {
     await render(
-      <CoinsCelebration visits={[finished("b-cancelled", { coins: 50, status: "CANCELLED", usable_from: null })]} />,
+      <CoinsCelebration visits={[finished("b-cancelled", { coins: 50, status: "CANCELLED", usable_from: null, worth_paise: null })]} />,
       { wrapper },
     );
     await new Promise((resolve) => setTimeout(resolve, 50));

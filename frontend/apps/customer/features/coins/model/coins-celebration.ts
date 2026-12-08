@@ -41,11 +41,6 @@ export function shouldCelebrateCoins({ visit, celebrated }: { visit: Visit; cele
   return Number.isFinite(age) && age <= CELEBRATE_WITHIN_MS;
 }
 
-/** What the coins are worth at checkout, from the server's burn policy; null when unknown. */
-export function coinsWorthPaise(coins: number, coinValuePaise: number | undefined): number | null {
-  return coinValuePaise === undefined ? null : coins * coinValuePaise;
-}
-
 function celebratedKey(bookingId: string): string {
   return `vsolve.celebrated.coins.${bookingId}`;
 }

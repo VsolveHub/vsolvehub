@@ -8,9 +8,9 @@ import pytest
 from django.utils import timezone
 
 from apps.identity.models import User
-from apps.loyalty.models import CoinGrant
+from apps.loyalty.models import CoinBurnPolicy, CoinGrant
+from apps.loyalty.selectors import coins_reward_for_booking
 from apps.loyalty.services.holds import cancel_pending_rewards_for_source
-from apps.loyalty.services.rewards import coins_reward_for_booking
 from tests.fulfilment.conftest import create_booked_group
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -104,16 +104,46 @@ def test_a_refund_in_the_waiting_period_cancels_them() -> None:
     assert (reward.coins, reward.status, reward.usable_from) == (50, "CANCELLED", None)
 
 
-def test_cancelled_grants_do_not_count_while_others_live() -> None:
+def test_cancelled_or_reversed_grants_do_not_count_while_others_live() -> None:
     customer = _user("5")
     booking_id = uuid.uuid4()
     _grant(customer, booking_id, coins=50, status=CoinGrant.Status.UNLOCKED)
     _grant(customer, booking_id, coins=30, status=CoinGrant.Status.REVERSED)
+    _grant(customer, booking_id, coins=20, status=CoinGrant.Status.CANCELLED)
 
     reward = coins_reward_for_booking(customer_id=customer.id, booking_id=booking_id)
 
     assert reward is not None
     assert (reward.coins, reward.status) == (50, "READY")
+
+
+def test_coins_that_can_be_spent_are_ready_even_while_others_are_locked() -> None:
+    customer = _user("12")
+    booking_id = uuid.uuid4()
+    _grant(customer, booking_id, coins=50, status=CoinGrant.Status.UNLOCKED)
+    _grant(customer, booking_id, coins=20, status=CoinGrant.Status.PROMISED)
+
+    reward = coins_reward_for_booking(customer_id=customer.id, booking_id=booking_id)
+
+    assert reward is not None
+    assert (reward.coins, reward.status, reward.usable_from) == (70, "READY", None)
+
+
+def test_the_server_says_what_the_coins_are_worth() -> None:
+    customer = _user("13")
+    booking_id = uuid.uuid4()
+    _grant(customer, booking_id, coins=50, status=CoinGrant.Status.UNLOCKED)
+
+    # No coin value set yet: the worth is unknown, never guessed.
+    before = coins_reward_for_booking(customer_id=customer.id, booking_id=booking_id)
+    assert before is not None
+    assert before.worth_paise is None
+
+    CoinBurnPolicy.objects.create(max_burn_percent=20, coin_value_paise=10, is_active=True)
+    reward = coins_reward_for_booking(customer_id=customer.id, booking_id=booking_id)
+
+    assert reward is not None
+    assert reward.worth_paise == 500
 
 
 def test_another_customers_grant_never_shows() -> None:
@@ -145,3 +175,4 @@ def test_the_visit_read_carries_the_customers_own_coins_only() -> None:
     assert reward["coins"] == 50
     assert reward["status"] == "WAITING"
     assert reward["usable_from"] is not None
+    assert "worth_paise" in reward

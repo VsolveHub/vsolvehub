@@ -30,7 +30,8 @@ function completed(coinsReward: Visit["coins_reward"]): Visit {
   } as Visit;
 }
 
-const READY = { coins: 50, status: "READY", usable_from: null } as const;
+// Worth comes from the server with the coins: 50 coins at its coin value.
+const READY = { coins: 50, status: "READY", usable_from: null, worth_paise: 500 } as const;
 
 /** The visit read answers `answers` in turn, then the last one for ever. */
 function serveVisit(...answers: Visit["coins_reward"][]) {
@@ -40,9 +41,6 @@ function serveVisit(...answers: Visit["coins_reward"][]) {
       const answer = answers[Math.min(call, answers.length - 1)] ?? null;
       call += 1;
       return Promise.resolve(ok(completed(answer)));
-    }
-    if (path === "/api/v1/customer/coins/") {
-      return Promise.resolve(ok({ active_burn_policy: { coin_value_paise: 10 } }));
     }
     return Promise.reject(new Error(`unexpected ${path}`));
   });
