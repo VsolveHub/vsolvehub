@@ -11,16 +11,15 @@ import type { SectionNavItem } from "@/features/workspace/view/section-nav";
  * partner on `/stays/bookings` seeing a control that offers only what the page
  * they are on remembered to list.
  *
- * `Properties` is `/stays` itself: the ads. `Enquiries` is a guest asking, which
- * has no money in it yet. `Bookings` is a guest who has paid. The three were one
- * page with two cards appended, and the order here matches the order a stay
- * actually moves through them.
+ * `Properties` is `/stays` itself: the ads. `Enquiries` is a guest asking and
+ * `Visits` a guest coming to look. Stays launch enquiry and visits only (owner
+ * decision, 8 December 2026), so the paid `Bookings` screen is off the nav; its
+ * route stays for the day online booking opens.
  *
  * `labelKey` is a `stays.` catalogue key; `useStaySections` resolves it.
  */
 export const STAY_SECTIONS: ReadonlyArray<{ href: string; labelKey: string }> = [
   { href: "/stays", labelKey: "stays.sections.properties" },
-  { href: "/stays/bookings", labelKey: "stays.sections.bookings" },
   { href: "/stays/enquiries", labelKey: "stays.sections.enquiries" },
   { href: "/stays/visits", labelKey: "stays.sections.visits" },
 ];

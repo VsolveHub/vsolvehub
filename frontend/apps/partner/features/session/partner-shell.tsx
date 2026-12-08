@@ -43,6 +43,7 @@ export function getPartnerChromeMode(pathname: string): PartnerChromeMode {
   if (pathname.startsWith("/apply")) {
     return "onboarding";
   }
+  if (isStaySetupRoute(pathname)) return "focused";
   if (
     pathname === "/home" ||
     pathname === "/work/all" ||
@@ -56,6 +57,14 @@ export function getPartnerChromeMode(pathname: string): PartnerChromeMode {
     return "full";
   }
   return "focused";
+}
+
+/**
+ * Listing a stay property, from adding it to publishing, and the room type editor: these draw
+ * registration's step frame themselves (header with Back and "Step n of 9", bottom action bar).
+ */
+function isStaySetupRoute(pathname: string): boolean {
+  return /^\/stays\/(?:new|properties\/[^/]+\/(?:setup|rooms\/new))\/?$/.test(pathname);
 }
 
 /**
@@ -153,7 +162,8 @@ export function hasOwnFocusedHeader(pathname: string): boolean {
     pathname === "/listings/post" ||
     pathname.startsWith("/listings/") ||
     pathname === "/work/how-day-hire-works" ||
-    pathname.startsWith("/work/jobs")
+    pathname.startsWith("/work/jobs") ||
+    isStaySetupRoute(pathname)
   );
 }
 
@@ -406,12 +416,13 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
     pathname.startsWith("/apply") ||
     pathname.startsWith("/me/documents") ||
     pathname === "/me/application";
+  const isStaysRoute = pathname === "/stays" || pathname.startsWith("/stays/");
 
   return (
     <PartnerHeaderTitleProvider>
-      {(headerTitle) => (
-        <>
-          {/*
+        {(headerTitle) => (
+          <>
+            {/*
             DESKTOP POLICY:
             Field partners (technicians and crew, the SERVICES track) work on their phone: jobs,
             navigation and payouts are phone-only, so on a wide screen they see the "continue on
@@ -419,103 +430,110 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
             owners and employers manage listings and bookings at a desk, so they get the full
             workspace on a computer too (owner decision, Nov 2026).
           */}
-          {phoneOnly && !isRegistrationDocumentsRoute ? (
-            <div className="hidden lg:flex w-full min-h-screen flex-col">
-              <DesktopMobileHandoff
-                application={application.data}
-                name={application.data?.display_name || guard.user?.full_name || guard.user?.display_name}
-                phone={guard.user?.phone_number}
-              />
-            </div>
-          ) : null}
+            {phoneOnly && !isRegistrationDocumentsRoute ? (
+              <div className="hidden lg:flex w-full min-h-screen flex-col">
+                <DesktopMobileHandoff
+                  application={application.data}
+                  name={application.data?.display_name || guard.user?.full_name || guard.user?.display_name}
+                  phone={guard.user?.phone_number}
+                />
+              </div>
+            ) : null}
 
-          {/* MOBILE (< lg) AND REGISTRATION/DOCUMENTS ON DESKTOP */}
-          <div
-            className={cn(
-              "flex min-h-screen w-full flex-col items-center bg-canvas overflow-x-clip",
-              phoneOnly && !isRegistrationDocumentsRoute && "lg:hidden",
-            )}
-          >
+            {/* MOBILE (< lg) AND REGISTRATION/DOCUMENTS ON DESKTOP */}
             <div
               className={cn(
-                "relative flex min-h-screen w-full max-w-md flex-col border-x border-line/50 shadow-sm",
-                // Wide on a computer for registration and documents, and for desk partners'
-                // whole workspace; a phone-width column otherwise.
-                (isRegistrationDocumentsRoute || deskWorkspace) &&
-                  "lg:max-w-none lg:border-x-0 lg:shadow-none",
-                isDarkHero ? "bg-[var(--color-ink-900)]" : "bg-canvas",
+                "flex min-h-screen w-full flex-col items-center bg-canvas overflow-x-clip",
+                phoneOnly && !isRegistrationDocumentsRoute && "lg:hidden",
               )}
             >
-              {chromeMode === "full" ? (
-                <div className={isDarkHero ? "sticky top-0 z-30 bg-[var(--color-ink-900)]" : "sticky top-0 z-30 bg-surface"}>
-                  <header className="border-b border-line bg-surface px-4 pb-3 pt-[max(0.625rem,env(safe-area-inset-top))] lg:px-8 lg:py-3">
-                    <div className="flex items-center justify-between lg:mx-auto lg:w-full lg:max-w-7xl lg:gap-8">
-                      <Link
-                        href={isApprovedPartner && !deskWorkspace ? "/me/documents" : "/home"}
-                        className="flex min-h-11 min-w-0 items-center gap-2 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
-                      >
-                        <Logo className="text-base h-7 w-auto" />
-                      </Link>
-
-                      {deskWorkspace ? (
-                        <DesktopPrimaryNav items={primaryNav} workspaceKeys={workspaceKeys} />
-                      ) : isApprovedPartner && isRegistrationDocumentsRoute ? (
-                        <div className="hidden lg:flex items-center gap-2">
-                          <span className="text-sm font-bold text-navy-900">
-                            Partner Application & Documents Hub
-                          </span>
-                        </div>
-                      ) : null}
-
-                      <div className="flex items-center gap-1">
-                        {/* On a phone, Sign out lives under Me; the header has the account shortcut. */}
-                        {isApprovedPartner ? (
-                          <Link
-                            href="/me"
-                            aria-label="Account"
-                            className="inline-flex size-10 items-center justify-center rounded-full text-text hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action lg:hidden"
-                          >
-                            <UserCircle2 size={24} strokeWidth={1.7} aria-hidden />
-                          </Link>
-                        ) : null}
-                        <Button
-                          variant="ghost"
-                          className={isApprovedPartner ? "hidden lg:inline-flex" : undefined}
-                          onClick={() => logout.mutate()}
-                          loading={logout.isPending}
-                          loadingLabel={t("common.signingOut")}
+              <div
+                className={cn(
+                  "relative flex min-h-screen w-full max-w-md flex-col border-x border-line/50 shadow-sm",
+                  // Stay forms and inventory use the available tablet width too.
+                  isStaysRoute && "sm:max-w-none sm:border-x-0 sm:shadow-none",
+                  isStaySetupRoute(pathname) && "pt-[env(safe-area-inset-top)]",
+                  // Wide on a computer for registration and documents, and for desk partners'
+                  // whole workspace; a phone-width column otherwise.
+                  (isRegistrationDocumentsRoute || deskWorkspace) &&
+                  "lg:max-w-none lg:border-x-0 lg:shadow-none",
+                  isDarkHero ? "bg-[var(--color-ink-900)]" : "bg-canvas",
+                )}
+              >
+                {chromeMode === "full" ? (
+                  <div className={isDarkHero ? "sticky top-0 z-30 bg-[var(--color-ink-900)]" : "sticky top-0 z-30 bg-surface"}>
+                    <header className="border-b border-line bg-surface px-4 pb-3 pt-[max(0.625rem,env(safe-area-inset-top))] lg:px-8 lg:py-3">
+                      <div className="flex items-center justify-between lg:mx-auto lg:w-full lg:max-w-7xl lg:gap-8">
+                        <Link
+                          href={isApprovedPartner && !deskWorkspace ? "/me/documents" : "/home"}
+                          className="flex min-h-11 min-w-0 items-center gap-2 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                         >
-                          {t("common.signOut")}
-                        </Button>
+                          <Logo className="text-base h-7 w-auto" />
+                        </Link>
+
+                        {deskWorkspace ? (
+                          <DesktopPrimaryNav items={primaryNav} workspaceKeys={workspaceKeys} />
+                        ) : isApprovedPartner && isRegistrationDocumentsRoute ? (
+                          <div className="hidden lg:flex items-center gap-2">
+                            <span className="text-sm font-bold text-navy-900">
+                              Partner Application & Documents Hub
+                            </span>
+                          </div>
+                        ) : null}
+
+                        <div className="flex items-center gap-1">
+                          {/* On a phone, Sign out lives under Me; the header has the account shortcut. */}
+                          {isApprovedPartner ? (
+                            <Link
+                              href="/me"
+                              aria-label="Account"
+                              className="inline-flex size-10 items-center justify-center rounded-full text-text hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action lg:hidden"
+                            >
+                              <UserCircle2 size={24} strokeWidth={1.7} aria-hidden />
+                            </Link>
+                          ) : null}
+                          <Button
+                            variant="ghost"
+                            className={isApprovedPartner ? "hidden lg:inline-flex" : undefined}
+                            onClick={() => logout.mutate()}
+                            loading={logout.isPending}
+                            loadingLabel={t("common.signingOut")}
+                          >
+                            {t("common.signOut")}
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  </header>
+                    </header>
+                  </div>
+                ) : chromeMode === "focused" && !hasOwnFocusedHeader(pathname) ? (
+                  <FocusedHeader pathname={pathname} titleOverride={headerTitle} />
+                ) : null}
+
+                <ShellContent
+                  paddingBottom={
+                    chromeMode === "full" && isApprovedPartner
+                      ? "pb-32 lg:pb-12"
+                      : isStaySetupRoute(pathname)
+                        ? "pb-[max(1rem,env(safe-area-inset-bottom))] lg:pb-6"
+                        : "pb-0 lg:pb-0"
+                  }
+                >
+                  {children}
+                </ShellContent>
+
+                {chromeMode === "full" &&
+                  isApprovedPartner &&
+                  pathname !== "/me/documents" &&
+                  pathname !== "/me/application" &&
+                  !pathname.startsWith("/apply") ? (
+                  <BottomTabBar items={primaryNav} workspaceKeys={workspaceKeys} />
+                ) : null}
+
+                {isApprovedPartner ? <LiveOfferSheet /> : null}
               </div>
-            ) : chromeMode === "focused" && !hasOwnFocusedHeader(pathname) ? (
-              <FocusedHeader pathname={pathname} titleOverride={headerTitle} />
-            ) : null}
-
-            <ShellContent
-              paddingBottom={
-                chromeMode === "full" && isApprovedPartner ? "pb-32 lg:pb-12" : "pb-0 lg:pb-0"
-              }
-            >
-              {children}
-            </ShellContent>
-
-            {chromeMode === "full" &&
-            isApprovedPartner &&
-            pathname !== "/me/documents" &&
-            pathname !== "/me/application" &&
-            !pathname.startsWith("/apply") ? (
-              <BottomTabBar items={primaryNav} workspaceKeys={workspaceKeys} />
-            ) : null}
-
-            {isApprovedPartner ? <LiveOfferSheet /> : null}
-          </div>
-        </div>
-      </>
-      )}
+            </div>
+          </>
+        )}
     </PartnerHeaderTitleProvider>
   );
 }

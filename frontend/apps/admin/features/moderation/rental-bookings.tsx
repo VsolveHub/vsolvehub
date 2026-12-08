@@ -111,7 +111,7 @@ export function RentalBookings() {
         <EmptyState title="No bookings" description="Rental bookings matching this filter appear here." />
       ) : null}
 
-      <p className="text-xs text-text-secondary">Showing {rows.length} bookings ? Newest first</p>
+      <p className="text-xs text-text-secondary">Showing {rows.length} bookings · Newest first</p>
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
         {rows.map((row) => <li key={row.id} className="rounded-card border border-line bg-surface p-4 sm:p-5">
           <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] xl:items-center">

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { request } from "@vsolve/api-client";
-import { friendlyErrorMessage } from "@vsolve/query";
+import { UserFacingError, friendlyErrorMessage } from "@vsolve/query";
 import { Button, Field, Input, useT, formatMoney } from "@vsolve/ui";
 import { getApiClient } from "@/lib/api/browser";
 import { fetchStaySpaces, type StaySpace } from "../queries";
@@ -31,7 +31,7 @@ function SpaceRates({ space }: { space: StaySpace }) {
   const save = useMutation({
     mutationFn: async () => {
       const rates = Object.fromEntries(Object.entries(draft).filter(([, value]) => value.trim()).map(([period, value]) => [period, Math.round(Number(value) * 100)]));
-      if (!Object.keys(rates).length || Object.values(rates).some(value => !Number.isSafeInteger(value) || value < 1 || value > 100000000)) throw new Error(t("stays.inventory.invalidPrice"));
+      if (!Object.keys(rates).length || Object.values(rates).some(value => !Number.isSafeInteger(value) || value < 1 || value > 100000000)) throw new UserFacingError(t("stays.inventory.invalidPrice"));
       return request(() => getApiClient().PUT("/api/v1/partner/stays/spaces/{space_id}", { params: { path: { space_id: space.id } }, body: { rates } }));
     },
     onSuccess: () => { setEditing(false); void qc.invalidateQueries({ queryKey: ["partner-stays"] }); },

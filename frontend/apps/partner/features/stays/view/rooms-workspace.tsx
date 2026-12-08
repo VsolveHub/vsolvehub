@@ -13,22 +13,35 @@ import { ConfigurationEditor } from "./configuration-editor";
 import { FloorManager, RoomEditor, RoomsInventory } from "./rooms-inventory";
 import { GuestPreview } from "./guest-preview";
 import { roomGroups } from "./room-management-model";
-import { BookableInventory } from "./bookable-inventory";
+import { stepPath, type FlowStep } from "./setup-status";
+import { StaySetupChrome, savedPropertyAccess } from "./stay-setup-chrome";
 
 export const roomsPath = (id: string) => `/stays/properties/${id}/rooms`;
 
 export function RoomsWorkspace({ propertyId, editor = false }: { propertyId: string; editor?: boolean }) {
   const t = useT();
+  const router = useRouter();
   const editorParams = useSearchParams();
   const properties = useQuery({ queryKey: ["partner-stays", "properties"], queryFn: fetchPartnerStayProperties });
   const taxonomy = useQuery({ queryKey: ["partner-stays", "taxonomy"], queryFn: fetchStayTaxonomy });
   if (properties.isPending) return <div className="mx-auto max-w-6xl p-6"><Skeleton className="h-80 w-full" /></div>;
-  if (properties.isError) return <div className="mx-auto max-w-6xl space-y-5 p-6"><p role="alert" className="text-danger-text">{friendlyErrorMessage(properties.error)}</p><Button onClick={() => void properties.refetch()}>{t("common.retry")}</Button></div>;
+  if (properties.isError) return <div className="mx-auto max-w-6xl space-y-5 p-6"><Link className="inline-flex min-h-11 items-center text-sm font-semibold text-text-link" href="/stays">{t("stays.rooms.backToYourProperties85")}</Link><p role="alert" className="text-danger-text">{friendlyErrorMessage(properties.error)}</p><Button onClick={() => void properties.refetch()}>{t("common.retry")}</Button></div>;
   const property = properties.data.find((p) => p.id === propertyId);
   if (!property) return <div className="mx-auto max-w-6xl space-y-4 p-6"><h1 className="text-xl font-bold text-navy-900">{t("stays.rooms.propertyNotFound84")}</h1><Link className="text-text-link underline" href="/stays">{t("stays.rooms.backToYourProperties85")}</Link></div>;
   const variant = stayPropertyTypes(taxonomy.data ?? []).find((v) => v.variant.id === property.variant)?.variant;
+  // Opened from the listing setup's rooms page: it is a page of that flow, in the same frame.
+  if (editor && editorParams.get("from") === "setup") {
+    const open = (step: Exclude<FlowStep, "type">) => router.push(stepPath(property.id, step));
+    return (
+      <StaySetupChrome step="rooms" wide onBack={() => open("rooms")} access={savedPropertyAccess(property, open)}>
+        <div className="flex flex-col gap-6">
+          <ConfigurationEditor key={editorParams.toString()} property={property} variant={variant} />
+        </div>
+      </StaySetupChrome>
+    );
+  }
   return <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-5 sm:px-6 sm:py-8">
-    <nav aria-label={t("stays.rooms.breadcrumb")} className="flex flex-wrap items-center gap-2 text-xs text-text-muted"><Link href="/stays" className="inline-flex items-center gap-1.5 text-text-link hover:underline"><ArrowLeft className="size-3.5" />Stays</Link><span>/</span><Link href={roomsPath(propertyId)} className="max-w-32 truncate text-text-link sm:max-w-64">{property.title}</Link><span>/</span><span>{editor ? "Room setup" : "Rooms & availability"}</span></nav>
+    {!editor ? <nav aria-label={t("stays.rooms.breadcrumb")} className="flex flex-wrap items-center gap-2 text-xs text-text-muted"><Link href="/stays" className="inline-flex items-center gap-1.5 text-text-link hover:underline"><ArrowLeft className="size-3.5" />Stays</Link><span>/</span><Link href={roomsPath(propertyId)} className="max-w-32 truncate text-text-link sm:max-w-64">{property.title}</Link><span>/</span><span>Rooms & availability</span></nav> : null}
     {editor ? <ConfigurationEditor key={editorParams.toString()} property={property} variant={variant} /> : <RoomsDashboard key={property.id} property={property} />}
   </div>;
 }
@@ -85,7 +98,7 @@ function RoomsDashboard({ property }: { property: StayProperty }) {
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_256px]">
         <section className="min-w-0 space-y-4">
-          <div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold tracking-tight text-navy-900 sm:text-lg">{t("stays.rooms.yourRoomTypes91")}<span className="ml-1 rounded border border-line bg-surface px-1.5 py-0.5 align-middle text-[11px] font-medium text-text-muted">{groups.length}</span></h2><span className="shrink-0 text-xs text-text-muted">{property.price_period === "NIGHT" ? "Nightly" : "Monthly"} {t("stays.rooms.stays92")}</span></div>
+          <div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold tracking-tight text-navy-900 sm:text-lg">{t("stays.rooms.yourRoomTypes91")}<span className="ml-1 rounded border border-line bg-surface px-1.5 py-0.5 align-middle text-[11px] font-medium text-text-muted">{groups.length}</span></h2></div>
 
           {groups.length ? <>
             <div className="space-y-4 rounded-card border border-line bg-surface p-4">
@@ -99,7 +112,6 @@ function RoomsDashboard({ property }: { property: StayProperty }) {
             </div>
             {spaces.isError ? <p role="alert" className="text-sm text-danger-text">{friendlyErrorMessage(spaces.error)}</p> : null}
             <RoomsInventory property={property} spaces={spaces.data ?? []} query={query} status={filter} floor={floor} groupBy={groupBy} onAdd={setAddTo} />
-            <Card><BookableInventory propertyId={property.id} /></Card>
           </> : <Card className="text-center"><BedDouble className="mx-auto mb-5 size-8 text-navy-700" /><p className="text-[11px] font-semibold uppercase tracking-widest text-text-muted">Your property is ready</p><h2 className="mt-3 text-xl font-semibold text-navy-900">{t("stays.rooms.addYourFirstRoomType99")}</h2><p className="mx-auto mb-6 mt-3 max-w-md text-sm leading-relaxed text-text-secondary">{t("stays.rooms.chooseATypeSetTheFacilitiesAndPriceThenAddRoomsByFloor100")}</p><Link href={`${roomsPath(property.id)}/new`} className={buttonStyles({})}><Plus className="size-4" />Add room type</Link><div className="mt-3"><Button variant="ghost" onClick={() => setFloorsOpen(true)}>{t("stays.rooms.setUpFloors101")}</Button></div></Card>}
 
           <p className="flex items-start gap-1.5 px-1 text-xs leading-relaxed text-text-muted"><LockKeyhole className="mt-0.5 size-3.5 shrink-0" />{t("stays.rooms.roomNumbersAndInventoryControlsAreVisibleOnlyToYou102")}</p>

@@ -8,7 +8,7 @@ import {
   unwrap,
   type Schemas,
 } from "@vsolve/api-client";
-import { SESSION_STATE } from "@vsolve/query";
+import { SESSION_STATE, UserFacingError } from "@vsolve/query";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useT } from "@vsolve/ui";
 
@@ -271,7 +271,7 @@ export function useUploadCrewDocument() {
       // A deadline already past means the clock or the round trip is badly off;
       // sending bytes at it would waste the whole transfer.
       if (isUploadExpired(grant.expires_at)) {
-        throw new Error(t("crew.upload.expired"));
+        throw new UserFacingError(t("crew.upload.expired"));
       }
 
       report({ phase: "uploading", percent: 0 });
@@ -332,10 +332,10 @@ function putSignedBytes(
         resolve();
         return;
       }
-      reject(new Error(t("crew.upload.storageRefused", { status: xhr.status })));
+      reject(new UserFacingError(t("crew.upload.storageRefused", { status: xhr.status })));
     };
-    xhr.onerror = () => reject(new Error(t("crew.upload.unreachable")));
-    xhr.onabort = () => reject(new Error(t("crew.upload.cancelled")));
+    xhr.onerror = () => reject(new UserFacingError(t("crew.upload.unreachable")));
+    xhr.onabort = () => reject(new UserFacingError(t("crew.upload.cancelled")));
     xhr.send(file);
   });
 }

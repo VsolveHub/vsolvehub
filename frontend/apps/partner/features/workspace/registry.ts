@@ -254,7 +254,6 @@ export const RENTAL_TAP_FIRST_NAV: readonly WorkspaceNavItem[] = [
 export const STAY_TAP_FIRST_NAV: readonly WorkspaceNavItem[] = [
   { href: "/home", label: "Home", icon: Home },
   { href: "/stays", label: "Stays", icon: FolderKanban, activePrefix: "/stays" },
-  { href: "/stays/bookings", label: "Bookings", icon: ClipboardList, desktopOnly: true },
   { href: "/stays/enquiries", label: "Enquiries", icon: ClipboardList, desktopOnly: true },
   { href: "/stays/visits", label: "Visits", icon: CalendarClock, desktopOnly: true },
   { href: "/money", label: "Money", icon: Wallet },

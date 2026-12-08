@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { StayRoom, StayUnit } from "../queries";
-import { buildRoomInventory, matchingRooms, roomGroups } from "./room-management-model";
+import {
+  buildRoomInventory,
+  matchingRooms,
+  parseRoomNumbers,
+  roomBatches,
+  RoomNumberError,
+  roomGroups,
+} from "./room-management-model";
 
 describe("configuration inventory", () => {
   it("groups configurations by the root id without combining unrelated types with equal names", () => {
@@ -35,5 +42,64 @@ describe("configuration inventory", () => {
   it("combines availability and floor filters", () => {
     const rooms = [{ number: "101", floor: "Ground", status: "AVAILABLE" }, { number: "102", floor: "Ground", status: "BOOKED" }, { number: "201", floor: "1st floor", status: "AVAILABLE" }] as StayRoom[];
     expect(matchingRooms(rooms, "AVAILABLE", "Ground").map((r) => r.number)).toEqual(["101"]);
+  });
+});
+
+describe("parseRoomNumbers", () => {
+  const problem = (input: string) => {
+    try {
+      parseRoomNumbers(input);
+    } catch (cause) {
+      return cause instanceof RoomNumberError ? [cause.code, cause.part] : ["other", String(cause)];
+    }
+    return null;
+  };
+
+  it("expands ranges and keeps single numbers, in the order typed", () => {
+    expect(parseRoomNumbers("101-103, 110, G1")).toEqual(["101", "102", "103", "110", "G1"]);
+    expect(parseRoomNumbers(" 201 – 202 ,, ")).toEqual(["201", "202"]);
+  });
+
+  it("keeps the prefix and the zero padding of a range", () => {
+    expect(parseRoomNumbers("G01-G03")).toEqual(["G01", "G02", "G03"]);
+    expect(parseRoomNumbers("A8-10")).toEqual(["A8", "A9", "A10"]);
+  });
+
+  it("returns nothing for an empty entry", () => {
+    expect(parseRoomNumbers("  ,  ")).toEqual([]);
+  });
+
+  it("refuses mixed prefixes, backwards ranges and ranges over the limit, with a code", () => {
+    expect(problem("A1-B3")).toEqual(["mixedPrefix", "A1-B3"]);
+    expect(problem("105-101")).toEqual(["backwards", "105-101"]);
+    expect(problem("1-51")).toEqual(["tooMany", "1-51"]);
+    expect(parseRoomNumbers("1-50")).toHaveLength(50);
+  });
+
+  it("refuses a number listed twice, ignoring case", () => {
+    expect(problem("101-103, 102")).toEqual(["repeated", "102"]);
+    expect(problem("g1, G1")).toEqual(["repeated", "G1"]);
+  });
+});
+
+describe("roomBatches", () => {
+  it("sends a new room type's rooms floor by floor, in the order typed", () => {
+    expect(
+      roomBatches({ room_numbers: ["101", "G1", "102"], room_floors: ["1st floor", "Ground floor", "1st floor"] }),
+    ).toEqual([
+      { floor: "1st floor", numbers: ["101", "102"] },
+      { floor: "Ground floor", numbers: ["G1"] },
+    ]);
+  });
+
+  it("splits a floor into calls of at most 50 rooms", () => {
+    const numbers = Array.from({ length: 120 }, (_, index) => String(index + 1));
+    const batches = roomBatches({ room_numbers: numbers, room_floors: numbers.map(() => "Ground floor") });
+    expect(batches.map((batch) => batch.numbers.length)).toEqual([50, 50, 20]);
+    expect(batches.flatMap((batch) => batch.numbers)).toEqual(numbers);
+  });
+
+  it("makes no call when there are no rooms", () => {
+    expect(roomBatches({ room_numbers: [], room_floors: [] })).toEqual([]);
   });
 });

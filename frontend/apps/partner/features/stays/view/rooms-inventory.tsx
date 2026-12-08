@@ -3,14 +3,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
 import { useT, Badge, Button, Card, Field, Input, Select, Sheet, formatMoney } from "@vsolve/ui";
-import { ChevronDown, ChevronUp, Layers3, MoreHorizontal, Pencil, Plus } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Layers3, MoreHorizontal, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-import { addPartnerStayRoom, byRoomNumber, partnerStayRoomAction, setPartnerStayFloors, updatePartnerStayRoom, type StayProperty, type StayRoom, type StaySpace, type StayUnit } from "../queries";
-import { configName, configurationFacilities, matchingRooms, roomGroups } from "./room-management-model";
+import { addPartnerStayRooms, byRoomNumber, partnerStayRoomAction, periodKey, setPartnerStayFloors, unitPrices, updatePartnerStayRoom, type StayProperty, type StayRoom, type StaySpace, type StayUnit } from "../queries";
+import { MAX_ROOMS_PER_ENTRY, configName, configurationFacilities, matchingRooms, parseRoomNumbers, roomGroups, RoomNumberError } from "./room-management-model";
 import { roomsPath } from "./rooms-workspace";
 
 export function RoomsInventory({ property, spaces, query, status, floor, groupBy, onAdd }: { property: StayProperty; spaces: StaySpace[]; query: string; status: string; floor: string; groupBy: string; onAdd: (rootId: string) => void }) {
@@ -22,7 +22,6 @@ export function RoomsInventory({ property, spaces, query, status, floor, groupBy
   const normalized = query.trim().toLocaleLowerCase();
   const matches = (unit: StayUnit) => (!normalized || [unit.name, configName(unit), ...configurationFacilities(unit), ...(unit.rooms ?? []).map((room) => room.number)].join(" ").toLocaleLowerCase().includes(normalized)) && ((!status && !floor) || matchingRooms(unit.rooms ?? [], status, floor).length > 0);
   const visible = groups.filter((group) => group.configurations.some(matches));
-  const period = property.price_period === "NIGHT" ? "night" : "month";
 
   return <>
     <div className="space-y-4">{visible.map(({ root, configurations }) => {
@@ -41,7 +40,7 @@ export function RoomsInventory({ property, spaces, query, status, floor, groupBy
             {photo && !failedPhotos.has(photo) ? <Image unoptimized width={192} height={192} src={photo} alt={root.name} onError={() => setFailedPhotos((current) => new Set(current).add(photo))} className="size-[72px] rounded-control object-cover sm:size-24" /> : <span role="img" aria-label="Room photo unavailable" className="grid size-[72px] place-items-center rounded-control bg-canvas text-text-muted sm:size-24"><Layers3 className="size-6" /></span>}
             <div className="min-w-0">
               <div className="flex items-start gap-1"><h3 className="min-w-0 flex-1 break-words text-base font-semibold leading-6 tracking-tight text-navy-900 sm:text-lg">{root.name}</h3><Link aria-label={`Edit ${root.name} room type`} href={`${roomsPath(property.id)}/new?edit=${root.id}&type=1`} className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-text-link hover:bg-selected-surface"><Pencil className="size-3.5" /></Link></div>
-              <p className="mt-1 flex flex-wrap items-baseline gap-x-1 text-sm font-semibold text-navy-900">{configurations.length > 1 && <span className="text-xs font-normal text-text-muted">From</span>}<span className="whitespace-nowrap">{formatMoney(Math.min(...configurations.map((unit) => unit.nightly_rate_paise)))}</span><span className="whitespace-nowrap text-xs font-normal text-text-muted">/ {period}</span></p>
+              <p className="mt-1 text-sm font-semibold text-navy-900">{unitPrices(root, property.price_period).map((price) => `${formatMoney(price.amount_paise)} ${t(periodKey(price.period))}`).join(" · ")}</p>
             </div>
             <div className="hidden pt-1 text-right text-xs text-text-muted sm:block"><p className="font-semibold text-navy-700">{available} {t("stays.rooms.available74")}</p><p className="mt-2 whitespace-nowrap">{booked} {t("stays.rooms.booked75")}{unavailable} {t("stays.rooms.unavailable76")}</p></div>
           </div>
@@ -52,15 +51,15 @@ export function RoomsInventory({ property, spaces, query, status, floor, groupBy
 
         {opened && <div className="border-t border-line px-3 pb-3 sm:px-4 sm:pb-4">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2.5"><span className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">{groupBy === "floor" ? "Floors & rooms" : "Configurations"}</span><Link className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-text-link hover:underline" href={`${roomsPath(property.id)}/new?roomType=${root.id}`}><Plus className="size-3.5" />Create configuration</Link></div>
-          <div className="space-y-3">{groupBy === "floor" ? floorNames.map((name) => <div key={name} className="overflow-hidden rounded-control border border-line"><p className="bg-canvas px-3 py-3 text-sm font-semibold text-navy-900 sm:px-4">{name || "Not assigned"}</p>{filtered.map((unit) => { const rooms = matchingRooms(unit.rooms ?? [], status, floor).filter((room) => (room.floor || "") === name); return rooms.length ? <div key={unit.id}><p className="px-3 pt-3 text-xs text-text-muted sm:px-4">{configName(unit)} · {formatMoney(unit.nightly_rate_paise)}</p><InventoryRows property={property} unit={unit} rooms={rooms} spaces={spaces} onEdit={(room) => setEditing({ unit, room })} /></div> : null; })}</div>) : filtered.map((unit) => {
+          <div className="space-y-3">{groupBy === "floor" ? floorNames.map((name) => <div key={name} className="overflow-hidden rounded-control border border-line"><p className="bg-canvas px-3 py-3 text-sm font-semibold text-navy-900 sm:px-4">{name || "Not assigned"}</p>{filtered.map((unit) => { const rooms = matchingRooms(unit.rooms ?? [], status, floor).filter((room) => (room.floor || "") === name); return rooms.length ? <div key={unit.id}><p className="px-3 pt-3 text-xs text-text-muted sm:px-4">{configName(unit)} · {unitPrices(unit, property.price_period).map((price) => `${formatMoney(price.amount_paise)} ${t(periodKey(price.period))}`).join(" · ")}</p><InventoryRows unit={unit} rooms={rooms} spaces={spaces} onEdit={(room) => setEditing({ unit, room })} /></div> : null; })}</div>) : filtered.map((unit) => {
             const facilityLabels = configurationFacilities(unit);
             const total = (unit.rooms ?? []).length;
             return <div key={unit.id} className="overflow-hidden rounded-control border border-line">
               <div className="bg-canvas p-3 sm:p-4">
-                <div className="grid grid-cols-[minmax(0,1fr)_auto_28px] items-start gap-2"><h4 className="min-w-0 break-words pt-0.5 text-sm font-semibold leading-5 text-navy-900">{configName(unit)}</h4><div className="text-right"><p className="whitespace-nowrap text-sm font-semibold text-navy-900">{formatMoney(unit.nightly_rate_paise)}</p><p className="mt-1 whitespace-nowrap text-[11px] text-text-muted">/ {period} · {total} {total === 1 ? "room" : "rooms"}</p></div><Link aria-label={`Edit ${configName(unit)}`} className="inline-flex size-7 items-center justify-center rounded-control text-text-link hover:bg-selected-surface" href={`${roomsPath(property.id)}/new?edit=${unit.id}`}><MoreHorizontal className="size-4" /></Link></div>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto_28px] items-start gap-2"><h4 className="min-w-0 break-words pt-0.5 text-sm font-semibold leading-5 text-navy-900">{configName(unit)}</h4><div className="text-right">{unitPrices(unit, property.price_period).slice(0, 1).map((price) => <p key={price.period} className="whitespace-nowrap text-sm font-semibold text-navy-900">{formatMoney(price.amount_paise)} <span className="text-[11px] font-normal text-text-muted">{t(periodKey(price.period))}</span></p>)}<p className="mt-1 whitespace-nowrap text-[11px] text-text-muted">{t("stays.floors.roomCount", { count: total })}</p></div><Link aria-label={`Edit ${configName(unit)}`} className="inline-flex size-7 items-center justify-center rounded-control text-text-link hover:bg-selected-surface" href={`${roomsPath(property.id)}/new?edit=${unit.id}`}><MoreHorizontal className="size-4" /></Link></div>
                 {!!facilityLabels.length && <div className="mt-3 flex flex-wrap gap-1.5">{facilityLabels.map((label) => <span key={label} className="rounded border border-line bg-surface px-1.5 py-1 text-[10px] leading-4 text-text-secondary">{label}</span>)}</div>}
               </div>
-              <InventoryRows property={property} unit={unit} rooms={matchingRooms(unit.rooms ?? [], status, floor)} spaces={spaces} onEdit={(room) => setEditing({ unit, room })} />
+              <InventoryRows unit={unit} rooms={matchingRooms(unit.rooms ?? [], status, floor)} spaces={spaces} onEdit={(room) => setEditing({ unit, room })} />
               {!total && <p className="border-t border-line p-3 text-xs leading-relaxed text-text-muted">{t("stays.rooms.configurationReadyAddARoomToMakeItAvailableToGuests80")}</p>}
             </div>;
           })}</div>
@@ -71,7 +70,7 @@ export function RoomsInventory({ property, spaces, query, status, floor, groupBy
   </>;
 }
 
-function InventoryRows({ property, unit, rooms, spaces, onEdit }: { property: StayProperty; unit: StayUnit; rooms: StayRoom[]; spaces: StaySpace[]; onEdit: (room: StayRoom) => void }) {
+function InventoryRows({ unit, rooms, spaces, onEdit }: { unit: StayUnit; rooms: StayRoom[]; spaces: StaySpace[]; onEdit: (room: StayRoom) => void }) {
   const t = useT();
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState<StayRoom | null>(null);
@@ -83,9 +82,8 @@ function InventoryRows({ property, unit, rooms, spaces, onEdit }: { property: St
   return <>
     {rooms.sort(byRoomNumber).map((room) => {
       const roomSpaces = spaces.filter((space) => space.room === room.id && space.kind === "BED");
-      const period = property.price_period ?? "MONTH";
       return <div key={room.id} className="grid grid-cols-[minmax(0,1fr)_160px] items-center gap-2 border-t border-line px-3 py-3 sm:grid-cols-[minmax(0,1fr)_100px_176px] sm:gap-3 sm:px-4">
-      <div className="min-w-0"><p className="break-words text-sm font-medium leading-5 text-navy-900">{room.number}</p><p className="mt-1 text-[11px] leading-relaxed text-text-muted">{room.floor || "Not assigned"}</p>{roomSpaces.length ? <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">{roomSpaces.map((space) => { const rates = space.rates as Record<string, unknown> | undefined; const price = rates?.[period]; return <span key={space.id} className="text-xs text-text-secondary">{space.label}: {typeof price === "number" ? `${formatMoney(price)} / ${period.toLowerCase()}` : "Price not set"}</span>; })}</div> : room.space_count ? <p className="mt-2 text-xs text-text-secondary">{room.space_count} bookable {room.space_count === 1 ? "space" : "spaces"}</p> : null}{roomSpaces.length ? <Link className="mt-1 inline-block text-xs font-semibold text-text-link hover:underline" href="#bookable-prices">{t("stays.inventory.editPrices")}</Link> : null}</div>
+      <div className="min-w-0"><p className="break-words text-sm font-medium leading-5 text-navy-900">{room.number}</p><p className="mt-1 text-[11px] leading-relaxed text-text-muted">{room.floor || "Not assigned"}</p>{roomSpaces.length > 1 ? <p className="mt-1 text-xs text-text-secondary">{t("stays.floors.bedCount", { count: roomSpaces.length })}</p> : null}</div>
       <div className="hidden sm:block"><Badge tone={room.status === "AVAILABLE" ? "success" : "neutral"}>{room.status === "AVAILABLE" ? "Available" : room.status === "BOOKED" ? "Booked" : "Unavailable"}</Badge></div>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_28px] items-center gap-1">
         <Select className="min-h-10 text-xs" aria-label={`Status of ${room.number}`} disabled={mutation.isPending} value={room.status} onChange={(event) => event.target.value === "BOOKED" || room.status === "BOOKED" ? setConfirm(room) : mutation.mutate({ room, status: event.target.value })}>{room.status === "BOOKED" ? <><option value="BOOKED">Booked</option><option value="AVAILABLE">Release room</option></> : <><option value="AVAILABLE">Available</option><option value="BOOKED">Mark booked</option><option value="UNAVAILABLE">Unavailable</option></>}</Select>
@@ -98,18 +96,49 @@ function InventoryRows({ property, unit, rooms, spaces, onEdit }: { property: St
   </>;
 }
 
+/** Rooms on each floor, so a floor that still has rooms is never removed. */
+function roomsOnFloor(property: StayProperty, floor: string): number {
+  return (property.units ?? []).reduce((n, u) => n + (u.rooms ?? []).filter((r) => r.floor === floor).length, 0);
+}
+
+/**
+ * The floors a host manages, as tap chips: tap to add or remove, or type another.
+ *
+ * Controlled, so the setup step can save each tap at once and the sheet below can save them
+ * together. A floor that still has rooms cannot be removed; the chip says how many.
+ */
+export function FloorPicker({ property, floors, onChange, busy = false }: { property: StayProperty; floors: string[]; onChange: (next: string[]) => void; busy?: boolean }) {
+  const t = useT();
+  const [custom, setCustom] = useState("");
+  const [error, setError] = useState("");
+  const choices = [...new Set(["Ground floor", "1st floor", "2nd floor", "3rd floor", "4th floor", "5th floor", ...floors])];
+  function toggle(name: string) {
+    const count = roomsOnFloor(property, name);
+    if (floors.includes(name) && count > 0) return setError(t("stays.floors.hasRooms", { floor: name, count }));
+    setError("");
+    onChange(floors.includes(name) ? floors.filter((f) => f !== name) : [...floors, name]);
+  }
+  function addCustom() {
+    const name = custom.trim().replace(/\s+/g, " ");
+    if (!name) return setError(t("stays.floors.nameMissing"));
+    if (floors.some((f) => f.toLocaleLowerCase() === name.toLocaleLowerCase())) return setError(t("stays.floors.duplicate"));
+    setCustom(""); setError(""); onChange([...floors, name]);
+  }
+  return <div className="space-y-5">
+    <div className="flex flex-wrap gap-2">{choices.map((name) => { const on = floors.includes(name); const count = roomsOnFloor(property, name); return <button key={name} type="button" aria-pressed={on} disabled={busy} onClick={() => toggle(name)} className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition ${on ? "border-selected bg-selected-surface text-navy-700" : "border-line bg-surface text-text-secondary hover:border-selected"}`}>{on ? <Check className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}{name}{on && count > 0 ? <span className="rounded-full bg-surface px-2 text-xs font-bold text-text-muted">{t("stays.floors.roomCount", { count })}</span> : null}</button>; })}</div>
+    <div className="flex gap-2"><Input aria-label={t("stays.rooms.addAnotherFloor55")} placeholder={t("stays.floors.otherPlaceholder")} value={custom} maxLength={60} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} /><Button variant="outline" className="shrink-0" disabled={busy} onClick={addCustom}>{t("stays.rooms.add57")}</Button></div>
+    {error ? <p role="alert" className="text-sm text-danger-text">{error}</p> : null}
+  </div>;
+}
+
 export function FloorManager({ property, open, onOpenChange }: { property: StayProperty; open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useT();
   const qc = useQueryClient();
   const [selected, setSelected] = useState<string[] | null>(null);
-  const [custom, setCustom] = useState("");
-  const [error, setError] = useState("");
   const floors = selected ?? property.managed_floors ?? [];
-  const choices = [...new Set(["Ground", "1st floor", "2nd floor", "3rd floor", "4th floor", "5th floor", ...floors])];
   const mutation = useMutation({ mutationFn: () => setPartnerStayFloors(property.id, floors), onSuccess: (updated) => { qc.setQueryData<StayProperty[]>(["partner-stays", "properties"], (previous) => previous?.map((p) => p.id === updated.id ? updated : p)); setSelected(null); onOpenChange(false); void qc.invalidateQueries({ queryKey: ["partner-stays"] }); } });
-  const close = (next: boolean) => { if (!next) { setSelected(null); setError(""); setCustom(""); mutation.reset(); } onOpenChange(next); };
-  function toggle(name: string) { if (floors.includes(name) && (property.units ?? []).some((u) => (u.rooms ?? []).some((r) => r.floor === name))) { setError("Reassign rooms before removing their floor."); return; } setError(""); setSelected(floors.includes(name) ? floors.filter((f) => f !== name) : [...floors, name]); }
-  return <Sheet side="end" open={open} onOpenChange={close} title={t("stays.rooms.manageFloors53")} description={`${property.title} · Select only the floors you manage.`} footer={<><Button variant="ghost" onClick={() => close(false)}>{t("stays.rooms.cancel2")}</Button><Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>{t("stays.rooms.saveFloors54")}</Button></>}><div className="space-y-6"><div className="flex flex-wrap gap-2">{choices.map((name) => <label key={name} className={`inline-flex cursor-pointer items-center gap-2 rounded-control border px-3 py-2.5 text-sm ${floors.includes(name) ? "border-selected bg-selected-surface text-navy-700" : "border-line bg-surface text-text-secondary"}`}><input type="checkbox" checked={floors.includes(name)} onChange={() => toggle(name)} />{name}</label>)}</div><Field descriptionPlacement="after" label={t("stays.rooms.addAnotherFloor55")} description={t("stays.rooms.forExample6thFloorMezzanineOrTerrace56")}><div className="flex gap-2"><Input value={custom} maxLength={60} onChange={(e) => setCustom(e.target.value)} /><Button variant="outline" onClick={() => { const name = custom.trim().replace(/\s+/g, " "); if (!name) return setError("Enter a floor name."); if (floors.some((f) => f.toLocaleLowerCase() === name.toLocaleLowerCase())) return setError("This floor is already selected."); setSelected([...floors, name]); setCustom(""); setError(""); }}>{t("stays.rooms.add57")}</Button></div></Field><p className="rounded-control border border-line bg-canvas p-4 text-sm leading-relaxed text-text-secondary">{t("stays.rooms.floorsAreAssignedToIndividualRoomsOneConfigurationCanBeUsedOnSeveralFloors58")}</p>{(error || mutation.isError) && <p role="alert" className="text-sm text-danger-text">{error || friendlyErrorMessage(mutation.error)}</p>}</div></Sheet>;
+  const close = (next: boolean) => { if (!next) { setSelected(null); mutation.reset(); } onOpenChange(next); };
+  return <Sheet side="end" open={open} onOpenChange={close} title={t("stays.rooms.manageFloors53")} description={property.title} footer={<><Button variant="ghost" onClick={() => close(false)}>{t("stays.rooms.cancel2")}</Button><Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>{t("stays.rooms.saveFloors54")}</Button></>}><div className="space-y-4"><FloorPicker property={property} floors={floors} onChange={setSelected} busy={mutation.isPending} />{mutation.isError && <p role="alert" className="text-sm text-danger-text">{friendlyErrorMessage(mutation.error)}</p>}</div></Sheet>;
 }
 
 export function RoomEditor({ property, rootId, editing, onClose }: { property: StayProperty; rootId: string; editing?: { unit: StayUnit; room: StayRoom }; onClose: () => void }) {
@@ -120,13 +149,29 @@ export function RoomEditor({ property, rootId, editing, onClose }: { property: S
   const options = (property.units ?? []).filter((u) => (u.room_type || u.id) === rootId);
   const [id, setId] = useState(editing?.unit.id ?? (returning ? search.get("configuration") || rootId : rootId));
   const [number, setNumber] = useState(editing?.room.number ?? (returning ? search.get("number") ?? "" : ""));
-  const [floor, setFloor] = useState(editing?.room.floor ?? (returning ? search.get("floor") ?? "" : ""));
+  // New rooms always sit on a floor; an older room may still have none, so an edit keeps that.
+  const [floor, setFloor] = useState(editing ? (editing.room.floor ?? "") : (returning ? search.get("floor") : "") || (property.managed_floors?.[0] ?? ""));
   const [lookId, setLookId] = useState(editing?.room.look ?? "");
   const [floorsOpen, setFloorsOpen] = useState(false);
   const [error, setError] = useState("");
   const selected = options.find((u) => u.id === id) ?? options[0];
-  const mutation = useMutation({ mutationFn: () => editing ? updatePartnerStayRoom(editing.room.id, { number: number.trim(), floor, ...(lookId ? { look_id: lookId } : {}) }) : addPartnerStayRoom(selected!.id, { number: number.trim(), floor, look_id: lookId || undefined }), onSuccess: () => { void qc.invalidateQueries({ queryKey: ["partner-stays"] }); onClose(); } });
+  // A new entry may name several rooms ("101-105, 110"); an edit renames exactly one.
+  const mutation = useMutation({ mutationFn: async (numbers: string[]) => {
+    if (editing) return updatePartnerStayRoom(editing.room.id, { number: numbers[0]!, floor, ...(lookId ? { look_id: lookId } : {}) });
+    return addPartnerStayRooms(selected!.id, { floor, numbers, look_id: lookId || undefined });
+  }, onSuccess: () => { void qc.invalidateQueries({ queryKey: ["partner-stays"] }); onClose(); } });
   if (!selected) return null;
-  function save() { const cleaned = number.trim(); if (!cleaned) return setError("Enter a room number."); if ((property.units ?? []).flatMap((u) => u.rooms ?? []).some((r) => r.id !== editing?.room.id && r.number.toLocaleLowerCase() === cleaned.toLocaleLowerCase())) return setError("This room number already exists in the property."); setError(""); mutation.mutate(); }
-  return <><Sheet side="end" open={!floorsOpen} onOpenChange={(open) => !open && !floorsOpen && onClose()} title={editing ? "Edit room details" : "Add a room"} description={`${selected.name} · ${property.title}`} footer={<><Button variant="ghost" onClick={onClose}>{t("stays.rooms.cancel2")}</Button><Button disabled={mutation.isPending} onClick={save}>{editing ? "Save changes" : "Add room"}</Button></>}><div className="space-y-6"><div className="grid gap-5 sm:grid-cols-2"><Field descriptionPlacement="after" label={t("stays.rooms.roomNumber59")} required description={t("stays.rooms.visibleOnlyToYou60")}><Input value={number} maxLength={40} placeholder={t("stays.rooms.eg10561")} onChange={(e) => setNumber(e.target.value)} /></Field><Field descriptionPlacement="after" label={t("stays.rooms.floor37")}><Select value={floor} onChange={(e) => e.target.value === "__add__" ? setFloorsOpen(true) : setFloor(e.target.value)}><option value="">Not assigned</option>{(property.managed_floors ?? []).map((f) => <option key={f}>{f}</option>)}<option value="__add__">+ Manage floors</option></Select></Field></div>{!editing && <fieldset><legend className="mb-3 text-sm font-semibold text-navy-900">{t("stays.rooms.chooseAConfiguration62")}</legend><div className="space-y-3">{options.map((u) => <label key={u.id} className={`flex cursor-pointer items-start gap-3 rounded-control border p-4 ${id === u.id ? "border-selected bg-selected-surface" : "border-line bg-surface"}`}><input type="radio" name="room-configuration" className="mt-1 accent-current" checked={id === u.id} onChange={() => { setId(u.id); setLookId(""); }} /><div><strong className="text-sm font-semibold text-navy-900">{configName(u)}</strong><p className="mt-1 text-xs leading-relaxed text-text-secondary">{configurationFacilities(u).join(" · ")}</p><p className="mt-2 text-sm font-semibold text-navy-900">{formatMoney(u.nightly_rate_paise)}<span className="text-xs font-normal text-text-muted"> / {property.price_period === "NIGHT" ? "night" : "month"}</span></p></div></label>)}</div><Link className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-control border border-dashed border-line-strong text-sm text-text-link" href={`${roomsPath(property.id)}/new?roomType=${rootId}&number=${encodeURIComponent(number)}&floor=${encodeURIComponent(floor)}`}><Plus className="size-4" />Create a configuration</Link></fieldset>}{(selected.looks?.length ?? 0) > 1 && <Field descriptionPlacement="after" label={t("stays.rooms.roomPhotos48")}><Select value={lookId || selected.looks?.[0]?.id} onChange={(e) => setLookId(e.target.value)}>{selected.looks?.map((l) => <option key={l.id} value={l.id}>{l.name || "Main photos"}</option>)}</Select></Field>}<p className="rounded-control border border-line bg-canvas p-4 text-sm leading-relaxed text-text-secondary">{configName(selected)} · {formatMoney(selected.nightly_rate_paise)} / {property.price_period === "NIGHT" ? "night" : "month"}. {editing ? "This changes room details only." : "The room shares this configuration’s facilities and photos and starts as available."}</p>{(error || mutation.isError) && <p role="alert" className="text-sm text-danger-text">{error || friendlyErrorMessage(mutation.error)}</p>}</div></Sheet><FloorManager property={property} open={floorsOpen} onOpenChange={setFloorsOpen} /></>;
+  function save() {
+    let numbers: string[];
+    try { numbers = editing ? [number.trim()].filter(Boolean) : parseRoomNumbers(number); } catch (cause) { return setError(cause instanceof RoomNumberError ? t(cause.code === "tooMany" ? "stays.roomsAdd.tooMany" : `stays.roomsAdd.error.${cause.code}`, { part: cause.part, n: MAX_ROOMS_PER_ENTRY }) : String(cause)); }
+    if (!numbers.length) return setError(t("stays.roomsAdd.numberMissing"));
+    if (!editing && !floor) return setError(t("stays.roomsAdd.floorMissing"));
+    if (numbers.length > MAX_ROOMS_PER_ENTRY) return setError(t("stays.roomsAdd.tooMany", { n: MAX_ROOMS_PER_ENTRY }));
+    const taken = new Set((property.units ?? []).flatMap((u) => u.rooms ?? []).filter((r) => r.id !== editing?.room.id).map((r) => r.number.toLocaleLowerCase()));
+    const clash = numbers.filter((n) => taken.has(n.toLocaleLowerCase()));
+    if (clash.length) return setError(t("stays.roomsAdd.taken", { rooms: clash.join(", ") }));
+    setError("");
+    mutation.mutate(numbers);
+  }
+  return <><Sheet side="end" open={!floorsOpen} onOpenChange={(open) => !open && !floorsOpen && onClose()} title={editing ? t("stays.roomsAdd.editTitle") : t("stays.roomsAdd.title")} description={`${selected.name} · ${property.title}`} footer={<><Button variant="ghost" onClick={onClose}>{t("stays.rooms.cancel2")}</Button><Button disabled={mutation.isPending} onClick={save}>{editing ? t("stays.roomsAdd.save") : t("stays.roomsAdd.add")}</Button></>}><div className="space-y-6"><div className="grid gap-5 sm:grid-cols-2"><Field descriptionPlacement="after" label={editing ? t("stays.rooms.roomNumber59") : t("stays.roomsAdd.numbersLabel")} required description={editing ? t("stays.rooms.visibleOnlyToYou60") : t("stays.roomsAdd.numbersHint")}><Input value={number} maxLength={editing ? 40 : 400} placeholder={editing ? t("stays.rooms.eg10561") : "101-105, 110"} onChange={(e) => setNumber(e.target.value)} /></Field><Field descriptionPlacement="after" label={t("stays.rooms.floor37")}><Select value={floor} onChange={(e) => e.target.value === "__add__" ? setFloorsOpen(true) : setFloor(e.target.value)}>{editing ? <option value="">{t("stays.floors.none")}</option> : !floor ? <option value="" disabled>{t("stays.roomsAdd.floorMissing")}</option> : null}{(property.managed_floors ?? []).map((f) => <option key={f}>{f}</option>)}<option value="__add__">+ {t("stays.rooms.manageFloors53")}</option></Select></Field></div>{!editing && <fieldset><legend className="mb-3 text-sm font-semibold text-navy-900">{t("stays.rooms.chooseAConfiguration62")}</legend><div className="space-y-3">{options.map((u) => <label key={u.id} className={`flex cursor-pointer items-start gap-3 rounded-control border p-4 ${id === u.id ? "border-selected bg-selected-surface" : "border-line bg-surface"}`}><input type="radio" name="room-configuration" className="mt-1 accent-current" checked={id === u.id} onChange={() => { setId(u.id); setLookId(""); }} /><div><strong className="text-sm font-semibold text-navy-900">{configName(u)}</strong><p className="mt-1 text-xs leading-relaxed text-text-secondary">{configurationFacilities(u).join(" · ")}</p><p className="mt-2 text-sm font-semibold text-navy-900">{unitPrices(u, property.price_period).map((price) => `${formatMoney(price.amount_paise)} ${t(periodKey(price.period))}`).join(" · ")}</p></div></label>)}</div><Link className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-control border border-dashed border-line-strong text-sm text-text-link" href={`${roomsPath(property.id)}/new?roomType=${rootId}&number=${encodeURIComponent(number)}&floor=${encodeURIComponent(floor)}`}><Plus className="size-4" />{t("stays.setup.rooms.addType")}</Link></fieldset>}{(selected.looks?.length ?? 0) > 1 && <Field descriptionPlacement="after" label={t("stays.rooms.roomPhotos48")}><Select value={lookId || selected.looks?.[0]?.id} onChange={(e) => setLookId(e.target.value)}>{selected.looks?.map((l) => <option key={l.id} value={l.id}>{l.name || t("stays.looks.main")}</option>)}</Select></Field>}<p className="rounded-control border border-line bg-canvas p-4 text-sm leading-relaxed text-text-secondary">{configName(selected)} · {unitPrices(selected, property.price_period).map((price) => `${formatMoney(price.amount_paise)} ${t(periodKey(price.period))}`).join(" · ")}</p>{(error || mutation.isError) && <p role="alert" className="text-sm text-danger-text">{error || friendlyErrorMessage(mutation.error)}</p>}</div></Sheet><FloorManager property={property} open={floorsOpen} onOpenChange={setFloorsOpen} /></>;
 }

@@ -135,7 +135,7 @@ export function AreaRequestsPage() {
           <Field label="Status" showOptional={false}><Select value={status} onChange={(event) => setStatus(event.target.value)}><option value="ALL">All statuses</option><option value="WAITING">Waiting for coverage</option><option value="READY">Ready to notify</option><option value="AREA_FULL">Area full</option><option value="DONE">Completed</option><option value="NOT_VALID">Not valid</option></Select></Field>
           <Field label="Trade" showOptional={false}><Select value={trade} onChange={(event) => setTrade(event.target.value)}><option value="ALL">All trades</option>{Array.from(new Set([...availableTrades, ...(trade !== "ALL" ? [trade] : [])])).map((name) => <option key={name} value={name}>{name}</option>)}</Select></Field>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-text-secondary"><p>{requests.length} PIN codes ? {totalAsks} applicant requests matching filters</p>{status !== "ALL" || trade !== "ALL" || search ? <Button size="sm" variant="ghost" onClick={() => { setStatus("ALL"); setTrade("ALL"); setSearch(""); }}>Reset filters</Button> : null}</div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-text-secondary"><p>{requests.length} PIN codes · {totalAsks} applicant requests matching filters</p>{status !== "ALL" || trade !== "ALL" || search ? <Button size="sm" variant="ghost" onClick={() => { setStatus("ALL"); setTrade("ALL"); setSearch(""); }}>Reset filters</Button> : null}</div>
       </div>
 
       {/* Table Content */}

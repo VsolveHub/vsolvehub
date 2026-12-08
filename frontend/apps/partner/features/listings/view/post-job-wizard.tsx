@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { friendlyErrorMessage } from "@vsolve/query";
+import { UserFacingError, friendlyErrorMessage } from "@vsolve/query";
 import { Badge, Button, Card, Field, Input, QuantityStepper, Textarea, useT, useToast } from "@vsolve/ui";
 import { ArrowLeft, Check, ChevronDown, MapPin, Plus, Search, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -438,7 +438,7 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
   const publish = useMutation({
     mutationFn: async () => {
-      if (!draft.id) throw new Error(t("listings.wizard.errorSaveFirst"));
+      if (!draft.id) throw new UserFacingError(t("listings.wizard.errorSaveFirst"));
       if (draft.status === "PUBLISHED") return preview!;
       return publishJob(draft.id);
     },

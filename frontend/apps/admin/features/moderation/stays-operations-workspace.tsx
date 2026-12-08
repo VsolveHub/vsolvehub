@@ -59,33 +59,55 @@ const TABS = [
 ] as const;
 type StatusFilter = "ALL" | "ACTIVE" | "REMOVED" | "PENDING";
 
+// The reason is stored on the property: the host sees it on a rejected or taken-down listing,
+// so those two say so. Approve and reinstate keep it as an audit note only.
 const ACTION_COPY: Record<
   ModerationAction,
-  { title: string; description: string; confirm: string; danger: boolean }
+  {
+    title: string;
+    description: string;
+    confirm: string;
+    danger: boolean;
+    reasonLabel: string;
+    reasonHint: string;
+    placeholder: string;
+  }
 > = {
   APPROVE: {
-    title: "Approve this stay property",
-    description: "It becomes visible to customers in the stays marketplace.",
+    title: "Approve this listing",
+    description: "It goes live for guests. This host's new listings then go live without a check.",
     confirm: "Approve",
     danger: false,
+    reasonLabel: "Note",
+    reasonHint: "Kept in the audit trail. The host does not see it.",
+    placeholder: "e.g. Photos, address and rooms checked",
   },
   REJECT: {
-    title: "Reject this stay property",
-    description: "It stays off the marketplace. The host can make amendments.",
+    title: "Reject this listing",
+    description: "It stays off Stays. The host fixes it and sends it again.",
     confirm: "Reject",
     danger: true,
+    reasonLabel: "What should the host fix?",
+    reasonHint: "The host sees this on their listing.",
+    placeholder: "e.g. Add clear photos of the rooms",
   },
   REMOVE: {
     title: "Turn off / Take down property",
     description: "Guests will immediately stop seeing this property in search and stays.",
     confirm: "Turn Off Property",
     danger: true,
+    reasonLabel: "Reason",
+    reasonHint: "The host sees this on their listing.",
+    placeholder: "e.g. Guest complaints, wrong address",
   },
   REINSTATE: {
     title: "Reinstate stay property",
     description: "This property will be turned back on and visible to guests.",
     confirm: "Reinstate Property",
     danger: false,
+    reasonLabel: "Note",
+    reasonHint: "Kept in the audit trail. The host does not see it.",
+    placeholder: "e.g. Issue resolved with the host",
   },
 };
 
@@ -97,7 +119,7 @@ function propertyStatusBadge(item: OpsStayProperty) {
     return <Badge tone="danger">Taken Down</Badge>;
   }
   if (item.moderation_status === "PENDING" || item.public_state === "PENDING_REVIEW") {
-    return <Badge tone="neutral">Pending</Badge>;
+    return <Badge tone="warning">To check</Badge>;
   }
   if (item.moderation_status === "REJECTED") {
     return <Badge tone="danger">Rejected</Badge>;
@@ -315,7 +337,7 @@ export function StaysOperationsWorkspace() {
               : "border-line bg-surface hover:bg-surface-sunken"
           }`}
         >
-          <span className="text-xs font-medium text-text-secondary">Pending Approval</span>
+          <span className="text-xs font-medium text-text-secondary">First listings to check</span>
           <span className="mt-1 text-xl font-bold text-navy-900">{counts.pending}</span>
         </button>
 
@@ -373,7 +395,7 @@ export function StaysOperationsWorkspace() {
                       ? "Live"
                       : tab === "REMOVED"
                         ? "Taken Down"
-                        : "Pending"}
+                        : "First listings"}
                 </button>
               ))}
             </div>
@@ -744,16 +766,16 @@ export function StaysOperationsWorkspace() {
           }
         >
           <Field
-            label="Reason for decision"
+            label={copy.reasonLabel}
             required
             showOptional={false}
-            description="Recorded in the permanent audit trail. Guest and host do not see this internal note."
+            description={copy.reasonHint}
           >
             <Textarea
               rows={3}
               value={decisionReason}
               onChange={(event) => setDecisionReason(event.target.value)}
-              placeholder="e.g. Safety policy, unverified listing, fraudulent photos, or host request..."
+              placeholder={copy.placeholder}
             />
           </Field>
           {moderateMutation.isError && (

@@ -1,3 +1,5 @@
+import { UserFacingError } from "@vsolve/query";
+
 import type { StayProperty, StayRoom, StayUnit } from "../queries";
 
 export type RoomGroup = { root: StayUnit; configurations: StayUnit[] };
@@ -13,7 +15,9 @@ export function roomGroups(units: StayUnit[]): RoomGroup[] {
   return [...groups.values()];
 }
 
-export function configurationFacilities(unit: Pick<StayUnit, "attributes">): string[] {
+export function configurationFacilities(
+  unit: Pick<StayUnit, "attributes"> & { custom_features?: string[] },
+): string[] {
   const a = (unit.attributes ?? {}) as Record<string, unknown>;
   return [
     typeof a.ac === "string" ? a.ac : null,
@@ -21,6 +25,8 @@ export function configurationFacilities(unit: Pick<StayUnit, "attributes">): str
     typeof a.bathroom === "string" ? `${a.bathroom} bathroom` : null,
     typeof a.furnishing === "string" ? a.furnishing : null,
     ...(Array.isArray(a.facilities) ? a.facilities.filter((f): f is string => typeof f === "string") : []),
+    // The host's own words, typed in "Add your own" (proposal 0032).
+    ...(Array.isArray(unit.custom_features) ? unit.custom_features.filter((f) => typeof f === "string") : []),
   ].filter((v): v is string => Boolean(v));
 }
 
@@ -41,6 +47,85 @@ export function roomTypeSuggestions(property: StayProperty, suggestions?: string
 
 export type InitialRoomGroup = { id: number; floor: string; mode: "numbers" | "quantity"; numbers: string; quantity: string };
 
+/** Most rooms one entry may create; the server takes the same. */
+export const MAX_ROOMS_PER_ENTRY = 50;
+
+export type RoomNumberProblem = "mixedPrefix" | "backwards" | "tooMany" | "repeated";
+
+/**
+ * A room-number entry the host has to fix. `code` lets a screen show it in the host's language;
+ * the English message stays for callers that show `message` as it is.
+ */
+export class RoomNumberError extends UserFacingError {
+  constructor(
+    readonly code: RoomNumberProblem,
+    readonly part: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "RoomNumberError";
+  }
+}
+
+/**
+ * "101-105, 110, G1" → ["101", "102", "103", "104", "105", "110", "G1"].
+ *
+ * A range needs both ends to share a prefix and their digits ("G01-G05" keeps the zero), so a
+ * host types a floor of rooms once instead of one number at a time. A number listed twice,
+ * ignoring case, is refused here rather than by the server.
+ */
+export function parseRoomNumbers(input: string): string[] {
+  const numbers: string[] = [];
+  for (const part of input.split(",").map((piece) => piece.trim()).filter(Boolean)) {
+    const range = /^([A-Za-z]*)(\d+)\s*[-–]\s*([A-Za-z]*)(\d+)$/.exec(part);
+    if (!range) {
+      numbers.push(part);
+      continue;
+    }
+    const [, prefix = "", from = "", endPrefix = "", to = ""] = range;
+    if (endPrefix && endPrefix.toLowerCase() !== prefix.toLowerCase()) {
+      throw new RoomNumberError("mixedPrefix", part, `"${part}" mixes two different room prefixes.`);
+    }
+    const start = Number(from);
+    const end = Number(to);
+    if (end < start) throw new RoomNumberError("backwards", part, `"${part}" counts backwards.`);
+    if (end - start + 1 > MAX_ROOMS_PER_ENTRY) {
+      throw new RoomNumberError("tooMany", part, `Add up to ${MAX_ROOMS_PER_ENTRY} rooms at a time.`);
+    }
+    const width = from.length;
+    for (let value = start; value <= end; value += 1) {
+      numbers.push(`${prefix}${String(value).padStart(width, "0")}`);
+    }
+  }
+  const seen = new Set<string>();
+  for (const number of numbers) {
+    const key = number.toLocaleLowerCase();
+    if (seen.has(key)) throw new RoomNumberError("repeated", number, `Room ${number} is listed twice.`);
+    seen.add(key);
+  }
+  return numbers;
+}
+
+/**
+ * A new room type's first rooms as calls to the rooms endpoint: one per floor, at most
+ * `MAX_ROOMS_PER_ENTRY` numbers each, floors and numbers in the order typed. The server makes a
+ * room type with no rooms (proposal 0032), so these go in right after it.
+ */
+export function roomBatches(inventory: { room_numbers: string[]; room_floors: string[] }): Array<{ floor: string; numbers: string[] }> {
+  const byFloor = new Map<string, string[]>();
+  inventory.room_numbers.forEach((number, index) => {
+    const floor = inventory.room_floors[index] ?? "";
+    byFloor.set(floor, [...(byFloor.get(floor) ?? []), number]);
+  });
+  const batches: Array<{ floor: string; numbers: string[] }> = [];
+  for (const [floor, numbers] of byFloor) {
+    for (let start = 0; start < numbers.length; start += MAX_ROOMS_PER_ENTRY) {
+      batches.push({ floor, numbers: numbers.slice(start, start + MAX_ROOMS_PER_ENTRY) });
+    }
+  }
+  return batches;
+}
+
 export function buildRoomInventory(groups: InitialRoomGroup[], existing: StayRoom[]) {
   const used = new Set(existing.map((r) => r.number.toLocaleLowerCase()));
   const room_numbers: string[] = [];
@@ -49,11 +134,11 @@ export function buildRoomInventory(groups: InitialRoomGroup[], existing: StayRoo
   for (const group of groups) {
     let numbers: string[];
     if (group.mode === "numbers") {
-      numbers = group.numbers.split(",").map((n) => n.trim()).filter(Boolean);
-      if (!numbers.length) throw new Error("Enter room numbers, or choose Enter quantity.");
+      numbers = parseRoomNumbers(group.numbers);
+      if (!numbers.length) throw new UserFacingError("Enter room numbers, or choose Enter quantity.");
     } else {
       const count = Number(group.quantity);
-      if (!Number.isInteger(count) || count < 1 || count > 500) throw new Error("Enter a quantity between 1 and 500.");
+      if (!Number.isInteger(count) || count < 1 || count > 500) throw new UserFacingError("Enter a quantity between 1 and 500.");
       numbers = Array.from({ length: count }, () => {
         while (used.has(`room ${counter}`)) counter++;
         const name = `Room ${counter++}`;
@@ -63,13 +148,13 @@ export function buildRoomInventory(groups: InitialRoomGroup[], existing: StayRoo
       numbers.forEach((n) => used.delete(n.toLocaleLowerCase()));
     }
     for (const number of numbers) {
-      if (number.length > 40) throw new Error("Room numbers must be 40 characters or fewer.");
-      if (used.has(number.toLocaleLowerCase())) throw new Error(`Room ${number} is already used in this property.`);
+      if (number.length > 40) throw new UserFacingError("Room numbers must be 40 characters or fewer.");
+      if (used.has(number.toLocaleLowerCase())) throw new UserFacingError(`Room ${number} is already used in this property.`);
       used.add(number.toLocaleLowerCase());
       room_numbers.push(number);
       room_floors.push(group.floor);
     }
   }
-  if (room_numbers.length > 500) throw new Error("Add up to 500 rooms at a time.");
+  if (room_numbers.length > 500) throw new UserFacingError("Add up to 500 rooms at a time.");
   return { room_numbers, room_floors, quantity: room_numbers.length };
 }

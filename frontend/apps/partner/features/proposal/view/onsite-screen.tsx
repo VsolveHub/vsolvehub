@@ -1,7 +1,7 @@
 "use client";
 
 import { Card, ErrorState, Skeleton, SkeletonRegion, buttonStyles, useT } from "@vsolve/ui";
-import { describeError } from "@vsolve/query";
+import { UserFacingError, describeError } from "@vsolve/query";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -96,7 +96,7 @@ function OnsiteEstimate({
   if (query.isError || query.data === undefined) {
     const presentation = query.error
       ? describeError(query.error, "read")
-      : describeError(new Error(t("proposal.screens.onsite.didNotLoad")), "read");
+      : describeError(new UserFacingError(t("proposal.screens.onsite.didNotLoad")), "read");
     const forbidden = isEnquiryForbidden(query.error);
     return (
       <div className="flex flex-col gap-4">

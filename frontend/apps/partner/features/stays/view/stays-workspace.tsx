@@ -1,58 +1,44 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Button, EmptyState, useT } from "@vsolve/ui";
-import { useEffect, useMemo, useState } from "react";
+import { Badge, EmptyState, buttonStyles, useT } from "@vsolve/ui";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 
 import {
-  fetchPartnerDefaultLocation,
   fetchPartnerStayProperties,
   fetchStayTaxonomy,
   stayPropertyTypes,
   type StayTaxonomyVariant,
-  type StayProperty,
 } from "@/features/stays/queries";
 import { useStaySections } from "@/features/stays/view/stay-sections";
 import { SectionNav } from "@/features/workspace/view/section-nav";
 
 import { PropertyCard } from "./property-card";
-import { PropertyCreateForm } from "./property-create-form";
 import { StaySummaryCards } from "./stay-summary-cards";
 
 /**
  * A host's properties, each with its rooms, details, photos and visibility on its own card.
  *
- * The flow is: add a property (type, name, location, photos) → add rooms on its
- * card → publish. Most properties go live at once; a host's first paid-booking
- * property is checked once by Operations. Pausing hides a property without losing
- * anything, and archiving tucks it away — nothing here deletes data.
+ * Adding a property is its own flow at `/stays/new`, one page per step in registration's frame:
+ * type, name and area, about the place, what's there, photos → floors, room types and rooms,
+ * visiting hours → publish. Operations checks only a host's first listing; later ones go live at
+ * once. Pausing hides a property without losing anything, and archiving tucks it away — nothing
+ * here deletes data.
  */
 export function PartnerStaysWorkspace() {
   const t = useT();
   const router = useRouter();
   const sections = useStaySections();
-  const qc = useQueryClient();
-  const [creating, setCreating] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
-  const [defaultLocation, setDefaultLocation] = useState("");
 
   const taxonomy = useQuery({ queryKey: ["partner-stays", "taxonomy"], queryFn: fetchStayTaxonomy });
   const properties = useQuery({
     queryKey: ["partner-stays", "properties"],
     queryFn: fetchPartnerStayProperties,
   });
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetchPartnerDefaultLocation().then((location) => {
-      if (!cancelled) setDefaultLocation(location);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const propertyTypes = useMemo(() => stayPropertyTypes(taxonomy.data ?? []), [taxonomy.data]);
   const variantById = useMemo(() => {
@@ -64,44 +50,36 @@ export function PartnerStaysWorkspace() {
   const all = properties.data ?? [];
   const current = all.filter((property) => property.listing_status !== "ARCHIVED");
   const archived = all.filter((property) => property.listing_status === "ARCHIVED");
-  const showForm = creating || (properties.isSuccess && all.length === 0);
+  // A host with nothing listed yet has only one thing to do here: list their first property.
+  const firstListing = properties.isSuccess && all.length === 0;
+
+  useEffect(() => {
+    if (firstListing) router.replace("/stays/new");
+  }, [firstListing, router]);
+
+  if (firstListing) return null;
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-action">
-            {t("stays.workspace.eyebrow")}
-          </p>
-          <h1 className="mt-1 text-2xl font-extrabold text-navy-900">{t("stays.workspace.heading")}</h1>
-          <p className="mt-1 text-sm text-text-secondary">
-            {t("stays.workspace.intro")}
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-extrabold text-navy-900">{t("stays.workspace.heading")}</h1>
+          {/* No plans are sold at launch (owner, 8 December 2026): every host is on the free plan. */}
+          <Badge tone="success">{t("stays.plan.free")}</Badge>
         </div>
-        {!showForm ? <Button onClick={() => setCreating(true)}>{t("stays.workspace.addProperty")}</Button> : null}
+        <Link href="/stays/new" className={buttonStyles({})}>
+          {t("stays.workspace.addProperty")}
+        </Link>
       </div>
+
+      {taxonomy.error ? (
+        <p className="text-sm text-danger-text">{friendlyErrorMessage(taxonomy.error)}</p>
+      ) : null}
 
       <SectionNav label={t("stays.sections.ariaLabel")} items={sections} />
 
       {properties.isSuccess && all.length > 0 ? <StaySummaryCards /> : null}
 
-      {showForm ? (
-        <PropertyCreateForm
-          propertyTypes={propertyTypes}
-          defaultLocation={defaultLocation}
-          onCancel={all.length > 0 ? () => setCreating(false) : undefined}
-          onCreated={(created) => {
-            setCreating(false);
-            qc.setQueryData<StayProperty[]>(["partner-stays", "properties"], (current) => [created, ...(current ?? []).filter((p) => p.id !== created.id)]);
-            void qc.invalidateQueries({ queryKey: ["partner-stays"] });
-            router.push(`/stays/properties/${created.id}/setup`);
-          }}
-        />
-      ) : null}
-
-      {taxonomy.error ? (
-        <p className="text-sm text-danger-text">{friendlyErrorMessage(taxonomy.error)}</p>
-      ) : null}
       {properties.isLoading ? <p className="text-sm text-text-secondary">{t("common.loading")}</p> : null}
       {properties.error ? (
         <p className="text-sm text-danger-text">{friendlyErrorMessage(properties.error)}</p>

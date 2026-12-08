@@ -755,7 +755,7 @@ export function RateCardBoard() {
           <Button onClick={() => setPublishing(true)}>Publish rate card</Button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Field label="Search skills" showOptional={false}><Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a skill?" /></Field>
+          <Field label="Search skills" showOptional={false}><Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a skill…" /></Field>
           <Field label="City" showOptional={false}><Select value={city} onChange={(event) => setCity(event.target.value)}><option value="">Every city</option>{(areas.data ?? []).map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}</Select></Field>
           <Field label="Status" showOptional={false}><Select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All statuses</option><option value="live">Live</option><option value="scheduled">Scheduled only</option></Select></Field>
           <Field label="Sort by" showOptional={false}><Select value={sort} onChange={(event) => setSort(event.target.value)}><option value="skill">Skill name</option><option value="price">Customer rate: low to high</option><option value="date">Effective date: newest</option></Select></Field>
