@@ -61,6 +61,18 @@ describe("Button", () => {
 });
 
 describe("Field", () => {
+  it("keeps helper text and errors associated when the helper is below the control", () => {
+    render(
+      <Field label="Room capacity" description="Guests per room." descriptionPlacement="after" error="Enter a positive number.">
+        <Input />
+      </Field>,
+    );
+    const input = screen.getByLabelText(/Room capacity/);
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription("Guests per room. Enter a positive number.");
+    expect(screen.getAllByText("Guests per room.")).toHaveLength(1);
+  });
+
   it("associates its label with the control", () => {
     render(
       <Field label="Postal code">

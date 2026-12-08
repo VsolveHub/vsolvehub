@@ -148,7 +148,7 @@ export function canCancelStayEnquiry(status?: string): boolean {
 
 export function canCancelStayReservation(status?: string): boolean {
   const value = (status ?? "").toUpperCase();
-  return ["HELD", "PAYMENT_PENDING", "CONFIRMED"].includes(value);
+  return ["AWAITING_APPROVAL", "HELD", "PAYMENT_PENDING", "CONFIRMED"].includes(value);
 }
 
 export type StayVisit = Schemas["StayVisit"];

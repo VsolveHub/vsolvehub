@@ -543,6 +543,13 @@ export default function TabsLayout() {
                 >
                   <View
                     className={`items-center justify-center rounded-full ${login ? "size-8" : "size-9"} ${active ? "bg-action shadow-sm" : ""}`}
+                    style={{
+                      width: login ? 32 : 36,
+                      height: login ? 32 : 36,
+                      borderRadius: login ? 16 : 18,
+                      overflow: "hidden",
+                      backgroundColor: active ? COLOR_TOKENS.action : "transparent",
+                    }}
                   >
                     <TabIcon type={tab.icon} color={active ? COLOR_TOKENS.surface : COLOR_TOKENS.textSecondary} />
                   </View>

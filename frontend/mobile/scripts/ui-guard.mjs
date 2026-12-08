@@ -26,6 +26,13 @@ const SKIP_FILES = new Set(["packages/ui/src/tokens.ts"]);
 // width, so they use the website's text sizes and its line limits (line-clamp → numberOfLines).
 // A path ending in "/" covers its whole folder.
 const WEB_PARITY_PATHS = [
+  // Owner-directed Money, notifications and Me parity, 7 December 2026.
+  "apps/partner/src/features/earnings/view/",
+  "apps/partner/src/features/session/view/me-home.tsx",
+  "apps/partner/src/features/notifications/view/notification-panel.tsx",
+  // Owner-directed Partner Stays parity: preserve the website's exact scale and truncation.
+  "apps/partner/src/features/stays/",
+  "apps/partner/app/(app)/(tabs)/stays/",
   "apps/customer/src/features/catalog/view/category-screen.tsx",
   "apps/customer/src/features/browse/",
   "apps/customer/src/features/rentals/",

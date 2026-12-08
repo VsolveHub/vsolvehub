@@ -14,9 +14,6 @@ from apps.stay.services import (
     remove_unit_media,
 )
 from tests.stay.test_publish_review_rules import _partner_client, _property
-from tests.stay.test_publish_review_rules import (  # noqa: F401 — registers the `world` fixture
-    world as _world_fixture,
-)
 
 ROOM_PHOTO = "https://cdn.example.com/rooms/deluxe.jpg"
 

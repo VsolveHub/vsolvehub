@@ -1,341 +1,60 @@
-// Ported from frontend/apps/partner/features/session/view/me-home.tsx
+// Ported from frontend/apps/partner/features/session/view/me-home.tsx.
 import { hasWorkspaceAction } from "@vsolve/query/native";
-import { COLOR_TOKENS, Text, cn, useT } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, FontScaleCap, Text, cn, useT, useTranslator } from "@vsolve/mobile-ui";
 import { useMobileLogout } from "@vsolve/mobile-core";
-import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
-import {
-  FileCheck2,
-  Bell,
-  BellRing,
-  Briefcase,
-  ChevronRight,
-  FolderKanban,
-  Globe,
-  HardHat,
-  Phone,
-  Power,
-  ShieldCheck,
-  User,
-  Users,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react-native";
-import { PushDiagnosticsModal } from "@/features/notifications/view/push-diagnostics-modal";
+import { ChevronRight, FileText, Globe, Phone, Power, ShieldCheck, User, Users, Wallet, type LucideIcon } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
-
 import { usePartnerProfile } from "@/features/profile/queries";
 import { PartnerPresence } from "@/features/presence/view/partner-presence";
-import { WORKFORCE_WORKSPACE } from "@/features/workspace/registry";
+import { PartnerPushPreferencesScreen } from "@/features/notifications/view/partner-push-preferences-screen";
+import { WORKFORCE_WORKSPACE, resolveWorkspaces, specialtyShellHome } from "@/features/workspace/registry";
 import { usePartnerWorkspaceGrants } from "@/features/workspace/queries";
-import { PARTNER_SUPPORT_HOURS, PARTNER_SUPPORT_PHONE, PARTNER_SUPPORT_PHONE_DISPLAY } from "@/features/support/contact";
+import { PARTNER_SUPPORT_HOURS_KEY, PARTNER_SUPPORT_PHONE, PARTNER_SUPPORT_PHONE_DISPLAY } from "@/features/support/contact";
+import { Button, Card } from "@/features/stays/view/stays-controls";
 
-const WEB_BASE = process.env.EXPO_PUBLIC_WEB_BASE_URL ?? "https://partner.vsolvehub.com";
-
+const LANGUAGE_NAMES = { "en-IN": "English", "te-IN": "\u0c24\u0c46\u0c32\u0c41\u0c17\u0c41", "hi-IN": "\u0939\u093f\u0928\u094d\u0926\u0940" };
 export function MeHome() {
-  const t = useT();
-  const router = useRouter();
-  const logout = useMobileLogout();
+  const t = useT(); const { locale } = useTranslator(); const router = useRouter(); const logout = useMobileLogout();
   const [signingOut, setSigningOut] = useState(false);
-  const [showPushDiagnostics, setShowPushDiagnostics] = useState(false);
   const grants = usePartnerWorkspaceGrants();
+  const specialty = specialtyShellHome(resolveWorkspaces(grants.grants ?? []));
+  const showPresence = !grants.isPending && specialty === null;
+  const showMoney = !grants.isPending && specialty !== "listings";
   const canManageCrew = hasWorkspaceAction(grants.grants ?? [], WORKFORCE_WORKSPACE, "crew.manage");
-
-  return (
-    <ScrollView className="flex-1 bg-canvas" contentContainerClassName="gap-4 pb-8">
-      {/* Clean Professional Profile Card */}
-      <IdentityCard />
-
-      {/* Live Availability Toggle Card */}
-      <View className="px-4">
-        <PartnerPresence />
-      </View>
-
-      {/* Account & Profile Section */}
+  return <FontScaleCap max={1}><ScrollView className="flex-1 bg-canvas" contentContainerClassName="mx-auto w-full max-w-4xl pb-8 lg:pb-12">
+    <IdentityCard />
+    {showPresence && <View className="px-4 pt-3"><PartnerPresence /></View>}
+    <View className="gap-4 px-4 pt-4">
       <Section title={t("me.home.sectionAccountProfile")}>
-        <SettingsRow
-          icon={User}
-          title={t("me.home.personalProfileTitle")}
-          subtitle={t("me.home.personalProfileSubtitle")}
-          boxBg="bg-blue-50"
-          boxBorder="border-blue-100"
-          iconColor="#00246b"
-          onPress={() => router.push("/me/profile")}
-        />
-        <SettingsRow
-          icon={FileCheck2}
-          title={t("screens.applicationDocuments2")}
-          subtitle={t("screens.yourApplicationKycDocumentsAndAgreements")}
-          boxBg="bg-emerald-50"
-          boxBorder="border-emerald-100"
-          iconColor="#047857"
-          onPress={() => router.push("/me/documents" as never)}
-        />
-        <SettingsRow
-          icon={Globe}
-          title={t("me.language.title")}
-          subtitle={t("me.home.appLanguageSubtitle")}
-          boxBg="bg-purple-50"
-          boxBorder="border-purple-100"
-          iconColor="#6b21a8"
-          onPress={() => router.push("/me/language")}
-        />
-        <SettingsRow
-          icon={Bell}
-          title={t("screens.notificationPreferences")}
-          subtitle={t("screens.alertsPushPreferences")}
-          boxBg="bg-amber-50"
-          boxBorder="border-amber-100"
-          iconColor="#d97706"
-          onPress={() => router.push("/me/notifications" as never)}
-        />
-        <SettingsRow
-          icon={BellRing}
-          title={t("jobAlerts.title")}
-          subtitle={t("jobAlerts.card.test")}
-          boxBg="bg-warning-surface"
-          boxBorder="border-warning-line"
-          iconColor={COLOR_TOKENS.warning}
-          onPress={() => router.push("/job-alerts" as never)}
-        />
-        <SettingsRow
-          icon={Bell}
-          title={t("screens.pushNotificationDiagnostics")}
-          subtitle={t("screens.tokenStatusPermissionsAlertTests")}
-          boxBg="bg-orange-50"
-          boxBorder="border-orange-100"
-          iconColor="#f87000"
-          onPress={() => setShowPushDiagnostics(true)}
-        />
-        <SettingsRow
-          icon={User}
-          title={t("screens.deleteAccount")}
-          subtitle={t("screens.askUsToEraseDataWe")}
-          boxBg="bg-red-50"
-          boxBorder="border-red-100"
-          iconColor="#b3261e"
-          onPress={() => router.push("/me/delete-account")}
-        />
+        <SettingsRow icon={User} title={t("me.home.personalProfileTitle")} subtitle={t("me.home.personalProfileSubtitle")} tone="profile" onPress={() => router.push("/me/profile")} />
+        <SettingsRow icon={FileText} title={t("me.home.documentsTitle")} subtitle={t("me.home.documentsSubtitle")} tone="documents" onPress={() => router.push("/me/documents" as never)} />
+        <SettingsRow icon={Globe} title={t("me.home.appLanguageTitle")} subtitle={LANGUAGE_NAMES[locale]} tone="language" onPress={() => router.push("/me/language")} last />
       </Section>
-
-      {/* Work & Financials Section */}
-      <Section title={t("me.home.sectionWorkFinancials")}>
-        <SettingsRow
-          icon={Wallet}
-          title={t("me.home.moneyTitle")}
-          subtitle={t("me.home.moneySubtitle")}
-          boxBg="bg-emerald-50"
-          boxBorder="border-emerald-100"
-          iconColor="#0e7c3a"
-          onPress={() => router.push("/money")}
-        />
-        <SettingsRow
-          icon={Wallet}
-          title={t("screens.rateCard")}
-          subtitle={t("screens.thePricesYouPublish")}
-          boxBg="bg-blue-50"
-          boxBorder="border-blue-100"
-          iconColor="#00246b"
-          onPress={() => router.push("/me/rate-card")}
-        />
-        {canManageCrew ? (
-          <SettingsRow
-            icon={Users}
-            title={t("me.home.crewTitle")}
-            subtitle={t("me.home.crewSubtitle")}
-            boxBg="bg-amber-50"
-            boxBorder="border-amber-100"
-            iconColor="#f87000"
-            onPress={() => router.push("/me/crew")}
-          />
-        ) : null}
-      </Section>
-
-      {/* Specialty Workspaces Section */}
-      <Section title={t("screens.specialtyWorkspaces")}>
-        <SettingsRow
-          icon={HardHat}
-          title={t("screens.rentalEquipmentWorkspace")}
-          subtitle={t("screens.manageRentalInventoryToolsOrders")}
-          boxBg="bg-amber-50"
-          boxBorder="border-amber-100"
-          iconColor="#d97706"
-          onPress={() => router.push("/rentals")}
-        />
-        <SettingsRow
-          icon={FolderKanban}
-          title={t("screens.stayPgHosting")}
-          subtitle={t("screens.hostHostelPgRoomsManageLeads")}
-          boxBg="bg-blue-50"
-          boxBorder="border-blue-100"
-          iconColor="#2563eb"
-          onPress={() => router.push("/stays")}
-        />
-        <SettingsRow
-          icon={Briefcase}
-          title={t("screens.hiringJobPostings")}
-          subtitle={t("screens.postJobOpeningsReviewCandidatePipeline")}
-          boxBg="bg-indigo-50"
-          boxBorder="border-indigo-100"
-          iconColor="#4f46e5"
-          onPress={() => router.push("/listings")}
-        />
-      </Section>
-
-      {/* Support & Safety Section */}
-      <Section title={t("me.home.sectionSupportSafety")}>
-        <SettingsRow
-          icon={Phone}
-          title={t("me.home.helplineTitle")}
-          subtitle={`${PARTNER_SUPPORT_PHONE_DISPLAY} • ${PARTNER_SUPPORT_HOURS}`}
-          boxBg="bg-teal-50"
-          boxBorder="border-teal-100"
-          iconColor="#0D9488"
-          onPress={() => void Linking.openURL(`tel:${PARTNER_SUPPORT_PHONE}`)}
-        />
-        <SettingsRow
-          icon={Globe}
-          title={t("proposal.screens.sheet.terms")}
-          subtitle={t("screens.opensOnTheWebsite")}
-          boxBg="bg-slate-50"
-          boxBorder="border-slate-150"
-          iconColor="#64748B"
-          onPress={() => void WebBrowser.openBrowserAsync(`${WEB_BASE}/terms`)}
-        />
-        <SettingsRow
-          icon={ShieldCheck}
-          title={t("screens.privacy")}
-          subtitle={t("screens.opensOnTheWebsite")}
-          boxBg="bg-slate-50"
-          boxBorder="border-slate-150"
-          iconColor="#64748B"
-          onPress={() => void WebBrowser.openBrowserAsync(`${WEB_BASE}/privacy`)}
-        />
-      </Section>
-
-      {/* Sign Out Action Button */}
-      <View className="px-4 pt-2">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("common.signOut")}
-          disabled={signingOut}
-          onPress={() => {
-            setSigningOut(true);
-            void logout().finally(() => setSigningOut(false));
-          }}
-          className="min-h-12 w-full flex-row items-center justify-center gap-2 rounded-2xl border border-danger-line bg-danger-surface active:opacity-80"
-        >
-          <Power size={18} color="#DC2626" strokeWidth={2.4} />
-          <Text className="text-sm font-bold text-danger-text">
-            {signingOut ? "Signing out…" : "Sign Out"}
-          </Text>
-        </Pressable>
-      </View>
-
-      <PushDiagnosticsModal
-        open={showPushDiagnostics}
-        onOpenChange={setShowPushDiagnostics}
-      />
-    </ScrollView>
-  );
+      <View className="gap-1.5"><Text className="px-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("me.home.sectionNotifications")}</Text><PartnerPushPreferencesScreen embedded /></View>
+      {(showMoney || canManageCrew) && <Section title={t("me.home.sectionWorkFinancials")}>
+        {showMoney && <SettingsRow icon={Wallet} title={t("me.home.moneyTitle")} subtitle={t("me.home.moneySubtitle")} tone="documents" onPress={() => router.push("/money")} last={!canManageCrew} />}
+        {canManageCrew && <SettingsRow icon={Users} title={t("me.home.crewTitle")} subtitle={t("me.home.crewSubtitle")} tone="support" onPress={() => router.push("/me/crew")} last />}
+      </Section>}
+      <Section title={t("me.home.sectionSupportSafety")}><SettingsRow icon={Phone} title={t("me.home.helplineTitle")} subtitle={`${PARTNER_SUPPORT_PHONE_DISPLAY} \u2022 ${t(PARTNER_SUPPORT_HOURS_KEY)}`} tone="support" onPress={() => { void Linking.openURL(`tel:${PARTNER_SUPPORT_PHONE}`); }} last /></Section>
+      <View className="pt-2"><Button variant="outline" size="lg" block className="h-12 border-danger-line bg-surface" loading={signingOut} loadingLabel={t("common.signingOut")} onPress={() => { setSigningOut(true); void logout().finally(() => setSigningOut(false)); }}><Power size={16} color={COLOR_TOKENS.danger} />{t("common.signOut")}</Button></View>
+    </View>
+  </ScrollView></FontScaleCap>;
 }
-
 function IdentityCard() {
-  const t = useT();
-  const profile = usePartnerProfile();
-  const trade = profile.data?.skills[0] ?? null;
-  const displayName = profile.data?.display_name ?? "Partner";
-  const initial = displayName.charAt(0).toUpperCase() || "P";
-
-  return (
-    <View className="mx-4 mt-3 rounded-2xl border border-line bg-surface p-4">
-      <View className="flex-row items-center justify-between gap-3">
-        <View className="min-w-0 flex-1 flex-row items-center gap-3.5">
-          {/* Subtle clean avatar with online emerald dot */}
-          <View className="relative shrink-0">
-            <View className="size-12 items-center justify-center rounded-full bg-navy-900">
-              <Text className="text-base font-bold text-white">{initial}</Text>
-            </View>
-            <View className="absolute bottom-0 right-0 size-3.5 rounded-full border-2 border-surface bg-success" />
-          </View>
-
-          {/* Name & Details */}
-          <View className="min-w-0 flex-1">
-            <Text className="text-base font-bold text-text">
-              {displayName}
-            </Text>
-            <Text className="mt-0.5 text-xs text-text-secondary">
-              {profile.data?.phone_number ?? "—"}
-            </Text>
-            {trade ? (
-              <View className="mt-1.5 self-start rounded-md border border-line bg-surface-sunken px-2 py-0.5">
-                <Text className="text-xs font-medium text-navy-800">{trade}</Text>
-              </View>
-            ) : null}
-          </View>
-        </View>
-
-        {/* Verified Status Pill */}
-        <View className="shrink-0 self-start">
-          <View className="flex-row items-center gap-1 rounded-full border border-success-line bg-success-surface px-2.5 py-1">
-            <ShieldCheck size={12} color="#059669" />
-            <Text className="text-xs font-bold text-success-text">{t("me.home.verified")}</Text>
-          </View>
-        </View>
-      </View>
-    </View>
-  );
+  const t = useT(); const profile = usePartnerProfile(); const trade = profile.data?.skills[0] ?? null;
+  const name = profile.data?.display_name ?? t("me.home.defaultName");
+  return <Card padding="none" className="mx-4 mt-3 rounded-2xl p-4"><View className="flex-row items-center justify-between gap-3">
+    <View className="min-w-0 flex-1 flex-row items-center gap-3.5"><View className="relative shrink-0"><View className="size-12 items-center justify-center rounded-full bg-navy-900"><Text className="text-base font-bold text-white">{name.charAt(0).toUpperCase() || "P"}</Text></View><View className="absolute bottom-0 right-0 size-3.5 rounded-full border-2 border-surface bg-emerald-500" /></View><View className="min-w-0 flex-1"><Text numberOfLines={1} className="text-base font-bold leading-tight text-navy-900">{name}</Text><Text numberOfLines={1} className="mt-0.5 text-xs text-text-secondary">{profile.data?.phone_number ?? "\u2014"}</Text>{trade && <View className="mt-1.5 self-start rounded-md border border-line bg-surface-sunken px-2 py-0.5"><Text className="text-[11px] font-medium text-navy-800">{trade}</Text></View>}</View></View>
+    <View className="self-start rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1"><View className="flex-row items-center gap-1"><ShieldCheck size={12} color={COLOR_TOKENS.settingsDocuments} /><Text className="text-[11px] font-bold text-emerald-700">{t("me.home.verified")}</Text></View></View>
+  </View></Card>;
 }
-
 function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View className="gap-1.5 px-4">
-      <Text className="px-1 text-xs font-bold uppercase tracking-wider text-text-muted">{title}</Text>
-      <View className="overflow-hidden rounded-2xl border border-line bg-surface divide-y divide-line/60">
-        {children}
-      </View>
-    </View>
-  );
+  return <View className="gap-1.5"><Text className="px-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">{title}</Text><Card padding="none" className="overflow-hidden rounded-2xl">{children}</Card></View>;
 }
-
-function SettingsRow({
-  icon: Icon,
-  title,
-  subtitle,
-  boxBg,
-  boxBorder,
-  iconColor,
-  onPress,
-}: {
-  icon: LucideIcon;
-  title: string;
-  subtitle: string;
-  boxBg: string;
-  boxBorder: string;
-  iconColor: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      className="flex-row items-center justify-between p-3.5 active:bg-surface-sunken"
-    >
-      <View className="min-w-0 flex-1 flex-row items-center gap-3.5">
-        <View className={cn("size-10 shrink-0 items-center justify-center rounded-xl border", boxBg, boxBorder)}>
-          <Icon size={20} color={iconColor} strokeWidth={2.2} />
-        </View>
-        <View className="min-w-0 flex-1">
-          <Text className="text-sm font-bold text-text leading-tight">
-            {title}
-          </Text>
-          <Text className="mt-0.5 text-xs text-text-secondary">
-            {subtitle}
-          </Text>
-        </View>
-      </View>
-      <ChevronRight size={18} color="#a89f90" className="shrink-0" />
-    </Pressable>
-  );
+function SettingsRow({ icon: Icon, title, subtitle, tone, onPress, last }: { icon: LucideIcon; title: string; subtitle: string; tone: "profile" | "documents" | "language" | "support"; onPress: () => void; last?: boolean }) {
+  const colours = { profile: COLOR_TOKENS.settingsProfile, documents: COLOR_TOKENS.settingsDocuments, language: COLOR_TOKENS.settingsLanguage, support: COLOR_TOKENS.settingsSupport };
+  const surfaces = { profile: "bg-blue-50 border-blue-100", documents: "bg-emerald-50 border-emerald-100", language: "bg-purple-50 border-purple-100", support: "bg-teal-50 border-teal-100" };
+  return <Pressable accessibilityRole="link" onPress={onPress} className={cn("flex-row items-center justify-between gap-2 p-3.5 active:bg-surface-sunken", !last && "border-b border-line/60")}><View className="min-w-0 flex-1 flex-row items-center gap-3.5"><View className={cn("size-10 shrink-0 items-center justify-center rounded-xl border", surfaces[tone])}><Icon size={20} color={colours[tone]} /></View><View className="min-w-0 flex-1"><Text className="text-sm font-bold leading-tight text-navy-900">{title}</Text><Text numberOfLines={2} className="mt-0.5 text-xs text-text-secondary">{subtitle}</Text></View></View><ChevronRight size={20} color={COLOR_TOKENS.textMuted} /></Pressable>;
 }

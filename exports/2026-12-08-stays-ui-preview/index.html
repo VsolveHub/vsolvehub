@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stays UI preview</title>
+<style>
+:root{--signal-50:#fff4ec;--signal-200:#ffc4a0;--signal:#f87000;--signal-700:#a94900;--navy-50:#eef2fb;--navy-200:#b0c2e8;--navy-700:#00246b;--navy:#00112e;--canvas:#faf8f5;--surface:#fff;--sunken:#f4f1ec;--line:#e7e2da;--line-strong:#756c5e;--text-2:#453f37;--muted:#756c5e;--ok-bg:#e8f6ed;--ok-line:#a8ddbc;--ok:#0e7c3a;--warn:#8a5200;--danger:#b3261e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;background:#d3ccc0;color:var(--navy);font-size:14px;line-height:1.45}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #0f3a87;outline-offset:2px}
+
+/* ---------- preview controls (not part of the product) ---------- */
+.ctl{position:sticky;top:0;z-index:50;background:#00112e;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.ctl b{font-size:13px}
+.ctl .group{display:flex;flex-wrap:wrap;gap:4px}
+.ctl button{background:transparent;border:1px solid #ffffff40;color:#fff;border-radius:6px;padding:5px 10px;font-size:12px}
+.ctl button[aria-pressed=true]{background:#fff;color:#00112e;font-weight:700}
+.notes{max-width:1180px;margin:14px auto 0;padding:12px 16px;background:#fff;border-left:4px solid var(--signal);border-radius:8px;font-size:13px}
+.notes strong{display:block;margin-bottom:4px}
+.notes ul{padding-left:18px;color:var(--text-2)}
+
+/* ---------- device frame ---------- */
+.stage{margin:14px auto 40px;max-width:1180px;background:var(--canvas);border-radius:10px;overflow:hidden;box-shadow:0 8px 30px #00112e26;container:app / inline-size;position:relative}
+.stage.phone{max-width:390px;border-radius:26px;border:8px solid #00112e}
+.screen{height:calc(100vh - 190px);min-height:560px;overflow-y:auto}
+.stage.phone .screen{height:760px}
+
+/* ---------- existing app shell, unchanged ---------- */
+.top{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line);height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;gap:16px}
+.logo{font-weight:800;font-size:17px;white-space:nowrap}.logo i{font-style:normal;color:var(--signal)}
+.top nav{display:flex;gap:4px;font-weight:600;color:var(--text-2);font-size:13px}
+.top nav span{padding:8px 13px;border-radius:99px}
+.top nav .on{background:var(--sunken);color:var(--navy)}
+.top .end{color:var(--navy-700);font-weight:600;white-space:nowrap}
+.bottom{display:none;position:sticky;bottom:0;z-index:10;background:#fff;border-top:1px solid var(--line);grid-template-columns:repeat(5,1fr);padding:10px 0;text-align:center;font-size:11px;font-weight:600;color:var(--muted)}
+.bottom .on{color:var(--navy);box-shadow:inset 0 2px 0 var(--signal);margin-top:-10px;padding-top:10px}
+.page{max-width:1000px;margin:0 auto;padding:28px 20px 48px}
+.page.wide{max-width:1120px}
+
+/* ---------- shared pieces ---------- */
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--signal-700)}
+h1{font-size:26px;line-height:1.2;margin:4px 0}h2{font-size:17px}h3{font-size:14px}
+.sub{color:var(--text-2)}.small{font-size:12px;color:var(--muted)}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.stack{display:flex;flex-direction:column;gap:16px}
+.btn{border:1px solid transparent;border-radius:8px;padding:10px 18px;font-weight:700;background:var(--signal);color:var(--navy);white-space:nowrap}
+.btn.line{background:#fff;border-color:var(--line-strong)}
+.btn.sm{padding:6px 12px;font-size:12px}
+.btn.block{width:100%}
+.btn:disabled{background:var(--line);color:var(--muted);cursor:not-allowed}
+.badge{display:inline-block;border-radius:99px;padding:2px 10px;font-size:11px;font-weight:700;border:1px solid var(--line);background:var(--sunken)}
+.badge.ok{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+.badge.warn{background:var(--signal-50);border-color:var(--signal-200);color:var(--warn)}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:12px;background:#fff;white-space:nowrap}
+.chip b{font-size:13px}
+label{display:block;font-weight:600;font-size:13px}
+label input,label select{display:block;width:100%;margin-top:5px;border:1px solid var(--line-strong);border-radius:8px;padding:9px 11px;background:#fff;font-weight:400}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.money{display:flex;flex-direction:column;gap:8px}
+.money>div{display:flex;justify-content:space-between;gap:12px}
+.money .total{border-top:1px solid var(--line);padding-top:8px;font-weight:800;font-size:16px}
+.test{background:#fffbeb;border:1px solid #fde68a;color:#78350f;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600}
+.photo{border-radius:10px;background:linear-gradient(160deg,#e7ddce 0 52%,#c9b79c 52% 56%,#d9cdb9 56%);position:relative;min-height:96px}
+.photo::before{content:"";position:absolute;left:14%;right:34%;bottom:16%;height:26%;background:#fff;border-radius:8px 8px 3px 3px;box-shadow:0 8px 0 -2px #8a6f52}
+.photo::after{content:"";position:absolute;right:10%;top:14%;width:18%;height:34%;background:#cfe3f2;border:3px solid #fff;border-radius:3px}
+
+/* ---------- dashboard ---------- */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.stat{padding:16px}.stat .k{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.stat .v{font-size:28px;font-weight:800;margin-top:6px;line-height:1.1}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--ok)}.dot.red{background:#d1445b}
+.prop{display:grid;grid-template-columns:200px 1fr;gap:18px;padding:0;overflow:hidden}
+.prop .photo{border-radius:0;min-height:150px}
+.prop .body{padding:16px 16px 16px 0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+
+/* ---------- setup ---------- */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:20px 0}
+.steps button{display:flex;align-items:center;gap:8px;background:transparent;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--text-2);text-align:left}
+.steps .n{width:22px;height:22px;border-radius:50%;border:1px solid currentColor;display:grid;place-items:center;font-size:11px;flex:none}
+.steps .on{border-color:var(--signal);background:var(--signal-50);color:var(--signal-700);font-weight:700}
+.steps .done{color:var(--ok)}
+.floor{padding:0;overflow:hidden}
+.floor>header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;background:var(--sunken)}
+.room{display:grid;grid-template-columns:90px 1fr auto;gap:14px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
+.room .no{font-weight:800;font-size:16px}
+.prices{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.empty{padding:18px 16px;border-top:1px solid var(--line);color:var(--muted);text-align:center}
+.addform{border-top:2px solid var(--signal);padding:16px;background:var(--signal-50)}
+.addform .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+.review{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.thumbs .photo{min-height:80px}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.checks{list-style:none;display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.checks li::before{content:"✓";color:var(--ok);font-weight:800;margin-right:8px}
+
+/* ---------- guest property ---------- */
+.listing{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:28px;align-items:start}
+.hero{min-height:300px;border-radius:14px}
+.book{position:sticky;top:84px}
+.types{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.type{display:flex;justify-content:space-between;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--canvas)}
+.price{font-weight:800;font-size:16px;color:var(--signal-700);text-align:right;white-space:nowrap}
+.price small{display:block;font-size:11px;color:var(--muted);font-weight:500}
+.beds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.bed{border:1px solid var(--line-strong);background:#fff;border-radius:8px;padding:8px 10px;text-align:left;font-size:12px}
+.bed b{display:block;font-size:13px}
+.bed[aria-pressed=true]{border:2px solid var(--navy-700);background:var(--navy-50);padding:7px 9px}
+.bed:disabled{background:var(--sunken);border-color:var(--line);color:var(--muted);cursor:not-allowed}
+.seg{display:flex;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden;margin-top:5px}
+.seg button{flex:1;border:0;background:#fff;padding:9px}
+.seg button[aria-pressed=true]{background:var(--navy-700);color:#fff;font-weight:700}
+.bar{display:none}
+.sheethead{display:none}
+
+/* ---------- guest bookings ---------- */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0}
+.pay{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:14px}
+.pay>div{padding:12px;border-right:1px solid var(--line)}.pay>div:last-child{border:0}
+.pay .v{font-size:19px;font-weight:800}
+.next{margin-top:14px;border-radius:10px;padding:12px 14px;background:var(--navy-50);border:1px solid var(--navy-200)}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+.facts span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+
+/* ---------- phone ---------- */
+@container app (max-width:700px){
+  .top{padding:0 16px}.top nav{display:none}
+  .bottom{display:grid}
+  .page{padding:18px 14px 32px}
+  h1{font-size:22px}
+  .stats{grid-template-columns:1fr 1fr}
+  .prop{grid-template-columns:1fr;gap:0}.prop .body{padding:14px}.prop .photo{min-height:130px}
+  .steps{display:flex}.steps button{flex:none;padding:8px}.steps button:not(.on) .t{display:none}.steps .on{flex:1}
+  .room{grid-template-columns:60px 1fr}.prices{grid-column:1/-1;justify-content:flex-start}
+  .addform .grid{grid-template-columns:1fr 1fr}
+  .review,.listing{grid-template-columns:minmax(0,1fr);gap:16px}
+  .hero{min-height:190px}
+  .thumbs{grid-template-columns:repeat(3,1fr)}
+  table,tbody,tr,td{display:block}thead{display:none}tr{border-bottom:1px solid var(--line);padding:8px 0}td{border:0;padding:2px 0}
+  .pay{grid-template-columns:1fr}.pay>div{border-right:0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .facts{grid-template-columns:1fr 1fr}
+  .bar{display:flex;position:sticky;bottom:58px;z-index:9;background:#fff;border-top:1px solid var(--line);padding:10px 14px;justify-content:space-between;align-items:center;box-shadow:0 -4px 14px #00112e14}
+  .book{position:fixed;display:none}
+  .stage.sheet .book{display:block;position:absolute;left:0;right:0;bottom:0;max-height:88%;overflow-y:auto;z-index:30;border-radius:18px 18px 0 0;box-shadow:0 -10px 40px #00112e66}
+  .stage.sheet::after{content:"";position:absolute;inset:0;background:#00112e80;z-index:20}
+  .sheethead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+}
+</style>
+</head>
+<body>
+<div class="ctl">
+  <b>Stays UI preview · sample data</b>
+  <div class="group" id="screens" role="group" aria-label="Screen"></div>
+  <div class="group" role="group" aria-label="Device">
+    <button data-device="desktop">Desktop</button>
+    <button data-device="phone">Phone</button>
+  </div>
+</div>
+<div class="notes" id="notes"></div>
+<div class="stage" id="stage">
+  <div class="screen" id="screen"></div>
+  <div id="overlay"></div>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const rs = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
+const PER = { MONTH: "month", NIGHT: "night" };
+
+const SCREENS = {
+  dashboard: ["Host · Dashboard", ["Seven cards wrapping 5 + 2 become four even cards (2 × 2 on a phone).", "Beds sit under rooms, and available / booked sit together. Reviews move beside the heading.", "One main action per property card; the setup button gets a shorter name."]],
+  rooms: ["Host · Floors & rooms", ["Rooms are grouped by floor, with room type, bed count and every price with its period.", "The long form is hidden until you press “Add room” on a floor. The floor is then already chosen.", "The progress steps are clickable."]],
+  review: ["Host · Review & publish", ["Shows photos, every room and price, and booking settings before publishing.", "A live example shows what a guest pays now and at check-in. Change the advance or deposit to see it."]],
+  property: ["Guest · Property & booking", ["One card per room type.", "Dates come first, then beds as tiles with floor, room and price, not a long drop-down.", "Greying out beds already booked for those dates needs one small server addition. Everything else on these screens uses data the app already has.", "On a phone, a fixed “Book” bar opens the form, so there is no long scroll past reviews. Switch to Phone to try it."]],
+  booking: ["Guest · My booking", ["Shows what was paid, the refundable deposit and the rent due at check-in.", "Each status says plainly what happens next. Try the four status buttons."]]
+};
+
+const state = { screen: "dashboard", device: "desktop", adding: null, advance: 25, deposit: 2000, status: "Confirmed", bed: null, period: "MONTH", length: 1, step: "pick" };
+
+const floors = [
+  { name: "Ground floor", rooms: [{ no: "G01", type: "Double sharing", beds: 2, rates: { MONTH: 9000, NIGHT: 600 } }, { no: "G02", type: "Single room", beds: 1, rates: { MONTH: 14000 } }] },
+  { name: "Floor 1", rooms: [{ no: "101", type: "Double sharing", beds: 2, rates: { MONTH: 9000, NIGHT: 600 } }] },
+  { name: "Floor 2", rooms: [] }
+];
+const allRooms = () => floors.flatMap((f) => f.rooms.map((r) => ({ ...r, floor: f.name })));
+const totalBeds = () => allRooms().reduce((n, r) => n + r.beds, 0);
+const priceChips = (r) => Object.entries(r.rates).map(([k, v]) => `<span class="chip"><b>${rs(v)}</b> / ${PER[k]}</span>`).join("");
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+function shell(body, who) {
+  const partner = who === "partner";
+  const top = partner ? ["Home", "Stays", "Bookings", "Enquiries", "Money", "Alerts", "Me"] : ["Services", "Rentals", "Stays", "Careers"];
+  const bottom = partner ? ["Home", "Stays", "Money", "Alerts", "Me"] : ["Home", "Services", "Chat", "Bookings", "Profile"];
+  const bottomOn = partner ? "Stays" : (state.screen === "booking" ? "Bookings" : "");
+  return `<header class="top"><span class="logo">V Solve <i>Hub</i></span><nav>${top.map((t) => `<span class="${t === "Stays" ? "on" : ""}">${t}</span>`).join("")}</nav><span class="end">${partner ? "Sign Out" : "Account"}</span></header>
+  ${body}<nav class="bottom">${bottom.map((t) => `<span class="${t === bottomOn ? "on" : ""}">${t}</span>`).join("")}</nav>`;
+}
+
+function dashboard() {
+  const stat = (k, v, s) => `<div class="card stat"><div class="k">${k}</div><div class="v">${v}</div><div class="small">${s}</div></div>`;
+  const prop = (name, area, badge, tone, line, main) => `<article class="card prop"><div class="photo"></div><div class="body">
+    <div class="row"><h2>${name}</h2><span class="badge ${tone}">${badge}</span></div><div class="sub">${area}</div><div class="small">${line}</div>
+    <div class="actions">${main}<button class="btn sm line" data-go="rooms">Floors & booking</button><button class="btn sm line">Edit details</button><button class="btn sm line">Photos</button><button class="btn sm line">Visiting hours</button></div></div></article>`;
+  return shell(`<main class="page">
+    <div class="row"><div><div class="eyebrow">Stay listings</div><h1>Your stays dashboard</h1><div class="sub">★ 5.0 from 2 reviews · 7 new enquiries to call</div></div><button class="btn">Add a property</button></div>
+    <section class="stats">${stat("Properties", 3, "2 live · 1 draft")}${stat("Rooms", allRooms().length, plural(totalBeds(), "bed"))}${stat("Rooms available", `<span class="dot"></span>${allRooms().length - 1}`, `<span class="dot red"></span>1 booked`)}${stat("Bookings", 4, "Not counting cancelled")}</section>
+    <div class="stack">
+      ${prop("Sunrise PG", "Madhapur, Hyderabad", "Live", "ok", "From ₹9,000 / month · 2 of 3 rooms available", '<button class="btn sm" data-go="review">View listing</button>')}
+      ${prop("Lakeview Rooms", "Gachibowli, Hyderabad", "Draft", "", "Ready when you are", '<button class="btn sm" data-go="review">Publish</button>')}
+    </div></main>`, "partner");
+}
+
+function stepper(on) {
+  const items = [["Category"], ["Property details"], ["Floors & rooms", "rooms"], ["Review & publish", "review"]];
+  const at = on === "rooms" ? 2 : 3;
+  return `<nav class="steps" aria-label="Listing progress">${items.map(([t, go], i) => `<button class="${i === at ? "on" : i < at ? "done" : ""}" ${go ? `data-go="${go}"` : ""}><span class="n">${i < at ? "✓" : i + 1}</span><span class="t">${t}</span></button>`).join("")}</nav>`;
+}
+
+function rooms() {
+  const form = (f) => `<form class="addform" data-add="${f}"><div class="row" style="margin-bottom:12px"><h3>New room on ${f}</h3><button type="button" class="btn sm line" data-open="">Cancel</button></div>
+    <div class="grid"><label>Room number<input name="no" required placeholder="103"></label><label>Room type<input name="type" required value="Double sharing"></label>
+    <label>Beds<input name="beds" type="number" min="1" max="50" value="2" required></label><label>Furnishing<select><option>Furnished</option><option>Semi-furnished</option><option>Unfurnished</option></select></label>
+    <label>Monthly ₹ per bed<input name="MONTH" type="number" min="1" value="9000"></label><label>Nightly ₹ per bed<input name="NIGHT" type="number" min="1" value="600"></label>
+    <label>Hourly / daily / weekly<select><option>Add another period…</option></select></label><label>Photos<input type="file"></label></div>
+    <div class="row"><span class="small">A new room type needs a photo. A type you already have reuses its photos.</span><button class="btn">Save room</button></div></form>`;
+  return shell(`<main class="page"><div class="eyebrow">List your property</div><h1>Sunrise PG</h1><div class="sub">Madhapur, Hyderabad</div>
+    ${stepper("rooms")}
+    <div class="row" style="margin-bottom:12px"><div><h2>Floors & rooms</h2><div class="small">${plural(floors.length, "floor")} · ${plural(allRooms().length, "room")} · ${plural(totalBeds(), "bed")}</div></div><button class="btn line sm" id="addfloor">+ Add floor</button></div>
+    <div class="stack">${floors.map((f) => `<section class="card floor"><header><div><h3>${f.name}</h3><span class="small">${plural(f.rooms.length, "room")}</span></div><button class="btn sm line" data-open="${f.name}">+ Add room</button></header>
+      ${f.rooms.map((r) => `<div class="room"><span class="no">${r.no}</span><div><b>${r.type}</b><div class="small">${plural(r.beds, "bed")} · guests book a bed · Furnished</div></div><div class="prices">${priceChips(r)}</div></div>`).join("")}
+      ${!f.rooms.length && state.adding !== f.name ? '<div class="empty">No rooms on this floor yet.</div>' : ""}
+      ${state.adding === f.name ? form(f.name) : ""}</section>`).join("")}</div>
+    <div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn" data-go="review">Next: review & publish →</button></div></main>`, "partner");
+}
+
+function example() {
+  const rent = 9000, advance = Math.ceil(rent * state.advance / 100);
+  return `<div class="money"><div><span>1 month, one bed</span><b>${rs(rent)}</b></div><div><span>Advance (${state.advance}%)</span><b>${rs(advance)}</b></div><div><span>Security deposit</span><b>${rs(state.deposit)}</b></div>
+    <div class="total"><span>Guest pays now</span><span>${rs(advance + state.deposit)}</span></div><div><span>Rent you collect at check-in</span><b>${rs(rent - advance)}</b></div></div>`;
+}
+
+function review() {
+  return shell(`<main class="page"><div class="eyebrow">List your property</div><h1>Sunrise PG</h1><div class="sub">Madhapur, Hyderabad</div>
+    ${stepper("review")}
+    <div class="review"><div class="stack">
+      <section class="card"><div class="row"><h2>Property</h2><button class="btn sm line">Edit details</button></div><div class="sub">PG Accommodation · Gents · Food included · WiFi</div><div class="thumbs"><div class="photo"></div><div class="photo"></div><div class="photo"></div></div></section>
+      <section class="card"><div class="row"><h2>Rooms & prices</h2><button class="btn sm line" data-go="rooms">Edit rooms</button></div>
+        <table><thead><tr><th>Floor · room</th><th>Type</th><th>Beds</th><th>Price per bed</th></tr></thead><tbody>${allRooms().map((r) => `<tr><td><b>${r.floor} · ${r.no}</b></td><td>${r.type}</td><td>${plural(r.beds, "bed")}</td><td>${priceChips(r)}</td></tr>`).join("")}</tbody></table></section>
+      <section class="card"><h2>Booking & payment</h2><div class="two" style="margin-top:12px"><label>Booking confirmation<select><option>Instant booking</option><option>Owner approval before payment</option></select></label><label>Minimum duration<input type="number" value="1" min="1"></label>
+        <label>Advance payment (%)<input id="adv" type="number" min="1" max="100" value="${state.advance}"></label><label>Security deposit (₹)<input id="dep" type="number" min="0" value="${state.deposit}"></label></div></section>
+    </div>
+    <aside class="stack"><section class="card"><h3 style="margin-bottom:10px">What a guest pays</h3><div id="example">${example()}</div></section>
+      <section class="card"><h3>Ready to publish</h3><ul class="checks"><li>Property details</li><li>${plural(allRooms().length, "room")} with prices</li><li>Room photos</li><li>Booking settings</li></ul>
+        <button class="btn block" style="margin-top:14px" id="publish">Verify & publish</button><div class="small" id="published" style="margin-top:8px">A first paid listing is reviewed before it goes live.</div></section></aside>
+    </div></main>`, "partner");
+}
+
+const BEDS = [["G01 · Bed 1", "Ground floor", "Double sharing"], ["G01 · Bed 2", "Ground floor", "Double sharing", true], ["101 · Bed 1", "Floor 1", "Double sharing"], ["101 · Bed 2", "Floor 1", "Double sharing"], ["G02", "Ground floor", "Single room"]];
+const rate = (i) => state.period === "NIGHT" ? (BEDS[i][2] === "Single room" ? null : 600) : (BEDS[i][2] === "Single room" ? 14000 : 9000);
+
+function quote() {
+  const rent = rate(state.bed) * state.length, advance = Math.ceil(rent * .25), deposit = 2000;
+  return { rent, advance, deposit, now: advance + deposit, balance: rent - advance };
+}
+
+function panel() {
+  const head = (n) => `<div class="sheethead"><h2>Book your stay</h2><button class="btn sm line" data-sheet="close">Close</button></div><div class="test">Test booking · sandbox payments only</div><div class="small" style="margin:12px 0 4px">Step ${n} of 3</div>`;
+  if (state.step === "review") {
+    const q = quote();
+    return `${head(2)}<h2>Review your booking</h2><p class="sub" style="margin:6px 0 12px">${BEDS[state.bed][1]} · ${BEDS[state.bed][0]}<br>${state.length} ${PER[state.period]}${state.length > 1 ? "s" : ""} from 12 Dec 2026, 12:00 pm · 1 occupant</p>
+      <div class="money"><div><span>Stay price</span><b>${rs(q.rent)}</b></div><div><span>Advance (25%)</span><b>${rs(q.advance)}</b></div><div><span>Security deposit (refundable)</span><b>${rs(q.deposit)}</b></div><div class="total"><span>Pay now</span><span>${rs(q.now)}</span></div><div><span>Rent due at check-in</span><b>${rs(q.balance)}</b></div></div>
+      <button class="btn block" style="margin-top:14px" data-step="done">Book and pay ${rs(q.now)}</button><button class="btn line block" style="margin-top:8px" data-step="pick">← Change details</button>`;
+  }
+  if (state.step === "done") {
+    return `${head(3)}<span class="badge ok">Confirmed</span><h2 style="margin:8px 0">Your bed is reserved</h2><p class="sub">${BEDS[state.bed][1]} · ${BEDS[state.bed][0]}. Pay ${rs(quote().balance)} to the host at check-in.</p><button class="btn block" style="margin-top:14px" data-go="booking">View my booking</button>`;
+  }
+  return `${head(1)}<h2>Choose your bed or room</h2>
+    <div style="margin-top:12px"><label>Stay by</label><div class="seg">${["MONTH", "NIGHT"].map((p) => `<button aria-pressed="${state.period === p}" data-period="${p}">${p === "MONTH" ? "Month" : "Night"}</button>`).join("")}</div></div>
+    <form data-quote style="margin-top:14px"><div class="two"><label>Move-in<input type="datetime-local" value="2026-12-12T12:00" required></label><label>${state.period === "MONTH" ? "Months" : "Nights"}<input id="len" type="number" min="1" max="90" value="${state.length}" required></label></div>
+    <div class="beds" style="margin:12px 0">${BEDS.map((b, i) => { const price = rate(i); return `<button class="bed" data-bed="${i}" aria-pressed="${state.bed === i}" ${b[3] || !price ? "disabled" : ""}><b>${b[0]}</b>${b[1]}<br>${b[3] ? "Booked" : price ? `${rs(price)} / ${PER[state.period]}` : "Monthly only"}</button>`; }).join("")}</div>
+    <div class="two"><label>Guest name<input required placeholder="Full name"></label><label>Phone<input type="tel" required placeholder="10-digit mobile"></label></div>
+    <button class="btn block" style="margin-top:14px" ${state.bed === null ? "disabled" : ""}>${state.bed === null ? "Pick a bed to continue" : "Check availability & price"}</button></form>`;
+}
+
+function property() {
+  return shell(`<main class="page wide"><div class="small" style="margin-bottom:12px">← Back to Stays</div>
+    <div class="listing"><div class="stack">
+      <div class="photo hero"></div>
+      <section class="card"><span class="badge ok">Verified host</span><h1>Sunrise PG</h1><div class="sub">Hosted by Lakeview PG · Madhapur, Hyderabad</div>
+        <h3 style="margin-top:18px">Room types</h3><div class="types">
+          <div class="type"><div><b>Double sharing</b><div class="small">Furnished · 2 beds per room</div></div><div class="price">₹9,000<small>per bed / month</small></div></div>
+          <div class="type"><div><b>Single room</b><div class="small">Furnished · 1 guest</div></div><div class="price">₹14,000<small>per month</small></div></div></div>
+        <h3 style="margin:18px 0 8px">Amenities</h3><span class="chip">WiFi</span> <span class="chip">Meals included</span></section>
+      <section class="card"><h2>Guest reviews</h2><div class="small" style="margin-top:6px">No guest reviews yet.</div></section>
+    </div>
+    <aside class="card book" aria-label="Book your stay">${panel()}</aside></div></main>
+    <div class="bar"><div><b>From ₹9,000</b><div class="small">per month</div></div><button class="btn" data-sheet="open">Book</button></div>`, "customer");
+}
+
+function booking() {
+  const s = state.status;
+  const S = {
+    "Waiting for host": ["warn", ["To pay after approval", "₹4,250"], "The host has been asked to approve. You pay only if they accept. Requests expire after 24 hours.", '<button class="btn line">Cancel request</button>'],
+    "Payment due": ["warn", ["To pay now", "₹4,250"], "Approved. Pay now to confirm your bed.", '<button class="btn" data-status="Confirmed">Pay ₹4,250</button><button class="btn line">Cancel booking</button>'],
+    "Confirmed": ["ok", ["Paid online", "₹4,250"], "Show your booking ID at check-in and pay ₹6,750 to the host.", '<button class="btn line">Cancel booking</button>'],
+    "Checked out": ["", ["Paid online", "₹4,250"], "Your stay is complete. The ₹2,000 deposit refund has been started.", '<button class="btn">Write a review</button>']
+  }[s];
+  return shell(`<main class="page"><h1>Your bookings</h1>
+    <div class="tabs" role="group" aria-label="Preview status">${["Waiting for host", "Payment due", "Confirmed", "Checked out"].map((t) => `<button class="btn sm ${t === s ? "" : "line"}" data-status="${t}">${t}</button>`).join("")}</div>
+    <article class="card"><div class="row"><div><div class="eyebrow">Stay booking</div><h2>Sunrise PG</h2><div class="sub">Double sharing · Ground floor · G01 · Bed 1</div></div><span class="badge ${S[0]}">${s}</span></div>
+      <div class="facts"><div><span>Check-in</span>12 Dec 2026</div><div><span>Check-out</span>12 Jan 2027</div><div><span>Guest</span>1 occupant</div><div><span>Booking ID</span>11DA12C3</div></div>
+      <div class="pay"><div><span class="small">${S[1][0]}</span><div class="v">${S[1][1]}</div></div><div><span class="small">${s === "Checked out" ? "Deposit refund" : "Includes refundable deposit"}</span><div class="v">₹2,000</div></div><div><span class="small">${s === "Checked out" ? "Rent paid to host" : "Rent due at check-in"}</span><div class="v">₹6,750</div></div></div>
+      <div class="next"><b>What happens next</b><div>${S[2]}</div></div>
+      <div class="actions">${S[3]}</div></article></main>`, "customer");
+}
+
+const RENDER = { dashboard, rooms, review, property, booking };
+
+function render(keepScroll) {
+  const screen = $("#screen"), top = screen.scrollTop;
+  screen.innerHTML = RENDER[state.screen]();
+  screen.scrollTop = keepScroll ? top : 0;
+  const stage = $("#stage");
+  stage.classList.toggle("phone", state.device === "phone");
+  if (state.screen !== "property") stage.classList.remove("sheet");
+  // On a phone the booking form is a sheet over the page, so it lives outside the scroller.
+  $("#overlay").innerHTML = "";
+  const book = $(".book", screen);
+  if (book && state.device === "phone") $("#overlay").appendChild(book);
+  $("#screens").innerHTML = Object.entries(SCREENS).map(([k, v]) => `<button data-go="${k}" aria-pressed="${k === state.screen}">${v[0]}</button>`).join("");
+  document.querySelectorAll("[data-device]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.device === state.device));
+  $("#notes").innerHTML = `<strong>What changes on this screen</strong><ul>${SCREENS[state.screen][1].map((n) => `<li>${n}</li>`).join("")}</ul>`;
+  history.replaceState(null, "", `#${state.screen}/${state.device}`);
+}
+
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("button");
+  if (!el) return;
+  const d = el.dataset;
+  if (d.go) { state.screen = d.go; state.adding = null; render(); }
+  else if (d.device) { state.device = d.device; $("#stage").classList.remove("sheet"); render(); }
+  else if (d.open !== undefined) { state.adding = d.open || null; render(true); }
+  else if (d.sheet) { $("#stage").classList.toggle("sheet", d.sheet === "open"); }
+  else if (d.period) { state.period = d.period; state.bed = null; render(true); }
+  else if (d.bed !== undefined) { state.bed = Number(d.bed); render(true); }
+  else if (d.step) { state.step = d.step; render(true); }
+  else if (d.status) { state.status = d.status; render(true); }
+  else if (el.id === "addfloor") { floors.push({ name: `Floor ${floors.length}`, rooms: [] }); render(true); }
+  else if (el.id === "publish") { el.disabled = true; el.textContent = "Submitted"; $("#published").textContent = "Pending review. The status updates here once checked."; }
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "adv") state.advance = Math.min(100, Math.max(1, Number(e.target.value) || 1));
+  if (e.target.id === "dep") state.deposit = Math.max(0, Number(e.target.value) || 0);
+  if (e.target.id === "adv" || e.target.id === "dep") $("#example").innerHTML = example();
+  if (e.target.id === "len") state.length = Math.min(90, Math.max(1, Number(e.target.value) || 1));
+});
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const form = e.target;
+  if (form.dataset.add) {
+    const v = new FormData(form), rates = {};
+    ["MONTH", "NIGHT"].forEach((k) => { if (Number(v.get(k)) > 0) rates[k] = Number(v.get(k)); });
+    const safe = (s) => String(s).replace(/[<>&"]/g, "");
+    floors.find((f) => f.name === form.dataset.add).rooms.push({ no: safe(v.get("no")), type: safe(v.get("type")), beds: Number(v.get("beds")), rates });
+    state.adding = null; render(true);
+  } else if (form.hasAttribute("data-quote")) { state.step = "review"; render(true); }
+});
+
+const [hashScreen, hashDevice] = location.hash.slice(1).split("/");
+if (RENDER[hashScreen]) state.screen = hashScreen;
+state.device = hashDevice || (window.innerWidth < 720 ? "phone" : "desktop");
+render();
+</script>
+</body>
+</html>

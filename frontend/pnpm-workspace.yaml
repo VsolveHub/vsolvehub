@@ -9,6 +9,9 @@ packageExtensions:
     dependencies:
       connect: "^3.7.0"
 
+patchedDependencies:
+  react-native-css-interop@0.2.7: mobile/apps/customer/patches/react-native-css-interop@0.2.7.patch
+
 packages:
   - "apps/*"
   - "packages/*"

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 // Ported from frontend/apps/partner/features/notifications/view/partner-push-preferences.test.tsx
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
 import { PartnerPushPreferencesScreen } from "./partner-push-preferences-screen";
@@ -77,8 +77,21 @@ describe("PartnerPushPreferencesScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } },
     });
+  });
+
+  afterEach(async () => { await cleanup(); queryClient.clear(); });
+
+  it("embeds website-style checkboxes, keeps security locked and saves mutable choices", async () => {
+    mockClient.GET.mockResolvedValue(ok(mockPreferences));
+    mockClient.PATCH.mockResolvedValue(ok(mockPreferences));
+    const view = await render(<PartnerPushPreferencesScreen embedded />, { wrapper: QueryWrapper });
+    const security = await view.findByRole("checkbox", { name: "Account Security push notifications" });
+    expect(security.props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(security); expect(mockClient.PATCH).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByRole("checkbox", { name: "Product Updates push notifications" }));
+    await waitFor(() => expect(mockClient.PATCH).toHaveBeenCalledWith("/api/v1/partner/notification-preferences/", expect.objectContaining({ body: { category: "PRODUCT_UPDATES", is_enabled: false } })));
   });
 
   it("renders partner preferences with categories and locked state for security", async () => {
@@ -112,7 +125,7 @@ describe("PartnerPushPreferencesScreen", () => {
     expect(jobSwitch).toBeTruthy();
 
     // Toggling job alerts OFF should trigger the confirmation warning dialog
-    fireEvent(jobSwitch, "valueChange", false);
+    await fireEvent(jobSwitch, "valueChange", false);
 
     expect(await view.findByText("Disable Job & Dispatch Alerts?")).toBeTruthy();
     expect(
@@ -123,7 +136,7 @@ describe("PartnerPushPreferencesScreen", () => {
 
     // Confirm disabling
     const confirmBtn = view.getByText("Disable Alerts");
-    fireEvent.press(confirmBtn);
+    await fireEvent.press(confirmBtn);
 
     await waitFor(() => {
       expect(mockClient.PATCH).toHaveBeenCalledWith(
@@ -144,7 +157,7 @@ describe("PartnerPushPreferencesScreen", () => {
     const retryBtn = view.getByText("Retry");
 
     mockClient.GET.mockResolvedValue(ok(mockPreferences));
-    fireEvent.press(retryBtn);
+    await fireEvent.press(retryBtn);
 
     expect(await view.findByText("Job & Dispatch Alerts")).toBeTruthy();
   });

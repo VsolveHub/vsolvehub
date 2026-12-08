@@ -2,7 +2,9 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage, usePagedList } from "@vsolve/query";
-import { Badge, Card, EmptyState, LoadMore, formatDate, formatMoney, useT } from "@vsolve/ui";
+import { Badge, Button, Card, EmptyState, LoadMore, formatDate, formatMoney, useT } from "@vsolve/ui";
+import { request } from "@vsolve/api-client";
+import { getApiClient } from "@/lib/api/browser";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
@@ -48,13 +50,18 @@ export function PartnerStayBookingsWorkspace() {
       id,
       action,
       reason,
+      depositReturnPaise,
+      depositDeductionReason,
     }: {
       id: string;
       action: StayReservationAction;
       reason?: string;
-    }) => partnerStayReservationAction(id, action, reason),
+      depositReturnPaise?: number;
+      depositDeductionReason?: string;
+    }) => partnerStayReservationAction(id, action, reason, depositReturnPaise, depositDeductionReason),
     onSuccess: invalidate,
   });
+  const approval = useMutation({ mutationFn: ({ id, decision }: { id: string; decision: "accept" | "decline" }) => request(() => getApiClient().POST("/api/v1/partner/stays/reservations/{reservation_id}/approval/{decision}", { params: { path: { reservation_id: id, decision } } })), onSuccess: invalidate });
 
   const selected: StayReservation | null = selectedId
     ? reservations.items.find((row) => row.id === selectedId) ?? null
@@ -73,6 +80,7 @@ export function PartnerStayBookingsWorkspace() {
       <SectionNav label={t("stays.sections.ariaLabel")} items={sections} />
 
       <Card>
+        {approval.error ? <p role="alert" className="text-sm text-danger-text">{friendlyErrorMessage(approval.error)}</p> : null}
         {reservations.isLoading ? <p className="text-sm text-text-secondary">{t("common.loading")}</p> : null}
         {reservations.error ? (
           <p className="text-sm text-danger-text">{friendlyErrorMessage(reservations.error)}</p>
@@ -88,6 +96,8 @@ export function PartnerStayBookingsWorkspace() {
         <ul className="flex flex-col gap-3">
           {reservations.items.map((reservation) => (
             <li key={reservation.id}>
+              {reservation.space ? <p className="mb-2 text-xs font-semibold text-amber-800">Test booking · sandbox only</p> : null}
+              {reservation.status === "AWAITING_APPROVAL" ? <div className="mb-2 flex items-center justify-between gap-3 rounded-control border border-line bg-surface-sunken p-3"><span className="text-sm">Owner approval requested</span><div className="flex gap-2"><Button size="sm" disabled={approval.isPending} onClick={() => approval.mutate({ id: reservation.id, decision: "accept" })}>Accept</Button><Button size="sm" variant="outline" disabled={approval.isPending} onClick={() => approval.mutate({ id: reservation.id, decision: "decline" })}>Decline</Button></div></div> : null}
               <button
                 type="button"
                 onClick={() => setSelectedId(reservation.id)}
@@ -97,6 +107,7 @@ export function PartnerStayBookingsWorkspace() {
                   <span className="font-semibold text-navy-900">
                     {reservation.property_title ?? t("stays.bookings.fallbackStay")} ·{" "}
                     {reservation.unit_name ?? t("stays.bookings.fallbackRoom")}
+                    {reservation.space ? ` · ${reservation.room_number} · ${reservation.space_label}` : ""}
                   </span>
                   <Badge tone={stayReservationTone(reservation.status)}>
                     {stayReservationStatusLabel(reservation.status, t)}
@@ -110,7 +121,7 @@ export function PartnerStayBookingsWorkspace() {
                     : ""}
                 </span>
                 <span className="mt-1 block text-sm text-text-secondary">
-                  {t("stays.bookings.guest", { name: reservation.customer_name || "—" })}
+                  {t("stays.bookings.guest", { name: reservation.guest_name || reservation.customer_name || "—" })}
                   {reservation.customer_phone ? ` · ${reservation.customer_phone}` : ""}
                 </span>
                 <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-text-link">
@@ -137,7 +148,7 @@ export function PartnerStayBookingsWorkspace() {
           }
         }}
         onCheckIn={(id) => reservationAction.mutate({ id, action: "check_in" })}
-        onCheckOut={(id) => reservationAction.mutate({ id, action: "check_out" })}
+        onCheckOut={(id, depositReturnPaise, depositDeductionReason) => reservationAction.mutate({ id, action: "check_out", depositReturnPaise, depositDeductionReason })}
         onNoShow={(id) => reservationAction.mutate({ id, action: "no_show" })}
         onCancel={(id, reason) => reservationAction.mutate({ id, action: "cancel", reason })}
         isPending={reservationAction.isPending}

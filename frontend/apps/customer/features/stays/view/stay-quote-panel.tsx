@@ -12,12 +12,14 @@ import {
   formatPaise,
   formatRate,
   pricePeriodOf,
+  roomConfigurationName,
   stayLengthLabel,
   type StayProperty,
 } from "../model";
 import { createStayEnquiry, fetchStayQuote } from "../queries";
 import { useCustomerSession } from "@/features/session/queries";
 import { SignInCard, isSignInError } from "@/features/session/view/sign-in-gate";
+import { StayBookingPanel } from "./stay-booking-panel";
 
 interface StayQuotePanelProps {
   property: StayProperty;
@@ -32,7 +34,7 @@ interface StayQuotePanelProps {
 }
 
 /** Server limits, in the property's unit: 24 months or 90 nights. */
-const LENGTH_CHOICES = { MONTH: 24, NIGHT: 90 } as const;
+const LENGTH_CHOICES = { HOUR: 90, DAY: 90, WEEK: 90, MONTH: 24, NIGHT: 90 } as const;
 
 function todayIso(): string {
   const d = new Date();
@@ -66,7 +68,16 @@ function refusalMessage(err: unknown, minimumLabel: string): string {
  * estimate is the room's rate times that length, so the guest knows roughly what to expect
  * before the call.
  */
-export function StayQuotePanel({
+export function StayQuotePanel(props: StayQuotePanelProps) {
+  const fields = props.property.structured_fields;
+  const policy = fields && typeof fields === "object" && "stay_platform" in fields ? fields.stay_platform : null;
+  if (policy && typeof policy === "object" && "enabled" in policy && policy.enabled) {
+    return <StayBookingPanel propertyId={props.property.id} />;
+  }
+  return <StayEnquiryPanel {...props} />;
+}
+
+function StayEnquiryPanel({
   property,
   onSelectUnit,
   onViewProperty: _onViewProperty,
@@ -213,7 +224,7 @@ export function StayQuotePanel({
                       : "border-line bg-surface text-text-secondary hover:border-line-strong"
                   }`}
                 >
-                  <div className="text-xs font-bold text-text">{unit.name}</div>
+                  <div className="text-xs font-bold text-text">{roomConfigurationName(unit)}</div>
                   <div className="text-xs font-extrabold text-action">
                     {formatRate(unit.nightly_rate_paise, period)}
                   </div>

@@ -1,6 +1,7 @@
 // Ported from frontend/apps/partner/features/notifications/view/partner-push-preferences.tsx
 import { useEffect, useState } from "react";
-import { Badge, Button, Dialog, ErrorState, Skeleton, Text, WhatsAppUpdatesSwitch, useT } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Dialog, ErrorState, Skeleton, Text, WhatsAppUpdatesSwitch, useT } from "@vsolve/mobile-ui";
+import { Badge, Button } from "@/features/stays/view/stays-controls";
 import {
   enablePush,
   pushPermission,
@@ -13,9 +14,13 @@ import {
   AlertTriangle,
   Bell,
   CheckCircle,
+  Check,
   ShieldAlert,
 } from "lucide-react-native";
-import { ScrollView, Switch, View } from "react-native";
+import { useRouter } from "expo-router";
+import { PushDiagnosticsModal } from "./push-diagnostics-modal";
+import * as WebBrowser from "expo-web-browser";
+import { Pressable, ScrollView, Switch, View } from "react-native";
 
 import {
   usePartnerPushPreferences,
@@ -27,8 +32,10 @@ function screenState(permission: PushPermission): "granted" | "denied" | "defaul
   return permission === "undetermined" ? "default" : permission;
 }
 
-export function PartnerPushPreferencesScreen() {
+export function PartnerPushPreferencesScreen({ embedded = false }: { embedded?: boolean }) {
   const t = useT();
+  const router = useRouter();
+  const [diagnostics, setDiagnostics] = useState(false);
   const query = usePartnerPushPreferences();
   const updateMutation = useUpdatePartnerPushPreference();
   const [pendingCategory, setPendingCategory] = useState<string | null>(null);
@@ -91,14 +98,15 @@ export function PartnerPushPreferencesScreen() {
 
   const prefs = query.data?.preferences ?? [];
 
+  const Container = embedded ? View : ScrollView;
   return (
-    <ScrollView className="flex-1 bg-canvas" contentContainerClassName="p-4 gap-4 pb-12">
-      <WhatsAppSettings />
+    <Container className={embedded ? "gap-1.5" : "flex-1 bg-canvas"} {...(!embedded ? { contentContainerClassName: "p-4 gap-4 pb-12" } : {})}>
+      {!embedded && <WhatsAppSettings />}
       <View className="overflow-hidden rounded-2xl border border-line bg-surface shadow-2xs">
         <View className="border-b border-line p-4">
-          <View className="flex-row items-center gap-2">
-            <Bell size={20} color="#EA580C" />
-            <Text className="text-base font-bold text-navy-900">{t("screens.pushNotificationSettings")}</Text>
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Bell size={20} color={COLOR_TOKENS.action} />
+            <Pressable accessibilityRole={embedded ? "link" : "header"} onPress={embedded ? () => router.push("/me/notifications" as never) : undefined}><Text className="text-base font-bold text-navy-900">{t("screens.pushNotificationSettings")}</Text></Pressable>
           </View>
           <Text className="mt-1 text-xs text-text-secondary">
             {t("screens.configureRealTimeAlertsForIncoming")}
@@ -109,7 +117,7 @@ export function PartnerPushPreferencesScreen() {
         <View className="border-b border-line p-4 bg-surface-sunken/40">
           {permissionState === "unavailable" && (
             <View className="flex-row items-start gap-3">
-              <AlertCircle size={20} color="#64748B" className="shrink-0 mt-0.5" />
+              <AlertCircle size={20} color={COLOR_TOKENS.textMuted} className="shrink-0 mt-0.5" />
               <View className="min-w-0 flex-1">
                 <Text className="text-xs text-text-muted leading-relaxed">
                   {t("screens.notificationsAreNotAvailableInExpo")}
@@ -120,9 +128,9 @@ export function PartnerPushPreferencesScreen() {
 
           {permissionState === "granted" && (
             <View className="flex-row items-start gap-3">
-              <CheckCircle size={20} color="#059669" className="shrink-0 mt-0.5" />
+              <CheckCircle size={20} color={COLOR_TOKENS.success} className="shrink-0 mt-0.5" />
               <View className="min-w-0 flex-1">
-                <View className="flex-row items-center gap-2">
+                <View className="flex-row flex-wrap items-center gap-2">
                   <Text className="text-sm font-bold text-navy-900">{t("screens.liveAlertsActive")}</Text>
                   <Badge tone="success">{t("screens.liveAlertsActive")}</Badge>
                 </View>
@@ -136,7 +144,7 @@ export function PartnerPushPreferencesScreen() {
           {permissionState === "default" && (
             <View className="gap-3">
               <View className="min-w-0 flex-1">
-                <View className="flex-row items-center gap-2">
+                <View className="flex-row flex-wrap items-center gap-2">
                   <Text className="text-sm font-bold text-navy-900">{t("screens.deviceAlertsDisabled")}</Text>
                   <Badge tone="neutral">{t("screens.off")}</Badge>
                 </View>
@@ -158,9 +166,9 @@ export function PartnerPushPreferencesScreen() {
           {permissionState === "denied" && (
             <View className="gap-3">
               <View className="flex-row items-start gap-3">
-                <ShieldAlert size={20} color="#D97706" className="shrink-0 mt-0.5" />
+                <ShieldAlert size={20} color={COLOR_TOKENS.warning} className="shrink-0 mt-0.5" />
                 <View className="min-w-0 flex-1">
-                  <View className="flex-row items-center gap-2">
+                  <View className="flex-row flex-wrap items-center gap-2">
                     <Text className="text-sm font-bold text-navy-900">
                       {t("screens.notificationsAreBlockedInYourDevice")}
                     </Text>
@@ -185,7 +193,7 @@ export function PartnerPushPreferencesScreen() {
         {/* Warning banner when device permission is not active */}
         {permissionState !== "granted" && permissionState !== "unavailable" && (
           <View className="px-4 py-2.5 bg-amber-50/70 border-b border-line flex-row items-center gap-2">
-            <AlertTriangle size={14} color="#D97706" className="shrink-0" />
+            <AlertTriangle size={14} color={COLOR_TOKENS.warning} className="shrink-0" />
             <Text className="text-xs text-amber-900 flex-1">
               {permissionState === "denied"
                 ? "Notifications are blocked. Unblock notifications in device settings to receive alerts."
@@ -203,7 +211,7 @@ export function PartnerPushPreferencesScreen() {
             return (
               <View key={p.category} className="flex-row items-start justify-between gap-4 p-4">
                 <View className="min-w-0 flex-1">
-                  <View className="flex-row items-center gap-2">
+                  <View className="flex-row flex-wrap items-center gap-2">
                     <Text className="text-sm font-bold text-navy-900">{p.label}</Text>
                     {isLocked ? (
                       <Badge tone="action">{t("common.required")}</Badge>
@@ -216,17 +224,17 @@ export function PartnerPushPreferencesScreen() {
                   </Text>
                 </View>
 
-                <View className="flex-row items-center gap-2">
+                <View className="flex-row flex-wrap items-center gap-2">
                   <Text className="text-xs font-semibold text-text-secondary">
                     {p.is_enabled ? "On" : "Off"}
                   </Text>
-                  <Switch
+                  {embedded ? <Pressable accessibilityRole="checkbox" accessibilityLabel={`${p.label} push notifications`} accessibilityState={{ checked: p.is_enabled, disabled: isLocked || isSaving }} disabled={isLocked || isSaving} onPress={() => handleToggle(p.category, p.is_enabled)} className="min-h-8 min-w-6 items-center justify-center"><View className={`size-5 items-center justify-center rounded-sm ${isLocked ? "bg-line" : p.is_enabled ? "bg-action" : "border border-line-strong bg-surface"}`}>{p.is_enabled && <Check size={16} color={isLocked ? COLOR_TOKENS.textInverse : COLOR_TOKENS.text} strokeWidth={3} />}</View></Pressable> : <Switch
                     value={p.is_enabled}
                     disabled={isLocked || isSaving}
                     onValueChange={() => handleToggle(p.category, p.is_enabled)}
                     accessibilityLabel={`${p.label} push notifications`}
-                    trackColor={{ true: "#EA580C", false: "#E2E8F0" }}
-                  />
+                    trackColor={{ true: COLOR_TOKENS.action, false: COLOR_TOKENS.line }}
+                  />}
                 </View>
               </View>
             );
@@ -242,7 +250,7 @@ export function PartnerPushPreferencesScreen() {
       >
         <View className="gap-4">
           <View className="flex-row items-start gap-3 rounded-xl bg-amber-50 p-3 border border-amber-200">
-            <AlertTriangle size={18} color="#D97706" className="shrink-0 mt-0.5" />
+            <AlertTriangle size={18} color={COLOR_TOKENS.warning} className="shrink-0 mt-0.5" />
             <Text className="text-xs text-amber-900 leading-relaxed flex-1">
               {t("screens.disablingJobAlertsMeansYouWill")}
             </Text>
@@ -287,7 +295,10 @@ export function PartnerPushPreferencesScreen() {
           </View>
         </View>
       </Dialog>
-    </ScrollView>
+      {embedded && process.env.EXPO_PUBLIC_WHATSAPP_UPDATES_ENABLED === "true" && <WhatsAppSettings />}
+      {!embedded && <View className="gap-2"><Button variant="outline" onPress={() => router.push("/job-alerts" as never)}>{t("jobAlerts.title")}</Button><Button variant="outline" onPress={() => setDiagnostics(true)}>{t("screens.pushNotificationDiagnostics")}</Button><Button variant="outline" onPress={() => router.push("/me/delete-account")}>{t("screens.deleteAccount")}</Button><Button variant="ghost" onPress={() => { void WebBrowser.openBrowserAsync(`${process.env.EXPO_PUBLIC_WEB_BASE_URL ?? "https://partner.vsolvehub.com"}/terms`); }}>{t("proposal.screens.sheet.terms")}</Button><Button variant="ghost" onPress={() => { void WebBrowser.openBrowserAsync(`${process.env.EXPO_PUBLIC_WEB_BASE_URL ?? "https://partner.vsolvehub.com"}/privacy`); }}>{t("screens.privacy")}</Button></View>}
+      {diagnostics && <PushDiagnosticsModal open={diagnostics} onOpenChange={setDiagnostics} />}
+    </Container>
   );
 }
 

@@ -11,6 +11,7 @@ import pytest
 from django.test import override_settings
 from django.utils import timezone
 
+from apps.catalog.models import A9VariantConfiguration
 from apps.commerce.models import PaymentAttempt
 from apps.stay.models import StayReservation
 from apps.stay.services import (
@@ -24,10 +25,14 @@ from tests.stay.test_a9_flow import stay_world  # noqa: F401
 
 
 def _published(stay_world):  # noqa: F811
+    A9VariantConfiguration.objects.filter(variant=stay_world["variant"]).update(
+        booking_mode=A9VariantConfiguration.BookingMode.RESERVATION,
+    )
     prop = create_property(
         host=stay_world["host"],
         variant_id=stay_world["variant"].id,
         title="Closed PG",
+        location_text="Hyderabad",
         nightly_rate_paise=90000,
         image_urls=["https://cdn.example.com/cover.jpg"],
     )

@@ -72,6 +72,7 @@ class Property(models.Model):
         max_length=12, choices=ListingStatus.choices, default=ListingStatus.LIVE
     )
     structured_fields = models.JSONField(default=dict, blank=True)
+    managed_floors = models.JSONField(default=list, blank=True)
     cancellation_policy_text = models.TextField(blank=True, default="")
     house_rules = models.TextField(blank=True, default="")
     min_stay_nights = models.PositiveSmallIntegerField(default=1)
@@ -133,6 +134,12 @@ class Unit(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name="units")
     name = models.CharField(max_length=120)
+    # A configuration remains a priced, bookable Unit. The first configuration is the
+    # root; siblings share its room type without changing existing booking references.
+    room_type = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="configurations"
+    )
+    configuration_name = models.CharField(max_length=60, blank=True, default="")
     sharing_count = models.PositiveSmallIntegerField(default=1)
     quantity = models.PositiveSmallIntegerField(default=1)
     #: Rooms of this type a guest can ask for right now (status AVAILABLE).
@@ -148,7 +155,9 @@ class Unit(models.Model):
         ordering = ("name",)
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(quantity__gte=1), name="stay_unit_quantity_positive"
+                condition=models.Q(quantity__gte=1)
+                | models.Q(room_type__isnull=False, quantity__gte=0),
+                name="stay_unit_quantity_positive",
             ),
             models.CheckConstraint(
                 condition=models.Q(max_guests__gte=1), name="stay_unit_max_guests_positive"
@@ -202,6 +211,7 @@ class Room(models.Model):
     #: Which of the type's looks (photo sets) this room has. Always one of ``unit``'s looks.
     look = models.ForeignKey(RoomLook, on_delete=models.PROTECT, related_name="rooms")
     number = models.CharField(max_length=40)
+    floor = models.CharField(max_length=60, blank=True, default="")
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.AVAILABLE)
     #: Who is in the room, for the host's own reference. Filled from the enquiry or visit.
     occupant_name = models.CharField(max_length=120, blank=True, default="")
@@ -594,6 +604,7 @@ class StayReservation(models.Model):
     """Paid reservation on a property unit. Created after payment capture."""
 
     class Status(models.TextChoices):
+        AWAITING_APPROVAL = "AWAITING_APPROVAL", "Awaiting owner approval"
         HELD = "HELD", "Held (awaiting payment)"
         PAYMENT_PENDING = "PAYMENT_PENDING", "Payment pending"
         CONFIRMED = "CONFIRMED", "Confirmed"
@@ -624,6 +635,18 @@ class StayReservation(models.Model):
     guest_count = models.PositiveSmallIntegerField(default=1)
     nights = models.PositiveIntegerField(default=1)
     total_paise = models.PositiveIntegerField(default=0)
+    space = models.ForeignKey("StaySpace", null=True, blank=True, on_delete=models.PROTECT)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    price_period = models.CharField(max_length=8, blank=True)
+    stay_length = models.PositiveIntegerField(default=1)
+    guest_name = models.CharField(max_length=120, blank=True)
+    guest_phone = models.CharField(max_length=32, blank=True)
+    deposit_paise = models.PositiveIntegerField(default=0)
+    deposit_deduction_paise = models.PositiveIntegerField(default=0)
+    deposit_deduction_reason = models.CharField(max_length=240, blank=True)
+    due_now_paise = models.PositiveIntegerField(default=0)
+    request_key = models.UUIDField(null=True, blank=True, unique=True)
     checked_in_at = models.DateTimeField(null=True, blank=True)
     checked_out_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
@@ -638,11 +661,47 @@ class StayReservation(models.Model):
                 condition=models.Q(total_paise__gt=0),
                 name="stay_reservation_positive_total",
             ),
+            models.CheckConstraint(
+                condition=models.Q(space__isnull=True)
+                | (
+                    models.Q(starts_at__isnull=False, ends_at__isnull=False)
+                    & models.Q(ends_at__gt=models.F("starts_at"))
+                    & models.Q(due_now_paise__gt=0)
+                    & models.Q(due_now_paise__gte=models.F("deposit_paise"))
+                ),
+                name="stay_allocated_booking_valid",
+            ),
         ]
         indexes = [models.Index(fields=("-created_at",), name="stay_reservation_created_idx")]
 
     def __str__(self) -> str:
         return str(self.id)
+
+
+class StaySpace(models.Model):
+    """A named bookable room, whole unit or bed, below a property floor and room."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    room = models.ForeignKey(Room, on_delete=models.PROTECT, related_name="spaces")
+    label = models.CharField(max_length=80)
+    kind = models.CharField(
+        max_length=8, choices=[("ROOM", "Room"), ("UNIT", "Whole unit"), ("BED", "Bed")]
+    )
+    rates = models.JSONField(default=dict)
+    capacity = models.PositiveSmallIntegerField(default=1)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("room__floor", "room__number", "label")
+        constraints = [
+            models.UniqueConstraint(fields=("room", "label"), name="stay_space_room_label_unique"),
+            models.CheckConstraint(
+                condition=models.Q(capacity__gte=1), name="stay_space_capacity_positive"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.label
 
 
 class StaySubscriptionPlan(models.Model):

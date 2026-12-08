@@ -3,7 +3,8 @@
 import { StayRoomCard, formatMoney, useT, type StayRoomCardChip } from "@vsolve/ui";
 import { Eye } from "lucide-react";
 
-import type { StayLook, StayProperty, StayUnit } from "@/features/stays/queries";
+import { stayListingStatus, type StayLook, type StayProperty, type StayUnit } from "@/features/stays/queries";
+import { configurationFacilities } from "./room-management-model";
 
 type Translate = ReturnType<typeof useT>;
 
@@ -88,11 +89,12 @@ export function GuestPreview({ property, unit }: { property: StayProperty; unit:
           <Eye className="size-3.5" aria-hidden />
           {t("stays.guestPreview.heading")}
         </p>
-        <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-bold text-navy-700">{t("stays.guestPreview.live")}</span>
+        <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-bold text-navy-700">{stayListingStatus(property, t).label}</span>
       </div>
       {cards.map(({ look, visible, reason }) => {
         const chips: StayRoomCardChip[] = [
           { label: occupancy(unit, property.room_style, t), tone: "neutral" },
+          ...configurationFacilities(unit).map((label) => ({ label, tone: "neutral" as const })),
           ...(tenant ? [{ label: tenant, tone: "brand" as const }] : []),
           { label: available(look.available_count, property.room_style, t), tone: "success" },
           ...(visible && others > 0

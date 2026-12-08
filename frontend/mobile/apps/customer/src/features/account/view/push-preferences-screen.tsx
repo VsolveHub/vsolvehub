@@ -39,11 +39,11 @@ function PushPreferenceRow({
   const isLocked = !preference.is_mutable;
 
   return (
-    <View className="flex-row items-start justify-between gap-4 border-b border-line py-4">
+    <View className="flex-row flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-line py-4">
       <View className="min-w-0 flex-1">
-        <View className="flex-row items-center gap-2">
-          <Text className="text-sm font-semibold text-text">{preference.label}</Text>
-          <Badge tone={isLocked ? "action" : "neutral"}>
+        <View className="flex-row flex-wrap items-center gap-2">
+          <Text className="shrink text-sm font-semibold text-text">{preference.label}</Text>
+          <Badge className="shrink-0" tone={isLocked ? "action" : "neutral"}>
             {isLocked ? "Required" : "Push"}
           </Badge>
         </View>
@@ -60,7 +60,7 @@ function PushPreferenceRow({
         ) : null}
       </View>
 
-      <View className="flex-row items-center gap-2">
+      <View className="shrink-0 flex-row items-center gap-2">
         <Text className="text-sm text-text-secondary">{isEnabled ? "On" : "Off"}</Text>
         <Switch
           value={isEnabled}
@@ -125,9 +125,9 @@ export function PushPreferencesScreen({ embedded = false }: { embedded?: boolean
           <View className="flex-row items-start gap-3">
             <CheckCircle size={20} color={COLOR_TOKENS.successText} className="shrink-0 mt-0.5" />
             <View className="min-w-0 flex-1">
-              <View className="flex-row items-center gap-2">
-                <Text className="text-sm font-bold text-navy-900">Notifications active</Text>
-                <Badge tone="success">Notifications active</Badge>
+              <View className="flex-row flex-wrap items-center gap-2">
+                <Text className="shrink text-sm font-bold text-navy-900">Notifications active</Text>
+                <Badge className="shrink-0" tone="success">Notifications active</Badge>
               </View>
               <Text className="mt-1 text-xs text-text-secondary leading-relaxed">
                 You will receive push updates for your active bookings.

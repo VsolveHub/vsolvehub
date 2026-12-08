@@ -40,8 +40,10 @@ export function useFieldContext(): FieldContextValue | null {
 export interface FieldProps {
   label: string;
   children: ReactNode;
-  /** Helper text. Always rendered above the control so it is read before input. */
+  /** Helper text. Rendered above the control unless descriptionPlacement is "after". */
   description?: string;
+  /** Place supporting text below the control in aligned form layouts. */
+  descriptionPlacement?: "before" | "after";
   /**
    * Validation message. Presence marks the control invalid and announces the
    * message. Say what to do, not just what is wrong.
@@ -55,6 +57,7 @@ export interface FieldProps {
 export function Field({
   label,
   description,
+  descriptionPlacement = "before",
   error,
   required = false,
   showOptional = true,
@@ -71,7 +74,7 @@ export function Field({
       value={{ controlId, descriptionId, errorId, invalid: Boolean(error), required }}
     >
       <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-        <div className="flex-1 space-y-1">
+        <div className={cn("space-y-1", descriptionPlacement === "before" && "flex-1")}>
           <label htmlFor={controlId} className="block text-sm font-semibold text-text">
             {label}
             {required ? (
@@ -88,7 +91,7 @@ export function Field({
             ) : null}
           </label>
 
-          {description ? (
+          {description && descriptionPlacement === "before" ? (
             <p id={descriptionId} className="text-sm text-text-secondary">
               {description}
             </p>
@@ -96,6 +99,12 @@ export function Field({
         </div>
 
         {children}
+
+        {description && descriptionPlacement === "after" ? (
+          <p id={descriptionId} className="text-xs leading-relaxed text-text-muted">
+            {description}
+          </p>
+        ) : null}
 
         {error ? (
           <p

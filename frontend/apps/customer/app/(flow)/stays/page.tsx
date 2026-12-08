@@ -6,7 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useBrowseList } from "@vsolve/query";
 import { BadgeCheck, FileCheck2, ShieldCheck, Tag } from "lucide-react";
-import { Button, EmptyState, ErrorState, LoadMore, Skeleton } from "@vsolve/ui";
+import { Button, EmptyState, ErrorState, Field, Input, Select, LoadMore, Skeleton } from "@vsolve/ui";
+import { request } from "@vsolve/api-client";
+import { getApiClient } from "@/lib/api/browser";
 import { EMPTY_PLACE, type PlaceFilterValue } from "@vsolve/ui/location-picker";
 
 import { NearbyNotice, placeKey, placeQuery } from "@/features/browse/nearby";
@@ -37,6 +39,11 @@ function StaysBrowseContent() {
   const session = useCustomerSession();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [arrival, setArrival] = useState(searchParams.get("arrival") ?? "");
+  const [duration, setDuration] = useState(searchParams.get("duration") ?? "1");
+  const [period, setPeriod] = useState<"HOUR" | "DAY" | "NIGHT" | "WEEK" | "MONTH">("MONTH");
+  const [occupants, setOccupants] = useState("1");
+  const [bookingSearch, setBookingSearch] = useState<{ starts_at: string; length: number; period: typeof period; guest_count: number } | null>(null);
   const urlTile = searchParams.get("tile") ?? searchParams.get("category") ?? ALL_TILE_SLUG;
 
   const [selectedTileSlug, setSelectedTileSlug] = useState<string>(urlTile);
@@ -145,9 +152,10 @@ function StaysBrowseContent() {
       tenantPreference,
       activeServiceParam,
       sort,
+      bookingSearch,
     ],
     (offset, limit) =>
-      fetchStays({
+      bookingSearch ? request(() => getApiClient().POST("/api/v1/stays/search", { body: { ...bookingSearch, location: appliedPlace.name, service: activeServiceParam ?? "", offset, limit } })) : fetchStays({
         q: appliedQuery,
         ...placeQuery(appliedPlace),
         ac,
@@ -236,6 +244,13 @@ function StaysBrowseContent() {
       heroSummary={heroSummary}
       trustBadges={STAY_TRUST_BADGES}
       centerToolbar={
+        <div className="space-y-3"><form className="grid items-end gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-2 xl:grid-cols-5" onSubmit={(event) => { event.preventDefault(); setBookingSearch({ starts_at: new Date(arrival).toISOString(), length: Number(duration), period, guest_count: Number(occupants) }); const next = new URLSearchParams(searchParams.toString()); next.set("arrival", arrival); next.set("duration", duration); next.set("period", period); router.replace(`/stays?${next.toString()}`, { scroll: false }); }}>
+          <Field label="Arrival" required><Input required type="datetime-local" value={arrival} onChange={(event) => setArrival(event.target.value)} /></Field>
+          <Field label="Stay duration"><Select value={period} onChange={(event) => setPeriod(event.target.value as typeof period)}><option value="HOUR">Hourly</option><option value="DAY">Daily</option><option value="NIGHT">Nightly</option><option value="WEEK">Weekly</option><option value="MONTH">Monthly</option></Select></Field>
+          <Field label="Duration" required><Input required type="number" min={1} max={90} value={duration} onChange={(event) => setDuration(event.target.value)} /></Field>
+          <Field label="Occupants" required><Input required type="number" min={1} max={50} value={occupants} onChange={(event) => setOccupants(event.target.value)} /></Field>
+          <Button type="submit">Search stays</Button>
+        </form>{bookingSearch ? <button type="button" className="text-xs text-text-link underline" onClick={() => setBookingSearch(null)}>Clear date and duration filter</button> : null}{
         !isLoading && !error && sort === "newest" ? (
           <NearbyNotice
             place={appliedPlace}
@@ -243,7 +258,7 @@ function StaysBrowseContent() {
             count={stays.length}
             nearestKm={stays[0]?.distance_km}
           />
-        ) : null
+        ) : null}</div>
       }
       centerContent={
         isLoading ? (

@@ -215,6 +215,10 @@ def initiate_standalone_payment_attempt(
         raise ValueError("This purpose requires a Checkout.")
     if amount_paise <= 0:
         raise ValueError("A payment attempt needs a positive amount.")
+    if purpose == PaymentAttempt.Purpose.A9_STAY_RESERVATION:
+        from apps.stay.payment_policy import require_sandbox_provider  # noqa: PLC0415
+
+        require_sandbox_provider()
     # Anchor the payment window to the persisted created_at so a caller-supplied
     # expires_at that is already in the past (or lands before created_at due to
     # clock/test skew) cannot race expire_abandoned_payment_attempts ahead of
@@ -244,6 +248,10 @@ def initiate_standalone_payment_attempt(
 
 def create_provider_order(*, attempt_id: UUID) -> PaymentAttempt:
     attempt = PaymentAttempt.objects.get(id=attempt_id)
+    if attempt.purpose == PaymentAttempt.Purpose.A9_STAY_RESERVATION:
+        from apps.stay.payment_policy import require_sandbox_provider  # noqa: PLC0415
+
+        require_sandbox_provider(attempt.provider)
     if (
         attempt.status != PaymentAttempt.Status.PROVIDER_PENDING
         or attempt.gateway_amount_paise <= 0

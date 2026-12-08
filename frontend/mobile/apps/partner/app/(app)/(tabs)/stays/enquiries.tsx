@@ -1,5 +1,5 @@
-import { PartnerStaysScreen } from "@/features/stays/view/partner-stays-screen";
+import { StayEnquiriesWorkspace } from "@/features/stays/view/stay-enquiries-workspace";
 
 export default function StaysEnquiries() {
-  return <PartnerStaysScreen initialTab="enquiries" />;
+  return <StayEnquiriesWorkspace />;
 }

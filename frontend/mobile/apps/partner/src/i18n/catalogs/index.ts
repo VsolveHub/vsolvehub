@@ -17,6 +17,7 @@ import { catalogsByLocale as proposalRatecard } from "./proposal-ratecard";
 import { catalogsByLocale as proposalScreens } from "./proposal-screens";
 import { catalogsByLocale as visit } from "./visit";
 import { catalogsByLocale as stays } from "./stays";
+import { catalogsByLocale as staysRooms } from "./stays-rooms";
 import { catalogsByLocale as rentals } from "./rentals";
 import { catalogsByLocale as screens } from "./screens";
 import { catalogsByLocale as jobAlerts } from "./job-alerts";
@@ -45,6 +46,7 @@ const MODULES: readonly Record<Locale, Catalog>[] = [
   proposalScreens,
   visit,
   stays,
+  staysRooms,
   rentals,
   screens,
   jobAlerts,

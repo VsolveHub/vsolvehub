@@ -42,11 +42,7 @@ export function EarningsChart({ days }: { days: readonly DailyEarning[] }) {
   return (
     <View className="m-0">
       <Text className="text-sm text-text-secondary">
-        {t("screens.last7Days")}{" "}
-        <Text className="font-semibold text-text">
-          {formatMoney(total)}
-        </Text>{" "}
-        earned
+        {t("money.chart.caption", { amount: formatMoney(total) })}
       </Text>
 
       <View

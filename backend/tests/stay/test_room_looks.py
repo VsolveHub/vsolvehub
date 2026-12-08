@@ -24,9 +24,6 @@ from apps.stay.services import (
     set_room_available,
 )
 from tests.stay.test_publish_review_rules import _partner_client, _property
-from tests.stay.test_publish_review_rules import (  # noqa: F401 — registers the `world` fixture
-    world as _world_fixture,
-)
 
 PHOTO = "https://cdn.example.com/rooms/standard.jpg"
 BALCONY = "https://cdn.example.com/rooms/balcony.jpg"
@@ -307,7 +304,8 @@ def test_partner_manages_looks_over_http(bhk, world):
     assert blank.json()["error"]["code"] == "look_name_required"
 
     listed = client.get("/api/v1/partner/stays/properties").data
-    names = [lk["display_name"] for lk in listed[0]["units"][-1]["looks"]]
+    row = next(u for u in listed[0]["units"] if u["id"] == str(unit.id))
+    names = [lk["display_name"] for lk in row["looks"]]
     assert "1 BHK · Garden-facing" in names
 
 

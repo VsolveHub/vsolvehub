@@ -11,14 +11,13 @@ import {
   ListCard,
   Screen,
   Skeleton,
-  Tabs,
   Text,
   buttonStyles,
 } from "@vsolve/mobile-ui";
 import { type Href, Link, useLocalSearchParams, useRouter } from "expo-router";
 import { Search, X } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
 import { useIsDesktop } from "@/lib/responsive";
 
@@ -316,7 +315,8 @@ export function ActivityScreen() {
       contentClassName="mx-auto w-full max-w-4xl px-4 pb-16 pt-2"
       header={
         <AppHeader
-          title="Your bookings"
+          title="Your Bookings"
+          titleClassName="text-2xl tracking-tight text-navy-900"
           backLabel={isDesktop ? "Back to Home" : "Back"}
           onBack={() => {
             if (!isDesktop && router.canGoBack()) {
@@ -438,13 +438,15 @@ function BookingTypeFilter({
   selected: BookingType | null;
   tab: BookingStatusTab;
 }) {
+  const { width } = useWindowDimensions();
+  const canFitOneRow = width >= 320;
   const options: { type: BookingType | null; label: string }[] = [
     { type: null, label: "All" },
     ...present.map((type) => ({ type, label: BOOKING_TYPE_LABELS[type] })),
   ];
   return (
-    // Wraps to a second line instead of scrolling sideways, so no type is hidden off the edge.
-    <View accessibilityRole="tablist" accessibilityLabel="Booking type" className="mt-4 flex-row flex-wrap gap-2">
+    // Keep the four common filters on one line at supported phone widths; the 280dp stress size wraps.
+    <View accessibilityRole="tablist" accessibilityLabel="Booking type" className={`mt-5 flex-row gap-2 ${canFitOneRow ? "flex-nowrap" : "flex-wrap"}`}>
         {options.map(({ type, label }) => {
           const active = selected === type;
           return (
@@ -454,11 +456,11 @@ function BookingTypeFilter({
                 accessibilityState={{ selected: active }}
                 className={
                   active
-                    ? "inline-flex min-h-9 items-center justify-center rounded-full bg-navy-900 px-4 py-1.5"
-                    : "inline-flex min-h-9 items-center justify-center rounded-full border border-line bg-surface px-4 py-1.5 active:bg-surface-sunken"
+                    ? `inline-flex min-h-9 items-center justify-center rounded-full bg-navy-900 py-1.5 ${canFitOneRow ? "min-w-0 flex-1 px-1.5" : "px-4"}`
+                    : `inline-flex min-h-9 items-center justify-center rounded-full border border-line bg-surface py-1.5 active:bg-surface-sunken ${canFitOneRow ? "min-w-0 flex-1 px-1.5" : "px-4"}`
                 }
               >
-                <Text className={active ? "text-sm font-bold text-white" : "text-sm font-semibold text-text-secondary"}>
+                <Text className={active ? "text-center text-xs font-bold text-white" : "text-center text-xs font-semibold text-text-secondary"}>
                   {label}
                 </Text>
               </Pressable>
@@ -480,14 +482,35 @@ function BookingStatusTabs({
 }) {
   const router = useRouter();
   return (
-    <Tabs
-      label="Booking status"
-      className="mt-5"
-      selected={selected}
-      // Replace, not push: Back leaves Bookings instead of stepping back through the tabs.
-      onSelect={(tab) => router.replace(bookingStatusHref(tab, type) as Href)}
-      items={BOOKING_STATUS_TABS.map((tab) => ({ key: tab, label: BOOKING_STATUS_COPY[tab].label, count: counts[tab] }))}
-    />
+    <View accessibilityRole="tablist" accessibilityLabel="Booking status" className="-mx-4 mt-6 border-b border-line/80">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerClassName="gap-1 px-4"
+      >
+        {BOOKING_STATUS_TABS.map((tab) => {
+          const active = tab === selected;
+          const label = BOOKING_STATUS_COPY[tab].label;
+          return (
+            <Pressable
+              key={tab}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={`${label} ${counts[tab]}`}
+              onPress={() => router.replace(bookingStatusHref(tab, type) as Href)}
+              className={`-mb-px min-h-11 shrink-0 flex-row items-center gap-2 border-b-2 px-2.5 pb-2.5 pt-1 ${active ? "border-action" : "border-transparent"}`}
+            >
+              <Text className={`text-sm ${active ? "font-extrabold text-navy-900" : "font-semibold text-text-secondary"}`}>
+                {label}
+              </Text>
+              <Text className={`text-sm tabular-nums ${active ? "font-extrabold text-navy-900" : "font-bold text-text-secondary"}`}>
+                {counts[tab]}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -502,9 +525,9 @@ function BookingsSearchField({ value, onChange }: { value: string; onChange: (va
         <Input
           value={value}
           onChangeText={onChange}
-          // Short enough to show whole in one line on a 360dp phone with large text; a longer
-          // hint ("by service name, booking ID or keyword") was cut off there.
-          placeholder="Search bookings"
+          // Keep the same search hint as the customer website; the native field scrolls it when
+          // the full hint does not fit on a narrow phone.
+          placeholder="Search by service name, booking ID or keyword…"
           autoComplete="off"
           enterKeyHint="search"
           accessibilityLabel="Search bookings"

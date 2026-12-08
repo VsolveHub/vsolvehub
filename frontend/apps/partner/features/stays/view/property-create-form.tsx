@@ -55,6 +55,8 @@ export function PropertyCreateForm({
   const t = useT();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [variantId, setVariantId] = useState("");
+  const [stage, setStage] = useState(0);
+  const [totalFloors, setTotalFloors] = useState("1");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [amenities, setAmenities] = useState<Record<string, boolean>>({});
   const [tenantPreference, setTenantPreference] = useState("ANY");
@@ -155,6 +157,7 @@ export function PropertyCreateForm({
     }
     setError(null);
     create.mutate({
+      total_floors: Number(totalFloors),
       variant_id: selected.variant.id,
       title: title.trim(),
       description: description.trim(),
@@ -175,6 +178,7 @@ export function PropertyCreateForm({
   return (
     <Card padding="lg">
       <form className="flex flex-col gap-6" onSubmit={onSubmit}>
+        <p className="text-xs font-semibold uppercase tracking-widest text-action">Step {stage + 1} of 4 · {stage === 0 ? "Choose category" : "Property details"}</p>
         <div>
           <h2 className="text-lg font-bold text-navy-900">{t("stays.workspace.addProperty")}</h2>
           <p className="text-sm text-text-secondary">
@@ -201,6 +205,7 @@ export function PropertyCreateForm({
           </Select>
         </Field>
 
+        {stage === 0 ? <Button type="button" disabled={!selected} onClick={() => setStage(1)}>Next: property details →</Button> : <>
         {selected ? (
           <SchemaQuestions
             idPrefix="stay-field"
@@ -247,6 +252,7 @@ export function PropertyCreateForm({
             placeholder={t("stays.property.namePlaceholder")}
           />
         </Field>
+        <Field label="Total floors" required description="Include ground floor. You can rename floors in the next step."><Input required type="number" min={1} max={100} value={totalFloors} onChange={(event) => setTotalFloors(event.target.value)} /></Field>
 
         <Field
           label={t("stays.property.locationLabel")}
@@ -350,8 +356,9 @@ export function PropertyCreateForm({
 
         {error ? <p className="text-sm text-danger-text">{error}</p> : null}
         <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={() => setStage(0)}>← Category</Button>
           <Button type="submit" size="lg" disabled={create.isPending || uploading}>
-            {create.isPending ? t("stays.visitingHours.saving") : t("stays.property.saveAndAddRooms")}
+            {create.isPending ? t("stays.visitingHours.saving") : "Next: add floors & units"}
           </Button>
           {onCancel ? (
             <Button type="button" variant="ghost" size="lg" onClick={onCancel}>
@@ -359,6 +366,7 @@ export function PropertyCreateForm({
             </Button>
           ) : null}
         </div>
+        </>}
       </form>
     </Card>
   );

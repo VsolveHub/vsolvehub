@@ -3,8 +3,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
 import { Badge, Button, Card, Field, Input, Textarea, formatMoney, useT } from "@vsolve/ui";
-import { Camera, MapPin, X } from "lucide-react";
+import { Camera, MapPin, MoreHorizontal, X } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 
 import {
   addPartnerStayPropertyMedia,
@@ -20,7 +21,7 @@ import {
 } from "@/features/stays/queries";
 
 import { PropertyPhotoCarousel } from "./property-photo-carousel";
-import { PropertyRooms } from "./property-rooms";
+import { setupGaps } from "./setup-status";
 import { VisitingHours } from "./visiting-hours";
 import { AmenityChecklist } from "./amenity-checklist";
 import { SchemaQuestions } from "./schema-questions";
@@ -32,7 +33,7 @@ import {
   wholeNumber,
 } from "./stay-form-helpers";
 
-type Panel = "rooms" | "details" | "photos" | "visits" | null;
+type Panel = "details" | "photos" | "visits" | null;
 
 type DetailsDraft = {
   title: string;
@@ -90,12 +91,14 @@ export function PropertyCard({
   initialPanel?: Panel;
 }) {
   const t = useT();
+  const router = useRouter();
   const qc = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [panel, setPanel] = useState<Panel>(initialPanel);
   const [details, setDetails] = useState<DetailsDraft>(() => detailsFrom(property, variant));
   const [detailsError, setDetailsError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -117,7 +120,24 @@ export function PropertyCard({
   const canPublish =
     !archived &&
     (property.moderation_status === "DRAFT" || property.moderation_status === "REJECTED");
-  const note = statusNote(property, t);
+  const gaps = setupGaps(property);
+  const unpriced = gaps?.unpriced ?? [];
+  // The server refuses to publish while these are missing, so offer setup instead of Publish.
+  const setupBlocksPublish = canPublish && gaps !== null && (unpriced.length > 0 || gaps.settingsPending);
+  const unbookableRooms = approved && !archived && gaps?.settingsPending === false && unpriced.length > 0;
+  const roomNames = unpriced.slice(0, 4).map(({ room }) => room.number).join(", ")
+    + (unpriced.length > 4 ? ` +${unpriced.length - 4}` : "");
+  const gapNote = setupBlocksPublish
+    ? unpriced.length > 0
+      ? t("stays.card.setup.needsPrice", { count: unpriced.length, rooms: roomNames })
+      : t("stays.card.setup.needsSettings")
+    : unbookableRooms
+      ? t("stays.card.setup.notBookable", { count: unpriced.length, rooms: roomNames })
+      : null;
+  // "Ready when you are" would contradict the gap listed beside it.
+  const note = setupBlocksPublish && property.moderation_status === "DRAFT" ? null : statusNote(property, t);
+  const openSetup = () =>
+    router.push(`/stays/properties/${property.id}/setup${unpriced.length === 0 ? "?step=review" : ""}`);
 
   const act = useMutation({
     mutationFn: (action: StayPropertyAction) => partnerStayPropertyAction(property.id, action),
@@ -245,6 +265,7 @@ export function PropertyCard({
               })}
             </p>
             {note ? <p className="text-xs text-text-secondary">{note}</p> : null}
+            {gapNote ? <p className="text-sm font-medium text-amber-800">{gapNote}</p> : null}
             {(property.moderation_status === "REJECTED" ||
               property.moderation_status === "REMOVED") &&
             property.moderation_reason ? (
@@ -252,8 +273,13 @@ export function PropertyCard({
             ) : null}
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {canPublish ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {setupBlocksPublish || unbookableRooms ? (
+              <Button size="sm" onClick={openSetup}>
+                {t("stays.card.setup.finish")}
+              </Button>
+            ) : null}
+            {canPublish && !setupBlocksPublish ? (
               <Button
                 size="sm"
                 disabled={act.isPending || activeRooms.length === 0}
@@ -281,8 +307,8 @@ export function PropertyCard({
               <>
                 <Button
                   size="sm"
-                  variant={panel === "rooms" ? "secondary" : "outline"}
-                  onClick={() => toggle("rooms")}
+                  variant="secondary"
+                  onClick={() => router.push(`/stays/properties/${property.id}/rooms`)}
                 >
                   {t("stays.card.rooms")}
                 </Button>
@@ -293,30 +319,20 @@ export function PropertyCard({
                 >
                   {t("stays.card.editDetails")}
                 </Button>
-                <Button
-                  size="sm"
-                  variant={panel === "photos" ? "secondary" : "outline"}
-                  onClick={() => toggle("photos")}
-                >
-                  {t("stays.card.buildingPhotos")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant={panel === "visits" ? "secondary" : "outline"}
-                  onClick={() => toggle("visits")}
-                >
-                  {t("stays.visitingHours.heading")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={act.isPending}
-                  onClick={() => act.mutate("archive")}
-                >
-                  {t("stays.card.archive")}
-                </Button>
               </>
-            ) : (
+            ) : null}
+            {!archived ? (
+              <button
+                type="button"
+                aria-label="More property actions"
+                aria-expanded={actionsOpen}
+                onClick={() => setActionsOpen((open) => !open)}
+                className="inline-flex size-9 items-center justify-center rounded-control border border-line bg-surface text-text-link hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus-ring"
+              >
+                <MoreHorizontal className="size-5" aria-hidden="true" />
+              </button>
+            ) : null}
+            {archived ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -325,17 +341,23 @@ export function PropertyCard({
               >
                 {t("stays.card.restore")}
               </Button>
-            )}
+            ) : null}
           </div>
+          {actionsOpen ? (
+            <div className="flex flex-wrap gap-2 rounded-control bg-surface-sunken p-2">
+              {!archived ? (
+                <>
+                  <Button size="sm" variant="outline" onClick={() => { setActionsOpen(false); router.push(`/stays/properties/${property.id}/setup`); }}>Floors, inventory &amp; booking setup</Button>
+                  <Button size="sm" variant={panel === "photos" ? "secondary" : "outline"} onClick={() => { setActionsOpen(false); toggle("photos"); }}>{t("stays.card.buildingPhotos")}</Button>
+                  <Button size="sm" variant={panel === "visits" ? "secondary" : "outline"} onClick={() => { setActionsOpen(false); toggle("visits"); }}>{t("stays.visitingHours.heading")}</Button>
+                  <Button size="sm" variant="ghost" disabled={act.isPending} onClick={() => { setActionsOpen(false); act.mutate("archive"); }}>{t("stays.card.archive")}</Button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
           {actionError ? <p className="text-sm text-danger-text">{actionError}</p> : null}
         </div>
       </div>
-
-      {panel === "rooms" ? (
-        <div className="border-t border-line p-4">
-          <PropertyRooms property={property} variant={variant} />
-        </div>
-      ) : null}
 
       {panel === "details" ? (
         <form className="flex flex-col gap-4 border-t border-line p-4" onSubmit={onSaveDetails}>

@@ -1,5 +1,5 @@
-import { PartnerStaysScreen } from "@/features/stays/view/partner-stays-screen";
+import { StayVisitsWorkspace } from "@/features/stays/view/stay-visits-workspace";
 
 export default function StaysVisits() {
-  return <PartnerStaysScreen initialTab="visits" />;
+  return <StayVisitsWorkspace />;
 }

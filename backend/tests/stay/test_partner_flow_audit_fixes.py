@@ -231,7 +231,7 @@ def test_restored_property_comes_back_paused(world):
 def test_suspended_host_disappears_from_search(world):
     prop = _live(world)
     PartnerCapability.objects.filter(id=world["capability"].id).update(
-        status=PartnerCapability.Status.SUSPENDED
+        status=PartnerCapability.Status.SUSPENDED, suspension_reason_code="ops_review"
     )
 
     assert prop.id not in _ids(public_properties())

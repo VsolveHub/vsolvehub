@@ -11,6 +11,7 @@ import { Button } from "@vsolve/ui";
 import {
   formatRate,
   pricePeriodOf,
+  roomConfigurationName,
   visitDayLabel,
   visitWindowLabel,
   type StayProperty,
@@ -203,7 +204,7 @@ export function StayVisitPanel({
             <option value="">Any room</option>
             {property.units.map((unit) => (
               <option key={unit.id} value={unit.id}>
-                {unit.name} · {formatRate(unit.nightly_rate_paise, period)}
+                {roomConfigurationName(unit)} · {formatRate(unit.nightly_rate_paise, period)}
               </option>
             ))}
           </select>

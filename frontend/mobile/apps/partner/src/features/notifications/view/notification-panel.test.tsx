@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react-native";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { Dimensions, StyleSheet } from "react-native";
 
@@ -50,7 +50,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 beforeEach(() => {
-  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   mockClient.GET.mockReset();
   mockClient.GET.mockImplementation((path: string) =>
     path === "/api/v1/notifications/"
@@ -59,7 +59,7 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => queryClient.clear());
+afterEach(async () => { await cleanup(); queryClient.clear(); });
 
 async function openPanel() {
   return await render(<NotificationPanel open onOpenChange={jest.fn()} workspaceKeys={[]} unreadCount={3} />, {
@@ -91,5 +91,12 @@ describe("the notification sheet", () => {
     expect(style.flex).toBeUndefined();
     expect(style.flexGrow).toBeUndefined();
     expect(list.props.className ?? "").not.toMatch(/\bflex-1\b/);
+  });
+  it("provides the website's dismiss control and marks the same notice read", async () => {
+    mockClient.POST.mockResolvedValue(ok({ unread: 2 }));
+    const panel = await openPanel(); await panel.findByText("You are approved");
+    await fireEvent.press(panel.getByLabelText("Clear notification: You are approved"));
+    await waitFor(() => expect(mockClient.POST).toHaveBeenCalledWith("/api/v1/notifications/read/", { params: { query: { audience: "partner" } }, body: { notification_id: "n1", all: false } }));
+    expect(panel.queryByText("You are approved")).toBeNull();
   });
 });

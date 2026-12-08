@@ -77,19 +77,8 @@ export type StayPhotoUpload = {
   original_name: string;
 };
 
-export type StayReservation = {
-  id: string;
-  property_title?: string;
-  unit_name?: string;
-  customer_name?: string;
-  customer_phone?: string;
-  status: string;
-  check_in: string;
-  check_out: string;
-  guest_count?: number;
-  nights?: number;
-  total_paise?: number;
-};
+export type StayReservation = Schemas["StayReservation"] & { status: NonNullable<Schemas["StayReservation"]["status"]> };
+export type StaySpace = Schemas["StaySpace"];
 
 export async function fetchPartnerDefaultLocation(): Promise<string> {
   try {
@@ -107,6 +96,13 @@ export async function fetchStayTaxonomy(): Promise<StayTaxonomySubcategory[]> {
 
 export async function fetchPartnerStayProperties(): Promise<StayProperty[]> {
   const data = await request(() => getApiClient().GET("/api/v1/partner/stays/properties"));
+  return Array.isArray(data) ? data : [];
+}
+
+export async function fetchStaySpaces(propertyId: string): Promise<StaySpace[]> {
+  const data = await request(() => getApiClient().GET("/api/v1/stays/properties/{property_id}/spaces", {
+    params: { path: { property_id: propertyId } },
+  }));
   return Array.isArray(data) ? data : [];
 }
 
@@ -140,6 +136,7 @@ export async function uploadPartnerStayPhoto(file: File): Promise<StayPhotoUploa
 }
 
 export async function createPartnerStayProperty(input: {
+  total_floors?: number;
   variant_id: string;
   title: string;
   description: string;
@@ -156,6 +153,7 @@ export async function createPartnerStayProperty(input: {
   pin?: { latitude: string; longitude: string } | null;
 }): Promise<StayProperty> {
   const body: Schemas["CreatePropertyRequest"] = {
+    total_floors: input.total_floors,
     variant_id: input.variant_id,
     title: input.title,
     description: input.description,
@@ -217,6 +215,9 @@ export async function createPartnerStayUnit(
     room_numbers?: string[];
     /** Photos of this room type, already uploaded with `uploadPartnerStayPhoto`. */
     image_urls?: string[];
+    room_type_id?: string;
+    configuration_name?: string;
+    room_floors?: string[];
   },
 ): Promise<StayUnit> {
   const data = await request(() =>
@@ -232,6 +233,9 @@ export async function createPartnerStayUnit(
         is_active: input.is_active ?? true,
         room_numbers: input.room_numbers ?? [],
         image_urls: input.image_urls ?? [],
+        room_type_id: input.room_type_id,
+        configuration_name: input.configuration_name,
+        room_floors: input.room_floors,
       },
     }),
   );
@@ -347,11 +351,22 @@ export async function partnerStayReservationAction(
   reservationId: string,
   action: StayReservationAction,
   reason = "",
+  depositReturnPaise?: number,
+  depositDeductionReason = "",
 ): Promise<StayReservation> {
   const data = await request(() =>
     getApiClient().POST("/api/v1/partner/stays/reservations/{reservation_id}/{action}", {
       params: { path: { reservation_id: reservationId, action } },
-      body: { reason },
+      body: {
+        reason,
+        deposit_deduction_reason: depositDeductionReason,
+        ...(depositReturnPaise !== undefined
+          ? {
+              deposit_return_paise: depositReturnPaise,
+              deposit_deduction_reason: depositDeductionReason,
+            }
+          : {}),
+      },
     }),
   );
   return data as StayReservation;
@@ -438,6 +453,7 @@ export async function addPartnerStayRoom(
   unitId: string,
   input: {
     number: string;
+    floor?: string;
     available?: boolean;
     look_id?: string;
     new_look?: { name: string; image_urls: string[] };
@@ -448,6 +464,7 @@ export async function addPartnerStayRoom(
       params: { path: { unit_id: unitId } },
       body: {
         number: input.number,
+        floor: input.floor ?? "",
         available: input.available ?? true,
         ...(input.new_look ? { new_look: input.new_look } : { look_id: input.look_id ?? null }),
       },
@@ -458,7 +475,7 @@ export async function addPartnerStayRoom(
 /** `look_id` moves the room to another look of its type. */
 export async function updatePartnerStayRoom(
   roomId: string,
-  input: { number?: string; available?: boolean; look_id?: string },
+  input: { number?: string; available?: boolean; look_id?: string; floor?: string },
 ): Promise<StayRoom> {
   return request(() =>
     getApiClient().PATCH("/api/v1/partner/stays/rooms/{room_id}", {
@@ -474,6 +491,12 @@ export async function deletePartnerStayRoom(roomId: string): Promise<void> {
       params: { path: { room_id: roomId } },
     }),
   );
+}
+
+export async function setPartnerStayFloors(propertyId: string, floors: string[]): Promise<StayProperty> {
+  return request(() => getApiClient().PUT("/api/v1/partner/stays/properties/{property_id}/floors", {
+    params: { path: { property_id: propertyId } }, body: { floors },
+  }));
 }
 
 /** `book` marks the room Booked; `release` makes a booked room available again. */

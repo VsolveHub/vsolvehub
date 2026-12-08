@@ -8,6 +8,7 @@ import { COLOR_TOKENS } from "./tokens";
 
 export interface AppHeaderProps {
   title: string;
+  titleClassName?: string;
   /** A short line under the title: a booking number, a count, a date. */
   subtitle?: string;
   /** A small label above the title. */
@@ -59,6 +60,7 @@ export function HeaderAction({
  */
 export function AppHeader({
   title,
+  titleClassName,
   subtitle,
   eyebrow,
   onBack,
@@ -91,7 +93,7 @@ export function AppHeader({
         ) : null}
         <Text
           accessibilityRole="header"
-          className={cn("text-lg font-extrabold leading-snug", navy ? "text-text-inverse" : "text-text")}
+          className={cn("text-lg font-extrabold leading-snug", navy ? "text-text-inverse" : "text-text", titleClassName)}
         >
           {title}
         </Text>

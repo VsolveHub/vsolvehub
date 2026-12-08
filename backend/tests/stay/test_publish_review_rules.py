@@ -261,7 +261,7 @@ def test_switching_off_the_only_room_hides_a_live_property(world):
 @pytest.mark.django_db
 def test_live_property_keeps_at_least_one_photo(world):
     prop = _property(world, "enquiry")
-    submit_property(prop=prop, host=world["host"])
+    prop = submit_property(prop=prop, host=world["host"])
     cover = prop.media.get()
 
     with pytest.raises(StayStateError) as exc:

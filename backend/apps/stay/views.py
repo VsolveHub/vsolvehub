@@ -53,6 +53,7 @@ from apps.stay.serializers import (
     PartnerStayEnquirySerializer,
     PartnerStayVisitSerializer,
     PartnerUnitSerializer,
+    PropertyFloorsSerializer,
     PropertyMediaSerializer,
     PropertySerializer,
     PropertySummarySerializer,
@@ -109,17 +110,14 @@ from apps.stay.services import (
     mark_no_show,
     mark_room_booked,
     moderate_property,
-    move_room,
     partner_owns_stay_photo,
     public_properties,
     release_room,
     remove_property_media,
     remove_unit_media,
     rename_look,
-    rename_room,
     respond_enquiry,
     set_property_listing,
-    set_room_available,
     start_stay_subscription_purchase,
     store_stay_photo,
     store_stay_review_photo,
@@ -407,7 +405,7 @@ class PartnerPropertyCollectionView(APIView):
         rows = (
             Property.objects.filter(host=partner)
             .prefetch_related(
-                "units__rooms",
+                "units__rooms__spaces",
                 "units__media",
                 "units__looks__media",
                 "media",
@@ -496,6 +494,24 @@ class PartnerUnitCollectionView(APIView):
         except (StayStateError, PermissionError) as exc:
             _raise_domain_error(exc)
         return Response(PartnerUnitSerializer(unit).data, status=status.HTTP_201_CREATED)
+
+
+class PartnerPropertyFloorsView(APIView):
+    permission_classes = (IsPartnerUser,)
+
+    @extend_schema(request=PropertyFloorsSerializer, responses=PartnerPropertySerializer)
+    def put(self, request: Any, property_id: UUID) -> Response:
+        from apps.stay.room_management import set_floors  # noqa: PLC0415
+
+        ser = PropertyFloorsSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        partner = _partner(request.user)
+        prop = get_object_or_404(Property, id=property_id, host=partner)
+        try:
+            prop = set_floors(prop=prop, host=partner, floors=ser.validated_data["floors"])
+        except (StayStateError, PermissionError) as exc:
+            _raise_domain_error(exc)
+        return Response(PartnerPropertySerializer(prop).data)
 
 
 class PartnerUnitDetailView(APIView):
@@ -833,7 +849,14 @@ class PartnerReservationActionView(APIView):
             if action == "check_in":
                 res = check_in_reservation(reservation=res, host=partner)
             elif action == "check_out":
-                res = check_out_reservation(reservation=res, host=partner)
+                res = check_out_reservation(
+                    reservation=res,
+                    host=partner,
+                    deposit_return_paise=ser.validated_data.get("deposit_return_paise"),
+                    deposit_deduction_reason=ser.validated_data.get(
+                        "deposit_deduction_reason", ""
+                    ),
+                )
             elif action == "no_show":
                 res = mark_no_show(reservation=res, host=partner)
             elif action == "cancel":
@@ -1059,6 +1082,7 @@ class PartnerUnitRoomCollectionView(APIView):
                 unit=unit,
                 host=partner,
                 number=ser.validated_data["number"],
+                floor=ser.validated_data["floor"],
                 available=ser.validated_data["available"],
                 look_id=ser.validated_data.get("look_id"),
                 new_look_name=new_look["name"] if new_look else None,
@@ -1081,14 +1105,9 @@ class PartnerRoomDetailView(APIView):
         partner = _partner(request.user)
         room = _partner_room(partner, room_id)
         try:
-            if "number" in ser.validated_data:
-                room = rename_room(room=room, host=partner, number=ser.validated_data["number"])
-            if "available" in ser.validated_data:
-                room = set_room_available(
-                    room=room, host=partner, available=ser.validated_data["available"]
-                )
-            if "look_id" in ser.validated_data:
-                room = move_room(room=room, host=partner, look_id=ser.validated_data["look_id"])
+            from apps.stay.room_management import update_room_details  # noqa: PLC0415
+
+            room = update_room_details(room=room, host=partner, changes=ser.validated_data)
         except (StayStateError, PermissionError) as exc:
             _raise_domain_error(exc)
         return Response(RoomSerializer(room).data)

@@ -35,6 +35,7 @@ from apps.stay.models import (
     StayReservation,
     StayReview,
     StayReviewPhoto,
+    StaySpace,
     StaySubscription,
     StaySubscriptionPlan,
     StayVisit,
@@ -42,6 +43,7 @@ from apps.stay.models import (
     UnitMedia,
     UnitReservation,
 )
+from apps.stay.payment_policy import stay_payments_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -337,8 +339,9 @@ def partner_owns_stay_photo(*, partner: Any, url: str) -> bool:
 #: cannot describe a property with both AC and non-AC rooms, so they are asked per room instead.
 ROOM_ATTRIBUTE_KEYS = ("ac", "bathroom")
 #: Carried by the room itself — its name ("Double sharing", "Deluxe") and ``sharing_count`` — so
-#: asking for them again on the property would be the same question twice.
-ROOM_DESCRIBED_KEYS = ("occupancy", "sharing", "room_type")
+#: asking for them again on the property would be the same question twice. ``layout`` is one of
+#: them: a building can have both 1 BHK and 2 BHK flats.
+ROOM_DESCRIBED_KEYS = ("occupancy", "sharing", "room_type", "layout")
 
 #: How a stay type's rooms are let, which decides the one number a host gives per room:
 #: - ``SHARED``: guests rent a bed, so the host says how many people share the room
@@ -608,6 +611,7 @@ def create_property(
     media: list[dict[str, Any]] | None = None,
     image_urls: list[str] | None = None,
     pin: tuple[Decimal, Decimal] | None = None,
+    total_floors: int = 0,
 ) -> Property:
     """Create a property. Units are optional — pass ``nightly_rate_paise`` to seed one."""
     _require_stay_capability(host)
@@ -628,6 +632,8 @@ def create_property(
     property_schema, _room_schema, _names = split_stay_schema(config.property_schema)
     _validate_against(property_schema, fields, label="structured fields")
     _validate_amenity_answers(fields, property_schema)
+    if total_floors:
+        fields = {**fields, "stay_platform": {"enabled": False}}
     prop = Property.objects.create(
         host=host,
         variant_id=_as_uuid(variant_id),
@@ -638,6 +644,9 @@ def create_property(
         longitude=pin[1] if pin else None,
         moderation_status=Property.ModerationStatus.DRAFT,
         structured_fields=fields,
+        managed_floors=["Ground floor", *[f"Floor {index}" for index in range(1, total_floors)]]
+        if total_floors
+        else [],
         cancellation_policy_text=cancellation_policy_text,
         house_rules=house_rules,
         min_stay_nights=min_stay_nights,
@@ -688,6 +697,9 @@ def create_unit(
     is_active: bool = True,
     room_numbers: list[str] | None = None,
     image_urls: list[str] | None = None,
+    room_type_id: UUID | None = None,
+    configuration_name: str = "",
+    room_floors: list[str] | None = None,
 ) -> Unit:
     """A new room type, its numbered rooms, and photos of the room (``image_urls``).
 
@@ -697,6 +709,26 @@ def create_unit(
     _require_stay_capability(host)
     if prop.host_id != host.id:
         raise PermissionError("Not your property.")
+    from apps.stay.room_management import (  # noqa: PLC0415
+        configuration_root,
+        validate_configuration,
+        validate_floor,
+    )
+
+    prop = Property.objects.select_for_update().get(id=prop.id)
+    configuration_name = " ".join(configuration_name.split())
+    if len(configuration_name) > LOOK_NAME_MAX_LENGTH:
+        raise StayStateError("Keep configuration names under 60 characters.")
+    root = configuration_root(prop=prop, root_id=room_type_id, name=configuration_name)
+    if root is not None:
+        name, sharing_count, max_guests = root.name, root.sharing_count, root.max_guests
+    elif (
+        configuration_name
+        and Unit.objects.filter(
+            property=prop, room_type__isnull=True, name__iexact=name.strip()
+        ).exists()
+    ):
+        raise StayStateError("This room type already exists. Add a configuration instead.")
     config = _require_active_a9(prop.variant_id)
     numbers = _clean_new_room_numbers(prop=prop, numbers=room_numbers or [])
     if numbers:
@@ -708,7 +740,9 @@ def create_unit(
         raise StayStateError("Unit name is required.")
     resolved_max_guests = max(sharing_count, 1) if max_guests is None else max_guests
     _validate_room_numbers(
-        sharing_count=sharing_count, quantity=quantity, max_guests=resolved_max_guests
+        sharing_count=sharing_count,
+        quantity=quantity if quantity or root is None else None,
+        max_guests=resolved_max_guests,
     )
     sharing_count, resolved_max_guests = _normalize_room_numbers(
         style=room_style_for_property(prop),
@@ -717,6 +751,11 @@ def create_unit(
     )
     _property_schema, room_schema, _names = split_stay_schema(config.property_schema)
     _validate_against(room_schema, attributes or {}, label="room details")
+    if configuration_name:
+        validate_configuration(attributes or {})
+    floors = [validate_floor(prop, floor) for floor in room_floors or []]
+    if floors and len(floors) != quantity:
+        raise StayStateError("Assign one floor per room.", code="floor_invalid")
     unit = Unit.objects.create(
         property=prop,
         name=name,
@@ -726,14 +765,20 @@ def create_unit(
         nightly_rate_paise=nightly_rate_paise,
         attributes=attributes or {},
         is_active=is_active,
+        room_type=root,
+        configuration_name=configuration_name.strip(),
     )
-    look = RoomLook.objects.create(unit=unit, name="", display_order=0)
-    _create_rooms(
+    look = RoomLook.objects.create(unit=unit, name=configuration_name.strip(), display_order=0)
+    created_rooms = _create_rooms(
         unit=unit,
         numbers=numbers or _next_room_numbers(prop, quantity),
         status=Room.Status.AVAILABLE if is_active else Room.Status.UNAVAILABLE,
         look=look,
     )
+    if floors:
+        for room, floor in zip(created_rooms, floors, strict=True):
+            room.floor = floor
+        Room.objects.bulk_update(created_rooms, ("floor",))
     for url in image_urls or []:
         add_unit_media(unit=unit, host=host, url=url, look=look)
     return sync_unit_rooms(unit)
@@ -751,7 +796,7 @@ def _validate_room_numbers(
 
 
 @transaction.atomic
-def update_unit(  # noqa: PLR0912
+def update_unit(  # noqa: PLR0912, PLR0915
     *,
     unit: Unit,
     host: Any,
@@ -762,6 +807,7 @@ def update_unit(  # noqa: PLR0912
     max_guests: int | None = None,
     attributes: dict[str, Any] | None = None,
     is_active: bool | None = None,
+    configuration_name: str | None = None,
 ) -> Unit:
     """Edit a room type. Price and count changes apply to new bookings; existing ones keep theirs.
 
@@ -772,8 +818,30 @@ def update_unit(  # noqa: PLR0912
     _require_stay_capability(host)
     if unit.property.host_id != host.id:
         raise PermissionError("Not your property.")
+    Property.objects.select_for_update().get(id=unit.property_id)
+    if unit.room_type_id:
+        root = Unit.objects.get(id=unit.room_type_id)
+        if (
+            (name is not None and name.strip() != root.name)
+            or (max_guests is not None and max_guests != root.max_guests)
+            or (sharing_count is not None and sharing_count != root.sharing_count)
+        ):
+            raise StayStateError("Edit the shared room type to change its name or guest capacity.")
     _validate_room_numbers(sharing_count=sharing_count, quantity=quantity, max_guests=max_guests)
     updates: list[str] = []
+    if configuration_name is not None:
+        cleaned_configuration = configuration_name.strip()
+        if not cleaned_configuration:
+            raise StayStateError("Select a configuration name.")
+        root_id = unit.room_type_id or unit.id
+        siblings = Unit.objects.filter(
+            models.Q(id=root_id) | models.Q(room_type_id=root_id)
+        ).exclude(id=unit.id)
+        if siblings.filter(configuration_name__iexact=cleaned_configuration).exists():
+            raise StayStateError("This configuration already exists.")
+        unit.configuration_name = cleaned_configuration
+        updates.append("configuration_name")
+        RoomLook.objects.filter(id=first_look(unit).id).update(name=cleaned_configuration)
     if name is not None:
         cleaned = name.strip()
         if not cleaned:
@@ -800,6 +868,10 @@ def update_unit(  # noqa: PLR0912
         )
         updates.extend(f for f in ("sharing_count", "max_guests") if f not in updates)
     if attributes is not None:
+        if unit.configuration_name:
+            from apps.stay.room_management import validate_configuration  # noqa: PLC0415
+
+            validate_configuration(attributes)
         config = _require_active_a9(unit.property.variant_id)
         _property_schema, room_schema, _names = split_stay_schema(config.property_schema)
         _validate_against(room_schema, attributes, label="room details")
@@ -808,6 +880,31 @@ def update_unit(  # noqa: PLR0912
     if updates:
         updates.append("updated_at")
         unit.save(update_fields=updates)
+        if unit.room_type_id is None:
+            shared = {
+                key: getattr(unit, key)
+                for key in ("name", "sharing_count", "max_guests")
+                if key in updates
+            }
+            if shared:
+                unit.configurations.update(**shared)
+    if nightly_rate_paise is not None:
+        # The online booking quote reads StaySpace.rates, while legacy partner room forms edit
+        # Unit.nightly_rate_paise. Keep the currently displayed stay period aligned so a host's
+        # price change reaches guests. Existing reservations retain their captured total_paise.
+        platform_policy = (unit.property.structured_fields or {}).get("stay_platform", {})
+        rate_period = (
+            platform_policy.get("display_period") if isinstance(platform_policy, dict) else None
+        )
+        if rate_period not in ("HOUR", "DAY", "NIGHT", "WEEK", "MONTH"):
+            rate_period = _require_active_a9(unit.property.variant_id).price_period
+        spaces = list(StaySpace.objects.select_for_update().filter(room__unit=unit))
+        for space in spaces:
+            rates = dict(space.rates or {})
+            rates[rate_period] = nightly_rate_paise
+            space.rates = rates
+        if spaces:
+            StaySpace.objects.bulk_update(spaces, ("rates",))
     # Counts and the on/off switch live on the numbered rooms; the type follows them.
     if quantity is not None:
         _resize_unit_rooms(unit=unit, quantity=quantity)
@@ -853,10 +950,20 @@ def update_property_ad(
         updates.append("location_text")
     updates += apply_pin(prop, pin, latitude="latitude", longitude="longitude")
     if structured_fields is not None:
+        structured_fields = {
+            key: value for key, value in structured_fields.items() if key != "stay_platform"
+        }
         property_schema, _room_schema, _names = split_stay_schema(config.property_schema)
         _validate_against(property_schema, structured_fields, label="structured fields")
         _validate_amenity_answers(structured_fields, property_schema)
-        prop.structured_fields = structured_fields
+        prop.structured_fields = {
+            **structured_fields,
+            **(
+                {"stay_platform": prop.structured_fields["stay_platform"]}
+                if "stay_platform" in prop.structured_fields
+                else {}
+            ),
+        }
         updates.append("structured_fields")
     if cancellation_policy_text is not None:
         prop.cancellation_policy_text = cancellation_policy_text
@@ -1242,7 +1349,11 @@ def _property_booking_mode(prop: Property) -> str | None:
         variant_id=prop.variant_id,
         status=A9VariantConfiguration.Status.ACTIVE,
     ).first()
-    return None if config is None else str(config.booking_mode)
+    if config is None:
+        return None
+    from apps.stay.platform import policy  # noqa: PLC0415
+
+    return "RESERVATION" if policy(prop).get("enabled") else str(config.booking_mode)
 
 
 def _assert_publishable(prop: Property) -> None:
@@ -1284,6 +1395,13 @@ def submit_property(*, prop: Property, host: Any) -> Property:
     if prop.listing_status == Property.ListingStatus.ARCHIVED:
         raise StayStateError("Restore this property before publishing it.")
     _assert_publishable(prop)
+    if "stay_platform" in prop.structured_fields:
+        from apps.stay.platform import policy  # noqa: PLC0415
+
+        if not policy(prop).get("enabled") or prop.rooms.filter(spaces__isnull=True).exists():
+            raise StayStateError(
+                "Complete floor, room/bed pricing and booking settings before publishing."
+            )
     assert_stay_subscription_capacity(prop)
 
     trusted_at = (
@@ -1292,8 +1410,9 @@ def submit_property(*, prop: Property, host: Any) -> Property:
         .first()
     )
     needs_review = (
-        config.booking_mode == A9VariantConfiguration.BookingMode.RESERVATION and trusted_at is None
-    )
+        config.booking_mode == A9VariantConfiguration.BookingMode.RESERVATION
+        or _property_booking_mode(prop) == A9VariantConfiguration.BookingMode.RESERVATION
+    ) and trusted_at is None
     if needs_review:
         prop.moderation_status = Property.ModerationStatus.PENDING
         event = StayModerationEvent.Action.SUBMITTED
@@ -1684,7 +1803,7 @@ def create_reservation(
     config = _require_active_a9(prop.variant_id)
     if config.booking_mode != A9VariantConfiguration.BookingMode.RESERVATION:
         raise StayStateError("Property does not support reservations.")
-    if not settings.STAY_PAID_RESERVATIONS_ENABLED:
+    if not stay_payments_enabled():
         # Taking a stay's money with no way to pay the host is worse than not taking it. See
         # `STAY_PAID_RESERVATIONS_ENABLED`.
         raise StayStateError(
@@ -1724,13 +1843,15 @@ def create_reservation(
 
 @transaction.atomic
 def initiate_reservation_payment(reservation_id: UUID | str) -> Any:
-    res = StayReservation.objects.get(id=_as_uuid(reservation_id))
+    res = StayReservation.objects.select_for_update().get(id=_as_uuid(reservation_id))
+    if res.status == StayReservation.Status.PAYMENT_PENDING and res.payment_attempt_id:
+        return res.payment_attempt
     if res.status != StayReservation.Status.HELD:
         raise StayStateError("Reservation is not in HELD state.")
 
     attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.A9_STAY_RESERVATION,
-        amount_paise=res.total_paise,
+        amount_paise=res.due_now_paise if res.space_id else res.total_paise,
         idempotency_key=f"a9-reservation:{res.id}",
         expires_at=timezone.now() + timedelta(seconds=settings.M1_PAYMENT_WINDOW_SECONDS),
     )
@@ -1774,11 +1895,12 @@ def cancel_reservation(
         raise PermissionError("Not your reservation.")
 
     reservation = (
-        StayReservation.objects.select_for_update()
+        StayReservation.objects.select_for_update(of=("self",))
         .select_related("unit_reservation", "payment_attempt", "property")
         .get(id=reservation.id)
     )
     cancellable = (
+        StayReservation.Status.AWAITING_APPROVAL,
         StayReservation.Status.HELD,
         StayReservation.Status.PAYMENT_PENDING,
         StayReservation.Status.CONFIRMED,
@@ -1829,11 +1951,12 @@ def host_cancel_reservation(
     if not reason:
         raise StayStateError("Tell the guest why you are cancelling.", code="reason_required")
     reservation = (
-        StayReservation.objects.select_for_update()
+        StayReservation.objects.select_for_update(of=("self",))
         .select_related("unit_reservation", "payment_attempt")
         .get(id=reservation.id)
     )
     if reservation.status not in (
+        StayReservation.Status.AWAITING_APPROVAL,
         StayReservation.Status.HELD,
         StayReservation.Status.PAYMENT_PENDING,
         StayReservation.Status.CONFIRMED,
@@ -1899,7 +2022,9 @@ def check_in_reservation(*, reservation: Any, host: Any) -> Any:
         raise PermissionError("Not your reservation.")
     if reservation.status != StayReservation.Status.CONFIRMED:
         raise StayStateError("Reservation is not confirmed.")
-    if timezone.localdate() < reservation.check_in:
+    if (
+        reservation.starts_at and timezone.now() < reservation.starts_at
+    ) or timezone.localdate() < reservation.check_in:
         raise StayStateError(
             f"Guests can be checked in from {reservation.check_in:%d %b %Y}.",
             code="check_in_too_early",
@@ -1912,16 +2037,60 @@ def check_in_reservation(*, reservation: Any, host: Any) -> Any:
 
 
 @transaction.atomic
-def check_out_reservation(*, reservation: Any, host: Any) -> Any:
+def check_out_reservation(
+    *,
+    reservation: Any,
+    host: Any,
+    deposit_return_paise: int | None = None,
+    deposit_deduction_reason: str = "",
+) -> Any:
     _require_stay_capability(host)
     if reservation.property.host_id != host.id:
         raise PermissionError("Not your reservation.")
+    reservation = (
+        StayReservation.objects.select_for_update(of=("self",))
+        .select_related("payment_attempt", "unit_reservation")
+        .get(id=reservation.id)
+    )
     if reservation.status != StayReservation.Status.CHECKED_IN:
         raise StayStateError("Reservation is not checked in.")
+    if reservation.space_id and reservation.deposit_paise:
+        return_amount = (
+            reservation.deposit_paise
+            if deposit_return_paise is None
+            else deposit_return_paise
+        )
+        reason = deposit_deduction_reason.strip()[:240]
+        if return_amount < 0 or return_amount > reservation.deposit_paise:
+            raise StayStateError("The deposit refund must be between zero and the deposit amount.")
+        deduction = reservation.deposit_paise - return_amount
+        if deduction and not reason:
+            raise StayStateError("Add a reason for keeping part of the security deposit.")
+        if (
+            reservation.payment_attempt is None
+            or reservation.payment_attempt.status not in PAYMENT_FINAL_STATES
+        ):
+            raise StayStateError("The payment is still settling. Try checkout again shortly.")
+        if return_amount:
+            _request_automatic_refund(
+                attempt=reservation.payment_attempt,
+                reason_code="stay_deposit_released",
+                amount_paise=return_amount,
+            )
+        reservation.deposit_deduction_paise = deduction
+        reservation.deposit_deduction_reason = reason if deduction else ""
 
     reservation.status = StayReservation.Status.CHECKED_OUT
     reservation.checked_out_at = timezone.now()
-    reservation.save(update_fields=("status", "checked_out_at", "updated_at"))
+    reservation.save(
+        update_fields=(
+            "status",
+            "checked_out_at",
+            "deposit_deduction_paise",
+            "deposit_deduction_reason",
+            "updated_at",
+        )
+    )
 
     unit_res = reservation.unit_reservation
     unit_res.status = UnitReservation.Status.RELEASED
@@ -1967,7 +2136,7 @@ def cancel_reservation_ops(
     from apps.commerce.services.base import PAYMENT_FINAL_STATES  # noqa: PLC0415
 
     reservation = (
-        StayReservation.objects.select_for_update()
+        StayReservation.objects.select_for_update(of=("self",))
         .select_related("unit_reservation", "payment_attempt", "property")
         .get(id=_as_uuid(reservation_id))
     )
@@ -2361,7 +2530,7 @@ def sync_unit_rooms(unit: Unit) -> Unit:
     total = int(counts["total"] or 0)
     available = int(counts["available"] or 0)
     # A type always keeps at least one room (``delete_room`` refuses the last one).
-    unit.quantity = max(total, 1)
+    unit.quantity = total if unit.room_type_id else max(total, 1)
     unit.available_count = available
     unit.is_active = available > 0
     unit.save(update_fields=("quantity", "available_count", "is_active", "updated_at"))
@@ -2420,6 +2589,11 @@ def _book_room(
     enquiry: StayEnquiry | None = None,
     visit: StayVisit | None = None,
 ) -> Room:
+    if StayReservation.objects.filter(
+        space__room=room,
+        status__in=("AWAITING_APPROVAL", "HELD", "PAYMENT_PENDING", "CONFIRMED", "CHECKED_IN"),
+    ).exists():
+        raise StayStateError("This room has online bookings. Manage them from Bookings.")
     room.status = Room.Status.BOOKED
     room.occupant_name = occupant_name.strip()[:120]
     room.booked_enquiry = enquiry
@@ -2469,6 +2643,7 @@ def add_room(
     look_id: UUID | str | None = None,
     new_look_name: str | None = None,
     new_look_image_urls: list[str] | None = None,
+    floor: str = "",
 ) -> Room:
     """The host adds one numbered room to a room type.
 
@@ -2479,6 +2654,10 @@ def add_room(
     _require_stay_capability(host)
     if unit.property.host_id != host.id:
         raise PermissionError("Not your property.")
+    from apps.stay.room_management import validate_floor  # noqa: PLC0415
+
+    prop = Property.objects.select_for_update().get(id=unit.property_id)
+    floor = validate_floor(prop, floor)
     Unit.objects.select_for_update().filter(id=unit.id).first()
     if Room.objects.filter(unit=unit).count() >= MAX_ROOMS_PER_TYPE:
         raise StayStateError("That is too many rooms for one type.", code="quantity_invalid")
@@ -2497,6 +2676,7 @@ def add_room(
         unit=unit,
         look=look,
         number=cleaned,
+        floor=floor,
         status=Room.Status.AVAILABLE if available else Room.Status.UNAVAILABLE,
     )
     sync_unit_rooms(unit)
@@ -2738,6 +2918,10 @@ def host_stay_summary(*, host: Any) -> dict[str, Any]:
             listing_status=Property.ListingStatus.LIVE,
         ).count(),
         "total_rooms": int(rooms["total"] or 0),
+        "total_beds": StaySpace.objects.filter(room__property__in=properties, kind="BED").count(),
+        "total_bookings": StayReservation.objects.filter(property__in=properties)
+        .exclude(status="CANCELLED")
+        .count(),
         "available_rooms": int(rooms["available"] or 0),
         "booked_rooms": int(rooms["booked"] or 0),
         "unavailable_rooms": int(rooms["unavailable"] or 0),
