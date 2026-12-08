@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { useT } from "@vsolve/ui";
+import { WholePhoto, useT } from "@vsolve/ui";
 import { Camera, X } from "lucide-react";
 import { useRef, useState, type ChangeEvent } from "react";
 
@@ -15,6 +15,8 @@ import {
   type StayLook,
   type StayUnit,
 } from "@/features/stays/queries";
+
+import { SidewaysHint } from "./sideways-hint";
 
 type Thumb = { key: string; url: string; busy?: boolean; onRemove?: () => void };
 
@@ -57,8 +59,7 @@ function ThumbGrid({
             key={thumb.key}
             className={`relative overflow-hidden rounded-control border border-line bg-surface-sunken ${layout === "spacious" ? "aspect-[4/3]" : "size-20"}`}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={thumb.url} alt="" className={`size-full object-cover ${thumb.busy ? "opacity-50" : ""}`} />
+            <WholePhoto src={thumb.url} alt="" className={`size-full ${thumb.busy ? "opacity-50" : ""}`} />
             {thumb.onRemove ? (
               <button
                 type="button"
@@ -94,6 +95,7 @@ function ThumbGrid({
           </li>
         ) : null}
       </ul>
+      <SidewaysHint urls={thumbs.map((thumb) => thumb.url)} />
     </div>
   );
 }

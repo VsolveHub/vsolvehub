@@ -2,9 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Badge, Button, Card, ChoiceChips, Dialog, buttonStyles, formatMoney, useT } from "@vsolve/ui";
+import { Badge, Button, Card, ChoiceChips, Dialog, WholePhoto, buttonStyles, formatMoney, useT } from "@vsolve/ui";
 import { CheckCircle2, Clock3, Eye, Pencil, Plus } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -194,9 +193,9 @@ function priceLine(unit: StayUnit, property: StayProperty, t: ReturnType<typeof 
 function UnitPhoto({ unit }: { unit: StayUnit }) {
   const photo = unit.looks?.[0]?.media?.[0]?.url ?? unit.media?.[0]?.url;
   return photo ? (
-    <Image unoptimized width={64} height={64} src={photo} alt="" className="size-16 shrink-0 rounded-control object-cover" />
+    <WholePhoto src={photo} alt="" className="size-16 shrink-0 rounded-control border border-line" />
   ) : (
-    <span aria-hidden className="size-16 shrink-0 rounded-control bg-surface-sunken" />
+    <span aria-hidden className="size-16 shrink-0 rounded-control border border-line bg-surface-sunken" />
   );
 }
 

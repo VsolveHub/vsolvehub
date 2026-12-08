@@ -1,7 +1,7 @@
 "use client";
 
-import { useT } from "@vsolve/ui";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { PhotoViewer, WholePhoto, useSwipe, useT } from "@vsolve/ui";
+import { ChevronLeft, ChevronRight, Expand } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 export type PropertyPhotoSlide = {
@@ -34,6 +34,7 @@ export function PropertyPhotoCarousel({
   const t = useT();
   const emptyText = emptyLabel ?? t("stays.carousel.noPhoto");
   const [index, setIndex] = useState(0);
+  const [viewerOpen, setViewerOpen] = useState(false);
 
   useEffect(() => {
     setIndex((current) => {
@@ -49,6 +50,7 @@ export function PropertyPhotoCarousel({
     },
     [slides.length],
   );
+  const swipe = useSwipe({ onPrevious: () => go(-1), onNext: () => go(1) });
 
   if (slides.length === 0) {
     return (
@@ -69,9 +71,14 @@ export function PropertyPhotoCarousel({
   const current = slides[safeIndex]!;
   const alt = current.caption?.trim() || label;
 
+  const arrow =
+    "absolute top-1/2 hidden size-9 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface/90 text-navy-900 shadow-xs backdrop-blur-sm transition hover:bg-surface sm:grid";
+
+  // Photos are whole, over a blurred copy of themselves, never cropped. A phone swipes between
+  // them and taps one to see it full screen; the arrows are for a mouse.
   const stage = (
     <div
-      className={`relative overflow-hidden bg-surface-sunken outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring ${
+      className={`relative touch-pan-y overflow-hidden bg-surface-sunken outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring ${
         fill
           ? "size-full min-h-[160px]"
           : "aspect-[16/10] rounded-card border border-line"
@@ -89,40 +96,60 @@ export function PropertyPhotoCarousel({
           go(1);
         }
       }}
+      {...swipe.handlers}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={current.url} alt={alt} className="size-full object-cover" />
+      <WholePhoto src={current.url} alt={alt} className="size-full" />
+
+      <button
+        type="button"
+        aria-label={t("stays.carousel.openFullScreen", { n: safeIndex + 1, total: slides.length })}
+        onClick={() => {
+          if (!swipe.consumeSwipe()) setViewerOpen(true);
+        }}
+        className="absolute inset-0 cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-focus-ring"
+      />
 
       {slides.length > 1 ? (
         <>
-          <button
-            type="button"
-            onClick={() => go(-1)}
-            aria-label={t("stays.carousel.previous")}
-            className="absolute left-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface/90 text-navy-900 shadow-xs backdrop-blur-sm transition hover:bg-surface"
-          >
+          <button type="button" onClick={() => go(-1)} aria-label={t("stays.carousel.previous")} className={`${arrow} left-2`}>
             <ChevronLeft className="size-4" aria-hidden />
           </button>
-          <button
-            type="button"
-            onClick={() => go(1)}
-            aria-label={t("stays.carousel.next")}
-            className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full border border-line bg-surface/90 text-navy-900 shadow-xs backdrop-blur-sm transition hover:bg-surface"
-          >
+          <button type="button" onClick={() => go(1)} aria-label={t("stays.carousel.next")} className={`${arrow} right-2`}>
             <ChevronRight className="size-4" aria-hidden />
           </button>
-          <div className="absolute bottom-2 left-2 rounded-control border border-line bg-surface/90 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-text-secondary backdrop-blur-sm">
-            {safeIndex + 1} / {slides.length}
-          </div>
         </>
       ) : null}
+
+      <span
+        aria-hidden
+        className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-control border border-line bg-surface/90 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-text-secondary backdrop-blur-sm"
+      >
+        <Expand className="size-3" />
+        {slides.length > 1 ? `${safeIndex + 1} / ${slides.length}` : null}
+      </span>
 
       {overlay}
     </div>
   );
 
+  const viewer = (
+    <PhotoViewer
+      open={viewerOpen}
+      onOpenChange={setViewerOpen}
+      photos={slides.map((slide) => ({ url: slide.url, alt: slide.caption?.trim() || label }))}
+      index={safeIndex}
+      onIndexChange={setIndex}
+      title={label}
+    />
+  );
+
   if (!showThumbs || slides.length < 2) {
-    return <div className={`${fill ? "size-full" : ""} ${className ?? ""}`}>{stage}</div>;
+    return (
+      <div className={`${fill ? "size-full" : ""} ${className ?? ""}`}>
+        {stage}
+        {viewer}
+      </div>
+    );
   }
 
   return (
@@ -151,6 +178,7 @@ export function PropertyPhotoCarousel({
           );
         })}
       </div>
+      {viewer}
     </div>
   );
 }

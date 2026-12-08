@@ -73,7 +73,7 @@ export function StayRoomCard({
           <img
             src={photoUrl}
             alt=""
-            className="absolute inset-0 size-full object-cover transition duration-slow group-hover:scale-[1.03]"
+            className="absolute inset-0 size-full object-cover object-[50%_35%] transition duration-slow group-hover:scale-[1.03]"
             onError={(e) => {
               e.currentTarget.src = "/catalog/tiles/rooms-pg-hostel-hotels.png";
             }}

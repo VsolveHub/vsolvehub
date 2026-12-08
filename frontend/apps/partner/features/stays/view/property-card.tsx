@@ -2,8 +2,8 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Badge, Button, Card, Field, Input, Textarea, buttonStyles, formatMoney, useT } from "@vsolve/ui";
-import { Camera, ChevronDown, MapPin, X } from "lucide-react";
+import { Badge, Button, Card, Field, Input, Textarea, WholePhoto, buttonStyles, formatMoney, useT } from "@vsolve/ui";
+import { Archive, BedDouble, Camera, ChevronDown, Clock3, Images, MapPin, PauseCircle, Pencil, PlayCircle, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -24,6 +24,7 @@ import {
 } from "@/features/stays/queries";
 
 import { PropertyPhotoCarousel } from "./property-photo-carousel";
+import { SidewaysHint } from "./sideways-hint";
 import { firstOpenStep } from "./setup-status";
 import { VisitingHours } from "./visiting-hours";
 import { AmenityChecklist } from "./amenity-checklist";
@@ -258,8 +259,10 @@ export function PropertyCard({
         <div className="flex flex-col gap-3 p-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
             <p className="min-w-0 break-words text-lg font-semibold text-navy-900 sm:pt-1">{property.title}</p>
-            {/* One clear next step, then everything else in the Manage dropdown. */}
-            <div className="flex shrink-0 items-center gap-2">
+            {/* One clear next step on the left, everything else under Manage on the right. Its menu
+                hangs from Manage's right edge, so on a phone it opens on the right side, inside the
+                card, instead of running off the left of the screen. */}
+            <div className="flex w-full shrink-0 items-center justify-between gap-2 sm:w-auto sm:justify-end">
               {archived ? (
                 <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate("restore")}>
                   {t("stays.card.restore")}
@@ -282,18 +285,20 @@ export function PropertyCard({
                     {t("stays.card.manage")}
                     <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
                   </summary>
-                  <div className="absolute right-0 top-full z-30 mt-1 flex w-56 flex-col rounded-control border border-line bg-surface p-1 shadow-lg">
-                    <MenuItem onClick={choose(() => toggle("details"))}>{t("stays.card.editDetails")}</MenuItem>
-                    <MenuItem onClick={choose(() => toggle("photos"))}>{t("stays.card.buildingPhotos")}</MenuItem>
-                    <MenuItem onClick={choose(() => router.push(`/stays/properties/${property.id}/setup?step=rooms`))}>{t("stays.card.roomTypes")}</MenuItem>
-                    <MenuItem onClick={choose(() => toggle("visits"))}>{t("stays.visitingHours.heading")}</MenuItem>
+                  <div className="absolute right-0 top-full z-30 mt-1.5 flex w-60 max-w-[calc(100vw-2rem)] flex-col rounded-card border border-line bg-surface p-1.5 shadow-lg">
+                    <MenuItem icon={<Pencil />} onClick={choose(() => toggle("details"))}>{t("stays.card.editDetails")}</MenuItem>
+                    <MenuItem icon={<Images />} onClick={choose(() => toggle("photos"))}>{t("stays.card.buildingPhotos")}</MenuItem>
+                    <MenuItem icon={<BedDouble />} onClick={choose(() => router.push(`/stays/properties/${property.id}/setup?step=rooms`))}>{t("stays.card.roomTypes")}</MenuItem>
+                    <MenuItem icon={<Clock3 />} onClick={choose(() => toggle("visits"))}>{t("stays.visitingHours.heading")}</MenuItem>
                     {approved && property.listing_status === "LIVE" ? (
-                      <MenuItem disabled={act.isPending} onClick={choose(() => act.mutate("pause"))}>{t("stays.card.pause")}</MenuItem>
+                      <MenuItem icon={<PauseCircle />} disabled={act.isPending} onClick={choose(() => act.mutate("pause"))}>{t("stays.card.pause")}</MenuItem>
                     ) : null}
                     {approved && property.listing_status === "PAUSED" ? (
-                      <MenuItem disabled={act.isPending} onClick={choose(() => act.mutate("resume"))}>{t("stays.card.resume")}</MenuItem>
+                      <MenuItem icon={<PlayCircle />} disabled={act.isPending} onClick={choose(() => act.mutate("resume"))}>{t("stays.card.resume")}</MenuItem>
                     ) : null}
-                    <MenuItem tone="danger" disabled={act.isPending} onClick={choose(() => act.mutate("archive"))}>{t("stays.card.archive")}</MenuItem>
+                    {/* Set apart, so it is not tapped on the way to something else. */}
+                    <hr className="my-1 border-line" />
+                    <MenuItem icon={<Archive />} tone="danger" disabled={act.isPending} onClick={choose(() => act.mutate("archive"))}>{t("stays.card.archive")}</MenuItem>
                   </div>
                 </details>
               ) : null}
@@ -423,8 +428,7 @@ export function PropertyCard({
                 key={item.id}
                 className="relative aspect-square overflow-hidden rounded-card border border-line bg-surface-sunken"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.url} alt="" className="size-full object-cover" />
+                <WholePhoto src={item.url} alt="" className="size-full" />
                 {index === 0 ? (
                   <span className="absolute left-1.5 top-1.5 rounded-control bg-navy-900 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                     {t("stays.property.cover")}
@@ -453,6 +457,7 @@ export function PropertyCard({
               </button>
             </li>
           </ul>
+          <SidewaysHint urls={media.map((item) => item.url)} />
           <p className="text-xs text-text-secondary">{t("stays.card.photoFormats")}</p>
           {photoError ? <p className="text-sm text-danger-text">{photoError}</p> : null}
         </div>
@@ -463,11 +468,14 @@ export function PropertyCard({
 
 function MenuItem({
   children,
+  icon,
   onClick,
   disabled = false,
   tone = "neutral",
 }: {
   children: ReactNode;
+  /** Read before the words: each choice is told apart at a glance. */
+  icon: ReactNode;
   onClick: () => void;
   disabled?: boolean;
   tone?: "neutral" | "danger";
@@ -477,11 +485,14 @@ function MenuItem({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`min-h-11 w-full rounded px-3 text-left text-sm font-semibold disabled:opacity-50 ${
+      className={`flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-left text-sm font-semibold disabled:opacity-50 ${
         tone === "danger" ? "text-danger-text hover:bg-danger-surface" : "text-navy-900 hover:bg-surface-hover"
       }`}
     >
-      {children}
+      <span aria-hidden className={`grid size-5 shrink-0 place-items-center [&>svg]:size-4.5 ${tone === "danger" ? "" : "text-text-secondary"}`}>
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">{children}</span>
     </button>
   );
 }

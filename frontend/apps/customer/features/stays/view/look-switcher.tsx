@@ -55,7 +55,7 @@ export function LookSwitcher({
               <span className="relative block aspect-[16/10] bg-surface-sunken">
                 {cover ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={cover} alt="" className="absolute inset-0 size-full object-cover" />
+                  <img src={cover} alt="" className="absolute inset-0 size-full object-cover object-[50%_35%]" />
                 ) : (
                   <BedDouble className="absolute left-1/2 top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-text-muted" />
                 )}

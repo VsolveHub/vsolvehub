@@ -63,7 +63,7 @@ export function StayRowCard({ property, onQuickCheck }: StayRowCardProps) {
           >
             {hero ? (
               /* eslint-disable-next-line @next/next/no-img-element */
-              <img src={hero} alt={property.title} className="size-full object-cover" />
+              <img src={hero} alt={property.title} className="size-full object-cover object-[50%_35%]" />
             ) : (
               <Building2 className="size-6 text-text-secondary" strokeWidth={1.6} />
             )}
@@ -121,7 +121,7 @@ export function StayRowCard({ property, onQuickCheck }: StayRowCardProps) {
       >
         {hero ? (
           /* eslint-disable-next-line @next/next/no-img-element */
-          <img src={hero} alt={property.title} className="size-full object-cover" />
+          <img src={hero} alt={property.title} className="size-full object-cover object-[50%_35%]" />
         ) : (
           <Building2 className="size-7 text-text-secondary" strokeWidth={1.6} />
         )}

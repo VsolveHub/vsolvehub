@@ -68,6 +68,8 @@ export { Skeleton, SkeletonText, SkeletonRegion } from "./skeleton";
 export type { SkeletonProps } from "./skeleton";
 export { ProgressiveImage } from "./progressive-image";
 export type { ProgressiveImageProps } from "./progressive-image";
+export { PhotoViewer, WholePhoto, useSwipe } from "./photo-viewer";
+export type { ViewerPhoto } from "./photo-viewer";
 export { ToastProvider, useToast } from "./toast";
 export { ServiceRatingDialog, ServiceRatingList } from "./service-rating";
 export type {
