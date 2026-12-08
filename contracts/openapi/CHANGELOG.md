@@ -1,38 +1,33 @@
 # API Contract Changelog
 
-## 1.127.0 - Sandbox-only stay payments
+## 1.128.0 - Stays enquiry and visits launch (8 December 2026)
 
-- Partner bed/space rates can be edited with `PUT /partner/stays/spaces/{space_id}`.
-- Check-out accepts `deposit_return_paise` and a required reason for any deduction.
-  Reservations expose the recorded deduction amount and explanation.
+Consolidates unpublished branch versions 1.125-1.127 into one release after main's 1.124.0.
 
-- Booking quotes expose `payment_mode` (`SANDBOX` or `CLOSED`) alongside payment readiness.
-- Local and staging settings enable sandbox stays; production defaults remain closed.
-- Stays require Razorpay test keys, a webhook secret and the official API endpoint.
-  Initiation, order creation, capture and refunds reject live credentials, even if the
-  legacy paid-stay flag is enabled. Automated tests alone may opt in to the fake provider.
-- Partner rooms expose `space_count`, the number of priced beds or units. Zero marks a room
-  whose setup is unfinished.
-
-## 1.126.0 - Unified stays listing and booking flow
-
-- Property creation can create an initial set of floors with `total_floors`.
-- Added partner booking policy and floor-based inventory commands, with named rooms,
-  whole units and individual beds and explicit hourly/daily/nightly/weekly/monthly rates.
-- Added duration/date/occupant search, priced availability checks and idempotent booking.
-- Reservations expose allocation, arrival/departure timestamps, guest details, advance and
-  security deposit amounts. Owner approval happens before payment initiation.
-- Existing paid-stay deployment gate remains enforced. This contract does not enable live
-  collections or supply the outstanding host settlement and accommodation tax policy.
-
-## 1.125.0 - Stay room configurations and property floors
-
-- Bookable units can share a room type while retaining their own configuration name,
-  facilities, photos, price and availability. Existing booking identifiers remain unchanged.
-- Partners can manage property floors after property creation and assign floors to rooms.
-  Floors with assigned rooms cannot be removed.
-- Unit creation supports floor assignments and empty additional configurations.
-  Property creation requests are unchanged.
+- Room types expose ordered `prices` (1-5 unique HOUR/DAY/NIGHT/WEEK/MONTH periods),
+  `price_basis` (PER_BED/PER_ROOM), informational `deposit_paise` and `custom_features`.
+  Legacy `nightly_rate_paise` follows the headline; spaces derive rates from the room type.
+- `POST /partner/stays/units/{unit_id}/rooms` (also `/rooms/bulk`) accepts `{floor, numbers}`
+  for 1-50 rooms and returns `Room[]`, each with `space_count`. Other HTTP creation paths refuse.
+  Duplicate numbers return `room_number_taken` with `duplicates`/`numbers`.
+- Floors, room configurations and room photos remain supported. Removing a floor with rooms
+  returns `floor_has_rooms` with `floor` and `room_count`. ROOM/UNIT space labels are blank.
+- Property `custom_amenities`: up to 15 trimmed names, 2-30 chars, case-insensitive dedupe.
+  Public list/detail expose nullable `starting_price` and `booking_enabled`; detail has visit slots.
+  Starting prices prefer MONTH, WEEK, NIGHT, DAY, HOUR; filters/sorts use that price.
+  Browse `price_period` restricts comparisons to that displayed period.
+- Publishing requires photos, a priced room type and a room, without booking settings or plans.
+  First listings await Operations review; approval trusts the host for later listings.
+  Rejection includes a reason; resubmission awaits review. Live edits retain approval.
+  Partner properties expose `review_on_publish` for the setup wizard.
+- Enquiries accept offered `price_period`, `stay_length`, adults/children, and return
+  `estimate_paise`: rate times length (times guests for PER_BED). Deposits are information only.
+- Visit `booked_at` preserves the owner's booking decision for review eligibility, including
+  after the room is released. Sold-out property details stay accessible for guest reviews.
+- Guest payments and host plan purchases are closed for launch. Subscription GET is 200 with
+  `subscription: null` for a host without a plan, and no purchasable plans.
+- Existing timestamp allocation, approval, sandbox policy, checkout and deposit-deduction shapes
+  remain for legacy readers behind the payment gate. No launch payment is enabled.
 
 ## 1.124.0 - One-tap accept, 4-digit job codes, job alerts that ring
 

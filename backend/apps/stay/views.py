@@ -86,7 +86,6 @@ from apps.stay.services import (
     StayStateError,
     _active_stay_subscription,
     add_property_media,
-    add_room,
     add_unit_media,
     calculate_stay_quote,
     cancel_enquiry,
@@ -153,7 +152,9 @@ def _raise_domain_error(exc: Exception) -> None:
     if isinstance(exc, PermissionError):
         raise StayStateApiError(reason=str(exc), code="permission_denied") from exc
     code = getattr(exc, "code", "stay_state_invalid")
-    raise StayStateApiError(reason=str(exc), code=str(code)) from exc
+    raise StayStateApiError(
+        reason=str(exc), code=str(code), details=getattr(exc, "api_details", None)
+    ) from exc
 
 
 def _error(exc: Exception) -> Response:
@@ -185,6 +186,7 @@ class StayBrowseView(APIView):
             OpenApiParameter("food", OpenApiTypes.BOOL, OpenApiParameter.QUERY),
             OpenApiParameter("min_price", OpenApiTypes.INT, OpenApiParameter.QUERY),
             OpenApiParameter("max_price", OpenApiTypes.INT, OpenApiParameter.QUERY),
+            OpenApiParameter("price_period", OpenApiTypes.STR, OpenApiParameter.QUERY),
             OpenApiParameter("tenant_preference", OpenApiTypes.STR, OpenApiParameter.QUERY),
             OpenApiParameter("sort", OpenApiTypes.STR, OpenApiParameter.QUERY),
             OpenApiParameter("limit", OpenApiTypes.INT, OpenApiParameter.QUERY),
@@ -217,6 +219,7 @@ class StayBrowseView(APIView):
             else (False if food_param in ("false", "0", "False") else None),
             min_price_paise=int(min_price) if min_price and min_price.isdigit() else None,
             max_price_paise=int(max_price) if max_price and max_price.isdigit() else None,
+            price_period=request.query_params.get("price_period", ""),
             variant_code=request.query_params.get("service", ""),
             tenant_preference=tenant_preference,
             sort=sort_param,
@@ -241,6 +244,9 @@ class StayQuoteView(APIView):
                 check_in=ser.validated_data["check_in"],
                 check_out=ser.validated_data.get("check_out"),
                 length=ser.validated_data.get("length"),
+                price_period=ser.validated_data.get("price_period"),
+                stay_length=ser.validated_data.get("stay_length"),
+                guest_count=ser.validated_data["guest_count"],
             )
         except (StayStateError, Property.DoesNotExist) as exc:
             return _error(exc)
@@ -253,7 +259,9 @@ class StayDetailView(APIView):
     @extend_schema(responses=PropertySerializer)
     def get(self, request: Any, key: str) -> Response:
         """``key`` is the page slug; an old link's property id still works."""
-        prop = get_object_or_404(public_properties(), **lookup_by_slug_or_id(key))
+        prop = get_object_or_404(
+            public_properties(require_available=False), **lookup_by_slug_or_id(key)
+        )
         return Response(PropertySerializer(prop, context={"request": request}).data)
 
 
@@ -274,6 +282,10 @@ class StayEnquireView(APIView):
                 check_in=data["check_in"],
                 check_out=data.get("check_out"),
                 length=data.get("length"),
+                price_period=data["price_period"],
+                stay_length=data["stay_length"],
+                adults=data.get("adults"),
+                children=data["children"],
                 guest_count=data.get("guest_count", 1),
                 message=data.get("message", ""),
             )
@@ -853,9 +865,7 @@ class PartnerReservationActionView(APIView):
                     reservation=res,
                     host=partner,
                     deposit_return_paise=ser.validated_data.get("deposit_return_paise"),
-                    deposit_deduction_reason=ser.validated_data.get(
-                        "deposit_deduction_reason", ""
-                    ),
+                    deposit_deduction_reason=ser.validated_data.get("deposit_deduction_reason", ""),
                 )
             elif action == "no_show":
                 res = mark_no_show(reservation=res, host=partner)
@@ -1068,7 +1078,7 @@ class PartnerUnitRoomCollectionView(APIView):
 
     permission_classes = (IsPartnerUser,)
 
-    @extend_schema(request=AddRoomSerializer, responses={201: RoomSerializer})
+    @extend_schema(request=AddRoomSerializer, responses={201: RoomSerializer(many=True)})
     def post(self, request: Any, unit_id: UUID) -> Response:
         ser = AddRoomSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
@@ -1077,20 +1087,19 @@ class PartnerUnitRoomCollectionView(APIView):
             Unit.objects.select_related("property"), id=unit_id, property__host=partner
         )
         try:
-            new_look = ser.validated_data.get("new_look")
-            room = add_room(
+            from apps.stay.room_management import add_rooms  # noqa: PLC0415
+
+            rooms = add_rooms(
                 unit=unit,
                 host=partner,
-                number=ser.validated_data["number"],
+                numbers=ser.validated_data["numbers"],
                 floor=ser.validated_data["floor"],
-                available=ser.validated_data["available"],
                 look_id=ser.validated_data.get("look_id"),
-                new_look_name=new_look["name"] if new_look else None,
-                new_look_image_urls=new_look.get("image_urls", []) if new_look else None,
+                available=ser.validated_data["available"],
             )
         except (StayStateError, PermissionError) as exc:
             _raise_domain_error(exc)
-        return Response(RoomSerializer(room).data, status=status.HTTP_201_CREATED)
+        return Response(RoomSerializer(rooms, many=True).data, status=status.HTTP_201_CREATED)
 
 
 class PartnerRoomDetailView(APIView):
@@ -1380,7 +1389,7 @@ class PartnerStaySubscriptionView(APIView):
     def get(self, request: Any) -> Response:
         partner = _partner(request.user)
         sub = _active_stay_subscription(partner)
-        plans = StaySubscriptionPlan.objects.filter(is_active=True).order_by("price_paise")
+        plans = StaySubscriptionPlan.objects.none()
         live_count = Property.objects.filter(
             host=partner,
             moderation_status=Property.ModerationStatus.APPROVED,

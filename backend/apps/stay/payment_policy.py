@@ -19,6 +19,8 @@ def sandbox_provider_ready(provider: str | None = None) -> bool:
 
 
 def stay_payments_enabled() -> bool:
+    if settings.STAY_ENQUIRY_ONLY_LAUNCH:
+        return False
     requested = (
         settings.STAY_SANDBOX_RESERVATIONS_ENABLED or settings.STAY_PAID_RESERVATIONS_ENABLED
     )

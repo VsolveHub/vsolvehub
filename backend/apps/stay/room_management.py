@@ -1,13 +1,156 @@
 """Property floors and configuration metadata. Prices stay on bookable Units."""
 
 from typing import Any
+from uuid import UUID
 
-from django.db import transaction
+from django.db import models, transaction
+from django.db.models.expressions import RawSQL
 
-from apps.stay.models import Property, Room, Unit
+from apps.stay.models import Property, Room, StayReservation, StaySpace, Unit
 
 MAX_MANAGED_FLOORS = 100
 MAX_FLOOR_NAME = 60
+PRICE_PERIODS = ("HOUR", "DAY", "NIGHT", "WEEK", "MONTH")
+STARTING_PERIODS = ("MONTH", "WEEK", "NIGHT", "DAY", "HOUR")
+MAX_PRICE_PAISE = 100000000
+MIN_FEATURE_LENGTH = 2
+MAX_FEATURE_LENGTH = 30
+MAX_ROOMS_PER_REQUEST = 50
+
+
+def clean_features(values: list[str], *, limit: int = 15) -> list[str]:
+    from apps.stay.services import StayStateError  # noqa: PLC0415
+
+    if len(values) > limit or any(
+        not isinstance(value, str)
+        or not MIN_FEATURE_LENGTH <= len(value.strip()) <= MAX_FEATURE_LENGTH
+        for value in values
+    ):
+        raise StayStateError(f"Add up to {limit} names of 2-30 characters.")
+    result: list[str] = []
+    seen: set[str] = set()
+    for raw in values:
+        value = raw.strip()
+        if value.casefold() not in seen:
+            seen.add(value.casefold())
+            result.append(value)
+    return result
+
+
+def clean_prices(prices: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    from apps.stay.services import StayStateError  # noqa: PLC0415
+
+    if not 1 <= len(prices) <= len(PRICE_PERIODS):
+        raise StayStateError("Offer between one and five prices.", code="prices_invalid")
+    seen: set[str] = set()
+    for price in prices:
+        period, amount = price.get("period"), price.get("amount_paise")
+        if (
+            period not in PRICE_PERIODS
+            or period in seen
+            or not isinstance(amount, int)
+            or isinstance(amount, bool)
+            or not 1 <= amount <= MAX_PRICE_PAISE
+        ):
+            raise StayStateError(
+                "Offer each period once with a positive price.", code="prices_invalid"
+            )
+        seen.add(period)
+    return [{"period": p["period"], "amount_paise": p["amount_paise"]} for p in prices]
+
+
+def starting_price(prop: Property) -> dict[str, Any] | None:
+    prices = [price for unit in prop.units.all() if unit.is_active for price in unit.prices]
+    for period in STARTING_PERIODS:
+        amounts = [price["amount_paise"] for price in prices if price["period"] == period]
+        if amounts:
+            return {"period": period, "amount_paise": min(amounts)}
+    return None
+
+
+def with_starting_price(rows: models.QuerySet[Property]) -> models.QuerySet[Property]:
+    # PostgreSQL keeps filtering/sorting before pagination. The same ordered selection powers
+    # both fields; no conversion between incomparable hourly and monthly amounts is invented.
+    selection = """
+        FROM stay_unit u CROSS JOIN LATERAL jsonb_array_elements(u.prices) p
+        WHERE u.property_id = stay_property.id AND u.is_active
+        ORDER BY CASE p->>'period' WHEN 'MONTH' THEN 0 WHEN 'WEEK' THEN 1
+            WHEN 'NIGHT' THEN 2 WHEN 'DAY' THEN 3 WHEN 'HOUR' THEN 4 END,
+            (p->>'amount_paise')::bigint LIMIT 1
+    """
+    return rows.annotate(
+        starting_amount=RawSQL(  # noqa: S611 - static SQL only; no request interpolation
+            "(SELECT (p->>'amount_paise')::bigint " + selection + ")",
+            (),
+            output_field=models.BigIntegerField(),
+        ),
+        starting_period=RawSQL(  # noqa: S611 - static SQL only; no request interpolation
+            "(SELECT p->>'period' " + selection + ")",
+            (),
+            output_field=models.CharField(),
+        ),
+    )
+
+
+def sync_spaces(unit: Unit) -> None:
+    """Prices belong to the room type; every physical room gets its derived spaces."""
+    from apps.stay.services import StayStateError  # noqa: PLC0415
+
+    rates = {price["period"]: price["amount_paise"] for price in clean_prices(unit.prices)}
+    bed = unit.price_basis == "PER_BED"
+    labels = [f"Bed {index + 1}" for index in range(unit.sharing_count)] if bed else [""]
+    for room in unit.rooms.all():
+        obsolete = room.spaces.exclude(label__in=labels)
+        if StayReservation.objects.filter(space__in=obsolete).exists():
+            raise StayStateError("This room has booking history; its space layout cannot change.")
+        obsolete.delete()
+        for label in labels:
+            StaySpace.objects.update_or_create(
+                room=room,
+                label=label,
+                defaults={
+                    "kind": "BED" if bed else "ROOM",
+                    "capacity": 1 if bed else unit.max_guests,
+                    "rates": rates,
+                },
+            )
+
+
+@transaction.atomic
+def add_rooms(
+    *,
+    unit: Unit,
+    host: Any,
+    floor: str,
+    numbers: list[str],
+    look_id: UUID | None = None,
+    available: bool = True,
+) -> list[Room]:
+    from apps.stay.services import (  # noqa: PLC0415
+        StayStateError,
+        _clean_new_room_numbers,
+        _require_stay_capability,
+        add_room,
+    )
+
+    _require_stay_capability(host)
+    if unit.property.host_id != host.id:
+        raise PermissionError("Not your property.")
+    Property.objects.select_for_update().get(id=unit.property_id)
+    unit = Unit.objects.select_for_update().select_related("property").get(id=unit.id)
+    clean_prices(unit.prices)
+    if not 1 <= len(numbers) <= MAX_ROOMS_PER_REQUEST:
+        raise StayStateError("Add between 1 and 50 rooms.")
+    floor = validate_floor(unit.property, floor)
+    if not floor:
+        raise StayStateError("Choose a managed floor.", code="floor_required")
+    cleaned = _clean_new_room_numbers(prop=unit.property, numbers=numbers)
+    return [
+        add_room(
+            unit=unit, host=host, number=number, floor=floor, look_id=look_id, available=available
+        )
+        for number in cleaned
+    ]
 
 
 def validate_floor(prop: Property, floor: str) -> str:
@@ -62,9 +205,20 @@ def set_floors(*, prop: Property, host: Any, floors: list[str]) -> Property:
         raise StayStateError("Add up to 100 floors, each with a name of 1-60 characters.")
     if len({floor.casefold() for floor in cleaned}) != len(cleaned):
         raise StayStateError("Each floor must have a unique name.", code="floor_duplicate")
-    if Room.objects.filter(property=prop).exclude(floor="").exclude(floor__in=cleaned).exists():
+    occupied = (
+        Room.objects.filter(property=prop)
+        .exclude(floor="")
+        .exclude(floor__in=cleaned)
+        .values("floor")
+        .annotate(room_count=models.Count("id"))
+        .order_by("floor")
+        .first()
+    )
+    if occupied:
         raise StayStateError(
-            "Reassign the rooms on a floor before removing it.", code="floor_in_use"
+            "Reassign the rooms on a floor before removing it.",
+            code="floor_has_rooms",
+            details={"floor": occupied["floor"], "room_count": occupied["room_count"]},
         )
     prop.managed_floors = cleaned
     prop.save(update_fields=("managed_floors", "updated_at"))

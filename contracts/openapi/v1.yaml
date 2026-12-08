@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.127.0
+  version: 1.128.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -20256,7 +20256,45 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Room'
+                type: array
+                items:
+                  $ref: '#/components/schemas/Room'
+          description: ''
+  /api/v1/partner/stays/units/{unit_id}/rooms/bulk:
+    post:
+      operationId: partner_stays_units_rooms_bulk_create
+      description: Add one numbered room to a room type.
+      parameters:
+      - in: path
+        name: unit_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - partner
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddRoomRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AddRoomRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AddRoomRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Room'
           description: ''
   /api/v1/partner/stays/visits:
     get:
@@ -24229,6 +24267,10 @@ paths:
         schema:
           type: integer
       - in: query
+        name: price_period
+        schema:
+          type: string
+      - in: query
         name: q
         schema:
           type: string
@@ -24434,6 +24476,13 @@ paths:
           format: date
           nullable: true
       - in: query
+        name: guest_count
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          default: 1
+      - in: query
         name: length
         schema:
           type: integer
@@ -24441,11 +24490,34 @@ paths:
           minimum: 1
           nullable: true
       - in: query
+        name: price_period
+        schema:
+          enum:
+          - HOUR
+          - DAY
+          - NIGHT
+          - WEEK
+          - MONTH
+          type: string
+          minLength: 1
+        description: |-
+          * `HOUR` - HOUR
+          * `DAY` - DAY
+          * `NIGHT` - NIGHT
+          * `WEEK` - WEEK
+          * `MONTH` - MONTH
+      - in: query
         name: property_id
         schema:
           type: string
           format: uuid
         required: true
+      - in: query
+        name: stay_length
+        schema:
+          type: integer
+          maximum: 366
+          minimum: 1
       - in: query
         name: unit_id
         schema:
@@ -24975,23 +25047,26 @@ components:
       properties:
         floor:
           type: string
-          default: ''
-          maxLength: 60
-        number:
-          type: string
           minLength: 1
-          maxLength: 40
-        available:
-          type: boolean
-          default: true
+          maxLength: 60
+        numbers:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
+          maxItems: 50
+          minItems: 1
         look_id:
           type: string
           format: uuid
           nullable: true
-        new_look:
-          $ref: '#/components/schemas/CreateLookRequest'
+        available:
+          type: boolean
+          default: true
       required:
-      - number
+      - floor
+      - numbers
     AddUnitMediaRequest:
       type: object
       properties:
@@ -28475,6 +28550,21 @@ components:
     CreateEnquiryRequest:
       type: object
       properties:
+        price_period:
+          $ref: '#/components/schemas/PricePeriodEnum'
+        stay_length:
+          type: integer
+          maximum: 366
+          minimum: 1
+        adults:
+          type: integer
+          maximum: 50
+          minimum: 1
+        children:
+          type: integer
+          maximum: 49
+          minimum: 0
+          default: 0
         property_id:
           type: string
           format: uuid
@@ -28507,7 +28597,9 @@ components:
           default: ''
       required:
       - check_in
+      - price_period
       - property_id
+      - stay_length
     CreateLookRequest:
       type: object
       properties:
@@ -28543,6 +28635,13 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
           nullable: true
+        custom_amenities:
+          type: array
+          items:
+            type: string
+            minLength: 2
+            maxLength: 30
+          maxItems: 15
         total_floors:
           type: integer
           maximum: 100
@@ -28653,6 +28752,26 @@ components:
     CreateUnitRequest:
       type: object
       properties:
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayPriceRequest'
+          maxItems: 5
+          minItems: 1
+        price_basis:
+          $ref: '#/components/schemas/PriceBasisEnum'
+        deposit_paise:
+          type: integer
+          maximum: 100000000
+          minimum: 0
+          nullable: true
+        custom_features:
+          type: array
+          items:
+            type: string
+            minLength: 2
+            maxLength: 30
+          maxItems: 10
         name:
           type: string
           minLength: 1
@@ -28666,9 +28785,9 @@ components:
           default: 1
         quantity:
           type: integer
-          maximum: 500
+          maximum: 0
           minimum: 0
-          default: 1
+          default: 0
         room_type_id:
           type: string
           format: uuid
@@ -28708,7 +28827,8 @@ components:
           maxItems: 8
       required:
       - name
-      - nightly_rate_paise
+      - price_basis
+      - prices
     CreateVisitRequest:
       type: object
       properties:
@@ -41995,6 +42115,27 @@ components:
         price_period:
           type: string
           readOnly: true
+        starting_price:
+          allOf:
+          - $ref: '#/components/schemas/StayPrice'
+          nullable: true
+          readOnly: true
+        booking_enabled:
+          type: boolean
+          readOnly: true
+        custom_amenities:
+          type: array
+          items:
+            type: string
+            maxLength: 30
+            minLength: 2
+          readOnly: true
+          maxItems: 15
+        visit_slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayVisitSlot'
+          readOnly: true
         room_style:
           type: string
           readOnly: true
@@ -42036,6 +42177,9 @@ components:
             type: string
             maxLength: 60
           readOnly: true
+        review_on_publish:
+          type: boolean
+          readOnly: true
         latitude:
           type: string
           format: decimal
@@ -42053,11 +42197,6 @@ components:
           $ref: '#/components/schemas/ListingStatusEnum'
         visits_enabled:
           type: boolean
-        visit_slots:
-          type: array
-          items:
-            $ref: '#/components/schemas/StayVisitSlot'
-          readOnly: true
         visit_blocked_dates:
           type: array
           items:
@@ -42068,9 +42207,11 @@ components:
       - amenities
       - area_latitude
       - area_longitude
+      - booking_enabled
       - booking_mode
       - can_review
       - created_at
+      - custom_amenities
       - highlights
       - host_id
       - host_name
@@ -42081,9 +42222,11 @@ components:
       - partner_id
       - price_period
       - public_state
+      - review_on_publish
       - reviews
       - room_style
       - slug
+      - starting_price
       - title
       - units
       - variant
@@ -42516,12 +42659,22 @@ components:
           maxLength: 8
         total_quote_paise:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         guest_count:
           type: integer
           maximum: 32767
           minimum: 0
+        adults:
+          type: integer
+          readOnly: true
+        children:
+          type: integer
+          readOnly: true
+        estimate_paise:
+          type: integer
+          readOnly: true
         message:
           type: string
         host_response:
@@ -42550,11 +42703,14 @@ components:
           type: string
           readOnly: true
       required:
+      - adults
       - check_in
       - check_out
+      - children
       - created_at
       - customer_name
       - customer_phone
+      - estimate_paise
       - host_name
       - host_phone
       - id
@@ -42646,6 +42802,11 @@ components:
         reason_text:
           type: string
           readOnly: true
+        booked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         host_name:
           type: string
           readOnly: true
@@ -42674,6 +42835,7 @@ components:
           type: string
           maxLength: 240
       required:
+      - booked_at
       - created_at
       - customer_name
       - customer_phone
@@ -42757,6 +42919,24 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayPrice'
+          readOnly: true
+        price_basis:
+          allOf:
+          - $ref: '#/components/schemas/PriceBasisEnum'
+          readOnly: true
+        deposit_paise:
+          type: integer
+          readOnly: true
+          nullable: true
+        custom_features:
+          type: array
+          items:
+            type: string
+          readOnly: true
         is_active:
           type: boolean
         attributes: {}
@@ -42769,11 +42949,15 @@ components:
             $ref: '#/components/schemas/Room'
           readOnly: true
       required:
+      - custom_features
+      - deposit_paise
       - id
       - looks
       - media
       - name
       - nightly_rate_paise
+      - price_basis
+      - prices
       - rooms
       - upcoming_booking_count
     PartnerVisitRoute:
@@ -43755,6 +43939,13 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
           nullable: true
+        custom_amenities:
+          type: array
+          items:
+            type: string
+            minLength: 2
+            maxLength: 30
+          maxItems: 15
         title:
           type: string
           minLength: 1
@@ -43791,6 +43982,26 @@ components:
     PatchedUpdateUnitRequest:
       type: object
       properties:
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayPriceRequest'
+          maxItems: 5
+          minItems: 1
+        price_basis:
+          $ref: '#/components/schemas/PriceBasisEnum'
+        deposit_paise:
+          type: integer
+          maximum: 100000000
+          minimum: 0
+          nullable: true
+        custom_features:
+          type: array
+          items:
+            type: string
+            minLength: 2
+            maxLength: 30
+          maxItems: 10
         configuration_name:
           type: string
           minLength: 1
@@ -43808,7 +44019,7 @@ components:
         quantity:
           type: integer
           maximum: 500
-          minimum: 1
+          minimum: 0
         max_guests:
           type: integer
           maximum: 50
@@ -45011,6 +45222,14 @@ components:
       required:
       - group_key
       - starts_at
+    PriceBasisEnum:
+      enum:
+      - PER_BED
+      - PER_ROOM
+      type: string
+      description: |-
+        * `PER_BED` - PER_BED
+        * `PER_ROOM` - PER_ROOM
     PriceBookEntry:
       type: object
       description: One catalog item, with its band context and this Partner's own
@@ -45061,6 +45280,20 @@ components:
             $ref: '#/components/schemas/PriceBookEntry'
       required:
       - items
+    PricePeriodEnum:
+      enum:
+      - HOUR
+      - DAY
+      - NIGHT
+      - WEEK
+      - MONTH
+      type: string
+      description: |-
+        * `HOUR` - HOUR
+        * `DAY` - DAY
+        * `NIGHT` - NIGHT
+        * `WEEK` - WEEK
+        * `MONTH` - MONTH
     PrivacyRequest:
       type: object
       properties:
@@ -45965,6 +46198,27 @@ components:
         price_period:
           type: string
           readOnly: true
+        starting_price:
+          allOf:
+          - $ref: '#/components/schemas/StayPrice'
+          nullable: true
+          readOnly: true
+        booking_enabled:
+          type: boolean
+          readOnly: true
+        custom_amenities:
+          type: array
+          items:
+            type: string
+            maxLength: 30
+            minLength: 2
+          readOnly: true
+          maxItems: 15
+        visit_slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayVisitSlot'
+          readOnly: true
         room_style:
           type: string
           readOnly: true
@@ -46004,9 +46258,11 @@ components:
       - amenities
       - area_latitude
       - area_longitude
+      - booking_enabled
       - booking_mode
       - can_review
       - created_at
+      - custom_amenities
       - highlights
       - host_id
       - host_name
@@ -46019,9 +46275,11 @@ components:
       - reviews
       - room_style
       - slug
+      - starting_price
       - title
       - units
       - variant
+      - visit_slots
       - visits_offered
     PropertyFloorsRequest:
       type: object
@@ -46131,6 +46389,22 @@ components:
         price_period:
           type: string
           readOnly: true
+        starting_price:
+          allOf:
+          - $ref: '#/components/schemas/StayPrice'
+          nullable: true
+          readOnly: true
+        booking_enabled:
+          type: boolean
+          readOnly: true
+        custom_amenities:
+          type: array
+          items:
+            type: string
+            maxLength: 30
+            minLength: 2
+          readOnly: true
+          maxItems: 15
         room_style:
           type: string
           readOnly: true
@@ -46159,8 +46433,10 @@ components:
       required:
       - amenities
       - average_rating
+      - booking_enabled
       - booking_mode
       - created_at
+      - custom_amenities
       - distance_km
       - host_name
       - id
@@ -46170,6 +46446,7 @@ components:
       - review_count
       - room_style
       - slug
+      - starting_price
       - title
       - units
       - variant
@@ -53378,11 +53655,6 @@ components:
       - starts_at
     StayEnquiry:
       type: object
-      description: |-
-        The guest's view of their enquiry, with the owner's name and number to call.
-
-        The guest's details go to the owner the moment they enquire; the owner's number comes back
-        the same way, so either side can make the call.
       properties:
         id:
           type: string
@@ -53430,12 +53702,22 @@ components:
           maxLength: 8
         total_quote_paise:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         guest_count:
           type: integer
           maximum: 32767
           minimum: 0
+        adults:
+          type: integer
+          readOnly: true
+        children:
+          type: integer
+          readOnly: true
+        estimate_paise:
+          type: integer
+          readOnly: true
         message:
           type: string
         host_response:
@@ -53458,9 +53740,12 @@ components:
           type: string
           readOnly: true
       required:
+      - adults
       - check_in
       - check_out
+      - children
       - created_at
+      - estimate_paise
       - host_name
       - host_phone
       - id
@@ -53627,6 +53912,30 @@ components:
           default: 1
       required:
       - approval
+    StayPrice:
+      type: object
+      properties:
+        period:
+          $ref: '#/components/schemas/Period54fEnum'
+        amount_paise:
+          type: integer
+          maximum: 100000000
+          minimum: 1
+      required:
+      - amount_paise
+      - period
+    StayPriceRequest:
+      type: object
+      properties:
+        period:
+          $ref: '#/components/schemas/Period54fEnum'
+        amount_paise:
+          type: integer
+          maximum: 100000000
+          minimum: 1
+      required:
+      - amount_paise
+      - period
     StayQuoteResponse:
       type: object
       properties:
@@ -54192,6 +54501,11 @@ components:
         reason_text:
           type: string
           readOnly: true
+        booked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         host_name:
           type: string
           readOnly: true
@@ -54207,6 +54521,7 @@ components:
           format: date-time
           readOnly: true
       required:
+      - booked_at
       - created_at
       - end_time
       - host_name
@@ -54924,15 +55239,37 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayPrice'
+          readOnly: true
+        price_basis:
+          allOf:
+          - $ref: '#/components/schemas/PriceBasisEnum'
+          readOnly: true
+        deposit_paise:
+          type: integer
+          readOnly: true
+          nullable: true
+        custom_features:
+          type: array
+          items:
+            type: string
+          readOnly: true
         is_active:
           type: boolean
         attributes: {}
       required:
+      - custom_features
+      - deposit_paise
       - id
       - looks
       - media
       - name
       - nightly_rate_paise
+      - price_basis
+      - prices
     UnitCancellationOutcome:
       type: object
       properties:

@@ -472,7 +472,7 @@ M1_CANCELLATION_BAND_VERIFIED_ARRIVAL = "verified-arrival"
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.127.0",
+    "VERSION": "1.128.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -1639,6 +1639,7 @@ OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
 # The separate sandbox switch exercises the booking journey using test credentials only.
 # The legacy paid flag is retained for compatibility; it cannot bypass the sandbox guard.
 STAY_PAID_RESERVATIONS_ENABLED = env.bool("STAY_PAID_RESERVATIONS_ENABLED", default=False)
+STAY_ENQUIRY_ONLY_LAUNCH = True
 STAY_SANDBOX_RESERVATIONS_ENABLED = env.bool("STAY_SANDBOX_RESERVATIONS_ENABLED", default=False)
 # Only automated-test settings opt in to the deterministic provider.
 STAY_ALLOW_FAKE_PAYMENTS = False

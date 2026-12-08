@@ -22,9 +22,6 @@ from apps.stay.services import (
     _add_months,
     _require_active_a9,
     _require_stay_capability,
-    add_room,
-    add_unit_media,
-    create_unit,
     initiate_reservation_payment,
 )
 
@@ -37,6 +34,11 @@ ACTIVE = ("AWAITING_APPROVAL", "HELD", "PAYMENT_PENDING", "CONFIRMED", "CHECKED_
 @transaction.atomic
 def configure(*, prop: Property, host: Any, data: dict[str, Any]) -> Property:
     _require_stay_capability(host)
+    if data.get("enabled") and not stay_payments_enabled():
+        raise StayStateError(
+            "Online bookings are closed. Guests can enquire or book a visit.",
+            code="stay_paid_reservations_closed",
+        )
     prop = Property.objects.select_for_update().get(id=prop.id, host=host)
     if data.get("enabled") and (
         not prop.rooms.exists() or prop.rooms.filter(spaces__isnull=True).exists()
@@ -60,63 +62,11 @@ def configure(*, prop: Property, host: Any, data: dict[str, Any]) -> Property:
 
 
 @transaction.atomic
-def add_inventory(*, prop: Property, host: Any, data: dict[str, Any]) -> Property:
+def add_inventory(*, prop: Property, host: Any, data: dict[str, Any]) -> Property:  # noqa: ARG001
     _require_stay_capability(host)
-    prop = Property.objects.select_for_update().get(id=prop.id, host=host)
-    floor = data["floor"]
-    if floor not in prop.managed_floors:
-        raise StayStateError("Add this floor before adding its rooms.", code="floor_required")
-    room = Room.objects.filter(property=prop, number__iexact=data["number"]).first()
-    if room is not None:
-        if room.spaces.exists():
-            raise StayStateError("This room already has bookable inventory.", code="room_duplicate")
-        room.floor = floor
-        room.save(update_fields=("floor", "updated_at"))
-        for url in data["image_urls"]:
-            if not room.unit.media.filter(url=url).exists():
-                add_unit_media(unit=room.unit, host=host, url=url)
-    elif existing := _room_type(prop, data):
-        room = add_room(unit=existing, host=host, number=data["number"], floor=floor)
-        for url in data["image_urls"]:
-            if not existing.media.filter(url=url).exists():
-                add_unit_media(unit=existing, host=host, url=url)
-    else:
-        if not data["image_urls"]:
-            raise StayStateError(
-                "Add at least one room photo for a new room type.", code="photo_required"
-            )
-        unit = create_unit(
-            prop=prop,
-            host=host,
-            name=data["room_type"],
-            nightly_rate_paise=next(iter(data["rates"].values())),
-            max_guests=data["capacity"],
-            sharing_count=data["beds"] if data["kind"] == "BED" else 1,
-            room_numbers=[data["number"]],
-            room_floors=[floor],
-            image_urls=data["image_urls"],
-            attributes={"furnishing": data["furnishing"]},
-        )
-        room = unit.rooms.get()
-    count = data["beds"] if data["kind"] == "BED" else 1
-    StaySpace.objects.bulk_create(
-        [
-            StaySpace(
-                room=room,
-                label=f"Bed {index + 1}" if data["kind"] == "BED" else data["number"],
-                kind=data["kind"],
-                capacity=1 if data["kind"] == "BED" else data["capacity"],
-                rates=data["rates"],
-            )
-            for index in range(count)
-        ]
-    )
-    options = policy(prop)
-    if "display_period" not in options:
-        options["display_period"] = next(iter(data["rates"]))
-        prop.structured_fields = {**prop.structured_fields, "stay_platform": options}
-        prop.save(update_fields=("structured_fields", "updated_at"))
-    return prop
+    if prop.host_id != host.id:
+        raise PermissionError("Not your property.")
+    raise StayStateError("Add rooms inside a priced room type.", code="rooms_use_unit_endpoint")
 
 
 def _room_type(prop: Property, data: dict[str, Any]) -> Unit | None:
@@ -145,25 +95,11 @@ def policy(prop: Property) -> dict[str, Any]:
 
 
 @transaction.atomic
-def update_space(*, space: StaySpace, host: Any, rates: dict[str, int]) -> StaySpace:
+def update_space(*, space: StaySpace, host: Any, rates: dict[str, int]) -> StaySpace:  # noqa: ARG001
     _require_stay_capability(host)
-    prop = Property.objects.select_for_update().get(id=space.room.property_id, host=host)
-    space = StaySpace.objects.select_for_update().get(id=space.id)
-    space.rates = rates
-    space.save(update_fields=("rates",))
-    period = policy(prop).get("display_period")
-    if period not in PERIODS:
-        period = _require_active_a9(prop.variant_id).price_period
-    offered = [
-        item.rates.get(period)
-        for item in StaySpace.objects.filter(room__unit_id=space.room.unit_id, is_active=True)
-    ]
-    valid_rates = [rate for rate in offered if isinstance(rate, int) and rate > 0]
-    if valid_rates:
-        Unit.objects.filter(id=space.room.unit_id).update(
-            nightly_rate_paise=min(valid_rates), updated_at=timezone.now()
-        )
-    return space
+    if space.room.property.host_id != host.id:
+        raise PermissionError("Not your property.")
+    raise StayStateError("Edit prices on the room type.", code="prices_use_unit_endpoint")
 
 
 def available_properties(rows: Any, data: dict[str, Any]) -> Any:

@@ -73,6 +73,7 @@ class Property(models.Model):
     )
     structured_fields = models.JSONField(default=dict, blank=True)
     managed_floors = models.JSONField(default=list, blank=True)
+    custom_amenities = models.JSONField(default=list, blank=True)
     cancellation_policy_text = models.TextField(blank=True, default="")
     house_rules = models.TextField(blank=True, default="")
     min_stay_nights = models.PositiveSmallIntegerField(default=1)
@@ -146,6 +147,12 @@ class Unit(models.Model):
     available_count = models.PositiveSmallIntegerField(default=1)
     max_guests = models.PositiveSmallIntegerField(default=1)
     nightly_rate_paise = models.PositiveIntegerField()
+    prices = models.JSONField(default=list)
+    price_basis = models.CharField(
+        max_length=8, choices=[("PER_BED", "Per bed"), ("PER_ROOM", "Per room")], default="PER_ROOM"
+    )
+    deposit_paise = models.PositiveIntegerField(null=True, blank=True)
+    custom_features = models.JSONField(default=list, blank=True)
     is_active = models.BooleanField(default=True)
     attributes = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -155,12 +162,19 @@ class Unit(models.Model):
         ordering = ("name",)
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(quantity__gte=1)
-                | models.Q(room_type__isnull=False, quantity__gte=0),
+                condition=models.Q(quantity__gte=0),
                 name="stay_unit_quantity_positive",
             ),
             models.CheckConstraint(
                 condition=models.Q(max_guests__gte=1), name="stay_unit_max_guests_positive"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(price_basis__in=("PER_BED", "PER_ROOM")),
+                name="stay_unit_price_basis_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(prices__0__isnull=False, prices__5__isnull=True),
+                name="stay_unit_prices_count_valid",
             ),
         ]
 
@@ -278,6 +292,8 @@ class StayEnquiry(models.Model):
     check_in = models.DateField()
     check_out = models.DateField()
     guest_count = models.PositiveSmallIntegerField(default=1)
+    adults = models.PositiveSmallIntegerField(default=1)
+    children = models.PositiveSmallIntegerField(default=0)
     nights = models.PositiveIntegerField(default=1)
     #: How long the guest asked for, in ``price_period`` units ("3" months or "4" nights).
     #: Recorded on the enquiry so the host sees what the guest asked even if the category's
@@ -285,7 +301,7 @@ class StayEnquiry(models.Model):
     stay_length = models.PositiveSmallIntegerField(default=0)
     price_period = models.CharField(max_length=8, blank=True, default="")
     #: An estimate for the guest (rate times length). Stays take no payment.
-    total_quote_paise = models.PositiveIntegerField(default=0)
+    total_quote_paise = models.PositiveBigIntegerField(default=0)
     message = models.TextField(blank=True)
     host_response = models.TextField(blank=True)
     responded_at = models.DateTimeField(null=True, blank=True)
@@ -402,6 +418,8 @@ class StayVisit(models.Model):
         max_length=20, choices=DeclineReason.choices, blank=True, default=""
     )
     decline_note = models.CharField(max_length=240, blank=True, default="")
+    #: Persistent proof of the owner's booking decision, retained when the room is released.
+    booked_at = models.DateTimeField(null=True, blank=True)
     responded_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

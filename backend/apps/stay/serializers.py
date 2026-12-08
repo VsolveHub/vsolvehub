@@ -78,7 +78,50 @@ def unit_looks(unit: Unit) -> list[dict[str, Any]]:
     return out
 
 
+PRICE_PERIODS = ("HOUR", "DAY", "NIGHT", "WEEK", "MONTH")
+PRICE_BASES = ("PER_BED", "PER_ROOM")
+
+
+class StayPriceSerializer(serializers.Serializer[dict[str, Any]]):
+    period = serializers.ChoiceField(choices=PRICE_PERIODS)
+    amount_paise = serializers.IntegerField(min_value=1, max_value=100000000)
+
+
+class StayPricesField(serializers.ListField):
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(child=StayPriceSerializer(), min_length=1, max_length=5, **kwargs)
+
+    def to_internal_value(self, data: Any) -> list[dict[str, Any]]:
+        prices: list[dict[str, Any]] = super().to_internal_value(data)
+        if len({price["period"] for price in prices}) != len(prices):
+            raise serializers.ValidationError("Offer each period once.")
+        return prices
+
+
+class CustomAmenitiesField(serializers.ListField):
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(
+            child=serializers.CharField(min_length=2, max_length=30, trim_whitespace=True),
+            max_length=kwargs.pop("max_length", 15),
+            **kwargs,
+        )
+
+    def to_internal_value(self, data: Any) -> list[str]:
+        values: list[str] = super().to_internal_value(data)
+        from apps.stay.room_management import clean_features  # noqa: PLC0415
+
+        if self.max_length is not None and len(values) > self.max_length:
+            raise serializers.ValidationError(
+                f"Add up to {self.max_length} names.", code="max_length"
+            )
+        return clean_features(values, limit=self.max_length or 15)
+
+
 class UnitSerializer(serializers.ModelSerializer[Unit]):
+    prices = StayPriceSerializer(many=True, read_only=True)
+    price_basis = serializers.ChoiceField(choices=PRICE_BASES, read_only=True)
+    deposit_paise = serializers.IntegerField(read_only=True, allow_null=True)
+    custom_features = serializers.ListField(child=serializers.CharField(), read_only=True)
     #: Photos of this room type; the property gallery shows the building.
     media = UnitMediaSerializer(many=True, read_only=True)
     #: The type's looks: one guest card each. A type made before looks has one.
@@ -103,6 +146,10 @@ class UnitSerializer(serializers.ModelSerializer[Unit]):
             "available_count",
             "max_guests",
             "nightly_rate_paise",
+            "prices",
+            "price_basis",
+            "deposit_paise",
+            "custom_features",
             "is_active",
             "attributes",
         )
@@ -181,8 +228,11 @@ def _active_config(obj: Property) -> A9VariantConfiguration | None:
 
 
 def _extract_booking_mode(obj: Property) -> str:
+    from apps.stay.payment_policy import stay_payments_enabled  # noqa: PLC0415
     from apps.stay.platform import policy  # noqa: PLC0415
 
+    if not stay_payments_enabled():
+        return "ENQUIRY"
     if policy(obj).get("enabled"):
         return "RESERVATION"
     config = _active_config(obj)
@@ -194,6 +244,11 @@ def _extract_booking_mode(obj: Property) -> str:
 def _extract_price_period(obj: Property) -> str:
     """What room rates are quoted per: ``NIGHT`` or ``MONTH``."""
     from apps.stay.platform import policy  # noqa: PLC0415
+    from apps.stay.room_management import starting_price  # noqa: PLC0415
+
+    starting = starting_price(obj)
+    if starting:
+        return str(starting["period"])
 
     display = policy(obj).get("display_period")
     if policy(obj).get("enabled") and display in ("HOUR", "DAY", "NIGHT", "WEEK", "MONTH"):
@@ -229,6 +284,9 @@ def _extract_room_style(obj: Property) -> str:
 
 
 class PropertySummarySerializer(serializers.ModelSerializer[Property]):
+    starting_price = serializers.SerializerMethodField()
+    booking_enabled = serializers.SerializerMethodField()
+    custom_amenities = CustomAmenitiesField(read_only=True)
     public_state = serializers.CharField(read_only=True)
     host_name = serializers.CharField(source="host.display_name", read_only=True)
     media = PropertyMediaSerializer(many=True, read_only=True)
@@ -259,6 +317,9 @@ class PropertySummarySerializer(serializers.ModelSerializer[Property]):
             "units",
             "booking_mode",
             "price_period",
+            "starting_price",
+            "booking_enabled",
+            "custom_amenities",
             "room_style",
             "amenities",
             "review_count",
@@ -269,6 +330,18 @@ class PropertySummarySerializer(serializers.ModelSerializer[Property]):
 
     def get_booking_mode(self, obj: Property) -> str:
         return _extract_booking_mode(obj)
+
+    @extend_schema_field(StayPriceSerializer(allow_null=True))
+    def get_starting_price(self, obj: Property) -> dict[str, Any] | None:
+        from apps.stay.room_management import starting_price  # noqa: PLC0415
+
+        return starting_price(obj)
+
+    def get_booking_enabled(self, obj: Property) -> bool:
+        from apps.stay.payment_policy import stay_payments_enabled  # noqa: PLC0415
+        from apps.stay.platform import policy  # noqa: PLC0415
+
+        return stay_payments_enabled() and bool(policy(obj).get("enabled"))
 
     @extend_schema_field(DISTANCE_KM)
     def get_distance_km(self, obj: Property) -> float | None:
@@ -307,7 +380,17 @@ def _area_text(value: Decimal | None) -> str | None:
     return None if area is None else f"{area:.2f}"
 
 
+class StayVisitSlotSerializer(serializers.ModelSerializer[VisitSlot]):
+    class Meta:
+        model = VisitSlot
+        fields = ("id", "weekday", "start_time", "end_time")
+
+
 class PropertySerializer(serializers.ModelSerializer[Property]):
+    starting_price = serializers.SerializerMethodField()
+    booking_enabled = serializers.SerializerMethodField()
+    custom_amenities = CustomAmenitiesField(read_only=True)
+    visit_slots = serializers.SerializerMethodField()
     public_state = serializers.CharField(read_only=True)
     host_name = serializers.CharField(source="host.display_name", read_only=True)
     host_id = serializers.UUIDField(source="host.id", read_only=True)
@@ -354,6 +437,10 @@ class PropertySerializer(serializers.ModelSerializer[Property]):
             "units",
             "booking_mode",
             "price_period",
+            "starting_price",
+            "booking_enabled",
+            "custom_amenities",
+            "visit_slots",
             "room_style",
             "amenities",
             "highlights",
@@ -366,6 +453,22 @@ class PropertySerializer(serializers.ModelSerializer[Property]):
 
     def get_booking_mode(self, obj: Property) -> str:
         return _extract_booking_mode(obj)
+
+    @extend_schema_field(StayPriceSerializer(allow_null=True))
+    def get_starting_price(self, obj: Property) -> dict[str, Any] | None:
+        from apps.stay.room_management import starting_price  # noqa: PLC0415
+
+        return starting_price(obj)
+
+    def get_booking_enabled(self, obj: Property) -> bool:
+        from apps.stay.payment_policy import stay_payments_enabled  # noqa: PLC0415
+        from apps.stay.platform import policy  # noqa: PLC0415
+
+        return stay_payments_enabled() and bool(policy(obj).get("enabled"))
+
+    @extend_schema_field(StayVisitSlotSerializer(many=True))
+    def get_visit_slots(self, obj: Property) -> list[dict[str, Any]]:
+        return list(StayVisitSlotSerializer(obj.visit_slots.all(), many=True).data)
 
     def get_price_period(self, obj: Property) -> str:
         return _extract_price_period(obj)
@@ -407,12 +510,6 @@ class PropertySerializer(serializers.ModelSerializer[Property]):
         return visits_offered(obj)
 
 
-class StayVisitSlotSerializer(serializers.ModelSerializer[VisitSlot]):
-    class Meta:
-        model = VisitSlot
-        fields = ("id", "weekday", "start_time", "end_time")
-
-
 class PropertyPinFields(serializers.Serializer[dict[str, Any]]):
     """The host's map pin for the property.
 
@@ -436,6 +533,11 @@ class PartnerPropertySerializer(PropertySerializer):
     Guests never see the note, inactive rooms or a paused/archived property.
     """
 
+    review_on_publish = serializers.SerializerMethodField()
+
+    def get_review_on_publish(self, obj: Property) -> bool:
+        return obj.host.paid_stays_trusted_at is None or obj.moderation_status == "REJECTED"
+
     units = PartnerUnitSerializer(many=True, read_only=True)
     managed_floors = serializers.ListField(
         child=serializers.CharField(max_length=60), read_only=True
@@ -447,6 +549,7 @@ class PartnerPropertySerializer(PropertySerializer):
         fields = (
             *PropertySerializer.Meta.fields,
             "managed_floors",
+            "review_on_publish",
             # The exact pin, for the host only. Guests get `area_latitude`/`area_longitude`.
             "latitude",
             "longitude",
@@ -513,6 +616,7 @@ class StayTaxonomySubcategorySerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class CreatePropertySerializer(PropertyPinFields):
+    custom_amenities = CustomAmenitiesField(required=False, default=list)
     total_floors = serializers.IntegerField(min_value=1, max_value=100, required=False)
     variant_id = serializers.UUIDField()
     title = serializers.CharField(max_length=180)
@@ -535,8 +639,15 @@ class CreatePropertySerializer(PropertyPinFields):
         max_length=8,
     )
 
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        attrs = super().validate(attrs)
+        if attrs.get("nightly_rate_paise") is not None:
+            raise serializers.ValidationError("Create a priced room type, then add its rooms.")
+        return attrs
+
 
 class UpdatePropertySerializer(PropertyPinFields):
+    custom_amenities = CustomAmenitiesField(required=False)
     title = serializers.CharField(max_length=180, required=False)
     description = serializers.CharField(required=False, allow_blank=True)
     location_text = serializers.CharField(max_length=180, required=False)
@@ -547,10 +658,16 @@ class UpdatePropertySerializer(PropertyPinFields):
 
 
 class CreateUnitSerializer(serializers.Serializer[dict[str, Any]]):
+    prices = StayPricesField()
+    price_basis = serializers.ChoiceField(choices=PRICE_BASES)
+    deposit_paise = serializers.IntegerField(
+        min_value=0, max_value=100000000, required=False, allow_null=True
+    )
+    custom_features = CustomAmenitiesField(required=False, default=list, max_length=10)
     name = serializers.CharField(max_length=120)
-    nightly_rate_paise = serializers.IntegerField(min_value=1)
+    nightly_rate_paise = serializers.IntegerField(min_value=1, required=False)
     sharing_count = serializers.IntegerField(min_value=1, required=False, default=1)
-    quantity = serializers.IntegerField(min_value=0, max_value=500, required=False, default=1)
+    quantity = serializers.IntegerField(min_value=0, max_value=0, required=False, default=0)
     room_type_id = serializers.UUIDField(required=False, allow_null=True)
     configuration_name = serializers.CharField(max_length=60, required=False, allow_blank=True)
     room_floors = serializers.ListField(
@@ -575,6 +692,11 @@ class CreateUnitSerializer(serializers.Serializer[dict[str, Any]]):
         max_length=8,
     )
 
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if attrs.get("room_numbers") or attrs.get("room_floors"):
+            raise serializers.ValidationError("Add rooms using the room type's rooms endpoint.")
+        return attrs
+
 
 class AddUnitMediaSerializer(serializers.Serializer[dict[str, Any]]):
     url = serializers.CharField(max_length=1024)
@@ -597,14 +719,25 @@ class AddLookMediaSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class UpdateUnitSerializer(serializers.Serializer[dict[str, Any]]):
+    prices = StayPricesField(required=False)
+    price_basis = serializers.ChoiceField(choices=PRICE_BASES, required=False)
+    deposit_paise = serializers.IntegerField(
+        min_value=0, max_value=100000000, required=False, allow_null=True
+    )
+    custom_features = CustomAmenitiesField(required=False, max_length=10)
     configuration_name = serializers.CharField(max_length=60, required=False)
     name = serializers.CharField(max_length=120, required=False)
     nightly_rate_paise = serializers.IntegerField(min_value=1, required=False)
     sharing_count = serializers.IntegerField(min_value=1, required=False)
-    quantity = serializers.IntegerField(min_value=1, max_value=500, required=False)
+    quantity = serializers.IntegerField(min_value=0, max_value=500, required=False)
     max_guests = serializers.IntegerField(min_value=1, max_value=50, required=False)
     attributes = serializers.DictField(required=False)
     is_active = serializers.BooleanField(required=False)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if "quantity" in attrs:
+            raise serializers.ValidationError("Manage room counts through the rooms endpoint.")
+        return attrs
 
 
 class PartnerReservationActionSerializer(serializers.Serializer[dict[str, Any]]):
@@ -617,6 +750,10 @@ class PartnerReservationActionSerializer(serializers.Serializer[dict[str, Any]])
 
 
 class CreateEnquirySerializer(serializers.Serializer[dict[str, Any]]):
+    price_period = serializers.ChoiceField(choices=PRICE_PERIODS)
+    stay_length = serializers.IntegerField(min_value=1, max_value=366)
+    adults = serializers.IntegerField(min_value=1, max_value=50, required=False)
+    children = serializers.IntegerField(min_value=0, max_value=49, required=False, default=0)
     property_id = serializers.UUIDField()
     unit_id = serializers.UUIDField(required=False, allow_null=True)
     #: The look the guest picked on the room page, when the type has several.
@@ -630,6 +767,9 @@ class CreateEnquirySerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class StayQuoteRequestSerializer(serializers.Serializer[dict[str, Any]]):
+    price_period = serializers.ChoiceField(choices=PRICE_PERIODS, required=False)
+    stay_length = serializers.IntegerField(min_value=1, max_value=366, required=False)
+    guest_count = serializers.IntegerField(min_value=1, max_value=50, required=False, default=1)
     property_id = serializers.UUIDField()
     unit_id = serializers.UUIDField(required=False, allow_null=True)
     check_in = serializers.DateField()
@@ -659,6 +799,9 @@ _HOST_CONTACT_HIDDEN = frozenset(
 
 
 class StayEnquirySerializer(serializers.ModelSerializer[StayEnquiry]):
+    adults = serializers.IntegerField(read_only=True)
+    children = serializers.IntegerField(read_only=True)
+    estimate_paise = serializers.IntegerField(source="total_quote_paise", read_only=True)
     """The guest's view of their enquiry, with the owner's name and number to call.
 
     The guest's details go to the owner the moment they enquire; the owner's number comes back
@@ -693,6 +836,9 @@ class StayEnquirySerializer(serializers.ModelSerializer[StayEnquiry]):
             "price_period",
             "total_quote_paise",
             "guest_count",
+            "adults",
+            "children",
+            "estimate_paise",
             "message",
             "host_response",
             "responded_at",
@@ -824,13 +970,12 @@ class OpsCancelStayReservationSerializer(serializers.Serializer[dict[str, Any]])
 
 
 class AddRoomSerializer(serializers.Serializer[dict[str, Any]]):
-    floor = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
-    number = serializers.CharField(max_length=40)
-    available = serializers.BooleanField(required=False, default=True)
-    #: Share this existing look's photos. Omit (and omit ``new_look``) for the first look.
+    floor = serializers.CharField(max_length=60)
+    numbers = serializers.ListField(
+        child=serializers.CharField(max_length=40), min_length=1, max_length=50
+    )
     look_id = serializers.UUIDField(required=False, allow_null=True)
-    #: Or start a new look with its own name and photos.
-    new_look = CreateLookSerializer(required=False)
+    available = serializers.BooleanField(required=False, default=True)
 
 
 class UpdateRoomSerializer(serializers.Serializer[dict[str, Any]]):
@@ -927,6 +1072,7 @@ class StayVisitSerializer(serializers.ModelSerializer[StayVisit]):
     host_name = serializers.CharField(source="property.host.display_name", read_only=True)
     host_phone = serializers.SerializerMethodField()
     reason_text = serializers.SerializerMethodField()
+    booked_at = serializers.DateTimeField(read_only=True, allow_null=True)
 
     class Meta:
         model = StayVisit
@@ -944,6 +1090,7 @@ class StayVisitSerializer(serializers.ModelSerializer[StayVisit]):
             "message",
             "status",
             "reason_text",
+            "booked_at",
             "host_name",
             "host_phone",
             "responded_at",

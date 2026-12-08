@@ -61,6 +61,11 @@ urlpatterns = [
         name="partner-stay-unit-rooms",
     ),
     path(
+        "partner/stays/units/<uuid:unit_id>/rooms/bulk",
+        views.PartnerUnitRoomCollectionView.as_view(),
+        name="partner-stay-unit-rooms-bulk",
+    ),
+    path(
         "partner/stays/units/<uuid:unit_id>/looks",
         views.PartnerUnitLookCollectionView.as_view(),
         name="partner-stay-unit-looks",
