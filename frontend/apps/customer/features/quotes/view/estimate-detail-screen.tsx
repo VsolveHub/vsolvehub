@@ -473,7 +473,7 @@ export function EstimateDetailScreen({
 
       {/* One docked action, below `lg` only. It carried three. */}
       {chooseable ? (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 border-t border-line bg-surface px-4 py-3 shadow-raised md:bottom-0 lg:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 border-t border-line bg-surface px-4 py-3 shadow-raised lg:hidden">
           <div className="mx-auto flex w-full max-w-3xl items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-extrabold text-text">{card.payableLabel}</p>

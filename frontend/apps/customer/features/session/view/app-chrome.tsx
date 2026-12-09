@@ -69,7 +69,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
           <FixedBackButton
             href={pathname.startsWith("/design/") ? "/" : undefined}
             label={pathname.startsWith("/design/") ? "Back to home" : "Go back"}
-            className="md:hidden"
+            className="lg:hidden"
           />
         ) : null}
         {children}
@@ -83,18 +83,18 @@ export function AppChrome({ children }: { children: ReactNode }) {
         <FixedBackButton
           href={chromeLayout.mobileBackHref}
           label={chromeLayout.mobileBackLabel}
-          className="md:hidden"
+          className="lg:hidden"
         />
       ) : null}
-      <div className={hideMobileChrome ? "hidden md:block" : undefined}>
+      <div className={hideMobileChrome ? "hidden lg:block" : undefined}>
         <SiteHeader />
       </div>
-      {/* Clears the fixed tab bar (64px) plus safe-area-inset-bottom on mobile across pages. Above `md` the bar is gone and so is the padding. */}
+      {/* Clears the fixed tab bar (64px) plus safe-area-inset-bottom on mobile across pages. From `lg` the bar is gone and so is the padding. */}
       <div
         className={`${CUSTOMER_VIEWPORT_WIDTH_CLASS} ${
           hideMobileChrome
-            ? "pt-14 md:pt-0 pb-0 md:pb-0"
-            : "pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0"
+            ? "pt-14 lg:pt-0 pb-0 lg:pb-0"
+            : "pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0"
         }`}
       >
         <div className={chromeLayout.contentMinHeightClass}>
@@ -103,7 +103,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
         </div>
         {chromeLayout.showFooter ? (
           chromeLayout.hideMobileFooter ? (
-            <div className="hidden md:block">
+            <div className="hidden lg:block">
               <SiteFooter />
             </div>
           ) : (
@@ -111,7 +111,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
           )
         ) : null}
       </div>
-      <div className={hideMobileChrome ? "hidden md:block" : undefined}>
+      <div className={hideMobileChrome ? "hidden lg:block" : undefined}>
         <BottomNav />
       </div>
       <OfflineBanner />

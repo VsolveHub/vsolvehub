@@ -1,4 +1,4 @@
-import { isApiRequestError, ApiRequestError } from "@vsolve/api-client";
+import { isApiRequestError } from "@vsolve/api-client";
 
 /**
  * The server refusals the group booking flow has to act on differently.
@@ -18,7 +18,7 @@ import { isApiRequestError, ApiRequestError } from "@vsolve/api-client";
 
 function detailsOf(error: unknown, code: string): Record<string, unknown> | null {
   if (!error || typeof error !== "object") return null;
-  const errCode = (error as any).code;
+  const errCode = (error as Record<string, unknown>).code;
   if (errCode !== code) return null;
   const { details } = error as Record<string, unknown>;
   if (!details || typeof details !== "object" || Array.isArray(details)) return {};

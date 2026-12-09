@@ -276,7 +276,7 @@ function AssistantLauncher({ pathname }: { pathname: string }) {
             <div
               role="status"
               aria-live="polite"
-              className="assistant-peek-enter fixed inset-x-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xs items-start gap-2 rounded-2xl border border-[#EA580C]/25 bg-white px-3.5 py-2.5 shadow-xl md:inset-x-auto md:right-24 md:bottom-6 md:mx-0 md:max-w-[16.5rem]"
+              className="assistant-peek-enter fixed inset-x-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xs items-start gap-2 rounded-2xl border border-[#EA580C]/25 bg-white px-3.5 py-2.5 shadow-xl lg:inset-x-auto lg:right-24 lg:bottom-6 lg:mx-0 lg:max-w-[16.5rem]"
             >
               <button
                 type="button"
@@ -296,7 +296,7 @@ function AssistantLauncher({ pathname }: { pathname: string }) {
               </button>
             </div>
           ) : nudgeVisible ? (
-            <div className="assistant-peek-enter fixed inset-x-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex w-fit items-center gap-1.5 rounded-full border border-[#EA580C]/25 bg-white px-3.5 py-2 shadow-lg md:inset-x-auto md:right-24 md:bottom-8 md:mx-0">
+            <div className="assistant-peek-enter fixed inset-x-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex w-fit items-center gap-1.5 rounded-full border border-[#EA580C]/25 bg-white px-3.5 py-2 shadow-lg lg:inset-x-auto lg:right-24 lg:bottom-8 lg:mx-0">
               <button
                 type="button"
                 onClick={openAssistant}
@@ -318,7 +318,7 @@ function AssistantLauncher({ pathname }: { pathname: string }) {
           <button
             type="button"
             onClick={openAssistant}
-            className="fixed right-6 bottom-6 z-40 hidden size-16 cursor-pointer place-items-center rounded-full border border-[#EA580C]/25 bg-orange-50 shadow-lg transition-transform hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00112e] md:grid"
+            className="fixed right-6 bottom-6 z-40 hidden size-16 cursor-pointer place-items-center rounded-full border border-[#EA580C]/25 bg-orange-50 shadow-lg transition-transform hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00112e] lg:grid"
             aria-label={
               unreadCount > 0
                 ? `Open the booking assistant, ${unreadCount} unread`
@@ -453,7 +453,7 @@ function AssistantPanel({
     <section
       role="dialog"
       aria-label="Booking assistant"
-      className="assistant-panel-enter fixed inset-x-0 bottom-0 z-50 flex h-[85dvh] flex-col rounded-t-2xl bg-white shadow-2xl md:inset-x-auto md:right-6 md:bottom-6 md:h-[36rem] md:w-[24rem] md:rounded-2xl"
+      className="assistant-panel-enter fixed inset-x-0 bottom-0 z-50 flex h-[85dvh] flex-col rounded-t-2xl bg-white shadow-2xl lg:inset-x-auto lg:right-6 lg:bottom-6 lg:h-[36rem] lg:w-[24rem] lg:rounded-2xl"
     >
       <header className="flex items-center justify-between rounded-t-2xl bg-[#00112e] px-4 py-3 text-white">
         <div>

@@ -17,7 +17,6 @@ import {
   type CartItem,
 } from "@/features/checkout/queries";
 import { cartMergeConflict, duplicateCartItemConflict } from "@/features/checkout/conflicts";
-import { RemoteImage } from "@/components/remote-image";
 import Image from "next/image";
 import { getApiClient } from "@/lib/api/browser";
 import { request } from "@vsolve/api-client";
@@ -386,8 +385,10 @@ export function HeroSplitCarousel() {
   const [activeIdx, setActiveIdx] = useState(0);
   const [isDHovered, setIsDHovered] = useState(false);
   const [isDFocused, setIsDFocused] = useState(false);
-  const prevPcs = useRef<number[]>([]);
-  const isFirstRender = useRef(true);
+  // The slide shown before this one, so a card that wraps round the end jumps instead of
+  // sliding across the others. Updated during render, as React allows for derived state.
+  const [slide, setSlide] = useState({ current: 0, previous: 0 });
+  if (slide.current !== activeIdx) setSlide({ current: activeIdx, previous: slide.current });
   const dragStartX = useRef<number | null>(null);
 
   // Mobile Web Carousel State
@@ -498,11 +499,6 @@ export function HeroSplitCarousel() {
     return () => clearInterval(interval);
   }, [reducedMotion, isMobileInteracting, isMobileHovered, N]);
 
-  // Track initial render for instant placement
-  useEffect(() => {
-    isFirstRender.current = false;
-  }, []);
-
   return (
     <section className="w-full">
       <style>{`
@@ -546,11 +542,9 @@ export function HeroSplitCarousel() {
           className="relative h-[460px] lg:h-[440px] w-full overflow-hidden touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C] focus-visible:ring-offset-2 rounded-[32px]"
         >
           {FEATURED_SERVICES.map((service, i) => {
-            const p = ((i - activeIdx + N + half) % N) - half;
-            const pc = Math.max(-1, Math.min(2, p));
-            const oldPc = prevPcs.current[i];
-            const isJump = isFirstRender.current || (oldPc !== undefined && Math.abs(pc - oldPc) > 1);
-            prevPcs.current[i] = pc;
+            const positionAt = (index: number) => Math.max(-1, Math.min(2, ((i - index + N + half) % N) - half));
+            const pc = positionAt(activeIdx);
+            const isJump = Math.abs(pc - positionAt(slide.previous)) > 1;
 
             const isCurrent = pc === 0;
             const isPeeking = pc === 1;

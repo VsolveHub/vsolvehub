@@ -5,5 +5,7 @@ module.exports = function (api) {
       ["babel-preset-expo", { jsxImportSource: "nativewind" }],
       "nativewind/babel",
     ],
+    // Stops a NativeWind development warning from crashing the screen.
+    plugins: [require.resolve("../../packages/core/babel/safe-nativewind-warning")],
   };
 };

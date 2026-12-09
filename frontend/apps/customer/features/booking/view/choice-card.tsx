@@ -87,7 +87,7 @@ export function ChoiceCard({
       </span>
 
       <span className="min-w-0 flex-1">
-        <span className="flex items-baseline justify-between gap-3">
+        <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
           <span
             className={cn(
               "font-semibold text-text",
@@ -96,7 +96,7 @@ export function ChoiceCard({
           >
             {title}
           </span>
-          {trailing ? <span className="shrink-0 text-sm">{trailing}</span> : null}
+          {trailing ? <span className="max-w-full text-sm">{trailing}</span> : null}
         </span>
 
         {description ? (

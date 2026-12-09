@@ -82,7 +82,7 @@ export function QuestionInbox({
     <>
       {/* Floating Chat Trigger on Bottom Right (when questions/conversations exist) */}
       {showFab && allQuestions.length > 0 ? (
-        <div className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-30">
+        <div className="fixed bottom-20 right-4 lg:bottom-6 lg:right-6 z-30">
           <button
             type="button"
             onClick={() => setIsOpen(true)}

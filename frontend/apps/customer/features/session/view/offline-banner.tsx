@@ -51,7 +51,7 @@ export function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 w-full max-w-sm transition-all duration-300"
+      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 w-full max-w-sm transition-all duration-300"
     >
       {isOffline ? (
         <div className="flex items-center justify-center gap-2.5 rounded-full bg-navy-950/95 border border-line/40 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-2">

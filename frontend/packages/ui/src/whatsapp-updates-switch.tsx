@@ -11,6 +11,8 @@ export interface WhatsAppUpdatesSwitchProps {
   label: string;
   /** Where it can be changed later. */
   hint?: string;
+  /** Inline checkout choice without the standalone card treatment. */
+  variant?: "card" | "inline";
   disabled?: boolean;
   className?: string;
 }
@@ -27,6 +29,7 @@ export function WhatsAppUpdatesSwitch({
   onCheckedChange,
   label,
   hint,
+  variant = "card",
   disabled = false,
   className,
 }: WhatsAppUpdatesSwitchProps) {
@@ -35,19 +38,21 @@ export function WhatsAppUpdatesSwitch({
     <label
       htmlFor={id}
       className={cn(
-        "flex cursor-pointer items-center gap-3 rounded-2xl border border-line bg-surface px-3.5 py-3",
+        "flex cursor-pointer items-center gap-3",
+        variant === "card" && "rounded-xl border border-line bg-surface px-4 py-3",
+        variant === "inline" && "gap-2 rounded-none border-0 bg-transparent p-0",
         disabled && "cursor-not-allowed opacity-70",
         className,
       )}
     >
-      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-surface">
+      {variant === "card" ? <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-surface">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-success-text">
           <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
         </svg>
-      </span>
+      </span> : null}
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-navy-900">{label}</span>
-        {hint ? <span className="mt-0.5 block text-xs leading-relaxed text-text-muted">{hint}</span> : null}
+        <span className={cn("block text-sm font-semibold leading-5 text-navy-900", variant === "inline" && "whitespace-nowrap")}>{label}</span>
+        {hint ? <span className="mt-0.5 block text-xs leading-5 text-text-muted">{hint}</span> : null}
       </span>
       <input
         id={id}

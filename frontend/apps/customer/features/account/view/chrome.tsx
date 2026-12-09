@@ -36,13 +36,13 @@ export function AccountSection({
       className={cn(
         "rounded-card border border-line bg-surface p-5 sm:p-6",
         collapseHeaderOnMobile &&
-          "max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none",
+          "max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:p-0 max-lg:shadow-none",
       )}
     >
       <div
         className={cn(
           "flex flex-wrap items-start justify-between gap-x-4 gap-y-2",
-          collapseHeaderOnMobile && "max-md:hidden",
+          collapseHeaderOnMobile && "max-lg:hidden",
         )}
       >
         <div className="max-w-prose">
@@ -51,7 +51,7 @@ export function AccountSection({
         </div>
         {action ? <div className="shrink-0">{action}</div> : null}
       </div>
-      <div className={cn("mt-5", collapseHeaderOnMobile && "max-md:mt-0")}>{children}</div>
+      <div className={cn("mt-5", collapseHeaderOnMobile && "max-lg:mt-0")}>{children}</div>
     </section>
   );
 }

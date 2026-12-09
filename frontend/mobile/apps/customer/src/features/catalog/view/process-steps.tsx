@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/catalog/components/process-steps.tsx
-import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { Text } from "@vsolve/mobile-ui";
 import { Image, type ImageProps } from "expo-image";
 import type { LinearGradientProps } from "expo-linear-gradient";
 import { LinearGradient } from "expo-linear-gradient";
@@ -64,7 +64,7 @@ export function ProcessSteps({ steps }: { steps: MobileProcessStepItem[] }) {
               return (
                 <View
                   key={step.id}
-                  className="relative h-[220px] lg:h-[240px] flex-1 overflow-hidden rounded-2xl border border-line/90 bg-navy-900 shadow-2xs"
+                  className="relative h-[220px] lg:h-[240px] flex-1 overflow-hidden rounded-2xl border border-site-rule/90 bg-site-night shadow-2xs"
                 >
                   <Image
                     source={imageSource}
@@ -91,11 +91,11 @@ export function ProcessSteps({ steps }: { steps: MobileProcessStepItem[] }) {
 
                   {/* Bottom Text Overlay */}
                   <View className="absolute inset-x-5 bottom-4 z-10">
-                    <Text className="text-base lg:text-lg font-extrabold tracking-tight text-white leading-tight">
+                    <Text className="text-base font-extrabold leading-tight tracking-tight text-white lg:text-[17px]">
                       {stepTitle}
                     </Text>
                     {stepText ? (
-                      <Text className="mt-1 text-xs lg:text-sm text-white/90 leading-snug max-w-xl">
+                      <Text numberOfLines={2} className="mt-1 max-w-xl text-xs leading-snug text-white/90 lg:text-[13px]">
                         {stepText}
                       </Text>
                     ) : null}
@@ -120,7 +120,7 @@ export function ProcessSteps({ steps }: { steps: MobileProcessStepItem[] }) {
               return (
                 <View
                   key={step.id}
-                  className="relative h-[190px] lg:h-[205px] flex-1 overflow-hidden rounded-2xl border border-line/90 bg-navy-900 shadow-2xs"
+                  className="relative h-[190px] lg:h-[205px] flex-1 overflow-hidden rounded-2xl border border-site-rule/90 bg-site-night shadow-2xs"
                 >
                   <Image
                     source={imageSource}
@@ -147,11 +147,11 @@ export function ProcessSteps({ steps }: { steps: MobileProcessStepItem[] }) {
 
                   {/* Bottom Text Overlay */}
                   <View className="absolute inset-x-4 bottom-3.5 z-10">
-                    <Text className="text-sm lg:text-sm font-extrabold tracking-tight text-white leading-tight">
+                    <Text className="text-sm font-extrabold leading-tight tracking-tight text-white lg:text-[15px]">
                       {stepTitle}
                     </Text>
                     {stepText ? (
-                      <Text className="mt-1 text-xs text-white/90 leading-snug">
+                      <Text numberOfLines={1} className="mt-1 text-xs leading-snug text-white/90">
                         {stepText}
                       </Text>
                     ) : null}
@@ -165,7 +165,7 @@ export function ProcessSteps({ steps }: { steps: MobileProcessStepItem[] }) {
     );
   }
 
-  // Mobile (< md / !isDesktop) layout - untouched
+  // Phone (below md): vertical timeline.
   return (
     <View className="mt-5">
       {ordered.map((step, index) => {
@@ -177,41 +177,29 @@ export function ProcessSteps({ steps }: { steps: MobileProcessStepItem[] }) {
           : DEFAULT_PROCESS_STEP_IMAGES[index % DEFAULT_PROCESS_STEP_IMAGES.length];
 
         return (
-          <View key={step.id} className={`relative flex-row gap-4 ${last ? "pb-2" : "pb-7"}`}>
-            {!last ? (
-              <View
-                style={{
-                  position: "absolute",
-                  left: 15,
-                  top: 36,
-                  bottom: 0,
-                  width: 1.5,
-                  backgroundColor: COLOR_TOKENS.line,
-                }}
-              />
-            ) : null}
+          <View key={step.id} className={`relative flex-row gap-3.5 ${last ? "pb-2" : "pb-7"}`}>
+            {!last ? <View className="absolute bottom-0 left-[15px] top-[34px] w-[2px] bg-site-rule" /> : null}
 
             {/* Circular Step Number Badge */}
-            <View className="size-8 shrink-0 items-center justify-center rounded-full border border-line bg-canvas shadow-2xs">
-              <Text className="text-sm font-extrabold text-navy-900">{index + 1}</Text>
+            <View className="size-8 shrink-0 items-center justify-center rounded-full border border-site-rule bg-site-step">
+              <Text className="text-[13px] font-extrabold text-navy-900">{index + 1}</Text>
             </View>
 
             {/* Step Content */}
             <View className="min-w-0 flex-1 pt-0.5">
               {stepTitle ? (
-                <Text className="text-sm font-bold text-navy-900 leading-snug">
-                  {stepTitle}
-                </Text>
+                <Text className="text-[15px] font-bold leading-snug text-navy-900">{stepTitle}</Text>
               ) : null}
 
               {stepText ? (
-                <Text className="mt-1 text-xs text-text-secondary leading-relaxed">
-                  {stepText}
-                </Text>
+                <Text className="mt-1 text-xs leading-relaxed text-text-secondary">{stepText}</Text>
               ) : null}
 
               {/* Single Image Slot per Step (16:9) */}
-              <View className="mt-3 h-[180px] w-full rounded-2xl overflow-hidden border border-line bg-canvas">
+              <View
+                className="mt-3 w-full overflow-hidden rounded-2xl border border-site-rule/80 bg-site-step"
+                style={{ aspectRatio: 16 / 9 }}
+              >
                 <Image
                   source={imageSource}
                   contentFit="cover"

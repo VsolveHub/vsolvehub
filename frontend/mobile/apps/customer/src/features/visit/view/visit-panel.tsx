@@ -385,21 +385,21 @@ export function VisitPanel({
           <Text className="text-xs font-semibold uppercase tracking-wide text-text-muted">
             Schedule
           </Text>
-          <View className="mt-3 flex-row flex-wrap gap-y-3">
-            <View className="w-[48%]">
+          <View className="mt-3 flex-row flex-wrap gap-x-3 gap-y-3">
+            <View className="w-[46%] grow">
               <Text className="text-xs font-semibold uppercase tracking-wide text-text-muted">Date</Text>
               <Text className="mt-0.5 text-sm font-medium text-text">
                 {formatBookingDate(startsAt)}
               </Text>
             </View>
-            <View className="w-[48%]">
+            <View className="w-[46%] grow">
               <Text className="text-xs font-semibold uppercase tracking-wide text-text-muted">Time</Text>
               <Text className="mt-0.5 text-sm font-medium text-text">
                 {formatBookingTime(startsAt)}
               </Text>
             </View>
             {unit !== null ? (
-              <View className="w-[48%]">
+              <View className="w-[46%] grow">
                 <Text className="text-xs font-semibold uppercase tracking-wide text-text-muted">
                   Arrival window
                 </Text>
@@ -408,7 +408,7 @@ export function VisitPanel({
                 </Text>
               </View>
             ) : null}
-            <View className="w-[48%]">
+            <View className="w-[46%] grow">
               <Text className="text-xs font-semibold uppercase tracking-wide text-text-muted">
                 Estimated work
               </Text>

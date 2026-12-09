@@ -124,9 +124,11 @@ export function FitOutServicePicker({ serviceSlug }: { serviceSlug: string }) {
         </Text>
       </View>
 
-      <View className="mt-5 gap-4">
+      <View className="mt-5 gap-4 sm:flex-row sm:flex-wrap sm:justify-between">
         {FIT_OUT_SERVICE_OPTIONS.map((option) => (
-          <FitOutCard key={option.value} option={option} onOpen={setSelected} />
+          <View key={option.value} className="sm:w-[48%]">
+            <FitOutCard option={option} onOpen={setSelected} />
+          </View>
         ))}
       </View>
 

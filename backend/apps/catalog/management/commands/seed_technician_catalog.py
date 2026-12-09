@@ -34,6 +34,8 @@ from apps.pricing.models import (
     TaskRate,
 )
 
+M1_RULE_REASON = "Reviewed M1 exact-variant compatibility matrix."
+
 
 @dataclass(frozen=True, slots=True)
 class ServiceSeed:
@@ -456,12 +458,16 @@ class Command(BaseCommand):
                     "effective_to": None,
                     "is_active": True,
                     "lifecycle_status": (ServiceCompatibilityRule.LifecycleStatus.ACTIVE),
-                    "change_reason": "Reviewed M1 exact-variant compatibility matrix.",
+                    "change_reason": M1_RULE_REASON,
                     "review_reason": "Approved seed configuration.",
                 },
             )
             active_pairs.add((left.id, right.id))
-        for rule in ServiceCompatibilityRule.objects.filter(is_active=True):
+        # Only this matrix's own rows. Other seeds and Operations own the rest, and retiring those
+        # here emptied "Add to the same visit" for every service outside this matrix.
+        for rule in ServiceCompatibilityRule.objects.filter(
+            is_active=True, change_reason=M1_RULE_REASON
+        ):
             if (rule.left_variant_id, rule.right_variant_id) not in active_pairs:
                 rule.is_active = False
                 rule.lifecycle_status = ServiceCompatibilityRule.LifecycleStatus.RETIRED

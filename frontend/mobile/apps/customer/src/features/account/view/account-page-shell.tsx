@@ -79,9 +79,6 @@ export function AccountPageShell({
             <Text className="text-4xl font-extrabold leading-[1.15] tracking-tight text-navy-900">
               Your profile
             </Text>
-            <Text className="mt-2 text-base leading-relaxed text-text-muted">
-              Manage your details, preferences and devices.
-            </Text>
           </View>
 
           {/* Two-column layout */}
@@ -103,7 +100,6 @@ export function AccountPageShell({
     <View className="flex-1 bg-warm-50" style={{ paddingTop: insets.top }}>
       <AppHeader
         title="Your profile"
-        subtitle="Manage your details, communication preferences, and signed-in devices."
         backLabel="Go back"
         onBack={() => {
           if (router.canGoBack()) {

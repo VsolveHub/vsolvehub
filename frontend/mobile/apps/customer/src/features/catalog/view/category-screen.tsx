@@ -345,7 +345,7 @@ function WhatYouCanBookModal({
 
             {policies.length > 0 ? (
               <View className="rounded-2xl border border-line bg-white p-4 shadow-2xs">
-                <PolicyList policies={policies} divider={false} />
+                <PolicyList policies={policies} />
               </View>
             ) : isLoading ? (
               <Skeleton className="h-24 rounded-2xl" />

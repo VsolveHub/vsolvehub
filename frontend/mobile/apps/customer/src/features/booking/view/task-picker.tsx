@@ -70,17 +70,19 @@ export function TaskPicker({
         {tasks.map((task) => {
           const quantity = quantityOf(task.code);
           return (
-            <View key={task.code} className="min-h-16 flex-row items-center justify-between gap-4 rounded-plate border border-line-strong px-4 py-3">
-              <View className="min-w-0 flex-1">
+            <View key={task.code} className="min-h-16 gap-3 rounded-plate border border-line-strong px-4 py-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:justify-between min-[400px]:gap-4">
+              <View className="min-w-0 min-[400px]:flex-1">
                 <Text className="font-medium text-text">{task.label}</Text>
                 {task.description ? <Text className="text-sm text-text-secondary">{task.description}</Text> : null}
                 <Text className="text-sm text-text-secondary">{formatMoney(task.unitPricePaise)} each</Text>
               </View>
-              <Stepper
-                label={task.label}
-                quantity={quantity}
-                onChange={(next) => dispatch({ type: "SET_TASK_QUANTITY", taskCode: task.code, quantity: next })}
-              />
+              <View className="self-end min-[400px]:self-center">
+                <Stepper
+                  label={task.label}
+                  quantity={quantity}
+                  onChange={(next) => dispatch({ type: "SET_TASK_QUANTITY", taskCode: task.code, quantity: next })}
+                />
+              </View>
             </View>
           );
         })}

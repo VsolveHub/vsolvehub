@@ -44,26 +44,26 @@ export function BookingUpdatesConfirm({
   }
 
   return (
-    <View className="gap-3">
+    <View className="gap-2">
       <Text className="text-sm text-text-secondary">
-        We send every step of this booking to <Text className="font-bold text-navy-900">{phone}</Text> by
-        SMS.
+        SMS updates to <Text className="font-bold text-navy-900">{phone}</Text>.
       </Text>
       <WhatsAppUpdatesSwitch
         value={whatsApp}
         onValueChange={setChoice}
         disabled={saved.isPending || save.isPending}
-        label="Also on WhatsApp from V Solve Hub"
-        hint="With a link to track your booking."
+        label="V Solve Hub on WhatsApp"
+        variant="inline"
       />
       <Button
         variant="outline"
+        className="w-full"
         loading={save.isPending}
         loadingLabel="Saving"
         disabled={saved.isPending}
         onPress={() => save.mutate({ enabled: whatsApp, source: "checkout" }, { onSuccess: onConfirmed })}
       >
-        OK, send updates here
+        Confirm
       </Button>
       {save.isError ? (
         <Text className="text-xs text-danger-text">{describeError(save.error, "mutation").message}</Text>

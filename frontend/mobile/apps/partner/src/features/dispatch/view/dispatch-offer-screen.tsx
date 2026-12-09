@@ -186,7 +186,7 @@ export function DispatchOfferScreen({ offerId }: { offerId: string }) {
           className={`mt-4 items-center rounded-3xl border p-6 text-center ${
             isUrgent
               ? "border-rose-400 bg-rose-50/50 shadow-sm"
-              : "border-primary/20 bg-surface shadow-xs"
+              : "border-primary/20 bg-surface shadow-transparent"
           }`}
         >
           <View className="flex-row items-center gap-1.5 mb-3">

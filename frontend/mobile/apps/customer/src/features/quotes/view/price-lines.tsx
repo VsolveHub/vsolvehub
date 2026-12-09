@@ -41,7 +41,7 @@ export function PriceLines({
             onPress={() => setShowTrivial((current) => !current)}
             className="flex-row items-center gap-2 py-1.5"
           >
-            <Text className={cn("text-sm text-text-secondary", showTrivial ? "rotate-90" : "")}>▸</Text>
+            <Text className={cn("text-sm text-text-secondary", showTrivial ? "rotate-90" : "rotate-0")}>▸</Text>
             <Text className="text-sm font-semibold text-text-secondary">
               {trivial.length === 1
                 ? `1 line under ₹100 (${trivial[0]!.amountLabel})`

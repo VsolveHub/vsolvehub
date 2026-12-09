@@ -9,7 +9,6 @@ import { LocationPicker } from "@/features/addresses/view/location-picker";
 import { AREA_PAUSED, AREA_PAUSED_MESSAGE } from "@/features/checkout/reasons";
 
 import { AddressForm, EMPTY_DRAFT, FieldsDisclosure, draftFromLocated, type AddressFormHandle, type Draft } from "./address-form";
-import { ChoiceCard } from "./choice-card";
 
 /**
  * Where the work happens, and whether Vsolve Hub covers it.
@@ -37,7 +36,8 @@ export interface AddressStageProps {
   onUseCurrentLocation: () => void;
   isUsingCurrentLocation: boolean;
   locationError?: string | null;
-  onUpdateAddress: (addressId: string, patch: AddressPatch) => void;
+  /** Resolve `true` once saved: the dialog then returns to the list. */
+  onUpdateAddress: (addressId: string, patch: AddressPatch) => void | Promise<boolean>;
   isUpdatingAddress: boolean;
   updateError?: string | null;
   /** The chosen address, or null. */
@@ -51,6 +51,8 @@ export interface AddressStageProps {
   presentation?: "card" | "row" | "none";
   /** Opens the dialog from outside. A counter: every increment is a fresh request. */
   openSignal?: number;
+  /** Called whenever the dialog closes, for a caller that holds its own open flag. */
+  onClose?: () => void;
   /** Supply to offer **add a new address** as a second mode inside this dialog. */
   addNew?: {
     /** Writes the address and returns it, or null if the write failed. */
@@ -98,6 +100,7 @@ export function AddressStage({
   selectedAddressId,
   presentation = "card",
   openSignal,
+  onClose,
   addNew,
 }: AddressStageProps) {
   const selectedAddress = addresses.find((address) => address.id === selectedAddressId) ?? null;
@@ -151,6 +154,7 @@ export function AddressStage({
     setAddFormKey((key) => key + 1);
     setPinAutoLocate(false);
     setMapTouching(false);
+    onClose?.();
   }
 
   function openMap(autoLocate: boolean) {
@@ -182,9 +186,18 @@ export function AddressStage({
     }));
   }
 
-  function submitEdit() {
+  /** The address last sent, so its failure is not shown on another one's form. */
+  const [submittedEditId, setSubmittedEditId] = useState<string | null>(null);
+  const visibleUpdateError =
+    submittedEditId === null || submittedEditId === editingAddress?.id ? updateError : null;
+
+  async function submitEdit() {
     if (!editingAddress) return;
-    onUpdateAddress(editingAddress.id, draft);
+    setSubmittedEditId(editingAddress.id);
+    const saved = await onUpdateAddress(editingAddress.id, draft);
+    if (saved !== true) return; // The error renders in the form.
+    setEditedDraft({ addressId: null, value: {} });
+    setMode((current) => (current === "edit" ? "list" : current));
   }
 
   /**
@@ -246,6 +259,8 @@ export function AddressStage({
         onOpenChange={(open) => {
           if (!open) closePicker();
         }}
+        // The website's width and side padding, so its footer buttons share a line on a small phone.
+        className="max-w-lg px-5"
         title={DIALOG_TITLES[mode]}
         description={DIALOG_DESCRIPTIONS[mode]}
         footer={
@@ -302,7 +317,7 @@ export function AddressStage({
               draft={draft}
               updateDraft={updateDraft}
               submitEdit={submitEdit}
-              updateError={updateError}
+              updateError={visibleUpdateError}
               isUpdatingAddress={isUpdatingAddress}
               onBack={() => setMode("list")}
             />
@@ -320,7 +335,7 @@ export function AddressStage({
                     }
                     action={
                       addNew ? (
-                        <AddAddressActions onUseMyLocation={() => openMap(true)} onAddNew={() => openMap(false)} />
+                        <AddAddressActions centred onUseMyLocation={() => openMap(true)} onAddNew={() => openMap(false)} />
                       ) : (
                         locationAction
                       )
@@ -379,7 +394,7 @@ const DIALOG_DESCRIPTIONS: Record<Mode, string> = {
   list: "Pick a saved address or add a new one.",
   pin: "Search, use your location, or drag the map so the pin sits on the door.",
   add: "Saved to your account, so you only type it once.",
-  edit: "Text changes keep the existing pin. Re-pin if the location itself is wrong.",
+  edit: "Text changes keep the existing pin.",
 };
 
 /**
@@ -513,9 +528,9 @@ function ServiceabilityStatus({
   );
 }
 
-function AddAddressActions({ onUseMyLocation, onAddNew }: { onUseMyLocation: () => void; onAddNew: () => void }) {
+function AddAddressActions({ onUseMyLocation, onAddNew, centred = false }: { onUseMyLocation: () => void; onAddNew: () => void; centred?: boolean }) {
   return (
-    <View className="w-full min-w-[16rem] gap-2">
+    <View className={centred ? "w-48 gap-2 min-[375px]:w-64" : "w-full gap-2"}>
       <Button block onPress={onUseMyLocation}>
         Use my location
       </Button>
@@ -527,8 +542,8 @@ function AddAddressActions({ onUseMyLocation, onAddNew }: { onUseMyLocation: () 
 }
 
 /**
- * The saved list. Highlighting a row stages it; the dialog's footer commits it. Each row carries
- * its own **Edit** beside the card, not inside it, so pressing Edit does not also select the row.
+ * The saved list. Highlighting a row stages it; the dialog's footer commits it. **Edit** sits in the
+ * card as its own button, so pressing it does not also select the row.
  */
 function AddressPickerDialogBody({
   addresses,
@@ -547,38 +562,48 @@ function AddressPickerDialogBody({
 }) {
   return (
     <View className="gap-3">
-      <View accessibilityRole="radiogroup" accessibilityLabel="Saved addresses" className="gap-3">
-        {addresses.map((address) => (
-          <View key={address.id} className="flex-row items-start gap-2">
-            <ChoiceCard
-              className="flex-1"
-              name="address"
-              value={address.id}
-              checked={pendingAddressId === address.id}
-              onSelect={() => onHighlight(address.id)}
-              title={address.label || "Saved address"}
-              description={formatAddress(address)}
-              trailing={
-                <View className="flex-row flex-wrap items-center justify-end gap-1.5">
+      <View accessibilityRole="radiogroup" accessibilityLabel="Saved addresses" className="gap-2">
+        {addresses.map((address) => {
+          const isChosen = pendingAddressId === address.id;
+          return (
+            <View
+              key={address.id}
+              className={cn(
+                "flex-row items-start rounded-2xl border",
+                isChosen ? "border-action bg-action-surface" : "border-line bg-surface",
+              )}
+            >
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ checked: isChosen }}
+                accessibilityLabel={address.label || "Saved address"}
+                testID={`address-${address.id}`}
+                onPress={() => onHighlight(address.id)}
+                className="min-w-0 flex-1 p-4 pr-1"
+              >
+                <View className="flex-row flex-wrap items-center gap-2">
+                  <Text className="shrink text-base font-bold text-text">{address.label || "Saved address"}</Text>
                   {address.is_default ? <Badge tone="neutral">Default</Badge> : null}
-                  {/* Never colour alone: the filled radio is the primary cue and this is the word. */}
-                  {pendingAddressId === address.id ? <Badge tone="success">Selected</Badge> : null}
                   {isGeocoded(address) ? null : <Badge tone="warning">Not pinned on map</Badge>}
                 </View>
-              }
-            >
-              {address.landmark ? <Text className="mt-1 text-sm text-text-muted">{address.landmark}</Text> : null}
-            </ChoiceCard>
+                <Text className="mt-1 text-sm text-text-secondary">
+                  {[address.line1, address.locality].filter(Boolean).join(", ")}
+                </Text>
+                {address.landmark ? <Text className="text-sm text-text-muted">{address.landmark}</Text> : null}
+                <Text className="mt-0.5 text-xs font-semibold text-text-muted">PIN {address.postal_code}</Text>
+              </Pressable>
 
-            <Button
-              variant="ghost"
-              onPress={() => onEdit(address)}
-              accessibilityLabel={`Edit ${address.label || "saved address"}`}
-            >
-              Edit
-            </Button>
-          </View>
-        ))}
+              <Button
+                variant="ghost"
+                className="mr-1 mt-1.5 shrink-0"
+                onPress={() => onEdit(address)}
+                accessibilityLabel={`Edit ${address.label || "saved address"}`}
+              >
+                Edit
+              </Button>
+            </View>
+          );
+        })}
       </View>
 
       {addActions !== null ? (
@@ -612,28 +637,32 @@ function SelectedAddressForm({
   isUpdatingAddress: boolean;
   onBack: () => void;
 }) {
-  const cityStatePin = (
-    <View className="gap-4">
-      <Field label="City" required>
-        <Input value={draft.city ?? ""} onChangeText={(value) => updateDraft("city", value)} />
-      </Field>
-      <Field label="State" required>
-        <Input value={draft.state ?? ""} onChangeText={(value) => updateDraft("state", value)} />
-      </Field>
-      <Field label="PIN code" required>
-        <Input
-          keyboardType="number-pad"
-          value={draft.postal_code ?? ""}
-          onChangeText={(value) => updateDraft("postal_code", value)}
-        />
-      </Field>
-    </View>
+  const city = (
+    <View className="sm:flex-1">
+        <Field label="City" required>
+          <Input value={draft.city ?? ""} onChangeText={(value) => updateDraft("city", value)} />
+        </Field>
+      </View>
+  );
+  const state = (
+    <View className="sm:flex-1">
+        <Field label="State" required>
+          <Input value={draft.state ?? ""} onChangeText={(value) => updateDraft("state", value)} />
+        </Field>
+      </View>
+  );
+  const pin = (
+    <View className="sm:flex-1">
+        <Field label="PIN code" required>
+          <Input keyboardType="number-pad" value={draft.postal_code ?? ""} onChangeText={(value) => updateDraft("postal_code", value)} />
+        </Field>
+      </View>
   );
 
   return (
     <View>
       <View className="flex-row flex-wrap items-start justify-between gap-3">
-        <View className="min-w-0 flex-1">
+        <View className="min-w-0 max-w-full">
           <Text className="font-semibold text-text">{selectedAddress.label || "Saved address"}</Text>
           <Text className="mt-1 text-sm text-text-secondary">{formatAddress(selectedAddress)}</Text>
         </View>
@@ -641,18 +670,30 @@ function SelectedAddressForm({
       </View>
 
       <View className="mt-4 gap-4">
-        <Field label="Label" required>
-          <Input value={draft.label ?? ""} onChangeText={(value) => updateDraft("label", value)} />
-        </Field>
-        <Field label="House, flat or building" required>
-          <Input value={draft.line1 ?? ""} onChangeText={(value) => updateDraft("line1", value)} />
-        </Field>
-        <Field label="Locality" required>
-          <Input value={draft.locality ?? ""} onChangeText={(value) => updateDraft("locality", value)} />
-        </Field>
-        <Field label="Landmark">
-          <Input value={draft.landmark ?? ""} onChangeText={(value) => updateDraft("landmark", value)} />
-        </Field>
+        <View className="gap-4 sm:flex-row">
+          <View className="sm:flex-1">
+            <Field label="Label" required>
+              <Input value={draft.label ?? ""} onChangeText={(value) => updateDraft("label", value)} />
+            </Field>
+          </View>
+          <View className="sm:flex-1">
+            <Field label="House, flat or building" required>
+              <Input value={draft.line1 ?? ""} onChangeText={(value) => updateDraft("line1", value)} />
+            </Field>
+          </View>
+        </View>
+        <View className="gap-4 sm:flex-row">
+          <View className="sm:flex-1">
+            <Field label="Locality" required>
+              <Input value={draft.locality ?? ""} onChangeText={(value) => updateDraft("locality", value)} />
+            </Field>
+          </View>
+          <View className="sm:flex-1">
+            <Field label="Landmark">
+              <Input value={draft.landmark ?? ""} onChangeText={(value) => updateDraft("landmark", value)} />
+            </Field>
+          </View>
+        </View>
         <Field label="Line 2">
           <Input value={draft.line2 ?? ""} onChangeText={(value) => updateDraft("line2", value)} />
         </Field>
@@ -662,10 +703,23 @@ function SelectedAddressForm({
             summary="Edit city, state or PIN code"
             hint={`${draft.city ?? ""}, ${draft.state ?? ""} ${draft.postal_code ?? ""}`}
           >
-            {cityStatePin}
+            <View className="gap-4 sm:flex-row">
+              {city}
+              {state}
+              {pin}
+            </View>
           </FieldsDisclosure>
         ) : (
-          cityStatePin
+          <>
+            <View className="gap-4 sm:flex-row">
+              {city}
+              {state}
+            </View>
+            <View className="sm:flex-row">
+              {pin}
+              <View className="hidden sm:ml-4 sm:flex sm:flex-1" />
+            </View>
+          </>
         )}
       </View>
 

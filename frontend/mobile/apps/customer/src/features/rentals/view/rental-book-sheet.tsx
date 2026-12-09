@@ -813,7 +813,6 @@ export function RentalBookSheet({
       <AddressSheet
         open={addressSheetOpen}
         onOpenChange={setAddressSheetOpen}
-        addresses={addresses}
         selectedAddressId={effectiveAddressId}
         onSelect={(id) => {
           setSelectedAddressId(id);

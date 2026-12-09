@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const session = vi.hoisted(() => ({
@@ -40,13 +40,17 @@ beforeEach(() => {
 });
 
 describe("ProfileOverview", () => {
-  it("lists the personal information returned by the session API", () => {
+  it("shows only the name and mobile number on the card, with a pencil to edit", () => {
     render(<ProfileOverview />);
 
-    expect(screen.getByText("Gopal Rao")).toBeInTheDocument();
-    expect(screen.getByText("+919876543210")).toBeInTheDocument();
-    expect(screen.getByText("gopal@example.test")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /edit profile/i })).toBeInTheDocument();
+    const card = screen.getByRole("region", { name: "Gopal" });
+    expect(within(card).getByText("+91 98765 43210")).toBeInTheDocument();
+    expect(within(card).queryByText(/member since/i)).not.toBeInTheDocument();
+    expect(within(card).queryByText(/personal profile/i)).not.toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Edit profile" })).toHaveAttribute(
+      "href",
+      "/account/edit",
+    );
   });
 
   it("goes to login after sign out succeeds", () => {

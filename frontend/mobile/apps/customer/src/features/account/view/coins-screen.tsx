@@ -59,7 +59,7 @@ export function CoinsScreen({ embedded = false }: { embedded?: boolean } = {}) {
             <View className="mt-4 grid grid-cols-2 flex-row gap-2 border-t border-white/10 pt-3">
               <View className="flex-1">
                 <Text className="text-xs text-text-muted">Pending</Text>
-                <Text className="text-sm font-bold text-action-text">
+                <Text className="text-sm font-bold text-white">
                   {(summary?.pending_coins ?? 0).toLocaleString("en-IN")}
                 </Text>
               </View>

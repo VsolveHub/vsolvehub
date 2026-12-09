@@ -3,6 +3,8 @@ import { X } from "lucide-react-native";
 import { type ReactNode, useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, View } from "react-native";
 
+import { SITE_COLORS } from "@/lib/site-colors";
+
 import { assistantName, assistantTabLabel, type AssistantMode } from "../naming";
 import type { AssistantMessage } from "../queries";
 import { HelperBot } from "./welcome-hero";
@@ -275,11 +277,11 @@ export function AssistantTabOrb({
             width: 52,
             height: 52,
             borderRadius: 26,
-            backgroundColor: COLOR_TOKENS.canvas,
+            backgroundColor: SITE_COLORS.page,
             alignItems: "center",
             justifyContent: "center",
-            borderWidth: 1.5,
-            borderColor: active ? "rgba(234, 88, 12, 0.35)" : "rgba(234, 88, 12, 0.22)",
+            borderWidth: 1,
+            borderColor: COLOR_TOKENS.line,
             overflow: "visible",
           }}
         >
@@ -317,7 +319,7 @@ export function AssistantTabOrb({
                 ],
               }}
             >
-              <HelperBot size={30} animated />
+              <HelperBot size={32} animated />
             </Animated.View>
           </Animated.View>
 

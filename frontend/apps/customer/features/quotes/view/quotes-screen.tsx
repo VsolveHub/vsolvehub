@@ -268,7 +268,7 @@ export function QuotesScreen({ requirementId, requestHref }: QuotesScreenProps) 
           Choose in a sticky header and a docked bar would be a second answer
           to a question already on screen. */}
       {pickedCard !== null && canChoose ? (
-        <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 mt-2 grid gap-3 border-t border-line bg-surface px-4 py-3 shadow-raised sm:-mx-6 sm:px-6 md:bottom-0 md:grid-cols-[minmax(0,1fr)_auto] md:items-center lg:hidden">
+        <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 mt-2 grid gap-3 border-t border-line bg-surface px-4 py-3 shadow-raised sm:-mx-6 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center lg:hidden">
           <div>
             <p className="text-sm font-extrabold tracking-tight text-text">
               {pickedCard.vendorName ?? "This professional"} · {pickedCard.payableLabel}

@@ -42,6 +42,7 @@ import { useEffect } from "react";
 import { requestOpenNotifications } from "@/features/notifications/alerts-bus";
 import { CustomerUpdateRequired } from "@/features/app-update/update-required";
 import { resolveCustomerPushData } from "@/features/notifications/push-routing";
+import { registerWebFont } from "@/lib/web-font";
 
 import { LogBox, Platform, View } from "react-native";
 import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
@@ -55,6 +56,7 @@ configureReanimatedLogger({
 LogBox.ignoreAllLogs();
 
 configureCore({ appKind: "customer" });
+registerWebFont();
 startCrashReporting();
 startPush();
 SplashScreen.preventAutoHideAsync();

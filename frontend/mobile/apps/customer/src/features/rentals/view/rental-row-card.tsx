@@ -5,7 +5,6 @@ import { Heart, MapPin, Wrench } from "lucide-react-native";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
-import { useIsDesktop } from "@/lib/responsive";
 import { formatPaise, type RentalAsset } from "../model";
 import { useSavedItems } from "../use-saved-items";
 
@@ -21,7 +20,6 @@ export function RentalRowCard({
   onRentNow,
 }: RentalRowCardProps) {
   const router = useRouter();
-  const isDesktop = useIsDesktop();
   const { width } = useWindowDimensions();
   const saved = useSavedItems("rental");
   const isHearted = saved.isSaved(asset.id);
@@ -42,7 +40,8 @@ export function RentalRowCard({
 
   // Phone: the website's `sm:hidden` card, value for value (14/16 photo, 13.5/14 title, two
   // lines of description, the daily rate and Rent Now on one footer row).
-  if (!isDesktop) {
+  // The wide row starts at the website's `md`, below the app's own desktop switch.
+  if (width < 768) {
     const wide400 = width >= 400;
     return (
       <Pressable

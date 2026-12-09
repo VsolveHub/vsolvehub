@@ -20,9 +20,12 @@ export interface CardProps extends ViewProps {
 }
 
 export function Card({ className, padding = "lg", ...props }: CardProps) {
+  // A caller's own `p-*` replaces the default: class names are only joined here, so the larger
+  // default would otherwise win over it.
+  const ownPadding = /(^|\s)p-/.test(className ?? "");
   return (
     <View
-      className={cn("rounded-card border border-line bg-surface", cardPaddings[padding], className)}
+      className={cn("rounded-card border border-line bg-surface", ownPadding ? null : cardPaddings[padding], className)}
       {...props}
     />
   );

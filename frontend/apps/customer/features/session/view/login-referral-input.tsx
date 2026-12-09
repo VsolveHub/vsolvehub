@@ -22,10 +22,10 @@ export function LoginReferralInput() {
     setValidationError(null);
     try {
       const data = (await request(() =>
-        (getApiClient() as any).POST("/api/v1/customer/referral/validate/", {
+        getApiClient().POST("/api/v1/customer/referral/validate/", {
           body: { code: clean },
         }),
-      )) as any;
+      )) as { valid?: boolean; referee_reward_summary?: string } | undefined;
       if (data?.valid) {
         setValidationSuccess(data.referee_reward_summary || "Referral reward confirmed!");
         savePendingReferral(clean);

@@ -197,9 +197,6 @@ function DesktopCartItemRow({
                   {item.variant_name}
                 </Text>
               ) : null}
-              <Text className="mt-1 text-xs text-text-muted">
-                quantity: {item.quantity}
-              </Text>
             </View>
 
             <Pressable
@@ -427,7 +424,7 @@ export function CartScreen() {
               Your cart
             </Text>
             <Text className="mt-1 text-sm text-text-muted">
-              {cart.items.length} {cart.items.length === 1 ? "service" : "services"} · saved version {cart.version}
+              {cart.items.length} {cart.items.length === 1 ? "service" : "services"}
             </Text>
           </View>
 
@@ -481,6 +478,11 @@ export function CartScreen() {
                     );
                   }}
                 />
+                {addItem.isError ? (
+                  <Text accessibilityRole="alert" className="text-sm text-danger-text">
+                    {describeError(addItem.error, "mutation").message}
+                  </Text>
+                ) : null}
               </View>
             </View>
 
@@ -584,6 +586,11 @@ export function CartScreen() {
             );
           }}
         />
+        {addItem.isError ? (
+          <Text accessibilityRole="alert" className="text-sm text-danger-text">
+            {describeError(addItem.error, "mutation").message}
+          </Text>
+        ) : null}
 
         {/* Payment summary: one row per professional, each opening to its breakdown */}
         {estimate ? (

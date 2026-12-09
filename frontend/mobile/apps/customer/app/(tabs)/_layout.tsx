@@ -1,11 +1,10 @@
-// Ported from frontend/apps/customer/features/session/view/mobile-bottom-nav.tsx
-// and site-header.tsx at phone width.
+// Ported from frontend/apps/customer/features/session/view/site-header.tsx (header and bottom bar).
 import { useAuthStore, useMobileLogout } from "@vsolve/mobile-core";
 import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useGlobalSearchParams, usePathname, useRouter, useSegments, Slot } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { DeviceEventEmitter, Pressable, View } from "react-native";
+import { DeviceEventEmitter, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Path, Polyline, Rect } from "react-native-svg";
 
@@ -21,13 +20,17 @@ import {
 import { AssistantPopup } from "@/features/assistant/view/assistant-screen";
 import { useCart } from "@/features/checkout/queries";
 import { subscribeOpenNotifications } from "@/features/notifications/alerts-bus";
-import { unreadBadgeLabel } from "@/features/notifications/model/feed";
+import { unreadBadgeDisplay, unreadBadgeLabel } from "@/features/notifications/model/feed";
 import { useUnreadNotificationCount } from "@/features/notifications/queries";
 import { NotificationSheet } from "@/features/notifications/view/notification-sheet";
 import { appChromeLayout } from "@/features/session/app-chrome-layout";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
 import { currentHref, isCustomerTabActive, requiresCustomerSignIn } from "@/features/session/navigation";
+import { profileInitials } from "@/features/session/profile-initials";
+import { ProfileMark } from "@/features/session/view/profile-mark";
+import { isBrowsingPath, WelcomeRewardStrip } from "@/features/referral/view/welcome-reward-strip";
 import { useIsDesktop } from "@/lib/responsive";
+import { SITE_COLORS } from "@/lib/site-colors";
 
 type TabIconType = "home" | "services" | "aichat" | "bookings" | "login" | "profile";
 
@@ -73,19 +76,8 @@ export default function TabsLayout() {
   const [loginOpen, setLoginOpen] = useState(false);
   const [pendingRedirect, setPendingRedirect] = useState<string | null>(null);
   const profile = useCustomerProfile(status === "signedIn");
-  const profileName = profile.data?.display_name || profile.data?.full_name || "";
-  const initials =
-    profileName
-      .split(" ")
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? "")
-      .join("") || "You";
-  const userInitial =
-    (profile.data?.display_name || profile.data?.full_name || "")
-      .trim()
-      .charAt(0)
-      .toUpperCase() || (initials && initials !== "You" ? initials.charAt(0) : "R");
+  const initials = profileInitials(profile.data);
+  const unreadBadge = unreadBadgeDisplay(unreadCount.data?.unread ?? null);
 
   const handleSignout = async () => {
     try {
@@ -259,29 +251,20 @@ export default function TabsLayout() {
     { label: "Rentals", href: "/rentals" },
     { label: "Stays", href: "/stays" },
     { label: "Careers", href: "/listings" },
-    { label: "Bookings", href: "/activity", requiresAuth: true },
+    // The website lists Bookings only for somebody signed in.
+    ...(status === "signedIn" ? [{ label: "Bookings", href: "/activity" }] : []),
   ];
 
   return (
-    <View className="flex-1 bg-canvas">
+    <View className="flex-1 bg-site-page">
       {/* Desktop Header */}
       {isDesktop ? (
-        <View className="sticky top-0 z-20 w-full border-b border-[#EAE8E4] bg-white">
-          <View className="mx-auto min-h-16 w-full max-w-[1216px] flex-row items-center px-4 py-3 sm:px-6 lg:px-8">
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel="V Solve Hub home"
-              onPress={() => router.push("/")}
-              className="flex-row items-center gap-2 shrink-0 cursor-pointer mr-6"
-            >
-              <Image source={require("../../assets/logo-mark.png")} style={{ width: 28, height: 28 }} contentFit="contain" />
-              <Text className="text-xl font-extrabold tracking-tight text-navy-900">
-                V Solve <Text className="text-xl font-extrabold text-[#EA580C]">Hub</Text>
-              </Text>
-            </Pressable>
+        <View className="sticky top-0 z-20 w-full border-b border-line bg-surface">
+          <View className="mx-auto min-h-16 w-full max-w-[1216px] flex-row items-center gap-x-7 px-4 py-3 sm:px-6 lg:px-0">
+            <BrandLink onPress={() => router.push("/")} />
 
             {/* Desktop Center Links */}
-            <View className="flex-row items-center gap-1">
+            <View className="flex-1 flex-row items-center gap-x-1">
               {desktopNavLinks.map((link) => {
                 const active = isCustomerTabActive(link.href, pathname);
                 return (
@@ -289,24 +272,12 @@ export default function TabsLayout() {
                     key={link.href}
                     accessibilityRole="link"
                     accessibilityLabel={link.label}
-                    onPress={() => {
-                      if (link.requiresAuth && status !== "signedIn") {
-                        setPendingRedirect(link.href);
-                        setLoginOpen(true);
-                        return;
-                      }
-                      router.push(link.href as never);
-                    }}
-                    className={`rounded-lg px-3.5 py-1.5 cursor-pointer border ${active
-                        ? "bg-warm-50 border-[#E5E1DC] shadow-xs"
-                        : "border-transparent hover:bg-slate-50"
-                      }`}
+                    onPress={() => router.push(link.href as never)}
+                    className={`h-9 justify-center rounded-control px-3.5 ${active ? "bg-action-surface" : "hover:bg-surface-hover"}`}
                   >
                     <Text
-                      className={`text-sm ${active
-                          ? "font-extrabold text-navy-900"
-                          : "font-semibold text-[#475569] hover:text-navy-900"
-                        }`}
+                      maxFontSizeMultiplier={1}
+                      className={`text-sm ${active ? "font-extrabold text-text" : "font-semibold text-text-secondary"}`}
                     >
                       {link.label}
                     </Text>
@@ -314,8 +285,6 @@ export default function TabsLayout() {
                 );
               })}
             </View>
-
-            <View className="flex-1" />
 
             {/* Right Side Actions */}
             <View className="flex-row items-center gap-3">
@@ -328,9 +297,9 @@ export default function TabsLayout() {
                   DeviceEventEmitter.emit("open-catalog-search");
                   router.push({ pathname: "/catalog", params: { search: "1", t: Date.now().toString() } } as never);
                 }}
-                className="size-10 items-center justify-center rounded-full hover:bg-slate-100 cursor-pointer"
+                className="size-10 items-center justify-center rounded-full hover:bg-surface-hover"
               >
-                <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={COLOR_TOKENS.text} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                <Svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke={COLOR_TOKENS.textSecondary} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
                   <Circle cx={11} cy={11} r={7} />
                   <Path d="m20 20-3.5-3.5" />
                 </Svg>
@@ -340,50 +309,27 @@ export default function TabsLayout() {
                 accessibilityRole="button"
                 accessibilityLabel="View basket"
                 onPress={() => router.push("/cart")}
-                className="relative size-10 items-center justify-center rounded-full hover:bg-slate-100 cursor-pointer"
+                className="relative size-10 items-center justify-center rounded-full hover:bg-surface-hover"
               >
-                <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={COLOR_TOKENS.text} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
-                  <Circle cx={8} cy={21} r={1} />
-                  <Circle cx={19} cy={21} r={1} />
-                  <Path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
-                </Svg>
+                <CartGlyph size={20} />
                 {cartCount > 0 ? (
-                  <View className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#EA580C] px-1 ring-2 ring-white">
-                    <Text className="text-[10px] font-extrabold text-white">{cartCount}</Text>
+                  <View className="absolute -right-1 -top-1 h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-site-accent px-1">
+                    <Text maxFontSizeMultiplier={1} className="text-[10px] font-extrabold leading-none text-white">{cartCount}</Text>
                   </View>
                 ) : null}
               </Pressable>
 
               {status === "loading" ? null : status === "signedIn" ? (
                 <View className="flex-row items-center gap-3">
-                  <Pressable
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel={unreadBadgeLabel(unreadTotal)}
-                    onPress={() => setAlertsOpen(true)}
-                    className="relative size-10 items-center justify-center rounded-full hover:bg-slate-100 cursor-pointer"
-                  >
-                    <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={COLOR_TOKENS.text} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
-                      <Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                      <Path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-                    </Svg>
-                    {unreadTotal > 0 ? (
-                      <View className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#EA580C] px-1 ring-2 ring-white">
-                        <Text className="text-[10px] font-extrabold text-white">
-                          {unreadTotal > 99 ? "99+" : unreadTotal}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </Pressable>
-
+                  <BellButton badge={unreadBadge} label={unreadBadgeLabel(unreadTotal)} onPress={() => setAlertsOpen(true)} />
                   <Pressable
                     hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel="Open profile"
                     onPress={() => router.push("/account")}
-                    className="size-9 items-center justify-center rounded-full bg-[#EEF2F8] border border-[#EA580C] cursor-pointer hover:opacity-90"
+                    className="rounded-full hover:opacity-90"
                   >
-                    <Text className="text-sm font-extrabold text-navy-900">{userInitial}</Text>
+                    <ProfileMark initials={initials} size={40} />
                   </Pressable>
 
                   <Pressable
@@ -391,10 +337,10 @@ export default function TabsLayout() {
                     accessibilityLabel="Sign out"
                     onPress={handleSignout}
                     disabled={isSigningOut}
-                    className="cursor-pointer px-1 py-1 hover:opacity-80"
+                    className="min-h-11 justify-center rounded-control px-4 hover:bg-surface-hover"
                   >
-                    <Text className="text-sm font-semibold text-[#0B2545]">
-                      {isSigningOut ? "Signing out..." : "Sign out"}
+                    <Text maxFontSizeMultiplier={1} className="text-sm font-semibold text-text">
+                      {isSigningOut ? "Signing out" : "Sign out"}
                     </Text>
                   </Pressable>
                 </View>
@@ -406,9 +352,8 @@ export default function TabsLayout() {
                     setPendingRedirect("/account");
                     setLoginOpen(true);
                   }}
-                  className="rounded-full bg-[#EA580C] px-5 py-2 shadow-xs hover:bg-signal-600 cursor-pointer"
                 >
-                  <Text className="text-sm font-bold text-white">Log in</Text>
+                  <Text maxFontSizeMultiplier={1} className="text-sm font-semibold text-text-link">Log in</Text>
                 </Pressable>
               )}
             </View>
@@ -416,51 +361,27 @@ export default function TabsLayout() {
         </View>
       ) : !hideHeader ? (
         <View
-          style={{ paddingTop: Math.max(insets.top, 24) + 10 }}
-          className="min-h-[76px] flex-row items-center justify-between gap-1.5 border-b border-line bg-warm-50 px-3 pb-3.5"
+          // On a phone the status bar is inside the header; a browser has none.
+          style={{ paddingTop: (Platform.OS === "web" ? insets.top : Math.max(insets.top, 24)) + 12 }}
+          className={`flex-row items-center justify-between gap-2 px-4 pb-3 ${
+            pathname === "/" ? "bg-site-page" : "border-b border-line bg-surface"
+          }`}
         >
-          <Pressable accessibilityRole="link" accessibilityLabel="V Solve Hub home" onPress={() => router.push("/")} className="flex-row items-center gap-1.5 shrink-1 min-w-0">
-            <Image source={require("../../assets/logo-mark.png")} style={{ width: 28, height: 28 }} contentFit="contain" />
-            <Text className="text-lg font-extrabold tracking-tight text-navy-900">
-              V Solve <Text className="text-lg font-extrabold text-action-strong">Hub</Text>
-            </Text>
-          </Pressable>
-          <View className="flex-row items-center gap-1.5 shrink-0">
-            <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel="View basket" onPress={() => router.push("/cart")} className="min-h-8 w-8 items-center justify-center">
-              <Svg viewBox="0 0 24 24" width={19} height={19} fill="none" stroke={COLOR_TOKENS.textMuted} strokeWidth={1.9}>
-                <Circle cx={8} cy={21} r={1} />
-                <Circle cx={19} cy={21} r={1} />
-                <Path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
-              </Svg>
+          <BrandLink onPress={() => router.push("/")} />
+          <View className="shrink-0 flex-row items-center gap-2">
+            <Pressable accessibilityRole="button" accessibilityLabel="View basket" onPress={() => router.push("/cart")} className="relative size-11 items-center justify-center rounded-full">
+              <CartGlyph size={18} />
               {cartCount > 0 ? (
-                <View className="absolute -right-0.5 -top-0.5 min-h-5 min-w-5 items-center justify-center rounded-full bg-action-strong px-1">
-                  <Text className="text-xs font-extrabold text-white">{cartCount}</Text>
+                <View className="absolute -right-1 -top-1 h-[18px] min-w-[18px] items-center justify-center rounded-full border-[1.5px] border-site-page bg-site-accent px-0.5">
+                  <Text maxFontSizeMultiplier={1} className="text-[8px] font-extrabold leading-none text-white">{cartCount}</Text>
                 </View>
               ) : null}
             </Pressable>
             {status === "loading" ? null : status === "signedIn" ? (
               <>
-                <Pressable
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={unreadBadgeLabel(unreadTotal)}
-                  onPress={() => setAlertsOpen(true)}
-                  className="min-h-8 w-8 items-center justify-center"
-                >
-                  <Svg viewBox="0 0 24 24" width={19} height={19} fill="none" stroke={COLOR_TOKENS.textMuted} strokeWidth={1.9}>
-                    <Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                    <Path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-                  </Svg>
-                  {unreadTotal > 0 ? (
-                    <View className="absolute -right-0.5 -top-0.5 min-h-5 min-w-5 items-center justify-center rounded-full bg-action-strong px-1">
-                      <Text className="text-xs font-extrabold text-white">
-                        {unreadTotal > 99 ? "99+" : unreadTotal}
-                      </Text>
-                    </View>
-                  ) : null}
-                </Pressable>
-                <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel="Open profile" onPress={() => router.push("/account")} className="min-h-8 w-8 items-center justify-center rounded-full bg-navy-900">
-                  <Text className="text-xs font-bold text-white">{initials}</Text>
+                <BellButton badge={unreadBadge} label={unreadBadgeLabel(unreadTotal)} onPress={() => setAlertsOpen(true)} />
+                <Pressable accessibilityRole="button" accessibilityLabel="Open profile" onPress={() => router.push("/account")} className="size-11 items-center justify-center rounded-full">
+                  <ProfileMark initials={initials} size={34} />
                 </Pressable>
               </>
             ) : (
@@ -471,9 +392,9 @@ export default function TabsLayout() {
                   setPendingRedirect("/account");
                   setLoginOpen(true);
                 }}
-                className="min-h-9 justify-center rounded-full bg-action-surface px-3 py-1"
+                className="min-h-11 justify-center rounded-full border border-site-accent/40 px-4"
               >
-                <Text className="text-xs font-bold text-action-strong">Log in</Text>
+                <Text maxFontSizeMultiplier={1} className="text-sm font-bold text-site-accent">Log in</Text>
               </Pressable>
             )}
           </View>
@@ -481,6 +402,7 @@ export default function TabsLayout() {
       ) : null}
 
       <View className="flex-1">
+        {isBrowsingPath(pathname) ? <WelcomeRewardStrip /> : null}
         {showScreen ? <Slot /> : null}
       </View>
 
@@ -515,7 +437,7 @@ export default function TabsLayout() {
       {/* Bottom Tab Bar (Mobile Only) */}
       {!isDesktop && !chrome.hideMobileFooter ? (
         <View
-          className="select-none overflow-visible border-t border-line/80 bg-canvas shadow-lg"
+          className="select-none overflow-visible border-t border-line/80 bg-site-page shadow-lg"
           style={{ paddingBottom: insets.bottom, overflow: "visible" }}
         >
           <View className="min-h-16 flex-row items-center overflow-visible px-1 py-2">
@@ -553,14 +475,14 @@ export default function TabsLayout() {
                   >
                     <TabIcon type={tab.icon} color={active ? COLOR_TOKENS.surface : COLOR_TOKENS.textSecondary} />
                   </View>
-                  {/* A tighter text-size limit than the app's 1.3x: five tabs share a 360dp phone, and
-                      a larger label would break "Bookings" in the middle of the word. */}
+                  {/* The website's 10px label at its own size: five tabs share a 360dp phone. */}
                   <Text
-                    maxFontSizeMultiplier={1.15}
+                    maxFontSizeMultiplier={1}
+                    numberOfLines={1}
                     className={
                       active
-                        ? "text-center text-xs font-bold leading-none text-action"
-                        : "text-center text-xs font-semibold leading-none text-text-secondary"
+                        ? "max-w-full text-center text-[10px] font-bold leading-none text-action"
+                        : "max-w-full text-center text-[10px] font-semibold leading-none text-text-secondary"
                     }
                   >
                     {tab.name}
@@ -583,6 +505,50 @@ export default function TabsLayout() {
       />
       {loginSheet}
     </View>
+  );
+}
+
+/** The website's logo lockup: the emblem and "V Solve Hub". */
+function BrandLink({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel="V Solve Hub home" onPress={onPress} className="shrink flex-row items-center gap-2">
+      <Image source={require("../../assets/logo-mark.png")} style={{ width: 28, height: 28 }} contentFit="contain" />
+      <Text maxFontSizeMultiplier={1} className="text-[1.15rem] font-extrabold tracking-tight text-navy-900">
+        V Solve <Text maxFontSizeMultiplier={1} className="font-extrabold" style={{ color: SITE_COLORS.accent }}>Hub</Text>
+      </Text>
+    </Pressable>
+  );
+}
+
+function CartGlyph({ size }: { size: number }) {
+  return (
+    <Svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={COLOR_TOKENS.textSecondary} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx={8} cy={21} r={1} />
+      <Circle cx={19} cy={21} r={1} />
+      <Path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+    </Svg>
+  );
+}
+
+/** The website's bell: a badge only once the server has said there is something unread. */
+function BellButton({ badge, label, onPress }: { badge: string | null; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      className="relative size-11 items-center justify-center rounded-control"
+    >
+      <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={COLOR_TOKENS.textSecondary} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+        <Path d="M18 8a6 6 0 1 0-12 0c0 3.6-.75 5.4-1.5 6.3a.75.75 0 0 0 .55 1.2h13.9a.75.75 0 0 0 .55-1.2C18.75 13.4 18 11.6 18 8Z" />
+        <Path d="M10 19a2 2 0 0 0 4 0" />
+      </Svg>
+      {badge !== null ? (
+        <View className="absolute right-1 top-1 min-w-5 items-center justify-center rounded-full bg-action px-1 py-0.5">
+          <Text maxFontSizeMultiplier={1} className="text-xs font-bold leading-none text-action-text">{badge}</Text>
+        </View>
+      ) : null}
+    </Pressable>
   );
 }
 

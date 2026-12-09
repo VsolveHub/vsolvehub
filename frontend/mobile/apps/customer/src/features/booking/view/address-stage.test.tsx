@@ -151,3 +151,19 @@ test("coverage for the chosen address is said under the trigger, never blocking"
 
   expect(screen.getByText("Bookings are paused in this area")).toBeTruthy();
 });
+
+test("a saved edit returns to the list; a failed one stays and says why", async () => {
+  const onUpdateAddress = jest.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  const base = props({ onUpdateAddress, updateError: "This PIN code is invalid." });
+  const screen = await render(<AddressStage {...base} />);
+  await screen.rerender(<AddressStage {...base} openSignal={1} />);
+
+  await fireEvent.press(screen.getByLabelText("Edit Home"));
+  await fireEvent.press(screen.getByText("Save address"));
+  expect(screen.getByText("Edit this address")).toBeTruthy();
+  expect(screen.getByText("This PIN code is invalid.")).toBeTruthy();
+
+  await fireEvent.press(screen.getByText("Save address"));
+  expect(await screen.findByText("Where is the work?")).toBeTruthy();
+  expect(base.onSelect).not.toHaveBeenCalled();
+});

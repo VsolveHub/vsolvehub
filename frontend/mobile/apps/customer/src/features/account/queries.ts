@@ -325,9 +325,10 @@ export const coinsKeys = {
   transactions: ["customer", "coins", "transactions"] as const,
 };
 
-export function useCustomerCoins() {
+export function useCustomerCoins({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: coinsKeys.summary,
+    enabled,
     queryFn: () => request(() => getApiClient().GET("/api/v1/customer/coins/")),
     ...SESSION_STATE,
   });

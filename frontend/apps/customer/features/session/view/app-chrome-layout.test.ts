@@ -17,7 +17,7 @@ describe("appChromeLayout", () => {
     expect(layout.hideMobileFooter).toBe(true);
     expect(layout.contentMinHeightClass).toContain("100dvh-7.5rem");
     expect(layout.contentMinHeightClass).toContain("safe-area-inset-bottom");
-    expect(layout.contentMinHeightClass).toContain("md:min-h-[calc(100dvh-4rem)]");
+    expect(layout.contentMinHeightClass).toContain("lg:min-h-[calc(100dvh-4rem)]");
     expect(layout.contentMinHeightClass).not.toBe("min-h-screen");
   });
 

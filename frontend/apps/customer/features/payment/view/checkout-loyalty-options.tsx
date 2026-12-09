@@ -22,7 +22,7 @@ export function useCheckoutLoyalty(payablePaise: number) {
     enabled: applyCoins && payablePaise > 0 && spendable > 0,
     queryFn: async () => {
       const data = await request(() =>
-        (getApiClient() as any).POST("/api/v1/customer/coins/preview-burn/", {
+        getApiClient().POST("/api/v1/customer/coins/preview-burn/", {
           body: {
             order_payable_paise: payablePaise,
             requested_coins: spendable,

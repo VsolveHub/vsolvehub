@@ -166,10 +166,10 @@ export function HeroCarousel({ slides, variant = "both" }: HeroCarouselProps) {
       `}</style>
 
       {/* ============================================================ */}
-      {/* DESKTOP LAYOUT (768px and up)                                 */}
+      {/* DESKTOP LAYOUT (1024px and up)                                */}
       {/* ============================================================ */}
       {variant !== "mobile" && (
-        <div className="hidden md:block">
+        <div className="hidden lg:block">
           <section
             className="relative min-h-[566px] w-full pt-4"
             aria-roledescription="carousel"
@@ -327,10 +327,10 @@ export function HeroCarousel({ slides, variant = "both" }: HeroCarouselProps) {
       )}
 
       {/* ============================================================ */}
-      {/* MOBILE LAYOUT (Below 768px)                                   */}
+      {/* MOBILE LAYOUT (Below 1024px)                                  */}
       {/* ============================================================ */}
       {variant !== "desktop" && (
-        <div className="block md:hidden">
+        <div className="block lg:hidden">
           {/* Horizontal Swipe Carousel */}
           <div
             ref={mobileScrollContainerRef}

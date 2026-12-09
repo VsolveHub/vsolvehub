@@ -330,7 +330,7 @@ export function CustomerLoginForm({
             className={cn(
               "h-[50px] w-full flex-row items-center justify-center rounded-2xl shadow-xs",
               !flow.canVerify
-                ? "bg-action/50"
+                ? "bg-action/50 scale-100"
                 : "bg-action active:bg-action-strong active:scale-[0.99]",
             )}
           >

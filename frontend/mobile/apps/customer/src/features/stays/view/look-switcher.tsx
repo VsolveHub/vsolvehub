@@ -56,7 +56,7 @@ export function LookSwitcher({
               className={`w-[48%] overflow-hidden rounded-xl border bg-surface transition ${
                 on
                   ? "border-navy-900 ring-2 ring-navy-900"
-                  : "border-line"
+                  : "border-line ring-0"
               }`}
             >
               <View className="relative aspect-[16/10] w-full bg-surface-muted items-center justify-center">

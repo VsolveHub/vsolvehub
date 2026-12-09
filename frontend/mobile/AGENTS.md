@@ -65,6 +65,13 @@ off-scale-text and line-limit rules only. Every other customer screen, and the w
 keeps the phone-first rules above until the owner says otherwise (Careers stays as it is: owner,
 4 December 2026).
 
+### Owner approval, 8 December 2026: service page, header and tab bar, cart suggestions
+
+The customer service page (`service-screen.tsx`, `service-detail-sections.tsx`,
+`process-steps.tsx`, `promo-banners.tsx`), the header and tab bar (`app/(tabs)/_layout.tsx`) and
+the cart's "Add to the same visit" cards (`cart-suggestions.tsx`) also keep the website's text
+sizes and line limits. They are listed in `WEB_PARITY_PATHS` in `ui-guard.mjs`.
+
 ---
 
 ## 1. Ownership: what you may edit

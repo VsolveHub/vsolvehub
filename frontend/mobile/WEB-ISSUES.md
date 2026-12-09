@@ -15,3 +15,7 @@
 
 - Customer `features/crew/view/crew-address-picker.tsx` and `features/requirement/view/requirement-address-picker.tsx`: neither passes `updateError` to `AddressStage`, so a failed "Save address" in the dialog's edit mode says nothing — the button stops spinning and the old address stays. Mobile ports it as it is.
 - Customer `features/booking/view/address-stage.tsx`: the `locationAction` copy says "Your browser will ask for permission", which is wrong inside the app; mobile says "Your phone will ask for permission". (Only shown on the no-`addNew` path, which no M2 screen uses.)
+
+## Found while matching the service page (8 Dec 2026)
+
+- Customer `features/session/view/site-header.tsx`: the header is marked `sticky top-0`, but at 360px on a service page it scrolls away with the page. The app keeps its header pinned.

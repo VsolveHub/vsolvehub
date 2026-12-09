@@ -363,3 +363,126 @@ body {
     display: none !important;
   }
 }
+
+/*
+ * Home: "The V Solve Approach" and the mobile-app download band.
+ * Ported from scratch/mobile-app-section-preview.html. Classes are prefixed
+ * (`vsh-`) so they cannot collide with Tailwind utilities or other features.
+ */
+.vsh-approach { padding: 76px 24px 78px; text-align: center; }
+.vsh-eyebrow { margin: 0 0 13px; color: #9a6849; font-size: 11px; font-weight: 750; letter-spacing: .18em; text-transform: uppercase; }
+.vsh-approach h2.vsh-title { margin: 0; font-size: clamp(36px, 4vw, 54px); line-height: 1.08; letter-spacing: -.055em; font-weight: 780; color: #00112e; }
+.vsh-approach-intro { margin: 17px auto 0; max-width: 650px; color: #676a70; font-size: 17px; line-height: 1.65; }
+.vsh-steps { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 44px; max-width: 900px; margin: 58px auto 0; padding: 0; list-style: none; }
+.vsh-steps::before { content: ""; position: absolute; left: 17%; right: 17%; top: 32px; border-top: 1px dashed #e9d9c9; }
+.vsh-step { position: relative; display: flex; flex-direction: column; align-items: center; }
+.vsh-step-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #00112e; color: #fff; box-shadow: 0 5px 12px #00112e13; z-index: 1; }
+.vsh-step-icon svg { width: 22px; height: 22px; }
+.vsh-step h3 { margin: 24px 0 0; font-size: 20px; font-weight: 700; letter-spacing: -.025em; color: #00112e; }
+.vsh-step p { max-width: 275px; margin: 12px 0 0; color: #66666a; font-size: 15px; line-height: 1.72; }
+
+.vsh-app { position: relative; isolation: isolate; padding: 64px 28px 66px; background: #faf9f7; overflow: hidden; color: #00112e; }
+.vsh-app::before { content: ""; position: absolute; z-index: -1; width: 430px; height: 430px; right: -68px; top: -190px; border: 1px solid #f0ebe4; border-radius: 50%; box-shadow: 0 0 0 45px #ffffff40, 0 0 0 90px #ffffff30; }
+.vsh-app-inner { max-width: 1120px; min-height: 310px; margin: auto; display: grid; grid-template-columns: 1.08fr .92fr; align-items: center; gap: 46px; }
+.vsh-app-copy { max-width: 620px; padding: 8px 0; }
+.vsh-kicker { display: inline-flex; align-items: center; gap: 9px; margin-bottom: 16px; color: #a15b31; font-size: 11px; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+.vsh-kicker::before { content: ""; width: 22px; height: 1px; background: #d47a47; }
+.vsh-app-copy h2 { margin: 0; max-width: 550px; font-size: clamp(36px, 3.7vw, 50px); line-height: 1.07; letter-spacing: -.058em; font-weight: 790; color: #00112e; }
+.vsh-app-copy > p { max-width: 510px; margin: 15px 0 0; color: #5d6168; font-size: 16px; line-height: 1.68; }
+.vsh-benefits { display: flex; flex-wrap: wrap; gap: 9px 19px; margin: 19px 0 0; padding: 0; list-style: none; color: #455064; font-size: 12px; font-weight: 600; }
+.vsh-benefits li { display: flex; align-items: center; gap: 7px; }
+.vsh-benefits li::before { content: "✓"; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #e7eee7; color: #416c4b; font-size: 10px; font-weight: 800; }
+.vsh-stores { display: flex; flex-wrap: wrap; gap: 11px; margin-top: 24px; }
+.vsh-store { min-width: 205px; height: 62px; display: flex; align-items: center; gap: 12px; padding: 0 17px; border: 1px solid #10141b; border-radius: 12px; background: #090b0f; color: #fff; text-decoration: none; box-shadow: 0 7px 15px #00112e14; transition: transform .18s, box-shadow .18s; }
+.vsh-store:hover { transform: translateY(-2px); box-shadow: 0 10px 22px #00112e22; }
+.vsh-store:focus-visible { outline: 3px solid #e38b58; outline-offset: 3px; }
+.vsh-store svg { width: 25px; height: 25px; flex: none; }
+.vsh-store-label { display: flex; flex: 1; flex-direction: column; gap: 4px; text-align: left; }
+.vsh-store-label small { order: 2; color: #bbc1cc; font-size: 10px; font-weight: 500; letter-spacing: .01em; line-height: 1.1; }
+.vsh-store-label strong { order: 1; color: #fff; font-size: 16px; font-weight: 680; letter-spacing: -.02em; line-height: 1.1; }
+.vsh-store-arrow { display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid #ffffff32; border-radius: 50%; color: #fff; font-size: 15px; line-height: 1; }
+.vsh-store.vsh-coming { min-width: 190px; background: rgba(255, 255, 255, .45); color: #5f636b; border: 1px solid #d8d1c7; box-shadow: none; cursor: default; }
+.vsh-store.vsh-coming:hover { transform: none; box-shadow: none; }
+.vsh-store.vsh-coming svg { opacity: .58; }
+.vsh-store.vsh-coming .vsh-store-label small { color: #85848a; }
+.vsh-store.vsh-coming .vsh-store-label strong { color: #303a4a; }
+.vsh-fineprint { margin: 13px 0 0; color: #85827e; font-size: 12px; line-height: 1.5; }
+
+.vsh-visual { position: relative; height: 340px; display: flex; justify-content: center; align-items: center; }
+.vsh-halo { position: absolute; width: 290px; height: 290px; border-radius: 50%; background: radial-gradient(circle at 45% 40%, #fffaf3 0%, #edddcc 72%, #ead7c4 100%); box-shadow: inset 0 0 0 1px #fff9, 0 22px 55px #9a70401c; }
+.vsh-spark { position: absolute; color: #d3885d; font-size: 18px; }
+.vsh-spark.one { top: 27px; right: 28px; }
+.vsh-spark.two { bottom: 34px; left: 26px; font-size: 13px; }
+.vsh-phone { position: relative; z-index: 1; width: 178px; height: 310px; padding: 7px; border-radius: 33px; background: linear-gradient(140deg, #202938, #080d18 55%); border: 1px solid #353d49; box-shadow: 0 28px 48px #11182738, 0 4px 8px #11182720; transform: rotate(5deg); }
+.vsh-screen { height: 100%; overflow: hidden; border-radius: 23px; background: #fbfaf8; padding: 16px 11px 12px; text-align: left; }
+.vsh-notch { width: 49px; height: 11px; border-radius: 0 0 9px 9px; margin: -16px auto 13px; background: #111827; }
+.vsh-mini-top { display: flex; align-items: center; justify-content: space-between; font-size: 7px; color: #81838a; font-weight: 650; }
+.vsh-mini-brand { display: flex; align-items: center; gap: 4px; margin-top: 9px; font-weight: 800; font-size: 10px; letter-spacing: -.04em; }
+.vsh-brand-mark { width: 14px; height: 14px; display: grid; place-items: center; border: 1px solid #d7a77f; border-radius: 50%; color: #c66732; font-size: 8px; }
+.vsh-mini-greeting { margin-top: 17px; font-size: 12px; font-weight: 750; letter-spacing: -.035em; }
+.vsh-mini-sub { margin-top: 4px; color: #777a80; font-size: 6px; }
+.vsh-mini-search { height: 23px; margin-top: 11px; padding: 0 8px; display: flex; align-items: center; border: 1px solid #e8e5e0; border-radius: 7px; background: #fff; color: #aaa; font-size: 6px; }
+.vsh-mini-heading { margin-top: 13px; font-size: 7px; font-weight: 750; }
+.vsh-mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 7px; }
+.vsh-mini-tile { height: 43px; border-radius: 7px; background: #f1ede7; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; color: #9b5937; }
+.vsh-mini-tile span { width: 15px; height: 15px; border-radius: 5px; background: #fff; display: grid; place-items: center; font-size: 8px; }
+.vsh-mini-tile small { color: #50535a; font-size: 5px; font-weight: 650; }
+.vsh-mini-banner { height: 52px; margin-top: 10px; padding: 9px; border-radius: 8px; background: linear-gradient(120deg, #00112e, #18345c); color: #fff; }
+.vsh-mini-banner small { display: block; color: #ecc3a4; font-size: 5px; letter-spacing: .1em; text-transform: uppercase; }
+.vsh-mini-banner strong { display: block; margin-top: 4px; font-size: 8px; line-height: 1.25; }
+
+@keyframes vsh-phone-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes vsh-card-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes vsh-card-float-alt { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+.vsh-phone-float { position: relative; z-index: 2; animation: vsh-phone-float 6s ease-in-out infinite; }
+.vsh-float-card { position: absolute; z-index: 3; display: flex; align-items: center; gap: 9px; padding: 11px 14px; border: 1px solid #ffffffd9; border-radius: 14px; background: #fffefaed; box-shadow: 0 12px 30px #17203318, 0 2px 5px #1720330a; color: #1d2a3e; backdrop-filter: blur(12px); white-space: nowrap; }
+.vsh-float-card.confirmed { top: 49px; left: 0; animation: vsh-card-float 5.5s ease-in-out infinite .35s; }
+.vsh-float-card.tracking { right: -2px; bottom: 43px; animation: vsh-card-float-alt 6.2s ease-in-out infinite .8s; }
+.vsh-float-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 9px; background: #eaf2e9; color: #39734a; font-size: 14px; font-weight: 800; }
+.vsh-float-card.tracking .vsh-float-icon { background: #fff0e5; color: #b96332; }
+.vsh-float-copy { display: flex; flex-direction: column; gap: 3px; }
+.vsh-float-copy strong { font-size: 11px; line-height: 1.1; font-weight: 700; }
+.vsh-float-copy small { color: #83848a; font-size: 9px; line-height: 1.1; }
+
+/* Narrow two-column range: keep the phone screen readable and the store buttons equal width. */
+@media (min-width: 701px) and (max-width: 900px) {
+  .vsh-app-inner { gap: 24px; }
+  .vsh-float-copy small { display: none; }
+  .vsh-float-card.confirmed { top: 8px; left: 0; }
+  .vsh-float-card.tracking { bottom: 8px; right: 0; }
+  .vsh-stores { display: grid; grid-template-columns: 1fr; max-width: 260px; }
+  .vsh-store, .vsh-store.vsh-coming { min-width: 0; width: 100%; }
+}
+@media (max-width: 700px) {
+  /* Bottom space is supplied by <main>'s own pb-20 (the preview's 112px reserved room for its dock). */
+  .vsh-app { padding: 42px 20px 36px; }
+  .vsh-app-inner { grid-template-columns: 1fr; gap: 24px; text-align: center; min-height: 0; }
+  .vsh-app-copy { margin: auto; padding: 8px 0; }
+  .vsh-kicker { justify-content: center; margin-bottom: 12px; font-size: 10px; }
+  .vsh-app-copy h2 { max-width: 390px; margin-inline: auto; font-size: 36px; line-height: 1.08; }
+  .vsh-app-copy > p { max-width: 390px; margin: 12px auto 0; font-size: 15px; line-height: 1.6; }
+  .vsh-benefits, .vsh-float-card { display: none; }
+  .vsh-visual { height: 260px; grid-row: auto; grid-column: 1; margin-top: 0; }
+  .vsh-halo { width: 220px; height: 220px; }
+  .vsh-phone { transform: rotate(3deg) scale(.78); }
+  .vsh-spark.one { right: calc(50% - 135px); }
+  .vsh-spark.two { left: calc(50% - 132px); }
+  .vsh-stores { display: grid; grid-template-columns: 1fr; gap: 9px; margin: 20px auto 0; max-width: 360px; }
+  .vsh-store { min-width: 0; width: 100%; height: 54px; justify-content: flex-start; padding-inline: 15px; }
+  .vsh-store-label { flex: 1; }
+  .vsh-fineprint { margin-top: 10px; font-size: 11px; }
+}
+@media (max-width: 460px) {
+  .vsh-app-copy h2 { font-size: 34px; }
+  .vsh-app-copy > p { font-size: 14px; }
+}
+@media (max-width: 340px) {
+  .vsh-app { padding-inline: 16px; }
+  .vsh-app-copy h2 { font-size: 30px; }
+  .vsh-visual { height: 240px; }
+  .vsh-phone { transform: rotate(3deg) scale(.7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vsh-phone-float, .vsh-float-card { animation: none !important; }
+  .vsh-store { transition: none; }
+}

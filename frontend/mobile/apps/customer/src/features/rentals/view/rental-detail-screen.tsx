@@ -146,7 +146,7 @@ function MobileRentalDetailContent({
         {/* Card 1: Equipment Details Card (Web 100% Parity) */}
         <View className="gap-4 rounded-2xl border border-line bg-surface p-6 shadow-xs">
           {/* Badges matching Web 100% */}
-          <View className="flex-row items-center gap-2">
+          <View className="flex-row flex-wrap items-center gap-2">
             <View className="flex-row items-center gap-1.5 self-start rounded-full border border-info-line bg-info-surface px-2.5 py-1">
               <Wrench size={12} color={COLOR_TOKENS.infoText} />
               <Text className="text-xs font-bold text-info-text">Verified Tool</Text>
@@ -213,8 +213,8 @@ function MobileRentalDetailContent({
   
           {/* 3-Column Sunken Pricing & Availability Grid matching web Image 1 100% */}
           <View className="mt-2 rounded-xl border border-line/60 bg-surface-muted p-4">
-            <View className="flex-row items-start justify-between gap-2">
-              <View className="flex-1 items-start">
+            <View className="gap-4 min-[480px]:flex-row min-[480px]:items-start min-[480px]:justify-between min-[480px]:gap-2">
+              <View className="items-start min-[480px]:flex-1">
                 <Text className="text-xs font-medium text-text-secondary">
                   Daily Rental Rate
                 </Text>
@@ -226,7 +226,7 @@ function MobileRentalDetailContent({
                 </View>
               </View>
   
-              <View className="flex-1 items-start">
+              <View className="items-start min-[480px]:flex-1">
                 <Text className="text-xs font-medium text-text-secondary">
                   Security Deposit
                 </Text>
@@ -238,7 +238,7 @@ function MobileRentalDetailContent({
                 </Text>
               </View>
   
-              <View className="flex-1 items-start">
+              <View className="items-start min-[480px]:flex-1">
                 <Text className="text-xs font-medium text-text-secondary">
                   Quantity available
                 </Text>

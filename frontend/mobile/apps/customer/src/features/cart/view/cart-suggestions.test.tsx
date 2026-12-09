@@ -117,3 +117,26 @@ test("a service that starts with a request still opens its own page", async () =
   expect(mockPush).toHaveBeenCalledWith("/catalog/painting/wall-painting");
   expect(view.queryByText("What you can book")).toBeNull();
 });
+
+test("shows the service's photo, and its icon when it has none", async () => {
+  const withPhoto = {
+    ...PAINTING,
+    cover: { url: "https://media.example.test/painting.jpg", alt_text: "A painter at work" },
+  } as unknown as ServiceCard;
+  const view = await render(
+    <CartSuggestions suggestions={[withPhoto]} onAdd={jest.fn()} addingVariantId={null} isAdding={false} />,
+  );
+
+  expect(view.getByLabelText("A painter at work")).toBeTruthy();
+
+  await view.rerender(
+    <CartSuggestions
+      suggestions={[{ ...PAINTING, slug: "no-photo", cover: null } as ServiceCard]}
+      onAdd={jest.fn()}
+      addingVariantId={null}
+      isAdding={false}
+    />,
+  );
+  expect(view.queryByLabelText("A painter at work")).toBeNull();
+  expect(view.getByText("Wall Painting")).toBeTruthy();
+});
