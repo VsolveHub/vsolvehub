@@ -1,7 +1,7 @@
 // Ported from frontend/apps/customer/features/coins/view/coins-earned.test.tsx
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react-native";
+import { render, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { AccessibilityInfo } from "react-native";
 
@@ -54,6 +54,29 @@ describe("CoinsCelebration", () => {
     await render(<CoinsCelebration visits={[visit]} />, { wrapper });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByText("V Coins earned")).toBeNull();
+  });
+
+  it("tells the screen to hold its rating while checking, then lets it go when there is nothing to show", async () => {
+    const onShowingChange = jest.fn();
+
+    const view = await render(<CoinsCelebration visits={[undefined]} checking onShowingChange={onShowingChange} />, {
+      wrapper,
+    });
+    expect(onShowingChange).toHaveBeenLastCalledWith(true);
+
+    await view.rerender(<CoinsCelebration visits={[finished("b-no-coins", null)]} onShowingChange={onShowingChange} />);
+    await waitFor(() => expect(onShowingChange).toHaveBeenLastCalledWith(false));
+  });
+
+  it("says it is showing as it opens, and never lets the rating go first", async () => {
+    const onShowingChange = jest.fn();
+    const visit = finished("b-coins-first", { coins: 40, status: "READY", usable_from: null, worth_paise: 400 });
+
+    await render(<CoinsCelebration visits={[visit]} onShowingChange={onShowingChange} />, { wrapper });
+
+    expect(await screen.findByText("V Coins earned")).toBeTruthy();
+    expect(onShowingChange).toHaveBeenCalledWith(true);
+    expect(onShowingChange).not.toHaveBeenCalledWith(false);
   });
 
   it("never for cancelled coins", async () => {

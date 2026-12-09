@@ -6,6 +6,7 @@
 from typing import cast
 from uuid import UUID
 
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -44,6 +45,7 @@ from apps.loyalty.services.coins import (
     adjust_coins,
     get_customer_coin_balances,
     get_loyalty_settings,
+    keep_one_booking_rule_on,
 )
 from apps.loyalty.services.referral import (
     ReferralReviewError,
@@ -78,7 +80,10 @@ class OpsCoinGrantRuleListView(APIView):
     def post(self, request: Request) -> Response:
         serializer = CoinGrantRuleSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        rule = serializer.save()
+        with transaction.atomic():
+            rule = serializer.save()
+            # A new booking rule replaces the one that was on.
+            keep_one_booking_rule_on(rule)
         return Response(CoinGrantRuleSerializer(rule).data, status=status.HTTP_201_CREATED)
 
 
@@ -105,7 +110,9 @@ class OpsCoinGrantRuleDetailView(APIView):
                 )
         serializer = CoinGrantRuleSerializer(rule, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        with transaction.atomic():
+            rule = serializer.save()
+            keep_one_booking_rule_on(rule)
         return Response(serializer.data)
 
 

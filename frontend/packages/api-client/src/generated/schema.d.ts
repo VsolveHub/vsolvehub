@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.129.0)
- * Checksum: 0f7ddbeb17105bc0
+ * Source:   contracts/openapi/v1.yaml (version 1.130.0)
+ * Checksum: c9a6e00d229ba9ed
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -11345,7 +11345,10 @@ export interface components {
             max_order_paise?: number | null;
             min_booking_sequence?: number | null;
             max_booking_sequence?: number | null;
+            /** @description The fewest coins this band gives (exactly this when `max_coins_amount` is null). */
             coins_amount: number;
+            /** @description The most coins this band gives. Each completed visit gets a random whole number from `coins_amount` to this, picked once. Required on booking rules. */
+            max_coins_amount?: number | null;
             sort_order?: number;
         };
         CoinEarnTierRequest: {
@@ -11356,7 +11359,10 @@ export interface components {
             max_order_paise?: number | null;
             min_booking_sequence?: number | null;
             max_booking_sequence?: number | null;
+            /** @description The fewest coins this band gives (exactly this when `max_coins_amount` is null). */
             coins_amount: number;
+            /** @description The most coins this band gives. Each completed visit gets a random whole number from `coins_amount` to this, picked once. Required on booking rules. */
+            max_coins_amount?: number | null;
             sort_order?: number;
         };
         /** @description An earn campaign. Tiered modes carry their bands inline in `tiers`. */
@@ -12487,6 +12493,7 @@ export interface components {
             reward_on_the_way_count: number;
             on_the_way_paise: number;
             on_the_way_coins: number;
+            referral_hold_working_days: number;
             reward_hold_days: number;
             welcome_reward: components["schemas"]["WelcomeReward"] | null;
             current_tier_min: number | null;
@@ -14113,7 +14120,10 @@ export interface components {
             readonly area: string;
         };
         LoyaltySettings: {
-            reward_hold_days?: number;
+            /** @description Working days (Monday to Friday) after a booking completes before its coins can be spent. 0 = at once. */
+            booking_coins_hold_working_days?: number;
+            /** @description Working days (Monday to Friday) after the friend's booking completes before a referral reward is paid. 0 = at once. */
+            referral_hold_working_days?: number;
             referral_monthly_cap?: number;
             /** Format: date-time */
             readonly updated_at: string;
@@ -17559,7 +17569,10 @@ export interface components {
             regenerate_description: boolean;
         };
         PatchedLoyaltySettingsRequest: {
-            reward_hold_days?: number;
+            /** @description Working days (Monday to Friday) after a booking completes before its coins can be spent. 0 = at once. */
+            booking_coins_hold_working_days?: number;
+            /** @description Working days (Monday to Friday) after the friend's booking completes before a referral reward is paid. 0 = at once. */
+            referral_hold_working_days?: number;
             referral_monthly_cap?: number;
         };
         PatchedOperationsServiceAreaUpdateRequest: {

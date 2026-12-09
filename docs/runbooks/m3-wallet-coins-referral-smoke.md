@@ -11,7 +11,7 @@ Closed-loop customer balance. Coins are a checkout discount. The payment provide
 7. Fail or abandon the attempt. Wallet available balance and spendable coins return.
 8. Capture, then refund. The wallet share returns to the wallet. The provider share returns through the provider. Burned coins stay burned.
 9. As Operations, open Wallet and loyalty. Publish a new burn policy or referral version. Do not edit a version that already has signups.
-10. Complete the referred customer's first booking. The referral shows "Booking completed — reward on <date>" (default 7 days). In Operations → Wallet and loyalty → Settings, set the waiting period to 0 to see it pay on the next sweep (every 15 minutes) or on the next completion.
+10. Complete the referred customer's first booking. The referral shows "Booking completed — reward on <date>" (default 3 working days, Monday to Friday). In Operations → Wallet and loyalty → Settings, set "Referral rewards paid after" to 0 to see the next referral pay at once. Coins from a finished booking are usable at once by default ("Booking coins usable after" = 0).
 11. Refund a completed booking inside the waiting period. Its pending coins show as cancelled and the referral goes back to Pending.
 12. Operations → Referral review: reject a pending referral, or reverse a paid one. Both need a reason and need the step-up confirmation. Operations → Customer lookup shows the ledger rows with booking and rule.
 13. Operations → Earn rules: create a rule "By order value" with two tiers; overlapping tiers are refused.

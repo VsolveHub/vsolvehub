@@ -40,7 +40,8 @@ describe("referral reward copy", () => {
   });
 
   it("explains the wait", () => {
-    expect(holdExplanation(7)).toContain("7 days after");
+    expect(holdExplanation(3)).toContain("3 working days (Monday to Friday) after");
+    expect(holdExplanation(1)).toContain("1 working day (Monday to Friday) after");
     expect(holdExplanation(0)).toContain("as soon as");
   });
 });

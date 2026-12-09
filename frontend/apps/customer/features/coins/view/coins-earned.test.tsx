@@ -46,6 +46,28 @@ describe("CoinsCelebration", () => {
     expect(screen.queryByRole("heading", { name: "V Coins earned" })).not.toBeInTheDocument();
   });
 
+  it("tells the page to hold its rating while checking, then lets it go when there is nothing to show", () => {
+    const onShowingChange = vi.fn();
+    const visit = finished("b-no-coins", null);
+
+    const view = render(<CoinsCelebration visits={[undefined]} checking onShowingChange={onShowingChange} />, { wrapper });
+    expect(onShowingChange).toHaveBeenLastCalledWith(true);
+
+    view.rerender(<CoinsCelebration visits={[visit]} onShowingChange={onShowingChange} />);
+    expect(onShowingChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("says it is showing in the same update that opens it, so the rating never comes first", async () => {
+    const onShowingChange = vi.fn();
+    const visit = finished("b-coins-first", { coins: 40, status: "READY", usable_from: null, worth_paise: 400 });
+
+    render(<CoinsCelebration visits={[visit]} onShowingChange={onShowingChange} />, { wrapper });
+
+    expect(await screen.findByRole("heading", { name: "V Coins earned" })).toBeInTheDocument();
+    expect(onShowingChange).toHaveBeenCalledWith(true);
+    expect(onShowingChange).not.toHaveBeenCalledWith(false);
+  });
+
   it("never for cancelled coins", () => {
     render(
       <CoinsCelebration visits={[finished("b-cancelled", { coins: 50, status: "CANCELLED", usable_from: null, worth_paise: null })]} />,

@@ -36,7 +36,11 @@ export function useLoyaltySettings() {
 export function useSaveLoyaltySettings() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { reward_hold_days: number; referral_monthly_cap: number }) =>
+    mutationFn: (body: {
+      booking_coins_hold_working_days: number;
+      referral_hold_working_days: number;
+      referral_monthly_cap: number;
+    }) =>
       request(() => getApiClient().PATCH("/api/v1/ops/loyalty/settings/", { body })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: loyaltyKeys.settings }),
   });

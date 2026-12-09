@@ -38,6 +38,7 @@ from apps.loyalty.services.coins import (
     grant_configured_coins,
     reverse_coin_grant,
 )
+from apps.loyalty.working_days import add_working_days
 from apps.wallet.models import WalletTransaction
 from apps.wallet.services import adjust_wallet, credit_wallet, get_or_create_wallet
 
@@ -235,9 +236,10 @@ def apply_referral_for_new_signup(*, referee: User, code_str: str) -> bool:
 
 @transaction.atomic
 def evaluate_referral_qualification(event: OutboxEvent) -> None:
-    """Mark the referee's PENDING referral QUALIFIED and start the waiting period.
+    """Mark the referee's PENDING referral QUALIFIED and start the waiting period
+    (`LoyaltySettings.referral_hold_working_days`, Monday to Friday).
 
-    Pays at once when the waiting period is zero days.
+    Pays at once when the waiting period is zero working days.
     """
     customer_id_str = event.payload.get("customer_id")
     if not customer_id_str:
@@ -262,13 +264,13 @@ def evaluate_referral_qualification(event: OutboxEvent) -> None:
         or event.payload.get("source_id")
     )
     completed_at = parse_datetime(str(event.payload.get("completed_at") or "")) or timezone.now()
-    hold_days = get_loyalty_settings().reward_hold_days
+    hold = get_loyalty_settings().referral_hold_working_days
 
     attribution.status = ReferralAttribution.Status.QUALIFIED
     attribution.qualified_at = timezone.now()
     attribution.qualifying_source_type = source_type
     attribution.qualifying_source_id = UUID(str(raw_source)) if raw_source else None
-    attribution.reward_available_at = completed_at + timedelta(days=hold_days)
+    attribution.reward_available_at = add_working_days(completed_at, hold)
     attribution.save(
         update_fields=(
             "status",

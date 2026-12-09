@@ -1,7 +1,9 @@
 """Waiting period, refund cancellation, monthly cap, Operations review and signup referral.
 
-Covers the client-spec changes of October 2026: rewards wait `reward_hold_days` after the
-booking completes, a refund in that window cancels them, referral rewards default to coins,
+Covers the client-spec changes of October 2026 and the owner's 9 December 2026 split: booking
+coins wait `booking_coins_hold_working_days` (default 0, usable at once) and referral rewards
+`referral_hold_working_days` (default 3) working days after the booking completes, a refund in
+that window cancels them, referral rewards default to coins,
 codes apply only in the OTP request that creates the account, and Operations can reject or
 reverse a referral with an audit trail.
 """
@@ -41,6 +43,7 @@ from apps.loyalty.services.referral import (
     release_due_referral_rewards,
     reverse_referral,
 )
+from apps.loyalty.working_days import add_working_days
 from tests.helpers import force_role_client
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -80,6 +83,12 @@ def _booking_coin_rule(coins: int = 50) -> CoinGrantRule:
     )
 
 
+def _booking_hold(working_days: int) -> None:
+    LoyaltySettings.objects.update_or_create(
+        id=1, defaults={"booking_coins_hold_working_days": working_days}
+    )
+
+
 def _ops_client() -> tuple[APIClient, User]:
     role, _ = Role.objects.get_or_create(
         code="operations", defaults={"name": "Operations", "is_system": True}
@@ -94,7 +103,7 @@ def _ops_client() -> tuple[APIClient, User]:
 
 
 def _rewarded_referral(referrer: User, referee: User) -> ReferralAttribution:
-    LoyaltySettings.objects.update_or_create(id=1, defaults={"reward_hold_days": 0})
+    LoyaltySettings.objects.update_or_create(id=1, defaults={"referral_hold_working_days": 0})
     attribution = apply_referral_at_signup(
         referee=referee, code_str=get_or_create_referral_code(referrer).code
     )
@@ -107,7 +116,28 @@ def _rewarded_referral(referrer: User, referee: User) -> ReferralAttribution:
 # --- booking coins wait for the waiting period ---------------------------------------------
 
 
-def test_booking_coins_are_pending_until_the_waiting_period_ends() -> None:
+def test_booking_coins_are_usable_at_once_by_default() -> None:
+    customer = _user("21")
+    _booking_coin_rule(50)
+    booking_id = uuid.uuid4()
+
+    record_completion_for_customer(_event(customer, booking_id))
+
+    grant = CoinGrant.objects.get(customer=customer)
+    assert grant.status == CoinGrant.Status.UNLOCKED
+    assert grant.available_at is None
+    balances = get_customer_coin_balances(customer)
+    assert balances["pending_coins"] == 0
+    assert balances["spendable_coins"] == 50
+    # "Your V Coins are ready" is queued straight away.
+    assert OutboxEvent.objects.filter(
+        event_type="loyalty.coins_ready", aggregate_id=grant.id
+    ).exists()
+
+
+@freeze_time("2026-12-11 10:00:00+05:30")  # a Friday
+def test_booking_coins_wait_the_set_working_days() -> None:
+    _booking_hold(2)
     customer = _user("1")
     _booking_coin_rule(50)
     booking_id = uuid.uuid4()
@@ -119,21 +149,42 @@ def test_booking_coins_are_pending_until_the_waiting_period_ends() -> None:
     assert grant.status == CoinGrant.Status.PENDING
     assert grant.source_type == "BOOKING"
     assert grant.source_id == booking_id
-    assert grant.available_at == completed_at + timedelta(days=7)
+    # Friday + 2 working days skips the weekend: Tuesday, same time.
+    assert grant.available_at == completed_at + timedelta(days=4)
     balances = get_customer_coin_balances(customer)
     assert balances["pending_coins"] == 50
     assert balances["spendable_coins"] == 0
 
-    assert release_due_coin_grants(now=completed_at + timedelta(days=6)) == 0
-    assert release_due_coin_grants(now=completed_at + timedelta(days=7, seconds=1)) == 1
+    assert release_due_coin_grants(now=completed_at + timedelta(days=3)) == 0
+    assert release_due_coin_grants(now=completed_at + timedelta(days=4, seconds=1)) == 1
     balances = get_customer_coin_balances(customer)
     assert balances["pending_coins"] == 0
     assert balances["spendable_coins"] == 50
     # Second sweep is a no-op.
-    assert release_due_coin_grants(now=completed_at + timedelta(days=8)) == 0
+    assert release_due_coin_grants(now=completed_at + timedelta(days=5)) == 0
+
+
+@freeze_time("2026-12-11 10:00:00+05:30")  # a Friday
+def test_referral_reward_waits_three_working_days_by_default() -> None:
+    referrer, referee = _user("22"), _user("23")
+    attribution = apply_referral_at_signup(
+        referee=referee, code_str=get_or_create_referral_code(referrer).code
+    )
+    completed_at = timezone.now()
+
+    evaluate_referral_qualification(_event(referee, uuid.uuid4(), completed_at.isoformat()))
+
+    attribution.refresh_from_db()
+    assert attribution.status == ReferralAttribution.Status.QUALIFIED
+    # Friday + 3 working days = Wednesday, same time.
+    assert attribution.reward_available_at == completed_at + timedelta(days=5)
+    assert attribution.reward_available_at == add_working_days(completed_at, 3)
+    assert release_due_referral_rewards(now=completed_at + timedelta(days=4)) == 0
+    assert release_due_referral_rewards(now=completed_at + timedelta(days=5, seconds=1)) == 1
 
 
 def test_refund_in_the_waiting_period_cancels_coins_and_requalifies_referral() -> None:
+    _booking_hold(2)
     _booking_coin_rule(50)
     referrer, referee = _user("2"), _user("3")
     attribution = apply_referral_at_signup(
@@ -164,6 +215,7 @@ def test_refund_in_the_waiting_period_cancels_coins_and_requalifies_referral() -
 
 
 def test_replayed_completion_after_refund_does_not_grant_again() -> None:
+    _booking_hold(2)
     _booking_coin_rule(50)
     customer = _user("4")
     booking_id = uuid.uuid4()
@@ -182,7 +234,7 @@ def test_replayed_completion_after_refund_does_not_grant_again() -> None:
 
 def test_monthly_cap_holds_extra_referral_rewards_for_next_month() -> None:
     LoyaltySettings.objects.update_or_create(
-        id=1, defaults={"reward_hold_days": 0, "referral_monthly_cap": 1}
+        id=1, defaults={"referral_hold_working_days": 0, "referral_monthly_cap": 1}
     )
     referrer = _user("5")
     code = get_or_create_referral_code(referrer).code
@@ -296,18 +348,27 @@ def test_ops_review_endpoints_and_customer_ledger() -> None:
 
 def test_ops_settings_round_trip_and_bounds() -> None:
     client, _ops = _ops_client()
-    assert client.get("/api/v1/ops/loyalty/settings/").json()["reward_hold_days"] == 7
+    defaults = client.get("/api/v1/ops/loyalty/settings/").json()
+    assert defaults["booking_coins_hold_working_days"] == 0
+    assert defaults["referral_hold_working_days"] == 3
+    assert "reward_hold_days" not in defaults
     ok = client.patch(
         "/api/v1/ops/loyalty/settings/",
-        {"reward_hold_days": 3, "referral_monthly_cap": 10},
+        {
+            "booking_coins_hold_working_days": 1,
+            "referral_hold_working_days": 5,
+            "referral_monthly_cap": 10,
+        },
         format="json",
     )
     assert ok.status_code == HTTPStatus.OK
-    assert LoyaltySettings.objects.get(id=1).reward_hold_days == 3
-    too_long = client.patch(
-        "/api/v1/ops/loyalty/settings/", {"reward_hold_days": 91}, format="json"
-    )
-    assert too_long.status_code == HTTPStatus.BAD_REQUEST
+    row = LoyaltySettings.objects.get(id=1)
+    assert row.booking_coins_hold_working_days == 1
+    assert row.referral_hold_working_days == 5
+    assert row.referral_monthly_cap == 10
+    for field in ("booking_coins_hold_working_days", "referral_hold_working_days"):
+        too_long = client.patch("/api/v1/ops/loyalty/settings/", {field: 91}, format="json")
+        assert too_long.status_code == HTTPStatus.BAD_REQUEST
 
 
 def test_review_endpoints_require_operations() -> None:
@@ -334,8 +395,18 @@ def test_create_tiered_rule_inline_and_reject_overlaps() -> None:
             "grant_trigger": "BOOKING_COMPLETED",
             "earn_mode": "TIERED_ORDER_VALUE",
             "tiers": [
-                {"min_order_paise": 0, "max_order_paise": 49999, "coins_amount": 10},
-                {"min_order_paise": 50000, "max_order_paise": None, "coins_amount": 25},
+                {
+                    "min_order_paise": 0,
+                    "max_order_paise": 49999,
+                    "coins_amount": 10,
+                    "max_coins_amount": 20,
+                },
+                {
+                    "min_order_paise": 50000,
+                    "max_order_paise": None,
+                    "coins_amount": 25,
+                    "max_coins_amount": 40,
+                },
             ],
         },
         format="json",
@@ -351,8 +422,18 @@ def test_create_tiered_rule_inline_and_reject_overlaps() -> None:
             "grant_trigger": "BOOKING_COMPLETED",
             "earn_mode": "TIERED_ORDER_VALUE",
             "tiers": [
-                {"min_order_paise": 0, "max_order_paise": 60000, "coins_amount": 10},
-                {"min_order_paise": 50000, "max_order_paise": None, "coins_amount": 25},
+                {
+                    "min_order_paise": 0,
+                    "max_order_paise": 60000,
+                    "coins_amount": 10,
+                    "max_coins_amount": 20,
+                },
+                {
+                    "min_order_paise": 50000,
+                    "max_order_paise": None,
+                    "coins_amount": 25,
+                    "max_coins_amount": 40,
+                },
             ],
         },
         format="json",

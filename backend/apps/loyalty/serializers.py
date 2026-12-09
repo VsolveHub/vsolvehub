@@ -131,7 +131,11 @@ class CustomerReferralSummarySerializer(serializers.Serializer[dict[str, object]
     reward_on_the_way_count = serializers.IntegerField()
     on_the_way_paise = serializers.IntegerField()
     on_the_way_coins = serializers.IntegerField()
-    #: Days a reward is held after the friend's booking, in case it is cancelled.
+    #: Working days (Monday to Friday) a reward is held after the friend's booking, in case it
+    #: is cancelled.
+    referral_hold_working_days = serializers.IntegerField()
+    #: Deprecated since 1.130.0: the same number as `referral_hold_working_days`, kept for
+    #: older screens. It now counts working days, not calendar days.
     reward_hold_days = serializers.IntegerField()
     welcome_reward = WelcomeRewardSerializer(allow_null=True)
     current_tier_min = serializers.IntegerField(allow_null=True)
@@ -242,11 +246,33 @@ class ReferralReviewSerializer(serializers.Serializer[dict[str, object]]):
 
 
 class LoyaltySettingsSerializer(serializers.ModelSerializer[LoyaltySettings]):
-    reward_hold_days = serializers.IntegerField(min_value=0, max_value=90, required=False)
+    booking_coins_hold_working_days = serializers.IntegerField(
+        min_value=0,
+        max_value=90,
+        required=False,
+        help_text=(
+            "Working days (Monday to Friday) after a booking completes before its coins can be"
+            " spent. 0 = at once."
+        ),
+    )
+    referral_hold_working_days = serializers.IntegerField(
+        min_value=0,
+        max_value=90,
+        required=False,
+        help_text=(
+            "Working days (Monday to Friday) after the friend's booking completes before a"
+            " referral reward is paid. 0 = at once."
+        ),
+    )
 
     class Meta:
         model = LoyaltySettings
-        fields = ("reward_hold_days", "referral_monthly_cap", "updated_at")
+        fields = (
+            "booking_coins_hold_working_days",
+            "referral_hold_working_days",
+            "referral_monthly_cap",
+            "updated_at",
+        )
         read_only_fields = ("updated_at",)
 
 
@@ -322,7 +348,21 @@ class ReferralValidateResponseSerializer(serializers.Serializer[dict[str, object
 
 class CoinEarnTierSerializer(serializers.ModelSerializer[CoinEarnTier]):
     tier_kind = serializers.ChoiceField(choices=CoinEarnTier.TierKind.choices, required=False)
-    coins_amount = serializers.IntegerField(min_value=1)
+    coins_amount = serializers.IntegerField(
+        min_value=1,
+        help_text=(
+            "The fewest coins this band gives (exactly this when `max_coins_amount` is null)."
+        ),
+    )
+    max_coins_amount = serializers.IntegerField(
+        min_value=1,
+        required=False,
+        allow_null=True,
+        help_text=(
+            "The most coins this band gives. Each completed visit gets a random whole number from"
+            " `coins_amount` to this, picked once. Required on booking rules."
+        ),
+    )
 
     class Meta:
         model = CoinEarnTier
@@ -334,9 +374,18 @@ class CoinEarnTierSerializer(serializers.ModelSerializer[CoinEarnTier]):
             "min_booking_sequence",
             "max_booking_sequence",
             "coins_amount",
+            "max_coins_amount",
             "sort_order",
         )
         read_only_fields = ("id",)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        most = attrs.get("max_coins_amount")
+        if most is not None and most < attrs.get("coins_amount", 0):
+            raise serializers.ValidationError(
+                {"max_coins_amount": "The most coins must be at least the fewest."}
+            )
+        return attrs
 
 
 _TIER_KIND_FOR_MODE = {
@@ -371,7 +420,12 @@ class CoinGrantRuleSerializer(serializers.ModelSerializer[CoinGrantRule]):
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         instance = self.instance
         mode = attrs.get("earn_mode", getattr(instance, "earn_mode", CoinGrantRule.EarnMode.FLAT))
+        trigger = attrs.get("grant_trigger", getattr(instance, "grant_trigger", None))
         tiers = attrs.get("tiers")
+        if trigger == CoinGrantRule.GrantTrigger.BOOKING_COMPLETED and self._shapes_booking_rule(
+            attrs
+        ):
+            self._validate_booking_rule(mode, tiers if tiers is not None else None)
         if mode == CoinGrantRule.EarnMode.FLAT:
             amount = attrs.get("coins_amount", getattr(instance, "coins_amount", 0))
             if amount <= 0:
@@ -383,6 +437,28 @@ class CoinGrantRuleSerializer(serializers.ModelSerializer[CoinGrantRule]):
                 raise serializers.ValidationError({"tiers": "Add at least one tier."})
             self._validate_bands(mode, tiers)
         return attrs
+
+    def _shapes_booking_rule(self, attrs: dict[str, Any]) -> bool:
+        """Creating, reshaping or switching on a booking rule; switching one off is always fine."""
+        return (
+            self.instance is None
+            or bool({"earn_mode", "grant_trigger", "tiers"} & attrs.keys())
+            or attrs.get("is_active") is True
+        )
+
+    @staticmethod
+    def _validate_booking_rule(mode: str, tiers: list[dict[str, Any]] | None) -> None:
+        """Booking coins: by bill size only, a random amount within each band's coin range
+        (owner decision, 9 December 2026). Flat and booking-number rules are no longer offered.
+        """
+        if mode != CoinGrantRule.EarnMode.TIERED_ORDER_VALUE:
+            raise serializers.ValidationError(
+                {"earn_mode": "Booking coins are given by bill size only, as a range per band."}
+            )
+        if tiers is not None and any(t.get("max_coins_amount") is None for t in tiers):
+            raise serializers.ValidationError(
+                {"tiers": "Give every bill band the most coins as well as the fewest."}
+            )
 
     @staticmethod
     def _validate_bands(mode: str, tiers: list[dict[str, Any]]) -> None:

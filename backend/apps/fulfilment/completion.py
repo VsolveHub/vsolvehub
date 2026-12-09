@@ -8,8 +8,9 @@ whatever was not performed is the existing `apps.fulfilment.refunds` / `commerce
 `commerce.PaymentAllocation` machinery, exactly like cancellation.
 """
 
+import logging
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from django.conf import settings
@@ -36,8 +37,11 @@ from apps.fulfilment.services import (
 )
 from apps.fulfilment.visit_notices import notify_customer_of_visit_step
 from apps.identity.models import User
+from apps.loyalty.services.completion import record_completion_for_customer
 from apps.payouts.models import PartnerEarningHold
 from apps.payouts.services import place_earning_hold, settle_booking_earning
+
+logger = logging.getLogger(__name__)
 
 REFUND_REASON_PARTIAL_COMPLETION = "partial_completion"
 
@@ -240,6 +244,29 @@ def submit_completion(
     return submission
 
 
+def _grant_booking_coins_now(*, booking: Booking, completed_at: datetime, event_id: UUID) -> None:
+    """Give the visit's V Coins inside the confirm itself, so the visit the Customer gets back
+    already carries them (`coins_reward`) and "V Coins earned" opens at once, before the rating.
+
+    They used to wait for the outbox worker to pick up `customer.fulfilment.completed`, so the
+    thanks sheet usually showed no coins yet and the Customer moved on before they arrived. The
+    event stays the safety net: its handler records the same completion, and
+    `CustomerCompletion` is unique per booking, so nothing is granted twice. A loyalty failure is
+    rolled back to its savepoint and logged, and never undoes the completion; the event retries it.
+    """
+    try:
+        with transaction.atomic():
+            record_completion_for_customer(
+                customer_id=booking.customer_id,
+                source_type="BOOKING",
+                source_id=booking.id,
+                completed_at=completed_at,
+                outbox_event_id=event_id,
+            )
+    except Exception:
+        logger.exception("Booking coins for %s left to the outbox event.", booking.id)
+
+
 def _settle_submission(
     *,
     group: BookingGroup,
@@ -275,7 +302,7 @@ def _settle_submission(
             .first()
         )
         if history is not None:
-            enqueue_outbox_event(
+            completed_event = enqueue_outbox_event(
                 aggregate_type="booking",
                 aggregate_id=booking.id,
                 event_type="customer.fulfilment.completed",
@@ -290,6 +317,9 @@ def _settle_submission(
                     "status_history_id": str(history.id),
                     "completed_at": history.created_at.isoformat(),
                 },
+            )
+            _grant_booking_coins_now(
+                booking=booking, completed_at=history.created_at, event_id=completed_event.id
             )
     if to_status == Booking.Status.PARTIALLY_COMPLETED:
         _refund_unperformed_work(

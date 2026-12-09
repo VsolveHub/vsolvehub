@@ -15,9 +15,12 @@ import { visitQuery } from "../queries";
  * "Thanks for confirming" (S9a), opened once "Yes, the work is done" succeeds. Mount it only while
  * open: the 45 s count starts when it mounts.
  *
- * Coins are written by a background task just after the confirm, so the visit is re-read every
- * 3 s for up to 45 s (same cache as `useVisit`). If coins arrive, this turns into "V Coins earned"
- * (S9b). If not, it never mentions coins: the owner may have no earn rule switched on.
+ * The server gives the visit's coins inside the confirm itself, and the confirm's answer is
+ * already in the cache (`useConfirmCompletion`), so this normally opens straight on "V Coins
+ * earned" (S9b). Its button says "Continue": the partner rating and the platform question come
+ * next (`VisitFeedbackForm` waits for this sheet to close). Only when the confirm came back
+ * without coins is the visit re-read every 3 s for up to 45 s (the server's background retry);
+ * if none arrive it never mentions coins: the owner may have no earn rule switched on.
  */
 export function ThanksForConfirming({
   bookingId,
@@ -56,7 +59,7 @@ export function ThanksForConfirming({
     <Dialog open onOpenChange={(open) => !open && onClose()} title={title}>
       <div ref={bodyRef}>
         {reward !== null ? (
-          <CoinsEarnedBody reward={reward} reducedMotion={reducedMotion} onDone={onClose} />
+          <CoinsEarnedBody reward={reward} reducedMotion={reducedMotion} onDone={onClose} doneLabel="Continue" />
         ) : (
           <div className="flex flex-col items-center gap-4 pb-3 text-center">
             <CheckCircle2 className="size-16 text-success-text" strokeWidth={1.5} aria-hidden />
@@ -64,7 +67,7 @@ export function ThanksForConfirming({
               {name !== null ? `Your visit with ${name} is done.` : "Your visit is done."}
             </p>
             <Button size="lg" className="w-full" onClick={onClose}>
-              Done
+              Continue
             </Button>
           </div>
         )}

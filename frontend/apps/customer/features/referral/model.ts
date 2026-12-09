@@ -57,10 +57,10 @@ export function welcomeRewardLine(welcome: Welcome | null | undefined): string |
   return `Complete your first booking to get your welcome reward of ${amount}.`;
 }
 
-/** "Rewards are added 7 days after your friend's booking, in case it is cancelled." */
-export function holdExplanation(days: number): string {
-  if (days <= 0) return "Rewards are added as soon as your friend completes their first booking.";
-  return `Rewards are added ${days} day${days === 1 ? "" : "s"} after your friend's first completed booking, in case it is cancelled or refunded.`;
+/** "Rewards are added 3 working days after your friend's booking, in case it is cancelled." */
+export function holdExplanation(workingDays: number): string {
+  if (workingDays <= 0) return "Rewards are added as soon as your friend completes their first booking.";
+  return `Rewards are added ${workingDays} working day${workingDays === 1 ? "" : "s"} (Monday to Friday) after your friend's first completed booking, in case it is cancelled or refunded.`;
 }
 
 /**

@@ -8,6 +8,7 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from apps.commerce.models import Booking, Refund
+from apps.foundation.models import OutboxEvent
 from apps.fulfilment.completion import (
     OutcomeInput,
     abort_work,
@@ -21,6 +22,9 @@ from apps.fulfilment.models import CompletionResponse, CompletionSubmission, Wor
 from apps.fulfilment.otp import operations_assisted_start
 from apps.fulfilment.services import mark_arrived, mark_en_route
 from apps.identity.models import User
+from apps.loyalty.handlers import handle_customer_fulfilment_completed
+from apps.loyalty.models import CoinGrant, CoinGrantRule, CustomerCompletion
+from apps.loyalty.selectors import coins_reward_for_booking
 from tests.fulfilment.conftest import create_booked_group
 
 pytestmark = [
@@ -508,3 +512,88 @@ def test_auto_finalize_does_not_double_finalize_an_already_answered_completion()
 
     result = auto_finalize_completion(booking_id=booked.booking.id)
     assert result is None
+
+
+# --- V Coins at the confirm ---------------------------------------------------------------------
+
+
+def _flat_booking_rule(coins: int) -> CoinGrantRule:
+    return CoinGrantRule.objects.create(
+        name="Visit coins",
+        earn_mode=CoinGrantRule.EarnMode.FLAT,
+        grant_trigger=CoinGrantRule.GrantTrigger.BOOKING_COMPLETED,
+        coins_amount=coins,
+    )
+
+
+def test_confirm_gives_the_visit_coins_in_the_same_step(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The coins are on the visit the confirm answers with, so "V Coins earned" opens at once and
+    comes before the rating: they no longer wait for the background outbox worker."""
+    _flat_booking_rule(30)
+    # Stand the outbox's own grant down: any coins below were given by the confirm itself.
+    monkeypatch.setattr(
+        "apps.loyalty.handlers.record_completion_for_customer", lambda *_a, **_k: None
+    )
+    booked = _submitted("coins-at-confirm", "COMPLETED")
+
+    booking = confirm_completion(
+        booking_id=booked.booking.id,
+        customer_id=booked.customer.id,
+        expected_version=booked.booking.version,
+    )
+
+    assert booking.status == Booking.Status.COMPLETED
+    grant = CoinGrant.objects.get(source_type="BOOKING", source_id=booking.id)
+    assert grant.coins_amount == 30
+    reward = coins_reward_for_booking(customer_id=booked.customer.id, booking_id=booking.id)
+    assert reward is not None
+    assert reward.coins == 30
+
+
+def test_the_outbox_never_gives_the_visit_coins_twice() -> None:
+    _flat_booking_rule(30)
+    booked = _submitted("coins-once", "COMPLETED")
+
+    booking = confirm_completion(
+        booking_id=booked.booking.id,
+        customer_id=booked.customer.id,
+        expected_version=booked.booking.version,
+    )
+    event = OutboxEvent.objects.get(
+        event_type="customer.fulfilment.completed",
+        idempotency_key=f"customer-fulfilment-completed:{booking.id}",
+    )
+    handle_customer_fulfilment_completed(event)
+
+    assert CoinGrant.objects.filter(source_type="BOOKING", source_id=booking.id).count() == 1
+    assert CustomerCompletion.objects.get(source_id=booking.id).outbox_event_id == event.id
+
+
+def test_a_coins_failure_never_undoes_the_confirm(monkeypatch: pytest.MonkeyPatch) -> None:
+    _flat_booking_rule(30)
+
+    def broken(**_kwargs: object) -> None:
+        raise RuntimeError("loyalty is down")
+
+    monkeypatch.setattr("apps.fulfilment.completion.record_completion_for_customer", broken)
+    monkeypatch.setattr(
+        "apps.loyalty.handlers.record_completion_for_customer", lambda *_a, **_k: None
+    )
+    booked = _submitted("coins-broken", "COMPLETED")
+
+    booking = confirm_completion(
+        booking_id=booked.booking.id,
+        customer_id=booked.customer.id,
+        expected_version=booked.booking.version,
+    )
+
+    booking.refresh_from_db()
+    assert booking.status == Booking.Status.COMPLETED
+    # The outbox event is still there to give them on its retry.
+    assert OutboxEvent.objects.filter(
+        event_type="customer.fulfilment.completed",
+        idempotency_key=f"customer-fulfilment-completed:{booking.id}",
+    ).exists()
+    assert not CoinGrant.objects.filter(source_id=booking.id).exists()

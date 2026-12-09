@@ -39,7 +39,7 @@ export function ReferralScreen() {
       <WelcomeRewardBanner />
       <ReferralShareCard summary={summary} />
       <ReferralTiersStepper summary={summary} />
-      <ReferralAttributionsList attributions={attributions} holdDays={summary.reward_hold_days} />
+      <ReferralAttributionsList attributions={attributions} holdDays={summary.referral_hold_working_days} />
       <LoadMore
         hasMore={attributionsQuery.hasMore}
         loading={attributionsQuery.loadingMore}

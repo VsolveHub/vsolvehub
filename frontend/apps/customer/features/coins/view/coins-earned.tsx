@@ -49,10 +49,13 @@ export function CoinsEarnedBody({
   reward,
   reducedMotion,
   onDone,
+  doneLabel = "Done",
 }: {
   reward: CoinsReward;
   reducedMotion: boolean;
   onDone: () => void;
+  /** "Continue" where the rating comes next (the thanks sheet). */
+  doneLabel?: string;
 }) {
   const shown = useCountUp(reward.coins, !reducedMotion);
 
@@ -92,7 +95,7 @@ export function CoinsEarnedBody({
           See my coins
         </Link>
         <Button size="lg" variant="ghost" className="w-full" onClick={onDone}>
-          Done
+          {doneLabel}
         </Button>
       </div>
     </div>
@@ -103,15 +106,22 @@ export function CoinsEarnedBody({
  * "V Coins earned" on opening a page (S9b): once per visit on this device, for the first of
  * `visits` that `shouldCelebrateCoins`. After it closes, the next one (if any) gets its turn.
  * `paused` while another dialog has the screen (the thanks sheet shows the same celebration
- * itself). `onShowingChange` lets the page hold its own dialogs back: one dialog at a time.
+ * itself), and `checking` while some of `visits` are still being read.
+ *
+ * `onShowingChange` lets the page hold its rating back, so the coins always come first: it is told
+ * `true` in the same update that opens the celebration, and `false` only once the check has run
+ * with nothing (more) to show. A page that holds from the start (state `true` until told
+ * otherwise) never flashes its rating before the coins.
  */
 export function CoinsCelebration({
   visits,
   paused = false,
+  checking = false,
   onShowingChange,
 }: {
   visits: readonly (Visit | undefined)[];
   paused?: boolean;
+  checking?: boolean;
   onShowingChange?: (showing: boolean) => void;
 }) {
   const [showing, setShowing] = useState<{ id: string; reward: CoinsReward } | null>(null);
@@ -120,19 +130,24 @@ export function CoinsCelebration({
 
   useEffect(() => {
     if (showing !== null || paused) return;
+    if (checking) {
+      // A visit that just finished is still being read: hold the rating until its coins are known.
+      onShowingChange?.(true);
+      return;
+    }
     const next = visits.find(
       (visit): visit is Visit =>
         visit !== undefined && shouldCelebrateCoins({ visit, celebrated: readCoinsCelebrated(visit.id) }),
     );
-    if (next?.coins_reward == null) return;
+    if (next?.coins_reward == null) {
+      onShowingChange?.(false);
+      return;
+    }
     markCoinsCelebrated(next.id);
     setReducedMotion(prefersReducedMotion());
     setShowing({ id: next.id, reward: next.coins_reward });
-  }, [visits, paused, showing]);
-
-  useEffect(() => {
-    onShowingChange?.(showing !== null);
-  }, [showing, onShowingChange]);
+    onShowingChange?.(true);
+  }, [visits, paused, checking, showing, onShowingChange]);
 
   // Focus the title, as the paid popup does.
   useEffect(() => {

@@ -53,9 +53,13 @@ class LoyaltySettings(models.Model):
     SINGLETON_ID = 1
 
     id = models.PositiveSmallIntegerField(primary_key=True, default=SINGLETON_ID, editable=False)
-    #: Days after a booking completes before coins earned on it, or a referral it qualified,
-    #: become usable. A refund inside the window cancels them. 0 pays immediately.
-    reward_hold_days = models.PositiveSmallIntegerField(default=7)
+    #: Working days (Monday to Friday, `apps.loyalty.working_days`) after a booking completes
+    #: before the coins it earned can be spent. A refund inside the window cancels them.
+    #: 0, the default, makes them usable at once.
+    booking_coins_hold_working_days = models.PositiveSmallIntegerField(default=0)
+    #: Working days after the friend's booking completes before a referral reward is paid. A
+    #: refund inside the window sends the referral back to Pending. 0 pays at once.
+    referral_hold_working_days = models.PositiveSmallIntegerField(default=3)
     #: Most referral rewards one referrer can receive per calendar month. 0 means no limit.
     #: Rewards above the cap wait and are paid in a later month.
     referral_monthly_cap = models.PositiveIntegerField(default=0)
@@ -75,13 +79,21 @@ class LoyaltySettings(models.Model):
                 name="loyalty_settings_singleton",
             ),
             models.CheckConstraint(
-                condition=models.Q(reward_hold_days__lte=90),
-                name="loyalty_settings_hold_days_range",
+                condition=models.Q(booking_coins_hold_working_days__lte=90),
+                name="loyalty_settings_booking_hold_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(referral_hold_working_days__lte=90),
+                name="loyalty_settings_referral_hold_range",
             ),
         ]
 
     def __str__(self) -> str:
-        return f"LoyaltySettings(hold={self.reward_hold_days}d, cap={self.referral_monthly_cap})"
+        return (
+            f"LoyaltySettings(booking_hold={self.booking_coins_hold_working_days}wd,"
+            f" referral_hold={self.referral_hold_working_days}wd,"
+            f" cap={self.referral_monthly_cap})"
+        )
 
 
 class CoinBurnPolicy(models.Model):
@@ -167,11 +179,23 @@ class CoinEarnTier(models.Model):
     max_order_paise = models.PositiveBigIntegerField(null=True, blank=True)
     min_booking_sequence = models.PositiveIntegerField(null=True, blank=True)
     max_booking_sequence = models.PositiveIntegerField(null=True, blank=True)
+    #: The fewest coins this band gives. With `max_coins_amount` set, each visit gets a random
+    #: whole number from `coins_amount` to `max_coins_amount`, picked once when it completes
+    #: (owner decision, 9 December 2026).
     coins_amount = models.PositiveIntegerField()
+    #: The most coins this band gives. Null means exactly `coins_amount` every time.
+    max_coins_amount = models.PositiveIntegerField(null=True, blank=True)
     sort_order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         ordering = ("sort_order", "id")
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(max_coins_amount__isnull=True)
+                | models.Q(max_coins_amount__gte=models.F("coins_amount")),
+                name="loyalty_earn_tier_coin_range",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.grant_rule_id}:{self.coins_amount}"

@@ -10,6 +10,7 @@ const client = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELE
 vi.mock("@/lib/api/browser", () => ({ getApiClient: () => client }));
 
 const { ThanksForConfirming } = await import("./thanks-for-confirming");
+const { visitQuery } = await import("../queries");
 
 function ok<T>(data: T) {
   return { data, error: undefined, response: new Response(null, { status: 200 }) };
@@ -73,6 +74,17 @@ afterEach(() => {
 });
 
 describe("ThanksForConfirming", () => {
+  it("opens straight on V Coins earned when the confirm already carried them, then Continue", () => {
+    // The confirm's answer is put in the cache before the sheet opens.
+    serveVisit(READY);
+    queryClient.setQueryData(visitQuery(bookingId).queryKey, completed(READY));
+    open();
+
+    expect(screen.getByRole("heading", { name: "V Coins earned" })).toBeInTheDocument();
+    expect(screen.queryByText("Thanks for confirming")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeInTheDocument();
+  });
+
   it("thanks the customer and says nothing about coins while there are none", async () => {
     serveVisit(null);
     open();

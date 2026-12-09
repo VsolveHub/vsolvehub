@@ -7,7 +7,7 @@ import { AccessibilityInfo } from "react-native";
 
 import { readCoinsCelebrated } from "@/features/account/model/coins-celebration";
 
-import type { Visit } from "../queries";
+import { type Visit, visitQuery } from "../queries";
 import { ThanksForConfirming } from "./thanks-for-confirming";
 
 jest.mock("lottie-react-native", () => () => null);
@@ -84,6 +84,17 @@ afterEach(async () => {
 });
 
 describe("ThanksForConfirming", () => {
+  it("opens straight on V Coins earned when the confirm already carried them, then Continue", async () => {
+    // The confirm's answer is put in the cache before the sheet opens.
+    serveVisit(READY);
+    queryClient.setQueryData(visitQuery(bookingId).queryKey, completed(READY));
+    await open();
+
+    expect(screen.getByText("V Coins earned")).toBeTruthy();
+    expect(screen.queryByText("Thanks for confirming")).toBeNull();
+    expect(screen.getByText("Continue")).toBeTruthy();
+  });
+
   it("thanks the customer and says nothing about coins while there are none", async () => {
     serveVisit(null);
     await open();

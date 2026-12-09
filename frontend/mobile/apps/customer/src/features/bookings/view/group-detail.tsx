@@ -532,9 +532,10 @@ export function GroupDetail({ groupId }: { groupId: string }) {
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   // One dialog at a time (iOS shows only one Modal): the ratings wait while a celebration shows,
-  // and the coins wait for "Booking confirmed".
+  // and the coins wait for "Booking confirmed". `coinsShowing` starts held: the rating waits until
+  // the finished visits' coins have been checked, so "V Coins earned" always comes first.
   const [paidShowing, setPaidShowing] = useState(false);
-  const [coinsShowing, setCoinsShowing] = useState(false);
+  const [coinsShowing, setCoinsShowing] = useState(true);
   const group = groupQuery.data;
 
   // A booking waiting for payment is not polled (only the customer can move it), so when its
@@ -688,6 +689,7 @@ function GroupCoinsCelebration({
     <CoinsCelebration
       visits={reads.map((read) => read.data)}
       paused={paused}
+      checking={reads.some((read) => read.isPending)}
       onShowingChange={onShowingChange}
     />
   );

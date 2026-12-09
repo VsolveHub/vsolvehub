@@ -60,10 +60,13 @@ export function CoinsEarnedBody({
   reward,
   reducedMotion,
   onDone,
+  doneLabel = "Done",
 }: {
   reward: CoinsReward;
   reducedMotion: boolean;
   onDone: () => void;
+  /** "Continue" where the rating comes next (the thanks sheet). */
+  doneLabel?: string;
 }) {
   const router = useRouter();
   const shown = useCountUp(reward.coins, !reducedMotion);
@@ -112,7 +115,7 @@ export function CoinsEarnedBody({
           See my coins
         </Button>
         <Button size="xl" variant="ghost" className="w-full" onPress={onDone}>
-          Done
+          {doneLabel}
         </Button>
       </View>
     </View>
@@ -134,22 +137,33 @@ function visitsKey(visits: readonly (Visit | undefined)[]): string {
  * "V Coins earned" on opening a screen (S9b): once per visit on this phone, for the first of
  * `visits` that `shouldCelebrateCoins`. After it closes, the next one (if any) gets its turn.
  * `paused` while another dialog has the screen (the thanks sheet shows the same celebration
- * itself). `onShowingChange` lets the screen hold its own dialogs back: one dialog at a time.
+ * itself), and `checking` while some of `visits` are still being read.
+ *
+ * `onShowingChange` lets the screen hold its rating back, so the coins always come first: it is
+ * told `true` with the update that opens the celebration, and `false` only once the check has run
+ * with nothing (more) to show. A screen that holds from the start (state `true` until told
+ * otherwise) never shows its rating before the coins.
  */
 export function CoinsCelebration({
   visits,
   paused = false,
+  checking = false,
   onShowingChange,
 }: {
   visits: readonly (Visit | undefined)[];
   paused?: boolean;
+  checking?: boolean;
   onShowingChange?: (showing: boolean) => void;
 }) {
   const [showing, setShowing] = useState<{ id: string; reward: CoinsReward } | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [recheck, setRecheck] = useState(0);
   // The "shown" read is async; this keeps a re-render from starting a second check meanwhile.
-  const checking = useRef(false);
+  const busy = useRef(false);
+  const report = useRef(onShowingChange);
+  useEffect(() => {
+    report.current = onShowingChange;
+  });
   // A newer visit read can land during that check: it reads the latest visits from here, and
   // runs again when they changed meanwhile, so no read is ever missed.
   const key = visitsKey(visits);
@@ -159,8 +173,14 @@ export function CoinsCelebration({
   });
 
   useEffect(() => {
-    if (showing !== null || paused || checking.current) return;
-    checking.current = true;
+    if (showing !== null || paused) return;
+    if (checking) {
+      // A visit that just finished is still being read: hold the rating until its coins are known.
+      report.current?.(true);
+      return;
+    }
+    if (busy.current) return;
+    busy.current = true;
     void (async () => {
       const { visits: current, key: startedWith } = latest.current;
       for (const visit of current) {
@@ -170,19 +190,17 @@ export function CoinsCelebration({
         void markCoinsCelebrated(visit.id);
         setReducedMotion(await reduceMotionEnabled());
         setShowing({ id: visit.id, reward: visit.coins_reward });
+        report.current?.(true);
         // The app's dialog title is not a heading, so say it.
         AccessibilityInfo.announceForAccessibility(COINS_EARNED_TITLE);
-        checking.current = false;
+        busy.current = false;
         return;
       }
-      checking.current = false;
+      busy.current = false;
       if (latest.current.key !== startedWith) setRecheck((n) => n + 1);
+      else report.current?.(false);
     })();
-  }, [key, paused, showing, recheck]);
-
-  useEffect(() => {
-    onShowingChange?.(showing !== null);
-  }, [showing, onShowingChange]);
+  }, [key, paused, checking, showing, recheck]);
 
   if (showing === null) return null;
 

@@ -17,6 +17,7 @@ from apps.loyalty.services.referral import (
     release_due_referral_rewards,
     reward_for_payout,
 )
+from apps.loyalty.working_days import add_working_days
 from tests.loyalty.test_referral_flow import _completion_event
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -62,9 +63,10 @@ def test_each_referral_shows_its_reward_through_every_stage() -> None:
     assert summary["waiting_booking_count"] == 0
     assert summary["reward_on_the_way_count"] == 1
     assert summary["on_the_way_coins"] == 100
-    assert summary["reward_hold_days"] == 7
+    assert summary["referral_hold_working_days"] == 3
+    assert summary["reward_hold_days"] == 3  # deprecated alias, same number
 
-    with freeze_time(completed_at + timedelta(days=7, minutes=1)):
+    with freeze_time(add_working_days(completed_at, 3) + timedelta(minutes=1)):
         release_due_referral_rewards()
     paid = client.get("/api/v1/customer/referral/attributions/").json()["results"][0]
     assert paid["status"] == "REWARDED"

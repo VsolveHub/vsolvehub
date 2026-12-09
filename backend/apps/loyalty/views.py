@@ -167,6 +167,7 @@ class CustomerReferralView(APIView):
         next_payout = successful + 1
         current = max((m for m in tier_minimums if m <= next_payout), default=None)
         upcoming = min((m for m in tier_minimums if m > next_payout), default=None)
+        referral_hold = get_loyalty_settings().referral_hold_working_days
 
         share_url = referral_share_url(ref_code.code)
         data = {
@@ -184,7 +185,8 @@ class CustomerReferralView(APIView):
             "reward_on_the_way_count": len(on_the_way),
             "on_the_way_paise": sum(shown.wallet_paise for shown in on_the_way_rewards),
             "on_the_way_coins": sum(shown.coins for shown in on_the_way_rewards),
-            "reward_hold_days": get_loyalty_settings().reward_hold_days,
+            "referral_hold_working_days": referral_hold,
+            "reward_hold_days": referral_hold,
             "welcome_reward": welcome_reward_for(user),
             "current_tier_min": current,
             "next_tier_min": upcoming,

@@ -1,5 +1,49 @@
 # API Contract Changelog
 
+## 1.130.0 - Two reward waiting periods, in working days (9 December 2026)
+
+Owner decision: coins from a finished booking are usable at once; referral rewards wait 3 working
+days instead of 7 calendar days. A working day is Monday to Friday in India time; public holidays
+are not skipped.
+
+**Operations**
+
+- **Changed** `GET/PATCH /ops/loyalty/settings/`: `reward_hold_days` is replaced by
+  `booking_coins_hold_working_days` (default 0) and `referral_hold_working_days` (default 3), each
+  0-90. The migration sets the live row to 0 and 3. A refund inside a booking's window still
+  cancels its coins; with 0 there is no window, so a refunded booking keeps the coins it earned.
+
+**Referral**
+
+- **Added** `referral_hold_working_days` on `GET /customer/referral/`.
+- **Deprecated** `reward_hold_days` there: the same number, kept for older screens, now in working
+  days.
+
+**Coins**
+
+- **Fixed** earn rules limited to new, existing or reactivated customers are judged on the
+  customer's completions *before* the booking that earns: "new customer" rules now fire on the
+  first booking, "existing customer" rules no longer do, and "reactivated" rules can fire.
+- **Fixed** an earn rule past its end date (`expires_at`) stops earning. It used to keep granting
+  coins that were already expired.
+
+**Booking coins: random, by bill size** (owner decision, 9 December 2026)
+
+- **Added** `max_coins_amount` on `CoinEarnTier` (Operations earn rules). With it, `coins_amount`
+  is the fewest and each completed visit gets a random whole number from `coins_amount` to
+  `max_coins_amount`, picked once when the visit completes and never re-rolled. Null keeps the
+  band at exactly `coins_amount`.
+- **Changed** a `BOOKING_COMPLETED` rule must be `TIERED_ORDER_VALUE` with `max_coins_amount` on
+  every band; flat and booking-number booking rules are refused (400), including switching an old
+  one back on. Switching one off is always allowed.
+- **Changed** one booking rule at a time: saving a booking rule as on switches every other booking
+  rule off, like a new coin value. If several are on anyway, only the newest pays.
+- **Changed** the bill a band is matched on is that visit's own price before coins
+  (`FulfilmentUnit.total_paise`), not the order's total. **Fixed**: each visit of a multi-visit
+  order used to earn on the whole order's total.
+- **Changed** only home-service visits earn booking coins. Rental returns, stay check-outs and
+  quote projects still count as completions but earn no booking coins.
+
 ## 1.129.0 - Coins on the visit, coin history descriptions, coins-ready notice
 
 Additive. The customer's next step and their V Coins, made visible (action bar + V Coins plan).

@@ -1,7 +1,7 @@
 """Customer completion recording service (Wave C2, ADR-0010)."""
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from uuid import UUID
 
 from django.db import transaction
@@ -16,6 +16,7 @@ from apps.loyalty.services.coins import (
     grant_coins,
     unlock_coins_for_customer,
 )
+from apps.loyalty.working_days import add_working_days
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,43 +80,40 @@ def record_completion_for_customer(
     if created:
         count = CustomerCompletion.objects.filter(customer=customer).count()
         unlock_coins_for_customer(customer=customer, completion_count=count)
-        hold_days = get_loyalty_settings().reward_hold_days
+        hold = get_loyalty_settings().booking_coins_hold_working_days
         grant_coins(
             customer=customer,
             trigger=CoinGrantRule.GrantTrigger.BOOKING_COMPLETED,
-            order_payable_paise=_order_payable_paise(stype, sid),
+            order_payable_paise=_visit_bill_paise(stype, sid),
             sequence_n=count,
             source_type=stype,
             source_id=sid,
-            hold_until=raw_completed_at + timedelta(days=hold_days),
+            hold_until=add_working_days(raw_completed_at, hold),
         )
 
     return RecordCompletionResult(created=created)
 
 
-def _order_payable_paise(source_type: str, source_id: UUID) -> int | None:
-    """Order total for earn-tier lookup. Missing bookings leave tiered rules idle."""
-    if source_type == "BOOKING":
-        from apps.commerce.models import Booking  # noqa: PLC0415
+def _visit_bill_paise(source_type: str, source_id: UUID) -> int | None:
+    """The bill that sizes booking coins: that one home-service visit's own price, before coins.
 
-        booking = Booking.objects.filter(id=source_id).select_related("order").first()
-        if booking is None:
-            return None
+    Each visit of an order completes, and earns, on its own, so it is sized by its own
+    `FulfilmentUnit.total_paise`, never the order's total (a 3-visit order used to earn on the
+    whole bill three times). Only home-service visits earn booking coins (`grant_coins`).
+    A booking from before fulfilment units is sized by its order only when it is the order's
+    one booking, where the two are the same; otherwise the bill is unknown and nothing is given.
+    """
+    if source_type != "BOOKING":
+        return None
+    from apps.commerce.models import Booking  # noqa: PLC0415 - commerce imports loyalty
+
+    booking = (
+        Booking.objects.filter(id=source_id).select_related("fulfilment_unit", "order").first()
+    )
+    if booking is None:
+        return None
+    if booking.fulfilment_unit is not None:
+        return int(booking.fulfilment_unit.total_paise)
+    if booking.order.bookings.count() == 1:
         return int(booking.order.total_paise)
-    elif source_type == "RENTAL_COMPLETED":
-        from apps.rental.models import RentalBooking  # noqa: PLC0415
-
-        rental = RentalBooking.objects.filter(id=source_id).first()
-        return rental.price_paise if rental else None
-    elif source_type == "ENGAGEMENT":
-        from apps.requirements.models import Engagement  # noqa: PLC0415
-
-        engagement = Engagement.objects.filter(id=source_id).first()
-        return int(engagement.total_paise) if engagement else None
-    elif source_type == "STAY_CHECKED_OUT":
-        from apps.stay.models import StayReservation  # noqa: PLC0415
-
-        stay = StayReservation.objects.filter(id=source_id).first()
-        return stay.total_paise if stay else None
-
     return None

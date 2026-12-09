@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.129.0
+  version: 1.130.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -27607,6 +27607,15 @@ components:
         coins_amount:
           type: integer
           minimum: 1
+          description: The fewest coins this band gives (exactly this when `max_coins_amount`
+            is null).
+        max_coins_amount:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: The most coins this band gives. Each completed visit gets a
+            random whole number from `coins_amount` to this, picked once. Required
+            on booking rules.
         sort_order:
           type: integer
           maximum: 32767
@@ -27644,6 +27653,15 @@ components:
         coins_amount:
           type: integer
           minimum: 1
+          description: The fewest coins this band gives (exactly this when `max_coins_amount`
+            is null).
+        max_coins_amount:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: The most coins this band gives. Each completed visit gets a
+            random whole number from `coins_amount` to this, picked once. Required
+            on booking rules.
         sort_order:
           type: integer
           maximum: 32767
@@ -30453,6 +30471,8 @@ components:
           type: integer
         on_the_way_coins:
           type: integer
+        referral_hold_working_days:
+          type: integer
         reward_hold_days:
           type: integer
         welcome_reward:
@@ -30479,6 +30499,7 @@ components:
       - on_the_way_coins
       - on_the_way_paise
       - pending_referral_count
+      - referral_hold_working_days
       - referrals_to_next_tier
       - reward_hold_days
       - reward_on_the_way_count
@@ -34585,10 +34606,18 @@ components:
     LoyaltySettings:
       type: object
       properties:
-        reward_hold_days:
+        booking_coins_hold_working_days:
           type: integer
           maximum: 90
           minimum: 0
+          description: Working days (Monday to Friday) after a booking completes before
+            its coins can be spent. 0 = at once.
+        referral_hold_working_days:
+          type: integer
+          maximum: 90
+          minimum: 0
+          description: Working days (Monday to Friday) after the friend's booking
+            completes before a referral reward is paid. 0 = at once.
         referral_monthly_cap:
           type: integer
           maximum: 2147483647
@@ -43671,10 +43700,18 @@ components:
     PatchedLoyaltySettingsRequest:
       type: object
       properties:
-        reward_hold_days:
+        booking_coins_hold_working_days:
           type: integer
           maximum: 90
           minimum: 0
+          description: Working days (Monday to Friday) after a booking completes before
+            its coins can be spent. 0 = at once.
+        referral_hold_working_days:
+          type: integer
+          maximum: 90
+          minimum: 0
+          description: Working days (Monday to Friday) after the friend's booking
+            completes before a referral reward is paid. 0 = at once.
         referral_monthly_cap:
           type: integer
           maximum: 2147483647

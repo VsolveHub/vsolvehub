@@ -442,6 +442,7 @@ function customerVisit(status: import("@vsolve/api-client").Schemas["BookingStat
       unavailable_reason: "",
       earliest_start: "2026-08-09T10:00:00+05:30",
     },
+    coins_reward: null,
     server_now: "2026-08-31T15:00:00.000Z",
     partner_phone: null,
   } satisfies import("@vsolve/api-client").Schemas["CustomerBooking"];
@@ -645,6 +646,7 @@ describe("paid booking presentation", () => {
         unavailable_reason: "",
         earliest_start: "2026-08-09T10:00:00+05:30",
       },
+      coins_reward: null,
       server_now: "2026-08-31T15:00:00.000Z",
       partner_phone: null,
     } satisfies import("@vsolve/api-client").Schemas["CustomerBooking"];

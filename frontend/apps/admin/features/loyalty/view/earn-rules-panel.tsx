@@ -3,26 +3,19 @@
 import { Badge, Button, Card, ErrorState, Field, Input, Select, Spinner } from "@vsolve/ui";
 import { useState } from "react";
 
+import { bandsToTiers, bandsValid, describeBands, EMPTY_BAND, type BandRow } from "../earn-bands";
 import {
-  rupees,
   useCoinGrantRules,
   useCreateCoinGrantRule,
   useSetCoinGrantRuleActive,
   wholeNumber,
-  type CoinEarnTierRequest,
   type CoinGrantRule,
   type CoinGrantRuleRequest,
 } from "../queries";
 
-type EarnMode = NonNullable<CoinGrantRule["earn_mode"]>;
 type Trigger = NonNullable<CoinGrantRule["grant_trigger"]>;
 type Audience = NonNullable<CoinGrantRule["customer_eligibility"]>;
 
-const MODE_LABEL: Record<EarnMode, string> = {
-  FLAT: "Same coins every time",
-  TIERED_ORDER_VALUE: "By order value",
-  TIERED_BOOKING_SEQUENCE: "By booking number (1st, 2nd, …)",
-};
 // Referral rewards come from the referral program, and manual grants from Customer lookup,
 // so only the two triggers that actually fire are offered here.
 const TRIGGER_LABEL: Partial<Record<Trigger, string>> = {
@@ -36,23 +29,11 @@ const AUDIENCE_LABEL: Record<Audience, string> = {
   REACTIVATED_CUSTOMER: "Inactive customers coming back",
 };
 
-interface TierRow {
-  from: string;
-  to: string;
-  coins: string;
-}
-
 function describeRule(rule: CoinGrantRule): string {
   if (rule.earn_mode === "FLAT") return `${rule.coins_amount ?? 0} coins`;
   const tiers = rule.tiers ?? [];
-  if (rule.earn_mode === "TIERED_ORDER_VALUE") {
-    return tiers
-      .map(
-        (t) =>
-          `${rupees(t.min_order_paise)}${t.max_order_paise != null ? `–${rupees(t.max_order_paise)}` : "+"}: ${t.coins_amount}`,
-      )
-      .join(" · ");
-  }
+  if (rule.earn_mode === "TIERED_ORDER_VALUE") return describeBands(tiers);
+  // Booking-number rules are no longer offered; older ones still show what they gave.
   return tiers
     .map(
       (t) =>
@@ -68,68 +49,45 @@ export function EarnRulesPanel() {
 
   const [name, setName] = useState("");
   const [trigger, setTrigger] = useState<Trigger>("BOOKING_COMPLETED");
-  const [mode, setMode] = useState<EarnMode>("FLAT");
   const [audience, setAudience] = useState<Audience>("ALL_CUSTOMERS");
   const [inactiveDays, setInactiveDays] = useState("90");
   const [coins, setCoins] = useState("");
   const [unlockAfter, setUnlockAfter] = useState("0");
   const [expiresOn, setExpiresOn] = useState("");
-  const [tiers, setTiers] = useState<TierRow[]>([{ from: "", to: "", coins: "" }]);
+  const [bands, setBands] = useState<BandRow[]>([EMPTY_BAND]);
 
-  const tierValues = tiers.map((row) => ({
-    from: wholeNumber(row.from),
-    to: row.to.trim() === "" ? null : wholeNumber(row.to),
-    coins: wholeNumber(row.coins),
-  }));
-  const tiersValid =
-    mode === "FLAT" ||
-    (tierValues.length > 0 &&
-      tierValues.every((t) => t.from != null && t.coins != null && t.coins > 0) &&
-      tiers.every((row) => row.to.trim() === "" || wholeNumber(row.to) != null));
-  const flatValid = mode !== "FLAT" || (wholeNumber(coins) ?? 0) > 0;
+  // Booking coins: by bill size only, a random amount within each band's range. Sign-up coins
+  // have no bill, so they stay one fixed amount.
+  const byBill = trigger === "BOOKING_COMPLETED";
+  const amountsValid = byBill ? bandsValid(bands) : (wholeNumber(coins) ?? 0) > 0;
   const canSave =
     name.trim() !== "" &&
-    tiersValid &&
-    flatValid &&
+    amountsValid &&
     wholeNumber(unlockAfter) != null &&
     (audience !== "REACTIVATED_CUSTOMER" || (wholeNumber(inactiveDays) ?? 0) > 0);
 
-  function buildTiers(): CoinEarnTierRequest[] {
-    return tierValues.map((t, index) =>
-      mode === "TIERED_ORDER_VALUE"
-        ? {
-            min_order_paise: (t.from ?? 0) * 100,
-            max_order_paise: t.to == null ? null : t.to * 100,
-            coins_amount: t.coins ?? 0,
-            sort_order: index,
-          }
-        : {
-            min_booking_sequence: t.from ?? 1,
-            max_booking_sequence: t.to,
-            coins_amount: t.coins ?? 0,
-            sort_order: index,
-          },
-    );
+  function setBand(index: number, patch: Partial<BandRow>) {
+    setBands(bands.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   }
 
   function submit() {
     const body: CoinGrantRuleRequest = {
       name: name.trim(),
       grant_trigger: trigger,
-      earn_mode: mode,
+      earn_mode: byBill ? "TIERED_ORDER_VALUE" : "FLAT",
       customer_eligibility: audience,
       reactivation_inactive_days: wholeNumber(inactiveDays) ?? 90,
       completions_required: wholeNumber(unlockAfter) ?? 0,
-      coins_amount: mode === "FLAT" ? (wholeNumber(coins) ?? 0) : 0,
+      coins_amount: byBill ? 0 : (wholeNumber(coins) ?? 0),
       expires_at: expiresOn ? new Date(`${expiresOn}T23:59:59+05:30`).toISOString() : null,
       is_active: true,
-      ...(mode === "FLAT" ? {} : { tiers: buildTiers() }),
+      ...(byBill ? { tiers: bandsToTiers(bands) } : {}),
     };
     create.mutate(body, {
       onSuccess: () => {
         setName("");
         setCoins("");
-        setTiers([{ from: "", to: "", coins: "" }]);
+        setBands([EMPTY_BAND]);
       },
     });
   }
@@ -139,8 +97,10 @@ export function EarnRulesPanel() {
     return <ErrorState severity="warning" title="Earn rules could not be loaded" message="Try again." />;
   }
 
-  const fromLabel = mode === "TIERED_ORDER_VALUE" ? "From ₹" : "From booking #";
-  const toLabel = mode === "TIERED_ORDER_VALUE" ? "To ₹ (blank = no limit)" : "To booking # (blank = no limit)";
+  // Saving a booking rule switches off the one that is on: one booking rule at a time.
+  const bookingRulesOn = (rules.data ?? []).filter(
+    (rule) => rule.is_active && rule.grant_trigger === "BOOKING_COMPLETED",
+  );
 
   return (
     <div className="grid gap-4">
@@ -181,6 +141,15 @@ export function EarnRulesPanel() {
             ))}
           </ul>
         )}
+        {toggle.isError ? (
+          <ErrorState
+            inline
+            className="mt-3"
+            severity="warning"
+            title="Rule not changed"
+            message="An old flat or booking-number booking rule can't be switched back on. Booking coins are given by bill size: create a new rule instead."
+          />
+        ) : null}
       </Card>
 
       <Card padding="md">
@@ -192,12 +161,7 @@ export function EarnRulesPanel() {
           <Field label="When" showOptional={false}>
             <Select
               value={trigger}
-              onChange={(e) => {
-                const next = e.target.value as Trigger;
-                setTrigger(next);
-                // Signup has no order, so signup coins are always a flat amount.
-                if (next === "SIGNUP") setMode("FLAT");
-              }}
+              onChange={(e) => setTrigger(e.target.value as Trigger)}
             >
               {Object.entries(TRIGGER_LABEL).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -220,27 +184,14 @@ export function EarnRulesPanel() {
               <Input value={inactiveDays} onChange={(e) => setInactiveDays(e.target.value)} />
             </Field>
           ) : null}
-          <Field label="How many coins" showOptional={false}>
-            <Select
-              value={mode}
-              onChange={(e) => setMode(e.target.value as EarnMode)}
-              disabled={trigger === "SIGNUP"}
-            >
-              {Object.entries(MODE_LABEL).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {mode === "FLAT" ? (
+          {byBill ? null : (
             <Field label="Coins" showOptional={false}>
               <Input value={coins} onChange={(e) => setCoins(e.target.value)} placeholder="100" />
             </Field>
-          ) : null}
+          )}
           <Field
             label="Usable after N completed bookings"
-            description="0 = usable right away (booking coins still wait for the waiting period)."
+            description="0 = usable right away (booking coins also follow the waiting period in Settings)."
             showOptional={false}
           >
             <Input value={unlockAfter} onChange={(e) => setUnlockAfter(e.target.value)} />
@@ -250,52 +201,48 @@ export function EarnRulesPanel() {
           </Field>
         </div>
 
-        {mode !== "FLAT" ? (
+        {byBill ? (
           <div className="mt-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Tiers</h3>
-            {tiers.map((row, index) => (
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+              Coins by bill size
+            </h3>
+            <p className="mt-1 text-xs text-text-secondary">
+              Each finished visit is matched on its own price. It gets a random number of coins
+              between the band&apos;s fewest and most, picked once.
+            </p>
+            {bands.map((row, index) => (
               <div
                 key={index}
-                className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+                className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[repeat(4,minmax(0,1fr))_auto] sm:items-end"
               >
-                <Field label={fromLabel} showOptional={false}>
-                  <Input
-                    value={row.from}
-                    onChange={(e) =>
-                      setTiers(tiers.map((r, i) => (i === index ? { ...r, from: e.target.value } : r)))
-                    }
-                  />
+                <Field label="Bill from ₹" showOptional={false}>
+                  <Input value={row.from} onChange={(e) => setBand(index, { from: e.target.value })} />
                 </Field>
-                <Field label={toLabel} showOptional={false}>
-                  <Input
-                    value={row.to}
-                    onChange={(e) =>
-                      setTiers(tiers.map((r, i) => (i === index ? { ...r, to: e.target.value } : r)))
-                    }
-                  />
+                <Field label="Bill to ₹ (blank = no limit)" showOptional={false}>
+                  <Input value={row.to} onChange={(e) => setBand(index, { to: e.target.value })} />
                 </Field>
-                <Field label="Coins" showOptional={false}>
-                  <Input
-                    value={row.coins}
-                    onChange={(e) =>
-                      setTiers(tiers.map((r, i) => (i === index ? { ...r, coins: e.target.value } : r)))
-                    }
-                  />
+                <Field label="Fewest coins" showOptional={false}>
+                  <Input value={row.fewest} onChange={(e) => setBand(index, { fewest: e.target.value })} />
                 </Field>
-                {tiers.length > 1 ? (
-                  <Button variant="ghost" onClick={() => setTiers(tiers.filter((_, i) => i !== index))}>
+                <Field label="Most coins" showOptional={false}>
+                  <Input value={row.most} onChange={(e) => setBand(index, { most: e.target.value })} />
+                </Field>
+                {bands.length > 1 ? (
+                  <Button variant="ghost" onClick={() => setBands(bands.filter((_, i) => i !== index))}>
                     Remove
                   </Button>
                 ) : null}
               </div>
             ))}
-            <Button
-              variant="outline"
-              className="mt-2"
-              onClick={() => setTiers([...tiers, { from: "", to: "", coins: "" }])}
-            >
-              Add tier
+            <Button variant="outline" className="mt-2" onClick={() => setBands([...bands, EMPTY_BAND])}>
+              Add band
             </Button>
+            {bookingRulesOn.length > 0 ? (
+              <p className="mt-3 text-xs text-text-secondary">
+                Only one booking rule is on at a time. Creating this one switches off{" "}
+                {bookingRulesOn.map((rule) => `“${rule.name}”`).join(", ")}.
+              </p>
+            ) : null}
           </div>
         ) : null}
 
@@ -305,7 +252,7 @@ export function EarnRulesPanel() {
             className="mt-3"
             severity="warning"
             title="Rule not saved"
-            message="Check the tiers do not overlap and every amount is filled in."
+            message="Check the bill bands do not overlap and every band has its fewest and most coins."
           />
         ) : null}
         <Button

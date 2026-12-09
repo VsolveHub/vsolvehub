@@ -1,5 +1,6 @@
 """V Coins loyalty services and burn math (ADR-0010)."""
 
+import secrets
 from datetime import datetime, timedelta
 from math import floor
 from typing import Any
@@ -14,6 +15,7 @@ from apps.foundation.services import enqueue_outbox_event
 from apps.identity.models import User
 from apps.loyalty.models import (
     CoinBurnPolicy,
+    CoinEarnTier,
     CoinGrant,
     CoinGrantRule,
     CoinTransaction,
@@ -124,12 +126,27 @@ def calculate_coin_burn(
     }
 
 
-def _check_eligibility(user: User, rule: CoinGrantRule) -> bool:
-    """Evaluate whether user qualifies under rule customer_eligibility."""
+def _check_eligibility(
+    user: User,
+    rule: CoinGrantRule,
+    *,
+    source_type: str = "",
+    source_id: UUID | None = None,
+) -> bool:
+    """Evaluate whether user qualifies under rule customer_eligibility.
+
+    Judged on the customer's history *before* the completion that is granting: by the time a
+    booking's coins are granted its own `CustomerCompletion` row already exists, and counting it
+    made "new customer" rules never fire, "existing customer" rules fire on the first booking,
+    and "reactivated" rules never fire.
+    """
     if rule.customer_eligibility == CoinGrantRule.CustomerEligibility.ALL_CUSTOMERS:
         return True
 
-    completion_count = CustomerCompletion.objects.filter(customer=user).count()
+    history = CustomerCompletion.objects.filter(customer=user)
+    if source_id is not None:
+        history = history.exclude(source_type=source_type, source_id=source_id)
+    completion_count = history.count()
 
     if rule.customer_eligibility == CoinGrantRule.CustomerEligibility.NEW_CUSTOMER:
         return completion_count == 0
@@ -138,15 +155,89 @@ def _check_eligibility(user: User, rule: CoinGrantRule) -> bool:
         return completion_count >= 1
 
     if rule.customer_eligibility == CoinGrantRule.CustomerEligibility.REACTIVATED_CUSTOMER:
-        last_completion = (
-            CustomerCompletion.objects.filter(customer=user).order_by("-completed_at").first()
-        )
+        last_completion = history.order_by("-completed_at").first()
         if last_completion is None:
             return False
         cutoff = timezone.now() - timedelta(days=rule.reactivation_inactive_days)
         return last_completion.completed_at < cutoff
 
     return True
+
+
+def _earning_rules(trigger: str, source_type: str) -> list[CoinGrantRule]:
+    """The rules that can pay for this trigger, newest first.
+
+    A rule past its end date stops earning: its coins would be born already expired. Booking
+    coins come from one rule, the newest one on, and only for home-service visits.
+    """
+    rules = CoinGrantRule.objects.filter(is_active=True, grant_trigger=trigger).exclude(
+        expires_at__lte=timezone.now()
+    )
+    if trigger != CoinGrantRule.GrantTrigger.BOOKING_COMPLETED:
+        return list(rules)
+    if source_type != CoinGrant.SourceType.BOOKING:
+        return []
+    return list(rules.order_by("-created_at")[:1])
+
+
+def _rule_coins(
+    rule: CoinGrantRule, *, order_payable_paise: int | None, sequence_n: int | None
+) -> int:
+    """How many coins `rule` gives: its flat amount, or the matching band's (random in a range)."""
+    if rule.earn_mode == CoinGrantRule.EarnMode.FLAT:
+        return rule.coins_amount
+    tier: CoinEarnTier | None = None
+    if (
+        rule.earn_mode == CoinGrantRule.EarnMode.TIERED_ORDER_VALUE
+        and order_payable_paise is not None
+    ):
+        tier = (
+            rule.tiers.filter(
+                Q(min_order_paise__isnull=True) | Q(min_order_paise__lte=order_payable_paise),
+                Q(max_order_paise__isnull=True) | Q(max_order_paise__gte=order_payable_paise),
+            )
+            .order_by("-sort_order")
+            .first()
+        )
+    elif (
+        rule.earn_mode == CoinGrantRule.EarnMode.TIERED_BOOKING_SEQUENCE and sequence_n is not None
+    ):
+        tier = (
+            rule.tiers.filter(
+                Q(min_booking_sequence__isnull=True) | Q(min_booking_sequence__lte=sequence_n),
+                Q(max_booking_sequence__isnull=True) | Q(max_booking_sequence__gte=sequence_n),
+            )
+            .order_by("-sort_order")
+            .first()
+        )
+    return 0 if tier is None else _tier_coins(tier)
+
+
+@transaction.atomic
+def keep_one_booking_rule_on(rule: CoinGrantRule) -> list[str]:
+    """Booking coins come from one rule at a time: switching `rule` on switches every other
+    booking rule off, the way a new coin value replaces the old one. Returns their names.
+    """
+    if not rule.is_active or rule.grant_trigger != CoinGrantRule.GrantTrigger.BOOKING_COMPLETED:
+        return []
+    others = CoinGrantRule.objects.select_for_update().filter(
+        is_active=True, grant_trigger=CoinGrantRule.GrantTrigger.BOOKING_COMPLETED
+    )
+    names = [other.name for other in others.exclude(id=rule.id)]
+    others.exclude(id=rule.id).update(is_active=False)
+    return names
+
+
+def _tier_coins(tier: CoinEarnTier) -> int:
+    """The band's coins: exactly `coins_amount`, or a random whole number up to the band's most."""
+    if tier.max_coins_amount is None or tier.max_coins_amount <= tier.coins_amount:
+        return tier.coins_amount
+    return random_coins(tier.coins_amount, tier.max_coins_amount)
+
+
+def random_coins(low: int, high: int) -> int:
+    """A random whole number from `low` to `high`, both included. Not predictable from outside."""
+    return low + secrets.randbelow(high - low + 1)
 
 
 def queue_coins_ready_notice(grant: CoinGrant, coins: int) -> None:
@@ -181,47 +272,19 @@ def grant_coins(
 
     `hold_until` in the future creates the grant PENDING: the customer sees the coins, but they
     only become usable when `release_due_coin_grants` runs after that time.
+
+    Booking coins (owner decision, 9 December 2026) come from ONE rule, the newest one on, and
+    only for home-service visits (`source_type` BOOKING), the only bookings coins can be spent
+    on. `order_payable_paise` is then that visit's own price, and a band with a coin range gives
+    a random whole number within it.
     """
-    rules = CoinGrantRule.objects.filter(is_active=True, grant_trigger=trigger)
     grants = []
 
-    for rule in rules:
-        if not _check_eligibility(customer, rule):
+    for rule in _earning_rules(trigger, source_type):
+        if not _check_eligibility(customer, rule, source_type=source_type, source_id=source_id):
             continue
 
-        # Evaluate earn mode
-        amount = 0
-        if rule.earn_mode == CoinGrantRule.EarnMode.FLAT:
-            amount = rule.coins_amount
-        elif (
-            rule.earn_mode == CoinGrantRule.EarnMode.TIERED_ORDER_VALUE
-            and order_payable_paise is not None
-        ):
-            tier = (
-                rule.tiers.filter(
-                    Q(min_order_paise__isnull=True) | Q(min_order_paise__lte=order_payable_paise),
-                    Q(max_order_paise__isnull=True) | Q(max_order_paise__gte=order_payable_paise),
-                )
-                .order_by("-sort_order")
-                .first()
-            )
-            if tier:
-                amount = tier.coins_amount
-        elif (
-            rule.earn_mode == CoinGrantRule.EarnMode.TIERED_BOOKING_SEQUENCE
-            and sequence_n is not None
-        ):
-            tier = (
-                rule.tiers.filter(
-                    Q(min_booking_sequence__isnull=True) | Q(min_booking_sequence__lte=sequence_n),
-                    Q(max_booking_sequence__isnull=True) | Q(max_booking_sequence__gte=sequence_n),
-                )
-                .order_by("-sort_order")
-                .first()
-            )
-            if tier:
-                amount = tier.coins_amount
-
+        amount = _rule_coins(rule, order_payable_paise=order_payable_paise, sequence_n=sequence_n)
         if amount <= 0:
             continue
 

@@ -28,6 +28,7 @@ from apps.loyalty.services.referral import (
     get_or_create_referral_code,
     release_due_referral_rewards,
 )
+from apps.loyalty.working_days import add_working_days
 from apps.wallet.services import get_or_create_wallet
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -137,18 +138,19 @@ def test_qualification_waits_for_hold_then_pays_default_coin_tiers() -> None:
 
     evaluate_referral_qualification(event)
 
-    # Default waiting period is 7 days: qualified, nothing paid yet.
+    # Default waiting period is 3 working days: qualified, nothing paid yet.
+    due = add_working_days(completed_at, 3)
     attribution.refresh_from_db()
     assert attribution.status == ReferralAttribution.Status.QUALIFIED
     assert str(attribution.qualifying_source_id) == booking_id
-    assert attribution.reward_available_at == completed_at + timedelta(days=7)
+    assert attribution.reward_available_at == due
     assert not ReferralReward.objects.filter(attribution=attribution).exists()
 
     # Before the waiting period ends the sweep pays nothing.
-    assert release_due_referral_rewards(now=completed_at + timedelta(days=6)) == 0
+    assert release_due_referral_rewards(now=due - timedelta(minutes=1)) == 0
 
     # After it ends, both sides are paid in coins (launch tiers: 100 referrer / 100 referee).
-    with freeze_time(completed_at + timedelta(days=7, minutes=1)):
+    with freeze_time(due + timedelta(minutes=1)):
         assert release_due_referral_rewards() == 1
 
     attribution.refresh_from_db()
@@ -166,7 +168,7 @@ def test_qualification_waits_for_hold_then_pays_default_coin_tiers() -> None:
 
 
 def test_zero_day_hold_pays_immediately() -> None:
-    LoyaltySettings.objects.update_or_create(id=1, defaults={"reward_hold_days": 0})
+    LoyaltySettings.objects.update_or_create(id=1, defaults={"referral_hold_working_days": 0})
     referrer = _user("320")
     referee = _user("321")
     attribution = apply_referral_at_signup(
