@@ -388,15 +388,16 @@ M1_ARRIVAL_OPENS_MINUTES = env.int("M1_ARRIVAL_OPENS_MINUTES", default=30)
 
 # The visit clock (`apps.fulfilment.visit_clock`). Owner-approved on 30 November 2026: a booked
 # visit nobody started is cancelled as a partner no-show with a full refund at the end of its
-# day; the second no-show inside the window pauses the partner from instant and same-day offers;
-# the third also sends the partner to Operations for review.
+# day. Owner, 9 December 2026: only 5 missed visits **in a row** (none shown up to in between,
+# inside the window) pause the partner from instant and same-day offers, for 2 days, and send
+# them to Operations for review (`partners.standing.visit_no_show_consequence`).
 #: A no-show is settled no sooner than this long after the visit was declared late, so a visit
 #: booked late in the evening still gets a real wait before the end of its day closes it.
 M1_NO_SHOW_MIN_HOURS_AFTER_LATE = env.int("M1_NO_SHOW_MIN_HOURS_AFTER_LATE", default=2)
 M1_NO_SHOW_WINDOW_DAYS = env.int("M1_NO_SHOW_WINDOW_DAYS", default=30)
-M1_NO_SHOW_PAUSE_AT = env.int("M1_NO_SHOW_PAUSE_AT", default=2)
-M1_NO_SHOW_PAUSE_DAYS = env.int("M1_NO_SHOW_PAUSE_DAYS", default=7)
-M1_NO_SHOW_REVIEW_AT = env.int("M1_NO_SHOW_REVIEW_AT", default=3)
+M1_NO_SHOW_PAUSE_AT = env.int("M1_NO_SHOW_PAUSE_AT", default=5)
+M1_NO_SHOW_PAUSE_DAYS = env.int("M1_NO_SHOW_PAUSE_DAYS", default=2)
+M1_NO_SHOW_REVIEW_AT = env.int("M1_NO_SHOW_REVIEW_AT", default=5)
 #: A visit arrived at or started this long ago with no completion report goes to Operations.
 #: Never closed automatically: work may have been done and money may be owed.
 M1_VISIT_STUCK_AFTER_HOURS = env.int("M1_VISIT_STUCK_AFTER_HOURS", default=6)

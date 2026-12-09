@@ -55,7 +55,7 @@ from apps.listings.services import (
     update_listing,
     withdraw_application,
 )
-from apps.partners.models import PartnerCapability, PartnerProfile
+from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
 
 
 @pytest.fixture
@@ -100,6 +100,9 @@ def poster(a10_variant):
     phone = f"+9199{uuid.uuid4().int % 10**8:08d}"
     user = _create_user(phone)
     profile = PartnerProfile.objects.create(user=user, display_name="Acme Hiring")
+    # An employer's posts show, and they can act, only while their account is approved
+    # (`public_listings`, the poster checks in `services`).
+    PartnerApplication.objects.create(partner=profile, status=PartnerApplication.Status.APPROVED)
     PartnerCapability.objects.create(
         partner=profile,
         variant=a10_variant,

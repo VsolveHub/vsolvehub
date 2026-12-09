@@ -148,7 +148,7 @@ def test_a_visit_nobody_started_is_cancelled_and_refunded_in_full_at_the_end_of_
     [customer_notice] = _notices("customer_visit_no_show")
     assert customer_notice.context["refund_amount"]
     [partner_notice] = _notices("partner_job_missed")
-    assert "If you miss another job" in partner_notice.context["standing"]
+    assert "Missed jobs in a row: 1 of 5" in partner_notice.context["standing"]
 
 
 def test_settling_twice_refunds_once() -> None:
@@ -203,62 +203,90 @@ def test_an_arrived_visit_is_never_a_no_show_but_goes_to_operations_when_stuck()
 # --- The owner's consequence ---------------------------------------------------------------------
 
 
-def _prior_no_shows(partner: PartnerProfile, count: int) -> None:
+def _prior_no_shows(partner: PartnerProfile, count: int, *, days_ago: int = 3) -> None:
     for _ in range(count):
         record_event(
             partner=partner,
             kind=PartnerStandingEvent.Kind.VISIT_NO_SHOW,
             source_kind="booking",
             source_id=uuid.uuid4(),
-            occurred_at=timezone.now() - timedelta(days=3),
+            occurred_at=timezone.now() - timedelta(days=days_ago),
         )
 
 
-def test_one_miss_warns_two_pause_three_send_to_review() -> None:
-    booked = create_booked_group(key_prefix="clock-policy")
+def test_four_misses_in_a_row_warn_and_the_fifth_pauses_for_two_days() -> None:
+    """Owner, 9 December 2026: 5 missed visits in a row, then no instant jobs for 2 days."""
+
+    partner = create_booked_group(key_prefix="clock-policy").partner
+
+    _prior_no_shows(partner, 4)
+    fourth = visit_no_show_consequence(partner=partner)
+    _prior_no_shows(partner, 1)
+    fifth = visit_no_show_consequence(partner=partner)
+
+    assert (fourth.missed_in_a_row, fourth.pause_until, fourth.needs_review) == (4, None, False)
+    assert fifth.missed_in_a_row == 5
+    assert fifth.pause_until is not None
+    assert (
+        timezone.now() + timedelta(days=1) < fifth.pause_until <= timezone.now() + timedelta(days=2)
+    )
+    assert fifth.needs_review
+
+
+def test_showing_up_to_a_visit_starts_the_count_again() -> None:
+    booked = create_booked_group(key_prefix="clock-reset")
     partner = booked.partner
+    _prior_no_shows(partner, 4, days_ago=3)
+    # The partner then came to a visit due after those misses.
+    Booking.objects.filter(id=booked.booking.id).update(
+        scheduled_start=timezone.now() - timedelta(days=2),
+        arrived_at=timezone.now() - timedelta(days=2),
+    )
 
-    _prior_no_shows(partner, 1)
-    first = visit_no_show_consequence(partner=partner)
-    _prior_no_shows(partner, 1)
-    second = visit_no_show_consequence(partner=partner)
-    _prior_no_shows(partner, 1)
-    third = visit_no_show_consequence(partner=partner)
-
-    assert (first.pause_until, first.needs_review) == (None, False)
-    assert second.pause_until is not None and not second.needs_review
-    assert third.pause_until is not None and third.needs_review
+    assert visit_no_show_consequence(partner=partner).missed_in_a_row == 0
+    _prior_no_shows(partner, 1, days_ago=0)
+    assert visit_no_show_consequence(partner=partner).missed_in_a_row == 1
 
 
 def test_misses_outside_the_window_do_not_count() -> None:
     booked = create_booked_group(key_prefix="clock-window")
-    record_event(
-        partner=booked.partner,
-        kind=PartnerStandingEvent.Kind.VISIT_NO_SHOW,
-        source_kind="booking",
-        source_id=uuid.uuid4(),
-        occurred_at=timezone.now() - timedelta(days=45),
-    )
+    _prior_no_shows(booked.partner, 4, days_ago=45)
 
-    assert visit_no_show_consequence(partner=booked.partner).no_shows_in_window == 0
+    assert visit_no_show_consequence(partner=booked.partner).missed_in_a_row == 0
 
 
-def test_a_third_miss_pauses_the_partner_and_opens_a_review() -> None:
-    booked = create_booked_group(key_prefix="clock-third")
-    _prior_no_shows(booked.partner, 2)
+def test_a_second_miss_no_longer_pauses_instant_jobs() -> None:
+    """The old rule paused for 7 days from the second miss in 30 days; that is gone."""
+
+    booked = create_booked_group(key_prefix="clock-second")
+    _prior_no_shows(booked.partner, 1)
+    _move_start(booked, timezone.now() - timedelta(hours=WELL_PAST_HOURS))
+
+    settle_partner_no_show(booking_id=booked.booking.id)
+
+    assert PartnerProfile.objects.get(id=booked.partner.id).instant_paused_until is None
+    [partner_notice] = _notices("partner_job_missed")
+    assert "Missed jobs in a row: 2 of 5" in partner_notice.context["standing"]
+
+
+def test_a_fifth_miss_in_a_row_pauses_the_partner_and_opens_a_review() -> None:
+    booked = create_booked_group(key_prefix="clock-fifth")
+    _prior_no_shows(booked.partner, 4)
     _move_start(booked, timezone.now() - timedelta(hours=WELL_PAST_HOURS))
 
     settle_partner_no_show(booking_id=booked.booking.id)
 
     partner = PartnerProfile.objects.get(id=booked.partner.id)
     assert partner.instant_paused_until is not None
-    assert partner.instant_paused_until > timezone.now() + timedelta(days=6)
+    assert timezone.now() + timedelta(days=1) < partner.instant_paused_until
+    assert partner.instant_paused_until <= timezone.now() + timedelta(days=2)
     assert OperationsCase.objects.filter(
         kind=OperationsCase.Kind.LATE_NO_SHOW,
         partner_id=partner.id,
         severity=OperationsCase.Severity.HIGH,
     ).exists()
     [partner_notice] = _notices("partner_job_missed")
+    assert "5 booked jobs in a row" in partner_notice.context["standing"]
     assert "review your account" in partner_notice.context["standing"]
 
 

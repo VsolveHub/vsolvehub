@@ -13,8 +13,9 @@ both apps went on showing a visit from three weeks ago as booked.
    both sides are told — the Customer may wait, reschedule free or cancel with a full refund; the
    partner must set off or release.
 4. **End of the visit's local day, never arrived**: cancelled as a partner no-show with a full
-   refund and no fee (`settle_partner_no_show`), with a standing event, the owner's consequence,
-   an Operations case, and both sides told.
+   refund and no fee (`settle_partner_no_show`), with a standing event, the owner's consequence
+   (5 missed in a row: no instant jobs for 2 days; `partners.standing`), an Operations case, and
+   both sides told.
 5. **Arrived or started `M1_VISIT_STUCK_AFTER_HOURS` ago, no report**: an Operations case and a
    reminder to the partner; never closed automatically, because work may have been done and
    money may be owed (`flag_stuck_visits`).
@@ -106,20 +107,23 @@ def _pause_date(at: datetime) -> str:
 def standing_sentence(consequence: NoShowConsequence) -> str:
     """What this missed visit means for the partner, in one or two plain sentences."""
 
+    in_a_row = consequence.missed_in_a_row
     if consequence.needs_review and consequence.pause_until is not None:
         return (
-            f"You have missed {consequence.no_shows_in_window} jobs in "
-            f"{settings.M1_NO_SHOW_WINDOW_DAYS} days. Our team will review your account, and you "
-            f"will not get instant jobs until {_pause_date(consequence.pause_until)}."
+            f"You have missed {in_a_row} booked jobs in a row. Our team will review your "
+            f"account, and you will not get instant jobs until "
+            f"{_pause_date(consequence.pause_until)}."
         )
     if consequence.pause_until is not None:
         return (
-            f"This is your second missed job in {settings.M1_NO_SHOW_WINDOW_DAYS} days, so you "
-            f"will not get instant jobs until {_pause_date(consequence.pause_until)}."
+            f"You have missed {in_a_row} booked jobs in a row, so you will not get instant jobs "
+            f"until {_pause_date(consequence.pause_until)}."
         )
     return (
-        f"If you miss another job within {settings.M1_NO_SHOW_WINDOW_DAYS} days, you will not "
-        f"get instant jobs for {settings.M1_NO_SHOW_PAUSE_DAYS} days."
+        f"Missed jobs in a row: {in_a_row} of {settings.M1_NO_SHOW_PAUSE_AT}. At "
+        f"{settings.M1_NO_SHOW_PAUSE_AT}, you will not get instant jobs for "
+        f"{settings.M1_NO_SHOW_PAUSE_DAYS} days. Going to your next booked job starts the count "
+        f"again."
     )
 
 
@@ -136,15 +140,14 @@ def _apply_consequence(*, booking: Booking, consequence: NoShowConsequence) -> N
             kind=OperationsCase.Kind.LATE_NO_SHOW,
             severity=OperationsCase.Severity.HIGH,
             summary=(
-                f"Review this partner: {consequence.no_shows_in_window} missed visits in "
-                f"{settings.M1_NO_SHOW_WINDOW_DAYS} days"
+                f"Review this partner: {consequence.missed_in_a_row} booked visits missed in a row"
             ),
             detail=(
                 "Paused from instant and same-day offers automatically. Decide whether the "
                 "account should be suspended."
             ),
             partner_id=partner.id,
-            idempotency_key=f"no-show-review:{partner.id}:{consequence.no_shows_in_window}",
+            idempotency_key=f"no-show-review:{partner.id}:{booking.id}",
         )
 
 

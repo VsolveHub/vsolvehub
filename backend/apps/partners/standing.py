@@ -172,38 +172,80 @@ def pattern_reached(
 class NoShowConsequence:
     """What a partner's latest missed home visit means for them, by the owner's rule."""
 
-    #: Missed visits inside `M1_NO_SHOW_WINDOW_DAYS`, the latest included.
-    no_shows_in_window: int
+    #: Missed visits in a row, the latest included (`missed_visits_in_a_row`).
+    missed_in_a_row: int
     #: No instant or same-day offers until then; `None` when this miss does not pause them.
     pause_until: datetime | None
     #: Whether Operations must now review the partner.
     needs_review: bool
 
 
+def missed_visits_in_a_row(*, partner: PartnerProfile, at: datetime | None = None) -> int:
+    """How many booked home visits this partner has missed since they last showed up to one.
+
+    A visit counts as shown up to once the partner marked Arrived (`Booking.arrived_at`); that
+    resets the count. Misses and visits are ordered by when each visit was due, not by when the
+    miss was recorded (at the end of the visit's day), so a morning no-show followed by an
+    afternoon visit the partner did come to is not "in a row". Only misses recorded inside
+    `M1_NO_SHOW_WINDOW_DAYS` count, so a miss from months ago never starts a new streak.
+    """
+
+    # Local: `commerce` builds on `partners`, so a module-level import would cycle.
+    from apps.commerce.models import Booking  # noqa: PLC0415
+
+    now = at or timezone.now()
+    misses = list(
+        PartnerStandingEvent.objects.filter(
+            partner=partner,
+            kind=PartnerStandingEvent.Kind.VISIT_NO_SHOW,
+            occurred_at__gte=now - timedelta(days=settings.M1_NO_SHOW_WINDOW_DAYS),
+        ).values_list("source_id", "occurred_at")
+    )
+    if not misses:
+        return 0
+    due_at = dict(
+        Booking.objects.filter(
+            id__in=[source_id for source_id, _ in misses if source_id is not None]
+        ).values_list("id", "scheduled_start")
+    )
+    last_showed_up = (
+        Booking.objects.filter(partner=partner, arrived_at__isnull=False)
+        .order_by("-scheduled_start")
+        .values_list("scheduled_start", flat=True)
+        .first()
+    )
+    if last_showed_up is None:
+        return len(misses)
+    # A miss whose visit cannot be read is placed at the moment it was recorded.
+    due = [
+        due_at.get(source_id, occurred_at) if source_id is not None else occurred_at
+        for source_id, occurred_at in misses
+    ]
+    return len([moment for moment in due if moment > last_showed_up])
+
+
 def visit_no_show_consequence(
     *, partner: PartnerProfile, at: datetime | None = None
 ) -> NoShowConsequence:
-    """The owner's rule for missed home visits (30 November 2026), read after the miss is recorded.
+    """The owner's rule for missed home visits, read after the miss is recorded.
 
-    First miss inside the window: a warning, nothing more. Second: no instant or same-day offers
-    for `M1_NO_SHOW_PAUSE_DAYS`. Third and beyond: the pause again, and an Operations review —
-    a person decides about suspension, never this function. The numbers are settings so the
-    owner can move them without a release.
+    Owner, 9 December 2026 (replacing the 30 November rule of a 7-day pause from the second miss
+    in 30 days): only `M1_NO_SHOW_PAUSE_AT` (5) missed visits **in a row** pause instant and
+    same-day offers, for `M1_NO_SHOW_PAUSE_DAYS` (2) days; each further miss in the same streak
+    starts the pause again. Showing up to a visit ends the streak. At `M1_NO_SHOW_REVIEW_AT` (5)
+    in a row Operations also reviews the partner — a person decides about suspension, never this
+    function. The numbers are settings so the owner can move them without a release.
     """
 
     now = at or timezone.now()
-    count = event_count(
-        partner=partner,
-        kind=PartnerStandingEvent.Kind.VISIT_NO_SHOW,
-        since=now - timedelta(days=settings.M1_NO_SHOW_WINDOW_DAYS),
-    )
+    in_a_row = missed_visits_in_a_row(partner=partner, at=now)
     pause_until = (
         now + timedelta(days=settings.M1_NO_SHOW_PAUSE_DAYS)
-        if count >= settings.M1_NO_SHOW_PAUSE_AT
+        if in_a_row >= settings.M1_NO_SHOW_PAUSE_AT
         else None
     )
     return NoShowConsequence(
-        no_shows_in_window=count,
+        missed_in_a_row=in_a_row,
         pause_until=pause_until,
-        needs_review=count >= settings.M1_NO_SHOW_REVIEW_AT,
+        needs_review=in_a_row >= settings.M1_NO_SHOW_REVIEW_AT,
     )
