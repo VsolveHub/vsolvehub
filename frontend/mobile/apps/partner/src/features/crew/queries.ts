@@ -6,14 +6,12 @@ import {
   getStableIdempotencyKey,
   request,
   unwrap,
-  type Schemas,
 } from "@vsolve/api-client";
 import { SESSION_STATE } from "@vsolve/query/native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { describeLocalFile, getApiClient, uploadToSignedUrl } from "@vsolve/mobile-core";
+import { getApiClient } from "@vsolve/mobile-core";
 import { registrationKeys } from "@/features/capability/queries";
-import { isUploadExpired, type UploadProgress } from "@/features/application/model/upload";
 import type {
   CrewMemberInput,
   CrewMemberPatch,
@@ -206,104 +204,71 @@ export function useArchiveCrewMember() {
   });
 }
 
-/* ---------------------------------------------------------------------------
-   Identity documents (contract 1.58.0)
-   --------------------------------------------------------------------------- */
-
-export type CrewDocumentKind = Schemas["CrewDocumentKindEnum"];
-
-/** A photo or PDF chosen on the device. The web passes a `File`; native keeps the picker URI. */
-export interface CrewDocumentFile {
-  readonly uri: string;
-  readonly name: string;
-  readonly size: number;
-  readonly mimeType: string;
-}
-
-export interface CrewDocumentUploadInput {
-  readonly membershipId: string;
-  readonly kind: CrewDocumentKind;
-  readonly file: CrewDocumentFile;
-  readonly onProgress?: (progress: UploadProgress) => void;
-}
-
 /**
- * Upload one identity document for one worker.
+ * Put a removed person back on the roster — the person, not a re-typed number.
  *
- * The same three-step shape as the KYC upload — hash, signed PUT straight to
- * storage, confirm — and it reuses that feature's helpers rather than growing a
- * second copy of them. Kept as one mutation for the same reason: an upload
- * requested and never confirmed is an orphan the server has to sweep up, and a
- * caller able to invoke the steps separately would eventually leave one behind.
- *
- * ## Why the bytes are hashed here and not just sent
- *
- * The digest is declared before the transfer and Django streams the stored
- * object back to compare it. Without that, "the upload succeeded" is a claim
- * made by the party who benefits from it, and what reaches a reviewer is
- * whatever actually landed in the bucket. A mismatch fails here rather than at
- * somebody's desk.
- *
- * Nothing is retried automatically. Both the transfer and the confirm are
- * expensive enough that a second attempt should be a deliberate press.
+ * The Partner only ever sees the last four digits of a number, so re-adding a removed person by
+ * phone was never possible; this takes the membership id and needs no number. Restoring somebody
+ * who is already active answers `200` with the same record, so a double tap is harmless.
  */
-export function useUploadCrewDocument() {
+export function useRestoreCrewMember() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: CrewDocumentUploadInput) => {
-      const report = (progress: UploadProgress) => input.onProgress?.(progress);
-
-      report({ phase: "hashing", percent: 0 });
-      // Size and digest both come from the bytes on disk, so they describe exactly what is sent.
-      const facts = await describeLocalFile(input.file.uri);
-
-      report({ phase: "requesting", percent: 0 });
-      const grant = await request(() =>
-        getApiClient().POST("/api/v1/partner/crew/{membership_id}/documents/", {
-          params: { path: { membership_id: input.membershipId } },
-          body: {
-            kind: input.kind,
-            content_type: input.file.mimeType,
-            size_bytes: facts.sizeBytes,
-            sha256: facts.sha256,
-          },
+    mutationFn: (membershipId: string) =>
+      request(() =>
+        getApiClient().POST("/api/v1/partner/crew/{membership_id}/restore/", {
+          params: { path: { membership_id: membershipId } },
         }),
-      );
-
-      // A deadline already past means the clock or the round trip is badly off;
-      // sending bytes at it would waste the whole transfer.
-      if (isUploadExpired(grant.expires_at)) {
-        throw new Error("That upload link expired before it was used.");
-      }
-
-      report({ phase: "uploading", percent: 0 });
-      await uploadToSignedUrl({
-        uri: input.file.uri,
-        contentType: input.file.mimeType,
-        url: grant.upload_url,
-        onProgress: (fraction) => report({ phase: "uploading", percent: Math.round(fraction * 100) }),
-      });
-
-      report({ phase: "finalizing", percent: 100 });
-      const member = await request(() =>
-        getApiClient().PUT("/api/v1/partner/crew/{membership_id}/documents/", {
-          params: { path: { membership_id: input.membershipId } },
-          body: { document_id: grant.document_id },
-        }),
-      );
-
-      report({ phase: "done", percent: 100 });
-      return member;
-    },
+      ),
     onSuccess: (member) => {
       applyMember(queryClient, member);
     },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: registrationKeys.crew() });
+    retry: false,
+  });
+}
+
+/**
+ * Delete a removed person for good.
+ *
+ * Allowed only for someone who was never named on any shift-day; anybody who worked a day stays
+ * on the list of removed people because that day still reads their name, and the server says so
+ * with `m2_crew_has_history`. A repeat answers `404`, which is the same end state, so it is
+ * treated as done.
+ */
+export function useDeleteCrewMember() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (membershipId: string) => {
+      try {
+        await request(() =>
+          getApiClient().DELETE("/api/v1/partner/crew/{membership_id}/", {
+            params: { path: { membership_id: membershipId } },
+          }),
+        );
+      } catch (error) {
+        if (!(error instanceof ApiRequestError && error.status === 404)) throw error;
+      }
+      return membershipId;
+    },
+    onSuccess: (membershipId) => {
+      queryClient.setQueryData<CrewRoster>(registrationKeys.crew(), (roster) =>
+        roster
+          ? {
+              ...roster,
+              members: roster.members.filter((entry) => entry.membership_id !== membershipId),
+            }
+          : roster,
+      );
     },
     retry: false,
   });
+}
+
+/** The person has worked a day, so they stay on the removed list: a refusal worth naming. */
+export function isCrewHasHistoryRefusal(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.code === "m2_crew_has_history";
 }
 
 function applyMember(

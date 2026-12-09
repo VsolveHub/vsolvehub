@@ -98,7 +98,7 @@ export function ProblemSheet({
         {view === "fewer" ? <Text className="text-sm text-text-secondary">{t("work.problemSheet.fewerHint")}</Text> : null}
         {view === "cancel" ? (
           <View className="gap-3">
-            <Text className="text-sm text-text-secondary">{CALL_SUPPORT_TO_CANCEL}</Text>
+            <Text className="text-sm text-text-secondary">{t(CALL_SUPPORT_TO_CANCEL)}</Text>
             <BookingSupport reference={engagementId} />
           </View>
         ) : null}
@@ -182,19 +182,20 @@ function SafetyReport({
   if (report.isSuccess) {
     return (
       <View className="flex-col gap-3">
-        <Text className="text-sm font-semibold text-text">{SAFETY_LOGGED}</Text>
+        <Text className="text-sm font-semibold text-text">{t(SAFETY_LOGGED)}</Text>
         <Button onPress={onDone}>{t("common.done")}</Button>
       </View>
     );
   }
 
-  const severityOptions = SHIFT_SAFETY_SEVERITIES.map((value) => ({ value, label: SEVERITY_LABEL[value] }));
-  const kindLabel = SAFETY_KIND_TILES.find((tile) => tile.value === kind)?.label ?? kind;
+  const severityOptions = SHIFT_SAFETY_SEVERITIES.map((value) => ({ value, label: t(SEVERITY_LABEL[value]) }));
+  const kindTiles = SAFETY_KIND_TILES.map((tile) => ({ value: tile.value, label: t(tile.labelKey) }));
+  const kindLabel = kindTiles.find((tile) => tile.value === kind)?.label ?? kind;
 
   return (
     <View className="flex-col gap-4">
       <TileRow label={t("work.problemSheet.safety.howBad")} options={severityOptions} value={severity} onChange={setSeverity} disabled={report.isPending} />
-      <TileRow label={t("work.problemSheet.safety.what")} options={SAFETY_KIND_TILES} value={kind} onChange={setKind} disabled={report.isPending} />
+      <TileRow label={t("work.problemSheet.safety.what")} options={kindTiles} value={kind} onChange={setKind} disabled={report.isPending} />
       <Textarea accessibilityLabel={t("work.problemSheet.safety.note")} placeholder={t("work.problemSheet.safety.note")} value={note} onChangeText={setNote} maxLength={8000} rows={2} editable={!report.isPending} />
       <Button
         onPress={() =>
@@ -203,7 +204,7 @@ function SafetyReport({
             : report.mutate({
                 severity,
                 categoryCode: kind,
-                description: note.trim() === "" ? `${SEVERITY_LABEL[severity]} — ${kindLabel}` : note,
+                description: note.trim() === "" ? `${t(SEVERITY_LABEL[severity])} — ${kindLabel}` : note,
                 occurredAt: null,
                 stageId,
               })
@@ -214,7 +215,7 @@ function SafetyReport({
       >
         {t("work.problemSheet.safety.logIt")}
       </Button>
-      <Text className="text-xs text-text-muted">{SAFETY_LOGGED}</Text>
+      <Text className="text-xs text-text-muted">{t(SAFETY_LOGGED)}</Text>
       {report.isError ? <Failure error={report.error} /> : null}
     </View>
   );
@@ -222,12 +223,13 @@ function SafetyReport({
 
 type CustomerIssueKind = PartnerCrewNoShowReason | "pay_less" | "site_not_ready" | "other";
 
-const CUSTOMER_ISSUE_TILES: readonly { readonly value: CustomerIssueKind; readonly label: string }[] = [
-  { value: "gate_locked", label: NO_SHOW_REASON_LABEL.gate_locked },
-  { value: "customer_no_show", label: NO_SHOW_REASON_LABEL.customer_no_show },
-  { value: "pay_less", label: "Asked to pay less" },
-  { value: "site_not_ready", label: "Site not ready" },
-  { value: "other", label: "Other" },
+/** `labelKey` is a catalogue key; resolve with `t` at render time. */
+const CUSTOMER_ISSUE_TILES: readonly { readonly value: CustomerIssueKind; readonly labelKey: string }[] = [
+  { value: "gate_locked", labelKey: NO_SHOW_REASON_LABEL.gate_locked },
+  { value: "customer_no_show", labelKey: NO_SHOW_REASON_LABEL.customer_no_show },
+  { value: "pay_less", labelKey: "work.problemSheet.customer.payLess" },
+  { value: "site_not_ready", labelKey: "work.problemSheet.customer.siteNotReady" },
+  { value: "other", labelKey: "work.problemSheet.customer.other" },
 ];
 
 function isNoShowReason(kind: CustomerIssueKind): kind is PartnerCrewNoShowReason {
@@ -262,7 +264,7 @@ function CustomerIssue({
 
   return (
     <View className="flex-col gap-4">
-      <TileRow label={t("work.problemSheet.customer.whatHappened")} options={CUSTOMER_ISSUE_TILES} value={kind} onChange={setKind} disabled={noShow.isPending} />
+      <TileRow label={t("work.problemSheet.customer.whatHappened")} options={CUSTOMER_ISSUE_TILES.map((tile) => ({ value: tile.value, label: t(tile.labelKey) }))} value={kind} onChange={setKind} disabled={noShow.isPending} />
       {kind === null ? null : viaNoShow ? (
         <View className="gap-3">
           <Button variant="danger" onPress={() => setConfirming(true)} disabled={noShow.isPending}>{t("visit.actionBar.noShow.confirm")}</Button>

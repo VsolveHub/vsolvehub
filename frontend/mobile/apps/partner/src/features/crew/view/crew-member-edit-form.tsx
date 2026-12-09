@@ -1,14 +1,25 @@
 // Ported from frontend/apps/partner/features/crew/view/crew-member-edit-form.tsx
-import { Badge, Button, ErrorState, Field, Input, Sheet, Text, useT } from "@vsolve/mobile-ui";
+import { Button, ErrorState, Sheet, useT } from "@vsolve/mobile-ui";
 import { useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import type { CrewMemberPatch } from "@/features/capability/adapters/wire";
 
 import type { CrewRow } from "../adapters/roster";
-import { CrewDocumentUploader } from "./crew-document-uploader";
-import { CrewGenderField, type CrewGender } from "./crew-gender";
+import type { CrewGender } from "./crew-gender";
+import { CrewMemberFields } from "./crew-member-fields";
 
+/**
+ * Editing one person on this agency's roster — the same four things the add form asks.
+ *
+ * The name is this agency's label for them (a per-roster name, so a typo fix cannot rename the
+ * person on another agency's screen). The number is shown and not editable: it *is* the identity.
+ * Gender is editable and the server decides whether the edit lands (`m2_crew_gender_conflict`).
+ * No skills, no documents.
+ *
+ * Keyed by the container on the membership being edited, so opening a different person remounts
+ * it with their values.
+ */
 export function CrewMemberEditForm({
   row,
   open,
@@ -16,7 +27,6 @@ export function CrewMemberEditForm({
   onSubmit,
   pending = false,
   submitError = null,
-  skillOptions = [],
 }: {
   readonly row: CrewRow | null;
   readonly open: boolean;
@@ -24,24 +34,18 @@ export function CrewMemberEditForm({
   readonly onSubmit: (membershipId: string, patch: CrewMemberPatch) => void;
   readonly pending?: boolean;
   readonly submitError?: string | null;
-  readonly skillOptions?: readonly { readonly code: string; readonly label: string }[];
 }) {
   const t = useT();
   const [displayName, setDisplayName] = useState(row?.name ?? "");
-  const [skillCodes, setSkillCodes] = useState<readonly string[]>(row?.skillCodes ?? []);
   const [isSupervisor, setIsSupervisor] = useState(row?.isSupervisor ?? false);
   const [gender, setGender] = useState<CrewGender>(row?.gender ?? "");
   const trimmedName = displayName.trim();
-  const nameProblem = trimmedName === "" ? "Give them a name your team will recognise." : null;
+  const nameProblem = trimmedName === "" ? t("crew.edit.nameRequired") : null;
   const hasChanges = useMemo(
     () =>
       row !== null &&
-      (trimmedName !== row.name ||
-        isSupervisor !== row.isSupervisor ||
-        gender !== row.gender ||
-        skillCodes.length !== row.skillCodes.length ||
-        skillCodes.some((code) => !row.skillCodes.includes(code))),
-    [gender, isSupervisor, row, skillCodes, trimmedName],
+      (trimmedName !== row.name || isSupervisor !== row.isSupervisor || gender !== row.gender),
+    [gender, isSupervisor, row, trimmedName],
   );
 
   if (row === null) return null;
@@ -52,71 +56,24 @@ export function CrewMemberEditForm({
       onOpenChange={(next) => {
         if (!pending) onOpenChange(next);
       }}
-      title={`Edit ${row.name}`}
-      description={t("crew.edit.description")}
+      title={t("crew.edit.title", { name: row.name })}
     >
-      <View className="gap-5">
-        <Field
-          label={t("crew.form.nameLabel")}
-          description={t("crew.edit.nameDescription")}
-          error={nameProblem ?? undefined}
-          required
-        >
-          <Input value={displayName} editable={!pending} onChangeText={setDisplayName} autoComplete="off" />
-        </Field>
-        <View className="rounded-card border border-line bg-surface-sunken p-3">
-          <Text className="text-sm font-semibold text-text">{row.phoneMasked}</Text>
-          <Text className="mt-1 text-xs leading-5 text-text-secondary">
-            {t("crew.edit.phoneNote")}
-          </Text>
-        </View>
-        {skillOptions.length > 0 ? (
-          <View>
-            <Text className="text-sm font-semibold text-text">
-              {t("crew.form.whatTheyDo")}{" "}<Text className="font-normal text-text-muted">{t("ui.serviceRating.optional")}</Text>
-            </Text>
-            <View className="mt-2 flex-row flex-wrap gap-2">
-              {skillOptions.map((skill) => {
-                const selected = skillCodes.includes(skill.code);
-                return (
-                  <Pressable
-                    key={skill.code}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: selected, disabled: pending }}
-                    disabled={pending}
-                    onPress={() =>
-                      setSkillCodes((current) =>
-                        selected ? current.filter((code) => code !== skill.code) : [...current, skill.code],
-                      )
-                    }
-                    className={
-                      selected
-                        ? "min-h-11 items-center justify-center rounded-control border border-action bg-selected-surface px-3"
-                        : "min-h-11 items-center justify-center rounded-control border border-line px-3"
-                    }
-                  >
-                    <Text className="text-sm text-text-secondary">{skill.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        ) : null}
-        <CrewGenderField value={gender} onChange={setGender} disabled={pending} />
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: isSupervisor, disabled: pending }}
+      <View className="gap-4">
+        <CrewMemberFields
+          name={displayName}
+          onName={setDisplayName}
+          nameError={nameProblem}
+          phoneMasked={row.phoneMasked}
+          showProblems
+          gender={gender}
+          onGender={setGender}
+          isSupervisor={isSupervisor}
+          onSupervisor={setIsSupervisor}
           disabled={pending}
-          onPress={() => setIsSupervisor((value) => !value)}
-          className="flex-row items-start gap-3"
-        >
-          <View className={isSupervisor ? "mt-0.5 h-5 w-5 rounded border border-action bg-action" : "mt-0.5 h-5 w-5 rounded border border-line"} />
-          <View className="flex-1">
-            <Text className="text-sm text-text-secondary">{t("crew.form.supervisorLabel")}</Text>
-            <Text className="mt-0.5 text-xs leading-5 text-text-muted">{t("crew.edit.supervisorHelp")}</Text>
-          </View>
-        </Pressable>
-        {submitError ? <ErrorState inline title={t("crew.edit.errorTitle")} message={submitError} /> : null}
+        />
+        {submitError ? (
+          <ErrorState inline title={t("crew.edit.errorTitle")} message={submitError} />
+        ) : null}
         <View className="flex-row flex-wrap gap-3">
           <Button
             disabled={!hasChanges || nameProblem !== null}
@@ -126,7 +83,6 @@ export function CrewMemberEditForm({
               if (nameProblem !== null) return;
               onSubmit(row.membershipId, {
                 display_name: trimmedName,
-                skill_codes: [...skillCodes],
                 is_supervisor: isSupervisor,
                 gender,
               });
@@ -137,18 +93,6 @@ export function CrewMemberEditForm({
           <Button variant="ghost" disabled={pending} onPress={() => onOpenChange(false)}>
             {t("common.cancel")}
           </Button>
-        </View>
-        <View className="mt-6 border-t border-line pt-5">
-          <View className="flex-row flex-wrap items-center justify-between gap-2">
-            <Text className="text-sm font-semibold text-text">{t("crew.edit.documentsTitle")}</Text>
-            {row.documentsVerified ? <Badge tone="success">{t("crew.edit.documentsChecked")}</Badge> : <Badge tone="warning">{t("crew.edit.documentsNotChecked")}</Badge>}
-          </View>
-          <Text className="mt-1 text-xs leading-5 text-text-secondary">
-            {t("crew.edit.documentsHint")}
-          </Text>
-          <View className="mt-3">
-            <CrewDocumentUploader row={row} />
-          </View>
         </View>
       </View>
     </Sheet>

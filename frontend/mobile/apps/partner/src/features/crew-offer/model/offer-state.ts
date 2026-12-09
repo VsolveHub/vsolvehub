@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/crew-offer/model/offer-state.ts
 import type { Schemas } from "@vsolve/api-client";
-import { formatMoney } from "@vsolve/mobile-ui";
+import { formatMoney, type useT } from "@vsolve/mobile-ui";
 
 /**
  * A crew offer in the lead's own terms, and what accepting one commits them to.
@@ -146,6 +146,31 @@ export function crewMathsLine(input: {
   return `${formatMoney(perWorker)} × ${input.headcount} × ${input.days}`;
 }
 
+/**
+ * "₹850 per person per day", or null when the server's day figure does not divide exactly by the
+ * headcount — a per-person figure the lead cannot check against the server's own is not printed.
+ */
+export function perHeadDayLine(
+  t: ReturnType<typeof useT>,
+  input: { readonly leadDayReceiptPaise: number; readonly headcount: number },
+): string | null {
+  const perWorker = perWorkerDayPaise(input.leadDayReceiptPaise, input.headcount);
+  return perWorker === null
+    ? null
+    : t("work.crewOfferPopup.perHeadDay", { amount: formatMoney(perWorker) });
+}
+
+/** The men and women asked for across every role — the server's per-role numbers, added. */
+export function mixTotals(lines: readonly Schemas["CrewMixLine"][]): {
+  readonly men: number;
+  readonly women: number;
+} {
+  return {
+    men: lines.reduce((sum, line) => sum + line.men, 0),
+    women: lines.reduce((sum, line) => sum + line.women, 0),
+  };
+}
+
 /** The half of the maths line that must not be softened. */
 export const PAID_DAILY = "paid daily by customer";
 
@@ -156,15 +181,16 @@ export const PAID_DAILY = "paid daily by customer";
  * printing "₹0/hr" would read as free overtime.
  */
 export function overtimeLine(
+  t: ReturnType<typeof useT>,
   hourlyPaise: number | null | undefined,
   standardDayHours: number | null | undefined,
 ): string | null {
   if (hourlyPaise === null || hourlyPaise === undefined || hourlyPaise <= 0) return null;
-  const rate = `Overtime ${formatMoney(hourlyPaise)}/hr/head`;
+  const rate = t("work.crewOfferState.overtime.base", { amount: formatMoney(hourlyPaise) });
   if (standardDayHours === null || standardDayHours === undefined || standardDayHours <= 0) {
     return rate;
   }
-  return `${rate} after ${standardDayHours} hrs`;
+  return t("work.crewOfferState.overtime.afterHours", { rate, hours: standardDayHours });
 }
 
 /** "Loading & shifting · Own tools" — at most two inclusions, joined. */

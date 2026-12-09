@@ -1,9 +1,8 @@
 // Ported from frontend/apps/partner/features/crew/adapters/roster.ts
-import {
-  readCrewStatus,
-  type CrewMemberInput,
-  type CrewMemberRecord,
-} from "@/features/capability/adapters/wire";
+import { crewPhoneDigits, crewPhoneProblem } from "@vsolve/query/native";
+import type { Translator } from "@vsolve/mobile-ui";
+
+import { readCrewStatus, type CrewMemberRecord } from "@/features/capability/adapters/wire";
 
 /**
  * The crew roster: who is on it, who may supervise, what a form must get right.
@@ -72,7 +71,7 @@ export function canReportAttendance(members: readonly CrewMemberRecord[]): boole
   return supervisors(members).length > 0;
 }
 
-export type CrewField = "display_name" | "phone_e164" | "skill_codes";
+export type CrewField = "display_name" | "phone_e164";
 
 export interface CrewProblem {
   readonly field: CrewField;
@@ -80,40 +79,26 @@ export interface CrewProblem {
 }
 
 /**
- * Indian mobile numbers in E.164.
- *
- * `+91` and ten digits starting 6–9, which is the range the Indian numbering
- * plan assigns to mobiles. Landlines are excluded deliberately: this number is
- * how a worker is identified globally and how a site supervisor reaches them, so
- * a desk number that resolves to an office is worse than a rejected form.
- *
- * The check is duplicated in Django and that is correct — this one saves a
- * round-trip on an obvious typo, and Django's is the one that decides.
- */
-const INDIAN_MOBILE = /^\+91[6-9]\d{9}$/;
-
-/**
  * Problems worth catching before the request.
  *
- * Short, for the reason `readiness.ts` gives: a client rule stricter than the
- * server's traps people who have done nothing wrong. Everything not listed goes
- * to Django and returns as a field error.
+ * Short, for the reason `readiness.ts` gives: a client rule stricter than the server's traps
+ * people who have done nothing wrong. Everything not listed goes to Django and returns as a field
+ * error. The number's own rule (ten digits, starting 6–9) lives with the shared `crewPhoneProblem`
+ * in `@vsolve/query`, which the Partner app uses too, so the two screens cannot disagree about
+ * what a valid number is.
  */
-export function crewProblems(input: CrewMemberInput): CrewProblem[] {
+export function crewProblems(
+  input: { readonly display_name: string; readonly phone_e164: string },
+  t: Translator["t"],
+): CrewProblem[] {
   const problems: CrewProblem[] = [];
 
   if (input.display_name.trim().length < 2) {
-    problems.push({
-      field: "display_name",
-      message: "Add the name your team knows this person by.",
-    });
+    problems.push({ field: "display_name", message: t("crew.problem.nameTooShort") });
   }
 
-  if (!INDIAN_MOBILE.test(input.phone_e164.trim())) {
-    problems.push({
-      field: "phone_e164",
-      message: "Enter a 10-digit mobile number. We use it to make sure nobody is double-booked.",
-    });
+  if (crewPhoneProblem(crewPhoneDigits(input.phone_e164)) !== null) {
+    problems.push({ field: "phone_e164", message: t("crew.problem.invalidPhone") });
   }
 
   return problems;
@@ -169,44 +154,14 @@ export interface CrewRow {
   readonly name: string;
   readonly phoneMasked: string;
   readonly isSupervisor: boolean;
-  readonly skillCodes: readonly string[];
-  /** Operations checked their documents. Never inferred from being on the roster. */
-  readonly documentsVerified: boolean;
   readonly isArchived: boolean;
   /**
    * `MAN` / `WOMAN` / `OTHER` / `UNDISCLOSED`, or `""` when nobody has recorded it.
    *
-   * Blank is the state that costs the Partner work rather than a cosmetic gap: a Customer who
-   * books three women is matched against recorded genders at accept and at assignment, so a
-   * roster of blanks passes dispatch and then fails at the gate. The roster screen says so.
+   * A Customer who books three women is matched against recorded genders at accept and at
+   * assignment, so a person with nothing on file fills a headcount and no gendered slot.
    */
   readonly gender: CrewMemberRecord["gender"];
-  /**
-   * Where each identity document stands, one entry per kind that has reached Operations.
-   *
-   * Empty and `documentsVerified: false` is the state that needs the Partner to act; a pending
-   * entry is the state that needs Operations to. The roster could not tell those apart before,
-   * so every unverified worker read as "waiting on Vsolve" and nobody uploaded anything.
-   */
-  readonly documents: readonly CrewDocumentState[];
-}
-
-export type CrewDocumentState = NonNullable<CrewMemberRecord["documents"]>[number];
-
-/** Required of every crew member before Operations verification can be earned. */
-export const REQUIRED_CREW_DOCUMENT_KINDS = ["GOVERNMENT_ID"] as const;
-
-/**
- * What this worker still needs from the Partner, as document kinds.
- *
- * A rejected document counts as outstanding: the Partner has to send a replacement, and a screen
- * that showed it as "done, rejected" would leave them waiting on Operations forever.
- */
-export function outstandingDocumentKinds(row: CrewRow): readonly string[] {
-  return REQUIRED_CREW_DOCUMENT_KINDS.filter((kind) => {
-    const state = row.documents.find((document) => document.kind === kind);
-    return state === undefined || state.status === "REJECTED";
-  });
 }
 
 export interface RosterView {
@@ -234,11 +189,8 @@ function toRow(member: CrewMemberRecord): CrewRow {
     name: member.display_name,
     phoneMasked: member.phone_masked,
     isSupervisor: member.is_supervisor,
-    skillCodes: member.skill_codes,
-    documentsVerified: member.documents_verified_at !== null,
     isArchived: readCrewStatus(member.status) === "ARCHIVED",
     gender: member.gender,
-    documents: member.documents ?? [],
   };
 }
 

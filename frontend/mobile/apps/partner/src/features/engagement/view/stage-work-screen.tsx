@@ -1,7 +1,8 @@
-// Ported from frontend/apps/partner/features/shift/view/shift-day-screen.tsx
-// and features/engagement/view stage evidence composer.
+// A project milestone: start it, add proof, send it for review. A crew day-hire day is NOT here —
+// that is `features/shift/view/shift-day-screen.tsx`, which has the crew, the evening count and the
+// settlement. A project milestone has none of those.
 import { describeError } from "@vsolve/query/native";
-import { Button, ErrorState, Input, Spinner, Text, formatMoney, useT } from "@vsolve/mobile-ui";
+import { Button, ErrorState, Input, Spinner, Text, useT } from "@vsolve/mobile-ui";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { View } from "react-native";
@@ -12,40 +13,22 @@ import {
   useSubmitStageEvidence,
   useUploadStageEvidence,
 } from "@/features/engagement/queries";
-import { useConfirmDaySettled } from "@/features/shift/queries";
 
 import { ProjectCompletionControl } from "./project-completion-control";
 
-export function ShiftDayScreen({ engagementId, stageId }: { engagementId: string; stageId: string }) {
-  return <StageWork engagementId={engagementId} stageId={stageId} mode="day" />;
-}
-
 export function StageScreen({ engagementId, stageId }: { engagementId: string; stageId: string }) {
-  return <StageWork engagementId={engagementId} stageId={stageId} mode="stage" />;
-}
-
-function StageWork({
-  engagementId,
-  stageId,
-  mode,
-}: {
-  engagementId: string;
-  stageId: string;
-  mode: "day" | "stage";
-}) {
   const t = useT();
   const engagement = usePartnerEngagement(engagementId);
   const start = useStartStage(engagementId);
   const upload = useUploadStageEvidence(engagementId);
   const submit = useSubmitStageEvidence(engagementId);
-  const settle = useConfirmDaySettled({ engagementId, stageId });
   const [note, setNote] = useState("");
 
   if (engagement.isPending) {
     return (
       <View className="flex-1 flex-row items-center justify-center gap-2 bg-canvas">
         <Spinner size="sm" />
-        <Text className="text-text-secondary">{t("screens.loadingThis", { mode })}</Text>
+        <Text className="text-text-secondary">{t("screens.loadingThis", { mode: "stage" })}</Text>
       </View>
     );
   }
@@ -75,19 +58,6 @@ function StageWork({
         {t("screens.addAPhoto")}
       </Button>
       <Input value={note} onChangeText={setNote} placeholder={t("screens.whatYouFinished")} />
-      {mode === "day" && stage.shift_summary?.settlement_status === "SETTLED" && stage.shift_summary.settlement_amount_paise !== null ? (
-        <Text className="text-sm font-semibold text-text">{t("screens.paid", { formatMoney: formatMoney(stage.shift_summary.settlement_amount_paise) })}</Text>
-      ) : null}
-      {mode === "day" && stage.shift_summary?.settlement_status === "SUPERVISOR_CLAIMED" ? (
-        <Text className="text-sm text-text-secondary">{t("screens.youTappedWaitingForTheCustomer")}</Text>
-      ) : null}
-      {mode === "day" &&
-      stage.shift_summary?.settlement_status === "CUSTOMER_CLAIMED" &&
-      stage.shift_summary.settlement_amount_paise !== null ? (
-        <Button loading={settle.isPending} loadingLabel={t("work.settlement.recording")} onPress={() => settle.mutate()}>
-          {`Got paid ${formatMoney(stage.shift_summary.settlement_amount_paise)}`}
-        </Button>
-      ) : null}
       <Button
         disabled={note.trim() === ""}
         loading={submit.isPending}
@@ -102,7 +72,7 @@ function StageWork({
       >
         {t("rentals.ads.submitForReview")}
       </Button>
-      {mode === "stage" && engagement.data ? <ProjectCompletionControl engagement={engagement.data} /> : null}
+      {engagement.data ? <ProjectCompletionControl engagement={engagement.data} /> : null}
       {start.error ? <Text className="text-sm text-danger-text">{describeError(start.error, "mutation").message}</Text> : null}
       {upload.error ? <Text className="text-sm text-danger-text">{upload.error instanceof Error ? upload.error.message : "The photo did not upload."}</Text> : null}
       {submit.error ? <Text className="text-sm text-danger-text">{describeError(submit.error, "mutation").message}</Text> : null}
