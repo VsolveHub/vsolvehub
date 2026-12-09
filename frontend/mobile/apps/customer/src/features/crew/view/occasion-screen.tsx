@@ -100,7 +100,7 @@ export function OccasionTypeCards({
                 className={`relative min-h-[108px] flex-1 items-center justify-center rounded-[20px] border p-3.5 active:scale-[0.97] ${
                   checked
                     ? "border-navy-900 bg-selected-surface shadow-sm"
-                    : "border-line bg-surface shadow-2xs"
+                    : "border-line bg-surface shadow-transparent"
                 }`}
               >
                 <View className="absolute right-2.5 top-2.5">

@@ -35,7 +35,7 @@ export function Segmented({ label, options, value, onChange, disabled = false }:
             disabled={disabled}
             onPress={() => onChange(option.value)}
             className={`min-h-10 flex-1 items-center justify-center rounded-[9px] px-1 ${
-              checked ? "bg-surface shadow-sm" : "bg-transparent"
+              checked ? "bg-surface shadow-sm" : "bg-transparent shadow-transparent"
             } ${disabled ? "opacity-60" : ""}`}
           >
             <Text

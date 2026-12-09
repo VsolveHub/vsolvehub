@@ -3,7 +3,7 @@ import { webBaseUrl } from "@vsolve/mobile-core";
 import { COLOR_TOKENS, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
-import { Bell, FileText, LifeBuoy, RotateCcw, ShieldCheck, User } from "lucide-react-native";
+import { Bell, FileText, LifeBuoy, Pencil, RotateCcw, ShieldCheck, User } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -13,6 +13,7 @@ import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useCustomerProfile } from "@/features/account/queries";
 import { requestOpenNotifications } from "@/features/notifications/alerts-bus";
 import { useUnreadNotificationCount } from "@/features/notifications/queries";
+import { profileInitials } from "@/features/session/profile-initials";
 import { useIsDesktop } from "@/lib/responsive";
 import { DesktopAccountNav, type AccountSectionKey } from "./desktop-account-nav";
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
@@ -34,7 +35,7 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
   const router = useRouter();
   const profile = useCustomerProfile();
   const unreadCount = useUnreadNotificationCount(true);
-  const unreadTotal = unreadCount.data?.unread ?? 1;
+  const unreadTotal = unreadCount.data?.unread ?? 0;
   const [refreshing, setRefreshing] = useState(false);
   const [activeSection, setActiveSection] = useState<AccountSectionKey>(initialSection);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -68,18 +69,14 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
   }
 
   const person = profile.data;
-  // The customer's own name, else the number or email they signed in with: never a stand-in name.
-  const name = person.display_name || person.full_name || person.phone_number || person.email || "Your account";
-  // An initial only from a real name; without one the avatar shows the person icon.
-  const userInitial = (person.display_name || person.full_name || "").trim().charAt(0).toUpperCase();
-
-  const memberSince = person.date_joined
-    ? `V Solve Hub member since ${new Date(person.date_joined).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })}.`
-    : null;
+  // As on the web: the customer's own name over their number (or email). Without a name the
+  // number or email is the heading, once: never a stand-in name.
+  const ownName = person.display_name?.trim() || person.full_name?.trim() || null;
+  // "+91 98765 43210", the web's spacing.
+  const contact = person.phone_number?.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2") || person.email || null;
+  const heading = ownName ?? contact ?? "Your account";
+  // Initials only from a real name; without one the avatar shows the person icon.
+  const userInitial = profileInitials(person);
 
   if (isDesktop) {
     return (
@@ -96,9 +93,6 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
           <View>
             <Text className="text-4xl font-extrabold leading-[1.15] tracking-tight text-navy-900">
               Your profile
-            </Text>
-            <Text className="mt-2 text-base leading-relaxed text-text-muted">
-              Manage your details, preferences and devices.
             </Text>
           </View>
 
@@ -121,45 +115,30 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
                 <View className="min-w-0 flex-1 gap-5">
                   {/* 1. Dark Navy Profile Hero Card */}
                   <View className="overflow-hidden rounded-2xl bg-[#0B162C] p-6 shadow-sm">
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center gap-4">
-                        {/* Avatar with initial */}
-                        <View className="size-[4.5rem] shrink-0 items-center justify-center rounded-full bg-white shadow-md">
-                          {userInitial ? (
-                            <Text className="text-3xl font-extrabold text-[#0B162C]">{userInitial}</Text>
-                          ) : (
-                            <User size={30} color={COLOR_TOKENS.text} />
-                          )}
-                        </View>
-
-                        {/* User Details */}
-                        <View className="min-w-0">
-                          <Text className="text-xs font-bold uppercase tracking-[0.12em] text-text-muted">
-                            PERSONAL PROFILE
-                          </Text>
-                          <Text className="mt-0.5 text-3xl font-bold leading-tight text-white">
-                            {name}
-                          </Text>
-                          {memberSince ? (
-                            <Text className="mt-1 text-sm text-text-muted">
-                              {memberSince}
-                            </Text>
-                          ) : null}
-                        </View>
+                    <View className="flex-row items-center gap-4">
+                      {/* Avatar with initial */}
+                      <View className="size-[4.5rem] shrink-0 items-center justify-center rounded-full bg-white shadow-md">
+                        {userInitial ? (
+                          <Text className="text-3xl font-extrabold text-[#0B162C]">{userInitial}</Text>
+                        ) : (
+                          <User size={30} color={COLOR_TOKENS.text} />
+                        )}
                       </View>
 
-                      {/* Orange Outline Edit Button */}
+                      {/* User Details */}
+                      <View className="min-w-0 flex-1">
+                        <Text className="text-2xl font-bold leading-tight text-white">{heading}</Text>
+                        {ownName && contact ? <Text className="mt-1 text-sm text-white/70">{contact}</Text> : null}
+                      </View>
+
+                      {/* Pencil in the card's top corner */}
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="Edit profile"
                         onPress={() => setIsEditingProfile(true)}
-                        className="flex-row items-center gap-1.5 rounded-xl border border-action px-4 py-2 active:bg-action/10 hover:bg-action/10"
+                        className="-mr-2 -mt-2 size-11 items-center justify-center self-start rounded-full active:bg-white/10"
                       >
-                        <Svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke={COLOR_TOKENS.actionStrong} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-                          <Path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                          <Path d="m15 5 4 4" />
-                        </Svg>
-                        <Text className="text-sm font-bold text-action-strong">Edit</Text>
+                        <Pencil size={20} color={COLOR_TOKENS.action} />
                       </Pressable>
                     </View>
                   </View>
@@ -398,18 +377,15 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
           <Text className="text-3xl font-extrabold leading-[1.15] tracking-tight text-navy-900">
             Your profile
           </Text>
-          <Text className="mt-1 text-sm leading-relaxed text-text-muted">
-            Manage your details, preferences and devices.
-          </Text>
         </View>
   
         {/* 3. Dark Navy Profile Hero Card */}
         <View className="mt-5 rounded-2xl bg-[#0B162C] p-4 shadow-sm">
-          <View className="flex-row items-center gap-3.5">
+          <View className="relative flex-row items-center gap-3 min-[360px]:gap-3.5">
             {/* Avatar with initial */}
-            <View className="size-16 shrink-0 items-center justify-center rounded-full bg-white shadow-xs">
+            <View className="size-14 shrink-0 items-center justify-center rounded-full bg-white shadow-xs min-[360px]:size-16">
               {userInitial ? (
-                <Text className="text-3xl font-extrabold text-[#0B162C]">{userInitial}</Text>
+                <Text className="text-2xl font-extrabold text-[#0B162C] min-[360px]:text-3xl">{userInitial}</Text>
               ) : (
                 <User size={28} color={COLOR_TOKENS.text} />
               )}
@@ -417,31 +393,19 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
   
             {/* User Details */}
             <View className="min-w-0 flex-1">
-              <Text className="text-xs font-bold uppercase tracking-[0.12em] text-text-muted">
-                PERSONAL PROFILE
-              </Text>
-              <Text className="mt-0.5 text-2xl font-bold leading-tight text-white">
-                {name}
-              </Text>
-              {memberSince ? (
-                <Text className="mt-1 text-xs text-text-muted">
-                  {memberSince}
-                </Text>
-              ) : null}
+              <Text className="pr-8 text-lg font-bold leading-tight text-white min-[360px]:text-xl">{heading}</Text>
+              {ownName && contact ? <Text className="mt-1 text-xs text-white/70 min-[360px]:text-sm">{contact}</Text> : null}
             </View>
-  
-            {/* Orange Outline Edit Button */}
+
+            {/* Pencil in the card's top corner */}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Edit profile"
               onPress={() => router.push("/account/edit")}
-              className="flex-row items-center gap-1.5 rounded-xl border border-action px-3.5 py-1.5 active:bg-action/10"
+              // Out of the row, so it takes no width from the name and number.
+              className="absolute -right-2 -top-2 size-11 items-center justify-center rounded-full active:bg-white/10"
             >
-              <Svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke={COLOR_TOKENS.actionStrong} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-                <Path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                <Path d="m15 5 4 4" />
-              </Svg>
-              <Text className="text-sm font-bold text-action-strong">Edit</Text>
+              <Pencil size={20} color={COLOR_TOKENS.action} />
             </Pressable>
           </View>
         </View>

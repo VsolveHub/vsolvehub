@@ -17,6 +17,7 @@ import { getActiveSafetyStories } from "@/features/stories/queries";
 import { SafetyStoriesTray } from "@/features/stories/view/safety-stories-tray";
 import { getActiveHeroSlides } from "@/features/home/hero-slides";
 import { HeroCarousel } from "@/features/home/hero-carousel";
+import { MobileAppSection } from "@/features/home/mobile-app-section";
 import { catalogCategoryHref } from "@/lib/routes";
 import { GroupedCategoryTile } from "@/features/catalog/components/grouped-category-tile";
 import { HomeSearchField } from "@/features/catalog/components/home-search-field";
@@ -33,13 +34,23 @@ export const metadata: Metadata = {
 
 export const revalidate = 300;
 
+const APPROACH_ICON_PROPS = {
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
+
 const APPROACH = [
   {
     title: "1. Request",
     body: "Detail your needs through our intuitive platform. We analyze the scope instantly.",
     icon: (
-      <svg viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-        <path d="M15.042 21.672 13.684 16.6m0 0-2.51 2.225.569-9.47 5.227 7.917-3.286-.672ZM12 2.25V4.5m5.834.166-1.591 1.591M20.25 10.5H18M7.757 14.743l-1.59 1.59M6 10.5H3.75m4.007-5.834L6.166 3.075m11.226 10.155a5.25 5.25 0 0 1-5.756 8.356L12 21v-4.5Z" />
+      <svg {...APPROACH_ICON_PROPS}>
+        <path d="M12 3v3m7 1-2 2M5 7l2 2m-4 4h3m11 0h3M8.5 15.5l-1 5 4.5-3 4.5 3-1-5" />
+        <circle cx="12" cy="12" r="3.5" />
       </svg>
     ),
   },
@@ -47,8 +58,9 @@ const APPROACH = [
     title: "2. Match",
     body: "We pair you with a top-tier, rigorously vetted professional suited for your specific task.",
     icon: (
-      <svg viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-        <path d="M9 12.75 11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 0 1-1.043 3.296 3.745 3.745 0 0 1-3.296 1.043A3.745 3.745 0 0 1 12 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 0 1-3.296-1.043 3.745 3.745 0 0 1-1.043-3.296A3.745 3.745 0 0 1 3 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 0 1 1.043-3.296 3.746 3.746 0 0 1 3.296-1.043A3.746 3.746 0 0 1 12 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 0 1 3.296 1.043 3.746 3.746 0 0 1 1.043 3.296A3.745 3.745 0 0 1 21 12Z" />
+      <svg {...APPROACH_ICON_PROPS}>
+        <path d="m12 3 2.3 1.4 2.7.2 1.1 2.4 2 1.8-.6 2.7.6 2.7-2 1.8-1.1 2.4-2.7.2L12 20l-2.3-1.4-2.7-.2-1.1-2.4-2-1.8.6-2.7-.6-2.7 2-1.8L7 4.6l2.7-.2L12 3Z" />
+        <path d="m9 12 2 2 4-4" />
       </svg>
     ),
   },
@@ -56,8 +68,8 @@ const APPROACH = [
     title: "3. Resolve",
     body: "The job is completed to our exacting standards, with seamless cashless payment.",
     icon: (
-      <svg viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4.5 12.75l6 6 9-13.5" />
+      <svg {...APPROACH_ICON_PROPS}>
+        <path d="m5 12 4.5 4.5L19 7" />
       </svg>
     ),
   },
@@ -113,7 +125,7 @@ async function CategoryGrid() {
   return (
     <>
       {/* Desktop: clean responsive grid showing all published categories (5 columns when 10 items, 6 otherwise) */}
-      <div className={`hidden md:grid grid-cols-4 ${desktopColumnsClass} gap-5 lg:gap-7`}>
+      <div className={`hidden lg:grid grid-cols-4 ${desktopColumnsClass} gap-5 lg:gap-7`}>
         {homeItems.map((item) => item.kind === "group" ? (
           <GroupedCategoryTile key="repairs-maintenance" members={item.members} variant="desktop" />
         ) : (() => { const category = item.category; return (
@@ -166,7 +178,7 @@ async function CategoryGrid() {
       </div>
 
       {/* Mobile: the whole catalogue as photo tiles, three across. */}
-      <ul className="grid md:hidden list-none grid-cols-3 gap-3 p-0">
+      <ul className="grid lg:hidden list-none grid-cols-3 gap-3 p-0">
         {homeItems.map((item) => item.kind === "group" ? (
           <li key="repairs-maintenance" className="min-w-0">
             <GroupedCategoryTile members={item.members} variant="mobile" />
@@ -227,14 +239,14 @@ export default async function HomePage() {
   const heroSlides = getActiveHeroSlides();
 
   return (
-    <main className="bg-[#FAF9F7] md:bg-transparent min-h-screen pb-20 md:pb-0 overflow-x-hidden">
+    <main className="bg-[#FAF9F7] lg:bg-transparent min-h-screen pb-20 lg:pb-0 overflow-x-hidden">
       <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
-      <div className="mx-auto max-w-[1216px] md:pt-8 px-4 sm:px-6 lg:px-0">
+      <div className="mx-auto max-w-[1216px] lg:pt-8 px-4 sm:px-6 lg:px-0">
         
         {/* ---------------------------------------------------- */}
         {/* DESKTOP LAYOUT (100% UNTOUCHED & PRESERVED)          */}
         {/* ---------------------------------------------------- */}
-        <div className="hidden md:block">
+        <div className="hidden lg:block">
           {/* Hero Section */}
           <HeroCarousel slides={heroSlides} variant="desktop" />
 
@@ -274,40 +286,29 @@ export default async function HomePage() {
             <HomepageClientSections />
           </div>
 
-          {/* The V Solve Approach Section */}
-          <section aria-labelledby="approach-heading" className="mt-12 mb-16 text-center max-w-4xl mx-auto">
-            <h2 id="approach-heading" className="text-[2.25rem] md:text-[2.75rem] font-extrabold tracking-tight text-navy-900">
-              The V Solve Approach
-            </h2>
-            <p className="mt-3 text-[1.05rem] text-text-secondary font-normal">
+          {/* The V Solve Approach Section (design: scratch/mobile-app-section-preview.html) */}
+          <section aria-labelledby="approach-heading" className="vsh-approach">
+            <p className="vsh-eyebrow">How it works</p>
+            <h2 id="approach-heading" className="vsh-title">The V Solve Approach</h2>
+            <p className="vsh-approach-intro">
               A seamless, curated process designed to deliver excellence without friction.
             </p>
-            
-            <div className="mt-16 relative w-full px-0">
-              {/* Dashed connecting line for desktop */}
-              <div className="absolute top-8 left-[15%] right-[15%] h-px border-t-2 border-dashed border-[#F3E7D3]" />
-              
-              <ul className="grid grid-cols-3 gap-8 overflow-visible">
-                {APPROACH.map((step) => (
-                  <li key={step.title} className="relative flex flex-col items-center text-center bg-transparent p-0 rounded-none shadow-none border-transparent">
-                    <div className="z-10 flex size-16 items-center justify-center rounded-full bg-navy-900 text-white shadow-sm mb-8 shrink-0">
-                      {step.icon}
-                    </div>
-                    <h3 className="text-lg font-bold text-navy-900">{step.title}</h3>
-                    <p className="mt-3 text-sm text-text-secondary leading-relaxed font-normal max-w-xs text-center">
-                      {step.body}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <ol className="vsh-steps">
+              {APPROACH.map((step) => (
+                <li key={step.title} className="vsh-step">
+                  <div className="vsh-step-icon" aria-hidden="true">{step.icon}</div>
+                  <h3>{step.title}</h3>
+                  <p>{step.body}</p>
+                </li>
+              ))}
+            </ol>
           </section>
         </div>
 
         {/* ---------------------------------------------------- */}
         {/* MOBILE LAYOUT (NEW PREMIUM REDESIGN MATCHING MOCKUP) */}
         {/* ---------------------------------------------------- */}
-        <div className="block md:hidden flex flex-col gap-8 pt-2">
+        <div className="block lg:hidden flex flex-col gap-8 pt-2">
           {/* Search Input — submits to the catalogue's `?q=` search, which works before
               hydration too, so a slow connection still gets results. */}
           <Form action="/catalog" role="search" className="relative w-full">
@@ -489,6 +490,9 @@ export default async function HomePage() {
           </div>
         </div>
       </div>
+
+      {/* Full-bleed download band, outside the width-constrained container. */}
+      <MobileAppSection />
     </main>
   );
 }

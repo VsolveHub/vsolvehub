@@ -151,7 +151,7 @@ export function CatalogScreen() {
             <SearchHits categories={categories.data} query={query.trim()} />
           ) : (
             <>
-              <PromoBanners banners={promoBannersQuery.data ?? []} fallbackImageUrl="" />
+              <PromoBanners banners={promoBannersQuery.data ?? []} fallbackImageUrl="" className="my-6 px-4" />
               <CategoryRows categories={categories.data} isDesktop={isDesktop} />
             </>
           )

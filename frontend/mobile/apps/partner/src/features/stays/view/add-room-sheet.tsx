@@ -210,7 +210,7 @@ export function AddRoomSheet({
                     className={`w-[48%] overflow-hidden rounded-xl border bg-surface ${
                       on
                         ? "border-navy-900 ring-2 ring-navy-900 bg-navy-50/20"
-                        : "border-line"
+                        : "border-line ring-0"
                     }`}
                   >
                     <View className="relative aspect-[4/3] w-full bg-surface-muted items-center justify-center">

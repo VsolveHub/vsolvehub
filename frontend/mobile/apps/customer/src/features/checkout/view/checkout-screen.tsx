@@ -29,6 +29,7 @@ import { Image } from "expo-image";
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useServiceDetail } from "@/features/catalog/client-queries";
 import { BookingUpdatesConfirm } from "./booking-updates-confirm";
+import { CheckoutAddressPreview } from "./checkout-address-preview";
 import { AddressSheet } from "./address-sheet";
 import { BoltIcon, ClockIcon, DetailRow, PhoneIcon, PinIcon } from "./detail-row";
 import { OrderSummary } from "./order-summary";
@@ -496,13 +497,13 @@ export function CheckoutScreen() {
                       <View className="min-w-0 flex-1">
                         <Text className="text-xs font-semibold uppercase tracking-wider text-text-secondary">Address</Text>
                         {selectedAddress ? (
-                          <Text className="mt-1 text-sm font-semibold text-navy-900">
-                            {selectedAddress.label}
-                            <Text className="font-normal text-text-secondary">
-                              {" — "}
-                              {selectedAddress.line1}, {selectedAddress.locality}
-                            </Text>
-                          </Text>
+                          <View className="mt-1">
+                            <CheckoutAddressPreview
+                              label={selectedAddress.label}
+                              line1={selectedAddress.line1}
+                              locality={selectedAddress.locality}
+                            />
+                          </View>
                         ) : (
                           <Text className="mt-1 text-sm text-text-secondary">Choose where the work happens.</Text>
                         )}
@@ -787,7 +788,6 @@ export function CheckoutScreen() {
         <AddressSheet
           open={addressSheetOpen}
           onOpenChange={setAddressSheetOpen}
-          addresses={addresses}
           selectedAddressId={effectiveAddressId}
           onSelect={(id) => {
             setAddressId(id);
@@ -868,13 +868,11 @@ export function CheckoutScreen() {
           >
             {selectedAddress ? (
               <View>
-                <Text className="text-sm font-semibold text-text">
-                  {selectedAddress.label}
-                  <Text className="font-normal text-text-secondary">
-                    {" — "}
-                    {selectedAddress.line1}, {selectedAddress.locality}
-                  </Text>
-                </Text>
+                <CheckoutAddressPreview
+                  label={selectedAddress.label}
+                  line1={selectedAddress.line1}
+                  locality={selectedAddress.locality}
+                />
                 {!isServiceable ? (
                   <Text className="mt-1 text-xs font-semibold text-danger-text">
                     ⚠️ Service not available in this pincode ({selectedAddress.postal_code})
@@ -1058,7 +1056,6 @@ export function CheckoutScreen() {
       <AddressSheet
         open={addressSheetOpen}
         onOpenChange={setAddressSheetOpen}
-        addresses={addresses}
         selectedAddressId={effectiveAddressId}
         onSelect={(id) => {
           setAddressId(id);

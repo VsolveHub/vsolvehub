@@ -14,11 +14,12 @@ export function addDaysIso(baseIso: string, days: number): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/** Takes a calendar date ("2026-11-26") or a full timestamp, which is shown as its local day. */
 export function formatReadableDate(iso: string): string {
   if (!iso) return "";
   const [y, m, d] = iso.split("-").map(Number);
-  if (!y || !m || !d) return iso;
-  const date = new Date(y, m - 1, d, 12, 0, 0);
+  const date = iso.includes("T") ? new Date(iso) : y && m && d ? new Date(y, m - 1, d, 12, 0, 0) : null;
+  if (!date || Number.isNaN(date.getTime())) return iso;
   return date.toLocaleDateString("en-IN", {
     weekday: "short",
     day: "numeric",

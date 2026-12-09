@@ -731,7 +731,17 @@ export function RentalBookPanel({
         // Unused with `addNew`: the picker's own "Use my location" opens the map.
         onUseCurrentLocation={() => setAddressOpenSignal((s) => s + 1)}
         isUsingCurrentLocation={false}
-        onUpdateAddress={(id, patch) => updateAddress.mutate({ addressId: id, patch })}
+        onUpdateAddress={(id, patch) =>
+          updateAddress.mutateAsync({ addressId: id, patch }).then(
+            () => true,
+            () => false,
+          )
+        }
+        updateError={
+          updateAddress.error === null
+            ? null
+            : describeError(updateAddress.error, "mutation").message
+        }
         isUpdatingAddress={updateAddress.isPending}
         addNew={{
           onCreate: createNewAddress,

@@ -1,10 +1,10 @@
 // Ported from frontend/apps/customer/app/(shop)/catalog/[category]/[service]/page.tsx
 import { ApiRequestError } from "@vsolve/api-client";
-import { COLOR_TOKENS, Badge, Button, ErrorState, Sheet, Skeleton, Text, formatMoney } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, ErrorState, Skeleton, Text, cn, formatMoney } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import { useAddCartItem, useCart, useRemoveCartItem, useUpdateCartItem } from "@/features/checkout/queries";
@@ -18,9 +18,12 @@ import {
 } from "@/features/catalog/client-queries";
 import { PromoBanners } from "@/features/catalog/view/promo-banners";
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
+import { ServiceIcon } from "@/features/catalog/icon-catalogue/service-icon-view";
 import { recordViewed } from "@/features/catalog/recently-viewed";
+import { isServiceCoverUrl } from "@/features/catalog/service-cover";
 import { serviceHref } from "@/features/catalog/service-href";
 import { AddToCartButton } from "@/features/catalog/view/add-to-cart-button";
+import { CentredDialog } from "@/features/catalog/view/centred-dialog";
 import { FitOutServicePicker } from "@/features/catalog/view/fit-out-picker";
 import { ProcessSteps } from "@/features/catalog/view/process-steps";
 import {
@@ -33,8 +36,9 @@ import {
 import { categoryHeadline } from "@/features/catalog/tile-desktop-rating";
 import { buildServiceFaqs } from "@/features/catalog/service-faqs";
 import { addsToServiceCopy, durationLabel } from "@/features/catalog/service-facts";
-import { useIsDesktop } from "@/lib/responsive";
+import { useIsLargeDesktop } from "@/lib/responsive";
 import { bookCrewHref } from "@/lib/routes";
+import { SITE_COLORS } from "@/lib/site-colors";
 
 const A3_TIME_BLOCK = "A3_TIME_BLOCK";
 const FIT_OUT_PICKER_SERVICE = "interior-fit-out-project";
@@ -127,8 +131,8 @@ function PrimaryLink({ label, href, arrow = false }: { label: string; href: stri
       onPress={() => router.push(href as never)}
       className="h-[3.25rem] w-full flex-row items-center justify-center rounded-md bg-action px-6 shadow-sm active:scale-[0.98]"
     >
-      <Text className="text-sm font-bold text-white">{label}</Text>
-      {arrow ? <Text className="ml-2 text-sm font-bold text-white">→</Text> : null}
+      <Text className="text-[0.95rem] font-bold leading-normal text-white">{label}</Text>
+      {arrow ? <Text className="ml-2 text-[0.95rem] font-bold leading-normal text-white">→</Text> : null}
     </Pressable>
   );
 }
@@ -141,7 +145,7 @@ function SecondaryLink({ label, href }: { label: string; href: string }) {
       onPress={() => router.push(href as never)}
       className="h-[3.25rem] w-full flex-row items-center justify-center rounded-md border-2 border-line bg-transparent px-6 active:scale-[0.98]"
     >
-      <Text className="text-sm font-bold text-navy-900">{label}</Text>
+      <Text className="text-[0.95rem] font-bold leading-normal text-navy-900">{label}</Text>
     </Pressable>
   );
 }
@@ -149,17 +153,17 @@ function SecondaryLink({ label, href }: { label: string; href: string }) {
 function Breadcrumbs({ trail }: { trail: { label: string; href: string }[] }) {
   const router = useRouter();
   return (
-    <View accessibilityLabel="Breadcrumb" className="mt-4 flex-row flex-wrap items-center gap-1.5">
+    <View accessibilityLabel="Breadcrumb" className="flex-row flex-wrap items-center gap-1">
       {trail.map((crumb, index) => {
         const isCurrent = index === trail.length - 1;
         return (
-          <View key={crumb.href} className="flex-row items-center gap-1.5">
-            {index > 0 ? <Text className="text-xs text-text-muted">/</Text> : null}
+          <View key={crumb.href} className="flex-row items-center gap-1">
+            {index > 0 ? <Text className="text-sm text-text-muted">/</Text> : null}
             {isCurrent ? (
-              <Text className="text-xs font-medium text-navy-900">{crumb.label}</Text>
+              <Text className="text-sm font-medium text-text">{crumb.label}</Text>
             ) : (
               <Pressable accessibilityRole="link" onPress={() => router.push(crumb.href as never)}>
-                <Text className="text-xs text-text-secondary hover:underline">{crumb.label}</Text>
+                <Text className="text-sm text-text-secondary hover:underline">{crumb.label}</Text>
               </Pressable>
             )}
           </View>
@@ -203,8 +207,8 @@ function PolicyMark({ kind }: { kind: (typeof POLICY_GROUPS)[number]["kind"] }) 
   );
 }
 
-export function PolicyList({ policies, divider = true }: { policies: ServiceDetail["policies"]; divider?: boolean }) {
-  const isDesktop = useIsDesktop();
+export function PolicyList({ policies }: { policies: ServiceDetail["policies"] }) {
+  const { width } = useWindowDimensions();
   const groups = POLICY_GROUPS.map((group) => ({
     ...group,
     items: policies.filter(
@@ -213,156 +217,129 @@ export function PolicyList({ policies, divider = true }: { policies: ServiceDeta
   })).filter((group) => group.items.length > 0);
   if (groups.length === 0) return null;
 
-  const standardGroups = groups.filter((g) => g.kind !== "GOOD_TO_KNOW");
-  const goodToKnow = groups.find((g) => g.kind === "GOOD_TO_KNOW");
-
   return (
     <View className="gap-6">
-      <View className={isDesktop ? "flex-row gap-8" : "gap-6"}>
-        {standardGroups.map((group) => (
-          <View key={group.kind} className={isDesktop ? "flex-1" : "w-full"}>
-            <Text className="text-sm font-bold uppercase tracking-[0.08em] text-text-secondary">
-              {group.heading}
-            </Text>
-            <View className="mt-3 gap-2">
-              {group.items.map((policy) => (
-                <View key={policy.id} className="flex-row items-start gap-2.5">
-                  <View className="mt-0.5">
-                    <PolicyMark kind={group.kind} />
+      {inRows(groups, width >= 640 ? 2 : 1).map((row, rowIndex, rows) => (
+        <View key={row[0]!.kind} className="flex-row gap-6">
+          {row.map((group) => (
+            <View key={group.kind} className="min-w-0 flex-1">
+              <Text className="text-sm font-bold uppercase tracking-[0.08em] text-text-secondary">
+                {group.heading}
+              </Text>
+              <View className="mt-3 gap-2">
+                {group.items.map((policy) => (
+                  <View key={policy.id} className="flex-row items-start gap-2">
+                    <View className="mt-0.5">
+                      <PolicyMark kind={group.kind} />
+                    </View>
+                    <Text className="flex-1 text-sm text-text">{policy.text}</Text>
                   </View>
-                  <Text className="flex-1 text-sm text-text leading-relaxed">
-                    {policy.text}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        ))}
-      </View>
-
-      {goodToKnow ? (
-        <View className={divider ? "border-t border-line/40 pt-4" : undefined}>
-          <Text className="text-sm font-bold uppercase tracking-[0.08em] text-text-secondary">
-            {goodToKnow.heading}
-          </Text>
-          <View className="mt-3 gap-2">
-            {goodToKnow.items.map((policy) => (
-              <View key={policy.id} className="flex-row items-start gap-2.5">
-                <View className="mt-0.5">
-                  <PolicyMark kind="GOOD_TO_KNOW" />
-                </View>
-                <Text className="flex-1 text-sm text-text leading-relaxed">
-                  {policy.text}
-                </Text>
+                ))}
               </View>
-            ))}
-          </View>
+            </View>
+          ))}
+          {/* An odd last group keeps its column width. */}
+          {rowIndex === rows.length - 1 && width >= 640 && row.length < 2 ? <View className="flex-1" /> : null}
         </View>
-      ) : null}
+      ))}
     </View>
   );
+}
+
+/** `items` split into rows of `columns`, for the grids the website draws. */
+function inRows<T>(items: readonly T[], columns: number): T[][] {
+  const rows: T[][] = [];
+  for (let start = 0; start < items.length; start += columns) rows.push(items.slice(start, start + columns));
+  return rows;
 }
 
 function VariantList({
   variants,
   serviceCoverUrl,
+  serviceIconKey,
   serviceCopy = [],
-  onViewCart,
 }: {
   variants: ServiceDetail["variants"];
   serviceCoverUrl?: string | null;
+  serviceIconKey?: string;
   serviceCopy?: string[];
-  onViewCart?: () => void;
 }) {
-  const isChoice = variants.length > 1;
-
   return (
-    <View className="mt-4 gap-4">
+    <View className="gap-3.5 py-1">
       {variants.map((variant) => {
         const rawVariantImg =
           variant.image_url && variant.image_url.trim() !== ""
             ? variant.image_url
             : (serviceCoverUrl ?? "");
         const variantImg = resolveImageUrl(rawVariantImg);
+        const duration = durationLabel(variant);
 
         return (
           <View
             key={variant.id}
-            className="flex-col justify-between gap-4 rounded-[0.75rem] bg-surface-sunken p-4 sm:flex-row sm:items-center sm:p-5"
+            className="justify-between gap-3.5 rounded-xl border border-line/60 bg-site-page p-3.5 sm:flex-row sm:items-center sm:p-4"
           >
-            <View className="flex-1 flex-row items-start gap-3.5 sm:gap-4">
-              <View className="size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line/50 bg-white shadow-2xs sm:size-20">
+            <View className="min-w-0 flex-row items-start gap-3 sm:flex-1">
+              <View className="size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line/50 bg-white sm:size-16">
                 {variantImg ? (
                   <Image
                     source={{ uri: variantImg }}
-                    contentFit={
-                      variantImg.includes("/Service%20Cover/") || variantImg.includes("/Service Cover/")
-                        ? "contain"
-                        : "cover"
+                    accessibilityLabel={variant.name}
+                    contentFit={isServiceCoverUrl(variantImg) ? "contain" : "cover"}
+                    style={
+                      isServiceCoverUrl(variantImg)
+                        ? { width: "80%", height: "80%" }
+                        : { width: "100%", height: "100%" }
                     }
-                    style={{ width: "100%", height: "100%" }}
                   />
-                ) : null}
+                ) : (
+                  <ServiceIcon iconKey={serviceIconKey} size={28} color={NAVY} strokeWidth={1.8} />
+                )}
               </View>
 
               <View className="min-w-0 flex-1">
-                <Text className="text-base font-medium text-navy-900">{variant.name}</Text>
+                <Text numberOfLines={1} className="text-sm font-bold leading-snug text-navy-900 sm:text-base">
+                  {variant.name}
+                </Text>
                 {addsToServiceCopy(variant.description, ...serviceCopy) ? (
-                  <Text className="mt-2 text-sm leading-relaxed text-text-secondary">
+                  <Text numberOfLines={2} className="mt-1 text-xs leading-relaxed text-text-secondary">
                     {variant.description}
                   </Text>
                 ) : null}
-                <VariantMeta variant={variant} />
+                {duration ? (
+                  <View className="mt-1.5 flex-row items-center gap-1">
+                    <Svg viewBox="0 0 20 20" width={14} height={14} fill="none">
+                      <Circle cx="10" cy="10" r="7.25" stroke={COLOR_TOKENS.textMuted} strokeWidth={1.6} />
+                      <Path
+                        d="M10 6v4.25l2.5 1.5"
+                        stroke={COLOR_TOKENS.textMuted}
+                        strokeWidth={1.6}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </Svg>
+                    <Text className="text-[0.75rem] leading-normal text-text-muted">{duration}</Text>
+                  </View>
+                ) : null}
               </View>
             </View>
 
-            <View className="flex-row items-center justify-between gap-3 border-t border-line/40 pt-3 sm:flex-col sm:items-end sm:justify-start sm:border-l sm:border-t-0 sm:border-line/40 sm:pl-6 sm:pt-0">
+            <View className="shrink-0 flex-row items-center justify-between gap-2 border-t border-line/40 pt-2.5 sm:flex-col sm:items-end sm:justify-start sm:border-t-0 sm:pt-0">
               <View className="min-w-0 sm:items-end">
-                <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                <Text className="text-[0.6rem] font-bold uppercase leading-normal tracking-wider text-text-muted">
                   Starts at
                 </Text>
-                <Text className="mt-0.5 text-lg font-bold tabular-nums text-navy-900">
+                <Text className="text-sm font-bold tabular-nums text-navy-900 sm:text-base">
                   {formatMoney(variant.starting_price.amount_paise)}
                 </Text>
-                {variant.minimum_service_subtotal.amount_paise >
-                variant.starting_price.amount_paise ? (
-                  <Badge tone="neutral" className="mt-1">
-                    {`Min ${formatMoney(variant.minimum_service_subtotal.amount_paise)}`}
-                  </Badge>
-                ) : null}
               </View>
-
-              {isChoice ? (
-                <View className="shrink-0 sm:mt-2">
-                  <AddToCartButton variantId={variant.id} size="compact" onViewCart={onViewCart} />
-                </View>
-              ) : null}
+              <View className="shrink-0 sm:mt-1">
+                <AddToCartButton variantId={variant.id} size="compact" showViewCart={false} />
+              </View>
             </View>
           </View>
         );
       })}
-    </View>
-  );
-}
-
-function VariantMeta({ variant }: { variant: ServiceDetail["variants"][number] }) {
-  const duration = durationLabel(variant);
-  const choices = variant.task_lines.length;
-  if (!duration && choices < 2) return null;
-  return (
-    <View className="mt-3 flex-row flex-wrap items-center gap-x-3 gap-y-1">
-      {duration ? (
-        <View className="flex-row items-center gap-1.5">
-          <Svg viewBox="0 0 20 20" width={16} height={16} fill="none">
-            <Circle cx="10" cy="10" r="7.25" stroke={COLOR_TOKENS.textMuted} strokeWidth={1.6} />
-            <Path d="M10 6v4l2.5 1.5" stroke={COLOR_TOKENS.textMuted} strokeWidth={1.6} strokeLinecap="round" />
-          </Svg>
-          <Text className="text-sm text-text-muted">{duration}</Text>
-        </View>
-      ) : null}
-      {choices >= 2 ? (
-        <Text className="text-sm text-text-muted">{`${choices} tasks to choose from`}</Text>
-      ) : null}
     </View>
   );
 }
@@ -416,7 +393,7 @@ function RelatedServiceCard({
   };
 
   const action = cartItem ? (
-    <View className="h-8 flex-row items-center overflow-hidden rounded-full border border-action bg-white shadow-xs">
+    <View className="h-8 flex-row items-center overflow-hidden rounded-full border border-action bg-white">
       <Pressable
         accessibilityRole="button"
         onPress={() => changeQuantity(-1)}
@@ -466,50 +443,60 @@ function RelatedServiceCard({
   );
 
   const imageUrl = resolveImageUrl(service.cover?.url);
+  // Cut-out artwork is shown whole on the card; photographs fill it.
+  const isCoverIcon = imageUrl
+    ? isServiceCoverUrl(imageUrl) || imageUrl.includes("/catalog/tiles/")
+    : false;
   const description =
     service.short_description ||
     "Complete service carried out at your address by a verified professional.";
 
   return (
-    <View
-      className="flex-1 overflow-hidden rounded-card border border-transparent bg-white shadow-card"
-      style={{ elevation: 2 }}
-    >
-      <Pressable accessibilityRole="link" onPress={open} className="flex-1">
-        <View className="aspect-[16/10] w-full overflow-hidden bg-warm-100">
+    <View className="flex-1 overflow-hidden rounded-card border border-transparent bg-white shadow-sm">
+      <Pressable accessibilityRole="link" onPress={open}>
+        <View
+          className={cn("w-full overflow-hidden bg-warm-100", isCoverIcon && "p-4")}
+          style={{ aspectRatio: 16 / 10 }}
+        >
           {imageUrl ? (
             <Image
               source={{ uri: imageUrl }}
-              contentFit="cover"
+              accessibilityLabel={service.cover?.alt_text || service.name}
+              contentFit={isCoverIcon ? "contain" : "cover"}
               style={{ width: "100%", height: "100%" }}
             />
           ) : (
-            <View className="size-full items-center justify-center bg-surface-sunken" />
+            <View className="size-full items-center justify-center bg-surface-sunken">
+              <ServiceIcon iconKey={service.icon_key} size={40} color={MUTED} strokeWidth={1.8} />
+            </View>
           )}
         </View>
 
-        <View className="p-5 pb-0">
+        <View className="p-5 pb-0 md:p-6">
           <View className="mb-2 flex-row items-start justify-between gap-3">
-            <Text className="flex-1 text-lg font-bold leading-snug text-navy-900">
+            <Text className="flex-1 text-[1.15rem] font-bold leading-snug text-navy-900">
               {service.name}
             </Text>
             {isPopular ? (
-              <View className="rounded-full bg-action-surface px-2.5 py-0.5">
-                <Text className="text-xs font-bold tracking-wide text-action">Popular</Text>
+              <View className="shrink-0 rounded-full bg-site-tint px-2.5 py-0.5">
+                <Text className="text-[0.65rem] font-bold leading-normal tracking-wide text-action">Popular</Text>
               </View>
             ) : null}
           </View>
-          <Text className="text-sm leading-relaxed text-text-secondary">
+          <Text numberOfLines={3} className="mt-2 text-[0.925rem] leading-relaxed text-text-secondary">
             {description}
           </Text>
         </View>
       </Pressable>
 
-      <View className="p-5 pt-4">
-        <View className="flex-row items-end justify-between gap-3 border-t border-line/50 pt-4">
+      {/* A tap beside the price opens the service too, as the website's whole card does. */}
+      <Pressable accessible={false} onPress={open} className="flex-1 justify-end p-5 pt-4 md:p-6">
+        <View className="flex-row items-end justify-between gap-3 border-t border-line/50 pt-5">
           {service.starting_price !== null ? (
             <View className="min-w-0">
-              <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">Starts at</Text>
+              <Text className="text-[0.65rem] font-bold uppercase leading-normal tracking-wider text-text-muted">
+                Starts at
+              </Text>
               <Text className="mt-1 text-lg font-extrabold tabular-nums text-navy-900">
                 {formatMoney(service.starting_price.amount_paise)}
               </Text>
@@ -517,7 +504,62 @@ function RelatedServiceCard({
           ) : null}
           {action}
         </View>
-      </View>
+      </Pressable>
+    </View>
+  );
+}
+
+/** A phone card's width and the gap after it: the website's `w-[280px]` and `gap-4`. */
+const RELATED_CARD = 280;
+const RELATED_GAP = 16;
+
+/**
+ * The related cards as the website lays them out: a sideways row that snaps card by card below
+ * 640px, a two-column grid up to 1024px, and three across above that.
+ */
+function RelatedServiceList({ services, categorySlug }: { services: ServiceCard[]; categorySlug: string }) {
+  const { width } = useWindowDimensions();
+
+  if (width < 640) {
+    return (
+      <ScrollView
+        horizontal
+        testID="related-services-row"
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={RELATED_CARD + RELATED_GAP}
+        decelerationRate="fast"
+        // The row runs to both screen edges, and the first card rests against the left one.
+        className="-mx-4 web:snap-x web:snap-mandatory"
+        contentContainerClassName="gap-4 pb-4 pr-4"
+      >
+        {services.map((related, index) => (
+          <View key={related.id} style={{ width: RELATED_CARD }} className="web:snap-start">
+            <RelatedServiceCard service={related} categorySlug={categorySlug} index={index + 1} />
+          </View>
+        ))}
+      </ScrollView>
+    );
+  }
+
+  const columns = width >= 1024 ? 3 : 2;
+  return (
+    <View testID="related-services-grid" className="gap-4 pb-4">
+      {inRows(services, columns).map((row, rowIndex) => (
+        <View key={row[0]!.id} className="flex-row gap-4">
+          {row.map((related, index) => (
+            <View key={related.id} className="min-w-0 flex-1">
+              <RelatedServiceCard
+                service={related}
+                categorySlug={categorySlug}
+                index={rowIndex * columns + index + 1}
+              />
+            </View>
+          ))}
+          {Array.from({ length: columns - row.length }, (_, spacer) => (
+            <View key={spacer} className="flex-1" />
+          ))}
+        </View>
+      ))}
     </View>
   );
 }
@@ -533,12 +575,12 @@ function useQuantityInCart(variants: readonly { id: string }[] | undefined): num
 }
 
 /**
- * A service's options, each with its own Add, in a sheet. The service page opens it from
+ * A service's options, each with its own Add, in a dialog, as on the website. The service page opens it from
  * "Add to Cart"; the cart opens it from a suggestion's "Choose an option", so the customer picks
  * the option without leaving the cart. It reads the service itself (the service page already has
  * it cached), so the cart only needs the slug.
  *
- * `onViewCart` replaces opening /cart: on the cart itself, "View Cart" just closes the sheet.
+ * `onViewCart` replaces opening /cart: on the cart itself, "View Cart" just closes the dialog.
  */
 export function ServiceVariantSheet({
   serviceSlug,
@@ -565,7 +607,7 @@ export function ServiceVariantSheet({
   };
 
   return (
-    <Sheet
+    <CentredDialog
       open={open}
       onOpenChange={onOpenChange}
       title="What you can book"
@@ -577,7 +619,7 @@ export function ServiceVariantSheet({
               <Text className="text-xs font-bold text-action">View Cart ({totalQuantity}) →</Text>
             </Pressable>
           ) : (
-            <Text className="text-xs text-text-secondary">Prices confirmed before payment</Text>
+            <Text className="shrink text-xs text-text-muted">Prices confirmed before payment</Text>
           )}
           <Pressable
             accessibilityRole="button"
@@ -590,14 +632,12 @@ export function ServiceVariantSheet({
       }
     >
       {service ? (
-        <ScrollView className="max-h-[60vh]" showsVerticalScrollIndicator={false}>
-          <VariantList
-            variants={service.variants}
-            serviceCoverUrl={service.cover?.url}
-            serviceCopy={[service.short_description, service.description ?? ""]}
-            onViewCart={onViewCart ? viewCart : undefined}
-          />
-        </ScrollView>
+        <VariantList
+          variants={service.variants}
+          serviceCoverUrl={service.cover?.url}
+          serviceIconKey={service.icon_key}
+          serviceCopy={[service.short_description, service.description ?? ""]}
+        />
       ) : detail.isError ? (
         <ErrorState
           title="We could not load our services"
@@ -611,7 +651,7 @@ export function ServiceVariantSheet({
           <Skeleton className="h-24 w-full" />
         </View>
       )}
-    </Sheet>
+    </CentredDialog>
   );
 }
 
@@ -626,8 +666,19 @@ function ServiceVariantModal({ service }: { service: ServiceDetail }) {
         onPress={() => setOpen(true)}
         className="min-h-11 w-full flex-row items-center justify-center rounded-xl bg-navy-900 px-6 shadow-xs active:scale-[0.98]"
       >
+        {totalQuantity > 0 ? (
+          <View className="mr-1.5">
+            <Svg viewBox="0 0 20 20" width={16} height={16} fill={SITE_COLORS.check}>
+              <Path
+                fillRule="evenodd"
+                d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z"
+                clipRule="evenodd"
+              />
+            </Svg>
+          </View>
+        ) : null}
         <Text className="text-sm font-bold text-white">
-          {totalQuantity > 0 ? `${totalQuantity} in cart • Change` : "Add to Cart"}
+          {totalQuantity > 0 ? `${totalQuantity} added • Change` : "Add to Cart"}
         </Text>
       </Pressable>
 
@@ -668,7 +719,9 @@ function BookingActions({ service }: { service: ServiceDetail }) {
 }
 
 export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
-  const isDesktop = useIsDesktop();
+  // The website puts the photo beside the booking card from 1024px, not before.
+  const isWide = useIsLargeDesktop();
+  const { width } = useWindowDimensions();
   const router = useRouter();
   const params = useLocalSearchParams<{ category?: string | string[] }>();
   const categorySlug = oneParam(params.category);
@@ -759,13 +812,13 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
   return (
     <ScrollView
       ref={scrollViewRef}
-      className="flex-1 bg-warm-50"
-      contentContainerClassName="px-4 pb-16 pt-4 sm:px-6 lg:px-8"
+      className="flex-1 bg-site-page"
+      contentContainerClassName="pb-16 pt-4"
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
       }
     >
-      <View className="mx-auto w-full max-w-[1216px]">
+      <View className="mx-auto w-full max-w-[1216px] px-4 sm:px-6 lg:px-8">
         {/* Back Button */}
         <View className="mb-6">
           <Pressable
@@ -801,9 +854,9 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
         />
 
         {/* Top Hero Section */}
-        <View className={isDesktop ? "mt-8 flex-row items-stretch gap-12 lg:gap-14" : "mt-8 gap-8"}>
+        <View className={isWide ? "mt-8 flex-row items-stretch gap-12" : "mt-8 gap-8"}>
           {/* Left: Featured Image */}
-          <View className={isDesktop ? "w-7/12" : "w-full"}>
+          <View className={isWide ? "min-w-0" : "w-full"} style={isWide ? { flex: 7 } : undefined}>
             <View
               className="relative aspect-[4/3] w-full overflow-hidden rounded-[1.25rem] bg-surface-sunken shadow-sm"
               style={{ aspectRatio: 4 / 3 }}
@@ -820,12 +873,12 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
           </View>
 
           {/* Right: Title, Badges & Booking Action Card */}
-          <View className={isDesktop ? "w-5/12 justify-between" : "w-full"}>
+          <View className={isWide ? "min-w-0 justify-between" : "w-full"} style={isWide ? { flex: 5 } : undefined}>
             <View>
-              <Text className="text-3xl font-bold leading-tight text-navy-900 sm:text-4xl">
+              <Text className="text-[1.85rem] font-bold leading-tight text-navy-900 sm:text-[2.1rem]">
                 {service.name}
               </Text>
-              <Text className="mt-2.5 text-sm leading-relaxed text-text-secondary">
+              <Text className="mt-2.5 text-[0.95rem] leading-relaxed text-text-secondary">
                 {service.short_description}
               </Text>
 
@@ -844,7 +897,7 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
                           clipRule="evenodd"
                         />
                       </Svg>
-                      <Text className="text-xs font-semibold text-navy-900">{item}</Text>
+                      <Text className="text-[0.8rem] font-semibold leading-normal text-navy-900">{item}</Text>
                     </View>
                   ))}
                 </View>
@@ -852,27 +905,24 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
             </View>
 
             {/* Price & Action Card */}
-            <View
-              className="mt-5 rounded-2xl border border-transparent bg-white p-5 sm:p-6 shadow-sm"
-              style={{ elevation: 2 }}
-            >
+            <View className="mt-5 rounded-2xl border border-transparent bg-white p-5 shadow-sm sm:p-6">
               {service.starting_price !== null ? (
                 <>
-                  <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">Starts at</Text>
+                  <Text className="text-[0.68rem] font-bold uppercase leading-normal tracking-wider text-text-muted">Starts at</Text>
                   <Text className="mt-1 text-2xl font-bold tabular-nums text-navy-900">
                     {formatMoney(service.starting_price.amount_paise)}
                   </Text>
-                  <Text className="mt-2.5 text-sm leading-relaxed text-text-secondary">
+                  <Text className="mt-2.5 text-[0.85rem] leading-relaxed text-text-secondary">
                     The exact price is confirmed before you pay, once you have told us what the job involves.
                   </Text>
                 </>
               ) : service.request_archetypes.includes(A3_TIME_BLOCK) ? (
-                <Text className="text-sm leading-relaxed text-text-secondary">
+                <Text className="text-[0.85rem] leading-relaxed text-text-secondary">
                   Booked at our published day rate. You see the full price before you book, and nothing is charged
                   until a supervisor accepts.
                 </Text>
               ) : (
-                <Text className="text-sm leading-relaxed text-text-secondary">
+                <Text className="text-[0.85rem] leading-relaxed text-text-secondary">
                   This work is priced per job. Tell us what you need and verified professionals will send you their own
                   quotes — describing the job costs nothing.
                 </Text>
@@ -900,9 +950,7 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
         </View>
 
         {/* Promo Banners & Coin Offers */}
-        {promoBannersQuery.data && promoBannersQuery.data.length > 0 ? (
-          <PromoBanners banners={promoBannersQuery.data} fallbackImageUrl={category.image_url} />
-        ) : null}
+        <PromoBanners banners={promoBannersQuery.data ?? []} fallbackImageUrl={category.image_url} />
         <ServiceOfferBanner imageUrl={category.image_url} />
 
         {/* Know the Difference */}
@@ -910,9 +958,9 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
 
         {/* About this service */}
         {showDescription ? (
-          <View className="mt-8 rounded-[1rem] bg-white p-5 sm:p-7 md:p-8 shadow-sm">
-            <Text className="text-lg font-bold text-navy-900">About this service</Text>
-            <Text className="mt-3 text-sm leading-relaxed text-text-secondary">
+          <View className="mt-8 rounded-[1rem] bg-white p-4 sm:p-6 md:p-8 shadow-sm">
+            <Text className="text-[1.15rem] font-bold leading-normal text-navy-900">About this service</Text>
+            <Text className="mt-3 text-[0.95rem] leading-relaxed text-text-secondary">
               {service.description}
             </Text>
           </View>
@@ -925,8 +973,11 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
         {relatedServices.length > 0 ? (
           <View className="mt-16">
             <View className="mb-6 flex-row items-center justify-between gap-3">
-              <View className="flex-1 flex-row items-center gap-3">
-                <Text className="text-2xl font-bold tracking-tight text-navy-900 sm:text-2xl">
+              <View className="min-w-0 flex-1 flex-row items-center gap-3">
+                <Text
+                  numberOfLines={1}
+                  className="shrink text-[1.35rem] font-bold leading-normal tracking-tight text-navy-900 sm:text-[1.5rem]"
+                >
                   Related Services
                 </Text>
                 <View className="h-px flex-1 bg-line/60" />
@@ -934,40 +985,31 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
               <Pressable
                 accessibilityRole="link"
                 onPress={() => router.push(`/catalog/${category.slug}?tile=${service.subcategory_slug}` as never)}
-                className="flex-row items-center gap-1 py-1"
+                className="shrink-0 flex-row items-center gap-1 rounded-lg px-2 py-1 active:bg-site-tint sm:px-2.5"
               >
-                <Text className="text-xs sm:text-sm font-semibold text-action">
-                  {isDesktop ? `View all ${categoryHeadline(category.name)} services` : "View all"}
+                <Text className="text-xs font-semibold text-action sm:text-sm">
+                  {width >= 640 ? `View all ${categoryHeadline(category.name)} services` : "View all"}
                 </Text>
-                <Text className="text-xs sm:text-sm font-semibold text-action">→</Text>
+                <Text className="text-xs font-semibold text-action sm:text-sm">→</Text>
               </Pressable>
             </View>
-            <View className={isDesktop ? "flex-row gap-4" : "gap-4"}>
-              {relatedServices.map((relatedService, index) => (
-                <RelatedServiceCard
-                  key={relatedService.id}
-                  service={relatedService}
-                  categorySlug={category.slug}
-                  index={index + 1}
-                />
-              ))}
-            </View>
+            <RelatedServiceList services={relatedServices} categorySlug={category.slug} />
           </View>
         ) : null}
 
         {/* How It Works */}
         {processSteps.length > 0 ? (
-          <View className="mt-8 rounded-[1rem] bg-white p-4 sm:p-6 md:p-8 shadow-sm border border-line/80">
+          <View className="mt-8 rounded-[1rem] border border-site-edge/80 bg-white p-4 shadow-sm sm:p-6 md:p-8">
             <View className="flex-row items-center justify-between gap-3 pb-2 border-b border-line/40">
               <View className="flex-1">
-                <Text className="text-xl sm:text-2xl font-black text-navy-900 tracking-tight">
+                <Text className="text-[1.25rem] font-black leading-normal tracking-tight text-navy-900 sm:text-[1.35rem]">
                   How it works
                 </Text>
                 <Text className="mt-1 text-sm text-text-secondary">
                   Step-by-step verified execution protocol for {service.name.toLowerCase()}
                 </Text>
               </View>
-              <View className="shrink-0 rounded-full bg-action-surface px-3 py-1">
+              <View className="shrink-0 rounded-full bg-site-tint px-3 py-1">
                 <Text className="text-xs font-bold text-action">
                   {processSteps.length} Steps
                 </Text>
@@ -979,7 +1021,7 @@ export function ServiceScreen({ serviceSlug }: { serviceSlug: string }) {
 
         {/* What's Included / Not Included / Good to Know */}
         {otherPolicies.length > 0 ? (
-          <View className="mt-8 rounded-[1rem] bg-white p-5 sm:p-7 md:p-8 shadow-sm">
+          <View className="mt-8 rounded-[1rem] bg-white p-4 sm:p-6 md:p-8 shadow-sm">
             <PolicyList policies={otherPolicies} />
           </View>
         ) : null}

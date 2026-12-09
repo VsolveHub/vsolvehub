@@ -63,7 +63,7 @@ export function MobileBottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around bg-[#FAF9F7] border-t border-line/80 px-2 py-3 pb-safe shadow-[0_-4px_16px_rgba(0,0,0,0.02)]">
+    <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around bg-[#FAF9F7] border-t border-line/80 px-2 py-3 pb-safe shadow-[0_-4px_16px_rgba(0,0,0,0.02)]">
       {TABS.map((tab) => {
         const isActive = pathname === tab.href || (tab.href !== "/" && pathname.startsWith(tab.href));
 

@@ -39,6 +39,14 @@ const WEB_PARITY_PATHS = [
   "apps/customer/src/features/stays/",
   "apps/customer/app/(tabs)/rentals/",
   "apps/customer/app/(tabs)/stays/",
+  // Owner approval, 8 December 2026: the service page, the header and tab bar, and the cart's
+  // "Add to the same visit" cards.
+  "apps/customer/app/(tabs)/_layout.tsx",
+  "apps/customer/src/features/cart/view/cart-suggestions.tsx",
+  "apps/customer/src/features/catalog/view/process-steps.tsx",
+  "apps/customer/src/features/catalog/view/promo-banners.tsx",
+  "apps/customer/src/features/catalog/view/service-detail-sections.tsx",
+  "apps/customer/src/features/catalog/view/service-screen.tsx",
 ];
 const WEB_PARITY_RULES = new Set(["small-text", "off-scale-text", "line-limit"]);
 const isWebParity = (file) =>

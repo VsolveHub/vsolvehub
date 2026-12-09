@@ -619,14 +619,14 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
           </ScrollView>
         ) : null}
 
-        <View className="flex-row gap-2">
+        <View className="gap-2 min-[480px]:flex-row">
           <TextInput
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             placeholder="Other city"
             placeholderTextColor="rgba(107,101,96,0.5)"
             value={opts?.cities.includes(form.city) ? "" : form.city}
             onChangeText={(v) => setForm((prev) => ({ ...prev, city: v }))}
-            className="flex-1 rounded-xl border border-line bg-canvas p-3 text-xs text-navy-900"
+            className="rounded-xl min-[480px]:flex-1 border border-line bg-canvas p-3 text-xs text-navy-900"
           />
           <TextInput
             maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -634,7 +634,7 @@ export function SeekerProfileForm({ returnTo }: { returnTo?: string }) {
             placeholderTextColor="rgba(107,101,96,0.5)"
             value={form.area}
             onChangeText={(v) => setForm((prev) => ({ ...prev, area: v }))}
-            className="flex-1 rounded-xl border border-line bg-canvas p-3 text-xs text-navy-900"
+            className="rounded-xl min-[480px]:flex-1 border border-line bg-canvas p-3 text-xs text-navy-900"
           />
         </View>
       </View>

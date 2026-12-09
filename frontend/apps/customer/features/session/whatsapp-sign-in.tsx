@@ -35,8 +35,8 @@ export function SignInWhatsAppSwitch() {
     <WhatsAppUpdatesSwitch
       checked={checked}
       onCheckedChange={setChoice}
-      label="Get booking updates on WhatsApp from V Solve Hub"
-      hint="Booking confirmations and visit updates. You can turn this off any time in your account."
+      label="V Solve Hub updates on WhatsApp"
+      hint="Booking confirmations and visit updates."
     />
   );
 }

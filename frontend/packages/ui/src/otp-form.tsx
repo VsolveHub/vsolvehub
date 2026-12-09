@@ -78,7 +78,7 @@ export interface OtpFormProps {
   developmentCode?: string | null;
   codeLength: number;
 
-  heading?: string;
+  heading?: string | null;
   /** Pick the level that fits the surrounding page outline. */
   headingLevel?: 1 | 2 | 3;
   /** Sentence under the heading explaining why a login is being asked for. */
@@ -138,7 +138,7 @@ export function OtpForm({
   const typedDigits = (phone.match(/\d/g) ?? []).length;
   const digitsLeft =
     phoneDigits !== undefined && typedDigits > 0 ? phoneDigits - typedDigits : 0;
-  const resolvedHeading = heading ?? tf("ui.otpForm.heading", "Log in");
+  const resolvedHeading = heading === null ? null : heading ?? tf("ui.otpForm.heading", "Log in");
   const resolvedVerifyLabel = verifyLabel ?? tf("ui.otpForm.verifyLabel", "Verify and continue");
 
   // Focus follows the step. Without this, someone using a keyboard or a screen
@@ -159,7 +159,7 @@ export function OtpForm({
 
   return (
     <div className={cn("w-full max-w-sm", className)}>
-      <Heading className="text-xl font-bold text-text sm:text-2xl">{resolvedHeading}</Heading>
+      {resolvedHeading ? <Heading className="text-xl font-bold text-text sm:text-2xl">{resolvedHeading}</Heading> : null}
       {description ? (
         <p className="mt-1.5 text-sm text-text-secondary">{description}</p>
       ) : null}

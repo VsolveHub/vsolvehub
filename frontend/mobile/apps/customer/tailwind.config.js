@@ -1,4 +1,5 @@
 const preset = require("../../packages/ui/tailwind-preset");
+const { SITE_COLORS } = require("./src/lib/site-colors");
 
 const { signal } = preset.palette;
 
@@ -10,6 +11,8 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        // The website's own colours, for screens that match it exactly.
+        site: SITE_COLORS,
         // The Customer app's brand is the orange; the Partner app's is navy.
         brand: {
           DEFAULT: signal[500],

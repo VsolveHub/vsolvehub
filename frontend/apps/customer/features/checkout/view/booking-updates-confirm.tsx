@@ -61,24 +61,23 @@ export function BookingUpdatesConfirm({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       <p className="text-sm text-text-secondary">
-        We send every step of this booking to{" "}
+        SMS updates go to{" "}
         <span data-numeric className="font-semibold text-text">
           {phone}
-        </span>{" "}
-        by SMS.
+        </span>.
       </p>
       <WhatsAppUpdatesSwitch
         checked={whatsApp}
         onCheckedChange={setChoice}
         disabled={preferences.isPending || save.isPending}
-        label="Also on WhatsApp from V Solve Hub"
-        hint="With a link to track your booking."
+        label="V Solve Hub on WhatsApp"
+        variant="inline"
       />
       <Button
         variant="outline"
-        className="self-start"
+        className="w-full"
         loading={save.isPending}
         loadingLabel="Saving"
         disabled={preferences.isPending}
@@ -94,7 +93,7 @@ export function BookingUpdatesConfirm({
           )
         }
       >
-        OK, send updates here
+        Confirm
       </Button>
       {save.isError ? (
         <p role="alert" className="text-xs text-danger-text">

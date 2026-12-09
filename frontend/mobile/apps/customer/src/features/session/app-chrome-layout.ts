@@ -16,7 +16,7 @@ const DEFAULT_CHROME_LAYOUT: AppChromeLayout = {
 
 const CART_CHROME_LAYOUT: AppChromeLayout = {
   contentMinHeightClass:
-    "min-h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom))] md:min-h-[calc(100dvh-4rem)]",
+    "min-h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom))] lg:min-h-[calc(100dvh-4rem)]",
   hideMobileFooter: true,
   hideMobileChrome: true,
   mobileBackHref: "/catalog",
@@ -25,7 +25,7 @@ const CART_CHROME_LAYOUT: AppChromeLayout = {
 
 const CHECKOUT_CHROME_LAYOUT: AppChromeLayout = {
   contentMinHeightClass:
-    "min-h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom))] md:min-h-[calc(100dvh-4rem)]",
+    "min-h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom))] lg:min-h-[calc(100dvh-4rem)]",
   hideMobileFooter: true,
   hideMobileChrome: true,
   mobileBackHref: "/cart",

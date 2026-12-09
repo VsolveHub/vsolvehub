@@ -56,13 +56,13 @@ export function HiringProgress({ app }: { app: ListingApplication }) {
     <View className="gap-3">
       {/* 5-Step Pipeline Pill Line */}
       {!closed ? (
-        <View className="flex-row gap-1.5">
+        <View className="flex-row flex-wrap gap-1.5">
           {STEPS.map((name, i) => {
             const on = i <= current;
             return (
               <View
                 key={name}
-                className={`flex-1 rounded-full py-1.5 items-center justify-center ${
+                className={`grow rounded-full px-2.5 py-1.5 items-center justify-center ${
                   on ? "bg-action" : "bg-warm-100"
                 }`}
               >

@@ -21,6 +21,7 @@ import {
   locateErrorMessage,
 } from "@/features/addresses/locate-device";
 import { AddressStage } from "@/features/booking/view/address-stage";
+import { CheckoutAddressPreview } from "./checkout-address-preview";
 import { useProfileCompletionGate } from "@/features/account/view/profile-completion-dialog";
 import { useCustomerSession } from "@/features/session/queries";
 
@@ -534,13 +535,11 @@ export function CheckoutWorkspace() {
                   <span>Choose where the work happens.</span>
                 ) : (
                   <div>
-                    <span>
-                      <span className="font-medium text-text">
-                        {selectedAddress.label}
-                      </span>
-                      {" — "}
-                      {selectedAddress.line1}, {selectedAddress.locality}
-                    </span>
+                    <CheckoutAddressPreview
+                      label={selectedAddress.label}
+                      line1={selectedAddress.line1}
+                      locality={selectedAddress.locality}
+                    />
                     {serviceabilityQuery.data && !serviceabilityQuery.data.is_serviceable ? (
                       <span className="mt-1.5 block text-xs font-semibold text-critical">
                         {serviceabilityQuery.data.reason_code === AREA_PAUSED
@@ -795,7 +794,15 @@ export function CheckoutWorkspace() {
           }
           locationError={locationError}
           onUpdateAddress={(id, patch) =>
-            updateAddress.mutate({ addressId: id, patch })
+            updateAddress.mutateAsync({ addressId: id, patch }).then(
+              () => true,
+              () => false,
+            )
+          }
+          updateError={
+            updateAddress.error === null
+              ? null
+              : describeError(updateAddress.error, "mutation").message
           }
           isUpdatingAddress={updateAddress.isPending}
           addNew={{

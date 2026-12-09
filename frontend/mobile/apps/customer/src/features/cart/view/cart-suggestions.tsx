@@ -1,10 +1,14 @@
 // Ported from frontend/apps/customer/features/cart/view/cart-suggestions.tsx
-import { Button, Text, formatMoney } from "@vsolve/mobile-ui";
+import { Button, COLOR_TOKENS, Text, cn, formatMoney } from "@vsolve/mobile-ui";
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
+import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useServiceDetail, type ServiceCard } from "@/features/catalog/client-queries";
+import { ServiceIcon } from "@/features/catalog/icon-catalogue/service-icon-view";
+import { isServiceCoverUrl } from "@/features/catalog/service-cover";
 import { ServiceVariantSheet } from "@/features/catalog/view/service-screen";
 
 /**
@@ -35,19 +39,18 @@ export function CartSuggestions({
   return (
     <View className="mt-6">
       <Text className="text-base font-bold text-text">Add to the same visit</Text>
-      <Text className="mt-1 text-sm text-text-secondary">
-        The same professional can do these while they are with you, so there is no second visit fee.
-      </Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 pt-4">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 pt-3">
         {suggestions.map((card) => (
-          <View key={card.slug} className="w-56 rounded-card border border-line bg-surface p-4">
+          <View key={card.slug} className="w-56 rounded-card border border-line bg-surface p-3 sm:p-4">
             <Pressable accessibilityRole="link" onPress={() => router.push(`/catalog/${card.category_slug}/${card.slug}` as never)}>
+              <SuggestionPhoto card={card} />
               <Text className="text-sm font-semibold text-text">{card.name}</Text>
-              <Text className="mt-1 text-xs text-text-secondary">
+              <Text numberOfLines={1} className="mt-1 text-xs text-text-secondary">
                 {card.short_description}
               </Text>
             </Pressable>
-            <View className="mt-3">
+            {/* Pinned to the bottom, so prices and buttons line up across the row. */}
+            <View className="mt-auto pt-3">
               {card.starting_price !== null ? (
                 <Text className="text-base font-bold text-text">
                   <Text className="text-xs uppercase tracking-[0.08em] text-text-muted">Starts at </Text>
@@ -71,7 +74,7 @@ export function CartSuggestions({
                   accessibilityRole="button"
                   accessibilityLabel={`Choose an option for ${card.name}`}
                   onPress={() => setChoosing(card)}
-                  className="mt-2 items-center rounded-md border border-line-strong px-3 py-1.5"
+                  className="mt-2 min-h-11 items-center justify-center rounded-md border border-line-strong px-3 py-1.5"
                 >
                   <Text className="text-xs font-semibold text-text">Choose an option</Text>
                 </Pressable>
@@ -82,6 +85,36 @@ export function CartSuggestions({
       </ScrollView>
 
       {options}
+    </View>
+  );
+}
+
+function SuggestionPhoto({ card }: { card: ServiceCard }) {
+  const [failed, setFailed] = useState(false);
+  const imageUrl = resolveImageUrl(card.cover?.url);
+  // Cut-out artwork is shown whole on the card; photographs fill it.
+  const isCoverIcon = imageUrl
+    ? isServiceCoverUrl(imageUrl) || imageUrl.includes("/catalog/tiles/")
+    : false;
+
+  return (
+    <View
+      className={cn("mb-3 w-full overflow-hidden rounded-xl bg-warm-100", isCoverIcon && "p-3")}
+      style={{ aspectRatio: 16 / 10 }}
+    >
+      {imageUrl && !failed ? (
+        <Image
+          source={{ uri: imageUrl }}
+          accessibilityLabel={card.cover?.alt_text || card.name}
+          contentFit={isCoverIcon ? "contain" : "cover"}
+          style={{ width: "100%", height: "100%" }}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <View className="size-full items-center justify-center bg-surface-sunken">
+          <ServiceIcon iconKey={card.icon_key} size={40} color={COLOR_TOKENS.textMuted} strokeWidth={1.8} />
+        </View>
+      )}
     </View>
   );
 }

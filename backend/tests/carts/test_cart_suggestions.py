@@ -179,3 +179,29 @@ def test_suggestions_are_capped() -> None:
     suggested = cart_suggestion_service_ids(cart=Cart.objects.get(customer=user), limit=1)
 
     assert len(suggested) == 1
+
+
+def test_reseeding_the_technician_catalogue_keeps_rules_it_did_not_write() -> None:
+    """It once retired every other rule, which emptied suggestions across the catalogue."""
+    call_command("seed_technician_catalog")
+    template = ServiceCompatibilityRule.objects.filter(is_active=True).first()
+    assert template is not None
+    other = ServiceCompatibilityRule.objects.create(
+        left_variant=template.left_variant,
+        right_variant=template.right_variant,
+        version=template.version + 1,
+        mode=ServiceCompatibilityRule.Mode.SAME_PARTNER_SEQUENTIAL,
+        dependency=ServiceCompatibilityRule.Dependency.NONE,
+        effective_from=timezone.now() - timedelta(days=1),
+        # An end date: a pair may have only one open-ended current rule.
+        effective_to=timezone.now() + timedelta(days=30),
+        is_active=True,
+        lifecycle_status=ServiceCompatibilityRule.LifecycleStatus.ACTIVE,
+        change_reason="Written by another seed.",
+    )
+
+    call_command("seed_technician_catalog")
+
+    other.refresh_from_db()
+    assert other.is_active
+    assert other.lifecycle_status == ServiceCompatibilityRule.LifecycleStatus.ACTIVE

@@ -110,8 +110,8 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
   const content = (
     <View className="overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-xs">
         {/* Section Header matching Image 2 */}
-        <View className="mb-4 flex-row items-start justify-between gap-3">
-          <View className="min-w-0 flex-1">
+        <View className="mb-4 gap-3 min-[480px]:flex-row min-[480px]:items-start min-[480px]:justify-between">
+          <View className="min-w-0 min-[480px]:flex-1">
             <View className="flex-row items-center gap-2.5">
               <View className="size-9 shrink-0 items-center justify-center rounded-full bg-signal-50">
                 <Svg
@@ -141,7 +141,7 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
               setPostal("");
               setDialogOpen(true);
             }}
-            className="min-h-10 shrink-0 flex-row items-center gap-1 rounded-full border border-action bg-white px-3.5 shadow-2xs active:bg-action-surface"
+            className="min-h-10 shrink-0 flex-row items-center gap-1 self-start rounded-full border border-action bg-white px-3.5 shadow-2xs active:bg-action-surface"
           >
             <Svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke={COLOR_TOKENS.actionStrong} strokeWidth={2.4}>
               <Path d="M5 12h14m-7-7v14" />

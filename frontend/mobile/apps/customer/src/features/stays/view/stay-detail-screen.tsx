@@ -542,7 +542,7 @@ function StayDetailLoaded({
                     className={`h-14 w-[4.5rem] overflow-hidden rounded-xl border transition ${
                       selected
                         ? "border-brand ring-2 ring-brand/30"
-                        : "border-line opacity-80"
+                        : "border-line opacity-80 ring-0"
                     }`}
                   >
                     <Image

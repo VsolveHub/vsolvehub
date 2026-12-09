@@ -85,21 +85,21 @@ export function SiteHeader() {
       CUSTOMER_VIEWPORT_WIDTH_CLASS,
       "sticky top-0 z-20 transition-colors",
       pathname === "/"
-        ? "bg-[#FAF9F7] md:bg-surface md:border-b md:border-line"
+        ? "bg-[#FAF9F7] lg:bg-surface lg:border-b lg:border-line"
         : pathname.match(/^\/catalog\/[^/]+$/) ||
             pathname === "/rentals" ||
             pathname === "/stays" ||
             pathname.startsWith("/account")
-          ? "hidden md:block bg-surface border-b border-line"
+          ? "hidden lg:block bg-surface border-b border-line"
           : "bg-surface border-b border-line"
     )}>
       {/* Desktop Header Layout */}
-      <div className="hidden md:flex mx-auto min-h-16 w-full max-w-[1216px] items-center gap-x-7 px-4 py-3 sm:px-6 lg:px-0">
+      <div className="hidden lg:flex mx-auto min-h-16 w-full max-w-[1216px] items-center gap-x-7 px-4 py-3 sm:px-6 lg:px-0">
         <Link href="/" aria-label="V Solve Hub home" className="shrink-0">
           <Logo className="h-7 w-auto" />
         </Link>
 
-        <nav aria-label="Main" className="hidden flex-1 items-center gap-x-1 md:flex">
+        <nav aria-label="Main" className="hidden flex-1 items-center gap-x-1 lg:flex">
           {targets.map((target) => {
             const current = isCurrentTarget(target.href, pathname);
             return (
@@ -185,7 +185,7 @@ export function SiteHeader() {
               </Link>
               <Button
                 variant="ghost"
-                className="hidden md:inline-flex"
+                className="hidden lg:inline-flex"
                 onClick={() =>
                   logout.mutate(undefined, {
                     onSuccess: () => {
@@ -212,7 +212,7 @@ export function SiteHeader() {
       </div>
 
       {/* Mobile Header Layout */}
-      <div className="flex md:hidden items-center justify-between px-4 py-3 min-h-16 w-full gap-2">
+      <div className="flex lg:hidden items-center justify-between px-4 py-3 min-h-16 w-full gap-2">
         <Link href="/" aria-label="V Solve Hub home" className="shrink-0">
           <Logo className="h-7 w-auto" />
         </Link>
@@ -265,18 +265,15 @@ export function SiteHeader() {
         title="Log in to V Solve Hub"
         description="Verify your mobile number to view bookings and checkout"
       >
-        <div className="py-2 flex flex-col gap-4">
+        <div className="flex flex-col gap-2 py-1">
           <Logo className="h-8 w-auto self-start" />
-          <p className="text-xs text-text-secondary">
-            Use the mobile number you book with. We will text you a code — there is no password.
-          </p>
           <OtpForm
             {...flow}
             phoneExtra={<SignInWhatsAppSwitch />}
-            heading="Your mobile number"
+            heading={null}
             headingLevel={2}
-            description="We will text you a code. There is no password."
             verifyLabel="Verify and continue"
+            className="max-w-none"
           />
         </div>
       </Dialog>
@@ -457,7 +454,7 @@ export function BottomNav() {
     <nav
       aria-label="Main"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-50 overflow-visible md:hidden",
+        "fixed inset-x-0 bottom-0 z-50 overflow-visible lg:hidden",
         "border-t border-line/80 bg-[#FAF9F7] pb-[env(safe-area-inset-bottom)]",
         "shadow-[0_-4px_16px_rgba(0,0,0,0.06)]",
       )}

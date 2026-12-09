@@ -217,21 +217,27 @@ export function AddressForm({
   useImperativeHandle(formRef, () => ({ submit }));
 
   const cityStatePin = (
-    <View className="gap-4">
-      <Field label="City" required error={fieldErrors.city}>
-        <Input value={draft.city} onChangeText={(value) => set("city", value)} />
-      </Field>
-      <Field label="State" required error={fieldErrors.state}>
-        <Input value={draft.state} onChangeText={(value) => set("state", value)} />
-      </Field>
-      <Field label="Pincode" required error={fieldErrors.postalCode}>
-        <Input
-          keyboardType="number-pad"
-          value={draft.postalCode}
-          onChangeText={(value) => set("postalCode", value)}
-          autoComplete="postal-code"
-        />
-      </Field>
+    <View className="gap-4 sm:flex-row">
+      <View className="sm:flex-1">
+        <Field label="City" required error={fieldErrors.city}>
+          <Input value={draft.city} onChangeText={(value) => set("city", value)} />
+        </Field>
+      </View>
+      <View className="sm:flex-1">
+        <Field label="State" required error={fieldErrors.state}>
+          <Input value={draft.state} onChangeText={(value) => set("state", value)} />
+        </Field>
+      </View>
+      <View className="sm:flex-1">
+        <Field label="Pincode" required error={fieldErrors.postalCode}>
+          <Input
+            keyboardType="number-pad"
+            value={draft.postalCode}
+            onChangeText={(value) => set("postalCode", value)}
+            autoComplete="postal-code"
+          />
+        </Field>
+      </View>
     </View>
   );
 
@@ -258,12 +264,18 @@ export function AddressForm({
             autoComplete="address-line1"
           />
         </Field>
-        <Field label="Street, area" required error={fieldErrors.locality}>
-          <Input value={draft.locality} onChangeText={(value) => set("locality", value)} />
-        </Field>
-        <Field label="Landmark">
-          <Input value={draft.landmark} onChangeText={(value) => set("landmark", value)} />
-        </Field>
+        <View className="gap-4 sm:flex-row">
+          <View className="sm:flex-1">
+            <Field label="Street, area" required error={fieldErrors.locality}>
+              <Input value={draft.locality} onChangeText={(value) => set("locality", value)} />
+            </Field>
+          </View>
+          <View className="sm:flex-1">
+            <Field label="Landmark">
+              <Input value={draft.landmark} onChangeText={(value) => set("landmark", value)} />
+            </Field>
+          </View>
+        </View>
         {/* Geocoded fields: collapsed when the pin filled them, open for manual entry. */}
         {isPinned && draft.city && draft.state && draft.postalCode ? (
           <FieldsDisclosure
@@ -340,7 +352,7 @@ export function FieldsDisclosure({
         accessibilityState={{ expanded: open }}
         accessibilityLabel={hint === undefined ? summary : `${summary}. ${hint}`}
         onPress={() => setOpen((current) => !current)}
-        className="gap-1 rounded-control py-1"
+        className="gap-1 rounded-control py-1 sm:flex-row sm:items-center sm:justify-between"
       >
         <View className="min-w-0 flex-row items-center gap-1.5">
           <Svg
@@ -354,7 +366,7 @@ export function FieldsDisclosure({
           <Text className="text-sm font-semibold text-action">{summary}</Text>
         </View>
         {hint ? (
-          <Text className="pl-[18px] text-xs font-normal text-text-muted">
+          <Text className="pl-[18px] text-xs font-normal text-text-muted sm:pl-0">
             {hint}
           </Text>
         ) : null}

@@ -65,9 +65,10 @@ export function ChoiceCard({
       </View>
 
       <View className="min-w-0 flex-1">
-        <View className="flex-row items-baseline justify-between gap-3">
+        {/* Wraps: on a narrow phone the badges move under the title instead of squeezing it away. */}
+        <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
           <Text className={cn("min-w-0 shrink font-semibold text-text", disabled && "text-text-muted")}>{title}</Text>
-          {trailing ? <View className="shrink-0">{trailing}</View> : null}
+          {trailing ? <View className="max-w-full shrink">{trailing}</View> : null}
         </View>
 
         {description ? (

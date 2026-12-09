@@ -7,7 +7,6 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { LocationPicker } from "@/features/addresses/view/location-picker";
 
 import { AddressForm, EMPTY_DRAFT, draftFromLocated, type Draft } from "./address-form";
-import { ChoiceCard } from "./choice-card";
 import { AREA_PAUSED, AREA_PAUSED_MESSAGE } from "@/features/checkout/reasons";
 
 /**
@@ -37,7 +36,8 @@ export interface AddressStageProps {
   onUseCurrentLocation: () => void;
   isUsingCurrentLocation: boolean;
   locationError?: string | null;
-  onUpdateAddress: (addressId: string, patch: AddressPatch) => void;
+  /** Resolve `true` once saved: the dialog then returns to the list. */
+  onUpdateAddress: (addressId: string, patch: AddressPatch) => void | Promise<boolean>;
   isUpdatingAddress: boolean;
   updateError?: string | null;
   /**
@@ -241,10 +241,19 @@ export function AddressStage({
     }));
   }
 
-  function submitEdit(event: FormEvent<HTMLFormElement>) {
+  /** The address last sent, so its failure is not shown on another one's form. */
+  const [submittedEditId, setSubmittedEditId] = useState<string | null>(null);
+  const visibleUpdateError =
+    submittedEditId === null || submittedEditId === editingAddress?.id ? updateError : null;
+
+  async function submitEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editingAddress) return;
-    onUpdateAddress(editingAddress.id, draft);
+    setSubmittedEditId(editingAddress.id);
+    const saved = await onUpdateAddress(editingAddress.id, draft);
+    if (saved !== true) return; // The error renders in the form.
+    setEditedDraft({ addressId: null, value: {} });
+    setMode((current) => (current === "edit" ? "list" : current));
   }
 
   /**
@@ -369,7 +378,7 @@ export function AddressStage({
             draft={draft}
             updateDraft={updateDraft}
             submitEdit={submitEdit}
-            updateError={updateError}
+            updateError={visibleUpdateError}
             isUpdatingAddress={isUpdatingAddress}
             onBack={() => setMode("list")}
           />
@@ -387,7 +396,7 @@ export function AddressStage({
                   }
                   action={
                     addNew ? (
-                      <AddAddressActions
+                      <AddAddressActions centred
                         onUseMyLocation={() => openMap(true)}
                         onAddNew={() => openMap(false)}
                       />
@@ -459,7 +468,7 @@ const DIALOG_DESCRIPTIONS: Record<Mode, string> = {
   list: "Pick a saved address or add a new one.",
   pin: "Search, use your location, or drag the map so the pin sits on the door.",
   add: "Saved to your account, so you only type it once.",
-  edit: "Text changes keep the existing pin. Re-pin if the location itself is wrong.",
+  edit: "Text changes keep the existing pin.",
 };
 
 /** Ties the footer's submit button to the form in the scrolling body. */
@@ -651,12 +660,14 @@ function ServiceabilityStatus({
 function AddAddressActions({
   onUseMyLocation,
   onAddNew,
+  centred = false,
 }: {
   onUseMyLocation: () => void;
   onAddNew: () => void;
+  centred?: boolean;
 }) {
   return (
-    <div className="flex w-full min-w-[16rem] flex-col gap-2">
+    <div className={centred ? "flex w-48 flex-col gap-2 min-[375px]:w-64" : "flex w-full flex-col gap-2"}>
       <Button type="button" block onClick={onUseMyLocation}>
         Use my location
       </Button>
@@ -698,47 +709,56 @@ function AddressPickerDialogBody({
     <div className="flex flex-col gap-3">
       <fieldset className="border-0 p-0">
         <legend className="sr-only">Saved addresses</legend>
-        <div className="flex flex-col gap-3">
-          {addresses.map((address) => (
-            <div key={address.id} className="flex items-start gap-2">
-              <ChoiceCard
-                className="flex-1"
-                name="address"
-                value={address.id}
-                checked={pendingAddressId === address.id}
-                onSelect={() => onHighlight(address.id)}
-                title={address.label || "Saved address"}
-                description={formatAddress(address)}
-                trailing={
-                  <span className="flex flex-wrap items-center justify-end gap-1.5">
+        <div className="flex flex-col gap-2">
+          {addresses.map((address) => {
+            const isChosen = pendingAddressId === address.id;
+            return (
+              // The card is the radio's label; Edit sits inside it but beside that label, so
+              // pressing Edit never selects the row.
+              <div
+                key={address.id}
+                className={cn(
+                  "flex items-start rounded-2xl border transition-colors duration-fast",
+                  "has-[input:focus-visible]:outline has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-action",
+                  isChosen ? "border-action bg-action-surface" : "border-line bg-surface hover:border-line-strong",
+                )}
+              >
+                <label className="min-w-0 flex-1 cursor-pointer p-4 pr-1">
+                  <input
+                    type="radio"
+                    name="address"
+                    value={address.id}
+                    checked={isChosen}
+                    onChange={() => onHighlight(address.id)}
+                    className="sr-only"
+                  />
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-text">{address.label || "Saved address"}</span>
                     {address.is_default ? <Badge tone="neutral">Default</Badge> : null}
-                    {/* Never colour alone: the filled radio is the primary cue
-                        and this is the word for it. */}
-                    {pendingAddressId === address.id ? (
-                      <Badge tone="success">Selected</Badge>
-                    ) : null}
-                    {isGeocoded(address) ? null : (
-                      <Badge tone="warning">Not pinned on map</Badge>
-                    )}
+                    {isGeocoded(address) ? null : <Badge tone="warning">Not pinned on map</Badge>}
                   </span>
-                }
-              >
-                {address.landmark ? (
-                  <span className="mt-1 block text-sm text-text-muted">
-                    {address.landmark}
+                  <span className="mt-1 block break-words text-sm text-text-secondary">
+                    {[address.line1, address.locality].filter(Boolean).join(", ")}
                   </span>
-                ) : null}
-              </ChoiceCard>
+                  {address.landmark ? (
+                    <span className="block text-sm text-text-muted">{address.landmark}</span>
+                  ) : null}
+                  <span className="mt-0.5 block text-xs font-semibold text-text-muted">
+                    PIN {address.postal_code}
+                  </span>
+                </label>
 
-              <Button
-                variant="ghost"
-                onClick={() => onEdit(address)}
-                aria-label={`Edit ${address.label || "saved address"}`}
-              >
-                Edit
-              </Button>
-            </div>
-          ))}
+                <Button
+                  variant="ghost"
+                  className="mr-1 mt-1.5 shrink-0"
+                  onClick={() => onEdit(address)}
+                  aria-label={`Edit ${address.label || "saved address"}`}
+                >
+                  Edit
+                </Button>
+              </div>
+            );
+          })}
         </div>
       </fieldset>
 

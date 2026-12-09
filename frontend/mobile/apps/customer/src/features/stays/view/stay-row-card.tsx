@@ -5,7 +5,6 @@ import { Building2, Heart, MapPin, Star, Users } from "lucide-react-native";
 import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
-import { useIsDesktop } from "@/lib/responsive";
 import {
   formatPaise,
   pricePeriodOf,
@@ -28,7 +27,6 @@ export function StayRowCard({
   onCheckDates,
 }: StayRowCardProps) {
   const router = useRouter();
-  const isDesktop = useIsDesktop();
   const { width } = useWindowDimensions();
   const saved = useSavedItems("stay");
   const isHearted = saved.isSaved(property.id);
@@ -65,7 +63,8 @@ export function StayRowCard({
 
   // Phone: the website's `sm:hidden` card, value for value (14/16 photo, 13.5/14 title, one
   // line of place and room, the starting rate and Check Dates on one footer row).
-  if (!isDesktop) {
+  // The wide row starts at the website's `md`, below the app's own desktop switch.
+  if (width < 768) {
     const wide400 = width >= 400;
     const placeLine = property.location_text
       ? `${property.location_text}${occupancy ? ` · ${occupancy}` : ""}`

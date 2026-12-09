@@ -56,15 +56,11 @@ export function CartSuggestions({
       <h2 id="cart-suggestions-heading" className="text-base font-bold text-text">
         Add to the same visit
       </h2>
-      <p className="mt-1 text-sm text-text-secondary">
-        The same professional can do these while they are with you, so there is no second
-        visit fee.
-      </p>
 
       {/* Scrolls inside itself. A horizontal strip that widens the page body is
           the classic way a phone layout starts scrolling sideways. */}
       <ul
-        className="mt-4 flex gap-3 overflow-x-auto pb-2 min-w-0 max-w-full overscroll-x-contain touch-pan-x"
+        className="mt-3 flex gap-3 overflow-x-auto pb-2 min-w-0 max-w-full overscroll-x-contain touch-pan-x"
         data-testid="cart-suggestions"
       >
         {suggestions.map((card) => {
@@ -104,7 +100,7 @@ export function CartSuggestions({
                 <h3 className="text-balance text-sm font-semibold text-text group-hover:text-text-link">
                   {card.name}
                 </h3>
-                <p className="mt-1 line-clamp-2 text-xs text-text-secondary">
+                <p className="mt-1 line-clamp-1 text-xs text-text-secondary">
                   {card.short_description}
                 </p>
               </IntentLink>
@@ -144,7 +140,7 @@ export function CartSuggestions({
               ) : (
                 <IntentLink
                   href={`/catalog/${card.category_slug}/${card.slug}`}
-                  className="relative mt-2 block rounded-md border border-line-strong px-3 py-1.5 text-center text-xs font-semibold text-text hover:bg-surface-hover"
+                  className="relative mt-2 flex min-h-11 items-center justify-center rounded-md border border-line-strong px-3 py-1.5 text-center text-xs font-semibold text-text hover:bg-surface-hover"
                 >
                   Choose an option<span className="sr-only"> for {card.name}</span>
                 </IntentLink>

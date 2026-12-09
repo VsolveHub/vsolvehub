@@ -287,7 +287,7 @@ export function ProgressTracker({ step }: { step: number }) {
         const isDone = index < step;
         const isCurrent = index === step;
         return (
-          <View key={label} className="flex-1 items-center">
+          <View key={label} className="flex-auto items-center min-[400px]:flex-1">
             <View className="w-full flex-row items-center">
               <View className={cn("h-0.5 flex-1", index === 0 ? "bg-transparent" : index <= step ? "bg-action" : "bg-line")} />
               <View
@@ -308,7 +308,7 @@ export function ProgressTracker({ step }: { step: number }) {
             </View>
             <Text
               className={cn(
-                "mt-1.5 text-center text-xs",
+                "mt-1.5 px-1 text-center text-xs",
                 isDone || isCurrent ? "font-semibold text-navy-900" : "text-text-muted",
               )}
             >

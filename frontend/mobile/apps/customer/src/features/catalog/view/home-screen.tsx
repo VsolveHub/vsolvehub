@@ -196,7 +196,7 @@ function DesktopHomeScreen() {
 
         {/* 3. Rich Client Sections (Best Sellers, Electrical Safety Carousel, Electrician, Guides, Plumbing, Carpenter, Testimonials) */}
         <View className="mt-16 mb-20">
-          <PromoBanners banners={promoBannersQuery.data ?? []} fallbackImageUrl="" />
+          <PromoBanners banners={promoBannersQuery.data ?? []} fallbackImageUrl="" className="my-6 px-4" />
           <HomepageClientSections />
         </View>
 

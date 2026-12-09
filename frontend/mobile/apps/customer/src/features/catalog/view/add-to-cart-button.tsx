@@ -10,8 +10,6 @@ type AddToCartButtonProps = {
   variantId: string;
   className?: string;
   size?: "default" | "compact";
-  /** Replaces opening /cart, for a button shown on the cart itself (the options sheet). */
-  onViewCart?: () => void;
   /** False draws the bare stepper, for a narrow option card. */
   showViewCart?: boolean;
 };
@@ -22,7 +20,7 @@ const DEFAULT_CLASS =
 const COMPACT_CLASS =
   "min-h-10 shrink-0 flex-row items-center justify-center rounded-xl bg-navy-900 px-5 shadow-xs active:scale-[0.98] disabled:opacity-50";
 
-export function AddToCartButton({ variantId, className, size = "default", onViewCart, showViewCart = true }: AddToCartButtonProps) {
+export function AddToCartButton({ variantId, className, size = "default", showViewCart = true }: AddToCartButtonProps) {
   const router = useRouter();
   const cartQuery = useCart();
   const addItem = useAddCartItem();
@@ -105,62 +103,47 @@ export function AddToCartButton({ variantId, className, size = "default", onView
   }
 
   if (cartItem) {
-    const isCompact = size === "compact";
-    const quantityShellClass = isCompact
-      ? "min-h-10 shrink-0 flex-row items-center justify-between gap-3 rounded-xl border border-line bg-white px-3 shadow-2xs"
-      : "h-11 w-full flex-row items-center justify-between gap-4 rounded-xl border-2 border-line bg-white px-4 shadow-2xs";
+    const quantityShellClass =
+      size === "compact"
+        ? "min-h-10 w-full flex-row items-center justify-between gap-2 rounded-xl border border-line bg-white pl-3 pr-1 shadow-sm sm:w-auto"
+        : "h-11 w-full flex-row items-center justify-between gap-4 rounded-xl border-2 border-line bg-white pl-5 pr-1 shadow-sm";
 
     return (
       <View className={cn(quantityShellClass, className)}>
-        {/* View Cart link */}
         <Pressable
           accessibilityRole="link"
           accessibilityLabel="View Cart"
-          onPress={() => (onViewCart ? onViewCart() : router.push("/cart" as never))}
-          hitSlop={6}
-          className="flex-row items-center gap-1 active:opacity-75"
+          onPress={() => router.push("/cart" as never)}
+          className="min-h-10 flex-row items-center gap-1 active:opacity-75"
         >
-          <Text className="text-xs font-bold text-action-strong">View Cart</Text>
-          <Svg viewBox="0 0 20 20" width={12} height={12} fill="none">
-            <Path d="m7.5 4.5 5.5 5.5-5.5 5.5" stroke={COLOR_TOKENS.actionStrong} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+          <Text className="text-xs font-bold text-action sm:text-sm">View Cart</Text>
+          <Svg viewBox="0 0 20 20" width={14} height={14} fill="none">
+            <Path d="m7.5 4.5 5.5 5.5-5.5 5.5" stroke={COLOR_TOKENS.action} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
         </Pressable>
 
-        {/* Quantity Stepper Controller */}
-        <View className="flex-row items-center gap-1.5">
-          {/* Minus Button */}
+        {/* 40px steppers: a 24px "-" beside a 24px "+" is a mis-tap waiting to happen. */}
+        <View className="flex-row items-center gap-0.5">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Remove one"
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             onPress={handleDecrement}
             disabled={isUpdating || isRemoving}
-            className="size-7 items-center justify-center rounded-lg bg-action-surface active:bg-signal-100 disabled:opacity-40"
+            className="size-10 items-center justify-center rounded-full active:bg-site-tint disabled:opacity-50"
           >
-            <Svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke={COLOR_TOKENS.actionStrong} strokeWidth={2.5} strokeLinecap="round">
-              <Path d="M5 12h14" />
-            </Svg>
+            <Text className="text-lg font-extrabold text-action">-</Text>
           </Pressable>
-
-          {/* Quantity Number */}
-          <View className="min-w-[20px] items-center justify-center">
-            <Text className="text-xs font-black tabular-nums text-navy-900">
-              {cartItem.quantity}
-            </Text>
-          </View>
-
-          {/* Plus Button */}
+          <Text className="min-w-[18px] text-center text-sm font-black tabular-nums text-navy-900">
+            {cartItem.quantity}
+          </Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Add one"
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             onPress={handleIncrement}
             disabled={isUpdating}
-            className="size-7 items-center justify-center rounded-lg bg-action-surface active:bg-signal-100 disabled:opacity-40"
+            className="size-10 items-center justify-center rounded-full active:bg-site-tint disabled:opacity-50"
           >
-            <Svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke={COLOR_TOKENS.actionStrong} strokeWidth={2.5} strokeLinecap="round">
-              <Path d="M12 5v14M5 12h14" />
-            </Svg>
+            <Text className="text-lg font-extrabold text-action">+</Text>
           </Pressable>
         </View>
       </View>
@@ -174,7 +157,7 @@ export function AddToCartButton({ variantId, className, size = "default", onView
       disabled={isAdding}
       className={cn(size === "compact" ? COMPACT_CLASS : DEFAULT_CLASS, className)}
     >
-      <Text className={size === "compact" ? "text-xs font-bold text-white" : "text-sm font-bold text-white"}>
+      <Text className={size === "compact" ? "text-xs font-bold text-white sm:text-sm" : "text-sm font-bold text-white"}>
         {isAdding ? "Adding to Cart..." : "Add to Cart"}
       </Text>
     </Pressable>

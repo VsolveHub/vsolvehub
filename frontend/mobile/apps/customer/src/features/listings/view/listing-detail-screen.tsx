@@ -340,7 +340,7 @@ function humanize(val: string | undefined, map: Record<string, string>): string 
           {/* 1. Main Job Details Card */}
           <View className="rounded-3xl border border-line bg-surface p-5 shadow-xs gap-5">
             {/* Top Navigation Row */}
-            <View className="flex-row items-center justify-between">
+            <View className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {

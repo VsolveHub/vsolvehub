@@ -9,7 +9,7 @@ import { useServiceability } from "@/features/booking/queries";
 import { AddressStage } from "@/features/booking/view/address-stage";
 
 /**
- * The address control for the crew booking form and the request flow: the website's
+ * The address control for checkout, rentals, crew booking and the request flow: the website's
  * `AddressStage` with the address book's own queries behind it, so there is one place a Customer
  * creates an address and it behaves the same everywhere.
  *
@@ -20,13 +20,17 @@ import { AddressStage } from "@/features/booking/view/address-stage";
 type Address = Schemas["Address"];
 
 export interface CrewAddressPickerProps {
-  variantId: string;
+  /** Narrows the coverage check to one service, or null for the address alone. */
+  variantId: string | null;
   selectedAddressId: string | null;
   onSelect: (addressId: string) => void;
   /** See `AddressStage`'s own prop. The phone flows use their own row and pass `none`. */
   presentation?: "card" | "row" | "none";
   /** Opens the dialog from outside, for a caller with its own trigger row. */
   openSignal?: number;
+  onClose?: () => void;
+  /** False when the screen already states coverage for the chosen address itself. */
+  showCoverage?: boolean;
   /** Called whenever the resolved address changes, including on first load. */
   onResolved?: (address: Address | null) => void;
 }
@@ -37,6 +41,8 @@ export function CrewAddressPicker({
   onSelect,
   presentation = "card",
   openSignal,
+  onClose,
+  showCoverage = true,
   onResolved,
 }: CrewAddressPickerProps) {
   const [locationError, setLocationError] = useState<string | null>(null);
@@ -50,7 +56,7 @@ export function CrewAddressPicker({
   const updateAddress = useUpdateAddress();
 
   const serviceabilityQuery = useServiceability({
-    postalCode: selected?.postal_code ?? null,
+    postalCode: showCoverage ? (selected?.postal_code ?? null) : null,
     serviceVariantId: variantId,
   });
 
@@ -119,10 +125,17 @@ export function CrewAddressPicker({
       onUseCurrentLocation={() => void locate()}
       isUsingCurrentLocation={reverseGeocode.isPending}
       locationError={locationError}
-      onUpdateAddress={(id, patch) => updateAddress.mutate({ addressId: id, patch })}
+      onUpdateAddress={(id, patch) =>
+        updateAddress.mutateAsync({ addressId: id, patch }).then(
+          () => true,
+          () => false,
+        )
+      }
       isUpdatingAddress={updateAddress.isPending}
+      updateError={updateAddress.error === null ? null : describeError(updateAddress.error, "mutation").message}
       presentation={presentation}
       openSignal={openSignal}
+      onClose={onClose}
       addNew={{
         onCreate: create,
         isCreating: createAddress.isPending,

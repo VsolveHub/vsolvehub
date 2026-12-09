@@ -14,9 +14,9 @@ import { CustomerShell } from "@/features/session/view/customer-shell";
 export default function AccountLayout({ children }: { children: ReactNode }) {
   return (
     <CustomerShell>
-      <div className="mx-auto w-full max-w-[1216px] bg-[#FAF9F7] px-4 pb-24 pt-0 md:bg-transparent md:px-6 md:pb-16 md:pt-8 lg:px-8">
+      <div className="mx-auto w-full max-w-[1216px] bg-[#FAF9F7] px-4 pb-24 pt-0 lg:bg-transparent lg:px-8 lg:pb-16 lg:pt-8">
         {/* Mobile Top Bar: Replaces the mobile navbar with back arrow, center logo, and notification bell */}
-        <div className="sticky top-0 z-20 -mx-4 flex min-h-16 items-center justify-between border-b border-[#ECE7E1] bg-[#FAF9F7] px-4 py-3 md:hidden">
+        <div className="sticky top-0 z-20 -mx-4 flex min-h-16 items-center justify-between border-b border-[#ECE7E1] bg-[#FAF9F7] px-4 py-3 lg:hidden">
           <Link
             href="/"
             aria-label="Go to home"
@@ -44,18 +44,15 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        {/* Heading & Subtitle */}
-        <div className="mt-4 md:mt-0">
+        {/* Heading */}
+        <div className="mt-4 lg:mt-0">
           <h1 className="min-w-0 text-[1.875rem] font-extrabold leading-[1.15] tracking-tight text-[#0B1B3D] sm:text-[2.125rem] md:text-[2.5rem]">
             Your profile
           </h1>
-          <p className="mt-1 max-w-prose text-[15px] leading-relaxed text-[#64748B] md:mt-2 md:text-[1.05rem]">
-            Manage your details, preferences and devices.
-          </p>
         </div>
 
         {/* Main Content Area */}
-        <div className="mt-5 flex flex-col gap-6 md:mt-10 lg:flex-row lg:gap-12">
+        <div className="mt-5 flex flex-col gap-6 lg:mt-10 lg:flex-row lg:gap-12">
           <AccountNav />
           <div className="min-w-0 flex-1">{children}</div>
         </div>

@@ -42,7 +42,7 @@ jest.mock("@vsolve/mobile-core", () => ({
 }));
 
 jest.mock("@/features/addresses/queries", () => ({
-  useAddresses: () => ({ data: [{ id: "addr-1", label: "Home", line1: "12 Lake Road" }] }),
+  useAddresses: () => ({ data: [{ id: "addr-1", label: "Home", line1: "12 Lake Road", locality: "Huzurnagar" }] }),
   useCreateAddress: () => ({ mutate: jest.fn(), isPending: false }),
   useUpdateAddress: () => ({ mutate: jest.fn(), isPending: false }),
   useReverseGeocode: () => ({ mutate: jest.fn(), isPending: false }),
@@ -115,6 +115,15 @@ test("checkout shows the cart total", async () => {
   expect(view.getByText(/Home/)).toBeTruthy();
 });
 
+test("the address preview reveals the full address on demand", async () => {
+  const view = await render(<CheckoutScreen />);
+
+  await fireEvent.press(view.getByText("Show more"));
+
+  expect(view.getByText(/12 Lake Road, Huzurnagar/)).toBeTruthy();
+  expect(view.getByText("Show less")).toBeTruthy();
+});
+
 test("a priced checkout has one confirm button, the amount beside it, and no ₹0 charge lines", async () => {
   const view = await render(<CheckoutScreen />);
 
@@ -162,7 +171,7 @@ test("confirming waits for the customer to OK where booking updates go", async (
   expect(view.getByText("Tap OK under Booking updates to continue.")).toBeTruthy();
   expect(view.getByLabelText("Confirm booking").props.accessibilityState?.disabled).toBe(true);
 
-  await fireEvent.press(view.getByText("OK, send updates here"));
+  await fireEvent.press(view.getByText("Confirm"));
 
   // On by default for someone who never chose, saved as a choice made at checkout.
   expect(mockSaveWhatsApp).toHaveBeenCalledWith(

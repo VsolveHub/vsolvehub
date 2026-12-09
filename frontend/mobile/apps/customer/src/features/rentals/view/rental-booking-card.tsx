@@ -108,7 +108,7 @@ export function RentalBookingCard({
     <View className="overflow-hidden rounded-2xl border border-line bg-surface p-4 shadow-xs">
       <View className="flex-row items-start justify-between gap-2">
         <View className="flex-1 gap-1">
-          <View className="flex-row items-center gap-2">
+          <View className="flex-row flex-wrap items-center gap-2">
             <Badge tone={statusBadge.tone} className="self-start">
               <Text className="text-[10px] font-bold">{statusBadge.label}</Text>
             </Badge>

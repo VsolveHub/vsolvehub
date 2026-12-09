@@ -397,7 +397,7 @@ export function SplitBrowseShell({
   // PHONE / TABLET LAYOUT (< lg): the website's `lg:hidden` layout at the same width
   // =========================================================================
   // As on the website, the app's own top bar is hidden here on phones, so this page sits below
-  // the status bar itself; from 768 wide the top bar is back and handles the status bar.
+  // the status bar itself; from 1024 wide the top bar is back and handles the status bar.
   const topBarShown = width >= DESKTOP_BREAKPOINT;
   const pagePaddingX = width >= DESKTOP_BREAKPOINT ? 24 : isTablet ? 16 : 8;
   return (
@@ -508,10 +508,9 @@ export function SplitBrowseShell({
           className="h-full min-w-0 flex-1"
           contentContainerStyle={{ gap: 12, paddingLeft: isTablet ? 8 : 4, paddingBottom: 64 }}
         >
-          <View className="flex-row items-baseline justify-between gap-2 border-b border-line/60 pb-1">
+          <View className="flex-row flex-wrap items-baseline justify-between gap-x-2 border-b border-line/60 pb-1">
             <Text
               accessibilityRole="header"
-              numberOfLines={1}
               className={`min-w-0 shrink font-extrabold tracking-tight text-navy-900 ${
                 isTablet ? "text-2xl" : "text-lg"
               }`}

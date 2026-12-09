@@ -142,6 +142,30 @@ function localize(children: TextProps["children"], translate: ((text: string) =>
   return children;
 }
 
+/** The words a Text will show, or null when it holds something other than words. */
+function wordsOf(children: TextProps["children"]): string | null {
+  if (children === null || children === undefined || typeof children === "boolean") return "";
+  if (typeof children === "string" || typeof children === "number") return String(children);
+  if (!Array.isArray(children)) return null;
+  const parts = children.map(wordsOf);
+  return parts.includes(null) ? null : parts.join("");
+}
+
+/**
+ * Whether this text should give way in a row. A browser lets text shrink and wrap beside an icon or
+ * a button; a phone does not unless told, so a sentence ran off the screen there while looking
+ * right in Expo web. Short labels ("Edit", "Selected", a price) stay whole: unlike a browser, a
+ * phone would otherwise break them mid-word.
+ */
+export function shouldShrink(className: string | undefined, children: TextProps["children"]): boolean {
+  if (/(^|\s)(shrink-0|flex-shrink-0|flex-none)(\s|$)/.test(className ?? "")) return false;
+  const words = wordsOf(children);
+  if (words === null) return true;
+  return words.length > 24 || (words.length > 14 && words.trim().includes(" "));
+}
+
+const SHRINK: TextStyle = { flexShrink: 1 };
+
 export function Text({ className, style, maxFontSizeMultiplier, children, ...props }: TextProps) {
   const cap = useMaxFontScale();
   const translator = useTranslator();
@@ -166,14 +190,16 @@ export function Text({ className, style, maxFontSizeMultiplier, children, ...pro
     ...(isWeb ? { fontWeight: weight } : null),
     ...(tabular ? { fontVariant: ["tabular-nums"] } : null),
   };
+  const content = localize(children, translator?.translateText);
   return (
     <RNText
       className={className}
-      style={[style, textStyle]}
+      // First, so a screen's own style still wins. Not on web, where the browser already does this.
+      style={[!isWeb && shouldShrink(className, content) ? SHRINK : null, style, textStyle]}
       maxFontSizeMultiplier={maxFontSizeMultiplier ?? cap}
       {...props}
     >
-      {localize(children, translator?.translateText)}
+      {content}
     </RNText>
   );
 }

@@ -146,7 +146,17 @@ export function RequirementAddressPicker({
       onUseCurrentLocation={() => void handleUseCurrentLocation()}
       isUsingCurrentLocation={reverseGeocode.isPending || createAddress.isPending}
       locationError={locationError}
-      onUpdateAddress={(id, patch) => updateAddress.mutate({ addressId: id, patch })}
+      onUpdateAddress={(id, patch) =>
+        updateAddress.mutateAsync({ addressId: id, patch }).then(
+          () => true,
+          () => false,
+        )
+      }
+      updateError={
+        updateAddress.error === null
+          ? null
+          : describeError(updateAddress.error, "mutation").message
+      }
       isUpdatingAddress={updateAddress.isPending}
       presentation={presentation}
       openSignal={openSignal}

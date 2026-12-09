@@ -58,7 +58,7 @@ export function BookingSupport({
 
   return (
     <View className={variant === "faq" ? undefined : "mt-6"}>
-      <Card className="p-0 overflow-hidden">
+      <Card padding="none" className="overflow-hidden">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Need help with this booking?"

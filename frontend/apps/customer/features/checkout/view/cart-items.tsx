@@ -75,7 +75,7 @@ function QuantityStepper({
   const labelId = useId();
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <span id={labelId} className="text-sm text-text-secondary">
         Quantity
       </span>

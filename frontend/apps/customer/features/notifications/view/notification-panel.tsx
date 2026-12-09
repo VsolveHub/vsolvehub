@@ -66,9 +66,9 @@ function NotificationPanelBody({ open, onOpenChange }: NotificationPanelProps) {
       description="Updates about your requests, bookings and projects."
       className={cn(
         // Desktop: dropdown panel under the header bell, not a centred modal.
-        "md:inset-x-auto md:right-4 md:bottom-auto md:top-[calc(4rem+0.25rem)]",
-        "md:w-[min(24rem,calc(100vw-2rem))] md:max-w-none md:max-h-[min(32rem,calc(100vh-5.5rem))]",
-        "md:rounded-card md:rounded-b-card",
+        "lg:inset-x-auto lg:right-4 lg:bottom-auto lg:top-[calc(4rem+0.25rem)]",
+        "lg:w-[min(24rem,calc(100vw-2rem))] lg:max-w-none lg:max-h-[min(32rem,calc(100vh-5.5rem))]",
+        "lg:rounded-card lg:rounded-b-card",
       )}
       footer={
         <Button
