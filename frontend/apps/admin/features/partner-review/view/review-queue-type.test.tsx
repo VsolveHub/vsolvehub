@@ -85,6 +85,7 @@ describe("the type filter", () => {
       "Property hosts",
       "Rental owners",
       "Employers",
+      "Ride captains",
     ]);
   });
 

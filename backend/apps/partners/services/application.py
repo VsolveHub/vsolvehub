@@ -22,6 +22,7 @@ from apps.partners.exceptions import (
     PartnerServiceAreasUnavailableError,
     PartnerTransitionError,
     PartnerVersionConflictError,
+    RidesTrackNotOpenError,
 )
 from apps.partners.models import (
     PartnerApplication,
@@ -379,6 +380,17 @@ def _set_requested_postal_codes(
             )
 
 
+def _require_rides_open_for_captain(user: User, application: PartnerApplication) -> None:
+    """Captains join only while Rides is open to them (`RIDES_ACCESS`): before launch, testers.
+    Raised inside the caller's transaction, so a refused first save leaves no profile behind."""
+    if application.track != PartnerApplication.Track.RIDE_CAPTAIN:
+        return
+    from apps.rides.access import rides_open_to  # noqa: PLC0415
+
+    if not rides_open_to(user):
+        raise RidesTrackNotOpenError
+
+
 @transaction.atomic
 def update_partner_application(
     *,
@@ -405,6 +417,7 @@ def update_partner_application(
     )
     if track is not None:
         application.track = PartnerApplication.Track(track)
+    _require_rides_open_for_captain(user, application)
     skills = _resolve_application_skills(partner=partner, skill_codes=skill_codes)
     variants = _resolve_application_variants(
         partner=partner,
@@ -481,6 +494,7 @@ def submit_partner_application(
     _assert_version(application, expected_version)
     if not application.is_editable:
         raise PartnerTransitionError("This application cannot be submitted in its current state.")
+    _require_rides_open_for_captain(user, application)
     partner = application.partner
     skills = list(
         Skill.objects.filter(
@@ -503,6 +517,7 @@ def submit_partner_application(
     if application.track not in (
         PartnerApplication.Track.STAY_HOST,
         PartnerApplication.Track.RENTAL_OWNER,
+        PartnerApplication.Track.RIDE_CAPTAIN,
         # Same short application as a stay host: who they are and the agreements. Without this
         # an employer was asked for trades, areas and hours that this track never shows.
         PartnerApplication.Track.EMPLOYER,
@@ -545,8 +560,15 @@ def submit_partner_application(
         for kind in required_document_kinds(application)
     ):
         raise PartnerApplicationIncompleteError(
-            "Upload every required identity document before submitting.",
+            "Upload every required document before submitting.",
         )
+    if application.track == PartnerApplication.Track.RIDE_CAPTAIN:
+        # The vehicle locks once the application is sent (the reviewer checks its documents), so
+        # an application without one would be approved with no way to add it.
+        from apps.rides.models import CaptainVehicle  # noqa: PLC0415
+
+        if not CaptainVehicle.objects.filter(partner=partner).exists():
+            raise PartnerApplicationIncompleteError("Add your vehicle details before submitting.")
 
     previous_status = application.status
     if (

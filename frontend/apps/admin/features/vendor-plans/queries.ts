@@ -51,16 +51,14 @@ export type VendorPlanWrite = {
   is_active: boolean;
 };
 
+// What openapi-fetch resolves to, spelled out: deriving it with ReturnType from the typed client's
+// generic GET made TypeScript give up ("excessively deep") once the contract grew past 1.131.0.
+type LooseResult = { data?: unknown; error?: unknown; response: Response };
+
 type LooseClient = {
-  GET: (path: string) => ReturnType<ReturnType<typeof getApiClient>["GET"]>;
-  POST: (
-    path: string,
-    init: { body: VendorPlanWrite },
-  ) => ReturnType<ReturnType<typeof getApiClient>["POST"]>;
-  PATCH: (
-    path: string,
-    init: { body: Partial<VendorPlanWrite> },
-  ) => ReturnType<ReturnType<typeof getApiClient>["PATCH"]>;
+  GET: (path: string) => Promise<LooseResult>;
+  POST: (path: string, init: { body: VendorPlanWrite }) => Promise<LooseResult>;
+  PATCH: (path: string, init: { body: Partial<VendorPlanWrite> }) => Promise<LooseResult>;
 };
 
 function looseApi(): LooseClient {

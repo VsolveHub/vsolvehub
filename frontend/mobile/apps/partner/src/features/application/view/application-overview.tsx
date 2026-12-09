@@ -7,6 +7,7 @@ import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import {
   BedDouble,
+  Bike,
   Briefcase,
   Check,
   ChevronRight,
@@ -16,15 +17,23 @@ import {
   Wrench,
 } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 
 import { progressSummary, stepProgress, type StepProgress } from "../model/progress";
 import { isEditable, replaceableRejectedDocuments } from "../model/readiness";
 import { documentLabel } from "../model/status";
 import { JobAlertsCard } from "@/features/job-alerts/view/job-alerts-card";
 
-import { firstStepHref, isListingTrack, isUnchosenDraft, trackPreview, type StartTrack } from "../model/steps";
+import {
+  firstStepHref,
+  isListingTrack,
+  isTrackOffered,
+  isUnchosenDraft,
+  trackPreview,
+  type StartTrack,
+} from "../model/steps";
 import { usePartnerApplication, usePartnerAvailability, useUpdateApplication } from "../queries";
+import { useRidesAccess } from "@/features/rides/queries";
 import { ApplicationStatusTracker } from "./status-banner";
 
 type Application = Schemas["PartnerApplication"];
@@ -72,6 +81,7 @@ function NotStarted() {
   const router = useRouter();
   const start = useUpdateApplication();
   const [chosen, setChosen] = useState<StartTrack | null>(null);
+  const offeredTracks = useOfferedTracks();
 
   return (
     <View style={{ width: "100%", rowGap: 24, paddingBottom: 40 }}>
@@ -153,7 +163,7 @@ function NotStarted() {
         accessibilityLabel={t("apply.overview.notStarted.whatWillYouDo")}
         style={{ gap: 12, width: "100%" }}
       >
-        {TRACK_CHOICES.map(({ track, titleKey, descriptionKey, icon: Icon }) => (
+        {offeredTracks.map(({ track, titleKey, descriptionKey, icon: Icon }) => (
           <TrackCard
             key={track}
             icon={<Icon size={22} color="#ea580c" />}
@@ -210,8 +220,24 @@ const TRACK_CHOICES = [
     descriptionKey: "apply.overview.track.employer.description",
     icon: Briefcase,
   },
+  {
+    track: "RIDE_CAPTAIN",
+    titleKey: "apply.overview.track.rides.title",
+    descriptionKey: "apply.overview.track.rides.description",
+    icon: Bike,
+  },
 ] as const;
 
+/**
+ * The ways of joining offered here: the rides track only on Android and only while Rides is open
+ * to this person (`RIDES_ACCESS`), so it stays hidden until the server answers.
+ */
+function useOfferedTracks() {
+  const ridesOpen = useRidesAccess().data?.open === true;
+  return TRACK_CHOICES.filter((choice) => isTrackOffered(choice.track, Platform.OS, ridesOpen));
+}
+
+/** What a chosen way of joining asks for, before the applicant commits to it. */
 function TrackPreview({
   track,
   pending,
@@ -595,7 +621,7 @@ function SwitchTrack({ current }: { current: string }) {
   const t = useT();
   const router = useRouter();
   const update = useUpdateApplication();
-  const others = TRACK_CHOICES.filter((choice) => choice.track !== current);
+  const others = useOfferedTracks().filter((choice) => choice.track !== current);
 
   return (
     <View

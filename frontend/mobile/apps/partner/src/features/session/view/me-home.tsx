@@ -5,10 +5,12 @@ import { useMobileLogout } from "@vsolve/mobile-core";
 import { useRouter } from "expo-router";
 import { ChevronRight, FileText, Globe, Phone, Power, ShieldCheck, User, Users, Wallet, type LucideIcon } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
-import { Linking, Pressable, ScrollView, View } from "react-native";
+import { Linking, Platform, Pressable, ScrollView, View } from "react-native";
 import { usePartnerProfile } from "@/features/profile/queries";
 import { PartnerPresence } from "@/features/presence/view/partner-presence";
 import { PartnerPushPreferencesScreen } from "@/features/notifications/view/partner-push-preferences-screen";
+import { isCaptainShell } from "@/features/rides/model/shell";
+import { useCaptainStatus } from "@/features/rides/queries";
 import { WORKFORCE_WORKSPACE, resolveWorkspaces, specialtyShellHome } from "@/features/workspace/registry";
 import { usePartnerWorkspaceGrants } from "@/features/workspace/queries";
 import { PARTNER_SUPPORT_HOURS_KEY, PARTNER_SUPPORT_PHONE, PARTNER_SUPPORT_PHONE_DISPLAY } from "@/features/support/contact";
@@ -23,9 +25,12 @@ export function MeHome() {
   const showPresence = !grants.isPending && specialty === null;
   const showMoney = !grants.isPending && specialty !== "listings";
   const canManageCrew = hasWorkspaceAction(grants.grants ?? [], WORKFORCE_WORKSPACE, "crew.manage");
+  // A captain goes on and off duty from Rides Home. "Your availability" is the home-services
+  // switch, which means nothing to a captain and only showed a second, unrelated Go online.
+  const isCaptain = isCaptainShell(useCaptainStatus().data, Platform.OS);
   return <FontScaleCap max={1}><ScrollView className="flex-1 bg-canvas" contentContainerClassName="mx-auto w-full max-w-4xl pb-8 lg:pb-12">
     <IdentityCard />
-    {showPresence && <View className="px-4 pt-3"><PartnerPresence /></View>}
+    {showPresence && !isCaptain && <View className="px-4 pt-3"><PartnerPresence /></View>}
     <View className="gap-4 px-4 pt-4">
       <Section title={t("me.home.sectionAccountProfile")}>
         <SettingsRow icon={User} title={t("me.home.personalProfileTitle")} subtitle={t("me.home.personalProfileSubtitle")} tone="profile" onPress={() => router.push("/me/profile")} />

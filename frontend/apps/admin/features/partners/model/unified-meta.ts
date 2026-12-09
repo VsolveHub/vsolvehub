@@ -37,6 +37,7 @@ export const TRACK_BADGE: Record<ApplicantTrack, string> = {
   STAY_HOST: "Property host",
   RENTAL_OWNER: "Rental owner",
   EMPLOYER: "Employer",
+  RIDE_CAPTAIN: "Ride captain",
 };
 
 export const TRACK_OPTIONS: { value: ApplicantTrack; label: string }[] = [
@@ -44,6 +45,7 @@ export const TRACK_OPTIONS: { value: ApplicantTrack; label: string }[] = [
   { value: "STAY_HOST", label: "Property hosts" },
   { value: "RENTAL_OWNER", label: "Rental owners" },
   { value: "EMPLOYER", label: "Employers" },
+  { value: "RIDE_CAPTAIN", label: "Ride captains" },
 ];
 
 export const ALL_DIRECTORY_STATUSES = [

@@ -29,6 +29,8 @@ CELERY_TASK_EAGER_PROPAGATES = True
 OTP_PROVIDER = "development"
 OTP_DEVELOPMENT_CODE_ENABLED = True
 GEOCODING_PROVIDER = "unconfigured"
+# The Rides suites test Rides itself; tests/rides/test_access.py covers "off" and "testers".
+RIDES_ACCESS = "everyone"
 PAYMENT_PROVIDER = "fake"
 CUSTOMER_SITE_URL = "https://customer.example.test"
 PAYMENT_WEBHOOK_SECRET = SECRET_KEY

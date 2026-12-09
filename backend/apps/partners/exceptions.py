@@ -114,6 +114,17 @@ class PartnerApplicationIncompleteError(PartnerDomainError):
         )
 
 
+class RidesTrackNotOpenError(PartnerDomainError):
+    """The ride captain track while Rides is not open to this user (`RIDES_ACCESS`)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="rides_not_open",
+            message="Rides isn't open yet.",
+            status_code=403,
+        )
+
+
 class EmployerTrackRequiredError(PartnerDomainError):
     def __init__(self) -> None:
         super().__init__(

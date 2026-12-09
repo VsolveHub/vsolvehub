@@ -195,6 +195,7 @@ const TRACK_LABELS: Record<ApplicantTrack, string> = {
   STAY_HOST: "Property host",
   RENTAL_OWNER: "Rental owner",
   EMPLOYER: "Employer",
+  RIDE_CAPTAIN: "Ride captain",
 };
 
 const APPLICATIONS_SHOWN = 3;

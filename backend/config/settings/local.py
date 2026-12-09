@@ -28,6 +28,7 @@ OTP_DEVELOPMENT_CODE_ENABLED = env.bool("OTP_DEVELOPMENT_CODE_ENABLED", default=
 GEOCODING_PROVIDER = env("GEOCODING_PROVIDER", default="google")
 CUSTOMER_SITE_URL = env("CUSTOMER_SITE_URL", default="http://localhost:3000")
 DOCUMENT_SCAN_PROVIDER = env("DOCUMENT_SCAN_PROVIDER", default="development")
+RIDES_ACCESS = env("RIDES_ACCESS", default="everyone")
 DOCUMENT_STORAGE_PROVIDER = env("DOCUMENT_STORAGE_PROVIDER", default="development")
 
 # ngrok tunnels for Razorpay (and similar) webhooks hit Django with a public Host

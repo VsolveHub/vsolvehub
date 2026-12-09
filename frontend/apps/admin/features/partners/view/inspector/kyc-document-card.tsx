@@ -28,6 +28,9 @@ const KIND_LABELS: Record<Schemas["PartnerDocumentKindEnum"], string> = {
   BUSINESS_PROOF: "Business proof",
   AUTHORIZATION_LETTER: "Letter from the owner",
   OTHER: "Document",
+  DRIVING_LICENCE: "Driving licence",
+  VEHICLE_RC: "Vehicle registration (RC)",
+  VEHICLE_INSURANCE: "Vehicle insurance",
 };
 
 const REJECT_REASONS = [

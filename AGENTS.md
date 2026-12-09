@@ -136,6 +136,20 @@ Test execution: the owner authorized the Mobile developer's agent to **run** the
 suites, and the backend pytest modules under `backend/tests/mobile/`, plus lint, typecheck and
 `backend\scripts\quality-static.cmd`. Report exact commands and real results.
 
+### Rides V1 (Rapido) — owner directive, 5 November 2026
+
+The owner assigned VSolve Rides V1 (bike, auto and cab rides) to the **Rides developer**,
+backend and frontend. It was built on `rapido/v1`, `parcel/v1` and `taxi/v1`, and merged into
+`main` on 9 December 2026 behind the `RIDES_ACCESS` switch (`apps/rides/access.py`): closed in
+production until the owner launches it, open only to listed testers before that. The complete brief, ownership
+list, registration points, mobile exceptions and test authorization are in
+`docs/rapido/README.md`. Any agent working on Rides reads it before its first edit; for Rides
+work it overrides the conflicting lines in this file and in `frontend/mobile/AGENTS.md`
+(screens with no web original, live location through an `expo-location` foreground service in
+the Partner app for approved captains on duty only, with no background-location permission, and
+the Rides test commands the developer is authorized to run). There is no separate Captain app:
+captains use the Partner app's Rides workspace. Outside Rides, this file is unchanged.
+
 ## Python environment
 
 - Use Python 3.13.
