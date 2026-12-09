@@ -39,6 +39,7 @@ export function fetchStays(params?: StayFilterParams): Promise<StayPropertySumma
           food: params?.food,
           min_price: params?.min_price,
           max_price: params?.max_price,
+          price_period: params?.price_period,
           tenant_preference: params?.tenant_preference,
           lat: params?.lat,
           lng: params?.lng,

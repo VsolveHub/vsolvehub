@@ -12,7 +12,7 @@ async function renderFilters(overrides: Partial<StaySidebarFiltersProps> = {}) {
     draftPlace: EMPTY_PLACE,
     appliedPlace: EMPTY_PLACE,
     onPlaceChange: jest.fn(),
-    subServices: [{ id: "svc-1", name: "PG", slug: "pg" }],
+    subServices: [{ id: "svc-1", name: "PG", slug: "pg", variants: [] }],
     selectedServiceSlug: undefined,
     onSelectServiceSlug: jest.fn(),
     filterAc: undefined,

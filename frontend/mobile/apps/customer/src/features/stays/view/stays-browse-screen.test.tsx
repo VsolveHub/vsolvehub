@@ -6,9 +6,8 @@ import StaysRoute from "../../../../app/(tabs)/stays/index";
 const mockPush = jest.fn();
 let mockStatus = "signedOut";
 let mockStays: unknown[] = [];
-const mockFetchStays = jest.fn((_params?: { offset?: number; limit?: number }) =>
-  Promise.resolve(mockStays),
-);
+type FetchParams = { offset?: number; limit?: number; price_period?: string };
+const mockFetchStays = jest.fn((_params?: FetchParams) => Promise.resolve(mockStays));
 
 // A 360-wide Android phone with its text size one step up, as on the owner's phone.
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
@@ -28,7 +27,7 @@ jest.mock("@vsolve/mobile-core", () => ({
 jest.mock("@/features/catalog/category-artwork", () => ({ resolveImageUrl: () => null }));
 jest.mock("@/features/catalog/client-queries", () => ({ useCategories: () => ({ data: [] }) }));
 jest.mock("../queries", () => ({
-  fetchStays: (params?: { offset?: number; limit?: number }) => mockFetchStays(params),
+  fetchStays: (params?: FetchParams) => mockFetchStays(params),
   fetchStayTaxonomy: () => Promise.resolve([]),
 }));
 jest.mock("../use-saved-items", () => ({
@@ -44,7 +43,11 @@ const PG = {
   location_text: "Madhapur, Hyderabad",
   host_name: "Sunrise Stays",
   price_period: "MONTH",
-  min_price_paise: 650000,
+  starting_price: { period: "MONTH", amount_paise: 650000 },
+  structured_fields: { tenant_preference: "BACHELOR_FEMALE" },
+  average_rating: null,
+  distance_km: null,
+  media: [],
   units: [],
   amenities: [],
 };
@@ -80,22 +83,40 @@ describe("Stays at phone width", () => {
     expect(view.getByText("Stays")).toBeTruthy();
     expect(view.getByText(PG.title).props.numberOfLines).toBe(2);
     expect(view.getByText(PG.location_text).props.numberOfLines).toBe(1);
+    expect(view.getByText("Women")).toBeTruthy();
+    expect(view.getByText("New")).toBeTruthy();
     expect(view.getByText("Starts at")).toBeTruthy();
-    expect(view.getByText("Check Dates")).toBeTruthy();
+    // The server's starting price, in the host's own period; never worked out on the phone.
+    expect(view.getByText("₹6,500/month")).toBeTruthy();
+    expect(view.getByText("Enquire")).toBeTruthy();
   });
 
-  it("hides Bookings from a signed-out visitor, as the website does", async () => {
+  it("hides My stays from a signed-out visitor, as the website does", async () => {
     const view = await renderRoute();
     await view.findByText("1 property available");
-    expect(view.queryByText("Bookings")).toBeNull();
+    expect(view.queryByText("My stays")).toBeNull();
   });
 
-  it("shows Bookings to a signed-in customer and opens their stay bookings", async () => {
+  it("shows My stays to a signed-in customer and opens their stays", async () => {
     mockStatus = "signedIn";
     const view = await renderRoute();
     await view.findByText("1 property available");
-    await fireEvent.press(view.getByText("Bookings"));
-    expect(mockPush).toHaveBeenCalledWith("/activity?type=stays");
+    await fireEvent.press(view.getByText("My stays"));
+    expect(mockPush).toHaveBeenCalledWith("/stays/mine");
+  });
+
+  it("asks the server for the chosen price period, as the website does", async () => {
+    const view = await renderRoute();
+    await view.findByText("1 property available");
+    expect(mockFetchStays.mock.calls[0]?.[0]?.price_period).toBeUndefined();
+
+    await fireEvent.press(view.getByText("All periods"));
+    await fireEvent.press(view.getByText("Per month"));
+
+    expect(await view.findByText("Per month")).toBeTruthy();
+    expect(mockFetchStays).toHaveBeenLastCalledWith(
+      expect.objectContaining({ price_period: "MONTH", offset: 0 }),
+    );
   });
 
   it("uses the website's empty state", async () => {

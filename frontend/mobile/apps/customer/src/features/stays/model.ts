@@ -1,176 +1,27 @@
-export interface StayLookMedia {
-  id: string;
-  url: string;
-  display_order?: number;
+// Ported from frontend/apps/customer/features/stays/model.ts
+import type { Schemas } from "@vsolve/api-client";
+
+export type StayProperty = Schemas["Property"];
+export type StayPropertySummary = Schemas["PropertySummary"];
+export type StayUnit = Schemas["Unit"];
+export type StayEnquiry = Schemas["StayEnquiry"];
+export type StayQuote = Schemas["StayQuoteResponse"];
+
+/** A configuration is independently priced; selectors must distinguish it from siblings. */
+export function roomConfigurationName(unit: Pick<StayUnit, "name" | "configuration_name">): string {
+  return unit.configuration_name ? `${unit.name} · ${unit.configuration_name}` : unit.name;
 }
 
-export interface StayLook {
-  id: string;
-  name: string;
-  display_name: string;
-  display_order: number;
-  media: StayLookMedia[];
-  available_count: number;
-  room_count: number;
-}
-
-export interface StayUnit {
-  id: string;
-  name: string;
-  nightly_rate_paise: number;
-  sharing_count?: number;
-  max_guests?: number;
-  quantity_available?: number;
-  available_count?: number;
-  quantity?: number;
-  media?: StayLookMedia[];
-  looks?: StayLook[];
-}
-
-export interface StayTaxonomyService {
-  id: string;
-  name: string;
-  slug?: string;
-}
-
-export interface StayTaxonomyCategory {
-  id: string;
-  name: string;
-  slug?: string;
-  services?: StayTaxonomyService[];
-}
-
-export interface StayPartner {
-  id?: string;
-  full_name?: string;
-  company_name?: string;
-  business_name?: string;
-  phone_number?: string;
-}
-
-export interface StayPropertySummary {
-  id: string;
-  title: string;
-  slug?: string;
-  description?: string;
-  location_text?: string;
-  price_period?: string;
-  room_style?: string;
-  min_price_paise?: number;
-  min_stay_nights?: number;
-  tenant_preference?: string;
-  lat?: number;
-  lng?: number;
-  average_rating?: number | null;
-  review_count?: number;
-  total_units?: number;
-  image_urls?: string[];
-  media?: { id?: string; url?: string; caption?: string; display_order?: number }[];
-  host_name?: string;
-  amenities?: { key: string; label: string }[];
-  partner?: StayPartner;
-  structured_fields?: Record<string, unknown> | null;
-  distance_km?: number | null;
-  units?: StayUnit[];
-}
-
-export interface StayReview {
-  id?: string;
-  rating?: number;
-  comment?: string;
-  customer_name?: string;
-  image_urls?: string[];
-  media?: { id?: string; url?: string; caption?: string; display_order?: number }[];
-  created_at?: string;
-}
-
-export interface StayProperty extends StayPropertySummary {
-  description?: string;
-  house_rules?: string;
-  structured_fields?: Record<string, unknown> | null;
-  distance_km?: number | null;
-  highlights?: { label: string; value: string }[];
-  can_review?: boolean;
-  reviews?: StayReview[];
-  units?: StayUnit[];
-  visits_offered?: boolean;
-}
-
-export interface StayEnquiry {
-  id: string;
-  check_in: string;
-  check_out?: string;
-  length?: number;
-  stay_length?: number;
-  nights?: number;
-  price_period?: string;
-  guest_count?: number;
-  message?: string;
-  status?: string;
-  property?: StayProperty | string;
-  property_title?: string;
-  property_slug?: string;
-  unit?: StayUnit | string | null;
-  unit_name?: string;
-  total_quote_paise?: number;
-  created_at?: string;
-  host_name?: string;
-  host_phone?: string;
-  host_response?: string;
-  responded_at?: string;
-}
-
-export interface StayVisitSlot {
-  id: string;
-  start_time?: string;
-  end_time?: string;
-  label?: string;
-}
-
-export interface StayVisit {
-  id: string;
-  visit_date: string;
-  status?: string;
-  property?: StayProperty | string;
-  property_title?: string;
-  property_slug?: string;
-  unit_name?: string;
-  slot?: StayVisitSlot | string | null;
-  start_time?: string;
-  end_time?: string;
-  message?: string;
-  host_name?: string;
-  host_phone?: string;
-  reason_text?: string;
-  created_at?: string;
-}
-
-export interface StayReservation {
-  id: string;
-  status?: string;
-  check_in: string;
-  check_out?: string;
-  nights?: number;
-  total_paise?: number;
-  guest_count?: number;
-  property_title?: string;
-  unit_name?: string;
-  created_at?: string;
-}
-
-export interface StayQuote {
-  property_id: string;
-  unit_id?: string | null;
-  unit_name?: string;
-  check_out?: string;
-  nights?: number;
-  stay_length?: number;
-  price_period?: string;
-  nightly_rate_paise?: number;
-  total_quote_paise?: number;
-  booking_mode?: string;
-  min_stay_nights?: number;
-  max_guests?: number;
+export function roomConfigurationFacilities(attributes: unknown): string[] {
+  const a = attributes && typeof attributes === "object" && !Array.isArray(attributes)
+    ? attributes as Record<string, unknown> : {};
+  return [
+    typeof a.ac === "string" ? a.ac : null,
+    a.balcony === "Private" ? "Private balcony" : a.balcony === "Shared" ? "Shared balcony" : null,
+    typeof a.bathroom === "string" ? `${a.bathroom} bathroom` : null,
+    typeof a.furnishing === "string" ? a.furnishing : null,
+    ...(Array.isArray(a.facilities) ? a.facilities.filter((s): s is string => typeof s === "string") : []),
+  ].filter((s): s is string => Boolean(s));
 }
 
 export interface StayFilterParams {
@@ -181,32 +32,61 @@ export interface StayFilterParams {
   food?: boolean;
   min_price?: number;
   max_price?: number;
+  price_period?: PricePeriod;
   tenant_preference?: string;
+  service?: string;
+  sort?: string;
+  /** A searched point: results within 25 km, nearest first. Both or neither. */
   lat?: number;
   lng?: number;
-  service?: string;
-  stay_type?: string;
-  amenities?: string[];
-  sort?: string;
-  cursor?: string;
   limit?: number;
   offset?: number;
 }
 
-export function formatPaise(paise: number): string {
-  return `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
+/** The server refuses larger photos; checking first spares a slow upload that would fail. */
+export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+export const PHOTO_TOO_LARGE = "Each photo must be 10 MB or smaller.";
+export const MAX_REVIEW_PHOTOS = 5;
+
+/** A review's photo links, which the API types loosely (a JSON list). */
+export function reviewPhotoUrls(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((url): url is string => typeof url === "string") : [];
 }
 
-export type PricePeriod = "NIGHT" | "MONTH";
+export function formatPaise(paise: number): string {
+  return `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}
+
+/** What a stay's rate is quoted per. Stays are never paid online; this is for display. */
+export type PricePeriod = "HOUR" | "DAY" | "NIGHT" | "WEEK" | "MONTH";
 
 export function pricePeriodOf(value: string | undefined | null): PricePeriod {
-  return value === "NIGHT" ? "NIGHT" : "MONTH";
+  return value && ["HOUR", "DAY", "NIGHT", "WEEK", "MONTH"].includes(value) ? value as PricePeriod : "MONTH";
 }
 
+/** "₹9,000 / month" or "₹2,500 / night". */
 export function formatRate(paise: number, period: PricePeriod): string {
-  return `${formatPaise(paise)} / ${period === "NIGHT" ? "night" : "month"}`;
+  return `${formatPaise(paise)}/${period.toLowerCase()}`;
 }
 
+/** Every host-entered period, in its original order. */
+export function unitPriceText(unit: StayUnit): string {
+  return unit.prices.map((price, index) =>
+    `${formatRate(price.amount_paise, price.period)}${index === 0 ? unit.price_basis === "PER_BED" ? " per bed" : " per room" : ""}`,
+  ).join(" · ") || "Price on enquiry";
+}
+
+export function startingPriceText(property: Pick<StayProperty, "starting_price">): string {
+  return property.starting_price
+    ? formatRate(property.starting_price.amount_paise, property.starting_price.period)
+    : "Price on enquiry";
+}
+
+/**
+ * What a guest needs to know about who is in a room, by how the stay type lets its rooms:
+ * a hotel room is taken whole ("Up to 3 guests"); a PG room is let by the bed
+ * ("2 sharing", or "Private room" when nobody shares it).
+ */
 export function roomOccupancyLabel(
   unit: { sharing_count?: number; max_guests?: number },
   roomStyle: string | undefined | null,
@@ -219,8 +99,9 @@ export function roomOccupancyLabel(
   return sharing === 1 ? "Private room" : `${sharing} sharing`;
 }
 
+/** "3 months", "1 night". */
 export function stayLengthLabel(length: number, period: PricePeriod): string {
-  const unit = period === "NIGHT" ? "night" : "month";
+  const unit = period.toLowerCase();
   return `${length} ${unit}${length === 1 ? "" : "s"}`;
 }
 
@@ -257,23 +138,46 @@ export function getEnquiryStatusBadge(status?: string): {
   }
 }
 
+/** "2 rooms available" / "1 bed available" — what a guest reads under a room type. */
 export function availabilityLabel(count: number | undefined, roomStyle?: string | null): string {
   const n = Math.max(count ?? 0, 0);
   const word = roomStyle === "SHARED" ? "bed" : "room";
   return `${n} ${word}${n === 1 ? "" : "s"} available`;
 }
 
+/** "17:00:00" → "5 PM", "10:30:00" → "10:30 AM". */
+export function formatVisitTime(value: string | undefined | null): string {
+  if (!value) return "";
+  const [h = "0", m = "0"] = value.split(":");
+  const hour = Number(h);
+  const minute = Number(m);
+  const suffix = hour < 12 ? "AM" : "PM";
+  const display = hour % 12 || 12;
+  return minute ? `${display}:${String(minute).padStart(2, "0")} ${suffix}` : `${display} ${suffix}`;
+}
+
+export function visitWindowLabel(start?: string | null, end?: string | null): string {
+  return `${formatVisitTime(start)} – ${formatVisitTime(end)}`;
+}
+
+/** "2026-10-12" → "Sat, 12 Oct". Read as a local calendar day, never shifted by time zone. */
+export function visitDayLabel(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const date = new Date(y!, m! - 1, d!, 12);
+  return date.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+}
+
 export function getVisitStatusBadge(status?: string): {
   label: string;
-  tone: "success" | "neutral" | "brand" | "danger";
+  tone: "success" | "neutral" | "info" | "danger";
 } {
   switch (status) {
     case "REQUESTED":
-      return { label: "Waiting for Owner", tone: "brand" };
+      return { label: "Waiting for the owner", tone: "info" };
     case "ACCEPTED":
-      return { label: "Visit Accepted", tone: "success" };
+      return { label: "🟢 Visit accepted", tone: "success" };
     case "DECLINED":
-      return { label: "Declined", tone: "danger" };
+      return { label: "🔴 Schedule not accepted", tone: "danger" };
     case "CANCELLED":
       return { label: "Cancelled", tone: "neutral" };
     case "EXPIRED":
@@ -283,14 +187,29 @@ export function getVisitStatusBadge(status?: string): {
   }
 }
 
+/** Shown wherever money comes up: stays are paid to the owner, never to V Solve Hub. */
 export const DIRECT_PAYMENT_NOTE =
   "Payment is made directly to the property owner. V Solve Hub does not collect the room rent.";
 
-export function formatPhone(value?: string | null): string {
+/** "+919955550001" → "+91 99555 50001"; anything else is shown as given. */
+export function formatPhone(value: string | undefined | null): string {
   const raw = (value ?? "").trim();
   const match = /^\+91(\d{5})(\d{5})$/.exec(raw);
   return match ? `+91 ${match[1]} ${match[2]}` : raw;
 }
+
+// ---------------------------------------------------------------------------------------------
+// App only. The app's queries and screens read these from here; on the website the types live
+// in queries.ts and looks.ts, and the values inside the components that use them.
+// ---------------------------------------------------------------------------------------------
+
+export type StayReservation = Schemas["StayReservation"];
+export type StayVisit = Schemas["StayVisit"];
+export type StayVisitSlot = Schemas["StayVisitSlot"];
+export type StayReview = Schemas["StayReview"];
+export type StayLook = Schemas["RoomLook"];
+export type StayTaxonomyCategory = Schemas["StayTaxonomySubcategory"];
+export type StayTaxonomyService = Schemas["StayTaxonomyService"];
 
 /** Matches the customer website's DD/MM/YYYY booking dates without shifting date-only values. */
 export function formatStayBookingDate(value?: string): string {
@@ -324,31 +243,3 @@ export const SORT_OPTIONS = [
   { value: "price_desc", label: "Price: High to Low" },
   { value: "rating_desc", label: "Top Rated" },
 ] as const;
-
-export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
-export const PHOTO_TOO_LARGE = "Each photo must be 10 MB or smaller.";
-export const MAX_REVIEW_PHOTOS = 5;
-
-export function reviewPhotoUrls(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((url): url is string => typeof url === "string") : [];
-}
-
-export function formatVisitTime(value: string | undefined | null): string {
-  if (!value) return "";
-  const [h = "0", m = "0"] = value.split(":");
-  const hour = Number(h);
-  const minute = Number(m);
-  const suffix = hour < 12 ? "AM" : "PM";
-  const display = hour % 12 || 12;
-  return minute ? `${display}:${String(minute).padStart(2, "0")} ${suffix}` : `${display} ${suffix}`;
-}
-
-export function visitWindowLabel(start?: string | null, end?: string | null): string {
-  return `${formatVisitTime(start)} – ${formatVisitTime(end)}`;
-}
-
-export function visitDayLabel(isoDate: string): string {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  const date = new Date(y!, m! - 1, d!, 12);
-  return date.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
-}

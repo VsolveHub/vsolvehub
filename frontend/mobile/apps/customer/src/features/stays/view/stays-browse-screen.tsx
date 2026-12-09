@@ -1,13 +1,17 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@vsolve/mobile-core";
-import { Button, EmptyState, ErrorState, PALETTE, Skeleton, Text } from "@vsolve/mobile-ui";
-import { useLocalSearchParams, useRouter } from "expo-router";
 import {
-  CalendarCheck2,
-  FileCheck2,
-  MessageSquare,
-  ShieldCheck,
-} from "lucide-react-native";
+  Button,
+  EmptyState,
+  ErrorState,
+  Field,
+  PALETTE,
+  Select,
+  Skeleton,
+  Text,
+} from "@vsolve/mobile-ui";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { BadgeCheck, FileCheck2, ShieldCheck, Tag } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import {
   Pressable,
@@ -31,7 +35,7 @@ import {
   buildBrowseTiles,
 } from "@/features/browse/taxonomy-tiles";
 import { useCategories } from "@/features/catalog/client-queries";
-import type { StayPropertySummary } from "../model";
+import type { PricePeriod, StayPropertySummary } from "../model";
 import { fetchStays, fetchStayTaxonomy } from "../queries";
 import { StayDetailDrawer } from "./stay-detail-drawer";
 import { StayRowCard } from "./stay-row-card";
@@ -41,14 +45,23 @@ const BROWSE_PAGE_SIZE = 24;
 
 const STAY_TRUST_BADGES: readonly TrustBadgeItem[] = [
   { label: "Verified hosts & properties", icon: ShieldCheck },
-  { label: "Instant date quotes", icon: CalendarCheck2 },
-  { label: "Direct host communication", icon: MessageSquare },
+  { label: "Instant date quotes", icon: Tag },
+  { label: "Direct host communication", icon: BadgeCheck },
+];
+
+// The website's "Price period" choices, in its order. The server filters by them.
+const PRICE_PERIOD_OPTIONS: readonly { value: PricePeriod | ""; label: string }[] = [
+  { value: "", label: "All periods" },
+  { value: "MONTH", label: "Per month" },
+  { value: "WEEK", label: "Per week" },
+  { value: "NIGHT", label: "Per night" },
+  { value: "DAY", label: "Per day" },
+  { value: "HOUR", label: "Per hour" },
 ];
 
 export function StaysBrowseScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const isNarrow = width < 400;
   const signedIn = useAuthStore((state) => state.status) === "signedIn";
   const params = useLocalSearchParams<{ category?: string; service?: string }>();
 
@@ -84,12 +97,13 @@ export function StaysBrowseScreen() {
   const [minPrice, setMinPrice] = useState<number | undefined>(undefined);
   const [maxPrice, setMaxPrice] = useState<number | undefined>(undefined);
   const [sort, setSort] = useState<string>("newest");
+  const [period, setPeriod] = useState<PricePeriod | "">("");
   const [selectedProperty, setSelectedProperty] =
     useState<StayPropertySummary | null>(null);
 
   const categoriesQuery = useCategories();
   const taxonomyQuery = useQuery({
-    queryKey: ["stay-taxonomy"],
+    queryKey: ["stayTaxonomy"],
     queryFn: fetchStayTaxonomy,
     staleTime: 5 * 60 * 1000,
   });
@@ -111,6 +125,7 @@ export function StaysBrowseScreen() {
       tenantPreference,
       activeServiceParam,
       sort,
+      period,
     ],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
@@ -122,6 +137,7 @@ export function StaysBrowseScreen() {
         food: filterFood,
         tenant_preference: tenantPreference || undefined,
         min_price: minPrice,
+        price_period: period || undefined,
         max_price: maxPrice,
         sort,
         limit: BROWSE_PAGE_SIZE,
@@ -155,7 +171,7 @@ export function StaysBrowseScreen() {
       allLabel: "All Stays",
       allDescription:
         "Verified coliving, PG accommodation, hostels, and short stay rooms with direct host communication.",
-      fallbackIconKey: "building",
+      fallbackIconKey: "service",
     });
   }, [categoriesQuery.data, taxonomyQuery.data]);
 
@@ -195,6 +211,7 @@ export function StaysBrowseScreen() {
     setMinPrice(undefined);
     setMaxPrice(undefined);
     setSort("newest");
+    setPeriod("");
   };
 
   const activeFilterCount =
@@ -204,10 +221,11 @@ export function StaysBrowseScreen() {
     (filterAc === true ? 1 : 0) +
     (filterFood === true ? 1 : 0) +
     (tenantPreference ? 1 : 0) +
-    (minPrice !== undefined || maxPrice !== undefined ? 1 : 0) +
-    (sort !== "newest" ? 1 : 0);
+    (minPrice !== undefined || maxPrice !== undefined ? 1 : 0);
 
-  const hasActiveFilters = activeFilterCount > 0 || Boolean(selectedCategorySlug);
+  // As on the website: the sort is not counted as a filter, but it still offers "Clear".
+  const hasActiveFilters =
+    activeFilterCount > 0 || Boolean(selectedCategorySlug) || sort !== "newest";
 
   const activeDrawerProperty =
     selectedProperty && stays.find((p) => p.id === selectedProperty.id)
@@ -219,18 +237,18 @@ export function StaysBrowseScreen() {
     ? "Loading stays…"
     : `${stays.length} ${stays.length === 1 ? "property" : "properties"} available`;
 
-  // As on the website: only a signed-in customer has bookings to open.
+  // As on the website: only a signed-in customer has stays to open.
   const myBookingsLink = signedIn ? (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel="My bookings"
-      onPress={() => router.push("/activity?type=stays" as never)}
+      accessibilityLabel="My stays"
+      onPress={() => router.push("/stays/mine" as never)}
       className={`h-8 flex-row items-center gap-1 rounded-full border border-line bg-canvas ${
         width >= 640 ? "px-3" : "px-2.5"
       }`}
     >
       <FileCheck2 size={14} color={PALETTE.signal[600]} />
-      <Text className="text-[11px] font-bold text-navy-900">{isNarrow ? "Bookings" : "My bookings"}</Text>
+      <Text className="text-[11px] font-bold text-navy-900">My stays</Text>
     </Pressable>
   ) : null;
 
@@ -285,14 +303,25 @@ export function StaysBrowseScreen() {
       heroSummary={heroSummary}
       trustBadges={STAY_TRUST_BADGES}
       centerToolbar={
-        !staysQuery.isLoading && !staysQuery.error && sort === "newest" ? (
-          <NearbyNotice
-            place={appliedPlace}
-            count={stays.length}
-            nearestKm={stays[0]?.distance_km}
-            noun="stays"
-          />
-        ) : null
+        <View className="flex-row flex-wrap items-end justify-between gap-3">
+          <Field label="Price period">
+            <Select
+              placeholder="Price period"
+              value={period}
+              options={PRICE_PERIOD_OPTIONS}
+              onChange={(event) => setPeriod(event.target.value as PricePeriod | "")}
+              className="min-h-11"
+            />
+          </Field>
+          {!staysQuery.isLoading && !staysQuery.error && sort === "newest" ? (
+            <NearbyNotice
+              place={appliedPlace}
+              count={stays.length}
+              nearestKm={stays[0]?.distance_km}
+              noun="stays"
+            />
+          ) : null}
+        </View>
       }
       centerContent={
         staysQuery.isLoading ? (
@@ -325,7 +354,7 @@ export function StaysBrowseScreen() {
                 key={property.id}
                 property={property}
                 isSelected={activeDrawerProperty?.id === property.id}
-                onCheckDates={(item) => setSelectedProperty(item)}
+                onQuickCheck={(item) => setSelectedProperty(item)}
               />
             ))}
             {stays.length > 0 && staysQuery.hasNextPage ? (
