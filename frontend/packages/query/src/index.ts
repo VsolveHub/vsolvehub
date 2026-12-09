@@ -2,6 +2,10 @@ export { makeQueryClient, getQueryClient } from "./client";
 export { QueryProvider } from "./provider";
 
 export { queryKeys } from "./keys";
+
+// Crew-day wording shared by the Customer and Partner apps, web and native.
+export { toDayState, liveDayHeading, crewComesLine, realDays } from "./crew-day";
+export type { DayState } from "./crew-day";
 export type { QueryKeys } from "./keys";
 
 export { CursorContractError, cursorFromNextUrl } from "./cursor";

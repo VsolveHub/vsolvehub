@@ -5,7 +5,7 @@ import { RateTermsLink } from "@/features/crew/view/rate-terms-sheet";
 import { toShiftDayView, type ShiftDayView } from "@/features/shift-day/adapters";
 import { useShiftDay } from "@/features/shift-day/queries";
 import { NotRightSheet } from "@/features/shift-day/view/not-right-sheet";
-import { describeError } from "@vsolve/query";
+import { describeError, liveDayHeading, realDays } from "@vsolve/query";
 import { EmptyState, ErrorState, Sheet, Skeleton, Timeline, TimelineEvent, buttonStyles } from "@vsolve/ui";
 import Link from "next/link";
 import { useState } from "react";
@@ -55,12 +55,17 @@ export function LeadOnlyHub({ view, onRefresh }: LeadOnlyHubProps) {
   const liveAmendment = amendments === null ? null : amendments.live;
   const pendingAmendmentForDay =
     activeDay === null || liveAmendment === null ? null : liveAmendmentForDay(liveAmendment, activeDay.stageId);
+  // "Today" is only said on the day itself — the server decides which day that is.
+  const activeHeading =
+    activeDay === null
+      ? ""
+      : liveDayHeading(activeDay.shiftSummary?.dayState ?? null, activeDay.scheduledOn, activeDay.label);
 
   return (
     <div className="flex flex-col gap-4">
       <HubHeader view={view} />
 
-      {view.stages.length > 0 ? (
+      {realDays(view.stages).length > 0 ? (
         <section aria-label="Days">
           <DayChips engagementId={view.engagementId} days={view.stages} />
         </section>
@@ -77,10 +82,8 @@ export function LeadOnlyHub({ view, onRefresh }: LeadOnlyHubProps) {
       ) : isDone ? (
         <DoneCard view={view} />
       ) : activeDay !== null ? (
-        <section aria-label={`Today · ${activeDay.label}`}>
-          <p className="mb-1 text-xs font-bold uppercase tracking-[0.08em] text-text-muted">
-            Today · {activeDay.scheduledOn ?? activeDay.label}
-          </p>
+        <section aria-label={activeHeading}>
+          <p className="mb-1 text-xs font-bold uppercase tracking-[0.08em] text-text-muted">{activeHeading}</p>
           <TodayCard
             engagementId={view.engagementId}
             requirementId={view.requirementId}
@@ -91,7 +94,7 @@ export function LeadOnlyHub({ view, onRefresh }: LeadOnlyHubProps) {
           />
         </section>
       ) : (
-        <EmptyState title="Nothing due today" compact description="Check the days above for what is next." />
+        <EmptyState title="Nothing to do right now" compact description="Check the days above for what is next." />
       )}
 
       {view.accessReceipt !== null ? (
@@ -156,7 +159,12 @@ export function LeadOnlyHub({ view, onRefresh }: LeadOnlyHubProps) {
         engagementId={view.engagementId}
         requirementId={view.requirementId}
         firstDayStageId={view.stages[0]?.stageId ?? null}
-        canRecordFirstDay={activeDay !== null && activeDay.position === 1}
+        canRecordFirstDay={
+          activeDay !== null &&
+          activeDay.position === 1 &&
+          // Nobody can have arrived, or failed to, on a day that has not started.
+          activeDay.shiftSummary?.dayState !== "upcoming"
+        }
         onDone={() => {
           setProblemOpen(false);
           onRefresh();

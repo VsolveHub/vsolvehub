@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/engagement/view/engagement-screen.tsx
-import { describeError, isStageNotFundable, type StageKind } from "@vsolve/query/native";
+import { describeError, isStageNotFundable, liveDayHeading, realDays, type StageKind } from "@vsolve/query/native";
 import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
 import { COLOR_TOKENS, Badge, Button, Dialog, EmptyState, ErrorState, Readout, Sheet, Skeleton, Text, Timeline, TimelineEvent, buttonStyles } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
@@ -432,6 +432,11 @@ function LeadOnlyHub({ view, onRefresh }: { view: EngagementView; onRefresh: () 
   const liveAmendment = amendments === null ? null : amendments.live;
   const pendingAmendmentForDay =
     activeDay === null || liveAmendment === null ? null : liveAmendment.stageId === activeDay.stageId ? liveAmendment : null;
+  // "Today" is only said on the day itself — the server decides which day that is.
+  const activeHeading =
+    activeDay === null
+      ? ""
+      : liveDayHeading(activeDay.shiftSummary?.dayState ?? null, activeDay.scheduledOn, activeDay.label);
 
   return (
     <View className="gap-4">
@@ -456,7 +461,7 @@ function LeadOnlyHub({ view, onRefresh }: { view: EngagementView; onRefresh: () 
       ) : view.contactReleasedAt !== null ? (
         <Text className="text-sm text-text-secondary">You can contact each other from {view.contactReleasedAt}.</Text>
       ) : null}
-      {view.stages.length > 0 ? (
+      {realDays(view.stages).length > 0 ? (
         <View accessibilityLabel="Days">
           <DayChips engagementId={view.engagementId} days={view.stages} />
         </View>
@@ -467,9 +472,7 @@ function LeadOnlyHub({ view, onRefresh }: { view: EngagementView; onRefresh: () 
         <DoneCard view={view} />
       ) : activeDay !== null ? (
         <View>
-          <Text className="mb-1 text-xs font-bold uppercase tracking-[0.08em] text-text-muted">
-            Today · {activeDay.scheduledOn ?? activeDay.label}
-          </Text>
+          <Text className="mb-1 text-xs font-bold uppercase tracking-[0.08em] text-text-muted">{activeHeading}</Text>
           <TodayCard
             engagementId={view.engagementId}
             requirementId={view.requirementId}
@@ -480,7 +483,7 @@ function LeadOnlyHub({ view, onRefresh }: { view: EngagementView; onRefresh: () 
           />
         </View>
       ) : (
-        <EmptyState title="Nothing due today" compact description="Check the days above for what is next." />
+        <EmptyState title="Nothing to do right now" compact description="Check the days above for what is next." />
       )}
       {view.accessReceipt !== null ? (
         <Receipt engagementId={view.engagementId} variant="inline" />
@@ -525,7 +528,12 @@ function LeadOnlyHub({ view, onRefresh }: { view: EngagementView; onRefresh: () 
         engagementId={view.engagementId}
         requirementId={view.requirementId}
         firstDayStageId={view.stages[0]?.stageId ?? null}
-        canRecordFirstDay={activeDay !== null && activeDay.position === 1}
+        canRecordFirstDay={
+          activeDay !== null &&
+          activeDay.position === 1 &&
+          // Nobody can have arrived, or failed to, on a day that has not started.
+          activeDay.shiftSummary?.dayState !== "upcoming"
+        }
         onDone={() => {
           setProblemOpen(false);
           onRefresh();
