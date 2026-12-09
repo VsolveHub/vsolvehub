@@ -1,11 +1,12 @@
 "use client";
 
 import { describeError } from "@vsolve/query";
-import { Badge, Button, Card, Dialog, ErrorState, Spinner, cn, useT } from "@vsolve/ui";
-import { Check, ChevronDown, MapPin, Power } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Badge, Button, Card, Dialog, ErrorState, Spinner, buttonStyles, cn, useT } from "@vsolve/ui";
+import { ChevronRight, MapPin, MessageCircle, Power } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { useApplicationReference } from "@/features/application/reference-queries";
+import { usePartnerProfile } from "@/features/profile/queries";
+import { PARTNER_SUPPORT_PHONE } from "@/features/support/contact";
 
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -15,13 +16,7 @@ import {
   type PresenceStatus,
 } from "../model/presence";
 import { announceHeartbeat, claimRecurringHeartbeat } from "../model/heartbeat-lease";
-import {
-  clearStoredSession,
-  readStoredAreaId,
-  readStoredSession,
-  writeStoredAreaId,
-  writeStoredSession,
-} from "../model/stored-session";
+import { clearStoredSession, readStoredSession, writeStoredSession } from "../model/stored-session";
 import { prepareBookingAlertsFromGesture } from "@/features/notifications/view/booking-alert-audio";
 import { useGoOffline, useGoOnline, useHeartbeat } from "../queries";
 
@@ -51,6 +46,11 @@ import { useGoOffline, useGoOnline, useHeartbeat } from "../queries";
  * status is derived from the last acknowledged beat rather than from whether
  * the interval is scheduled.
  */
+
+/** Asks the support desk, which reads English, for another working area. */
+const ADD_AREA_WHATSAPP = `https://wa.me/${PARTNER_SUPPORT_PHONE.slice(1)}?text=${encodeURIComponent(
+  "Hi VsolveHub Partner Support, I want to add a working area.",
+)}`;
 
 const LOCATION_OPTIONS: PositionOptions = {
   enableHighAccuracy: true,
@@ -125,27 +125,20 @@ export function PresencePanel({
   variant?: "default" | "driver";
 }) {
   const t = useT();
-  const reference = useApplicationReference();
+  const profile = usePartnerProfile();
   const goOnline = useGoOnline();
   const goOffline = useGoOffline();
   const heartbeat = useHeartbeat();
 
-  const [areaId, setAreaId] = useState("");
   /**
-   * Restored once, after mount: reading storage during the initial render
-   * would disagree with the server pass, which has none. A field defaulting
-   * in a frame after paint is a non-issue — unlike `storedSession` above,
-   * nothing here is asserted as true before the Partner acts on it.
+   * Where the Partner works, read-only: `service_areas` is their own active areas, exactly the
+   * ones going online counts. There used to be an area picker here, listing every open area on the
+   * platform rather than the Partner's own. Offers reach a Partner from every area they hold and
+   * the server records the session in one of them (`presence.go_online`), so nothing is chosen.
    */
-  useEffect(() => {
-    const stored = readStoredAreaId();
-    if (stored) setAreaId((current) => current || stored);
-  }, []);
-  const chooseArea = useCallback((value: string) => {
-    setAreaId(value);
-    writeStoredAreaId(value);
-  }, []);
-  const [openAreaModal, setOpenAreaModal] = useState(false);
+  const areas = profile.data?.service_areas ?? [];
+  const noWorkingArea = profile.data !== undefined && areas.length === 0;
+  const [showAreas, setShowAreas] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [lastBeatAt, setLastBeatAt] = useState<number | null>(null);
   const [locationDenied, setLocationDenied] = useState(false);
@@ -309,11 +302,11 @@ export function PresencePanel({
       return;
     }
 
-    if (!areaId || !consentVersion) return;
+    if (!consentVersion) return;
 
+    // No area: the server records the session in one of the Partner's own.
     const session = await goOnline
       .mutateAsync({
-        service_area_id: areaId,
         latitude: position.coords.latitude.toFixed(6),
         longitude: position.coords.longitude.toFixed(6),
         accuracy_m: Math.round(position.coords.accuracy),
@@ -360,9 +353,33 @@ export function PresencePanel({
   }
 
   const copy = presenceCopy(status, t);
-  const canGoOnline = areaId !== "" && consentVersion !== null && !goOnline.isPending;
+  const canGoOnline = areas.length > 0 && consentVersion !== null && !goOnline.isPending;
   const isOnline = sessionId !== null && (status === "online" || status === "stale");
-  const selectedArea = reference.serviceAreas.find((area) => area.id === areaId);
+
+  const areasNotice = (className?: string) =>
+    profile.isError ? (
+      <ErrorState
+        inline
+        className={className}
+        title={t("presence.panel.areasError.title")}
+        message={t("presence.panel.areasError.message")}
+        actionLabel={t("common.tryAgain")}
+        onAction={() => void profile.refetch()}
+      />
+    ) : noWorkingArea ? (
+      // Said before the tap, not as a refusal after it.
+      <ErrorState
+        inline
+        className={className}
+        severity="warning"
+        title={t("presence.areas.none.title")}
+        message={t("presence.areas.none.message")}
+        actionLabel={t("presence.areas.whatsapp")}
+        onAction={() => window.open(ADD_AREA_WHATSAPP, "_blank", "noopener,noreferrer")}
+      />
+    ) : null;
+  const workingIn = areas.length > 0 ? <WorkingIn areas={areas} onClick={() => setShowAreas(true)} /> : null;
+  const areasDialog = <AreasDialog open={showAreas} onOpenChange={setShowAreas} areas={areas} />;
 
   if (variant === "driver") {
     return (
@@ -372,13 +389,10 @@ export function PresencePanel({
           copy={copy}
           tone={TONE[status]}
           consentVersion={consentVersion}
-          reference={reference}
+          areasNotice={areasNotice()}
+          workingIn={workingIn}
           isRestoring={isRestoring}
           sessionId={sessionId}
-          areaId={areaId}
-          setAreaId={chooseArea}
-          openAreaModal={openAreaModal}
-          setOpenAreaModal={setOpenAreaModal}
           canGoOnline={canGoOnline}
           goOnline={goOnline}
           goOffline={goOffline}
@@ -386,13 +400,7 @@ export function PresencePanel({
           handleGoOnline={handleGoOnline}
           handleGoOffline={handleGoOffline}
         />
-        <AreaPickerModal
-          open={openAreaModal}
-          onOpenChange={setOpenAreaModal}
-          areas={reference.serviceAreas}
-          selectedId={areaId}
-          onSelect={chooseArea}
-        />
+        {areasDialog}
       </>
     );
   }
@@ -417,16 +425,7 @@ export function PresencePanel({
           </p>
         ) : null}
 
-        {reference.isError ? (
-          <ErrorState
-            inline
-            className="mt-4"
-            title={t("presence.panel.areasError.title")}
-            message={t("presence.panel.areasError.message")}
-            actionLabel={t("common.tryAgain")}
-            onAction={reference.refetch}
-          />
-        ) : null}
+        {areasNotice("mt-4")}
 
         {/*
           Why the refusal gets its own block rather than only the badge.
@@ -450,17 +449,13 @@ export function PresencePanel({
             {t("presence.panel.restoring")}
           </p>
         ) : sessionId === null ? (
-          // DESKTOP ONLY: `lg:max-w-sm`. The area picker and the go-online
+          // DESKTOP ONLY: `lg:max-w-sm`. The "Working in" line and the go-online
           // button are stacked full-bleed, which is right in a 375px card and
           // becomes a ~900px-wide button once the shell stops pretending to be a
           // handset. Capping the stack keeps them a normal control size on a
           // wide screen; below `lg:` nothing changes.
           <div className="mt-4 flex flex-col gap-3 lg:max-w-sm">
-            <AreaPickerButton
-              areaName={selectedArea?.name}
-              disabled={reference.isPending || reference.serviceAreas.length === 0}
-              onClick={() => setOpenAreaModal(true)}
-            />
+            {workingIn}
 
             <Button
               onPointerDown={() => prepareBookingAlertsFromGesture()}
@@ -492,19 +487,13 @@ export function PresencePanel({
         </p>
       </Card>
 
-      <AreaPickerModal
-        open={openAreaModal}
-        onOpenChange={setOpenAreaModal}
-        areas={reference.serviceAreas}
-        selectedId={areaId}
-        onSelect={chooseArea}
-      />
+      {areasDialog}
     </>
   );
 }
 
 /**
- * Uber-inspired driver controls — area picker + large GO toggle.
+ * Uber-inspired driver controls — where the Partner works + large GO toggle.
  *
  * Layout-only variant of `PresencePanel`. All session logic stays in the parent;
  * this component only decides how the same state is drawn on the home screen.
@@ -513,11 +502,10 @@ function DriverPresenceControls({
   copy,
   tone,
   consentVersion,
-  reference,
+  areasNotice,
+  workingIn,
   isRestoring,
   sessionId,
-  areaId,
-  setOpenAreaModal,
   canGoOnline,
   goOnline,
   goOffline,
@@ -529,13 +517,10 @@ function DriverPresenceControls({
   copy: PresenceCopy;
   tone: (typeof TONE)[PresenceStatus];
   consentVersion: string | null;
-  reference: ReturnType<typeof useApplicationReference>;
+  areasNotice: ReactNode;
+  workingIn: ReactNode;
   isRestoring: boolean;
   sessionId: string | null;
-  areaId: string;
-  setAreaId: (value: string) => void;
-  openAreaModal: boolean;
-  setOpenAreaModal: (open: boolean) => void;
   canGoOnline: boolean;
   goOnline: ReturnType<typeof useGoOnline>;
   goOffline: ReturnType<typeof useGoOffline>;
@@ -544,7 +529,6 @@ function DriverPresenceControls({
   handleGoOffline: () => Promise<void>;
 }) {
   const t = useT();
-  const selectedArea = reference.serviceAreas.find((area) => area.id === areaId);
 
   return (
     // DESKTOP ONLY: capped. This is a phone panel whose header row is
@@ -578,15 +562,7 @@ function DriverPresenceControls({
         </p>
       ) : null}
 
-      {reference.isError ? (
-        <ErrorState
-          inline
-          title={t("presence.panel.areasError.title")}
-          message={t("presence.panel.areasError.message")}
-          actionLabel={t("common.tryAgain")}
-          onAction={reference.refetch}
-        />
-      ) : null}
+      {areasNotice}
 
       {goOnline.isError ? <GoOnlineFailure error={goOnline.error} /> : null}
 
@@ -597,13 +573,7 @@ function DriverPresenceControls({
         </p>
       ) : (
         <div className="flex flex-col items-center gap-4">
-          {sessionId === null ? (
-            <AreaPickerButton
-              areaName={selectedArea?.name}
-              disabled={reference.isPending || reference.serviceAreas.length === 0}
-              onClick={() => setOpenAreaModal(true)}
-            />
-          ) : null}
+          {workingIn}
 
           <button
             type="button"
@@ -653,105 +623,74 @@ function DriverPresenceControls({
 }
 
 /**
- * Clean button trigger for opening the area picker modal.
+ * Where the Partner works, read-only: the first area, a count of the rest, and a
+ * tap to see them all. Nothing to pick — see `areas` in `PresencePanel`.
  */
-function AreaPickerButton({
-  areaName,
-  disabled,
-  onClick,
-}: {
-  areaName?: string;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
+function WorkingIn({ areas, onClick }: { areas: readonly string[]; onClick: () => void }) {
   const t = useT();
+  const summary =
+    areas.length > 1 ? `${areas[0]} ${t("presence.areas.more", { count: areas.length - 1 })}` : areas[0];
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled}
+      aria-label={`${t("presence.areas.workingIn")}: ${areas.join(", ")}`}
       className={cn(
-        "flex h-12 w-full max-w-xs items-center justify-between rounded-2xl border border-line bg-surface px-4 text-sm font-semibold text-text shadow-xs transition-all",
+        "flex w-full max-w-xs items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 py-2.5 text-left shadow-xs transition-all",
         "hover:border-line-strong hover:bg-surface-sunken focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
-        "disabled:cursor-not-allowed disabled:opacity-50"
       )}
     >
-      <span className="flex items-center gap-2.5 min-w-0 truncate">
-        <MapPin className="h-4 w-4 text-signal-600 shrink-0" />
-        <span className={cn("truncate text-sm", areaName ? "font-bold text-navy-900" : "font-medium text-text-muted")}>
-          {areaName ?? t("presence.areaPicker.placeholder")}
+      <span className="flex min-w-0 items-center gap-2.5">
+        <MapPin className="h-4 w-4 shrink-0 text-signal-600" aria-hidden />
+        <span className="min-w-0">
+          <span className="block text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-text-muted">
+            {t("presence.areas.workingIn")}
+          </span>
+          <span className="block text-sm font-bold text-navy-900">{summary}</span>
         </span>
       </span>
-      <ChevronDown className="h-4 w-4 text-text-muted shrink-0" />
+      <ChevronRight className="h-4 w-4 shrink-0 text-text-muted" aria-hidden />
     </button>
   );
 }
 
-/**
- * Interactive pop-up dialog modal for selecting operational service areas.
- */
-function AreaPickerModal({
+/** Every area the Partner works in, and how to ask for another: only Operations adds one. */
+function AreasDialog({
   open,
   onOpenChange,
   areas,
-  selectedId,
-  onSelect,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  areas: readonly { id: string; name: string }[];
-  selectedId: string;
-  onSelect: (id: string) => void;
+  areas: readonly string[];
 }) {
   const t = useT();
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={t("presence.areaPicker.dialogTitle")}
-      description={t("presence.areaPicker.dialogDescription")}
+      title={t("presence.areas.dialogTitle")}
+      description={t("presence.areas.dialogDescription")}
+      footer={
+        <a
+          href={ADD_AREA_WHATSAPP}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={buttonStyles({ variant: "outline" })}
+        >
+          <MessageCircle size={17} aria-hidden /> {t("presence.areas.whatsapp")}
+        </a>
+      }
     >
-      <div className="flex flex-col gap-2 py-2 max-h-[60vh] overflow-y-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {areas.length === 0 ? (
-          <p className="text-sm text-text-secondary py-6 text-center">{t("presence.areaPicker.empty")}</p>
-        ) : (
-          areas.map((area) => {
-            const isSelected = area.id === selectedId;
-            return (
-              <button
-                key={area.id}
-                type="button"
-                onClick={() => {
-                  onSelect(area.id);
-                  onOpenChange(false);
-                }}
-                className={cn(
-                  "flex items-center justify-between rounded-2xl p-3.5 text-left transition-all",
-                  isSelected
-                    ? "border-2 border-emerald-500 bg-emerald-50 text-navy-900 font-bold shadow-xs"
-                    : "border border-line bg-surface hover:bg-surface-sunken text-text font-semibold"
-                )}
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={cn(
-                      "grid h-8 w-8 place-items-center rounded-xl shrink-0",
-                      isSelected ? "bg-emerald-600 text-white" : "bg-surface-sunken text-text-muted"
-                    )}
-                  >
-                    <MapPin className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold leading-tight text-navy-900">{area.name}</p>
-                    <p className="text-xs text-text-secondary mt-0.5">{t("presence.areaPicker.highDemand")}</p>
-                  </div>
-                </div>
-                {isSelected ? <Check className="h-5 w-5 text-emerald-600 shrink-0" /> : null}
-              </button>
-            );
-          })
-        )}
-      </div>
+      <ul className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto py-2">
+        {areas.map((name) => (
+          <li key={name} className="flex items-start gap-3 rounded-2xl border border-line bg-surface p-3.5">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" aria-hidden />
+            <span className="text-sm font-bold text-navy-900">{name}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="pt-1 text-sm text-text-secondary">{t("presence.areas.needAnother")}</p>
     </Dialog>
   );
 }

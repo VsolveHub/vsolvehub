@@ -7,12 +7,13 @@ import {
   SERVICES_DISABLED,
   TIMEOUT,
 } from "@vsolve/mobile-core";
-import { Badge, Button, Card, Dialog, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
-import { ChevronDown, MapPin, Power } from "lucide-react-native";
+import { Badge, Button, COLOR_TOKENS, Card, Dialog, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
+import { ChevronRight, MapPin, Power } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Linking, Pressable, View } from "react-native";
 
-import { useApplicationReference } from "@/features/application/reference-queries";
+import { usePartnerProfile } from "@/features/profile/queries";
+import { openSupportWhatsApp } from "@/features/support/contact";
 
 import { announceHeartbeat, claimRecurringHeartbeat } from "../model/heartbeat-lease";
 import { HEARTBEAT_INTERVAL_MS, PRESENCE_COPY, type PresenceStatus } from "../model/presence";
@@ -38,40 +39,55 @@ function GoOnlineFailure({ error }: { error: unknown }) {
   );
 }
 
-function AreaPickerButton({
-  areaName,
-  disabled,
-  onPress,
-}: {
-  areaName?: string;
-  disabled: boolean;
-  onPress: () => void;
-}) {
+/** Sent to the support desk, which reads English, so it is not translated. */
+const ADD_AREA_MESSAGE = "Hi VsolveHub Partner Support, I want to add a working area.";
+
+/**
+ * Where the Partner works, read-only.
+ *
+ * There used to be an area picker here. It listed every open area on the platform, not the
+ * Partner's own, and pre-selected the first one, so Going online failed for anyone who did not
+ * work there. Offers reach a Partner from every area they hold, and the server records the session
+ * in one of them (`presence.go_online`), so there is nothing to choose: tapping lists the areas
+ * and says how to ask for another.
+ */
+function WorkingIn({ areas, onPress }: { areas: readonly string[]; onPress: () => void }) {
   const t = useT();
+  const summary =
+    areas.length > 1 ? `${areas[0]} ${t("presence.areas.more", { count: areas.length - 1 })}` : areas[0];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t("screens.selectServiceArea")}
-      disabled={disabled}
+      accessibilityLabel={`${t("screens.workingIn")}: ${areas.join(", ")}`}
       onPress={onPress}
-      className={cn(
-        "w-full flex-row items-center justify-between rounded-2xl border border-line bg-surface px-4 py-3 shadow-xs",
-        disabled ? "opacity-50" : "active:bg-surface-sunken"
-      )}
+      className="w-full flex-row items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 py-3 shadow-xs active:bg-surface-sunken"
     >
       <View className="min-w-0 flex-1 flex-row items-center gap-2.5">
-        <MapPin size={18} color="#64748B" className="shrink-0" />
+        <MapPin size={18} color={COLOR_TOKENS.textMuted} className="shrink-0" />
         <View className="min-w-0 flex-1">
           <Text className="text-xs font-bold uppercase tracking-[0.06em] text-text-muted">
             {t("screens.workingIn")}
           </Text>
-          <Text className="text-sm font-bold text-text">
-            {areaName ?? "Choose your area…"}
-          </Text>
+          <Text className="text-sm font-bold text-text">{summary}</Text>
         </View>
       </View>
-      <ChevronDown size={18} color="#64748B" className="shrink-0" />
+      <ChevronRight size={18} color={COLOR_TOKENS.textMuted} className="shrink-0" />
     </Pressable>
+  );
+}
+
+/** An approved Partner whose area has not opened yet: said before the tap, not after it. */
+function NoWorkingArea() {
+  const t = useT();
+  return (
+    <ErrorState
+      inline
+      severity="warning"
+      title={t("presence.areas.none.title")}
+      message={t("presence.areas.none.message")}
+      actionLabel={t("screens.chatOnWhatsapp")}
+      onAction={() => openSupportWhatsApp(ADD_AREA_MESSAGE)}
+    />
   );
 }
 
@@ -111,13 +127,12 @@ export function PresencePanel({
   variant?: "default" | "driver";
 }) {
   const t = useT();
-  const reference = useApplicationReference();
+  const profile = usePartnerProfile();
   const presence = usePartnerPresence();
   const goOnline = useGoOnline();
   const goOffline = useGoOffline();
   const heartbeat = useHeartbeat();
-  const [areaId, setAreaId] = useState("");
-  const [openAreaModal, setOpenAreaModal] = useState(false);
+  const [showAreas, setShowAreas] = useState(false);
   const [explainLocation, setExplainLocation] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationProblem, setLocationProblem] = useState<LocationProblem | null>(null);
@@ -202,10 +217,10 @@ export function PresencePanel({
     } finally {
       setLocating(false);
     }
-    if (!areaId || !consentVersion) return;
+    if (!consentVersion) return;
+    // No area: the server records the session in one of the Partner's own (`presence.go_online`).
     const session = await goOnline
       .mutateAsync({
-        service_area_id: areaId,
         latitude: position.coords.latitude.toFixed(6),
         longitude: position.coords.longitude.toFixed(6),
         accuracy_m: Math.max(1, Math.round(position.coords.accuracy ?? 1)),
@@ -249,15 +264,26 @@ export function PresencePanel({
     clearStoredSession();
   }
 
-  if (areaId === "" && reference.serviceAreas.length > 0) {
-    setAreaId(reference.serviceAreas[0]!.id);
-  }
-
   const copy = PRESENCE_COPY[status];
-  const canGoOnline = areaId !== "" && consentVersion !== null && !goOnline.isPending && !locating;
+  // `service_areas` is the Partner's own active areas, exactly the ones going online counts.
+  const areas = profile.data?.service_areas ?? [];
+  const noWorkingArea = profile.data !== undefined && areas.length === 0;
+  const canGoOnline = areas.length > 0 && consentVersion !== null && !goOnline.isPending && !locating;
   const isOnline = sessionId !== null;
   const busy = locating || goOnline.isPending || goOffline.isPending;
-  const selectedArea = reference.serviceAreas.find((area) => area.id === areaId);
+
+  const areasBlock = profile.isError ? (
+    <ErrorState
+      inline
+      title={t("presence.panel.areasError.title")}
+      message={t("presence.panel.areasError.message")}
+      actionLabel={t("common.tryAgain")}
+      onAction={() => void profile.refetch()}
+    />
+  ) : noWorkingArea ? (
+    <NoWorkingArea />
+  ) : null;
+  const workingIn = areas.length > 0 ? <WorkingIn areas={areas} onPress={() => setShowAreas(true)} /> : null;
 
   const locationBlock =
     locationProblem === "denied" ? (
@@ -285,11 +311,7 @@ export function PresencePanel({
       <Text className="py-4 text-sm text-text-secondary">{t("presence.panel.restoring")}</Text>
     ) : sessionId === null ? (
       <View className="gap-3">
-        <AreaPickerButton
-          areaName={selectedArea?.name}
-          disabled={reference.isPending || reference.serviceAreas.length === 0}
-          onPress={() => setOpenAreaModal(true)}
-        />
+        {workingIn}
         <Button
           disabled={!canGoOnline}
           loading={locating || goOnline.isPending}
@@ -323,22 +345,14 @@ export function PresencePanel({
               {t("presence.driver.consentNotice")}
             </Text>
           ) : null}
-          {reference.isError ? (
-            <ErrorState inline title={t("presence.panel.areasError.title")} message={t("presence.panel.areasError.message")} actionLabel={t("common.tryAgain")} onAction={reference.refetch} />
-          ) : null}
+          {areasBlock}
           {goOnline.isError ? <GoOnlineFailure error={goOnline.error} /> : null}
           {locationBlock}
           {isRestoring ? (
             <Text className="py-6 text-center text-sm text-text-secondary">{t("presence.panel.restoring")}</Text>
           ) : (
             <View className="items-center gap-4">
-              {sessionId === null ? (
-                <AreaPickerButton
-                  areaName={selectedArea?.name}
-                  disabled={reference.isPending || reference.serviceAreas.length === 0}
-                  onPress={() => setOpenAreaModal(true)}
-                />
-              ) : null}
+              {workingIn}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={isOnline ? "Go offline" : "Go online"}
@@ -389,9 +403,7 @@ export function PresencePanel({
               {t("presence.panel.consentNotice")}
             </Text>
           ) : null}
-          {reference.isError ? (
-            <ErrorState inline title={t("presence.panel.areasError.title")} message={t("presence.panel.areasError.message")} actionLabel={t("common.tryAgain")} onAction={reference.refetch} />
-          ) : null}
+          {areasBlock}
           {goOnline.isError ? <GoOnlineFailure error={goOnline.error} /> : null}
           {locationBlock}
           <View className="mt-4">{controls}</View>
@@ -426,26 +438,25 @@ export function PresencePanel({
         <Text className="text-sm text-text-secondary">{t("screens.yourLocationIsUsedOnlyWhile")}</Text>
       </Dialog>
 
-      <Dialog open={openAreaModal} onOpenChange={setOpenAreaModal} title={t("presence.areaPicker.dialogTitle")} description={t("presence.areaPicker.dialogDescription")}>
+      <Dialog
+        open={showAreas}
+        onOpenChange={setShowAreas}
+        title={t("presence.areas.dialogTitle")}
+        description={t("presence.areas.dialogDescription")}
+        footer={
+          <Button variant="outline" onPress={() => openSupportWhatsApp(ADD_AREA_MESSAGE)}>
+            {t("screens.chatOnWhatsapp")}
+          </Button>
+        }
+      >
         <View className="gap-2">
-          {reference.serviceAreas.length === 0 ? (
-            <Text className="py-6 text-center text-sm text-text-secondary">{t("presence.areaPicker.empty")}</Text>
-          ) : (
-            reference.serviceAreas.map((area) => (
-              <Pressable
-                key={area.id}
-                accessibilityRole="button"
-                onPress={() => {
-                  setAreaId(area.id);
-                  setOpenAreaModal(false);
-                }}
-                className="rounded-card border border-line p-3"
-              >
-                <Text className="text-sm font-bold text-navy-900">{area.id === areaId ? "✓ " : ""}{area.name}</Text>
-                <Text className="text-xs text-text-secondary">{t("presence.areaPicker.highDemand")}</Text>
-              </Pressable>
-            ))
-          )}
+          {areas.map((name) => (
+            <View key={name} className="flex-row items-start gap-2.5 rounded-card border border-line p-3">
+              <MapPin size={18} color={COLOR_TOKENS.textMuted} className="mt-0.5 shrink-0" />
+              <Text className="min-w-0 flex-1 text-sm font-bold text-text">{name}</Text>
+            </View>
+          ))}
+          <Text className="pt-1 text-sm text-text-secondary">{t("presence.areas.needAnother")}</Text>
         </View>
       </Dialog>
     </View>

@@ -17,7 +17,6 @@ from apps.partners.models import (
     PartnerProfile,
 )
 from apps.partners.selectors import (
-    instant_matching_presence,
     partner_presence_state,
     presence_cache_key,
 )
@@ -404,7 +403,6 @@ def test_online_heartbeat_offline_uses_redis_truth_and_coarse_location(
     assert location.latitude == Decimal("17.414")
     assert location.longitude == Decimal("78.354")
     assert partner_presence_state(application.partner).is_online is True
-    assert instant_matching_presence(application.partner) is not None
 
     heartbeat = partner_setup.client.post(
         "/api/v1/partner/presence/heartbeat/",
@@ -432,34 +430,6 @@ def test_online_heartbeat_offline_uses_redis_truth_and_coarse_location(
     session.refresh_from_db()
     assert session.end_reason == PartnerOnlineSession.EndReason.PARTNER_OFFLINE
     assert partner_presence_state(application.partner).is_online is False
-
-
-def test_instant_matching_presence_fails_closed_for_missing_or_stale_location(
-    partner_setup: PartnerSetup,
-    operations_user: object,
-) -> None:
-    application = _approve_application(partner_setup, operations_user)
-    online = partner_setup.client.post(
-        "/api/v1/partner/presence/online/",
-        {
-            "service_area_id": str(partner_setup.service_area.id),
-            "latitude": "17.414",
-            "longitude": "78.354",
-            "accuracy_m": 20,
-            "consent_version": "location-v1",
-        },
-        format="json",
-    )
-    assert online.status_code == HTTPStatus.CREATED
-    location = PartnerLocation.objects.get(partner=application.partner)
-    location.captured_at = location.captured_at - timedelta(minutes=31)
-    location.save(update_fields=("captured_at",))
-
-    assert partner_presence_state(application.partner).is_online is True
-    assert instant_matching_presence(application.partner) is None
-
-    location.delete()
-    assert instant_matching_presence(application.partner) is None
 
 
 def test_presence_fails_closed_and_compensates_when_cache_is_unavailable(

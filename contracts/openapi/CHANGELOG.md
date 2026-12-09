@@ -1,5 +1,25 @@
 # API Contract Changelog
 
+## 1.131.0 - Going online needs no area choice (9 December 2026)
+
+Offers reach a Partner from every area they hold, so the area a Partner picked when going online
+filtered nothing. The partner apps pre-selected the first area on the whole platform, which was
+usually not the Partner's own, so Going online failed with "Select one of your approved service
+areas".
+
+**Partner presence**
+
+- **Changed** `POST /partner/presence/online/`: `service_area_id` is optional and may be null. The
+  server records the session in one of the Partner's own areas: the one sent, when it is theirs,
+  otherwise their first. An area the Partner does not hold is no longer refused.
+- **Added** a Partner with no active area in an active service area gets `403`
+  `partner_not_operationally_eligible` ("You do not have a working area yet…") instead of `409`.
+
+**Partner profile**
+
+- **Changed** `GET /partner/me/`: `service_areas` leaves out areas Operations switched off, so it
+  lists exactly the areas going online counts.
+
 ## 1.130.0 - Two reward waiting periods, in working days (9 December 2026)
 
 Owner decision: coins from a finished booking are usable at once; referral rewards wait 3 working

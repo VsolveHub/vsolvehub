@@ -512,8 +512,17 @@ class PartnerProfileSerializer(serializers.ModelSerializer[PartnerProfile]):
     @staticmethod
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_service_areas(profile: PartnerProfile) -> list[str]:
+        """Where this Partner works: the areas going online counts them in, and no others.
+
+        The partner apps show this as "Working in" beside the Go online button, so an area
+        Operations switched off is left out here exactly as `presence.go_online` leaves it out.
+        """
         return sorted(
-            {link.service_area.name for link in profile.service_area_links.all() if link.is_active}
+            {
+                link.service_area.name
+                for link in profile.service_area_links.all()
+                if link.is_active and link.service_area.is_active
+            }
         )
 
     @staticmethod

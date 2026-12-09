@@ -21,22 +21,17 @@ const client = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), PUT: vi.fn(), DELE
 vi.mock("@/lib/api/browser", () => ({ getApiClient: () => client }));
 
 /**
- * `@` resolves to the Customer app under Vitest, which has no
- * `features/application`. The panel only reads the service areas off this hook,
- * so it is supplied directly rather than reshaping a shared alias that 46 other
- * test files depend on.
+ * The Partner's own profile, supplied directly: the panel reads only the areas they work in
+ * (`service_areas`) off it, and controlling that is what the area tests below are about.
  */
-const reference = {
-  serviceAreas: [] as unknown[],
-  skills: [],
-  requiredConsents: [],
-  isPending: false,
+const profile = {
+  data: { service_areas: [] as string[] } as { service_areas: string[] } | undefined,
   isError: false,
   refetch: vi.fn(),
 };
 
-vi.mock("@/features/application/reference-queries", () => ({
-  useApplicationReference: () => reference,
+vi.mock("@/features/profile/queries", () => ({
+  usePartnerProfile: () => profile,
 }));
 
 const { PresencePanel } = await import("./view/presence-panel");
@@ -76,9 +71,8 @@ beforeEach(() => {
   window.localStorage.clear();
   for (const method of Object.values(client)) method.mockReset();
 
-  reference.serviceAreas = [AREA];
-  reference.isPending = false;
-  reference.isError = false;
+  profile.data = { service_areas: [AREA.name] };
+  profile.isError = false;
 
   // jsdom has no geolocation, and the panel asks for a position before it calls
   // Django at all — without this every test would stop at "Location needed".
@@ -99,11 +93,8 @@ afterEach(() => {
 });
 
 async function goOnline() {
-  // The area moved behind a picker button + modal in the tap-first redesign;
-  // the old labelled <select> no longer exists.
-  fireEvent.click(await screen.findByRole("button", { name: /choose your area/i }));
-  fireEvent.click(await screen.findByRole("button", { name: new RegExp(AREA.name, "i") }));
-  fireEvent.click(screen.getByRole("button", { name: /go online/i }));
+  // One tap: there is no area to choose, the server records the session in one of the Partner's own.
+  fireEvent.click(await screen.findByRole("button", { name: /go online/i }));
 }
 
 describe("after a reload", () => {
@@ -313,5 +304,56 @@ describe("recurring heartbeat while online", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("where the Partner works", () => {
+  /**
+   * There used to be an area picker here that listed every open area on the platform, not the
+   * Partner's own, so Going online failed for anyone who did not work in the area it pre-selected.
+   */
+  it("goes online with one tap and sends no area", async () => {
+    client.POST.mockResolvedValue(
+      ok({
+        id: "sess-new",
+        service_area_id: AREA.id,
+        started_at: new Date().toISOString(),
+        last_persisted_heartbeat_at: new Date().toISOString(),
+        server_now: new Date().toISOString(),
+      }),
+    );
+
+    render(<PresencePanel consentVersion="2026-07" />, { wrapper });
+    await goOnline();
+
+    await waitFor(() => expect(client.POST).toHaveBeenCalledWith("/api/v1/partner/presence/online/", expect.anything()));
+    const body = client.POST.mock.calls.find((call) => call[0] === "/api/v1/partner/presence/online/")![1].body;
+    expect(body).not.toHaveProperty("service_area_id");
+    expect(body).toMatchObject({ latitude: "17.440000", longitude: "78.380000", consent_version: "2026-07" });
+  });
+
+  it("shows the Partner's own areas, read-only, and lists them all on tap", async () => {
+    profile.data = { service_areas: ["Hyderabad 500016 - Ameerpet", "Hyderabad 500072 - Kukatpally"] };
+
+    render(<PresencePanel consentVersion="2026-07" />, { wrapper });
+
+    expect(await screen.findByText("Hyderabad 500016 - Ameerpet +1 more")).toBeInTheDocument();
+    expect(screen.queryByText(/high booking demand/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /working in/i }));
+    expect(await screen.findByText("Where you work")).toBeInTheDocument();
+    expect(screen.getByText("Hyderabad 500072 - Kukatpally")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /chat on whatsapp/i })).toHaveAttribute(
+      "href",
+      expect.stringContaining("https://wa.me/918790564634?text="),
+    );
+  });
+
+  it("says before the tap that there is no working area yet, and cannot go online", async () => {
+    profile.data = { service_areas: [] };
+
+    render(<PresencePanel consentVersion="2026-07" />, { wrapper });
+
+    expect(await screen.findByText("No working area yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /go online/i })).toBeDisabled();
   });
 });

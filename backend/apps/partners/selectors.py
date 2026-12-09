@@ -4,7 +4,6 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
-from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -26,7 +25,6 @@ from apps.partners.models import (
     PartnerConsent,
     PartnerConsentDocument,
     PartnerDocument,
-    PartnerLocation,
     PartnerProfile,
     PartnerService,
     PartnerServiceArea,
@@ -39,17 +37,6 @@ from apps.partners.models import (
 class PartnerPresenceState:
     is_online: bool
     session_id: uuid.UUID | None
-
-
-@dataclass(frozen=True, slots=True)
-class InstantMatchingPresence:
-    session_id: uuid.UUID
-    service_area_id: uuid.UUID
-    latitude: Decimal
-    longitude: Decimal
-    accuracy_m: int
-    captured_at: datetime
-    age_seconds: int
 
 
 def applicant_service_areas() -> QuerySet[ServiceArea]:
@@ -730,44 +717,3 @@ def partner_presence_state(partner: PartnerProfile) -> PartnerPresenceState:
     except (TypeError, ValueError):
         return PartnerPresenceState(False, None)
     return PartnerPresenceState(True, session_id)
-
-
-def instant_matching_presence(
-    partner: PartnerProfile,
-    *,
-    at: datetime | None = None,
-) -> InstantMatchingPresence | None:
-    """Return dispatch-safe presence or fail closed without using persisted presence fallback."""
-
-    try:
-        payload = cache.get(presence_cache_key(partner.id))
-    except Exception:
-        return None
-    if not isinstance(payload, dict):
-        return None
-    try:
-        session_id = uuid.UUID(str(payload["session_id"]))
-        service_area_id = uuid.UUID(str(payload["service_area_id"]))
-    except (KeyError, TypeError, ValueError):
-        return None
-
-    location = PartnerLocation.objects.filter(partner=partner).first()
-    if (
-        location is None
-        or location.service_area_id != service_area_id
-        or location.accuracy_m > settings.PARTNER_LOCATION_MAX_ACCURACY_METERS
-    ):
-        return None
-    now = at or timezone.now()
-    age = now - location.captured_at
-    if age < timedelta(0) or age > timedelta(seconds=settings.PARTNER_LOCATION_STALE_SECONDS):
-        return None
-    return InstantMatchingPresence(
-        session_id=session_id,
-        service_area_id=service_area_id,
-        latitude=location.latitude,
-        longitude=location.longitude,
-        accuracy_m=location.accuracy_m,
-        captured_at=location.captured_at,
-        age_seconds=int(age.total_seconds()),
-    )

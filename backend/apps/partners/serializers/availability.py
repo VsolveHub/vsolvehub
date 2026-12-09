@@ -123,7 +123,10 @@ class OperationsPartnerScheduleSerializer(PartnerScheduleSerializer):
 
 
 class PartnerGoOnlineSerializer(serializers.Serializer[dict[str, object]]):
-    service_area_id = serializers.UUIDField()
+    #: Optional, and only a hint. The server records the session in one of the Partner's own
+    #: areas (`presence._working_area_link`): offers reach a Partner from every area they hold,
+    #: so the app no longer asks. Older app builds still send it, and that keeps working.
+    service_area_id = serializers.UUIDField(required=False, allow_null=True)
     latitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-90, max_value=90)
     longitude = serializers.DecimalField(
         max_digits=9,

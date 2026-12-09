@@ -114,14 +114,40 @@ def _publish_presence(session: PartnerOnlineSession) -> None:
         ) from exc
 
 
+def _working_area_link(
+    *,
+    partner_id: uuid.UUID,
+    requested_id: uuid.UUID | None,
+) -> PartnerServiceArea:
+    """The area an online session is recorded in, chosen here rather than by the Partner.
+
+    Offers reach a Partner from every area they hold (`assignments.ranking`), so the session's
+    area is a record, not a filter, and the app no longer asks for it. An area an older app build
+    sends is kept when it is one of the Partner's own. Anything else is replaced by the Partner's
+    first area instead of refused: those builds pre-selected the first area on the whole platform,
+    which was not the Partner's, so the refusal stopped Partners going online in their own area.
+    """
+
+    links = list(
+        PartnerServiceArea.objects.select_related("service_area")
+        .filter(partner_id=partner_id, is_active=True, service_area__is_active=True)
+        .order_by("enabled_at", "id")
+    )
+    if not links:
+        raise PartnerEligibilityError(
+            "You do not have a working area yet. We will add one when your area opens.",
+        )
+    return next((link for link in links if link.service_area_id == requested_id), links[0])
+
+
 def go_online(
     *,
     user: User,
-    service_area_id: uuid.UUID,
     latitude: Decimal,
     longitude: Decimal,
     accuracy_m: int,
     consent_version: str,
+    service_area_id: uuid.UUID | None = None,
 ) -> PartnerOnlineSession:
     if accuracy_m > settings.PARTNER_LOCATION_MAX_ACCURACY_METERS:
         raise PartnerPresenceError("Location accuracy is too low. Move outside and try again.")
@@ -129,18 +155,10 @@ def go_online(
     with transaction.atomic():
         application = _application_for_update(user)
         _assert_operational_eligibility(application)
-        area_link = (
-            PartnerServiceArea.objects.select_related("service_area")
-            .filter(
-                partner=application.partner,
-                service_area_id=service_area_id,
-                is_active=True,
-                service_area__is_active=True,
-            )
-            .first()
+        area_link = _working_area_link(
+            partner_id=application.partner_id,
+            requested_id=service_area_id,
         )
-        if area_link is None:
-            raise PartnerPresenceError("Select one of your approved service areas.")
 
         if getattr(settings, "FEATURE_PUSH_GATED_INSTANT", False):
             active_shift = (

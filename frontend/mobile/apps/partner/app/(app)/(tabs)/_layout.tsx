@@ -7,7 +7,7 @@ import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NotificationPanel } from "@/features/notifications/view/notification-panel";
-import { JobAlertsBanner } from "@/features/notifications/view/job-alerts-banner";
+import { PushPermissionBanner } from "@/features/notifications/view/job-alerts-banner";
 import { subscribeOpenAlerts } from "@/features/notifications/alerts-bus";
 import { unreadBadgeDisplay, unreadBadgeLabel } from "@/features/notifications/model/feed";
 import { useUnreadNotificationCount } from "@/features/notifications/queries";
@@ -36,7 +36,8 @@ export default function TabsLayout() {
   const badge = unreadBadgeDisplay(unread);
 
   const specialty = specialtyShellHome(resolveWorkspaces(grants.grants ?? []));
-  const isDarkHero = (pathname === "/home" && (specialty as string) === "work") || pathname.startsWith("/work");
+  const isWorkHome = pathname === "/home" && (specialty as string) === "work";
+  const isDarkHero = isWorkHome || pathname.startsWith("/work");
 
   useEffect(() => subscribeOpenAlerts(() => setAlertsOpen(true)), []);
 
@@ -145,8 +146,9 @@ export default function TabsLayout() {
         </View>
       ) : null}
 
-      {/* Job Alerts Permission Banner */}
-      <JobAlertsBanner />
+      {/* The notification permission ask. Not on the work Home: its go-online check already says
+          when notifications are off, with a button to fix it, and two banners said it twice. */}
+      {isWorkHome ? null : <PushPermissionBanner />}
 
       {/* Main Content Area */}
       <View className="flex-1">

@@ -8,7 +8,7 @@ import type { JobAlertPhoneStatus, JobAlertSettingsPage } from "../native";
  * `unknown`, never assumed fine and never assumed broken: the setup still lists it, the silent
  * go-online check stays quiet about it.
  */
-export type JobAlertCheckId = "notifications" | "ring_on_silent" | "full_screen" | "battery" | "autostart";
+export type JobAlertCheckId = "notifications" | "ring_on_silent" | "full_screen" | "autostart";
 
 export type JobAlertCheckState = "ok" | "fix" | "unknown";
 
@@ -54,12 +54,11 @@ export function jobAlertChecks({
       fix: "full_screen",
       critical: false,
     },
-    {
-      id: "battery",
-      state: phone === null ? "unknown" : phone.batteryUnrestricted ? "ok" : "fix",
-      fix: "battery",
-      critical: false,
-    },
+    // No battery-saver item. Android puts every app under battery optimisation by default, so it
+    // read "fix" on nearly every phone and nagged on Home for good, while job offers come as
+    // high-priority pushes that battery optimisation lets through. What does stop them on some
+    // phone makers is Autostart, below. The phone's answer still goes to the server
+    // (`checksPayload`), for support to read; it is just not put to the Partner.
   ];
   if (autostartPhone) {
     // No app can read this setting; the setup can only open the page and ask.
@@ -89,7 +88,7 @@ export function checksPayload(checks: readonly JobAlertCheck[], phone: JobAlertP
     notifications: answer("notifications"),
     ring_on_silent: answer("ring_on_silent"),
     full_screen: answer("full_screen"),
-    battery_unrestricted: answer("battery"),
+    battery_unrestricted: phone === null ? null : phone.batteryUnrestricted,
     alarm_volume: phone === null ? null : phone.alarmVolume,
   };
 }

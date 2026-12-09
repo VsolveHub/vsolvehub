@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.130.0)
- * Checksum: c9a6e00d229ba9ed
+ * Source:   contracts/openapi/v1.yaml (version 1.131.0)
+ * Checksum: 70b163c37124b8db
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -16559,7 +16559,7 @@ export interface components {
         };
         PartnerGoOnlineRequest: {
             /** Format: uuid */
-            service_area_id: string;
+            service_area_id?: string | null;
             /** Format: decimal */
             latitude: string;
             /** Format: decimal */

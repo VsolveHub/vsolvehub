@@ -15,18 +15,19 @@ describe("jobAlertChecks", () => {
   it("passes a phone that reports everything set up", () => {
     const checks = jobAlertChecks({ permission: "granted", phone: healthy, autostartPhone: false });
 
-    expect(checks.map((check) => check.state)).toEqual(["ok", "ok", "ok", "ok"]);
+    expect(checks.map((check) => check.state)).toEqual(["ok", "ok", "ok"]);
     expect(firstProblem(checks)).toBeNull();
   });
 
-  it("speaks up about a battery saver that switched itself on", () => {
+  it("stays quiet about battery optimisation, which is on by default on every phone", () => {
     const checks = jobAlertChecks({
       permission: "granted",
       phone: { ...healthy, batteryUnrestricted: false },
       autostartPhone: false,
     });
 
-    expect(firstProblem(checks)).toMatchObject({ id: "battery", fix: "battery" });
+    expect(checks.map((check) => check.id)).not.toContain("battery");
+    expect(firstProblem(checks)).toBeNull();
   });
 
   it("puts notifications switched off ahead of anything else", () => {
@@ -58,7 +59,7 @@ describe("jobAlertChecks", () => {
   it("never guesses on a build that cannot read the phone, and never nags about it", () => {
     const checks = jobAlertChecks({ permission: "granted", phone: null, autostartPhone: false });
 
-    expect(checks.map((check) => check.state)).toEqual(["ok", "unknown", "unknown", "unknown"]);
+    expect(checks.map((check) => check.state)).toEqual(["ok", "unknown", "unknown"]);
     expect(firstProblem(checks)).toBeNull();
   });
 
@@ -81,5 +82,12 @@ describe("checksPayload", () => {
       battery_unrestricted: null,
       alarm_volume: null,
     });
+  });
+
+  it("still sends the phone's battery answer, for support, without asking the Partner", () => {
+    const phone = { ...healthy, batteryUnrestricted: false };
+    const checks = jobAlertChecks({ permission: "granted", phone, autostartPhone: false });
+
+    expect(checksPayload(checks, phone)).toMatchObject({ battery_unrestricted: false });
   });
 });

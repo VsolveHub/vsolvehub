@@ -4,12 +4,16 @@ import { Bell, Sparkles, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 
-export function JobAlertsBanner() {
+/**
+ * Asks for the notification permission while it is not granted, on every tab but the work Home
+ * (whose go-online check, `features/job-alerts/view/job-alerts-banner`, covers it there).
+ */
+export function PushPermissionBanner() {
   if (Platform.OS === "web") return null;
-  return <NativeJobAlertsBanner />;
+  return <NativePushPermissionBanner />;
 }
 
-function NativeJobAlertsBanner() {
+function NativePushPermissionBanner() {
   const t = useT();
   // Hidden until the phone says otherwise. Expo Go reports "unavailable": no push there, so
   // there is nothing to switch on.

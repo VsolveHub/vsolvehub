@@ -125,12 +125,14 @@ const en: Catalog = {
   "presence.driver.tapToGoOffline": "Tap to go offline",
   "presence.driver.tapToGoOnline": "Tap to go online",
 
-  "presence.areaPicker.placeholder": "Choose your area…",
-  "presence.areaPicker.dialogTitle": "Choose Service Area",
-  "presence.areaPicker.dialogDescription":
-    "Select the operational area where you want to receive on-duty job offers.",
-  "presence.areaPicker.empty": "No service areas available.",
-  "presence.areaPicker.highDemand": "High booking demand",
+  "presence.areas.workingIn": "Working in",
+  "presence.areas.more": "+{count} more",
+  "presence.areas.dialogTitle": "Where you work",
+  "presence.areas.dialogDescription": "When you are online, you get jobs from all these areas.",
+  "presence.areas.needAnother": "Need another area? Talk to us and we will add it.",
+  "presence.areas.whatsapp": "Chat on WhatsApp",
+  "presence.areas.none.title": "No working area yet",
+  "presence.areas.none.message": "We will add your area when it opens. Then you can go online.",
 
   "presence.account.loading": "Loading your account…",
 };
@@ -252,12 +254,14 @@ const te: Catalog = {
   "presence.driver.tapToGoOffline": "ఆఫ్‌లైన్‌కి వెళ్ళడానికి నొక్కండి",
   "presence.driver.tapToGoOnline": "ఆన్‌లైన్‌కి వెళ్ళడానికి నొక్కండి",
 
-  "presence.areaPicker.placeholder": "మీ ప్రాంతాన్ని ఎంచుకోండి…",
-  "presence.areaPicker.dialogTitle": "సర్వీస్ ఏరియాని ఎంచుకోండి",
-  "presence.areaPicker.dialogDescription":
-    "డ్యూటీలో ఉన్నప్పుడు పని ఆఫర్‌లు పొందాలనుకునే ఆపరేషనల్ ప్రాంతాన్ని ఎంచుకోండి.",
-  "presence.areaPicker.empty": "సర్వీస్ ఏరియాలు అందుబాటులో లేవు.",
-  "presence.areaPicker.highDemand": "డిమాండ్ ఎక్కువగా ఉంది",
+  "presence.areas.workingIn": "పని చేస్తున్న ఏరియా",
+  "presence.areas.more": "+ ఇంకా {count}",
+  "presence.areas.dialogTitle": "మీరు పని చేసే ఏరియాలు",
+  "presence.areas.dialogDescription": "మీరు ఆన్‌లైన్‌లో ఉన్నప్పుడు ఈ అన్ని ఏరియాల నుంచి మీకు పనులు వస్తాయి.",
+  "presence.areas.needAnother": "ఇంకో ఏరియా కావాలా? మాతో మాట్లాడండి, మేము జోడిస్తాం.",
+  "presence.areas.whatsapp": "WhatsAppలో చాట్ చేయండి",
+  "presence.areas.none.title": "ఇంకా పని ఏరియా లేదు",
+  "presence.areas.none.message": "మీ ఏరియా మొదలైనప్పుడు మేము జోడిస్తాం. అప్పుడు మీరు ఆన్‌లైన్ అవ్వొచ్చు.",
 
   "presence.account.loading": "మీ ఖాతా లోడ్ అవుతోంది…",
 };
@@ -379,12 +383,14 @@ const hi: Catalog = {
   "presence.driver.tapToGoOffline": "ऑफ़लाइन जाने के लिए टैप करें",
   "presence.driver.tapToGoOnline": "ऑनलाइन जाने के लिए टैप करें",
 
-  "presence.areaPicker.placeholder": "अपना क्षेत्र चुनें…",
-  "presence.areaPicker.dialogTitle": "सर्विस एरिया चुनें",
-  "presence.areaPicker.dialogDescription":
-    "वह ऑपरेशनल क्षेत्र चुनें जहां आप ड्यूटी पर काम के ऑफ़र पाना चाहते हैं।",
-  "presence.areaPicker.empty": "कोई सर्विस एरिया उपलब्ध नहीं है।",
-  "presence.areaPicker.highDemand": "ज़्यादा डिमांड है",
+  "presence.areas.workingIn": "काम की जगह",
+  "presence.areas.more": "+{count} और",
+  "presence.areas.dialogTitle": "आप कहाँ काम करते हैं",
+  "presence.areas.dialogDescription": "ऑनलाइन रहने पर आपको इन सभी एरिया से काम मिलेंगे।",
+  "presence.areas.needAnother": "और एरिया चाहिए? हमसे बात करें, हम जोड़ देंगे।",
+  "presence.areas.whatsapp": "WhatsApp पर चैट करें",
+  "presence.areas.none.title": "अभी कोई काम का एरिया नहीं",
+  "presence.areas.none.message": "आपका एरिया शुरू होते ही हम उसे जोड़ देंगे। तब आप ऑनलाइन हो सकेंगे।",
 
   "presence.account.loading": "आपका खाता लोड हो रहा है…",
 };

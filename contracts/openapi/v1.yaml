@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.130.0
+  version: 1.131.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -41105,6 +41105,7 @@ components:
         service_area_id:
           type: string
           format: uuid
+          nullable: true
         latitude:
           type: string
           format: decimal
@@ -41126,7 +41127,6 @@ components:
       - consent_version
       - latitude
       - longitude
-      - service_area_id
     PartnerImportCellError:
       type: object
       properties:
