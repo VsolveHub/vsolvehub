@@ -110,6 +110,9 @@ def _site_path(audience: str, target: dict[str, str] | None) -> str:
         return _PATH_BY_TARGET.get(kind, "/home")
     if kind == "BOOKING_GROUP" and target_id:
         return f"/bookings/{target_id}"
+    if kind == "COINS":
+        # "Your V Coins are ready": the Customer's coins, as the apps open it.
+        return "/account/coins"
     return "/activity"
 
 

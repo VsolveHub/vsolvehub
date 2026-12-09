@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.128.0
+  version: 1.129.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -27737,6 +27737,11 @@ components:
       - name
     CoinTransaction:
       type: object
+      description: |-
+        One line of the Customer's coin history.
+
+        `description` is what customers read ("Fan installation, 4 Aug"). `notes` is kept for older
+        apps; it is written for Operations and can name internal rules, so new screens never show it.
       properties:
         id:
           type: string
@@ -27750,6 +27755,11 @@ components:
           type: integer
           maximum: 2147483647
           minimum: -2147483648
+        description:
+          type: string
+          description: What the coins were for, in the Customer's words. Show this,
+            never `notes`.
+          readOnly: true
         notes:
           type: string
           maxLength: 240
@@ -27760,6 +27770,7 @@ components:
       required:
       - amount
       - created_at
+      - description
       - id
       - kind
     CoinTransactionPage:
@@ -27781,6 +27792,43 @@ components:
       - next
       - previous
       - results
+    CoinsReward:
+      type: object
+      description: 'The V Coins this visit earned: waiting, ready to use, since spent,
+        or cancelled (refund).'
+      properties:
+        coins:
+          type: integer
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/CoinsRewardStatusEnum'
+        usable_from:
+          type: string
+          format: date-time
+          nullable: true
+        worth_paise:
+          type: integer
+          nullable: true
+          description: 'What `coins` are worth at checkout under the active coin value,
+            in paise: the most they can take off a booking. Null when cancelled or
+            no coin value is set.'
+      required:
+      - coins
+      - status
+      - usable_from
+      - worth_paise
+    CoinsRewardStatusEnum:
+      enum:
+      - WAITING
+      - READY
+      - EARNED
+      - CANCELLED
+      type: string
+      description: |-
+        * `WAITING` - WAITING
+        * `READY` - READY
+        * `EARNED` - EARNED
+        * `CANCELLED` - CANCELLED
     CommercialAmountBasisEnum:
       enum:
       - PARTNER_QUOTE
@@ -29925,6 +29973,11 @@ components:
           - $ref: '#/components/schemas/ReschedulePreview'
           nullable: true
           readOnly: true
+        coins_reward:
+          allOf:
+          - $ref: '#/components/schemas/CoinsReward'
+          nullable: true
+          readOnly: true
         server_now:
           type: string
           format: date-time
@@ -29935,6 +29988,7 @@ components:
       - cancellation_preview
       - cancellation_reason
       - cancelled_at
+      - coins_reward
       - completion
       - customer_choice_until
       - en_route_at

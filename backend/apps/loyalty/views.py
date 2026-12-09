@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from apps.identity.models import User
 from apps.loyalty.models import CoinTransaction, ReferralAttribution, ReferralReward
+from apps.loyalty.selectors import coin_transaction_descriptions
 from apps.loyalty.serializers import (
     CoinBurnPreviewRequestSerializer,
     CoinBurnPreviewResponseSerializer,
@@ -43,7 +44,6 @@ from common.pagination import (
     OPERATIONS_PAGE_SIZE,
     NewestFirstPagination,
     page_serializer,
-    paginated,
 )
 
 
@@ -87,8 +87,15 @@ class CustomerCoinTransactionsView(APIView):
     )
     def get(self, request: Request) -> Response:
         customer = cast(User, request.user)
-        txns = CoinTransaction.objects.filter(customer=customer)
-        return paginated(request, self, txns, CoinTransactionSerializer)
+        txns = CoinTransaction.objects.filter(customer=customer).select_related("grant")
+        paginator = NewestFirstPagination()
+        page = list(paginator.paginate_queryset(txns, request, self) or [])
+        descriptions = coin_transaction_descriptions(page)
+        return paginator.get_paginated_response(
+            CoinTransactionSerializer(
+                page, many=True, context={"request": request, "descriptions": descriptions}
+            ).data
+        )
 
 
 class CustomerCoinsBurnPreviewView(APIView):

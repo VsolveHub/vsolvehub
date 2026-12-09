@@ -5,6 +5,7 @@ import { describeError, queryKeys } from "@vsolve/query";
 import { useCallback, useEffect, useState } from "react";
 
 import { useProfileCompletionGate } from "@/features/account/view/profile-completion-dialog";
+import { markPayStarted } from "@/features/bookings/model/celebrations";
 import type { BookingGroup } from "@/features/bookings/queries";
 import { paymentPhase } from "./model/outcome";
 import { handoffTarget, openProviderCheckout } from "./model/provider-handoff";
@@ -134,7 +135,11 @@ export function useBookingPayment(group: BookingGroup) {
   }
 
   const handlePay = () => {
-    profileGate.run(() => void executePayment());
+    profileGate.run(() => {
+      // Lets the booking page say "Booking confirmed" once this payment lands.
+      markPayStarted(group.id);
+      void executePayment();
+    });
   };
 
   const state: BookingPaymentState =

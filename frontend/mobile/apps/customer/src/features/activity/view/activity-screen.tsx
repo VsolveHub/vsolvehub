@@ -22,6 +22,7 @@ import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { useIsDesktop } from "@/lib/responsive";
 
 import { filterBookingsBySearch } from "@/features/activity/model/booking-search";
+import { groupListLine } from "@/features/activity/model/group-list-line";
 import {
   BOOKING_STATUS_COPY,
   BOOKING_STATUS_TABS,
@@ -41,7 +42,6 @@ import {
   type BookingStatusTab,
   type BookingType,
 } from "@/features/activity/model/booking-status";
-import { formatBookingWhen } from "@/features/bookings/view/booking-format";
 import { GroupStatusBadge } from "@/features/bookings/view/group-status";
 import { useBookingGroups, type BookingGroup } from "@/features/bookings/queries";
 import { toEngagementLists, type EngagementRowView } from "@/features/engagement/adapters";
@@ -593,7 +593,7 @@ function BookingCard({
   hint: CatalogServiceHint;
   status: ReactNode;
   title: string;
-  detail: string | null;
+  detail: ReactNode;
   amount?: ReactNode;
 }) {
   return (
@@ -617,14 +617,14 @@ function BookingGroupRow({ group }: { group: BookingGroup }) {
   const displayName = quantity > 0 ? `${baseName} x ${quantity}` : baseName;
   const hidePrice = new Set<BookingGroup["status"]>(["REPLAN_REQUIRED", "CANCELLED", "EXPIRED", "FAILED"]).has(group.status);
   const showPrice = first !== undefined && first.total.amount_paise > 0 && !hidePrice;
+  const line = groupListLine(group);
+  // The row is already a link, so a line that asks for something is styled text, not a second link.
   const detail =
-    group.recovery_action === "REPLAN"
-      ? "Choose a new arrangement"
-      : group.recovery_action === "PAYMENT_REQUIRED"
-        ? "Payment is needed to confirm"
-        : first === undefined
-          ? null
-          : formatBookingWhen(first.starts_at);
+    line === null ? null : line.action ? (
+      <Text className="text-sm font-medium text-signal-700">{line.text}</Text>
+    ) : (
+      line.text
+    );
 
   const serviceSlug = serviceLine ? serviceSlugFromLineCode(serviceLine.code) : null;
 

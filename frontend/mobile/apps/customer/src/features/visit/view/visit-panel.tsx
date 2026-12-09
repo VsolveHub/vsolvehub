@@ -1,9 +1,11 @@
 // Ported from frontend/apps/customer/features/visit/view/visit-panel.tsx
 import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
-import { Badge, Button, Card, ErrorState, Spinner, Text, Textarea, buttonStyles, formatMoney } from "@vsolve/mobile-ui";
-import { useState } from "react";
+import { Badge, Button, Card, ErrorState, Spinner, Text, buttonStyles, formatMoney } from "@vsolve/mobile-ui";
+import { useState, type ReactNode } from "react";
 import { Linking, Pressable, View } from "react-native";
 
+import { CoinsCelebration } from "@/features/account/view/coins-earned";
+import { CoinsRewardRow } from "@/features/account/view/coins-reward-row";
 import { useBookingGroup, type FulfilmentUnit } from "@/features/bookings/queries";
 import {
   formatBookingDate,
@@ -13,7 +15,6 @@ import {
 import { MockProfessionalCard } from "@/features/bookings/view/mock-professional-card";
 import { PaidVisitPaymentCard } from "@/features/bookings/view/paid-visit-cards";
 import { ProfessionalCard } from "@/features/bookings/view/professional-card";
-import { VisitProgress } from "@/features/bookings/view/visit-progress";
 import { VisitStartCode } from "@/features/bookings/view/visit-start-code";
 import { Money } from "@/features/payment/view/money";
 import { CompletionRating } from "@/features/ratings/view/completion-rating";
@@ -30,12 +31,13 @@ import {
   useApproveAmendment,
   useConfirmCompletion,
   useDeclineAmendment,
-  useDisputeCompletion,
   useRequestStartOtp,
   useVisit,
   type ScopeAmendment,
   type Visit,
 } from "../queries";
+import { CompletionDecision } from "./completion-decision";
+import { ThanksForConfirming } from "./thanks-for-confirming";
 import { VisitActions } from "./visit-actions";
 import { VisitHero } from "./visit-hero";
 
@@ -122,78 +124,24 @@ function StartCodePrompt({ visit }: { visit: Visit }) {
   );
 }
 
-function CompletionDecision({ visit }: { visit: Visit }) {
-  const confirm = useConfirmCompletion();
-  const dispute = useDisputeCompletion();
-  const [reporting, setReporting] = useState(false);
-  const [reason, setReason] = useState("");
-  const busy = confirm.isPending || dispute.isPending;
-
+/**
+ * A folded card. The kit's Disclosure wraps its children in a Text, which only fits plain text;
+ * this follows the receipt's "Booking and order IDs" fold (bookings/view/group-receipt.tsx).
+ */
+function Fold({ summary, children }: { summary: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
-    <View className="mt-6 rounded-control border border-line p-4 gap-3">
-      <Text className="text-sm font-semibold text-text">
-        Your professional says the work is done
-      </Text>
-      {visit.completion?.notes ? (
-        <Text className="text-sm leading-6 text-text-secondary">{visit.completion.notes}</Text>
-      ) : null}
-
-      {confirm.isError || dispute.isError ? (
-        <ErrorState
-          inline
-          className="mt-2"
-          title="We could not record that"
-          message="Nothing has changed. We have re-checked the visit — try again."
-        />
-      ) : null}
-
-      {reporting ? (
-        <View className="gap-3">
-          <Text className="text-sm font-semibold text-text">What is wrong?</Text>
-          <Textarea
-            value={reason}
-            onChangeText={setReason}
-            maxLength={240}
-            placeholder="Tell us what is wrong..."
-            rows={3}
-          />
-          <View className="flex-row flex-wrap gap-3">
-            <Button
-              disabled={reason.trim().length === 0 || busy}
-              loading={dispute.isPending}
-              loadingLabel="Sending"
-              onPress={() =>
-                dispute.mutate({
-                  bookingId: visit.id,
-                  expectedVersion: visit.version,
-                  disputeReason: reason.trim(),
-                })
-              }
-            >
-              Send report
-            </Button>
-            <Button variant="ghost" disabled={busy} onPress={() => setReporting(false)}>
-              Back
-            </Button>
-          </View>
-        </View>
-      ) : (
-        <View className="flex-row flex-wrap gap-3 mt-1">
-          <Button
-            loading={confirm.isPending}
-            loadingLabel="Confirming"
-            disabled={busy}
-            onPress={() =>
-              confirm.mutate({ bookingId: visit.id, expectedVersion: visit.version })
-            }
-          >
-            Confirm it is done
-          </Button>
-          <Button variant="outline" disabled={busy} onPress={() => setReporting(true)}>
-            Report a problem
-          </Button>
-        </View>
-      )}
+    <View className="rounded-card border border-line bg-surface px-5 py-2 shadow-xs">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((current) => !current)}
+        className="min-h-11 flex-row items-center gap-1.5"
+      >
+        <Text className="text-sm text-text-link">{open ? "▾" : "▸"}</Text>
+        <Text className="flex-1 text-sm font-semibold text-text-link">{summary}</Text>
+      </Pressable>
+      {open ? <View className="pb-3 pt-1">{children}</View> : null}
     </View>
   );
 }
@@ -316,12 +264,7 @@ function ProfessionalBlock({
   return (
     <View className="gap-3">
       {unit !== null && unit.professional && isPaid ? (
-        <View className="gap-2">
-          <View className="flex-row items-center gap-1.5 self-start rounded-full border border-success-line bg-success-surface px-2.5 py-0.5">
-            <Text className="text-xs font-semibold text-success-text">✓ Real Partner Details Unlocked</Text>
-          </View>
-          <ProfessionalCard professional={unit.professional} embedded />
-        </View>
+        <ProfessionalCard professional={unit.professional} embedded />
       ) : unit !== null && (unit.professional || unit.status === "HELD" || unit.status === "PAYMENT_PENDING") ? (
         <MockProfessionalCard serviceName={unit.lines[0]?.label} />
       ) : partnerDisplayName ? (
@@ -355,6 +298,11 @@ export function VisitPanel({
 }) {
   const visit = useVisit(bookingId);
   const groupQuery = useBookingGroup(groupId ?? null);
+  // Here, not in the decision card: a confirm that succeeds removes the card, and the thanks
+  // sheet still has to open.
+  const confirm = useConfirmCompletion();
+  const [thanksClosed, setThanksClosed] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
 
   if (visit.isPending) {
     return (
@@ -389,14 +337,16 @@ export function VisitPanel({
     data.work_tasks.length > 0 ||
     (groupId !== undefined && groupQuery.isPending);
 
-  return (
-    <View className="gap-4">
-      <Card className="p-5 shadow-xs">
+  // While the work waits for the Customer's answer, the answer comes first and the rest folds away.
+  const deciding = canRespondToCompletion(data);
+  const thanksOpen = confirm.isSuccess && !thanksClosed;
+  // One dialog at a time (iOS shows only one Modal): the rating waits for the thanks sheet and
+  // the coins celebration.
+  const otherDialogOpen = thanksOpen || celebrating;
+  const details = (
+      <View className={deciding ? undefined : "rounded-card border border-line bg-surface p-5 shadow-xs"}>
         <VisitHero visit={data} />
-
-        <View className="mt-4">
-          <VisitProgress status={data.status} />
-        </View>
+        {data.status === "COMPLETED" ? <CoinsRewardRow visit={data} className="mt-4" /> : null}
 
         {unit?.booking_id ? (
           <View className="mt-4">
@@ -492,14 +442,11 @@ export function VisitPanel({
         ) : null}
 
         {canRequestStartOtp(data) ? <StartCodePrompt visit={data} /> : null}
-        {canRespondToCompletion(data) ? <CompletionDecision visit={data} /> : null}
 
         <VisitActions visit={data} />
-      </Card>
-
-      {showPaymentColumn ? (
-        <View>
-          {unit !== null ? (
+      </View>
+  );
+  const payment = unit !== null ? (
             <PaidVisitPaymentCard
               unit={unit}
               groupId={groupId ?? group?.id ?? ""}
@@ -514,18 +461,32 @@ export function VisitPanel({
                 <Text className="text-sm text-text-secondary">Loading payment summary…</Text>
               </View>
             </Card>
-          )}
-        </View>
-      ) : null}
+          );
+
+  return (
+    <View className="gap-4">
+      {deciding ? <CompletionDecision visit={data} confirm={confirm} /> : null}
+      {deciding ? <Fold summary="Visit details">{details}</Fold> : details}
+      {showPaymentColumn ? (deciding ? <Fold summary="Payment summary">{payment}</Fold> : payment) : null}
 
       <BookingSupport reference={groupId ?? data.id} />
 
-      {isVisitWorkComplete(data.status) ? (
+      {isVisitWorkComplete(data.status) && !otherDialogOpen ? (
         <>
           <VisitFeedbackForm bookingId={data.id} isComplete />
           <CompletionRating subject="booking" id={data.id} isComplete />
         </>
       ) : null}
+
+      {thanksOpen ? (
+        <ThanksForConfirming
+          bookingId={data.id}
+          name={data.partner_display_name?.trim() || null}
+          onClose={() => setThanksClosed(true)}
+        />
+      ) : null}
+      {/* Coins that arrived after the thanks sheet, or an auto-confirmed visit: once, on the next open. */}
+      <CoinsCelebration visits={[data]} paused={confirm.isSuccess} onShowingChange={setCelebrating} />
     </View>
   );
 }

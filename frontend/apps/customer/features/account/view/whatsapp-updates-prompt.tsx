@@ -5,7 +5,11 @@ import { Button, Card } from "@vsolve/ui";
 import { MessageCircle, X } from "lucide-react";
 import { useState } from "react";
 
-import { useCommunicationPreferences, useSetCommunicationPreference } from "../queries";
+import {
+  useCommunicationPreferences,
+  useSetCommunicationPreference,
+  type CommunicationPreference,
+} from "../queries";
 
 /**
  * Asks once for WhatsApp updates (contract 1.99.0).
@@ -21,9 +25,16 @@ import { useCommunicationPreferences, useSetCommunicationPreference } from "../q
  * nobody keeps.
  */
 
-const ENABLED = process.env.NEXT_PUBLIC_WHATSAPP_UPDATES_ENABLED === "true";
-const PURPOSE = "whatsapp-updates";
+export const WHATSAPP_UPDATES_ENABLED = process.env.NEXT_PUBLIC_WHATSAPP_UPDATES_ENABLED === "true";
+export const WHATSAPP_UPDATES_PURPOSE = "whatsapp-updates";
+const ENABLED = WHATSAPP_UPDATES_ENABLED;
+const PURPOSE = WHATSAPP_UPDATES_PURPOSE;
 const DISMISSED_KEY = "vsh_whatsapp_updates_prompt_dismissed";
+
+/** True when the customer already turned WhatsApp updates on. Also used by the "Booking confirmed" popup. */
+export function isWhatsAppOptedIn(rows: readonly CommunicationPreference[] | undefined): boolean {
+  return (rows ?? []).some((row) => row.channel === "WHATSAPP" && row.purpose === PURPOSE && row.is_enabled === true);
+}
 
 function wasDismissed(): boolean {
   try {
@@ -45,9 +56,7 @@ function Prompt({ className }: { className: string }) {
     typeof window === "undefined" ? false : wasDismissed(),
   );
 
-  const optedIn = (preferences.data ?? []).some(
-    (row) => row.channel === "WHATSAPP" && row.purpose === PURPOSE && row.is_enabled,
-  );
+  const optedIn = isWhatsAppOptedIn(preferences.data);
   if (preferences.isPending || preferences.isError || optedIn || dismissed) return null;
 
   const dismiss = () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, ErrorState, Spinner, buttonStyles, formatMoney } from "@vsolve/ui";
+import { Badge, Button, Card, Disclosure, ErrorState, Spinner, buttonStyles, formatMoney } from "@vsolve/ui";
 import { useState } from "react";
 
 import { useBookingGroup, type FulfilmentUnit } from "@/features/bookings/queries";
@@ -11,11 +11,12 @@ import {
 } from "@/features/bookings/view/booking-format";
 import { PaidVisitPaymentCard } from "@/features/bookings/view/paid-visit-cards";
 import { ProfessionalCard } from "@/features/bookings/view/professional-card";
-import { UnitStatusBadge } from "@/features/bookings/view/group-status";
+import { VisitChip } from "@/features/bookings/view/group-status";
 import { MockProfessionalCard } from "@/features/bookings/view/mock-professional-card";
-import { VisitProgress } from "@/features/bookings/view/visit-progress";
 import { VisitStartCode } from "@/features/bookings/view/visit-start-code";
 import { Money } from "@/features/checkout/view/money";
+import { CoinsCelebration } from "@/features/coins/view/coins-earned";
+import { CoinsRewardRow } from "@/features/coins/view/coins-reward-row";
 import {
   isVisitWorkComplete,
   VisitFeedbackForm,
@@ -26,11 +27,13 @@ import {
   canRequestStartOtp,
   canRespondToCompletion,
   isChoosingAfterHandBack,
+  useConfirmCompletion,
   useRequestStartOtp,
   useVisit,
   type Visit,
 } from "../queries";
 import { CompletionDecision } from "./completion-decision";
+import { ThanksForConfirming } from "./thanks-for-confirming";
 import { VisitActions } from "./visit-actions";
 import { LATE_VISIT_DESCRIPTION, VISIT_STATUS_DESCRIPTIONS, VisitStatusBadge, isVisitLate } from "./visit-status";
 
@@ -138,15 +141,7 @@ function ProfessionalBlock({
   partnerDisplayName: string | null;
 }) {
   if (unit !== null && unit.professional && isPaid) {
-    return (
-      <div className="space-y-2">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-          <span>✓</span>
-          <span>Real Partner Details Unlocked</span>
-        </div>
-        <ProfessionalCard professional={unit.professional} embedded />
-      </div>
-    );
+    return <ProfessionalCard professional={unit.professional} embedded />;
   }
 
   if (
@@ -176,6 +171,11 @@ export function VisitPanel({
 }) {
   const visit = useVisit(bookingId);
   const groupQuery = useBookingGroup(groupId ?? null);
+  // Here, not in the decision card: a confirm that succeeds removes the card, and the thanks
+  // sheet still has to open.
+  const confirm = useConfirmCompletion();
+  const [thanksClosed, setThanksClosed] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
 
   if (visit.isPending) {
     return (
@@ -210,143 +210,133 @@ export function VisitPanel({
     data.work_tasks.length > 0 ||
     (groupId !== undefined && groupQuery.isPending);
 
-  return (
-    <div className="flex flex-col gap-4">
-      <div
-        className={
-          showPaymentColumn
-            ? "lg:grid lg:grid-cols-12 lg:gap-8 items-start space-y-4 lg:space-y-0"
-            : undefined
-        }
-      >
-        <div className={showPaymentColumn ? "lg:col-span-8 min-w-0 space-y-4" : "space-y-4"}>
-          <article className="rounded-card border border-line bg-surface p-5 shadow-xs">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                {unit !== null && !isVisitLate(data) ? (
-                  <UnitStatusBadge unit={unit} />
-                ) : (
-                  <VisitStatusBadge status={data.status} late={isVisitLate(data)} />
-                )}
-                <p className="mt-2 text-sm leading-6 text-text-secondary">
-                  {isVisitLate(data) ? LATE_VISIT_DESCRIPTION : VISIT_STATUS_DESCRIPTIONS[data.status]}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4">
-              <VisitProgress status={data.status} />
-            </div>
-
-            {/* The visit read, like the track above it: the group read can lag behind it, and a
-                code left up after work has started invites someone to read it out again. */}
-            {unit?.booking_id ? (
-              <div className="mt-4">
-                <VisitStartCode bookingId={unit.booking_id} status={data.status} />
-              </div>
-            ) : null}
-
-            {data.status === "RECOVERY_REQUIRED" ? (
-              isChoosingAfterHandBack(data) ? null : (
-                <p className="mt-4 rounded-control bg-surface-sunken p-3 text-sm leading-6 text-text-secondary">
-                  Your professional had to step back. We are assigning someone else now — if we cannot,
-                  this visit is cancelled and refunded in full automatically.
-                </p>
-              )
-            ) : (
-              <section className="mt-6" aria-labelledby="visit-professional">
-                <h2 id="visit-professional" className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                  Professional
-                </h2>
-                <div className="mt-2">
-                  {groupQuery.isPending && unit === null && !data.partner_display_name ? (
-                    <p className="text-sm text-text-secondary">Loading professional details…</p>
-                  ) : (
-                    <ProfessionalBlock
-                      unit={unit}
-                      isPaid={isPaid}
-                      partnerDisplayName={data.partner_display_name}
-                    />
-                  )}
-                  {/* The server sends the number only from two hours before the
-                      visit until it ends — the same window the professional gets
-                      yours — so its presence is the whole rule. */}
-                  {data.partner_phone ? (
-                    <a
-                      href={`tel:${data.partner_phone}`}
-                      className={buttonStyles({ variant: "outline", className: "mt-3 w-full sm:w-auto" })}
-                    >
-                      Call your professional
-                    </a>
-                  ) : null}
-                </div>
-              </section>
-            )}
-
-            <section className="mt-6 border-t border-line pt-5" aria-labelledby="visit-schedule">
-              <h2 id="visit-schedule" className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                Schedule
-              </h2>
-              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
-                <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">Date</dt>
-                  <dd className="mt-0.5 font-medium text-text">
-                    <time dateTime={startsAt}>{formatBookingDate(startsAt)}</time>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">Time</dt>
-                  <dd className="mt-0.5 font-medium text-text">
-                    <time dateTime={startsAt}>{formatBookingTime(startsAt)}</time>
-                  </dd>
-                </div>
-                {unit !== null ? (
-                  <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                      Arrival window
-                    </dt>
-                    <dd className="mt-0.5 font-medium text-text">{unit.arrival_window_minutes} min</dd>
-                  </div>
-                ) : null}
-                <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                    Estimated work
-                  </dt>
-                  <dd className="mt-0.5 font-medium text-text">
-                    about {unit?.estimated_duration_minutes ?? data.estimated_duration_minutes} min
-                  </dd>
-                </div>
-              </dl>
-            </section>
-
-            {unit !== null && services.length > 0 ? (
-              <section className="mt-6 border-t border-line pt-5" aria-labelledby="visit-service">
-                <h2 id="visit-service" className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                  Service
-                </h2>
-                <ul className="mt-2 flex flex-col gap-1 text-sm text-text">
-                  {services.map((line) => (
-                    <li key={line.id}>
-                      {line.label}
-                      {line.quantity > 1 ? (
-                        <span className="text-text-secondary"> × {line.quantity}</span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            {canRequestStartOtp(data) ? <StartCodePrompt visit={data} /> : null}
-            {canRespondToCompletion(data) ? <CompletionDecision visit={data} /> : null}
-
-            <VisitActions visit={data} />
-          </article>
+  // While the work waits for the Customer's answer, the answer comes first and the rest folds away.
+  const deciding = canRespondToCompletion(data);
+  const thanksOpen = confirm.isSuccess && !thanksClosed;
+  // One dialog at a time: the rating waits for the thanks sheet and the coins celebration.
+  const otherDialogOpen = thanksOpen || celebrating;
+  const details = (
+    <article className={deciding ? undefined : "rounded-card border border-line bg-surface p-5 shadow-xs"}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          {unit !== null ? (
+            <VisitChip unit={unit} bookingStatus={data.status} visit={data} />
+          ) : (
+            <VisitStatusBadge status={data.status} late={isVisitLate(data)} />
+          )}
+          <p className="mt-2 text-sm leading-6 text-text-secondary">
+            {isVisitLate(data) ? LATE_VISIT_DESCRIPTION : VISIT_STATUS_DESCRIPTIONS[data.status]}
+          </p>
         </div>
+      </div>
 
-        {showPaymentColumn ? (
-          <div className="min-w-0 lg:col-span-4">
-            {unit !== null ? (
+      {data.status === "COMPLETED" ? <CoinsRewardRow visit={data} className="mt-4" /> : null}
+
+      {/* The visit read, like the chip above it: the group read can lag behind it, and a
+          code left up after work has started invites someone to read it out again. */}
+      {unit?.booking_id ? (
+        <div className="mt-4">
+          <VisitStartCode bookingId={unit.booking_id} status={data.status} />
+        </div>
+      ) : null}
+
+      {data.status === "RECOVERY_REQUIRED" ? (
+        isChoosingAfterHandBack(data) ? null : (
+          <p className="mt-4 rounded-control bg-surface-sunken p-3 text-sm leading-6 text-text-secondary">
+            Your professional had to step back. We are assigning someone else now — if we cannot,
+            this visit is cancelled and refunded in full automatically.
+          </p>
+        )
+      ) : (
+        <section className="mt-6" aria-labelledby="visit-professional">
+          <h2 id="visit-professional" className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+            Professional
+          </h2>
+          <div className="mt-2">
+            {groupQuery.isPending && unit === null && !data.partner_display_name ? (
+              <p className="text-sm text-text-secondary">Loading professional details…</p>
+            ) : (
+              <ProfessionalBlock
+                unit={unit}
+                isPaid={isPaid}
+                partnerDisplayName={data.partner_display_name}
+              />
+            )}
+            {/* The server sends the number only from two hours before the
+                visit until it ends — the same window the professional gets
+                yours — so its presence is the whole rule. */}
+            {data.partner_phone ? (
+              <a
+                href={`tel:${data.partner_phone}`}
+                className={buttonStyles({ variant: "outline", className: "mt-3 w-full sm:w-auto" })}
+              >
+                Call your professional
+              </a>
+            ) : null}
+          </div>
+        </section>
+      )}
+
+      <section className="mt-6 border-t border-line pt-5" aria-labelledby="visit-schedule">
+        <h2 id="visit-schedule" className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+          Schedule
+        </h2>
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">Date</dt>
+            <dd className="mt-0.5 font-medium text-text">
+              <time dateTime={startsAt}>{formatBookingDate(startsAt)}</time>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">Time</dt>
+            <dd className="mt-0.5 font-medium text-text">
+              <time dateTime={startsAt}>{formatBookingTime(startsAt)}</time>
+            </dd>
+          </div>
+          {unit !== null ? (
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+                Arrival window
+              </dt>
+              <dd className="mt-0.5 font-medium text-text">{unit.arrival_window_minutes} min</dd>
+            </div>
+          ) : null}
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+              Estimated work
+            </dt>
+            <dd className="mt-0.5 font-medium text-text">
+              about {unit?.estimated_duration_minutes ?? data.estimated_duration_minutes} min
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      {unit !== null && services.length > 0 ? (
+        <section className="mt-6 border-t border-line pt-5" aria-labelledby="visit-service">
+          <h2 id="visit-service" className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+            Service
+          </h2>
+          <ul className="mt-2 flex flex-col gap-1 text-sm text-text">
+            {services.map((line) => (
+              <li key={line.id}>
+                {line.label}
+                {line.quantity > 1 ? (
+                  <span className="text-text-secondary"> × {line.quantity}</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {canRequestStartOtp(data) ? <StartCodePrompt visit={data} /> : null}
+
+      <VisitActions visit={data} />
+    </article>
+  );
+  const payment = unit !== null ? (
               <PaidVisitPaymentCard
                 unit={unit}
                 groupId={groupId ?? group?.id ?? ""}
@@ -361,6 +351,36 @@ export function VisitPanel({
                   Loading payment summary…
                 </div>
               </aside>
+            );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div
+        className={
+          showPaymentColumn
+            ? "lg:grid lg:grid-cols-12 lg:gap-8 items-start space-y-4 lg:space-y-0"
+            : undefined
+        }
+      >
+        <div className={showPaymentColumn ? "lg:col-span-8 min-w-0 space-y-4" : "space-y-4"}>
+          {deciding ? <CompletionDecision visit={data} confirm={confirm} /> : null}
+          {deciding ? (
+            <div className="rounded-card border border-line bg-surface px-5 py-3 shadow-xs">
+              <Disclosure summary="Visit details">{details}</Disclosure>
+            </div>
+          ) : (
+            details
+          )}
+        </div>
+
+        {showPaymentColumn ? (
+          <div className="min-w-0 lg:col-span-4">
+            {deciding ? (
+              <div className="rounded-card border border-line bg-surface px-5 py-3 shadow-xs">
+                <Disclosure summary="Payment summary">{payment}</Disclosure>
+              </div>
+            ) : (
+              payment
             )}
           </div>
         ) : null}
@@ -368,9 +388,19 @@ export function VisitPanel({
 
       <BookingSupport reference={groupId ?? data.id} />
 
-      {isVisitWorkComplete(data.status) ? (
+      {isVisitWorkComplete(data.status) && !otherDialogOpen ? (
         <VisitFeedbackForm bookingId={data.id} isComplete />
       ) : null}
+
+      {thanksOpen ? (
+        <ThanksForConfirming
+          bookingId={data.id}
+          name={data.partner_display_name?.trim() || null}
+          onClose={() => setThanksClosed(true)}
+        />
+      ) : null}
+      {/* Coins that arrived after the thanks sheet, or an auto-confirmed visit: once, on the next open. */}
+      <CoinsCelebration visits={[data]} paused={confirm.isSuccess} onShowingChange={setCelebrating} />
     </div>
   );
 }

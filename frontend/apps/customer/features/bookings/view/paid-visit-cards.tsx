@@ -1,56 +1,50 @@
 "use client";
 
 import { buttonStyles } from "@vsolve/ui";
+import { CalendarClock, ChevronRight, Clock } from "lucide-react";
 import Link from "next/link";
 
+import { formatServiceDuration } from "@/features/checkout/view/duration";
 import { Money } from "@/features/checkout/view/money";
-import { canRespondToCompletion, useVisit, type VisitStatus } from "@/features/visit/queries";
-import { CompletionDecision } from "@/features/visit/view/completion-decision";
+import { useVisit, type Visit, type VisitStatus } from "@/features/visit/queries";
+import { CoinsRewardRow } from "@/features/coins/view/coins-reward-row";
 import { VisitActions } from "@/features/visit/view/visit-actions";
 import { bookingVisitHref } from "@/lib/routes";
 
+import { bookingTitle } from "../model/booking-phase";
 import { newestBookingStatus, type BookingGroup, type FulfilmentUnit } from "../queries";
 import {
+  arrivalWindow,
   cleanServiceLabel,
   formatBookingDate,
-  formatBookingTime,
-  formatBookingWhen,
   linePresentationLabel,
-  serviceLinesOf,
 } from "./booking-format";
-import { UnitStatusBadge } from "./group-status";
+import { VisitChip } from "./group-status";
 import { MockProfessionalCard } from "./mock-professional-card";
 import { ProfessionalCard } from "./professional-card";
-import { VisitProgress } from "./visit-progress";
 import { showsStartCode, VisitStartCode } from "./visit-start-code";
 
 /**
- * Where this visit has got to, from whichever read the page holds is newer.
+ * Where this visit has got to, from whichever read the page holds is newer, and the visit read.
  *
  * `useVisit` is the same cached query the start-code card and the visit actions
- * already read, so this adds no request — it only stops the track and the code
+ * already read, so this adds no request — it only stops the chip and the code
  * waiting on the group read when the visit read has already moved on.
  */
-function useLiveBookingStatus(unit: FulfilmentUnit, groupReadAt: number): VisitStatus | null {
+function useLiveBookingStatus(
+  unit: FulfilmentUnit,
+  groupReadAt: number,
+): { bookingStatus: VisitStatus | null; visit: Visit | undefined } {
   const visit = useVisit(unit.booking_id);
-  return newestBookingStatus(
+  const bookingStatus = newestBookingStatus(
     { status: unit.booking_status, readAt: groupReadAt },
     visit.data === undefined ? null : { status: visit.data.status, readAt: visit.dataUpdatedAt },
   );
+  return { bookingStatus, visit: visit.data };
 }
 
 function ProfessionalBlock({ unit, isPaid }: { unit: FulfilmentUnit; isPaid: boolean }) {
-  if (unit.professional && isPaid) {
-    return (
-      <div className="space-y-2">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-          <span>✓</span>
-          <span>Real Partner Details Unlocked</span>
-        </div>
-        <ProfessionalCard professional={unit.professional} embedded />
-      </div>
-    );
-  }
+  if (unit.professional && isPaid) return <ProfessionalCard professional={unit.professional} embedded />;
 
   if (unit.professional || unit.status === "HELD" || unit.status === "PAYMENT_PENDING") {
     return <MockProfessionalCard professional={unit.professional} />;
@@ -62,146 +56,102 @@ function ProfessionalBlock({ unit, isPaid }: { unit: FulfilmentUnit; isPaid: boo
 function RecoveryNote({ unit }: { unit: FulfilmentUnit }) {
   if (unit.status !== "RECOVERY_REQUIRED") return null;
   return (
-    <p className="mt-3 rounded-control bg-surface-sunken p-3 text-sm leading-6 text-text-secondary">
+    <p className="rounded-control bg-surface-sunken p-3 text-sm leading-6 text-text-secondary">
       Your professional had to step back. We are assigning someone else now — if we cannot,
       this visit is cancelled and refunded in full automatically.
     </p>
   );
 }
 
-function ScheduleBlock({ unit }: { unit: FulfilmentUnit }) {
+/**
+ * What a paid visit card says below its header (S1): when, how long, the start code while it
+ * shows, who is coming, and the way into the visit page. Prices live in the payment card, and the
+ * answer to "is the work done?" lives on the visit page, where the next-step bar leads.
+ */
+function VisitCardBody({
+  unit,
+  groupId,
+  isPaid,
+  bookingStatus,
+  visit,
+}: {
+  unit: FulfilmentUnit;
+  groupId: string;
+  isPaid: boolean;
+  bookingStatus: VisitStatus | null;
+  visit: Visit | undefined;
+}) {
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
-      <div>
-        <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">Date</dt>
-        <dd className="mt-0.5 font-medium text-text">
-          <time dateTime={unit.starts_at}>{formatBookingDate(unit.starts_at)}</time>
-        </dd>
+    <>
+      <div className="space-y-1.5 text-sm text-text-secondary">
+        <p className="flex items-center gap-2">
+          <CalendarClock className="size-4 shrink-0" aria-hidden />
+          <span>
+            <time dateTime={unit.starts_at}>{formatBookingDate(unit.starts_at)}</time> · {arrivalWindow(unit)}
+          </span>
+        </p>
+        <p className="flex items-center gap-2">
+          <Clock className="size-4 shrink-0" aria-hidden />
+          <span>About {formatServiceDuration(unit.estimated_duration_minutes)} of work</span>
+        </p>
       </div>
-      <div>
-        <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">Time</dt>
-        <dd className="mt-0.5 font-medium text-text">
-          <time dateTime={unit.starts_at}>{formatBookingTime(unit.starts_at)}</time>
-        </dd>
+
+      {unit.booking_id && bookingStatus && showsStartCode(bookingStatus) ? (
+        <VisitStartCode bookingId={unit.booking_id} status={bookingStatus} />
+      ) : null}
+
+      <div className="border-t border-line pt-4">
+        <ProfessionalBlock unit={unit} isPaid={isPaid} />
       </div>
-      <div>
-        <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-          Arrival window
-        </dt>
-        <dd className="mt-0.5 font-medium text-text">{unit.arrival_window_minutes} min</dd>
-      </div>
-      <div>
-        <dt className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-          Estimated work
-        </dt>
-        <dd className="mt-0.5 font-medium text-text">about {unit.estimated_duration_minutes} min</dd>
-      </div>
-    </dl>
+
+      <RecoveryNote unit={unit} />
+
+      {visit?.status === "COMPLETED" ? <CoinsRewardRow visit={visit} /> : null}
+
+      {unit.booking_id ? (
+        <Link
+          href={bookingVisitHref(groupId, unit.booking_id)}
+          prefetch={false}
+          className="flex min-h-11 items-center justify-between border-t border-line pt-3 text-sm font-semibold text-text-link hover:underline"
+        >
+          Visit details
+          <ChevronRight className="size-4" aria-hidden />
+        </Link>
+      ) : null}
+    </>
   );
 }
 
 /** Left column of a one-visit paid booking. */
 export function SingleVisitDetailCard({
   unit,
+  groupId,
   isPaid,
   groupReadAt,
 }: {
   unit: FulfilmentUnit;
+  groupId: string;
   isPaid: boolean;
   /** When the group read this unit came from was fetched (`dataUpdatedAt`). */
   groupReadAt: number;
 }) {
-  const services = serviceLinesOf(unit);
-  const bookingStatus = useLiveBookingStatus(unit, groupReadAt);
+  const { bookingStatus, visit } = useLiveBookingStatus(unit, groupReadAt);
 
   return (
-    <article className="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
-        <div>
-          <h1 className="text-xl font-bold text-navy-900">Your visit</h1>
-          <p className="text-xs text-text-secondary mt-0.5">
-            Confirmed for <time dateTime={unit.starts_at}>{formatBookingWhen(unit.starts_at)}</time>
-          </p>
-        </div>
-        <UnitStatusBadge unit={unit} />
+    <article className="rounded-2xl border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <h1 className="min-w-0 text-xl font-bold text-navy-900">{bookingTitle({ units: [unit] })}</h1>
+        <VisitChip unit={unit} bookingStatus={bookingStatus} visit={visit} />
       </div>
 
-      {/* `VisitProgress` draws its own card and nothing at all outside the journey, so it is not
-          wrapped: an outer box here was the empty grey panel left on a finished visit. */}
-      {bookingStatus ? <VisitProgress status={bookingStatus} /> : null}
+      <VisitCardBody unit={unit} groupId={groupId} isPaid={isPaid} bookingStatus={bookingStatus} visit={visit} />
 
-      {unit.booking_id && bookingStatus && showsStartCode(bookingStatus) ? (
-        <div className="rounded-xl border border-orange-200/80 bg-orange-50/50 p-4">
-          <p className="text-xs font-semibold text-orange-950 mb-2">
-            🔐 Start Code for Visit
-          </p>
-          <VisitStartCode bookingId={unit.booking_id} status={bookingStatus} />
-        </div>
-      ) : null}
-
-      <section className="space-y-2" aria-labelledby="visit-professional">
-        <h3 id="visit-professional" className="text-xs font-bold uppercase tracking-wider text-text-secondary">
-          Assigned Professional
-        </h3>
-        <ProfessionalBlock unit={unit} isPaid={isPaid} />
-      </section>
-
-      <RecoveryNote unit={unit} />
-
-      {services.length > 0 ? (
-        <section className="space-y-2" aria-labelledby="visit-service">
-          <h3 id="visit-service" className="text-xs font-bold uppercase tracking-wider text-text-secondary">
-            Booked Services ({services.length})
-          </h3>
-          <ul className="divide-y divide-line/40 rounded-xl border border-line/60 bg-surface-sunken/30 p-3">
-            {services.map((line) => {
-              const cleanLabel = cleanServiceLabel(line.label, line.quantity);
-              return (
-                <li key={line.id} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between text-xs sm:text-sm">
-                  <span className="font-medium text-slate-800">
-                    {cleanLabel}
-                    {line.quantity > 1 ? (
-                      <span className="ml-1.5 inline-flex items-center rounded-md bg-warm-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                        Qty: {line.quantity}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="font-semibold text-slate-900 tabular-nums">
-                    <Money value={line.amount} />
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
-
-      <section className="border-t border-line pt-4" aria-labelledby="visit-schedule">
-        <h3 id="visit-schedule" className="text-xs font-bold uppercase tracking-wider text-text-secondary mb-3">
-          Schedule & Timing
-        </h3>
-        <ScheduleBlock unit={unit} />
-      </section>
-
-      {unit.booking_id ? <SingleVisitLiveActions bookingId={unit.booking_id} /> : null}
+      {visit ? <VisitActions visit={visit} /> : null}
     </article>
   );
 }
 
-function SingleVisitLiveActions({ bookingId }: { bookingId: string }) {
-  const visit = useVisit(bookingId);
-  if (visit.data === undefined) return null;
-  return (
-    <>
-      {/* The Partner's report waits on this answer; this is the screen a one-visit booking
-          opens on, so the answer has to be here and not only on the visit page. */}
-      {canRespondToCompletion(visit.data) ? <CompletionDecision visit={visit.data} /> : null}
-      <VisitActions visit={visit.data} />
-    </>
-  );
-}
-
-/** Compact card on a multi-visit paid overview. */
+/** One visit of a multi-visit paid booking. */
 export function MultiVisitOverviewCard({
   unit,
   index,
@@ -218,126 +168,21 @@ export function MultiVisitOverviewCard({
   /** When the group read this unit came from was fetched (`dataUpdatedAt`). */
   groupReadAt: number;
 }) {
-  const services = serviceLinesOf(unit);
-  const bookingStatus = useLiveBookingStatus(unit, groupReadAt);
+  const { bookingStatus, visit } = useLiveBookingStatus(unit, groupReadAt);
 
   return (
-    <li className="rounded-2xl border border-line bg-surface shadow-xs hover:shadow-md transition-all duration-200 overflow-hidden">
-      {/* Visit Card Top Header */}
-      <div className="bg-surface-sunken/60 border-b border-line/60 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex size-6 items-center justify-center rounded-full bg-orange-600 text-xs font-bold text-white shadow-xs">
-            {index + 1}
-          </span>
-          <h3 className="text-base font-bold text-navy-900">
+    <li className="rounded-2xl border border-line bg-surface p-5 shadow-xs space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             Visit {index + 1} of {total}
-          </h3>
+          </p>
+          <h3 className="text-base font-bold text-navy-900">{bookingTitle({ units: [unit] })}</h3>
         </div>
-        <UnitStatusBadge unit={unit} />
+        <VisitChip unit={unit} bookingStatus={bookingStatus} visit={visit} />
       </div>
 
-      <div className="p-5 space-y-4">
-        {/* Schedule Highlights */}
-        <div className="rounded-xl border border-line/70 bg-surface-sunken/40 p-3.5 sm:p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="flex items-start gap-2.5">
-            <span className="text-base shrink-0 p-1.5 rounded-lg bg-orange-50">📅</span>
-            <div>
-              <p className="font-bold uppercase tracking-wider text-text-secondary text-[10px]">Date & Time</p>
-              <p className="font-semibold text-text text-xs sm:text-sm mt-0.5">
-                <time dateTime={unit.starts_at}>{formatBookingWhen(unit.starts_at)}</time>
-              </p>
-            </div>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <span className="text-base shrink-0 p-1.5 rounded-lg bg-blue-50">⏱️</span>
-            <div>
-              <p className="font-bold uppercase tracking-wider text-text-secondary text-[10px]">Arrival Window</p>
-              <p className="font-semibold text-text text-xs sm:text-sm mt-0.5">{unit.arrival_window_minutes} min</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <span className="text-base shrink-0 p-1.5 rounded-lg bg-emerald-50">⏳</span>
-            <div>
-              <p className="font-bold uppercase tracking-wider text-text-secondary text-[10px]">Estimated Work</p>
-              <p className="font-semibold text-text text-xs sm:text-sm mt-0.5">about {unit.estimated_duration_minutes} min</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Start Code (OTP) if active */}
-        {unit.booking_id && bookingStatus && showsStartCode(bookingStatus) ? (
-          <div className="rounded-xl border border-orange-200/80 bg-orange-50/50 p-4">
-            <p className="text-xs font-semibold text-orange-950 mb-2">
-              🔐 Start Code for Visit {index + 1}
-            </p>
-            <VisitStartCode bookingId={unit.booking_id} status={bookingStatus} />
-          </div>
-        ) : null}
-
-        {/* Professional Block */}
-        <div className="rounded-xl border border-line/70 bg-white p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-text-secondary mb-2">
-            Professional
-          </p>
-          <ProfessionalBlock unit={unit} isPaid={isPaid} />
-        </div>
-
-        <RecoveryNote unit={unit} />
-
-        {/* Booked Services */}
-        {services.length > 0 ? (
-          <div className="rounded-xl border border-line/70 bg-white p-4">
-            <div className="flex items-center justify-between border-b border-line/50 pb-2 mb-2.5">
-              <p className="text-xs font-bold uppercase tracking-wide text-text-secondary">
-                Booked Services ({services.length})
-              </p>
-            </div>
-            <ul className="divide-y divide-line/40">
-              {services.map((line) => {
-                const cleanLabel = cleanServiceLabel(line.label, line.quantity);
-                return (
-                  <li key={line.id} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between text-xs sm:text-sm">
-                    <span className="font-medium text-slate-800">
-                      {cleanLabel}
-                      {line.quantity > 1 ? (
-                        <span className="ml-1.5 inline-flex items-center rounded-md bg-warm-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                          Qty: {line.quantity}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="font-semibold text-slate-900 tabular-nums">
-                      <Money value={line.amount} />
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ) : null}
-
-        {unit.booking_id && bookingStatus === "COMPLETION_SUBMITTED" ? (
-          <p className="rounded-xl border border-warning-line bg-warning-surface p-3 text-sm font-semibold text-text">
-            The work on this visit is reported done. Open it to confirm, or to tell us what is wrong.
-          </p>
-        ) : null}
-
-        {/* Card Action Link */}
-        {unit.booking_id ? (
-          <div className="pt-2">
-            <Link
-              href={bookingVisitHref(groupId, unit.booking_id)}
-              prefetch={false}
-              className={buttonStyles({
-                variant: "outline",
-                className: "w-full sm:w-auto justify-center font-bold px-5 text-sm border-line hover:border-orange-600 hover:text-orange-600 gap-1.5 shadow-2xs",
-              })}
-            >
-              <span>View details</span>
-              <span aria-hidden>→</span>
-            </Link>
-          </div>
-        ) : null}
-      </div>
+      <VisitCardBody unit={unit} groupId={groupId} isPaid={isPaid} bookingStatus={bookingStatus} visit={visit} />
     </li>
   );
 }

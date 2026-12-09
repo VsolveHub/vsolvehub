@@ -67,6 +67,20 @@ export function isSettled(group: BookingGroup): boolean {
   return SETTLED_STATUSES.includes(group.status);
 }
 
+/**
+ * The most recent answer this screen holds for one visit's status.
+ *
+ * The group read and the visit read both carry it, and both poll, out of step
+ * with each other. Whichever was read last is the truth.
+ */
+export function newestBookingStatus(
+  fromGroup: { status: Schemas["BookingStatusEnum"] | null; readAt: number },
+  fromVisit: { status: Schemas["BookingStatusEnum"]; readAt: number } | null,
+): Schemas["BookingStatusEnum"] | null {
+  if (fromVisit === null) return fromGroup.status;
+  return fromVisit.readAt > fromGroup.readAt ? fromVisit.status : fromGroup.status;
+}
+
 /** Terminal in the ordinary sense: nothing further will happen at all. */
 const TERMINAL_STATUSES: readonly GroupStatus[] = ["BOOKED", "CANCELLED", "EXPIRED", "FAILED"];
 

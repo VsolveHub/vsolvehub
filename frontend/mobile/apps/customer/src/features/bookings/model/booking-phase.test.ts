@@ -1,12 +1,11 @@
 import { group, money, unit, unitLine } from "../fixtures";
-import { bookingPhase, bookingTitle, canPay, holdDeadline, trackerStep } from "./booking-phase";
+import { bookingPhase, bookingTitle, canPay, holdDeadline } from "./booking-phase";
 
 describe("bookingPhase", () => {
-  test("a booking still being matched is searching, at step 2 of the tracker", () => {
+  test("a booking still being matched is searching", () => {
     for (const status of ["CONFIRMED", "MATCHING", "PARTIALLY_HELD"] as const) {
       const phase = bookingPhase(group({ status }));
       expect(phase.kind).toBe("searching");
-      expect(trackerStep(phase)).toBe(1);
     }
   });
 
@@ -14,7 +13,6 @@ describe("bookingPhase", () => {
     expect(bookingPhase(group({ status: "ALL_UNITS_HELD" })).kind).toBe("pay");
     expect(bookingPhase(group({ status: "PAYMENT_PENDING" })).kind).toBe("pay");
     expect(bookingPhase(group({ status: "PARTIALLY_HELD", recovery_action: "PAYMENT_REQUIRED" })).kind).toBe("pay");
-    expect(trackerStep({ kind: "pay" })).toBe(2);
   });
 
   test("paid is booked, or live once a professional is on the way", () => {
@@ -26,9 +24,30 @@ describe("bookingPhase", () => {
       order_id: "order-1",
       units: [unit({ status: "BOOKED", booking_status: "EN_ROUTE", booking_id: "b-1" })],
     });
-    const phase = bookingPhase(onTheWay);
-    expect(phase.kind).toBe("live");
-    expect(trackerStep(phase)).toBe(3);
+    expect(bookingPhase(onTheWay).kind).toBe("live");
+  });
+
+  test("work reported done is check, never booked, even while another visit is live", () => {
+    const g = group({
+      status: "BOOKED",
+      order_id: "order-1",
+      units: [
+        unit({ status: "BOOKED", booking_status: "IN_PROGRESS", booking_id: "b-1" }),
+        unit({ id: "fu-2", status: "BOOKED", booking_status: "COMPLETION_SUBMITTED", booking_id: "b-2" }),
+      ],
+    });
+    const phase = bookingPhase(g);
+    expect(phase.kind).toBe("check");
+    expect(phase.kind === "check" && phase.unit.booking_id).toBe("b-2");
+  });
+
+  test("a reported problem is review, even once the group has completed", () => {
+    const g = group({
+      status: "COMPLETED",
+      order_id: "order-1",
+      units: [unit({ status: "DISPUTED", booking_status: "DISPUTED", booking_id: "b-1" })],
+    });
+    expect(bookingPhase(g).kind).toBe("review");
   });
 
   test("the server's published next step wins over the status", () => {
@@ -46,12 +65,8 @@ describe("bookingPhase", () => {
 
   test("finished, replanned and closed bookings", () => {
     expect(bookingPhase(group({ status: "COMPLETED" })).kind).toBe("completed");
-    expect(trackerStep({ kind: "completed" })).toBe(4);
     expect(bookingPhase(group({ status: "REPLAN_REQUIRED", recovery_action: "REPLAN" })).kind).toBe("replan");
     expect(bookingPhase(group({ status: "EXPIRED" }))).toEqual({ kind: "closed", status: "EXPIRED" });
-    // A booking that ended unfulfilled has no tracker: it would only show how far it did not get.
-    expect(trackerStep({ kind: "closed", status: "CANCELLED" })).toBeNull();
-    expect(trackerStep({ kind: "replan" })).toBeNull();
   });
 });
 

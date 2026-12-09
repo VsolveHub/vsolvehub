@@ -1,5 +1,6 @@
 // Ported from frontend/apps/customer/features/bookings/view/group-detail.tsx, redesigned for the
 // phone (owner decision 2026-11-29): one screen for every state of a booking.
+import { useQueries } from "@tanstack/react-query";
 import { describeError, useServerCountdown } from "@vsolve/query/native";
 import {
   ActionBar,
@@ -21,12 +22,16 @@ import { CalendarClock, ChevronRight, Clock, UserCheck } from "lucide-react-nati
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
+import { CoinsCelebration } from "@/features/account/view/coins-earned";
+import { CoinsRewardRow } from "@/features/account/view/coins-reward-row";
 import { CancellationLadder } from "@/features/booking/view/cancellation-ladder";
 import { formatServiceDuration } from "@/features/checkout/view/duration";
 import { useBookingPayment, type BookingPayment } from "@/features/payment/use-booking-payment";
 import { CheckoutLoyaltyOptions } from "@/features/payment/view/checkout-loyalty-options";
 import { Money } from "@/features/payment/view/money";
+import { CompletedVisitsFeedback } from "@/features/ratings/view/visit-feedback-form";
 import { BookingSupport } from "@/features/support/view/booking-support";
+import { useVisit, visitQuery } from "@/features/visit/queries";
 import { bookingVisitHref } from "@/lib/routes";
 
 import {
@@ -35,7 +40,6 @@ import {
   canPay,
   holdDeadline,
   isPaidGroup,
-  trackerStep,
   type BookingPhase,
 } from "../model/booking-phase";
 import { CANCEL_FEEDBACK_MAX, CANCEL_REASONS } from "../model/cancel-reasons";
@@ -45,30 +49,30 @@ import {
   isGroupVersionConflict,
   isPartnerOnTheWayOrBeyond,
   isTerminal,
+  newestBookingStatus,
   useBookingGroup,
   useCancelBookingGroup,
   type BookingGroup,
   type FulfilmentUnit,
 } from "../queries";
-import { ProgressTracker, StatusHero } from "./booking-hero";
+import { StatusHero } from "./booking-hero";
+import { NextStepBar } from "./next-step-bar";
+import { PaidCelebration } from "./paid-celebration";
 import {
+  arrivalWindow,
   cleanServiceLabel,
   formatBookingDate,
-  formatBookingTime,
   formatBookingWhen,
   linePresentationLabel,
-  serviceLinesOf,
 } from "./booking-format";
-import { UnitStatusBadge } from "./group-status";
+import { VisitChip } from "./group-status";
 import { ProfessionalCard } from "./professional-card";
-import { VisitProgress } from "./visit-progress";
 import { VisitStartCode } from "./visit-start-code";
 
 const ICON_INK = COLOR_TOKENS.textMuted;
 /** After a payment hold ends: how often, and for how long, the booking is re-read. */
 const HOLD_ENDED_POLL_MS = 3_000;
 const HOLD_ENDED_POLL_FOR_MS = 60_000;
-const LIVE_VISIT_STATUSES: readonly string[] = ["EN_ROUTE", "ARRIVED", "IN_PROGRESS"];
 
 function Header({ title, subtitle }: { title: string; subtitle?: string }) {
   const router = useRouter();
@@ -89,11 +93,6 @@ function InfoRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
       <Text className="min-w-0 flex-1 text-sm text-text-secondary">{children}</Text>
     </View>
   );
-}
-
-function arrivalWindow(unit: FulfilmentUnit): string {
-  const end = new Date(Date.parse(unit.starts_at) + unit.arrival_window_minutes * 60_000).toISOString();
-  return `${formatBookingTime(unit.starts_at)} – ${formatBookingTime(end)}`;
 }
 
 /** Who is coming: the real professional once paid, a reserved place before, nothing while searching. */
@@ -125,33 +124,37 @@ function VisitCard({
   unit,
   index,
   isPaid,
+  groupReadAt,
 }: {
   group: BookingGroup;
   unit: FulfilmentUnit;
   index: number;
   isPaid: boolean;
+  /** When the group read this unit came from was fetched (`dataUpdatedAt`). */
+  groupReadAt: number;
 }) {
   const total = group.units.length;
-  const services = serviceLinesOf(unit);
-  const isLive = unit.booking_status !== null && LIVE_VISIT_STATUSES.includes(unit.booking_status);
+  // The same cached read the next-step bar uses: the chip follows whichever read is newer.
+  const visit = useVisit(unit.booking_id);
+  const bookingStatus = newestBookingStatus(
+    { status: unit.booking_status, readAt: groupReadAt },
+    visit.data === undefined ? null : { status: visit.data.status, readAt: visit.dataUpdatedAt },
+  );
 
   return (
     <View className="rounded-2xl border border-line bg-surface p-4 shadow-xs">
       {total > 1 ? (
-        <View className="mb-2 flex-row items-center justify-between gap-2">
-          <Text className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-            Visit {index + 1} of {total}
-          </Text>
-          <UnitStatusBadge unit={unit} />
-        </View>
+        <Text className="mb-1 text-xs font-semibold uppercase tracking-wider text-text-muted">
+          Visit {index + 1} of {total}
+        </Text>
       ) : null}
 
-      {services.map((line) => (
-        <Text key={line.id} className="text-base font-semibold text-text">
-          {cleanServiceLabel(line.label, line.quantity)}
-          {line.quantity > 1 ? <Text className="font-normal text-text-secondary"> × {line.quantity}</Text> : null}
+      <View className="flex-row items-start justify-between gap-2">
+        <Text accessibilityRole="header" className="flex-1 text-base font-semibold text-text">
+          {bookingTitle({ units: [unit] })}
         </Text>
-      ))}
+        <VisitChip unit={unit} bookingStatus={bookingStatus} visit={visit.data} />
+      </View>
 
       <View className="mt-2 gap-1.5">
         <InfoRow icon={<CalendarClock size={16} color={ICON_INK} />}>
@@ -171,16 +174,13 @@ function VisitCard({
         </Text>
       ) : null}
 
-      {isLive && unit.booking_status ? (
+      {unit.booking_id && bookingStatus ? (
         <View className="mt-3">
-          <VisitProgress status={unit.booking_status} />
+          <VisitStartCode bookingId={unit.booking_id} status={bookingStatus} />
         </View>
       ) : null}
-      {unit.booking_id && unit.booking_status ? (
-        <View className="mt-3">
-          <VisitStartCode bookingId={unit.booking_id} status={unit.booking_status} />
-        </View>
-      ) : null}
+
+      {visit.data?.status === "COMPLETED" ? <CoinsRewardRow visit={visit.data} className="mt-3" /> : null}
 
       {unit.booking_id ? (
         <Link href={bookingVisitHref(group.id, unit.booking_id) as never} asChild>
@@ -188,7 +188,7 @@ function VisitCard({
             accessibilityRole="link"
             className="mt-3 min-h-11 flex-row items-center justify-between border-t border-line/70 pt-3"
           >
-            <Text className="text-sm font-semibold text-text-link">Track this visit</Text>
+            <Text className="text-sm font-semibold text-text-link">Visit details</Text>
             <ChevronRight size={18} color={COLOR_TOKENS.text} />
           </Pressable>
         </Link>
@@ -522,8 +522,8 @@ function describeCancelFailure(error: unknown): string {
 }
 
 /**
- * One booking, in every state it can be in: a status card with the one next step, a progress
- * tracker, each visit, the payment, and the way out. The server's poll keeps it current; pull
+ * One booking, in every state it can be in: a one-line next step, a status card, each visit,
+ * the payment, and the way out. The server's poll keeps it current; pull
  * to refresh asks now.
  */
 export function GroupDetail({ groupId }: { groupId: string }) {
@@ -531,6 +531,10 @@ export function GroupDetail({ groupId }: { groupId: string }) {
   const cancelGroup = useCancelBookingGroup();
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // One dialog at a time (iOS shows only one Modal): the ratings wait while a celebration shows,
+  // and the coins wait for "Booking confirmed".
+  const [paidShowing, setPaidShowing] = useState(false);
+  const [coinsShowing, setCoinsShowing] = useState(false);
   const group = groupQuery.data;
 
   // A booking waiting for payment is not polled (only the customer can move it), so when its
@@ -579,7 +583,6 @@ export function GroupDetail({ groupId }: { groupId: string }) {
   }
 
   const phase = bookingPhase(group);
-  const step = trackerStep(phase);
   const isPaid = isPaidGroup(group);
   const canCancel = !isTerminal(group) && !isPartnerOnTheWayOrBeyond(group);
   const showPayBar = phase.kind === "pay" && canPay(group) && !holdEnded;
@@ -599,16 +602,21 @@ export function GroupDetail({ groupId }: { groupId: string }) {
       header={<Header title={bookingTitle(group)} subtitle={`Requested ${formatBookingWhen(group.created_at)}`} />}
       footer={payment !== null ? <PayBar group={group} payment={payment} /> : undefined}
     >
+        <NextStepBar group={group} />
+        <PaidCelebration group={group} onShowingChange={setPaidShowing} />
+        <GroupCoinsCelebration group={group} paused={paidShowing} onShowingChange={setCoinsShowing} />
+
         <StatusHero group={group} phase={phase} />
 
-        {step !== null ? (
-          <View className="rounded-2xl border border-line bg-surface px-2 py-3">
-            <ProgressTracker step={step} />
-          </View>
-        ) : null}
-
         {group.units.map((unit, index) => (
-          <VisitCard key={unit.id} group={group} unit={unit} index={index} isPaid={isPaid} />
+          <VisitCard
+            key={unit.id}
+            group={group}
+            unit={unit}
+            index={index}
+            isPaid={isPaid}
+            groupReadAt={groupQuery.dataUpdatedAt}
+          />
         ))}
 
         <PaymentCard group={group} phase={phase} isPaid={isPaid} payment={payment} />
@@ -650,8 +658,37 @@ export function GroupDetail({ groupId }: { groupId: string }) {
           setIsCancelOpen(false);
         }}
       />
+
+      {/* Ported from the website's booking page: the rating questions for the next completed visit
+          the server still has a question about (one at a time). */}
+      {paidShowing || coinsShowing ? null : <CompletedVisitsFeedback units={group.units} isPaid={isPaid} />}
     </Screen>
   );
 
   return showPayBar ? <WithPayment group={group}>{screen}</WithPayment> : screen(null);
+}
+
+/** "V Coins earned" for this booking's finished visits, one at a time (same cached reads as the cards). */
+function GroupCoinsCelebration({
+  group,
+  paused,
+  onShowingChange,
+}: {
+  group: BookingGroup;
+  paused: boolean;
+  onShowingChange: (showing: boolean) => void;
+}) {
+  const finished = group.units
+    .filter((unit) => unit.booking_status === "COMPLETED")
+    .map((unit) => unit.booking_id)
+    .filter((id): id is string => id !== null);
+  const reads = useQueries({ queries: finished.map((id) => visitQuery(id)) });
+
+  return (
+    <CoinsCelebration
+      visits={reads.map((read) => read.data)}
+      paused={paused}
+      onShowingChange={onShowingChange}
+    />
+  );
 }

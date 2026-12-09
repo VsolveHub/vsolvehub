@@ -55,23 +55,27 @@ const booked = unit({
 });
 
 describe("a one-visit booking the professional has reported done", () => {
-  it("lets the customer confirm or report a problem where the booking opens", async () => {
-    // The bug as reported: the Partner waited for an acknowledgement the Customer had no
-    // button for, because Confirm lived only on the separate visit page.
+  it("says Check work and leads to the visit page, where the one answer lives", async () => {
+    // Owner decision: customers answer "work done" in one place only, the visit page, which the
+    // next-step bar and this card's Visit details lead to. No second copy of the buttons here.
     client.GET.mockResolvedValue(ok(visit("COMPLETION_SUBMITTED")));
 
-    render(<SingleVisitDetailCard unit={booked} isPaid groupReadAt={0} />, { wrapper });
+    render(<SingleVisitDetailCard unit={booked} groupId="group-1" isPaid groupReadAt={0} />, { wrapper });
 
-    expect(await screen.findByRole("button", { name: /confirm it is done/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /report a problem/i })).toBeInTheDocument();
+    expect(await screen.findByText("Check work")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Visit details" })).toHaveAttribute(
+      "href",
+      "/bookings/group-1/visits/booking-1",
+    );
+    expect(screen.queryByRole("button", { name: /yes, the work is done/i })).not.toBeInTheDocument();
   });
 
   it("draws no empty start-code box once work has started", async () => {
     client.GET.mockResolvedValue(ok(visit("COMPLETION_SUBMITTED")));
 
-    render(<SingleVisitDetailCard unit={booked} isPaid groupReadAt={0} />, { wrapper });
+    render(<SingleVisitDetailCard unit={booked} groupId="group-1" isPaid groupReadAt={0} />, { wrapper });
 
-    await screen.findByRole("button", { name: /confirm it is done/i });
+    await screen.findByText("Check work");
     expect(screen.queryByText(/start code for visit/i)).not.toBeInTheDocument();
   });
 
@@ -80,6 +84,7 @@ describe("a one-visit booking the professional has reported done", () => {
 
     render(
       <SingleVisitDetailCard
+        groupId="group-1"
         unit={{ ...booked, booking_status: "IN_PROGRESS" }}
         isPaid
         groupReadAt={0}
@@ -87,7 +92,7 @@ describe("a one-visit booking the professional has reported done", () => {
       { wrapper },
     );
 
-    expect(await screen.findByText(/in progress/i)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /confirm it is done/i })).not.toBeInTheDocument();
+    expect(await screen.findByText("Work started")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /yes, the work is done/i })).not.toBeInTheDocument();
   });
 });

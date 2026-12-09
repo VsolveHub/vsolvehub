@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueries } from "@tanstack/react-query";
 import { describeError, useServerCountdown } from "@vsolve/query";
 import { Button, Dialog, ErrorState, Skeleton, Textarea, buttonStyles } from "@vsolve/ui";
 import { CalendarClock, ChevronLeft, Clock, UserCheck } from "lucide-react";
@@ -8,6 +9,7 @@ import { useEffect, useState } from "react";
 
 import { WhatsAppUpdatesPrompt } from "@/features/account/view/whatsapp-updates-prompt";
 import { formatServiceDuration } from "@/features/checkout/view/duration";
+import { CoinsCelebration } from "@/features/coins/view/coins-earned";
 import { Money } from "@/features/checkout/view/money";
 import { CustomerPushPromptCard } from "@/features/notifications/view/CustomerPushPromptCard";
 import { useBookingPayment } from "@/features/payment/use-booking-payment";
@@ -18,6 +20,7 @@ import {
   VisitFeedbackForm,
 } from "@/features/ratings/view/visit-feedback-form";
 import { BookingSupport } from "@/features/support/view/booking-support";
+import { visitQuery } from "@/features/visit/queries";
 import { claimViewport } from "@/lib/focus-mode";
 
 import {
@@ -26,7 +29,6 @@ import {
   canPay,
   holdDeadline,
   isPaidGroup,
-  trackerStep,
   type BookingPhase,
 } from "../model/booking-phase";
 import { CANCEL_FEEDBACK_MAX, CANCEL_REASONS } from "../model/cancel-reasons";
@@ -42,16 +44,18 @@ import {
   type CancelReason,
   type FulfilmentUnit,
 } from "../queries";
-import { ProgressTracker, StatusHero } from "./booking-hero";
+import { StatusHero } from "./booking-hero";
 import {
+  arrivalWindow,
   cleanServiceLabel,
   formatBookingDate,
-  formatBookingTime,
   formatBookingWhen,
   linePresentationLabel,
   serviceLinesOf,
 } from "./booking-format";
 import { GROUP_STATUS_LABELS, UnitStatusBadge } from "./group-status";
+import { NextStepBar } from "./next-step-bar";
+import { PaidCelebration } from "./paid-celebration";
 import {
   MultiVisitOverviewCard,
   PaidGroupPaymentCard,
@@ -61,7 +65,7 @@ import {
 
 /**
  * One Booking Group, in every state it can be in (redesigned with the app, owner decision
- * 2026-11-29): a status card with the one next step, a progress tracker, each visit, the payment,
+ * 2026-11-29): a one-line next step, a status card, each visit, the payment,
  * help, and the way out.
  *
  * ## This screen does not drive anything
@@ -105,11 +109,6 @@ function Header({ title, subtitle }: { title: string; subtitle?: string }) {
       </div>
     </header>
   );
-}
-
-function arrivalWindow(unit: FulfilmentUnit): string {
-  const end = new Date(Date.parse(unit.starts_at) + unit.arrival_window_minutes * 60_000).toISOString();
-  return `${formatBookingTime(unit.starts_at)} – ${formatBookingTime(end)}`;
 }
 
 /** A visit before payment: what, when, and whether someone is reserved yet. */
@@ -487,6 +486,10 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
   const groupQuery = useBookingGroup(groupId);
   const cancelGroup = useCancelBookingGroup();
   const [isCancelOpen, setIsCancelOpen] = useState(false);
+  // One dialog at a time: the ratings wait while a celebration shows, and the coins wait for
+  // "Booking confirmed".
+  const [paidShowing, setPaidShowing] = useState(false);
+  const [coinsShowing, setCoinsShowing] = useState(false);
   const group = groupQuery.data;
 
   // A booking waiting for payment is not polled (only the customer can move it), so when its
@@ -535,7 +538,6 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
   }
 
   const phase = bookingPhase(group);
-  const step = trackerStep(phase);
   const isPaid = isPaidGroup(group);
   const isPartnerOnTheWay = isPartnerOnTheWayOrBeyond(group);
   const canCancel = !isTerminal(group) && !isPartnerOnTheWay;
@@ -565,16 +567,21 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
     <div className={showPayBar ? "space-y-4 pb-28 lg:pb-12" : "space-y-4 pb-20 lg:pb-12"}>
       <Header title={bookingTitle(group)} subtitle={`Requested ${formatBookingWhen(group.created_at)}`} />
 
-      <CustomerPushPromptCard bookingId={groupId} />
-      <WhatsAppUpdatesPrompt />
+      <NextStepBar group={group} />
+      <PaidCelebration group={group} onShowingChange={setPaidShowing} />
+      <GroupCoinsCelebration group={group} paused={paidShowing} onShowingChange={setCoinsShowing} />
 
       <div className="space-y-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:space-y-0">
         <div className="min-w-0 space-y-4 lg:col-span-8">
           <StatusHero group={group} phase={phase} />
-          {step !== null ? <ProgressTracker step={step} /> : null}
 
           {isSinglePaidVisit && group.units[0] !== undefined ? (
-            <SingleVisitDetailCard unit={group.units[0]} isPaid={isPaid} groupReadAt={groupQuery.dataUpdatedAt} />
+            <SingleVisitDetailCard
+              unit={group.units[0]}
+              groupId={group.id}
+              isPaid={isPaid}
+              groupReadAt={groupQuery.dataUpdatedAt}
+            />
           ) : isMultiPaidVisit ? (
             <ul className="flex flex-col gap-3">
               {group.units.map((unit, index) => (
@@ -596,6 +603,9 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
               ))}
             </ul>
           )}
+
+          <CustomerPushPromptCard bookingId={groupId} />
+          <WhatsAppUpdatesPrompt />
         </div>
 
         <div className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
@@ -640,8 +650,12 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
         </div>
       </div>
 
-      {singleVisitFeedbackId === null ? null : <VisitFeedbackForm bookingId={singleVisitFeedbackId} isComplete />}
-      {isMultiPaidVisit ? <CompletedVisitsFeedback units={group.units} isPaid={isPaid} /> : null}
+      {paidShowing || coinsShowing ? null : (
+        <>
+          {singleVisitFeedbackId === null ? null : <VisitFeedbackForm bookingId={singleVisitFeedbackId} isComplete />}
+          {isMultiPaidVisit ? <CompletedVisitsFeedback units={group.units} isPaid={isPaid} /> : null}
+        </>
+      )}
 
       {/* Only where a cancel is possible: its "nothing has been charged" must never sit in the page
           of a booking that was paid for. Kept while open so a cancel that just landed can close it. */}
@@ -668,3 +682,28 @@ export function BookingGroupDetail({ groupId }: { groupId: string }) {
 }
 
 export { GROUP_STATUS_LABELS };
+
+/** "V Coins earned" for this booking's finished visits, one at a time (same cached reads as the cards). */
+function GroupCoinsCelebration({
+  group,
+  paused,
+  onShowingChange,
+}: {
+  group: BookingGroup;
+  paused: boolean;
+  onShowingChange: (showing: boolean) => void;
+}) {
+  const finished = group.units
+    .filter((unit) => unit.booking_status === "COMPLETED")
+    .map((unit) => unit.booking_id)
+    .filter((id): id is string => id !== null);
+  const reads = useQueries({ queries: finished.map((id) => visitQuery(id)) });
+
+  return (
+    <CoinsCelebration
+      visits={reads.map((read) => read.data)}
+      paused={paused}
+      onShowingChange={onShowingChange}
+    />
+  );
+}

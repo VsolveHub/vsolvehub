@@ -48,7 +48,25 @@ const HIDE_PRICE_STATUSES = new Set<BookingGroup["status"]>([
   "FAILED",
 ]);
 
+function professionalName(unit: BookingGroup["units"][number]): string | null {
+  const name = unit.professional?.display_name?.trim();
+  return name ? name : null;
+}
+
+/**
+ * The one line under the title. Something the Customer must do now wins over the visit time, in
+ * the next-step bar's order. Only the group read: no visit read and no live countdown per row.
+ */
 function groupListLine(group: BookingGroup): { text: ReactNode; action: boolean } | null {
+  const arrived = group.units.find((candidate) => candidate.booking_status === "ARRIVED");
+  if (arrived !== undefined) {
+    return { text: `${professionalName(arrived) ?? "Your professional"} is at your door. Share code`, action: true };
+  }
+  const check = group.units.find((candidate) => candidate.booking_status === "COMPLETION_SUBMITTED");
+  if (check !== undefined) {
+    const name = professionalName(check);
+    return { text: name !== null ? `Check ${name}'s work` : "Check the work", action: true };
+  }
   if (group.recovery_action === "REPLAN") {
     return { text: "Choose a new arrangement", action: true };
   }

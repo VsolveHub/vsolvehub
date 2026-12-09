@@ -205,7 +205,8 @@ describe("recovery is read from the server", () => {
     client.GET.mockResolvedValue(ok(group({ status: "BOOKED", recovery_action: "NONE" })));
 
     renderDetail();
-    expect(await screen.findByRole("heading", { name: "Your visit" })).toBeInTheDocument();
+    // The visit card is headed by its service, beside the status chip.
+    expect(await screen.findAllByRole("heading", { name: "Fan installation" })).not.toHaveLength(0);
 
     expect(screen.queryByTestId("recovery-action")).not.toBeInTheDocument();
     expect(screen.queryByText(/everything is confirmed/i)).not.toBeInTheDocument();
@@ -230,7 +231,8 @@ describe("the screen says where the booking is", () => {
     expect(await screen.findByRole("heading", { name: "Finding your professional" })).toBeInTheDocument();
     expect(screen.getByText(/you can close this page/i)).toBeInTheDocument();
     expect(screen.getByText("Not charged yet — you pay once a professional is found.")).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: /progress: step 2 of 4/i })).toBeInTheDocument();
+    // No tracker, stepper or timeline: the status card says where things are (owner decision).
+    expect(screen.queryByRole("list", { name: /progress/i })).not.toBeInTheDocument();
     // The old screen's jargon, and a by-hand refresh while nothing is live.
     expect(screen.queryByText(/live matching active/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /refresh now/i })).not.toBeInTheDocument();
@@ -250,7 +252,8 @@ describe("the screen says where the booking is", () => {
 
     renderDetail();
 
-    expect(await screen.findByRole("heading", { name: "Your visit" })).toBeInTheDocument();
+    // The visit card is headed by its service, beside the status chip.
+    expect(await screen.findAllByRole("heading", { name: "Fan installation" })).not.toHaveLength(0);
     expect(screen.queryByText(/you can close this page/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/everything is confirmed/i)).not.toBeInTheDocument();
   });
@@ -454,13 +457,75 @@ function paidGroupAt(bookingStatus: import("@vsolve/api-client").Schemas["Bookin
   });
 }
 
-/** The three-step track, so its labels are not confused with the same words elsewhere. */
-function visitTrack() {
-  return within(screen.getByText("Visit status").closest("div")!);
-}
+describe("work reported done", () => {
+  function serve(groupStatus: "COMPLETION_SUBMITTED" | "DISPUTED", visit: unknown) {
+    client.GET.mockImplementation((path: string) => {
+      if (path === "/api/v1/booking-groups/{group_id}/") return Promise.resolve(ok(paidGroupAt(groupStatus)));
+      if (path === "/api/v1/bookings/{booking_id}/") return Promise.resolve(ok(visit));
+      return Promise.resolve(refusal("not_found", 404));
+    });
+  }
+
+  it("says Work finished with the server's times, never You're booked, and leads to the answer", async () => {
+    serve("COMPLETION_SUBMITTED", {
+      ...customerVisit("COMPLETION_SUBMITTED"),
+      completion: {
+        id: "c-1",
+        notes: "",
+        safety_damage_declared: false,
+        submitted_at: "2026-09-01T09:22:00.000Z",
+        responds_by: "2026-09-02T09:22:00.000Z",
+        outcomes: [],
+        response: null,
+      },
+    });
+
+    renderDetail();
+
+    expect(await screen.findByRole("heading", { name: /^Work finished at / })).toBeInTheDocument();
+    expect(screen.getByText(/Blockage Pro marked the job done\. Auto-confirms /)).toBeInTheDocument();
+    expect(screen.queryByText(/you're booked/i)).not.toBeInTheDocument();
+    // The chip sits in the service card's header, beside the service name.
+    const card = screen.getAllByRole("heading", { name: "Fan installation" }).at(-1)!.closest("div")!.parentElement!;
+    expect(within(card).getByText("Check work")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Check Blockage Pro's work & confirm" })).toHaveAttribute(
+      "href",
+      "/bookings/group-1/visits/booking-1",
+    );
+  });
+
+  it("never starts the sentence with a blank name", async () => {
+    serve("COMPLETION_SUBMITTED", {
+      ...customerVisit("COMPLETION_SUBMITTED"),
+      partner_display_name: "  ",
+      completion: {
+        id: "c-1",
+        notes: "",
+        safety_damage_declared: false,
+        submitted_at: "2026-09-01T09:22:00.000Z",
+        responds_by: "2026-09-02T09:22:00.000Z",
+        outcomes: [],
+        response: null,
+      },
+    });
+
+    renderDetail();
+
+    expect(await screen.findByText(/^Your professional marked the job done\./)).toBeInTheDocument();
+  });
+
+  it("says We're looking into it once the customer reported a problem", async () => {
+    serve("DISPUTED", customerVisit("DISPUTED"));
+
+    renderDetail();
+
+    expect(await screen.findByRole("heading", { name: "We're looking into it" })).toBeInTheDocument();
+    expect(screen.queryByText(/you're booked/i)).not.toBeInTheDocument();
+  });
+});
 
 describe("a visit that moves while the page is open", () => {
-  it("moves the track on and takes the start code down when the visit read is newer", async () => {
+  it("moves the chip on and takes the start code down when the visit read is newer", async () => {
     // The regression: the Partner verified the code, the group read still said
     // ARRIVED, and the customer was left looking at a spent code.
     client.GET.mockImplementation((path: string) => {
@@ -482,7 +547,7 @@ describe("a visit that moves while the page is open", () => {
     await waitFor(() =>
       expect(screen.queryByText(/read this out to start the work/i)).not.toBeInTheDocument(),
     );
-    expect(visitTrack().getByText("In progress")).not.toHaveClass("text-text-muted");
+    expect(screen.getByText("Work started")).toBeInTheDocument();
   });
 
   it("re-reads the group on Refresh now, and the newer group read wins", async () => {
@@ -500,7 +565,7 @@ describe("a visit that moves while the page is open", () => {
 
     renderDetail();
     expect(await screen.findByText(/read this out to start the work/i)).toBeInTheDocument();
-    expect(visitTrack().getByText("In progress")).toHaveClass("text-text-muted");
+    expect(screen.getByText("At your door")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /refresh now/i }));
 
@@ -508,7 +573,7 @@ describe("a visit that moves while the page is open", () => {
       expect(screen.queryByText(/read this out to start the work/i)).not.toBeInTheDocument(),
     );
     expect(groupReads).toBe(2);
-    expect(visitTrack().getByText("In progress")).not.toHaveClass("text-text-muted");
+    expect(screen.getByText("Work started")).toBeInTheDocument();
   });
 
   it("re-reads the visit and the group when the start code is refused", async () => {
@@ -593,7 +658,8 @@ describe("paid booking presentation", () => {
 
     renderDetail();
 
-    expect(await screen.findByRole("heading", { name: "Your visit" })).toBeInTheDocument();
+    // The visit card is headed by its service, beside the status chip.
+    expect(await screen.findAllByRole("heading", { name: "Fan installation" })).not.toHaveLength(0);
     expect(screen.queryByRole("heading", { name: "Your booking" })).not.toBeInTheDocument();
     expect(screen.queryByText("Everything is confirmed.")).not.toBeInTheDocument();
     expect(
@@ -725,15 +791,15 @@ describe("paid booking presentation", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Your booking" })).not.toBeInTheDocument();
     expect(screen.queryByText("Everything is confirmed.")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Visit 1 of 2" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Visit 2 of 2" })).toBeInTheDocument();
+    expect(screen.getByText("Visit 1 of 2")).toBeInTheDocument();
+    expect(screen.getByText("Visit 2 of 2")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Payment summary" })).toBeInTheDocument();
     expect(screen.getByText("Booking total")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /view your receipt/i })).toHaveAttribute(
       "href",
       "/bookings/group-1/receipt",
     );
-    const details = screen.getAllByRole("link", { name: /view details/i });
+    const details = screen.getAllByRole("link", { name: "Visit details" });
     expect(details[0]).toHaveAttribute("href", "/bookings/group-1/visits/booking-1");
     expect(details[1]).toHaveAttribute("href", "/bookings/group-1/visits/booking-2");
     expect(screen.queryByRole("link", { name: /track this visit/i })).not.toBeInTheDocument();

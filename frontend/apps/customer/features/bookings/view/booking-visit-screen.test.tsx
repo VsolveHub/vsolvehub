@@ -125,7 +125,10 @@ describe("VisitPanel", () => {
 
     render(<VisitPanel bookingId="booking-1" groupId="group-1" />, { wrapper });
 
-    expect(await screen.findByText("Real Partner Details Unlocked")).toBeInTheDocument();
+    expect(await screen.findByText("Carpenter Pro")).toBeInTheDocument();
+    // Neither the old badge nor the professional's skills list (the first of their skills was
+    // unrelated to the booking) shows on an embedded card.
+    expect(screen.queryByText("Real Partner Details Unlocked")).not.toBeInTheDocument();
     expect(screen.getAllByText("Cupboard / Hinge Repair").length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Payment summary" })).toBeInTheDocument();
     expect(screen.getByText("Visit total")).toBeInTheDocument();
@@ -173,5 +176,48 @@ describe("VisitPanel", () => {
     expect(await screen.findByRole("heading", { name: "Payment summary" })).toBeInTheDocument();
     expect(screen.getAllByText("Geyser repair").length).toBeGreaterThan(0);
     expect(screen.queryByText("Software Installation")).not.toBeInTheDocument();
+  });
+
+  it("reads Confirm the work while the work waits for an answer, with the decision first and the rest folded", async () => {
+    client.GET.mockImplementation((path: string) => {
+      if (path === "/api/v1/booking-groups/{group_id}/") {
+        return Promise.resolve(
+          ok(
+            group({
+              status: "BOOKED",
+              order_id: "order-1",
+              units: [unit({ status: "BOOKED", booking_id: "booking-1", booking_status: "COMPLETION_SUBMITTED" })],
+            }),
+          ),
+        );
+      }
+      if (path === "/api/v1/bookings/{booking_id}/") {
+        return Promise.resolve(
+          ok({
+            ...bookedVisit,
+            status: "COMPLETION_SUBMITTED",
+            completion: {
+              id: "c-1",
+              notes: "",
+              safety_damage_declared: false,
+              submitted_at: "2026-08-04T11:00:00Z",
+              responds_by: "2026-08-05T11:00:00Z",
+              outcomes: [],
+              response: null,
+            },
+          }),
+        );
+      }
+      return Promise.resolve(refusal("not_found", 404));
+    });
+
+    render(<BookingVisitScreen groupId="group-1" bookingId="booking-1" />, { wrapper });
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Confirm the work" })).toBeInTheDocument();
+    const decision = await screen.findByRole("heading", { name: "Carpenter Pro says the work is done" });
+    const details = screen.getByText("Visit details");
+    // The decision comes before the folded visit details.
+    expect(decision.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(details.closest("details")).not.toHaveAttribute("open");
   });
 });

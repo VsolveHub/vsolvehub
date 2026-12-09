@@ -2,17 +2,19 @@
 
 import { useServerCountdown } from "@vsolve/query";
 import { buttonStyles, cn } from "@vsolve/ui";
-import { CalendarClock, CheckCircle2, MapPin, RotateCcw, Wrench, X } from "lucide-react";
+import { CalendarClock, CheckCircle2, MapPin, RotateCcw, SearchCheck, Wrench, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { useCart } from "@/features/checkout/queries";
+import { useVisit } from "@/features/visit/queries";
+import { VISIT_STATUS_DESCRIPTIONS } from "@/features/visit/view/visit-status";
 import { bookingVisitHref } from "@/lib/routes";
 
-import { TRACKER_STEPS, canPay, holdDeadline, type BookingPhase } from "../model/booking-phase";
+import { canPay, holdDeadline, type BookingPhase } from "../model/booking-phase";
 import type { BookingGroup, FulfilmentUnit } from "../queries";
-import { formatBookingDate, formatBookingTime } from "./booking-format";
+import { formatBookingDate, formatBookingTime, formatBookingWhen } from "./booking-format";
 import { GROUP_STATUS_MEANING, RECOVERY_LABELS, heldUnitCount } from "./group-status";
 import searchAnimationData from "./search-lottie.json";
 
@@ -221,6 +223,30 @@ function LiveHero({ group, unit }: { group: BookingGroup; unit: FulfilmentUnit }
   );
 }
 
+/**
+ * The professional reported the work done. The times and the name come from the visit read; until
+ * it arrives the card says only what the group read knows.
+ */
+function CheckHero({ unit }: { unit: FulfilmentUnit }) {
+  const visit = useVisit(unit.booking_id).data;
+  const completion = visit?.completion ?? null;
+  // `||`, not `??`: a blank name from the server is no name.
+  const name =
+    visit?.partner_display_name?.trim() || unit.professional?.display_name?.trim() || "Your professional";
+  return (
+    <HeroFrame
+      tone="success"
+      icon={<CheckCircle2 className="size-6" />}
+      title={completion ? `Work finished at ${formatBookingTime(completion.submitted_at)}` : "Work finished"}
+    >
+      <Body>
+        {name} marked the job done.
+        {completion?.responds_by ? ` Auto-confirms ${formatBookingWhen(completion.responds_by)}.` : null}
+      </Body>
+    </HeroFrame>
+  );
+}
+
 const CLOSED_TITLES: Record<"CANCELLED" | "EXPIRED" | "FAILED", string> = {
   CANCELLED: "Booking cancelled",
   // Both a search that ran out and a hold that ended unpaid end here, so it names neither.
@@ -239,6 +265,14 @@ export function StatusHero({ group, phase }: { group: BookingGroup; phase: Booki
       return <BookedHero group={group} />;
     case "live":
       return <LiveHero group={group} unit={phase.unit} />;
+    case "check":
+      return <CheckHero unit={phase.unit} />;
+    case "review":
+      return (
+        <HeroFrame tone="warning" icon={<SearchCheck className="size-6" />} title="We're looking into it">
+          <Body>{VISIT_STATUS_DESCRIPTIONS.DISPUTED}</Body>
+        </HeroFrame>
+      );
     case "completed":
       return (
         <HeroFrame tone="success" icon={<CheckCircle2 className="size-6" />} title="All done">
@@ -296,65 +330,5 @@ function ClosedHero({
     <HeroFrame tone="neutral" icon={<X className="size-6" />} title={CLOSED_TITLES[status]} action={action}>
       {isPaid ? null : <Body>{GROUP_STATUS_MEANING[status]}</Body>}
     </HeroFrame>
-  );
-}
-
-/** Requested → Professional found → Paid → Done, with the step in progress marked. */
-export function ProgressTracker({ step }: { step: number }) {
-  return (
-    <ol
-      aria-label={`Progress: step ${Math.min(step + 1, TRACKER_STEPS.length)} of ${TRACKER_STEPS.length}`}
-      className="flex rounded-card border border-line bg-surface px-2 py-3"
-    >
-      {TRACKER_STEPS.map((label, index) => {
-        const isDone = index < step;
-        const isCurrent = index === step;
-        return (
-          <li
-            key={label}
-            aria-current={isCurrent ? "step" : undefined}
-            className="flex min-w-0 flex-1 flex-col items-center"
-          >
-            <div className="flex w-full items-center">
-              <span
-                className={cn(
-                  "h-0.5 flex-1",
-                  index === 0 ? "bg-transparent" : index <= step ? "bg-[#EA580C]" : "bg-line",
-                )}
-              />
-              <span
-                className={cn(
-                  "grid size-5 shrink-0 place-items-center rounded-full border-2",
-                  isDone
-                    ? "border-[#EA580C] bg-[#EA580C] text-white"
-                    : isCurrent
-                      ? "border-[#EA580C] bg-surface"
-                      : "border-line bg-surface",
-                )}
-                aria-hidden
-              >
-                {isDone ? <span className="text-[10px] font-bold">✓</span> : null}
-                {isCurrent ? <span className="size-2 rounded-full bg-[#EA580C]" /> : null}
-              </span>
-              <span
-                className={cn(
-                  "h-0.5 flex-1",
-                  index === TRACKER_STEPS.length - 1 ? "bg-transparent" : index < step ? "bg-[#EA580C]" : "bg-line",
-                )}
-              />
-            </div>
-            <span
-              className={cn(
-                "mt-1.5 text-center text-[11px] sm:text-xs",
-                isDone || isCurrent ? "font-semibold text-navy-950" : "text-text-muted",
-              )}
-            >
-              {label}
-              {isDone ? <span className="sr-only"> (done)</span> : null}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
   );
 }

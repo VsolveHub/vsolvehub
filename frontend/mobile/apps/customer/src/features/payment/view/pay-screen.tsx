@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AppState, View } from "react-native";
 
 import { useProfileCompletionGate } from "@/features/account/view/profile-completion-dialog";
+import { markPayStarted } from "@/features/bookings/model/celebrations";
 import { useBookingGroup, type BookingGroup } from "@/features/bookings/queries";
 import { Money } from "@/features/payment/view/money";
 import { canReconcile, paymentPhase, type PaymentAttempt } from "@/features/payment/model/outcome";
@@ -141,6 +142,8 @@ export function PayScreen({ groupId }: { groupId: string }) {
   }, [refreshAttempt]);
 
   function handlePay(current: PaymentAttempt) {
+    // Lets the booking screen say "Booking confirmed" once this payment lands.
+    markPayStarted(groupId);
     const target = handoffTarget(current);
     if (target === null) {
       setHandoffError(
@@ -154,6 +157,7 @@ export function PayScreen({ groupId }: { groupId: string }) {
 
   async function handleStartPayment() {
     if (group === null || checkoutId === null || group.checkout_version === null) return;
+    markPayStarted(groupId);
     setHandoffError(null);
     try {
       const created = await startPayment.mutateAsync({

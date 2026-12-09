@@ -8,6 +8,13 @@ describe("resolveCustomerPush", () => {
     });
   });
 
+  it("opens the customer's coins for a coins-ready notice", () => {
+    expect(resolveCustomerPush({ kind: "COINS", id: "grant-1" })).toEqual({
+      type: "route",
+      href: "/account/coins",
+    });
+  });
+
   it("opens notifications when the kind is unknown", () => {
     expect(resolveCustomerPush({ kind: "PAYOUT_BATCH", id: "x" })).toEqual({ type: "notifications" });
     expect(resolveCustomerPush(null)).toEqual({ type: "notifications" });

@@ -32,9 +32,12 @@ export function ProfessionalCard({
   embedded?: boolean;
 }) {
   const initial = professional.display_name.trim().charAt(0).toUpperCase() || "?";
-  const cleanedHeadline = professional.headline
-    ? professional.headline.replace(/\+\d+\s*more/i, "& multi-service specialist").trim()
-    : null;
+  // The headline is the professional's skills ("Access Point Installation +76 more"): its first
+  // skill is usually unrelated to the booking, so a card inside a booking leaves it out.
+  const cleanedHeadline =
+    professional.headline && !embedded
+      ? professional.headline.replace(/\+\d+\s*more/i, "& multi-service specialist").trim()
+      : null;
 
   return (
     <div
