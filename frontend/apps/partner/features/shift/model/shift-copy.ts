@@ -1,5 +1,4 @@
 import type {
-  CrewIneligibility,
   CrewReleaseReason,
   CrewSelectionProblem,
   ShiftDayPhase,
@@ -43,13 +42,6 @@ export const RELEASE_REASON_LABEL: Record<CrewReleaseReason, string> = {
   unwell: "work.shiftCopy.release.unwell",
   did_not_report: "work.shiftCopy.release.didNotReport",
   reassigned: "work.shiftCopy.release.reassigned",
-};
-
-/** One line under a greyed roster row. */
-/** Catalogue keys; resolve with `t` at render time. */
-export const INELIGIBILITY_WORDING: Record<CrewIneligibility, string> = {
-  archived: "work.shiftCopy.ineligible.archived",
-  unverified: "work.shiftCopy.ineligible.unverified",
 };
 
 export function describeSelectionProblem(

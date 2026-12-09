@@ -38,7 +38,7 @@ import { CrewOfferOutcome } from "./crew-offer-outcome";
  * One A3 crew offer, at the size a lead can answer it standing in the street.
  *
  * The detail screen behind every `live` A3 card in the merged WORK stack.
- * `LiveOfferSheet` suppresses itself on `/work/offers/*` so the same offer is
+ * `CrewOfferPopup` suppresses itself on `/work/offers/*` so the same offer is
  * never on screen twice with two accept buttons.
  *
  * ## What this screen is the only place for

@@ -24,11 +24,8 @@ const ROW: CrewRow = {
   name: "Asha Rao",
   phoneMasked: "•••••• 1001",
   isSupervisor: false,
-  skillCodes: ["usher"],
-  documentsVerified: false,
   isArchived: false,
   gender: "",
-  documents: [],
 };
 
 let queryClient: QueryClient;
@@ -44,7 +41,7 @@ beforeEach(() => {
 });
 
 describe("CrewMemberEditForm", () => {
-  it("edits the roster label, the skills, the supervisor flag and a blank gender", () => {
+  it("edits the roster label, the supervisor flag and a blank gender", () => {
     const onSubmit = vi.fn();
     render(
       <CrewMemberEditForm
@@ -52,10 +49,6 @@ describe("CrewMemberEditForm", () => {
         open
         onOpenChange={() => undefined}
         onSubmit={onSubmit}
-        skillOptions={[
-          { code: "usher", label: "Usher" },
-          { code: "server", label: "Food service" },
-        ]}
       />,
       { wrapper },
     );
@@ -63,14 +56,12 @@ describe("CrewMemberEditForm", () => {
     fireEvent.change(screen.getByRole("textbox", { name: /name/i }), {
       target: { value: "Asha Rao Kumari" },
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: /food service/i }));
     fireEvent.click(screen.getByRole("checkbox", { name: /report attendance/i }));
     fireEvent.change(screen.getByLabelText(/man or woman/i), { target: { value: "WOMAN" } });
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
 
     expect(onSubmit).toHaveBeenCalledWith(ROW.membershipId, {
       display_name: "Asha Rao Kumari",
-      skill_codes: ["usher", "server"],
       is_supervisor: true,
       gender: "WOMAN",
     });
@@ -142,13 +133,14 @@ describe("CrewMemberEditForm", () => {
     expect(screen.getByText(/from another agency's crew list/i)).toBeInTheDocument();
   });
 
-  it("offers a required government ID and marks unchecked documents as such", () => {
+  it("asks for no skills and no documents — nobody checks them", () => {
     render(
       <CrewMemberEditForm row={ROW} open onOpenChange={() => undefined} onSubmit={() => undefined} />,
       { wrapper },
     );
 
-    expect(screen.getByText(/government id/i)).toBeInTheDocument();
-    expect(screen.getByText(/not checked yet/i)).toBeInTheDocument();
+    expect(screen.queryByText(/government id/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/not checked yet/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/what they do/i)).not.toBeInTheDocument();
   });
 });

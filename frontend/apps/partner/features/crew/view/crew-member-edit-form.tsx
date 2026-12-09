@@ -1,13 +1,13 @@
 "use client";
 
-import { Badge, Button, ErrorState, Field, Input, Sheet, useT } from "@vsolve/ui";
+import { Button, ErrorState, Sheet, useT } from "@vsolve/ui";
 import { useMemo, useState } from "react";
 
 import type { CrewMemberPatch } from "@/features/capability/adapters/wire";
 
 import type { CrewRow } from "../adapters/roster";
-import { CrewGenderField, type CrewGender } from "./crew-gender";
-import { CrewDocumentUploader } from "./crew-document-uploader";
+import type { CrewGender } from "./crew-gender";
+import { CrewMemberFields } from "./crew-member-fields";
 
 export interface CrewMemberEditFormProps {
   readonly row: CrewRow | null;
@@ -16,35 +16,31 @@ export interface CrewMemberEditFormProps {
   readonly onSubmit: (membershipId: string, patch: CrewMemberPatch) => void;
   readonly pending?: boolean;
   readonly submitError?: string | null;
-  readonly skillOptions?: readonly { readonly code: string; readonly label: string }[];
 }
 
 /**
- * Editing one person on this agency's roster.
+ * Editing one person on this agency's roster — the same four things the add form asks.
  *
  * ## Three fields with three different rules, and the screen says which is which
  *
  * **The name is editable and it is this agency's name for them.** It writes a per-roster label,
  * not the shared crew record, so correcting a typo cannot rename the person on another agency's
- * screen. It used to be read-only for exactly that cross-agency reason, and the advice it gave
- * instead — archive and add the correct person — could not work: re-adding resolves by a hash of
- * the number and hands back the same wrong name.
+ * screen.
  *
- * **The number is not editable, and that is not the same gap.** It *is* the identity: it is
+ * **The number is shown and not editable, and that is not a gap.** It *is* the identity: it is
  * hashed to resolve one person across every agency roster, which is what makes the same-day
- * double-booking check possible. A different number is a different person.
+ * double-booking check possible. A different number is a different person, so the way to "change"
+ * it is to remove this person and add the other one.
  *
  * **Gender is editable, and the server decides whether the edit lands.** It is on the shared crew
  * record because a Customer's men/women split is checked against it, so it cannot be per-roster.
- * It used to lock the moment a value existed, which is wrong for the ordinary case: when nobody
- * else has this worker, the record is this agency's alone and the refusal protected no one while
- * leaving them mis-recorded forever.
+ * The field is offered unconditionally and a conflict comes back as `m2_crew_gender_conflict` —
+ * a second agency really does have them, and Operations arbitrates with a reason. The screen does
+ * not ask the server up front whether a worker is shared: that answer is the fact the roster
+ * withholds `crew_member_id` to hide.
  *
- * So the field is offered unconditionally and a conflict comes back as `m2_crew_gender_conflict`
- * — a second agency really does have them, and Operations arbitrates with a reason. The screen
- * does **not** ask the server up front whether a worker is shared: that answer is the fact the
- * roster withholds `crew_member_id` to hide, and it would leak on every row instead of only at a
- * genuine disagreement.
+ * There is no skills question and no document upload. Nobody checks a document before a person
+ * counts toward the roster, so asking for one here would only be homework.
  */
 export function CrewMemberEditForm({
   row,
@@ -53,14 +49,12 @@ export function CrewMemberEditForm({
   onSubmit,
   pending = false,
   submitError = null,
-  skillOptions = [],
 }: CrewMemberEditFormProps) {
   const t = useT();
   /* Seeded once per mount rather than synced by an effect. The container keys this component on
      the membership being edited, so opening a different person remounts it with their values —
      which is also what stops a half-typed name leaking onto the next person the Partner opens. */
   const [displayName, setDisplayName] = useState(row?.name ?? "");
-  const [skillCodes, setSkillCodes] = useState<readonly string[]>(row?.skillCodes ?? []);
   const [isSupervisor, setIsSupervisor] = useState(row?.isSupervisor ?? false);
   const [gender, setGender] = useState<CrewGender>(row?.gender ?? "");
 
@@ -70,12 +64,8 @@ export function CrewMemberEditForm({
   const hasChanges = useMemo(
     () =>
       row !== null &&
-      (trimmedName !== row.name ||
-        isSupervisor !== row.isSupervisor ||
-        gender !== row.gender ||
-        skillCodes.length !== row.skillCodes.length ||
-        skillCodes.some((code) => !row.skillCodes.includes(code))),
-    [gender, isSupervisor, row, skillCodes, trimmedName],
+      (trimmedName !== row.name || isSupervisor !== row.isSupervisor || gender !== row.gender),
+    [gender, isSupervisor, row, trimmedName],
   );
 
   if (row === null) return null;
@@ -87,93 +77,32 @@ export function CrewMemberEditForm({
         if (!pending) onOpenChange(next);
       }}
       title={t("crew.edit.title", { name: row.name })}
-      description={t("crew.edit.description")}
     >
       <form
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-4"
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           if (nameProblem !== null) return;
           onSubmit(row.membershipId, {
             display_name: trimmedName,
-            skill_codes: [...skillCodes],
             is_supervisor: isSupervisor,
             gender,
           });
         }}
       >
-        <Field
-          label={t("crew.edit.nameLabel")}
-          description={t("crew.edit.nameDescription")}
-          error={nameProblem ?? undefined}
-          required
-        >
-          <Input
-            value={displayName}
-            disabled={pending}
-            onChange={(event) => setDisplayName(event.target.value)}
-            autoComplete="off"
-          />
-        </Field>
-
-        <div className="rounded-card border border-line bg-surface-sunken p-3">
-          <p className="text-sm font-semibold text-text">{row.phoneMasked}</p>
-          <p className="mt-1 text-xs leading-5 text-text-secondary">
-            {t("crew.edit.phoneNote")}
-          </p>
-        </div>
-
-        {skillOptions.length > 0 ? (
-          <fieldset className="m-0 border-0 p-0">
-            <legend className="text-sm font-semibold text-text">
-              {t("crew.form.whatTheyDo")} <span className="font-normal text-text-muted">({t("common.optional")})</span>
-            </legend>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {skillOptions.map((skill) => {
-                const selected = skillCodes.includes(skill.code);
-                return (
-                  <label
-                    key={skill.code}
-                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-line px-3 text-sm text-text-secondary has-[:checked]:border-action has-[:checked]:bg-selected-surface"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selected}
-                      disabled={pending}
-                      onChange={() =>
-                        setSkillCodes((current) =>
-                          selected
-                            ? current.filter((code) => code !== skill.code)
-                            : [...current, skill.code],
-                        )
-                      }
-                      className="h-4 w-4 accent-[var(--color-action)]"
-                    />
-                    {skill.label}
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-        ) : null}
-
-        <CrewGenderField value={gender} onChange={setGender} disabled={pending} />
-
-        <label className="flex items-start gap-3 text-sm text-text-secondary">
-          <input
-            type="checkbox"
-            checked={isSupervisor}
-            disabled={pending}
-            onChange={(event) => setIsSupervisor(event.target.checked)}
-            className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-action)]"
-          />
-          <span>
-            {t("crew.edit.supervisorLabel")}
-            <span className="mt-0.5 block text-xs leading-5 text-text-muted">
-              {t("crew.edit.supervisorHelp")}
-            </span>
-          </span>
-        </label>
+        <CrewMemberFields
+          name={displayName}
+          onName={setDisplayName}
+          nameError={nameProblem}
+          phoneMasked={row.phoneMasked}
+          showProblems
+          gender={gender}
+          onGender={setGender}
+          isSupervisor={isSupervisor}
+          onSupervisor={setIsSupervisor}
+          disabled={pending}
+        />
 
         {submitError ? (
           <ErrorState
@@ -203,25 +132,6 @@ export function CrewMemberEditForm({
           </Button>
         </div>
       </form>
-
-      {/* Outside the form on purpose. An upload is its own command that completes on its own —
-          nesting it would put a second submit inside a form whose button says "Save changes",
-          and a Partner who uploaded an ID and then pressed Cancel would reasonably believe the
-          upload had been cancelled too. It has not; it is already with Operations. */}
-      <div className="mt-6 border-t border-line pt-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-text">{t("crew.edit.documentsTitle")}</h3>
-          {row.documentsVerified ? (
-            <Badge tone="success">{t("crew.edit.documentsChecked")}</Badge>
-          ) : (
-            <Badge tone="warning">{t("crew.edit.documentsNotChecked")}</Badge>
-          )}
-        </div>
-        <p className="mt-1 text-xs leading-5 text-text-secondary">
-          {t("crew.edit.documentsHint")}
-        </p>
-        <CrewDocumentUploader row={row} className="mt-3" />
-      </div>
     </Sheet>
   );
 }

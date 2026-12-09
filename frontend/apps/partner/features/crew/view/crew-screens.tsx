@@ -7,15 +7,17 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { asyncStateFrom } from "@/components/async-section";
-import { useApplicationReference } from "@/features/application/reference-queries";
 import { WORKFORCE_WORKSPACE } from "@/features/workspace/registry";
 import { WorkspaceRoute } from "@/features/workspace/view/workspace-route";
 
-import { crewProblems, describeRoster, probableDuplicate } from "../adapters/roster";
+import { describeRoster, probableDuplicate } from "../adapters/roster";
 import {
+  isCrewHasHistoryRefusal,
   useAddCrewMember,
   useArchiveCrewMember,
+  useDeleteCrewMember,
   usePartnerCrew,
+  useRestoreCrewMember,
   useUpdateCrewMember,
   type CrewAddResult,
 } from "../queries";
@@ -63,15 +65,15 @@ export function CrewRosterScreen() {
 function CrewRosterPanel() {
   const t = useT();
   const roster = usePartnerCrew();
-  const reference = useApplicationReference();
   const add = useAddCrewMember();
   const archive = useArchiveCrewMember();
+  const restore = useRestoreCrewMember();
+  const remove = useDeleteCrewMember();
   const update = useUpdateCrewMember();
   const toast = useToast();
 
   const [isAdding, setIsAdding] = useState(false);
   const [phone, setPhone] = useState("");
-  const [archivingId, setArchivingId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const members = roster.data?.members ?? [];
@@ -87,6 +89,23 @@ function CrewRosterPanel() {
       : (view.active.find((row) => row.membershipId === duplicate.membership_id) ??
         view.archived.find((row) => row.membershipId === duplicate.membership_id) ??
         null);
+
+  // One person's refusal at a time, shown on their own row. A delete refused because the person
+  // worked a day gets its own sentence, in a word the lead uses.
+  const removedError =
+    restore.isError && restore.variables
+      ? {
+          membershipId: restore.variables,
+          message: describeError(restore.error, "mutation").message,
+        }
+      : remove.isError && remove.variables
+        ? {
+            membershipId: remove.variables,
+            message: isCrewHasHistoryRefusal(remove.error)
+              ? t("crew.roster.deleteHasHistory")
+              : describeError(remove.error, "mutation").message,
+          }
+        : null;
 
   const announce = (result: CrewAddResult) => {
     setIsAdding(false);
@@ -124,18 +143,30 @@ function CrewRosterPanel() {
           update.reset();
           setEditingId(row.membershipId);
         }}
-        onArchive={(membershipId) => {
-          setArchivingId(membershipId);
-          archive.mutate(membershipId, {
-            onSettled: () => setArchivingId(null),
+        onArchive={(membershipId) => archive.mutate(membershipId)}
+        onRestore={(membershipId) => {
+          remove.reset();
+          restore.mutate(membershipId, {
+            onSuccess: (member) =>
+              toast.notify(t("crew.toast.reinstated", { name: member.display_name })),
           });
         }}
-        archivingId={archive.isPending ? archivingId : null}
+        onDelete={(membershipId) => {
+          restore.reset();
+          remove.mutate(membershipId, { onSuccess: () => toast.notify(t("crew.toast.deleted")) });
+        }}
+        archivingId={archive.isPending ? (archive.variables ?? null) : null}
+        restoringId={restore.isPending ? (restore.variables ?? null) : null}
+        deletingId={remove.isPending ? (remove.variables ?? null) : null}
         archiveError={
-          archive.isError && archivingId
-            ? { membershipId: archivingId, message: describeError(archive.error, "mutation").message }
+          archive.isError && archive.variables
+            ? {
+                membershipId: archive.variables,
+                message: describeError(archive.error, "mutation").message,
+              }
             : null
         }
+        removedError={removedError}
         onRetry={() => void roster.refetch()}
       />
 
@@ -161,30 +192,16 @@ function CrewRosterPanel() {
           setIsAdding(open);
           if (!open) setPhone("");
         }}
-        problems={crewProblems(
-          {
-            display_name: "",
-            phone_e164: phone,
-            skill_codes: [],
-            is_supervisor: false,
-            gender: "",
-          },
-          t,
-        ).filter((problem) => problem.field === "phone_e164" && phone.trim() !== "")}
+        onPhoneChange={setPhone}
         probableDuplicate={duplicateRow}
         pending={add.isPending}
         submitError={add.isError ? describeError(add.error, "mutation").message : null}
-        skillOptions={reference.skills.map((skill) => ({
-          code: skill.code,
-          label: skill.name,
-        }))}
         onSubmit={(input) => {
           setPhone(input.phoneE164);
           add.mutate(
             {
               display_name: input.displayName,
               phone_e164: input.phoneE164,
-              skill_codes: [...input.skillCodes],
               is_supervisor: input.isSupervisor,
               gender: input.gender,
             },
@@ -207,10 +224,6 @@ function CrewRosterPanel() {
         }}
         pending={update.isPending}
         submitError={update.isError ? describeError(update.error, "mutation").message : null}
-        skillOptions={reference.skills.map((skill) => ({
-          code: skill.code,
-          label: skill.name,
-        }))}
         onSubmit={(membershipId, patch) => {
           update.mutate(
             { membershipId, patch },

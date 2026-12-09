@@ -1,6 +1,6 @@
 import type { Catalog, Locale } from "@vsolve/ui";
 
-/** `/me/crew` — the crew roster: screen, form, edit form, gender field, document uploader. */
+/** `/me/crew` — the crew roster: screen, add and edit forms, gender field, removed people. */
 
 const en: Catalog = {
   "crew.screen.title": "Your crew",
@@ -25,20 +25,8 @@ const en: Catalog = {
   "crew.roster.noSupervisorBody":
     "Mark at least one person as a supervisor — they are who confirms how many of your crew turned up each day.",
   "crew.roster.heading": "Your crew ({count})",
-  "crew.roster.archivedSummary": "People you have archived ({count})",
-  "crew.roster.archivedHint":
-    "Adding an archived person again puts them back on your roster — you do not need to re-enter their details.",
   "crew.roster.supervisorBadge": "Supervisor",
-  "crew.roster.documentsChecked": "Documents checked",
-  "crew.roster.documentsNotChecked": "Documents not checked",
-  "crew.roster.sendIdHint": "Send their ID so Operations can check it.",
-  "crew.roster.withOperationsHint": "Their documents are with Operations.",
   "crew.roster.editDetails": "Edit details",
-  "crew.roster.archive": "Archive",
-  "crew.roster.archiving": "Archiving",
-  "crew.roster.archiveConfirmTitle": "Archive {name}?",
-  "crew.roster.archiveConsequence":
-    "They stop appearing when you assign crew. Nothing they have already worked is affected, and you can put them back at any time.",
   "crew.roster.genderGap": {
     other: "{count} people have no man/woman recorded.",
     one: "One person has no man/woman recorded.",
@@ -54,12 +42,9 @@ const en: Catalog = {
   "crew.form.nameLabel": "Name",
   "crew.form.nameDescription": "What your team calls them. Customers do not see it before a shift.",
   "crew.form.phoneLabel": "Mobile number",
-  "crew.form.phoneDescription": "We use it to make sure nobody is booked twice on the same day.",
   "crew.form.duplicateHintPrefix": "This looks like",
   "crew.form.duplicateHintSuffix":
     ", who is already on your roster. If it is someone else, carry on — we check the full number.",
-  "crew.form.whatTheyDo": "What they do",
-  "crew.form.supervisorLabel": "They can report attendance.",
   "crew.form.supervisorHelp":
     "Supervisors confirm how many of the crew turned up each day. You need at least one.",
   "crew.form.errorTitle": "We could not add them",
@@ -67,22 +52,9 @@ const en: Catalog = {
   "crew.form.adding": "Adding",
 
   "crew.edit.title": "Edit {name}",
-  "crew.edit.description": "Update how this person works with your agency",
-  "crew.edit.nameLabel": "Name",
-  "crew.edit.nameDescription":
-    "What your team calls them. Changing it here does not change any other agency's list.",
   "crew.edit.nameRequired": "Give them a name your team will recognise.",
-  "crew.edit.phoneNote":
-    "Their mobile number identifies them across agency rosters and stops the same person being booked twice on one day, so it cannot be changed. If the number is wrong, that is a different person — add them instead.",
-  "crew.edit.supervisorLabel": "They can report attendance.",
-  "crew.edit.supervisorHelp": "Supervisors confirm how many crew members turned up each day.",
   "crew.edit.errorTitle": "We could not save these changes",
   "crew.edit.save": "Save changes",
-  "crew.edit.documentsTitle": "Identity documents",
-  "crew.edit.documentsChecked": "Checked by Operations",
-  "crew.edit.documentsNotChecked": "Not checked yet",
-  "crew.edit.documentsHint":
-    "Operations checks these before this person can be assigned to customer work. Vsolve staff review them — you cannot mark your own crew as checked.",
 
   "crew.gender.notRecorded": "Not recorded",
   "crew.gender.man": "Man",
@@ -93,26 +65,34 @@ const en: Catalog = {
   "crew.gender.fieldDescription":
     "Customers booking event staff ask for a number of men and a number of women. Vsolve can only count someone toward that once this is recorded.",
 
-  "crew.documents.addressProof": "Address proof",
-  "crew.documents.policeVerification": "Police verification",
-  "crew.documents.approved": "Approved",
-  "crew.documents.withOperations": "With Operations",
-  "crew.documents.rejected": "Rejected",
-  "crew.documents.governmentId": "Government ID",
-  "crew.documents.governmentIdHint":
-    "Aadhaar, voter ID, driving licence or passport. Required before they can be assigned.",
-  "crew.documents.ifYouHaveIt": "If you have it.",
-  "crew.documents.tooLarge": "That file is {size}. Send something smaller.",
-  "crew.documents.cannotSendTitle": "We cannot send that file",
-  "crew.documents.uploadFailedTitle": "The upload did not finish",
-  "crew.documents.required": "(required)",
-  "crew.documents.sending": "Sending… {percent}%",
-  "crew.documents.replace": "Replace",
-  "crew.documents.chooseFile": "Choose file",
-  "crew.upload.expired": "That upload link expired before it was used.",
-  "crew.upload.storageRefused": "Storage refused the upload ({status}).",
-  "crew.upload.unreachable": "The upload could not reach storage.",
-  "crew.upload.cancelled": "The upload was cancelled.",
+
+  "crew.toast.deleted": "Deleted from your list.",
+  "crew.roster.removedSummary": "Removed people ({count})",
+  "crew.roster.removedHint":
+    "Add back puts them on your roster again, with their details. Delete removes them for good — only for people who never worked a day.",
+  "crew.roster.remove": "Remove",
+  "crew.roster.removing": "Removing",
+  "crew.roster.removeConfirmTitle": "Remove {name}?",
+  "crew.roster.removeConsequence":
+    "They stop appearing when you pick crew for a day. Days they already worked are not affected, and you can add them back at any time.",
+  "crew.roster.addBack": "Add back",
+  "crew.roster.addingBack": "Adding back",
+  "crew.roster.delete": "Delete",
+  "crew.roster.deleting": "Deleting",
+  "crew.roster.deleteConfirmTitle": "Delete {name} for good?",
+  "crew.roster.deleteConsequence":
+    "Their details are erased from your list. This cannot be undone.",
+  "crew.roster.deleteHasHistory":
+    "They worked a day for a customer, so they have to stay on this list.",
+  "crew.form.phoneDigitsLabel": "Mobile number digits",
+  "crew.form.phoneDescription":
+    "10 digits, without +91. We use it to make sure nobody is booked twice on the same day.",
+  "crew.form.phoneLockedNote":
+    "The number cannot be changed. If it is wrong, remove this person and add the right one.",
+  "crew.form.phoneProblem.empty": "Enter the 10-digit mobile number.",
+  "crew.form.phoneProblem.tooShort": "A mobile number has 10 digits.",
+  "crew.form.phoneProblem.badStart": "A mobile number starts with 6, 7, 8 or 9.",
+  "crew.form.supervisorLabel": "Supervisor — can report attendance.",
 };
 
 const te: Catalog = {
@@ -138,20 +118,8 @@ const te: Catalog = {
   "crew.roster.noSupervisorBody":
     "కనీసం ఒకరిని సూపర్‌వైజర్‌గా మార్క్ చేయండి — ప్రతి రోజు మీ సిబ్బందిలో ఎంతమంది వచ్చారో చెప్పేది వారే.",
   "crew.roster.heading": "మీ సిబ్బంది ({count})",
-  "crew.roster.archivedSummary": "మీరు ఆర్కైవ్ చేసిన వ్యక్తులు ({count})",
-  "crew.roster.archivedHint":
-    "ఆర్కైవ్ చేసిన వ్యక్తిని మళ్ళీ జోడిస్తే వారు మీ రోస్టర్‌కు తిరిగి వస్తారు — వారి వివరాలు మళ్ళీ ఎంటర్ చేయాల్సిన అవసరం లేదు.",
   "crew.roster.supervisorBadge": "సూపర్‌వైజర్",
-  "crew.roster.documentsChecked": "పత్రాలు చెక్ చేయబడ్డాయి",
-  "crew.roster.documentsNotChecked": "పత్రాలు చెక్ చేయలేదు",
-  "crew.roster.sendIdHint": "ఆపరేషన్స్ చెక్ చేయడానికి వారి ID పంపండి.",
-  "crew.roster.withOperationsHint": "వారి పత్రాలు ఆపరేషన్స్ వద్ద ఉన్నాయి.",
   "crew.roster.editDetails": "వివరాలు సవరించండి",
-  "crew.roster.archive": "ఆర్కైవ్ చేయండి",
-  "crew.roster.archiving": "ఆర్కైవ్ అవుతోంది",
-  "crew.roster.archiveConfirmTitle": "{name}ని ఆర్కైవ్ చేయాలా?",
-  "crew.roster.archiveConsequence":
-    "మీరు సిబ్బందిని అసైన్ చేసేటప్పుడు వారు కనిపించరు. వారు ఇప్పటికే చేసిన పనిపై ఎలాంటి ప్రభావం ఉండదు, మరియు మీరు ఎప్పుడైనా వారిని తిరిగి తీసుకోవచ్చు.",
   "crew.roster.genderGap": {
     other: "{count} మందికి స్త్రీ/పురుష వివరాలు నమోదు కాలేదు.",
     one: "ఒక వ్యక్తికి స్త్రీ/పురుష వివరాలు నమోదు కాలేదు.",
@@ -167,12 +135,9 @@ const te: Catalog = {
   "crew.form.nameLabel": "పేరు",
   "crew.form.nameDescription": "మీ టీమ్ వారిని ఏ పేరుతో పిలుస్తుంది. షిఫ్ట్ ముందు కస్టమర్లకు ఇది కనిపించదు.",
   "crew.form.phoneLabel": "మొబైల్ నంబర్",
-  "crew.form.phoneDescription": "ఒకరే రోజు రెండుసార్లు బుక్ అవ్వకుండా చూడటానికి దీన్ని వాడుతాం.",
   "crew.form.duplicateHintPrefix": "ఇది",
   "crew.form.duplicateHintSuffix":
     " లా కనిపిస్తోంది, వారు ఇప్పటికే మీ రోస్టర్‌లో ఉన్నారు. వేరే వ్యక్తి అయితే, కొనసాగించండి — మేము పూర్తి నంబర్‌ని చెక్ చేస్తాం.",
-  "crew.form.whatTheyDo": "వారు ఏం చేస్తారు",
-  "crew.form.supervisorLabel": "వారు అటెండెన్స్ చెప్పగలరు.",
   "crew.form.supervisorHelp":
     "సూపర్‌వైజర్లు ప్రతి రోజు సిబ్బందిలో ఎంతమంది వచ్చారో నిర్ధారిస్తారు. మీకు కనీసం ఒకరు కావాలి.",
   "crew.form.errorTitle": "వారిని జోడించలేకపోయాం",
@@ -180,22 +145,9 @@ const te: Catalog = {
   "crew.form.adding": "జోడిస్తోంది",
 
   "crew.edit.title": "{name}ని సవరించండి",
-  "crew.edit.description": "ఈ వ్యక్తి మీ ఏజెన్సీతో ఎలా పనిచేస్తారో అప్‌డేట్ చేయండి",
-  "crew.edit.nameLabel": "పేరు",
-  "crew.edit.nameDescription":
-    "మీ టీమ్ వారిని ఏ పేరుతో పిలుస్తుంది. దీన్ని ఇక్కడ మార్చినా మరో ఏజెన్సీ లిస్ట్ మారదు.",
   "crew.edit.nameRequired": "మీ టీమ్ గుర్తించే పేరును వారికి ఇవ్వండి.",
-  "crew.edit.phoneNote":
-    "వారి మొబైల్ నంబర్ వారిని అన్ని ఏజెన్సీ రోస్టర్‌లలో గుర్తిస్తుంది మరియు ఒకే వ్యక్తి ఒక రోజు రెండుసార్లు బుక్ అవ్వకుండా ఆపుతుంది, కాబట్టి దీన్ని మార్చలేం. నంబర్ తప్పు అయితే, అది వేరే వ్యక్తి — వారిని బదులుగా జోడించండి.",
-  "crew.edit.supervisorLabel": "వారు అటెండెన్స్ చెప్పగలరు.",
-  "crew.edit.supervisorHelp": "సూపర్‌వైజర్లు ప్రతి రోజు సిబ్బందిలో ఎంతమంది వచ్చారో నిర్ధారిస్తారు.",
   "crew.edit.errorTitle": "ఈ మార్పులను సేవ్ చేయలేకపోయాం",
   "crew.edit.save": "మార్పులను సేవ్ చేయండి",
-  "crew.edit.documentsTitle": "గుర్తింపు పత్రాలు",
-  "crew.edit.documentsChecked": "ఆపరేషన్స్ చెక్ చేసింది",
-  "crew.edit.documentsNotChecked": "ఇంకా చెక్ చేయలేదు",
-  "crew.edit.documentsHint":
-    "ఈ వ్యక్తిని కస్టమర్ పనికి అసైన్ చేయడానికి ముందు ఆపరేషన్స్ వీటిని చెక్ చేస్తుంది. Vsolve సిబ్బంది వీటిని రివ్యూ చేస్తారు — మీ సిబ్బందిని చెక్ అయినట్టు మీరే మార్క్ చేయలేరు.",
 
   "crew.gender.notRecorded": "నమోదు కాలేదు",
   "crew.gender.man": "పురుషుడు",
@@ -206,26 +158,34 @@ const te: Catalog = {
   "crew.gender.fieldDescription":
     "ఈవెంట్ సిబ్బందిని బుక్ చేసే కస్టమర్లు కొంతమంది పురుషులు, కొంతమంది స్త్రీలు కావాలని అడుగుతారు. ఇది నమోదైతేనే Vsolve ఆ కౌంట్‌లో ఎవరినైనా చేర్చగలదు.",
 
-  "crew.documents.addressProof": "అడ్రస్ ప్రూఫ్",
-  "crew.documents.policeVerification": "పోలీస్ వెరిఫికేషన్",
-  "crew.documents.approved": "ఆమోదించబడింది",
-  "crew.documents.withOperations": "ఆపరేషన్స్ వద్ద ఉంది",
-  "crew.documents.rejected": "తిరస్కరించబడింది",
-  "crew.documents.governmentId": "గవర్నమెంట్ ID",
-  "crew.documents.governmentIdHint":
-    "ఆధార్, ఓటర్ ID, డ్రైవింగ్ లైసెన్స్ లేదా పాస్‌పోర్ట్. అసైన్ చేయడానికి ముందు తప్పనిసరి.",
-  "crew.documents.ifYouHaveIt": "మీ వద్ద ఉంటే.",
-  "crew.documents.tooLarge": "ఆ ఫైల్ {size} ఉంది. దానికంటే చిన్నదాన్ని పంపండి.",
-  "crew.documents.cannotSendTitle": "మేము ఆ ఫైల్‌ని పంపలేం",
-  "crew.documents.uploadFailedTitle": "అప్‌లోడ్ పూర్తవ్వలేదు",
-  "crew.documents.required": "(తప్పనిసరి)",
-  "crew.documents.sending": "పంపుతోంది… {percent}%",
-  "crew.documents.replace": "మార్చండి",
-  "crew.documents.chooseFile": "ఫైల్ ఎంచుకోండి",
-  "crew.upload.expired": "ఆ అప్‌లోడ్ లింక్ వాడకముందే గడువు ముగిసింది.",
-  "crew.upload.storageRefused": "స్టోరేజ్ అప్‌లోడ్‌ను తిరస్కరించింది ({status}).",
-  "crew.upload.unreachable": "అప్‌లోడ్ స్టోరేజ్‌కు చేరలేదు.",
-  "crew.upload.cancelled": "అప్‌లోడ్ రద్దు అయింది.",
+
+  "crew.toast.deleted": "మీ జాబితా నుండి తుడిచివేశాం.",
+  "crew.roster.removedSummary": "తొలగించిన వ్యక్తులు ({count})",
+  "crew.roster.removedHint":
+    "మళ్ళీ జోడిస్తే వారి వివరాలతో సహా వారు మీ జాబితాలోకి తిరిగి వస్తారు. తుడిచివేస్తే శాశ్వతంగా పోతారు — ఎప్పుడూ ఒక్క రోజు కూడా పని చేయని వారికి మాత్రమే.",
+  "crew.roster.remove": "తొలగించండి",
+  "crew.roster.removing": "తొలగిస్తోంది",
+  "crew.roster.removeConfirmTitle": "{name}ని తొలగించాలా?",
+  "crew.roster.removeConsequence":
+    "ఒక రోజుకు సిబ్బందిని ఎంచుకునేటప్పుడు వారు కనిపించరు. ఇప్పటికే వారు పనిచేసిన రోజులపై ప్రభావం ఉండదు, ఎప్పుడైనా తిరిగి జోడించవచ్చు.",
+  "crew.roster.addBack": "మళ్ళీ జోడించండి",
+  "crew.roster.addingBack": "జోడిస్తోంది",
+  "crew.roster.delete": "తుడిచివేయండి",
+  "crew.roster.deleting": "తుడిచివేస్తోంది",
+  "crew.roster.deleteConfirmTitle": "{name}ని శాశ్వతంగా తుడిచివేయాలా?",
+  "crew.roster.deleteConsequence":
+    "వారి వివరాలు మీ జాబితా నుండి పోతాయి. దీన్ని వెనక్కి తీసుకోలేరు.",
+  "crew.roster.deleteHasHistory":
+    "వారు ఒక కస్టమర్ కోసం ఒక రోజు పనిచేశారు, కాబట్టి వారు ఈ జాబితాలోనే ఉండాలి.",
+  "crew.form.phoneDigitsLabel": "మొబైల్ నంబర్ అంకెలు",
+  "crew.form.phoneDescription":
+    "10 అంకెలు, +91 లేకుండా. ఒకే రోజు ఒకరిని రెండుసార్లు బుక్ చేయకుండా చూడటానికి దీన్ని వాడుతాం.",
+  "crew.form.phoneLockedNote":
+    "ఈ నంబర్ మార్చలేరు. తప్పుగా ఉంటే, ఈ వ్యక్తిని తొలగించి సరైన నంబర్ ఉన్నవారిని జోడించండి.",
+  "crew.form.phoneProblem.empty": "10 అంకెల మొబైల్ నంబర్ రాయండి.",
+  "crew.form.phoneProblem.tooShort": "మొబైల్ నంబర్‌లో 10 అంకెలు ఉంటాయి.",
+  "crew.form.phoneProblem.badStart": "మొబైల్ నంబర్ 6, 7, 8 లేదా 9తో మొదలవుతుంది.",
+  "crew.form.supervisorLabel": "సూపర్‌వైజర్ — అటెండెన్స్ చెప్పగలరు.",
 };
 
 const hi: Catalog = {
@@ -251,20 +211,8 @@ const hi: Catalog = {
   "crew.roster.noSupervisorBody":
     "कम से कम एक व्यक्ति को सुपरवाइज़र बनाएं — हर दिन कितने लोग आए यह बताने वाले वही होते हैं।",
   "crew.roster.heading": "आपकी टीम ({count})",
-  "crew.roster.archivedSummary": "आपके आर्काइव किए हुए लोग ({count})",
-  "crew.roster.archivedHint":
-    "आर्काइव किए गए व्यक्ति को फिर से जोड़ने पर वे आपकी टीम में वापस आ जाते हैं — उनकी जानकारी फिर से डालने की ज़रूरत नहीं।",
   "crew.roster.supervisorBadge": "सुपरवाइज़र",
-  "crew.roster.documentsChecked": "दस्तावेज़ जाँचे गए",
-  "crew.roster.documentsNotChecked": "दस्तावेज़ नहीं जाँचे गए",
-  "crew.roster.sendIdHint": "ऑपरेशंस के जाँचने के लिए उनकी ID भेजें।",
-  "crew.roster.withOperationsHint": "उनके दस्तावेज़ ऑपरेशंस के पास हैं।",
   "crew.roster.editDetails": "जानकारी बदलें",
-  "crew.roster.archive": "आर्काइव करें",
-  "crew.roster.archiving": "आर्काइव हो रहा है",
-  "crew.roster.archiveConfirmTitle": "{name} को आर्काइव करें?",
-  "crew.roster.archiveConsequence":
-    "टीम असाइन करते समय वे नहीं दिखेंगे। उनका पहले से किया काम प्रभावित नहीं होगा, और आप उन्हें कभी भी वापस ला सकते हैं।",
   "crew.roster.genderGap": {
     other: "{count} लोगों का स्त्री/पुरुष विवरण दर्ज नहीं है।",
     one: "एक व्यक्ति का स्त्री/पुरुष विवरण दर्ज नहीं है।",
@@ -280,12 +228,9 @@ const hi: Catalog = {
   "crew.form.nameLabel": "नाम",
   "crew.form.nameDescription": "आपकी टीम उन्हें जिस नाम से बुलाती है। शिफ्ट से पहले कस्टमर को यह नहीं दिखता।",
   "crew.form.phoneLabel": "मोबाइल नंबर",
-  "crew.form.phoneDescription": "यह पक्का करने के लिए इस्तेमाल होता है कि कोई एक ही दिन दो बार बुक न हो।",
   "crew.form.duplicateHintPrefix": "यह",
   "crew.form.duplicateHintSuffix":
     " जैसा लग रहा है, जो पहले से आपकी टीम में हैं। अगर यह कोई और है, तो आगे बढ़ें — हम पूरा नंबर जाँचते हैं।",
-  "crew.form.whatTheyDo": "वे क्या करते हैं",
-  "crew.form.supervisorLabel": "वे अटेंडेंस दर्ज कर सकते हैं।",
   "crew.form.supervisorHelp":
     "सुपरवाइज़र हर दिन टीम में कितने लोग आए यह पुष्टि करते हैं। आपको कम से कम एक चाहिए।",
   "crew.form.errorTitle": "हम उन्हें जोड़ नहीं सके",
@@ -293,22 +238,9 @@ const hi: Catalog = {
   "crew.form.adding": "जोड़ा जा रहा है",
 
   "crew.edit.title": "{name} को बदलें",
-  "crew.edit.description": "यह व्यक्ति आपकी एजेंसी के साथ कैसे काम करता है, अपडेट करें",
-  "crew.edit.nameLabel": "नाम",
-  "crew.edit.nameDescription":
-    "आपकी टीम उन्हें जिस नाम से बुलाती है। इसे यहाँ बदलने से किसी दूसरी एजेंसी की लिस्ट नहीं बदलती।",
   "crew.edit.nameRequired": "उन्हें वह नाम दें जिससे आपकी टीम उन्हें पहचानेगी।",
-  "crew.edit.phoneNote":
-    "उनका मोबाइल नंबर उन्हें हर एजेंसी की टीम लिस्ट में पहचानता है और एक ही व्यक्ति को एक दिन में दो बार बुक होने से रोकता है, इसलिए इसे बदला नहीं जा सकता। अगर नंबर गलत है, तो वह कोई और व्यक्ति है — उसे बदले में जोड़ें।",
-  "crew.edit.supervisorLabel": "वे अटेंडेंस दर्ज कर सकते हैं।",
-  "crew.edit.supervisorHelp": "सुपरवाइज़र हर दिन टीम में कितने लोग आए यह पुष्टि करते हैं।",
   "crew.edit.errorTitle": "हम ये बदलाव सेव नहीं कर सके",
   "crew.edit.save": "बदलाव सेव करें",
-  "crew.edit.documentsTitle": "पहचान दस्तावेज़",
-  "crew.edit.documentsChecked": "ऑपरेशंस ने जाँचा",
-  "crew.edit.documentsNotChecked": "अभी तक नहीं जाँचा",
-  "crew.edit.documentsHint":
-    "इस व्यक्ति को कस्टमर के काम पर असाइन करने से पहले ऑपरेशंस इन्हें जाँचता है। Vsolve स्टाफ इनकी जाँच करता है — आप अपनी टीम को खुद जाँचा हुआ नहीं मार्क कर सकते।",
 
   "crew.gender.notRecorded": "दर्ज नहीं है",
   "crew.gender.man": "पुरुष",
@@ -319,26 +251,34 @@ const hi: Catalog = {
   "crew.gender.fieldDescription":
     "इवेंट स्टाफ बुक करने वाले कस्टमर कुछ पुरुष और कुछ महिलाएं मांगते हैं। यह दर्ज होने पर ही Vsolve किसी को उस गिनती में शामिल कर सकता है।",
 
-  "crew.documents.addressProof": "एड्रेस प्रूफ़",
-  "crew.documents.policeVerification": "पुलिस वेरिफिकेशन",
-  "crew.documents.approved": "स्वीकृत",
-  "crew.documents.withOperations": "ऑपरेशंस के पास",
-  "crew.documents.rejected": "अस्वीकृत",
-  "crew.documents.governmentId": "सरकारी ID",
-  "crew.documents.governmentIdHint":
-    "आधार, वोटर ID, ड्राइविंग लाइसेंस या पासपोर्ट। असाइन करने से पहले ज़रूरी है।",
-  "crew.documents.ifYouHaveIt": "अगर आपके पास है।",
-  "crew.documents.tooLarge": "वह फ़ाइल {size} की है। इससे छोटी कोई फ़ाइल भेजें।",
-  "crew.documents.cannotSendTitle": "हम वह फ़ाइल नहीं भेज सकते",
-  "crew.documents.uploadFailedTitle": "अपलोड पूरा नहीं हुआ",
-  "crew.documents.required": "(ज़रूरी)",
-  "crew.documents.sending": "भेजा जा रहा है… {percent}%",
-  "crew.documents.replace": "बदलें",
-  "crew.documents.chooseFile": "फ़ाइल चुनें",
-  "crew.upload.expired": "वह अपलोड लिंक इस्तेमाल से पहले ही खत्म हो गया।",
-  "crew.upload.storageRefused": "स्टोरेज ने अपलोड मना कर दिया ({status})।",
-  "crew.upload.unreachable": "अपलोड स्टोरेज तक नहीं पहुंचा।",
-  "crew.upload.cancelled": "अपलोड रद्द हो गया।",
+
+  "crew.toast.deleted": "आपकी सूची से मिटा दिया।",
+  "crew.roster.removedSummary": "हटाए गए लोग ({count})",
+  "crew.roster.removedHint":
+    "वापस जोड़ने पर वे अपनी जानकारी के साथ फिर आपकी सूची में आ जाते हैं। मिटाने पर वे हमेशा के लिए हट जाते हैं — सिर्फ़ उनके लिए जिन्होंने कभी एक दिन भी काम नहीं किया।",
+  "crew.roster.remove": "हटाएँ",
+  "crew.roster.removing": "हटा रहे हैं",
+  "crew.roster.removeConfirmTitle": "{name} को हटाएँ?",
+  "crew.roster.removeConsequence":
+    "दिन के लिए क्रू चुनते समय वे दिखेंगे नहीं। जो दिन वे काम कर चुके हैं उन पर असर नहीं पड़ेगा, और आप उन्हें कभी भी वापस जोड़ सकते हैं।",
+  "crew.roster.addBack": "वापस जोड़ें",
+  "crew.roster.addingBack": "जोड़ रहे हैं",
+  "crew.roster.delete": "मिटाएँ",
+  "crew.roster.deleting": "मिटा रहे हैं",
+  "crew.roster.deleteConfirmTitle": "{name} को हमेशा के लिए मिटाएँ?",
+  "crew.roster.deleteConsequence":
+    "उनकी जानकारी आपकी सूची से मिट जाएगी। इसे वापस नहीं किया जा सकता।",
+  "crew.roster.deleteHasHistory":
+    "उन्होंने किसी ग्राहक के लिए एक दिन काम किया है, इसलिए वे इस सूची में रहेंगे।",
+  "crew.form.phoneDigitsLabel": "मोबाइल नंबर के अंक",
+  "crew.form.phoneDescription":
+    "10 अंक, +91 के बिना। इससे हम देखते हैं कि एक ही दिन किसी को दो बार बुक न किया जाए।",
+  "crew.form.phoneLockedNote":
+    "यह नंबर बदला नहीं जा सकता। गलत हो तो इस व्यक्ति को हटाकर सही नंबर वाले को जोड़ें।",
+  "crew.form.phoneProblem.empty": "10 अंकों का मोबाइल नंबर लिखें।",
+  "crew.form.phoneProblem.tooShort": "मोबाइल नंबर 10 अंकों का होता है।",
+  "crew.form.phoneProblem.badStart": "मोबाइल नंबर 6, 7, 8 या 9 से शुरू होता है।",
+  "crew.form.supervisorLabel": "सुपरवाइज़र — हाज़िरी बता सकते हैं।",
 };
 
 export const catalogsByLocale: Record<Locale, Catalog> = {

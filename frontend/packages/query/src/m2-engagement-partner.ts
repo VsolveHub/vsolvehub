@@ -1076,53 +1076,21 @@ export function bookedHeadcount(day: ShiftDay): number | null {
   return day.attendance?.expected_count ?? null;
 }
 
-/**
- * Why one roster row cannot go on this shift-day.
- *
- * Mirrors `assign_crew`'s own order. `unverified` is first because it is the one
- * this client can see: the server refuses an unverified membership with
- * `m2_crew_conflict` and the *worker's name*, and a picker that offered them
- * anyway would turn a roster problem into a conflict message about a double
- * booking that never happened.
- */
-export type CrewIneligibility = "archived" | "unverified";
-
 export interface AssignableCrew {
-  /** Rows that may be put on a shift today. */
+  /** Rows that may be put on a shift today: everyone currently on the roster. */
   readonly eligible: readonly RosterCrewMember[];
-  /** Rows that may not, each with the reason the screen has to explain. */
-  readonly blocked: readonly { readonly member: RosterCrewMember; readonly why: CrewIneligibility }[];
 }
 
 /**
- * Splits a roster into who may be assigned and who may not.
+ * Who a supervisor can name on a shift-day: the people on the roster now.
  *
- * **Verified only.** `assign_crew` refuses any membership whose
- * `documents_verified_at` is null, because an unverified membership is a name
- * somebody typed — and ADR-0009's rule that named crew cannot be replaced by
- * unverified workers is meaningless if the first assignment may be unverified.
- *
- * The blocked rows are returned rather than filtered away. A supervisor whose
- * people silently vanish from a picker concludes the app lost them; a supervisor
- * told "Ramesh is not verified yet" knows what to do about it.
+ * Since 10 December 2026 nothing checks a crew member's documents, so a person counts the moment
+ * the lead adds them. Anyone removed from the roster is simply not in the picker — not drawn
+ * greyed with a reason, because a removed person is not a choice the supervisor has to understand.
+ * (The server still refuses a removed person, `m2_crew_conflict`, should a stale list offer one.)
  */
 export function assignableCrew(members: readonly RosterCrewMember[]): AssignableCrew {
-  const eligible: RosterCrewMember[] = [];
-  const blocked: { member: RosterCrewMember; why: CrewIneligibility }[] = [];
-
-  for (const member of members) {
-    if (member.status !== "ACTIVE") {
-      blocked.push({ member, why: "archived" });
-      continue;
-    }
-    if (member.documents_verified_at === null) {
-      blocked.push({ member, why: "unverified" });
-      continue;
-    }
-    eligible.push(member);
-  }
-
-  return { eligible, blocked };
+  return { eligible: members.filter((member) => member.status === "ACTIVE") };
 }
 
 /** What is wrong with the set the supervisor has ticked, before it is sent. */

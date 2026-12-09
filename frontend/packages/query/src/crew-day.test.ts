@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { crewComesLine, liveDayHeading, realDays, toDayState } from "./crew-day";
+import {
+  CREW_PHONE_DIGITS,
+  EXTRA_HOURS_MAX,
+  EXTRA_HOURS_QUICK,
+  clampExtraHours,
+  crewComesLine,
+  crewPhoneDigits,
+  crewPhoneE164,
+  crewPhoneProblem,
+  extraHoursChoice,
+  groupDayRates,
+  liveDayHeading,
+  realDays,
+  toDayState,
+} from "./crew-day";
 
 describe("which day the hub calls today", () => {
   it("says Today only on the day itself", () => {
@@ -44,5 +58,70 @@ describe("day chips", () => {
       { stageId: "extra", status: "CANCELLED" },
     ];
     expect(realDays(stages).map((day) => day.stageId)).toEqual(["d1", "d2"]);
+  });
+});
+
+describe("extra hours", () => {
+  it("offers None, 1, 2 and 3 as quick answers and stops at the server's twelve", () => {
+    expect(EXTRA_HOURS_QUICK).toEqual([0, 1, 2, 3]);
+    expect(EXTRA_HOURS_MAX).toBe(12);
+  });
+
+  it("never lets a value past what the server accepts", () => {
+    expect(clampExtraHours(13)).toBe(12);
+    expect(clampExtraHours(-2)).toBe(0);
+    expect(clampExtraHours(Number.NaN)).toBe(0);
+    expect(clampExtraHours(2.9)).toBe(2);
+  });
+
+  it("lights the More chip once the hours pass three, or while the stepper is open", () => {
+    expect(extraHoursChoice(0, false)).toBe("0");
+    expect(extraHoursChoice(3, false)).toBe("3");
+    expect(extraHoursChoice(5, false)).toBe("more");
+    expect(extraHoursChoice(2, true)).toBe("more");
+  });
+});
+
+describe("a crew member's phone number", () => {
+  it("keeps only numbers, at most ten of them", () => {
+    expect(crewPhoneDigits("98765-43210")).toBe("9876543210");
+    expect(crewPhoneDigits("98 76 54 32 10 99")).toBe("9876543210");
+    expect(crewPhoneDigits("abc")).toBe("");
+    expect(CREW_PHONE_DIGITS).toBe(10);
+  });
+
+  it("reads a pasted number with its country code or trunk zero as the ten digits it means", () => {
+    expect(crewPhoneDigits("+91 98765 43210")).toBe("9876543210");
+    expect(crewPhoneDigits("919876543210")).toBe("9876543210");
+    expect(crewPhoneDigits("09876543210")).toBe("9876543210");
+  });
+
+  it("must start with 6, 7, 8 or 9 and be exactly ten digits", () => {
+    expect(crewPhoneProblem("")).toBe("empty");
+    expect(crewPhoneProblem("5876543210")).toBe("bad_start");
+    expect(crewPhoneProblem("98765")).toBe("too_short");
+    expect(crewPhoneProblem("9876543210")).toBeNull();
+    expect(crewPhoneProblem("6000000000")).toBeNull();
+  });
+
+  it("is sent as +91 and the digits", () => {
+    expect(crewPhoneE164("9876543210")).toBe("+919876543210");
+  });
+});
+
+describe("groupDayRates", () => {
+  it("groups by trade and keeps the server's order", () => {
+    const groups = groupDayRates([
+      { trade_name: "Event staff", area: "Madhapur" },
+      { trade_name: "Painters", area: "Madhapur" },
+      { trade_name: "Event staff", area: "Gachibowli" },
+    ]);
+
+    expect(groups.map((group) => group.trade)).toEqual(["Event staff", "Painters"]);
+    expect(groups[0]?.rows.map((row) => row.area)).toEqual(["Madhapur", "Gachibowli"]);
+  });
+
+  it("is empty when there are no rates", () => {
+    expect(groupDayRates([])).toEqual([]);
   });
 });
