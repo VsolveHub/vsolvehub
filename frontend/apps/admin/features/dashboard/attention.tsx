@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
 import { useCaseQueueSummary } from "@/features/cases/queries";
-import { useCrewVerificationQueue } from "@/features/crew-verification/queries";
+import { useCrewLeadRequests } from "@/features/crew-leads/queries";
 import { useStuckQueues } from "@/features/m2-requests/queries";
 import { useCustomItemReviews } from "@/features/m2-work-items/queries";
 import {
@@ -114,7 +114,7 @@ export function useAttentionItems(): { items: Item[]; loading: boolean } {
   const withdrawals = useWithdrawals("PENDING_APPROVAL");
   // True totals by stage, the same counts the Home services filter chips show.
   const visitCounts = useListingCounts("home-services");
-  const crew = useCrewVerificationQueue("PENDING");
+  const crewLeads = useCrewLeadRequests("UNDER_REVIEW");
   const customItems = useCustomItemReviews();
   const rentalListings = useQuery({
     queryKey: ["ops-rentals", "PENDING", "count"],
@@ -182,7 +182,7 @@ export function useAttentionItems(): { items: Item[]; loading: boolean } {
       count: withdrawalsPage ? withdrawalsPage.results.length : null,
       more: Boolean(withdrawalsPage?.next),
     },
-    { label: "Crew documents to check", hint: "Pending crew member verification documents", href: "/operations/partners?mode=crew-documents", count: crew.data?.memberships?.length ?? null },
+    { label: "Crew leads to approve", hint: "Leads waiting to take day-hire crew work", href: "/operations/partners?mode=crew-leads", count: crewLeads.data?.results.length ?? null },
     { label: "Custom work items to review", hint: "Scope additions awaiting rate check", href: "/operations/requests?tab=item-reviews", count: customItems.data?.reviews?.length ?? null },
     {
       label: "Rental listings to review",
