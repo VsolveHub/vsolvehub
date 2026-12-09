@@ -1076,6 +1076,32 @@ def test_public_listings_filter_employment_type(poster, a10_variant):
 
 
 @pytest.mark.django_db
+def test_public_listings_filters_find_jobs_stored_in_columns(poster, a10_variant):
+    """Regression: quick-posted jobs keep type and work mode in columns, not structured_fields."""
+    now = timezone.now()
+    common = {
+        "poster": poster,
+        "variant": a10_variant,
+        "description": "Books and GST for a district office team.",
+        "status": Listing.Status.PUBLISHED,
+        "moderation_status": Listing.ModerationStatus.APPROVED,
+        "published_at": now,
+        "expires_at": now + timedelta(days=14),
+    }
+    quick = Listing.objects.create(
+        title="Tally operator", job_type="FULL_TIME", work_mode="ON_SITE", **common
+    )
+    older = Listing.objects.create(
+        title="QA engineer", structured_fields={"role_type": "Full-Time"}, **common
+    )
+
+    assert list(public_listings({"work_mode": "ON_SITE"})) == [quick]
+    assert set(public_listings({"employment_type": "FULL_TIME"})) == {quick, older}
+    assert list(public_listings({"work_mode": "WORK_FROM_HOME,ON_SITE"})) == [quick]
+    assert list(public_listings({"employment_type": "PART_TIME"})) == []
+
+
+@pytest.mark.django_db
 def test_listing_salary_validation(a10_variant):
     """Partner create must send valid salary rules."""
     # valid payload

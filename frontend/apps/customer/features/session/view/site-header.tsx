@@ -86,6 +86,10 @@ export function SiteHeader() {
       "sticky top-0 z-20 transition-colors",
       pathname === "/"
         ? "bg-[#FAF9F7] lg:bg-surface lg:border-b lg:border-line"
+        // The job board draws its own top rows on phones (below `lg`, where its page switches).
+        // `contents`, not `hidden`: the login dialog lives inside this element and must still open.
+        : pathname === "/listings"
+          ? "max-lg:contents bg-surface border-b border-line"
         : pathname.match(/^\/catalog\/[^/]+$/) ||
             pathname === "/rentals" ||
             pathname === "/stays" ||
@@ -212,7 +216,12 @@ export function SiteHeader() {
       </div>
 
       {/* Mobile Header Layout */}
-      <div className="flex lg:hidden items-center justify-between px-4 py-3 min-h-16 w-full gap-2">
+      <div
+        className={cn(
+          pathname === "/listings" ? "hidden" : "flex lg:hidden",
+          "items-center justify-between px-4 py-3 min-h-16 w-full gap-2",
+        )}
+      >
         <Link href="/" aria-label="V Solve Hub home" className="shrink-0">
           <Logo className="h-7 w-auto" />
         </Link>

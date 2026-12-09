@@ -1,11 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import {
+  jobEmploymentType,
+  jobExperience,
+  jobLocation,
+  jobPay,
+  jobShift,
+} from "@vsolve/query";
 import { Check, Heart, MapPin } from "lucide-react";
 
 import { useSavedItems } from "@/features/part-a";
 import { listingHref } from "@/lib/routes";
-import { formatMoneyText } from "@vsolve/ui";
 import { listingFields, type Listing } from "./queries";
 import { resolveCategoryTone } from "./view/career-tones";
 import {
@@ -37,61 +43,14 @@ export function ListingOpportunityCard({
   const fields = listingFields(listing.structured_fields);
   const matchLook = match ? ((match.level ? MATCH_LOOK[match.level] : null) ?? MATCH_LOOK.OTHER!) : null;
 
-  // Pay calculation
-  const rawPay = fields.pay_range || fields.salary_range || fields.compensation;
-  let payText = "Pay on request";
-  if (rawPay) {
-    payText = formatMoneyText(String(rawPay));
-  } else if (listing.salary_display) {
-    payText = formatMoneyText(listing.salary_display);
-  }
+  const pay = jobPay(listing);
 
-  // Location
-  const locationText =
-    listing.location_text ||
-    (fields.location as string) ||
-    (fields.city as string) ||
-    listing.city ||
-    "Hyderabad, Telangana";
-
-  // Experience
-  const rawExperience =
-    fields.experience_years ||
-    fields.experience ||
-    fields.experience_band ||
-    listing.experience_band;
-  const experienceText = rawExperience
-    ? String(rawExperience)
-        .replace(/[-_]/g, " ")
-        .replace(/\b\w/g, (c) => c.toUpperCase())
-    : "Experience on request";
-
-  // Employment Type (e.g. Full time)
-  const rawRoleType =
-    fields.role_type ||
-    fields.employment_type ||
-    fields.job_type ||
-    listing.job_type ||
-    "Full time";
-  const roleTypeText = String(rawRoleType)
-    .replace(/[-_]/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-
-  // Shift (e.g. Day shift)
-  const rawShift =
-    fields.shift ||
-    fields.work_mode ||
-    listing.shift ||
-    listing.work_mode ||
-    "Day shift";
-  const shiftText = String(rawShift)
-    .replace(/[-_]/g, " ")
-    .toLowerCase()
-    .replace(/^day(\s*shift)?$/i, "Day shift")
-    .replace(/^night(\s*shift)?$/i, "Night shift")
-    .replace(/^rotational(\s*shift)?$/i, "Rotational shift")
-    .replace(/^general(\s*shift)?$/i, "General shift")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  const locationText = jobLocation(listing);
+  const experience = jobExperience(listing);
+  // Only what the listing states; nothing is assumed.
+  const factsLine = [jobEmploymentType(listing), jobShift(listing), experience]
+    .filter(Boolean)
+    .join(" · ");
 
   const employer = listingEmployer(listing);
   const employerDetail = employerDetailLine(employer);
@@ -183,24 +142,28 @@ export function ListingOpportunityCard({
         ) : null}
 
         {/* Location Row */}
-        <p className="mt-1.5 flex items-center gap-1.5 text-[13.5px] font-semibold text-[#15264D]">
-          <MapPin className="size-3.5 text-[#B54700] shrink-0" />
-          <span className="truncate">{locationText}</span>
-        </p>
+        {locationText ? (
+          <p className="mt-1.5 flex items-center gap-1.5 text-[13.5px] font-semibold text-[#15264D]">
+            <MapPin className="size-3.5 text-[#B54700] shrink-0" />
+            <span className="truncate">{locationText}</span>
+          </p>
+        ) : null}
 
         {/* Metadata: Type, Shift, Experience */}
-        <p className="mt-1 text-[13px] text-[#5F6B7E] font-medium truncate">
-          {roleTypeText} · {shiftText} · {experienceText}
-        </p>
+        {factsLine ? (
+          <p className="mt-1 text-[13px] text-[#5F6B7E] font-medium truncate">{factsLine}</p>
+        ) : null}
       </div>
 
       {/* Right: Pay & Action Controls */}
       <div className="w-full md:w-auto flex md:flex-col items-center md:items-end justify-between md:justify-start gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-[#E8E3DE] shrink-0 relative z-10">
         <div className="text-left md:text-right pointer-events-none">
           <strong className="block text-[16px] md:text-[17px] font-extrabold text-[#047857] tracking-tight leading-tight whitespace-nowrap">
-            {payText}
+            {pay?.amount ?? "Pay on request"}
           </strong>
-          <span className="text-[12px] text-[#5F6B7E] font-medium">per month</span>
+          {pay?.period ? (
+            <span className="text-[12px] text-[#5F6B7E] font-medium">per {pay.period}</span>
+          ) : null}
         </div>
 
         {/* Action Controls: Heart Save Button + Primary Apply Button */}

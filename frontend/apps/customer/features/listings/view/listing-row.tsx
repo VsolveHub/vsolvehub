@@ -1,4 +1,13 @@
+import { Fragment } from "react";
 import Link from "next/link";
+import {
+  jobEmploymentType,
+  jobExperience,
+  jobLocation,
+  jobPayLine,
+  jobShift,
+  jobWorkMode,
+} from "@vsolve/query";
 import {
   Briefcase,
   Calendar,
@@ -8,10 +17,10 @@ import {
   MapPin,
   Sun,
 } from "lucide-react";
-import { Badge, formatMoneyText } from "@vsolve/ui";
+import { Badge } from "@vsolve/ui";
 import { listingHref } from "@/lib/routes";
 
-import { listingFields, type Listing } from "../queries";
+import type { Listing } from "../queries";
 import { getCareerImage } from "../career-images";
 import {
   VerifiedBadge,
@@ -25,67 +34,17 @@ export interface ListingRowProps {
 }
 
 export function ListingRow({ listing }: ListingRowProps) {
-  const fields = listingFields(listing.structured_fields);
   const heroImage = getCareerImage(listing);
 
-  // Pay calculation
-  const rawPay = fields.pay_range || fields.salary_range || fields.compensation;
-  let payText = "Pay on request";
-  if (rawPay) {
-    payText = formatMoneyText(String(rawPay));
-  } else if (listing.salary_display) {
-    payText = formatMoneyText(listing.salary_display);
-  }
+  const payText = jobPayLine(listing) ?? "Pay on request";
 
-  // Location
-  const locationText =
-    listing.location_text ||
-    (fields.location as string) ||
-    (fields.city as string) ||
-    "Suryapet";
-
-  // Experience
-  const rawExperience =
-    fields.experience_years ||
-    fields.experience ||
-    fields.experience_band ||
-    fields.experience_required;
-  const experienceText = rawExperience
-    ? String(rawExperience)
-        .replace(/[-_]/g, " ")
-        .replace(/\b\w/g, (c) => c.toUpperCase())
-    : "Experience on request";
-
-  // Role Type
-  const rawRoleType =
-    fields.role_type ||
-    fields.employment_type ||
-    fields.job_type ||
-    listing.job_type ||
-    "Full time";
-  const roleTypeText = String(rawRoleType)
-    .replace(/[-_]/g, " ")
-    .toLowerCase()
-    .replace(/^full\s*time$/i, "Full time")
-    .replace(/^part\s*time$/i, "Part time")
-    .replace(/^contract$/i, "Contract")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-
-  // Shift / Mode
-  const rawShift =
-    fields.shift ||
-    fields.work_mode ||
-    listing.shift ||
-    listing.work_mode ||
-    "Day shift";
-  const shiftText = String(rawShift)
-    .replace(/[-_]/g, " ")
-    .toLowerCase()
-    .replace(/^day(\s*shift)?$/i, "Day shift")
-    .replace(/^night(\s*shift)?$/i, "Night shift")
-    .replace(/^rotational(\s*shift)?$/i, "Rotational shift")
-    .replace(/^general(\s*shift)?$/i, "General shift")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  const facts = [
+    { Icon: MapPin, value: jobLocation(listing) },
+    { Icon: Coins, value: payText },
+    { Icon: Briefcase, value: jobExperience(listing) },
+    { Icon: Calendar, value: jobEmploymentType(listing) },
+    { Icon: Sun, value: jobShift(listing) ?? jobWorkMode(listing) },
+  ].filter((fact): fact is { Icon: typeof MapPin; value: string } => Boolean(fact.value));
 
   const employer = listingEmployer(listing);
   const employerDetail = employerDetailLine(employer);
@@ -155,50 +114,17 @@ export function ListingRow({ listing }: ListingRowProps) {
 
           {/* Third Row: Job Metadata in One Horizontal Row with Subtle Vertical Separators */}
           <div className="mt-3.5 flex flex-wrap md:flex-nowrap items-center gap-x-3.5 gap-y-2 text-[14px] text-[#333333] font-medium">
-            <div className="inline-flex items-center gap-2 whitespace-nowrap">
-              <MapPin className="size-[18px] text-[#2D3748] shrink-0" strokeWidth={1.4} />
-              <span>{locationText}</span>
-            </div>
-
-            <span
-              className="hidden md:inline-block h-4 w-px bg-[#E8E3DE] shrink-0"
-              aria-hidden="true"
-            />
-
-            <div className="inline-flex items-center gap-2 whitespace-nowrap">
-              <Coins className="size-[18px] text-[#2D3748] shrink-0" strokeWidth={1.4} />
-              <span>{payText}</span>
-            </div>
-
-            <span
-              className="hidden md:inline-block h-4 w-px bg-[#E8E3DE] shrink-0"
-              aria-hidden="true"
-            />
-
-            <div className="inline-flex items-center gap-2 whitespace-nowrap">
-              <Briefcase className="size-[18px] text-[#2D3748] shrink-0" strokeWidth={1.4} />
-              <span>{experienceText}</span>
-            </div>
-
-            <span
-              className="hidden md:inline-block h-4 w-px bg-[#E8E3DE] shrink-0"
-              aria-hidden="true"
-            />
-
-            <div className="inline-flex items-center gap-2 whitespace-nowrap">
-              <Calendar className="size-[18px] text-[#2D3748] shrink-0" strokeWidth={1.4} />
-              <span>{roleTypeText}</span>
-            </div>
-
-            <span
-              className="hidden md:inline-block h-4 w-px bg-[#E8E3DE] shrink-0"
-              aria-hidden="true"
-            />
-
-            <div className="inline-flex items-center gap-2 whitespace-nowrap">
-              <Sun className="size-[18px] text-[#2D3748] shrink-0" strokeWidth={1.4} />
-              <span>{shiftText}</span>
-            </div>
+            {facts.map(({ Icon, value }, index) => (
+              <Fragment key={index}>
+                {index > 0 ? (
+                  <span className="hidden md:inline-block h-4 w-px bg-[#E8E3DE] shrink-0" aria-hidden="true" />
+                ) : null}
+                <div className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <Icon className="size-[18px] text-[#2D3748] shrink-0" strokeWidth={1.4} />
+                  <span>{value}</span>
+                </div>
+              </Fragment>
+            ))}
           </div>
         </div>
 

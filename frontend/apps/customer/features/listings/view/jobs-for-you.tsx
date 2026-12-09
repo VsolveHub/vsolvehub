@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@vsolve/ui";
 import { Sparkles, UserRound } from "lucide-react";
@@ -22,6 +23,9 @@ export interface JobsForYouProps {
   density?: "comfortable" | "compact";
   appliedListingIds?: Set<string>;
   onApply?: (listing: Listing) => void;
+  /** Draws each job another way (the phone card). */
+  renderItem?: (row: JobForYou) => ReactNode;
+  gridClassName?: string;
 }
 
 /** "Jobs for you" for a seeker with a profile, or a nudge to make one. */
@@ -33,6 +37,8 @@ export function JobsForYou({
   density = "comfortable",
   appliedListingIds,
   onApply,
+  renderItem,
+  gridClassName = "grid gap-3.5",
 }: JobsForYouProps = {}) {
   const profileQuery = useQuery({
     queryKey: ["my-job-profile"],
@@ -96,17 +102,19 @@ export function JobsForYou({
         </Link>
       </div>
 
-      <div className="grid gap-3.5">
-        {rows.map(({ listing, match }) => (
-          <ListingOpportunityCard
-            key={listing.id}
-            listing={listing as unknown as Listing}
-            density={density}
-            isApplied={appliedListingIds?.has(listing.id)}
-            onApply={onApply}
-            match={match}
-          />
-        ))}
+      <div className={gridClassName}>
+        {renderItem
+          ? rows.map(renderItem)
+          : rows.map(({ listing, match }) => (
+              <ListingOpportunityCard
+                key={listing.id}
+                listing={listing as unknown as Listing}
+                density={density}
+                isApplied={appliedListingIds?.has(listing.id)}
+                onApply={onApply}
+                match={match}
+              />
+            ))}
       </div>
     </section>
   );

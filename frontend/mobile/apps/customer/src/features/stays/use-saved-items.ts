@@ -7,8 +7,21 @@ function storageKey(kind: SavedKind): string {
   return `vsolve-saved-${kind}`;
 }
 
+/** Every mounted copy of the hook, so a change in one shows in all of them. */
+const listeners = new Set<(kind: SavedKind, ids: string[]) => void>();
+
 export function useSavedItems(kind: SavedKind) {
   const [ids, setIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    const listener = (changed: SavedKind, next: string[]) => {
+      if (changed === kind) setIds(next);
+    };
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, [kind]);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,6 +54,7 @@ export function useSavedItems(kind: SavedKind) {
         void AsyncStorage.setItem(storageKey(kind), JSON.stringify(next)).catch((err) => {
           console.warn("[useSavedItems] Failed to persist saved items to storage:", err);
         });
+        queueMicrotask(() => listeners.forEach((listener) => listener(kind, next)));
         return next;
       });
     },

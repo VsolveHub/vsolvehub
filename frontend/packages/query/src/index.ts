@@ -664,3 +664,5 @@ export type {
   WorkingHoursReadinessInput,
 } from "./partner-readiness";
 
+
+export * from "./job-board";

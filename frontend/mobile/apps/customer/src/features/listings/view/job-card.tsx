@@ -1,283 +1,173 @@
-import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
-import { Image } from "expo-image";
-import { resolveImageUrl } from "@/features/catalog/category-artwork";
-import { useRouter } from "expo-router";
+// Ported from frontend/apps/customer/features/listings/view/phone-job-card.tsx
 import {
-  Bookmark,
-  Briefcase,
-  Building2,
-  Calculator,
-  ClipboardList,
-  MapPin,
-  ShoppingCart,
-  Stethoscope,
-} from "lucide-react-native";
+  JOB_CATEGORIES,
+  jobCategoryKey,
+  jobExperience,
+  jobLocation,
+  jobPayLine,
+  jobWorkMode,
+  type JobCategoryKey,
+} from "@vsolve/query/native";
+import { COLOR_TOKENS, Text, cn } from "@vsolve/mobile-ui";
+import { Image } from "expo-image";
+import { Bookmark, Briefcase, Building2, MapPin } from "lucide-react-native";
 import { Pressable, View } from "react-native";
-import Svg, { Circle, Line, Path } from "react-native-svg";
 
-import { useSavedItems } from "../../stays/use-saved-items";
+import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import type { Listing } from "../queries";
-import { listingPayText } from "../pay";
-import { VerifiedBadge, employerDetailLine, employerName, listingEmployer } from "./employer-identity";
+import type { JobMatch } from "../seeker-queries";
+import {
+  VerifiedBadge,
+  employerDetailLine,
+  employerName,
+  listingEmployer,
+  type EmployerIdentity,
+} from "./employer-identity";
 
-function JewelleryIcon({ color = "#7C3AED" }: { color?: string }) {
+const TONES: Record<JobCategoryKey, { tile: string; letter: string }> = {
+  it: { tile: "bg-info-surface border-info-line", letter: "text-info-text" },
+  finance: { tile: "bg-success-surface border-success-line", letter: "text-success-text" },
+  healthcare: { tile: "bg-danger-surface border-danger-line", letter: "text-danger-text" },
+  retail: { tile: "bg-warning-surface border-warning-line", letter: "text-warning-text" },
+  logistics: { tile: "bg-selected-surface border-selected-line", letter: "text-selected" },
+  construction: { tile: "bg-surface-sunken border-line", letter: "text-text" },
+};
+
+function jobTone(listing: Listing) {
+  const category = listing.job_category || String(listing.structured_fields?.category ?? "");
+  const key = jobCategoryKey(category, listing.title);
+  return { ...TONES[key], label: JOB_CATEGORIES.find((row) => row.key === key)!.label };
+}
+
+/** The employer's logo, or the first letter of its name, on the category's colour. */
+export function EmployerTile({
+  employer,
+  listing,
+}: {
+  employer: EmployerIdentity;
+  listing: Listing;
+}) {
+  const tone = jobTone(listing);
   return (
-    <Svg
-      width={28}
-      height={28}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+    <View
+      className={cn("size-14 items-center justify-center overflow-hidden rounded-2xl border", tone.tile)}
     >
-      <Path d="M6 3c0 6 3 11 6 11s6-5 6-11" />
-      <Circle cx="12" cy="18" r="3" />
-      <Line x1="12" y1="14" x2="12" y2="15" />
-    </Svg>
+      {employer.logo_url ? (
+        <Image
+          source={{ uri: resolveImageUrl(employer.logo_url) || employer.logo_url }}
+          contentFit="cover"
+          style={{ width: "100%", height: "100%" }}
+        />
+      ) : (
+        <Text className={cn("text-lg font-extrabold", tone.letter)}>
+          {employerName(employer).charAt(0).toUpperCase()}
+        </Text>
+      )}
+    </View>
   );
 }
 
-function listingFields(value: unknown): Record<string, any> {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, any>)
-    : {};
+export interface JobCardProps {
+  listing: Listing;
+  isSaved: boolean;
+  isApplied?: boolean;
+  match?: JobMatch;
+  onToggleSaved: (listingId: string) => void;
+  onView: (listing: Listing) => void;
 }
 
-function getJobCategoryVisuals(listing: Listing) {
-  const title = (listing.title || "").toLowerCase();
-  const cat = (listing.job_category || listing.service_name || "").toLowerCase();
-
-  // 1. Office / Coordinator / Admin Operations
-  if (
-    title.includes("coordinator") ||
-    title.includes("office") ||
-    title.includes("admin") ||
-    cat.includes("admin") ||
-    cat.includes("office")
-  ) {
-    return {
-      bg: "bg-[#EFF6FF]",
-      icon: <ClipboardList size={26} color="#2563EB" strokeWidth={1.8} />,
-      tag: "Admin & Operations",
-    };
-  }
-
-  // 2. Accountant / Finance & Accounts
-  if (
-    title.includes("accountant") ||
-    title.includes("finance") ||
-    title.includes("cashier") ||
-    title.includes("billing") ||
-    cat.includes("finance") ||
-    cat.includes("account")
-  ) {
-    return {
-      bg: "bg-[#ECFDF5]",
-      icon: <Calculator size={26} color="#16A34A" strokeWidth={1.8} />,
-      tag: "Finance & Accounts",
-    };
-  }
-
-  // 3. Warehouse / Packer / Logistics
-  if (
-    title.includes("warehouse") ||
-    title.includes("packer") ||
-    title.includes("helper") ||
-    title.includes("delivery") ||
-    cat.includes("warehouse") ||
-    cat.includes("logistics")
-  ) {
-    return {
-      bg: "bg-[#FFFBEB]",
-      icon: <ShoppingCart size={26} color="#D97706" strokeWidth={1.8} />,
-      tag: "Warehouse & Logistics",
-    };
-  }
-
-  // 4. Healthcare / Staff Nurse
-  if (
-    title.includes("nurse") ||
-    title.includes("doctor") ||
-    title.includes("health") ||
-    cat.includes("health") ||
-    cat.includes("medical")
-  ) {
-    return {
-      bg: "bg-[#FFF1F2]",
-      icon: <Stethoscope size={26} color="#E11D48" strokeWidth={1.8} />,
-      tag: "Healthcare",
-    };
-  }
-
-  // 5. Jewellery / Retail & Sales
-  if (
-    title.includes("jewellery") ||
-    title.includes("jewelry") ||
-    title.includes("retail") ||
-    title.includes("sales") ||
-    cat.includes("jewel") ||
-    cat.includes("sales")
-  ) {
-    return {
-      bg: "bg-[#F5F3FF]",
-      icon: <JewelleryIcon color="#7C3AED" />,
-      tag: "Sales & Retail",
-    };
-  }
-
-  return {
-    bg: "bg-surface-sunken",
-    icon: <Briefcase size={26} color={COLOR_TOKENS.textSecondary} strokeWidth={1.8} />,
-    tag: listing.job_category || listing.service_name || "General",
-  };
-}
-
-export function JobCard({ listing }: { listing: Listing }) {
-  const router = useRouter();
-  const saved = useSavedItems("listing");
-  const isHearted = saved.isSaved(listing.id);
-
-  const fields = listingFields(listing.structured_fields);
-  const rawPay = fields.pay_range || fields.salary_range || fields.compensation;
-  const pay = listingPayText(listing, rawPay) ?? "Pay not disclosed";
-
-  const rawExp = listing.experience_band || fields.experience_years || fields.experience;
-  const experience = rawExp ? String(rawExp) : null;
-
-  const rawMode = listing.work_mode || fields.shift || fields.work_mode;
-  const mode = rawMode
-    ? String(rawMode).toLowerCase().includes("shift")
-      ? "Rotational shift"
-      : String(rawMode).toLowerCase().includes("home")
-        ? "Work from Home"
-        : "Work from Office"
-    : null;
-
-  // Who is hiring comes from the server's employer object; "Verified" only when it says so.
+export function JobCard({
+  listing,
+  isSaved,
+  isApplied = false,
+  match,
+  onToggleSaved,
+  onView,
+}: JobCardProps) {
   const employer = listingEmployer(listing);
-  const company = employerName(employer);
   const employerDetail = employerDetailLine(employer);
-
-  const location =
-    listing.location_text ||
-    listing.city ||
-    listing.area ||
-    listing.location ||
-    "Hyderabad";
-
-  const visuals = getJobCategoryVisuals(listing);
-  const categoryTag = visuals.tag;
-
-  const handleCardPress = () => {
-    router.push(`/listings/${listing.slug || listing.id}` as never);
-  };
+  const location = jobLocation(listing);
+  const experience = jobExperience(listing);
+  const workMode = jobWorkMode(listing);
 
   return (
-    <View className="rounded-3xl border border-warm-100 bg-white p-4 shadow-xs gap-3">
-      {/* Top Section: Icon Tile + Details + Actions */}
-      <View className="flex-row items-start justify-between gap-3">
-        {/* Left Category / Job Image Tile */}
-        <View
-          className={`size-[56px] items-center justify-center rounded-2xl ${visuals.bg} shrink-0 overflow-hidden border border-warm-100`}
-        >
-          {listing.media?.[0]?.url ? (
-            <Image
-              source={{ uri: resolveImageUrl(listing.media[0].url) || listing.media[0].url }}
-              contentFit="cover"
-              style={{ width: "100%", height: "100%" }}
-            />
-          ) : (
-            visuals.icon
-          )}
-        </View>
-        {/* Center Details */}
+    <View className="flex-1 gap-3 rounded-[22px] border border-line bg-surface p-4 shadow-xs">
+      <View className="flex-row items-start gap-3">
+        <EmployerTile employer={employer} listing={listing} />
+
         <Pressable
           accessibilityRole="button"
-          onPress={handleCardPress}
-          className="flex-1 min-w-0 pr-1 active:opacity-85"
+          onPress={() => onView(listing)}
+          className="min-w-0 flex-1 items-start gap-1 active:opacity-80"
         >
-          <Text
-            className="text-sm font-bold text-text leading-snug"
-          >
-            {listing.title}
-          </Text>
-          <View className="flex-row items-center gap-1.5 mt-1 flex-wrap">
-            <Text className="text-xs font-semibold text-text shrink">
-              {company}
-            </Text>
-            <VerifiedBadge employer={employer} textClassName="text-xs font-semibold text-success-text" />
-          </View>
-          {employerDetail ? (
-            <Text className="mt-0.5 text-xs text-text-muted">
-              {employerDetail}
-            </Text>
+          <Text className="text-base font-bold leading-snug text-text">{listing.title}</Text>
+          {match ? (
+            <View className="rounded-full border border-line bg-canvas px-2 py-0.5">
+              <Text className="text-xs font-extrabold text-text">{match.score}% match</Text>
+            </View>
           ) : null}
-          <View className="flex-row items-center gap-1 mt-1">
-            <MapPin size={12} color={COLOR_TOKENS.textMuted} />
-            <Text className="text-xs text-text-muted">{location}</Text>
-          </View>
+          <Text className="text-sm font-semibold text-text">{employerName(employer)}</Text>
+          <VerifiedBadge employer={employer} textClassName="text-sm font-semibold text-success-text" />
+          {employerDetail ? <Text className="text-sm text-text-muted">{employerDetail}</Text> : null}
+          {location ? (
+            <View className="flex-row items-center gap-1">
+              <MapPin size={14} color={COLOR_TOKENS.textMuted} />
+              <Text className="shrink text-sm text-text-muted">{location}</Text>
+            </View>
+          ) : null}
         </Pressable>
 
-        {/* Right Side: Bookmark (the View job button sits in the footer so the title keeps its width) */}
-        <View className="shrink-0">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: isSaved }}
+          accessibilityLabel={isSaved ? "Remove from saved" : "Save this job"}
+          onPress={() => onToggleSaved(listing.id)}
+          className="-mr-2.5 -mt-2.5 size-11 items-center justify-center active:opacity-70"
+        >
+          <Bookmark
+            size={18}
+            color={isSaved ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted}
+            fill={isSaved ? COLOR_TOKENS.actionStrong : "transparent"}
+          />
+        </Pressable>
+      </View>
+
+      <View className="mt-auto flex-row flex-wrap items-center gap-x-3.5 gap-y-1.5">
+        {experience ? (
+          <View className="flex-row items-center gap-1.5">
+            <Briefcase size={14} color={COLOR_TOKENS.textSecondary} />
+            <Text className="text-sm text-text-secondary">{experience}</Text>
+          </View>
+        ) : null}
+        <Text className="text-sm font-bold text-text">
+          {jobPayLine(listing) ?? "Pay on request"}
+        </Text>
+        {workMode ? (
+          <View className="flex-row items-center gap-1.5">
+            <Building2 size={14} color={COLOR_TOKENS.textSecondary} />
+            <Text className="text-sm text-text-secondary">{workMode}</Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View className="flex-row items-center justify-between gap-2.5">
+        <View className="shrink rounded-lg bg-surface-sunken px-2.5 py-1">
+          <Text className="text-xs font-semibold text-text-secondary">{jobTone(listing).label}</Text>
+        </View>
+        {isApplied ? (
+          <View className="min-h-11 justify-center rounded-xl bg-success-surface px-5">
+            <Text className="text-sm font-extrabold text-success-text">Applied</Text>
+          </View>
+        ) : (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={isHearted ? "Remove from saved" : "Save job"}
-            hitSlop={8}
-            onPress={() => saved.toggle(listing.id)}
-            className="p-1 active:opacity-70"
+            accessibilityLabel="View job"
+            onPress={() => onView(listing)}
+            className="min-h-11 justify-center rounded-xl bg-action px-5 active:bg-action-active"
           >
-            <Bookmark
-              size={18}
-              color={isHearted ? COLOR_TOKENS.actionStrong : COLOR_TOKENS.textMuted}
-              fill={isHearted ? COLOR_TOKENS.actionStrong : "transparent"}
-              strokeWidth={1.8}
-            />
+            <Text className="text-sm font-extrabold text-action-text">View job</Text>
           </Pressable>
-
-        </View>
-      </View>
-
-      {/* Middle Details Row: Experience · Salary · Work Mode (only what the listing states) */}
-      <View className="mt-0.5 flex-row items-center flex-wrap gap-x-2 gap-y-1">
-        {experience ? (
-          <>
-            <View className="flex-row items-center gap-1">
-              <Briefcase size={12} color={COLOR_TOKENS.textMuted} />
-              <Text className="text-xs text-text-secondary">{experience}</Text>
-            </View>
-            <Text className="text-xs text-text-muted">·</Text>
-          </>
-        ) : null}
-        <Text className="text-xs font-bold text-text">{pay}</Text>
-        {mode ? (
-          <>
-            <Text className="text-xs text-text-muted">·</Text>
-            <View className="flex-row items-center gap-1">
-              <Building2 size={12} color={COLOR_TOKENS.textMuted} />
-              <Text className="text-xs text-text-secondary">{mode}</Text>
-            </View>
-          </>
-        ) : null}
-      </View>
-
-      {/* Footer: category tag + View job */}
-      <View className="flex-row items-center justify-between gap-3">
-        <View className="min-w-0 shrink rounded-lg bg-surface-sunken px-2.5 py-1">
-          <Text className="text-xs font-semibold text-text-secondary">
-            {categoryTag}
-          </Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="View job"
-          onPress={handleCardPress}
-          className="min-h-9 shrink-0 justify-center rounded-xl bg-action px-4 active:bg-action-active"
-        >
-          <Text className="text-xs font-bold text-action-text">View job</Text>
-        </Pressable>
+        )}
       </View>
     </View>
   );
