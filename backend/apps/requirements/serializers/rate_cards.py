@@ -386,6 +386,9 @@ class CrewOfferSerializer(serializers.Serializer[dict[str, Any]]):
     verified_roster_size = serializers.IntegerField(read_only=True)
     requested_start = serializers.DateTimeField(read_only=True, allow_null=True)
     area_label = serializers.CharField(read_only=True, allow_blank=True)
+    #: The trade, in the catalogue's own words ("Loading and unloading"), so the offer says what
+    #: kind of crew is wanted rather than only how many.
+    trade_name = serializers.CharField(read_only=True, allow_blank=True)
     #: What the Customer asked for beyond a size — the occasion, the roles, the dress code — in
     #: the catalogue's order and words. Empty when the form asked nothing beyond a size.
     brief = CrewBriefLineSerializer(many=True, read_only=True)

@@ -658,3 +658,25 @@ def test_the_crew_offer_notice_carries_the_deadline_the_push_ttl_is_built_from(
 
     assert intent.context["offer_id"] == str(invitation.id)
     assert intent.context["expires_at"] == deadline
+
+
+# --------------------------------------------------------------------------------------------
+# B4: what the offer says
+# --------------------------------------------------------------------------------------------
+
+
+def test_the_offer_names_the_trade_and_carries_the_gender_mix(world: M2World) -> None:
+    """The ringing offer shows the trade and the men/women split, so both must be on the wire."""
+    from .test_crew_offer_slots import _rate_card_booking  # noqa: PLC0415 -- shared fixture helper
+
+    requirement = submitted_requirement(world=world)
+    _rate_card_booking(world=world, requirement=requirement)
+    invitation = invitation_for(requirement=requirement, partner=world.vendor)
+
+    response = world.vendor_client.get("/api/v1/partner/crew-offers/")
+
+    assert response.status_code == HTTPStatus.OK
+    offer = next(o for o in response.json()["offers"] if o["invitation_id"] == str(invitation.id))
+    assert offer["trade_name"] == requirement.variant.name
+    assert offer["trade_name"] != ""
+    assert isinstance(offer["crew_mix"], list)

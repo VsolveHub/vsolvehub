@@ -31726,6 +31726,9 @@ components:
         area_label:
           type: string
           readOnly: true
+        trade_name:
+          type: string
+          readOnly: true
         brief:
           type: array
           items:
@@ -31759,6 +31762,7 @@ components:
       - server_now
       - standard_day_hours
       - status
+      - trade_name
       - verified_roster_size
     CrewOfferAccepted:
       type: object

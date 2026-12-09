@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.136.0)
- * Checksum: b9ae9611aef68cbd
+ * Checksum: 5e434729d7c30beb
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -13232,6 +13232,7 @@ export interface components {
             /** Format: date-time */
             readonly requested_start: string | null;
             readonly area_label: string;
+            readonly trade_name: string;
             readonly brief: components["schemas"]["CrewBriefLine"][];
             readonly crew_mix: components["schemas"]["CrewMixLine"][];
             /** Format: date-time */

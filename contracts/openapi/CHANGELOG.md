@@ -29,6 +29,9 @@ Crew day-hire (A3). Fixes what the owner found running a crew booking end to end
   `m2_crew_mix_unmet` and `m2_crew_conflict` no longer mention verification.
 - **Added** `roster_size` on `CrewOffer`. **Deprecated** `verified_roster_size` (same value, kept for
   app builds that predate this release).
+- **Added** `trade_name` on `CrewOffer` (the trade in the catalogue's words) so the ringing offer says
+  what kind of crew is wanted. **Fixed** `crew_mix` on `GET /partner/crew-offers/`: it was in the
+  schema but missing from the payload.
 - **Deprecated** `POST/PUT /partner/crew/{id}/documents/` and the four Operations crew-document
   endpoints (`m2_operations_crew_verification_queue`, `_crew_verify`, `_crew_documents`,
   `_crew_document_review`). They stay readable and callable; no app uses them.

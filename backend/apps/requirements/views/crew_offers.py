@@ -68,7 +68,12 @@ def _crew_offer_payload(offer: crew_dispatch.CrewOffer) -> dict[str, object]:
         "verified_roster_size": offer.roster_size,
         "requested_start": requirement.requested_start,
         "area_label": area.name if area is not None else "",
+        "trade_name": requirement.variant.name,
         "brief": [asdict(line) for line in offer.brief],
+        # The men/women split the lead checks against their own roster before accepting. The
+        # field was in the contract and on the offer, but never in this payload, so a screen that
+        # read `crew_mix` got nothing and had to guess "no preference".
+        "crew_mix": [{**asdict(line), "total": line.total} for line in offer.crew_mix],
         "server_now": timezone.now(),
     }
 
@@ -115,7 +120,12 @@ class PartnerCrewOfferListView(APIView):
             )
             # The configuration is what turns stored answer codes into the brief's labels; without
             # it here every offer in the list costs its own lookup.
-            .select_related("requirement__service_area", "requirement__configuration", "partner")
+            .select_related(
+                "requirement__service_area",
+                "requirement__configuration",
+                "requirement__variant",
+                "partner",
+            )
             .order_by("responds_by", "created_at")
         )
         offers = [
