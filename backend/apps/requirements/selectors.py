@@ -1039,6 +1039,7 @@ def shift_day_payload(
         "day_label": stage.label,
         "scheduled_on": stage.scheduled_on,
         "stage_status": stage.status,
+        "day_state": workforce.shift_day_state(stage),
         "crew": stage_crew_rows(
             assigned,
             include_membership_id=include_membership_id,

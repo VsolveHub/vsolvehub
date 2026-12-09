@@ -87,32 +87,31 @@ DECLINE_ALARM_WINDOW_HOURS = 24
 # ---------------------------------------------------------------------------
 
 
-def verified_roster_size(partner: PartnerProfile) -> int:
-    """How many **verified** crew members this lead can actually field.
+def active_roster_size(partner: PartnerProfile) -> int:
+    """How many crew members this lead can field: the people on their roster who are **active**.
 
-    `documents_verified_at` rather than a raw `ACTIVE` count. An unverified membership is a name
-    somebody typed, and dispatching a crew on names defeats the identity clustering that stops one
-    worker being promised through two agencies. `matching`'s own `CREW_TOO_SMALL` exclusion counts
-    active memberships, which is right for a *quote* — a vendor composing an offer can still be
-    verifying people — and wrong for an instant booking that confirms a crew today.
+    Counts `ACTIVE` memberships only, so a person the lead removed no longer counts. There is no
+    document-verification step any more (owner decision, 10 December 2026): a crew member counts
+    as soon as the lead adds them with a name, a phone, man or woman and supervisor yes or no.
+    The one-person-one-day conflict rule in `workforce.crew` still stops the same worker being
+    promised through two agencies on one date.
     """
     return PartnerCrewMembership.objects.filter(
         partner=partner,
         status=PartnerCrewMembership.Status.ACTIVE,
-        documents_verified_at__isnull=False,
     ).count()
 
 
 def _leads_with_roster(
     *, candidates: tuple[PartnerProfile, ...], headcount: int
 ) -> list[PartnerProfile]:
-    """Keep only the leads whose verified roster covers the whole headcount.
+    """Keep only the leads whose active roster covers the whole headcount.
 
     ADR-0009 forbids aggregating strangers from several vendors: it produces no accountable party,
     no common language and a Customer forced to play site supervisor. So the filter is per lead and
     never a running total across the wave. A one-helper job is a lead with a roster of one.
     """
-    return [partner for partner in candidates if verified_roster_size(partner) >= headcount]
+    return [partner for partner in candidates if active_roster_size(partner) >= headcount]
 
 
 # ---------------------------------------------------------------------------
@@ -447,7 +446,8 @@ class CrewOffer:
     overtime_hourly_paise: int
     inclusions: list[str]
     responds_by: datetime | None
-    verified_roster_size: int
+    #: Active people on the lead's roster. Also published as the deprecated `verified_roster_size`.
+    roster_size: int
     #: What the Customer actually asked for, in the catalogue's words — the occasion, the roles,
     #: the dress code. Without it a lead accepts a headcount and a day count and learns on site
     #: whether it was a wedding or a demolition. See `crew_brief`.
@@ -478,7 +478,7 @@ def crew_offer_for(invitation: VendorInvitation) -> CrewOffer | None:
         overtime_hourly_paise=booking.overtime_hourly_paise,
         inclusions=list(booking.inclusions),
         responds_by=invitation.responds_by,
-        verified_roster_size=verified_roster_size(invitation.partner),
+        roster_size=active_roster_size(invitation.partner),
         brief=crew_brief.brief_lines(invitation.requirement),
         crew_mix=crew_mix_module.mix_lines(invitation.requirement),
     )
@@ -535,17 +535,16 @@ def accept_crew_offer(*, invitation_id: uuid.UUID) -> RateCardBooking:
             return booking
         raise InvitationTransitionError("Another crew already took this job.")
 
-    if verified_roster_size(invitation.partner) < booking.headcount:
+    if active_roster_size(invitation.partner) < booking.headcount:
         raise RosterInsufficientError()
 
     # The mix, re-checked. The offer this lead is answering is a snapshot taken when the wave went
     # out, and a roster changes -- a worker archived between invite and accept is exactly how a
-    # lead ends up holding a job they can no longer staff. Verified-only here for the same reason
-    # the headcount above is: this confirms a crew today.
+    # lead ends up holding a job they can no longer staff.
     men_wanted, women_wanted = crew_mix_module.requested_mix(requirement)
     if men_wanted or women_wanted:
         shortfall = crew_mix_module.shortfall_against(
-            crew_mix_module.roster_mix(invitation.partner, verified_only=True),
+            crew_mix_module.roster_mix(invitation.partner),
             men=men_wanted,
             women=women_wanted,
             count_unknown=True,

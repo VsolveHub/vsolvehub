@@ -26,6 +26,8 @@ from apps.partners.capabilities import (
     add_crew_to_roster,
     archive_crew_member,
     crew_roster,
+    delete_crew_member,
+    restore_crew_member,
     set_crew_availability,
     update_crew_member,
 )
@@ -218,6 +220,67 @@ class PartnerCrewDetailView(APIView):
             _raise_api_error(exc)
         return Response(_crew_entry(profile=profile, membership_id=membership_id))
 
+    @extend_schema(
+        tags=["M2 - Partner crew"],
+        operation_id="m2_partner_crew_delete",
+        request=None,
+        description=(
+            "Delete a person from this roster for good. **Allowed only when they were never named "
+            "on any shift-day** — past or future, released or not. Anybody who worked a day stays "
+            "on the roster as a removed person (`status: ARCHIVED`), because that day still reads "
+            "their name, and the call is refused with `m2_crew_has_history` saying so.\n\n"
+            "Idempotent by state: a repeat of a delete that already happened answers `404`, which "
+            "is the same end state the first call reached."
+        ),
+        responses={
+            204: OpenApiResponse(description="Deleted."),
+            403: ApiErrorSerializer,
+            404: ApiErrorSerializer,
+            409: OpenApiResponse(
+                response=ApiErrorSerializer,
+                description="`m2_crew_has_history` when the person has been on a shift-day, or "
+                "has identity files on record from the retired document step.",
+            ),
+        },
+    )
+    def delete(self, request: Request, membership_id: uuid.UUID) -> Response:
+        profile = _partner_profile_or_404(request)
+        membership = _crew_membership_or_404(profile=profile, membership_id=membership_id)
+        try:
+            delete_crew_member(membership=membership)
+        except PartnerDomainError as exc:
+            _raise_api_error(exc)
+        return Response(status=HTTPStatus.NO_CONTENT)
+
+
+class PartnerCrewRestoreView(APIView):
+    permission_classes = (IsAuthenticated, IsPartnerUser)
+
+    @extend_schema(
+        tags=["M2 - Partner crew"],
+        operation_id="m2_partner_crew_restore",
+        request=None,
+        description=(
+            "Put a removed person back on this roster (`ARCHIVED` to `ACTIVE`). The Partner sees "
+            "only the last four digits of a number, so re-adding a removed person by phone was "
+            "never possible; this needs no number. Restoring somebody who is already active "
+            "answers `200` with the same record."
+        ),
+        responses={
+            200: CrewMemberSerializer,
+            403: ApiErrorSerializer,
+            404: ApiErrorSerializer,
+        },
+    )
+    def post(self, request: Request, membership_id: uuid.UUID) -> Response:
+        profile = _partner_profile_or_404(request)
+        membership = _crew_membership_or_404(profile=profile, membership_id=membership_id)
+        try:
+            restore_crew_member(membership=membership)
+        except PartnerDomainError as exc:
+            _raise_api_error(exc)
+        return Response(_crew_entry(profile=profile, membership_id=membership_id))
+
 
 class PartnerCrewArchiveView(APIView):
     permission_classes = (IsAuthenticated, IsPartnerUser)
@@ -266,8 +329,11 @@ class PartnerCrewDocumentView(ThrottledWriteMixin, APIView):
     @extend_schema(
         tags=["M2 - Partner crew"],
         operation_id="m2_partner_crew_document_upload",
+        deprecated=True,
         request=CrewDocumentUploadRequestSerializer,
         description=(
+            "**Deprecated 10 December 2026:** crew documents are no longer checked, and no app "
+            "sends them. The endpoint stays so existing records remain readable.\n\n"
             "Ask for somewhere to put one identity document. Returns a short-lived signed URL to "
             "`PUT` the file to, and the `document_id` to send back afterwards.\n\n"
             "Nothing is visible to a reviewer yet. Declaring metadata first is what lets "
@@ -315,6 +381,7 @@ class PartnerCrewDocumentView(ThrottledWriteMixin, APIView):
     @extend_schema(
         tags=["M2 - Partner crew"],
         operation_id="m2_partner_crew_document_submit",
+        deprecated=True,
         request=CrewDocumentSubmitSerializer,
         description=(
             "The upload finished. The stored object is streamed back through the storage boundary "

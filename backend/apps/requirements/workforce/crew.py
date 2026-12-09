@@ -91,10 +91,9 @@ def assign_crew(
     1. **The roster gate** (`m2_crew_roster_required`) — a progressive gate at the *first
        assignment*, not at registration, which is `capabilities.assert_crew_roster_present`'s whole
        design.
-    2. **Verified people only.** An unverified membership is a name somebody typed. `M2-BE-522`
-       asks for verified identity, `crew_dispatch.verified_roster_size` already sizes the offer
-       against verified members, and the plan's rule that "named crew cannot be replaced by
-       unverified workers" is meaningless if the first assignment may be unverified.
+    2. *(Removed 10 December 2026.)* There is no document-verification gate: a crew member counts
+       as soon as the lead adds them. Ownership, archives and the global conflict below are the
+       remaining guards on who may be named.
     3. **Ownership, archives and declared days off** — `assert_crew_available`, unchanged.
     4. **The global conflict** (`m2_crew_conflict`) — the same person promised through two
        agencies on one date. Raised here with the person and the date in the message, and held by
@@ -142,11 +141,6 @@ def assign_crew(
     )
     if len(memberships) != len(wanted_ids):
         raise RequirementNotFoundError()
-    for membership in memberships:
-        if membership.documents_verified_at is None:
-            raise CrewConflictError(
-                f"{membership.roster_name} is not verified yet, so they cannot be put on a shift.",
-            )
     assert_crew_available(
         partner=partner,
         memberships=memberships,

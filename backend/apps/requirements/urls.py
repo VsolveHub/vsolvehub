@@ -84,6 +84,7 @@ from apps.requirements.views import (
     PartnerCrewOfferAcceptView,
     PartnerCrewOfferDeclineView,
     PartnerCrewOfferListView,
+    PartnerDayRateListView,
     PartnerDemandPreviewView,
     PartnerEnquiryAcceptView,
     PartnerEnquiryCollectionView,
@@ -533,6 +534,11 @@ urlpatterns = [
     # The lead's side. Deliberately its own collection rather than a filter on `partner/enquiries/`:
     # a crew offer runs on a wall-clock deadline and is answered with one tap, and mixing it into
     # the quote inbox would put two different clocks in one list.
+    path(
+        "partner/day-rates/",
+        PartnerDayRateListView.as_view(),
+        name="m2-partner-day-rates",
+    ),
     path(
         "partner/crew-offers/",
         PartnerCrewOfferListView.as_view(),

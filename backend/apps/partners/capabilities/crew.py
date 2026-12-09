@@ -18,7 +18,11 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.identity.hashing import keyed_hash
-from apps.partners.exceptions import CrewConflictError, CrewGenderConflictError
+from apps.partners.exceptions import (
+    CrewConflictError,
+    CrewGenderConflictError,
+    CrewHasHistoryError,
+)
 from apps.partners.models import (
     CrewAvailabilityException,
     CrewMember,
@@ -276,6 +280,53 @@ def archive_crew_member(*, membership: PartnerCrewMembership) -> PartnerCrewMemb
     membership.archived_at = timezone.now()
     membership.save(update_fields=("status", "archived_at"))
     return membership
+
+
+@transaction.atomic
+def restore_crew_member(*, membership: PartnerCrewMembership) -> PartnerCrewMembership:
+    """Put a removed person back on the roster: `ARCHIVED` to `ACTIVE`, with no phone number.
+
+    The Partner only ever sees the last four digits of a worker's number, so "add them again" could
+    not work for someone they had removed. Idempotent by state: restoring an active person is a
+    no-op that answers the same way, so a retried tap settles on one outcome.
+    """
+    membership = PartnerCrewMembership.objects.select_for_update().get(pk=membership.pk)
+    if membership.status == PartnerCrewMembership.Status.ACTIVE:
+        return membership
+    membership.status = PartnerCrewMembership.Status.ACTIVE
+    membership.archived_at = None
+    membership.save(update_fields=("status", "archived_at"))
+    return membership
+
+
+@transaction.atomic
+def delete_crew_member(*, membership: PartnerCrewMembership) -> None:
+    """Delete a person from the roster, only if they were never named on any shift-day.
+
+    Anybody who was ever assigned — on any day, past or future, released or not — is kept as a
+    removed record, because the day they worked still says their name. The refusal says so rather
+    than quietly archiving, so the person is told what happened. Their skills and declared days
+    off go with them; identity documents from the retired verification step are never deleted
+    here, because they hold stored ID photographs whose retention is Operations' to decide.
+
+    The late import matches `archive_crew_member`: `apps.requirements` imports this module.
+    """
+    from apps.requirements.models import StageCrewAssignment  # noqa: PLC0415 — mutual import
+
+    locked = PartnerCrewMembership.objects.select_for_update().get(pk=membership.pk)
+    if StageCrewAssignment.objects.filter(membership=locked).exists():
+        raise CrewHasHistoryError(
+            f"{locked.roster_name} has been on a shift, so they stay on your list as a removed "
+            "person. Their past days still show their name.",
+        )
+    if locked.documents.exists():
+        raise CrewHasHistoryError(
+            f"{locked.roster_name} has identity files on record, so they stay on your list as a "
+            "removed person. Ask Vsolve support to clear them.",
+        )
+    CrewSkill.objects.filter(membership=locked).delete()
+    CrewAvailabilityException.objects.filter(membership=locked).delete()
+    locked.delete()
 
 
 @dataclass(frozen=True, slots=True)

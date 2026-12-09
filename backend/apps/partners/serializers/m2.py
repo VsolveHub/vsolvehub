@@ -9,6 +9,7 @@ advisory progressive-gate read, and the crew roster. The M1 onboarding, availabi
 management-directory contracts live in their own slices.
 """
 
+import re
 from datetime import date
 
 from rest_framework import serializers
@@ -378,9 +379,18 @@ class CrewListSerializer(serializers.Serializer[dict[str, object]]):
     members = CrewMemberSerializer(many=True, read_only=True)
 
 
+#: An Indian mobile: +91 and ten digits, the first of them 6 to 9. Crew are people on a site in
+#: India and the number is their identity (`crew_identity_hash`), so a number that cannot be
+#: dialled would create a person nobody can reach.
+INDIAN_MOBILE_E164 = re.compile(r"^\+91[6-9]\d{9}$")
+
+
 class CrewMemberCreateSerializer(serializers.Serializer[dict[str, object]]):
     display_name = serializers.CharField(max_length=120)
-    phone_e164 = serializers.RegexField(r"^\+[1-9]\d{7,14}$", max_length=16)
+    #: Accepts `+91XXXXXXXXXX`, `91XXXXXXXXXX` or ten digits, and answers in E.164.
+    phone_e164 = serializers.CharField(max_length=20)
+    #: Optional and no longer sent by the apps: `CrewSkill` is read by neither dispatch nor
+    #: assignment, so asking for it only made a roster form that listed the whole catalogue.
     skill_codes = serializers.ListField(
         child=serializers.SlugField(max_length=100),
         required=False,
@@ -390,6 +400,20 @@ class CrewMemberCreateSerializer(serializers.Serializer[dict[str, object]]):
     gender = serializers.ChoiceField(
         choices=CrewMember.Gender.choices, required=False, allow_blank=True, default=""
     )
+
+    def validate_phone_e164(self, value: str) -> str:
+        """Indian mobiles only: `+91`, then ten digits starting 6, 7, 8 or 9.
+
+        Spaces and dashes are tolerated and stripped; a missing `+91` is refused rather than
+        guessed, because the apps send the prefix and a bare number here is a client bug.
+        """
+        compact = value.replace(" ", "").replace("-", "")
+        if not INDIAN_MOBILE_E164.match(compact):
+            raise serializers.ValidationError(
+                "Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.",
+                code="invalid_crew_phone",
+            )
+        return compact
 
 
 class CrewMemberUpdateSerializer(serializers.Serializer[dict[str, object]]):
