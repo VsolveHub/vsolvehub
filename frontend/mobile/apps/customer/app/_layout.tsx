@@ -33,7 +33,7 @@ import {
   useAuthStore,
   VersionGate,
 } from "@vsolve/mobile-core";
-import { COLOR_TOKENS, ConfirmProvider, ErrorState, ToastProvider } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, ConfirmProvider, ErrorState, ShrinkLongText, ToastProvider } from "@vsolve/mobile-ui";
 import { Stack, useRouter, type ErrorBoundaryProps } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -116,6 +116,8 @@ export default function RootLayout() {
   }
 
   return (
+    // Long text gives way in a row, as a browser lets it: the customer screens copy the website.
+    <ShrinkLongText>
     <MobileQueryProvider>
       <ToastProvider>
         <ConfirmProvider>
@@ -133,6 +135,7 @@ export default function RootLayout() {
         </ConfirmProvider>
       </ToastProvider>
     </MobileQueryProvider>
+    </ShrinkLongText>
   );
 }
 

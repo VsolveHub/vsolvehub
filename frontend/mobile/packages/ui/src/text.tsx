@@ -166,8 +166,20 @@ export function shouldShrink(className: string | undefined, children: TextProps[
 
 const SHRINK: TextStyle = { flexShrink: 1 };
 
+const ShrinkLongTextContext = createContext(false);
+
+/**
+ * Turns on `shouldShrink` for every kit Text inside it. Opt-in, because it changes how text sits in
+ * every row of a screen: the customer app turns it on at its root, where its screens copy the
+ * website; the partner app's screens were laid out without it and do not.
+ */
+export function ShrinkLongText({ children }: { children: ReactNode }) {
+  return <ShrinkLongTextContext.Provider value>{children}</ShrinkLongTextContext.Provider>;
+}
+
 export function Text({ className, style, maxFontSizeMultiplier, children, ...props }: TextProps) {
   const cap = useMaxFontScale();
+  const shrinkLongText = useContext(ShrinkLongTextContext);
   const translator = useTranslator();
   const locale = translator?.locale;
   const flat = StyleSheet.flatten(style);
@@ -195,7 +207,7 @@ export function Text({ className, style, maxFontSizeMultiplier, children, ...pro
     <RNText
       className={className}
       // First, so a screen's own style still wins. Not on web, where the browser already does this.
-      style={[!isWeb && shouldShrink(className, content) ? SHRINK : null, style, textStyle]}
+      style={[shrinkLongText && !isWeb && shouldShrink(className, content) ? SHRINK : null, style, textStyle]}
       maxFontSizeMultiplier={maxFontSizeMultiplier ?? cap}
       {...props}
     >

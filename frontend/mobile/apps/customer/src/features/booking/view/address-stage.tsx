@@ -583,6 +583,8 @@ function AddressPickerDialogBody({
               >
                 <View className="flex-row flex-wrap items-center gap-2">
                   <Text className="shrink text-base font-bold text-text">{address.label || "Saved address"}</Text>
+                  {/* Never colour alone: the border marks the choice, and this says it. */}
+                  {isChosen ? <Badge tone="success">Selected</Badge> : null}
                   {address.is_default ? <Badge tone="neutral">Default</Badge> : null}
                   {isGeocoded(address) ? null : <Badge tone="warning">Not pinned on map</Badge>}
                 </View>

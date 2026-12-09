@@ -373,17 +373,34 @@ describe("work reported done", () => {
 });
 
 describe("rating on the booking page", () => {
-  test("a completed visit is asked about, as on the website", async () => {
-    const view = await showing(
-      group({
-        status: "COMPLETED",
-        recovery_action: "NONE",
-        order_id: "order-1",
-        units: [unit({ status: "COMPLETED", booking_id: "booking-1", booking_status: "COMPLETED" })],
-      }),
-    );
+  const completedGroup = () =>
+    group({
+      status: "COMPLETED",
+      recovery_action: "NONE",
+      order_id: "order-1",
+      units: [unit({ status: "COMPLETED", booking_id: "booking-1", booking_status: "COMPLETED" })],
+    });
 
-    expect(view.getByText("Rating questions for booking-1")).toBeTruthy();
+  test("a completed visit is asked about, as on the website", async () => {
+    // The finished visit is read first, because its V Coins come before the rating (none here).
+    mockVisit = {
+      id: "booking-1",
+      status: "COMPLETED",
+      partner_display_name: "Ravi Kumar",
+      customer_choice_until: null,
+      more_time: { pending: null, arriving_by: null },
+      completion: null,
+      coins_reward: null,
+    };
+    const view = await showing(completedGroup());
+
+    expect(await view.findByText("Rating questions for booking-1")).toBeTruthy();
+  });
+
+  test("the rating waits while the finished visit's coins are still unknown", async () => {
+    const view = await showing(completedGroup());
+
+    expect(view.queryByText(/Rating questions/)).toBeNull();
   });
 
   test("a visit not yet done is not asked about", async () => {

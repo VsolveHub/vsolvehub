@@ -1,13 +1,23 @@
 import { render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
-import { Text, shouldShrink } from "./text";
+import { ShrinkLongText, Text, shouldShrink } from "./text";
 
 // Regression: on a phone, "Extra work only on your approval" ran off the screen.
 test("a sentence in a row gives way and wraps", async () => {
-  const view = await render(<Text>Extra work only on your approval</Text>);
+  const view = await render(
+    <ShrinkLongText>
+      <Text>Extra work only on your approval</Text>
+    </ShrinkLongText>,
+  );
   const style = StyleSheet.flatten(view.getByText("Extra work only on your approval").props.style);
   expect(style.flexShrink).toBe(1);
+});
+
+test("an app that has not opted in keeps its text as it was laid out", async () => {
+  const view = await render(<Text>Extra work only on your approval</Text>);
+  const style = StyleSheet.flatten(view.getByText("Extra work only on your approval").props.style);
+  expect(style.flexShrink).toBeUndefined();
 });
 
 test("short labels and prices stay whole", () => {
