@@ -17,6 +17,7 @@ export function getPartnerChromeMode(pathname: string): PartnerChromeMode {
     pathname === "/stays/enquiries" ||
     pathname === "/stays/visits" ||
     pathname === "/stays/bookings" ||
+    pathname === "/stays/new" ||
     pathname === "/listings" ||
     pathname === "/rides" ||
     pathname === "/rides/history" ||

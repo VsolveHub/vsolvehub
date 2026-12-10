@@ -29,6 +29,7 @@ import {
   type StayProperty,
   type StayUnit,
 } from "../room-management-queries";
+import { CustomChips } from "./amenity-checklist";
 import { RoomPhotos } from "./configuration-photos";
 import {
   buildRoomInventory,
@@ -106,46 +107,6 @@ function PriceRows({ rows, onChange }: { rows: PriceDraft[]; onChange: (rows: Pr
           {t("stays.price.addAnother")}
         </Button>
       ) : null}
-    </View>
-  );
-}
-
-/** The host's own features, beside the fixed checklist. */
-function CustomFeatures({ values, onChange }: { values: string[]; onChange: (values: string[]) => void }) {
-  const t = useT();
-  const [draft, setDraft] = useState("");
-  const [error, setError] = useState("");
-  function add() {
-    const text = draft.trim().replace(/\s+/g, " ");
-    if (text.length < 2) return setError(t("stays.custom.tooShort"));
-    if (values.some((item) => item.toLowerCase() === text.toLowerCase())) return setError(t("stays.custom.duplicate"));
-    if (values.length >= MAX_CUSTOM_FEATURES) return setError(t("stays.custom.tooMany", { n: MAX_CUSTOM_FEATURES }));
-    setError("");
-    setDraft("");
-    onChange([...values, text]);
-  }
-  return (
-    <View className="gap-2">
-      <Text className="text-xs font-semibold text-text-secondary">{t("stays.custom.addYourOwn")}</Text>
-      {values.length > 0 ? (
-        <View className="flex-row flex-wrap gap-2">
-          {values.map((item) => (
-            <View key={item} className="min-h-11 max-w-full flex-row items-center gap-1 rounded-full border border-selected bg-selected-surface pl-3 pr-1">
-              <Text className="shrink text-sm font-semibold text-navy-700">{item}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel={t("stays.custom.remove", { item })} onPress={() => onChange(values.filter((other) => other !== item))} className="size-11 items-center justify-center rounded-full">
-                <X size={14} color={ink} />
-              </Pressable>
-            </View>
-          ))}
-        </View>
-      ) : null}
-      <View className="flex-row gap-2">
-        <View className="min-w-0 flex-1">
-          <Input accessibilityLabel={t("stays.custom.addYourOwn")} value={draft} maxLength={40} placeholder={t("stays.custom.featurePlaceholder")} onChangeText={(text) => { setDraft(text); setError(""); }} onSubmitEditing={add} />
-        </View>
-        <Button variant="outline" icon={<Plus size={16} color={ink} />} onPress={add}>{t("stays.custom.add")}</Button>
-      </View>
-      <ErrorNote message={error} />
     </View>
   );
 }
@@ -385,7 +346,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                       </View>
                     ))}
                   </View>
-                  <CustomFeatures values={customFeatures} onChange={setCustomFeatures} />
+                  <CustomChips label={t("stays.custom.addYourOwn")} placeholder={t("stays.custom.featurePlaceholder")} values={customFeatures} onChange={setCustomFeatures} max={MAX_CUSTOM_FEATURES} />
                 </Divided>
                 <Divided>
                   <FormField label={t("stays.rooms.roomSizeSqFt17")} showOptional>

@@ -322,11 +322,13 @@ function BusinessForm({ application }: { application: Application }) {
  * Pins the business: search for the place, or use where the phone is now. The server's reverse
  * geocode then fills whatever address fields are still blank. Same flow as a rental's pickup pin.
  */
-function FindOnMap({
+export function FindOnMap({
   pinned,
   onPicked,
+  searchPlaceholder,
 }: {
   pinned: boolean;
+  searchPlaceholder?: string;
   onPicked: (latitude: string, longitude: string, location: ResolvedLocation | null) => void;
 }) {
   const t = useT();
@@ -379,7 +381,7 @@ function FindOnMap({
     <View style={{ rowGap: 8 }}>
       <PlaceSearch
         onPick={(place) => placePin(place.latitude, place.longitude)}
-        placeholder={t("apply.employer.business.mapPin.search")}
+        placeholder={searchPlaceholder ?? t("apply.employer.business.mapPin.search")}
       />
       <Button
         variant="outline"

@@ -107,6 +107,10 @@ export async function createPartnerStayProperty(payload: {
   min_stay_nights?: number;
   structured_fields?: Record<string, unknown>;
   image_urls?: string[];
+  /** The host's own amenities, beside the checklist (proposal 0032). */
+  custom_amenities?: string[];
+  /** The host's map pin. Guests only ever see it rounded to an area. */
+  pin?: { latitude: string; longitude: string } | null;
 }): Promise<StayProperty> {
   const data = await request(() =>
     getApiClient().POST<StayProperty>("/api/v1/partner/stays/properties", {
@@ -118,10 +122,12 @@ export async function createPartnerStayProperty(payload: {
         house_rules: payload.house_rules ?? "",
         nightly_rate_paise: payload.nightly_rate_paise,
         sharing_count: payload.sharing_count ?? 1,
-        unit_name: payload.unit_name ?? "Standard Room",
+        unit_name: payload.unit_name ?? "",
         min_stay_nights: payload.min_stay_nights ?? 1,
         structured_fields: payload.structured_fields ?? {},
         image_urls: payload.image_urls ?? [],
+        custom_amenities: payload.custom_amenities ?? [],
+        ...(payload.pin ?? {}),
       },
     }),
   );

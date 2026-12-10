@@ -1,9 +1,9 @@
 import { Badge, Button, Card } from "./stays-controls";
 import { EmptyState, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 
 import { type StayProperty, type StayReservation, type StayReservationAction } from "../model";
 import {
@@ -57,6 +57,14 @@ export function PartnerStaysScreen({
     queryFn: fetchPartnerStayProperties,
     enabled: !bookings,
   });
+
+  // As on the website, a host with nothing listed yet goes straight to adding a property.
+  const firstListing = !bookings && propertiesQuery.isSuccess && propertiesQuery.data.length === 0;
+  useFocusEffect(
+    useCallback(() => {
+      if (firstListing) router.replace("/stays/new");
+    }, [firstListing, router]),
+  );
 
   const reservationsQuery = useQuery({
     queryKey: ["partner-stay-reservations"],
@@ -143,7 +151,7 @@ export function PartnerStaysScreen({
               {/* No plans are sold at launch (owner, 8 December 2026): every host is on the free plan. */}
               <Badge tone="success">{tr("stays.plan.free")}</Badge>
             </View>
-            <Button onPress={() => { setEditingProperty(null); setPropertySheetOpen(true); }}>{tr("stays.workspace.addProperty")}</Button>
+            <Button onPress={() => router.push("/stays/new")}>{tr("stays.workspace.addProperty")}</Button>
           </View>
         )}
         <View accessibilityRole="tablist" accessibilityLabel={tr("stays.sections.ariaLabel")} className="flex-row gap-1 rounded-control bg-surface-sunken p-1 lg:hidden">
@@ -186,22 +194,8 @@ export function PartnerStaysScreen({
                 onAction={() => void propertiesQuery.refetch()}
                 actionLabel={tr("common.retry")}
               />
-            ) : properties.length === 0 ? (
-              // The website goes straight to its add-property pages here; the app has none yet.
-              <EmptyState
-                title="No stay properties listed yet"
-                description="Tap 'Add a property' above to list your PG, room, or hostel."
-                action={
-                  <Button
-                    onPress={() => {
-                      setEditingProperty(null);
-                      setPropertySheetOpen(true);
-                    }}
-                  >
-                    {tr("screens.addAProperty")}
-                  </Button>
-                }
-              />
+            ) : firstListing ? (
+              <View />
             ) : current.length === 0 ? (
               <EmptyState
                 title={tr("stays.workspace.noActiveTitle")}
