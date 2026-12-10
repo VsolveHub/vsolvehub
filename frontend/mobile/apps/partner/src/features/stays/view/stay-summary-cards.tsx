@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { COLOR_TOKENS, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
-import { BedDouble, Building2, CalendarClock, CheckCircle2, Star } from "lucide-react-native";
+import { BedDouble, Building2, CalendarClock, CheckCircle2, ChevronRight, Phone, Star } from "lucide-react-native";
 import { Pressable, View, useWindowDimensions } from "react-native";
 
 import { fetchPartnerStaySummary } from "../queries";
@@ -48,31 +48,26 @@ export function StaySummaryCards() {
         </View>
       </Card>
       {data.new_enquiries > 0 || data.pending_visits > 0 ? (
-        <View className="flex-row flex-wrap gap-2">
-          {data.new_enquiries > 0 ? (
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => router.push("/stays/enquiries")}
-              className="self-start rounded-full bg-action px-4 py-2 shadow-sm"
-            >
-              <Text className="text-sm font-bold text-action-text">
-                {t("stays.summary.newEnquiries", { count: data.new_enquiries })}
-              </Text>
-            </Pressable>
-          ) : null}
-          {data.pending_visits > 0 ? (
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => router.push("/stays/visits")}
-              className="flex-row items-center gap-2 self-start rounded-full border border-action bg-surface px-4 py-2"
-            >
-              <CalendarClock size={16} color={COLOR_TOKENS.action} />
-              <Text className="text-sm font-bold text-action">
-                {t("stays.summary.pendingVisits", { count: data.pending_visits })}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+        <Card padding="none">
+          <Text className="px-3 pt-3 text-xs font-semibold uppercase tracking-wide text-text-muted">{t("stays.summary.needsReply")}</Text>
+          {[
+            { count: data.new_enquiries, key: "stays.summary.newEnquiries", href: "/stays/enquiries" as const, Icon: Phone },
+            { count: data.pending_visits, key: "stays.summary.pendingVisits", href: "/stays/visits" as const, Icon: CalendarClock },
+          ]
+            .filter((row) => row.count > 0)
+            .map(({ count, key, href, Icon }, index) => (
+              <Pressable
+                key={href}
+                accessibilityRole="link"
+                onPress={() => router.push(href)}
+                className={cn("min-h-12 flex-row items-center gap-3 px-3", index > 0 && "border-t border-line")}
+              >
+                <Icon size={18} color={COLOR_TOKENS.action} />
+                <Text className="min-w-0 flex-1 text-sm font-semibold text-text">{t(key, { count })}</Text>
+                <ChevronRight size={18} color={COLOR_TOKENS.textMuted} />
+              </Pressable>
+            ))}
+        </Card>
       ) : null}
     </View>
   );

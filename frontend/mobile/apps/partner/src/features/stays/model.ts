@@ -225,19 +225,20 @@ export interface StayReservation {
 
 export type StayReservationAction = "check_in" | "check_out" | "no_show" | "cancel";
 
-export const STAY_RESERVATION_STATUS_LABELS: Record<string, string> = {
-  HELD: "Held",
-  PAYMENT_PENDING: "Payment pending",
-  CONFIRMED: "Confirmed",
-  CHECKED_IN: "Checked in",
-  CHECKED_OUT: "Checked out",
-  CANCELLED: "Cancelled",
-  NO_SHOW: "No show",
+const RESERVATION_STATUS_KEYS: Record<string, string> = {
+  HELD: "held",
+  PAYMENT_PENDING: "paymentPending",
+  CONFIRMED: "confirmed",
+  CHECKED_IN: "checkedIn",
+  CHECKED_OUT: "checkedOut",
+  CANCELLED: "cancelled",
+  NO_SHOW: "noShow",
 };
 
-export function stayReservationStatusLabel(status: string | undefined): string {
-  if (!status) return "Unknown";
-  return STAY_RESERVATION_STATUS_LABELS[status] ?? status;
+export function stayReservationStatusLabel(status: string | undefined, t: (key: string) => string): string {
+  if (!status) return t("stays.status.unknown");
+  const key = RESERVATION_STATUS_KEYS[status];
+  return key ? t(`stays.reservationStatus.${key}`) : status;
 }
 
 export function stayReservationTone(

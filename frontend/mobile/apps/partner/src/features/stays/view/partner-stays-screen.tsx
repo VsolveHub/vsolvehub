@@ -1,4 +1,4 @@
-import { Badge, Button, Card } from "./stays-controls";
+import { Badge, Button } from "./stays-controls";
 import { EmptyState, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -135,23 +135,22 @@ export function PartnerStaysScreen({
     <View className="flex-1 bg-canvas">
       <ScrollView showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="mx-auto w-full max-w-5xl gap-6 px-4 py-6 pb-24"
+        contentContainerClassName="mx-auto w-full max-w-5xl gap-4 px-4 py-4 pb-24"
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />}
       >
         {bookings ? (
           <View>
-            <Text className="text-xs font-semibold uppercase tracking-[2.16px] text-action">{tr("stays.bookings.eyebrow")}</Text>
-            <Text className="mt-1 text-2xl font-extrabold text-navy-900">{tr("stays.bookings.heading")}</Text>
+            <Text accessibilityRole="header" className="text-xl font-extrabold text-navy-900">{tr("stays.bookings.heading")}</Text>
             <Text className="mt-1 text-sm text-text-secondary">{tr("stays.bookings.intro")}</Text>
           </View>
         ) : (
-          <View className="flex-row flex-wrap items-center justify-between gap-3">
-            <View className="flex-row flex-wrap items-center gap-2">
-              <Text className="text-2xl font-extrabold text-navy-900">{tr("stays.workspace.heading")}</Text>
+          <View className="flex-row items-center justify-between gap-3">
+            <View className="min-w-0 flex-1 items-start gap-1">
+              <Text accessibilityRole="header" className="text-xl font-extrabold text-navy-900">{tr("stays.workspace.heading")}</Text>
               {/* No plans are sold at launch (owner, 8 December 2026): every host is on the free plan. */}
               <Badge tone="success">{tr("stays.plan.free")}</Badge>
             </View>
-            <Button onPress={() => router.push("/stays/new")}>{tr("stays.workspace.addProperty")}</Button>
+            <Button size="sm" onPress={() => router.push("/stays/new")}>{tr("stays.workspace.addProperty")}</Button>
           </View>
         )}
         <View accessibilityRole="tablist" accessibilityLabel={tr("stays.sections.ariaLabel")} className="flex-row gap-1 rounded-control bg-surface-sunken p-1 lg:hidden">
@@ -202,7 +201,7 @@ export function PartnerStaysScreen({
                 description={tr("stays.workspace.noActiveDescription")}
               />
             ) : (
-              <View className="gap-4">{current.map(propertyCard)}</View>
+              <View className="gap-3">{current.map(propertyCard)}</View>
             )}
 
             {archived.length > 0 ? (
@@ -224,7 +223,7 @@ export function PartnerStaysScreen({
         )}
 
         {bookings && (
-          <Card padding="lg">
+          <View>
             {reservationsQuery.isLoading ? (
               <View className="items-center py-12">
                 <Spinner />
@@ -253,7 +252,7 @@ export function PartnerStaysScreen({
                 ))}
               </View>
             )}
-          </Card>
+          </View>
         )}
       </ScrollView>
 

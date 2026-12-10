@@ -68,6 +68,7 @@ const en: Catalog = {
   "stays.summary.available": "🟢 Available",
   "stays.summary.booked": "🔴 Booked",
   "stays.summary.reviews": "Reviews",
+  "stays.summary.needsReply": "Needs your reply",
   "stays.summary.newEnquiries": { one: "{count} new enquiry to call", other: "{count} new enquiries to call" },
   "stays.summary.pendingVisits": { one: "{count} visit request to answer", other: "{count} visit requests to answer" },
 
@@ -541,6 +542,7 @@ const te: Catalog = {
   "stays.summary.available": "🟢 ఖాళీగా ఉన్నవి",
   "stays.summary.booked": "🔴 బుక్ అయినవి",
   "stays.summary.reviews": "రివ్యూలు",
+  "stays.summary.needsReply": "మీ జవాబు కావాలి",
   "stays.summary.newEnquiries": { one: "కాల్ చేయాల్సిన {count} కొత్త ఎంక్వైరీ", other: "కాల్ చేయాల్సిన {count} కొత్త ఎంక్వైరీలు" },
   "stays.summary.pendingVisits": { one: "జవాబు ఇవ్వాల్సిన {count} విజిట్ రిక్వెస్ట్", other: "జవాబు ఇవ్వాల్సిన {count} విజిట్ రిక్వెస్ట్‌లు" },
 
@@ -1014,6 +1016,7 @@ const hi: Catalog = {
   "stays.summary.available": "🟢 खाली",
   "stays.summary.booked": "🔴 बुक हो चुके",
   "stays.summary.reviews": "रिव्यू",
+  "stays.summary.needsReply": "आपके जवाब का इंतज़ार",
   "stays.summary.newEnquiries": { one: "कॉल करने के लिए {count} नई पूछताछ", other: "कॉल करने के लिए {count} नई पूछताछ" },
   "stays.summary.pendingVisits": { one: "जवाब देने के लिए {count} विज़िट रिक्वेस्ट", other: "जवाब देने के लिए {count} विज़िट रिक्वेस्ट" },
 

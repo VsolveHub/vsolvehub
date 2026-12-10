@@ -1,5 +1,6 @@
-// Ported from frontend/apps/partner/features/stays/view/property-card.tsx. The website opens
-// details, photos and visiting hours inside the card; the app keeps its sheets for them.
+// Ported from frontend/apps/partner/features/stays/view/property-card.tsx, laid out as a compact
+// row in the app. The website opens details, photos and visiting hours inside the card; the app
+// keeps its sheets for them.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { COLOR_TOKENS, PhotoViewer, Text, WholePhoto, cn, useSwipe, useT } from "@vsolve/mobile-ui";
@@ -7,10 +8,7 @@ import {
   Archive,
   BedDouble,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Clock3,
-  Expand,
   Images,
   MapPin,
   PauseCircle,
@@ -64,7 +62,6 @@ export function PropertyCard({
   onManagePhotos: (property: StayProperty) => void;
 }) {
   const t = useT();
-  const wide = useWindowDimensions().width >= 640;
   const qc = useQueryClient();
   const router = useRouter();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -116,64 +113,54 @@ export function PropertyCard({
   menuItems.push({ label: t("stays.card.archive"), Icon: Archive, onPress: () => act.mutate("archive"), danger: true });
 
   return (
-    <Card padding="none" className="overflow-hidden shadow-sm">
-      <View style={{ flexDirection: wide ? "row" : "column" }}>
-        <View
-          className="relative overflow-hidden bg-surface-sunken"
-          style={wide ? { width: 240, minHeight: 180 } : { width: "100%", aspectRatio: 4 / 3 }}
-        >
+    <Card padding="none" className="gap-3 p-3 shadow-sm">
+      <View className="flex-row gap-3">
+        <View className="relative size-24 overflow-hidden rounded-control bg-surface-sunken">
           <CardPhotos photos={photos} title={property.title} />
-          <View className="absolute right-2 top-2">
-            <Badge tone={status.tone}>{status.label}</Badge>
-          </View>
         </View>
-        <View className="min-w-0 flex-1 gap-3 p-4">
-          <View className={cn("gap-2", wide && "flex-row items-start justify-between gap-3")}>
-            <Text className="min-w-0 shrink text-lg font-semibold text-navy-900">{property.title}</Text>
-            {/* One clear next step on the left, everything else under Manage on the right. */}
-            <View className="flex-row items-center justify-between gap-2">
-              {archived ? (
-                <Button size="sm" variant="outline" disabled={act.isPending} onPress={() => act.mutate("restore")}>
-                  {t("stays.card.restore")}
-                </Button>
-              ) : unpublished ? (
-                <Button size="sm" onPress={() => router.push(stepPath(property.id, firstOpenStep(property)))}>
-                  {t("stays.card.setup.finish")}
-                </Button>
-              ) : (
-                <Button size="sm" variant="secondary" onPress={() => onManageRooms(property)}>
-                  {t("stays.card.rooms")}
-                </Button>
-              )}
-              {!archived ? <ManageMenu title={property.title} items={menuItems} disabled={act.isPending} /> : null}
+        <View className="min-w-0 flex-1 gap-1">
+          <Text numberOfLines={2} className="text-base font-semibold text-navy-900">{property.title}</Text>
+          <Badge tone={status.tone}>{status.label}</Badge>
+          {property.location_text ? (
+            <View className="flex-row items-center gap-1">
+              <MapPin size={12} color={COLOR_TOKENS.textSecondary} />
+              <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-text-secondary">{property.location_text}</Text>
             </View>
-          </View>
-          <View className="gap-1">
-            {property.location_text ? (
-              <View className="flex-row items-center gap-1">
-                <MapPin size={14} color={COLOR_TOKENS.textSecondary} />
-                <Text className="shrink text-sm text-text-secondary">{property.location_text}</Text>
-              </View>
-            ) : null}
-            <Text className="text-sm text-text-secondary">
-              {from
-                ? `${t("stays.card.fromPrice", { price: formatPaise(from.amount_paise), period: t(`stays.price.per.${from.period}`) })} · `
-                : ""}
-              {t("stays.card.roomsAvailable", {
-                available: rooms.reduce((n, unit) => n + (unit.available_count ?? 0), 0),
-                total: rooms.reduce((n, unit) => n + (unit.quantity ?? 0), 0),
-              })}
-            </Text>
-            {note ? <Text className="text-xs text-text-secondary">{note}</Text> : null}
-            {(property.moderation_status === "REJECTED" || property.moderation_status === "REMOVED") &&
-            property.moderation_reason ? (
-              <Text className="text-sm text-danger-text">{property.moderation_reason}</Text>
-            ) : null}
-          </View>
-          {actionError ? (
-            <Text accessibilityRole="alert" className="text-sm text-danger-text">{actionError}</Text>
           ) : null}
+          <Text className="text-xs text-text-secondary">
+            {from
+              ? `${t("stays.card.fromPrice", { price: formatPaise(from.amount_paise), period: t(`stays.price.per.${from.period}`) })} · `
+              : ""}
+            {t("stays.card.roomsAvailable", {
+              available: rooms.reduce((n, unit) => n + (unit.available_count ?? 0), 0),
+              total: rooms.reduce((n, unit) => n + (unit.quantity ?? 0), 0),
+            })}
+          </Text>
         </View>
+      </View>
+      {note ? <Text className="text-xs text-text-secondary">{note}</Text> : null}
+      {(property.moderation_status === "REJECTED" || property.moderation_status === "REMOVED") && property.moderation_reason ? (
+        <Text className="text-sm text-danger-text">{property.moderation_reason}</Text>
+      ) : null}
+      {actionError ? (
+        <Text accessibilityRole="alert" className="text-sm text-danger-text">{actionError}</Text>
+      ) : null}
+      {/* One clear next step on the left, everything else under Manage on the right. */}
+      <View className="flex-row items-center justify-between gap-2 border-t border-line pt-3">
+        {archived ? (
+          <Button size="sm" variant="outline" disabled={act.isPending} onPress={() => act.mutate("restore")}>
+            {t("stays.card.restore")}
+          </Button>
+        ) : unpublished ? (
+          <Button size="sm" onPress={() => router.push(stepPath(property.id, firstOpenStep(property)))}>
+            {t("stays.card.setup.finish")}
+          </Button>
+        ) : (
+          <Button size="sm" variant="secondary" onPress={() => onManageRooms(property)}>
+            {t("stays.card.rooms")}
+          </Button>
+        )}
+        {!archived ? <ManageMenu title={property.title} items={menuItems} disabled={act.isPending} /> : null}
       </View>
     </Card>
   );
@@ -182,7 +169,6 @@ export function PropertyCard({
 /** Whole photos: a phone swipes between them and taps one to see it full screen. */
 function CardPhotos({ photos, title }: { photos: string[]; title: string }) {
   const t = useT();
-  const wide = useWindowDimensions().width >= 640;
   const [index, setIndex] = useState(0);
   const [viewerOpen, setViewerOpen] = useState(false);
   const current = Math.min(index, Math.max(photos.length - 1, 0));
@@ -195,7 +181,7 @@ function CardPhotos({ photos, title }: { photos: string[]; title: string }) {
   if (!url) {
     return (
       <View className="flex-1 items-center justify-center">
-        <Text className="text-sm text-text-muted">{t("screens.noPhotosYet")}</Text>
+        <Text className="text-center text-xs text-text-muted">{t("screens.noPhotosYet")}</Text>
       </View>
     );
   }
@@ -209,22 +195,6 @@ function CardPhotos({ photos, title }: { photos: string[]; title: string }) {
       >
         <WholePhoto src={url} alt={title} className="flex-1" />
       </Pressable>
-      {wide && photos.length > 1 ? (
-        <>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("stays.carousel.previous")} onPress={() => go(-1)} className="absolute left-2 top-1/2 size-9 -translate-y-4 items-center justify-center rounded-full border border-line bg-surface">
-            <ChevronLeft size={16} color={COLOR_TOKENS.textLink} />
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("stays.carousel.next")} onPress={() => go(1)} className="absolute right-2 top-1/2 size-9 -translate-y-4 items-center justify-center rounded-full border border-line bg-surface">
-            <ChevronRight size={16} color={COLOR_TOKENS.textLink} />
-          </Pressable>
-        </>
-      ) : null}
-      <View pointerEvents="none" className="absolute bottom-2 left-2 flex-row items-center gap-1 rounded-control border border-line bg-surface px-2 py-0.5">
-        <Expand size={12} color={COLOR_TOKENS.textSecondary} />
-        {photos.length > 1 ? (
-          <Text className="text-[11px] font-semibold text-text-secondary">{current + 1} / {photos.length}</Text>
-        ) : null}
-      </View>
       <PhotoViewer
         open={viewerOpen}
         onOpenChange={setViewerOpen}
