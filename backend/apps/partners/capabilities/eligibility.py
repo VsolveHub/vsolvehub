@@ -17,6 +17,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.catalog.models import ServiceVariant
+from apps.identity.account_status import pending_deletion_user_ids
 from apps.locations.models import ServiceArea
 from apps.partners.exceptions import (
     CapabilityNotApprovedError,
@@ -313,10 +314,14 @@ def has_approved_application(partner: PartnerProfile) -> bool:
     offboarding the application turns everything off at once, without touching capabilities, and
     reinstating turns it back on.
     """
-    return PartnerApplication.objects.filter(
-        partner=partner,
-        status=PartnerApplication.Status.APPROVED,
-    ).exists()
+    return (
+        PartnerApplication.objects.exclude(partner__user_id__in=pending_deletion_user_ids())
+        .filter(
+            partner=partner,
+            status=PartnerApplication.Status.APPROVED,
+        )
+        .exists()
+    )
 
 
 def is_approved_employer(partner: PartnerProfile) -> bool:
@@ -325,11 +330,15 @@ def is_approved_employer(partner: PartnerProfile) -> bool:
     The application review is the job-posting permission; no separate A10 capability.
     Mirrors ``is_approved_stay_host``.
     """
-    return PartnerApplication.objects.filter(
-        partner=partner,
-        status=PartnerApplication.Status.APPROVED,
-        track=PartnerApplication.Track.EMPLOYER,
-    ).exists()
+    return (
+        PartnerApplication.objects.exclude(partner__user_id__in=pending_deletion_user_ids())
+        .filter(
+            partner=partner,
+            status=PartnerApplication.Status.APPROVED,
+            track=PartnerApplication.Track.EMPLOYER,
+        )
+        .exists()
+    )
 
 
 def is_approved_stay_host(partner: PartnerProfile) -> bool:
@@ -338,11 +347,15 @@ def is_approved_stay_host(partner: PartnerProfile) -> bool:
     For stay hosts the application review *is* the stay permission; they never request a
     separate A9 capability.
     """
-    return PartnerApplication.objects.filter(
-        partner=partner,
-        status=PartnerApplication.Status.APPROVED,
-        track=PartnerApplication.Track.STAY_HOST,
-    ).exists()
+    return (
+        PartnerApplication.objects.exclude(partner__user_id__in=pending_deletion_user_ids())
+        .filter(
+            partner=partner,
+            status=PartnerApplication.Status.APPROVED,
+            track=PartnerApplication.Track.STAY_HOST,
+        )
+        .exists()
+    )
 
 
 def is_approved_rental_owner(partner: PartnerProfile) -> bool:
@@ -351,11 +364,15 @@ def is_approved_rental_owner(partner: PartnerProfile) -> bool:
     For rental owners the application review *is* the rental permission; they never request
     a separate A7 capability. Mirrors ``is_approved_stay_host``.
     """
-    return PartnerApplication.objects.filter(
-        partner=partner,
-        status=PartnerApplication.Status.APPROVED,
-        track=PartnerApplication.Track.RENTAL_OWNER,
-    ).exists()
+    return (
+        PartnerApplication.objects.exclude(partner__user_id__in=pending_deletion_user_ids())
+        .filter(
+            partner=partner,
+            status=PartnerApplication.Status.APPROVED,
+            track=PartnerApplication.Track.RENTAL_OWNER,
+        )
+        .exists()
+    )
 
 
 def gate_states(partner: PartnerProfile) -> list[GateState]:

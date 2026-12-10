@@ -1,24 +1,51 @@
 import { webBaseUrl } from "@vsolve/mobile-core";
 import { describeError } from "@vsolve/query/native";
-import { AppHeader, COLOR_TOKENS, Button, ErrorState, Spinner, Text, formatMoney } from "@vsolve/mobile-ui";
+import { Badge, Button, ErrorState, Spinner, Text, formatMoney } from "@vsolve/mobile-ui";
 import * as Clipboard from "expo-clipboard";
-import { useRouter } from "expo-router";
+import {
+  Award,
+  Check,
+  CheckCircle,
+  Copy,
+  Gift,
+  MessageCircle,
+  Share2,
+  Users,
+} from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, RefreshControl, ScrollView, Share, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle, Path } from "react-native-svg";
+import { Linking, Pressable, Share, View } from "react-native";
 
-import { referralLink, referralOfferCopy, shareMessageWith } from "@/features/referral/model";
+import {
+  holdExplanation,
+  referralLink,
+  referralOfferCopy,
+  referralRewardLine,
+  rewardLabel,
+  shareMessageWith,
+} from "@/features/referral/model";
 
-import { useCustomerReferral, useReferralAttributions } from "../queries";
+import {
+  useCustomerReferral,
+  useReferralAttributions,
+  type CustomerReferralSummary,
+  type ReferralAttribution,
+} from "../queries";
+import {
+  AccountCard,
+  EmptyCard,
+  LoadMoreButton,
+  WelcomeRewardBanner,
+  formatDate,
+} from "./account-kit";
+import { AccountPageShell, AccountSection } from "./account-page-shell";
 
+/**
+ * Refer & Earn, the website's screen (`features/referral/view/*`): the share card with the
+ * rewards summary, the milestone tiers, and the referred-friends history.
+ */
 export function ReferralScreen({ embedded = false }: { embedded?: boolean } = {}) {
-  const insets = useSafeAreaInsets();
-  const router = useRouter();
   const referralQuery = useCustomerReferral();
   const attributionsQuery = useReferralAttributions();
-
-  const [copied, setCopied] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const onRefresh = async () => {
@@ -27,172 +54,328 @@ export function ReferralScreen({ embedded = false }: { embedded?: boolean } = {}
     setRefreshing(false);
   };
 
-  // Everything on the share card is the server's: the customer's own code, the link the web
-  // credits (`/signup?ref=`), the server's share message, and the published program's amounts.
-  const summary = referralQuery.data;
-  const referralCode = summary?.code ?? "";
-  const shareLink = referralCode ? referralLink(webBaseUrl(), referralCode) : "";
-  const shareMessage = summary ? shareMessageWith(summary.share_message, summary.share_url, shareLink) : "";
-  const offer = referralOfferCopy(summary?.active_program);
-
-  const copyToClipboard = async () => {
-    await Clipboard.setStringAsync(shareLink);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  };
-
-  const handleShare = async () => {
-    try {
-      await Share.share({
-        message: shareMessage,
-        url: shareLink,
-        title: "Join V Solve Hub",
-      });
-    } catch {
-      // User cancelled or share failed
-    }
-  };
-
-  const content = referralQuery.isPending ? (
-    <View className="py-12 items-center justify-center">
-      <Spinner size="sm" />
-      <Text className="mt-2 text-sm text-text-muted">Loading your referral program…</Text>
+  const content = referralQuery.isLoading ? (
+    <View className="min-h-[300px] flex-row items-center justify-center gap-2">
+      <Spinner size="md" />
+      <Text className="text-sm text-text-secondary">Loading your referral rewards…</Text>
     </View>
-  ) : referralQuery.isError ? (
+  ) : referralQuery.isError || !referralQuery.data ? (
     <ErrorState
       title="Could not load referral details"
-      message={referralQuery.error ? describeError(referralQuery.error, "read").message : "Please try again"}
-      actionLabel="Try again"
+      message={
+        referralQuery.error
+          ? describeError(referralQuery.error, "read").message
+          : "We encountered an issue checking your referral code. Please try again."
+      }
+      actionLabel="Retry"
       onAction={() => void referralQuery.refetch()}
     />
   ) : (
-    <>
-          {/* Share Hero Card */}
-          <View className="overflow-hidden rounded-2xl bg-[#0B162C] p-5 shadow-sm">
-            <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">
-              Invite Friends & Earn
-            </Text>
-            <Text className="mt-1 text-2xl font-extrabold text-white">{offer.headline}</Text>
-            <Text className="mt-1 text-xs text-text-muted leading-relaxed">{offer.sentence}</Text>
+    <View className="gap-6">
+      <WelcomeRewardBanner />
+      <ReferralShareCard summary={referralQuery.data} />
+      <ReferralTiersStepper summary={referralQuery.data} />
+      <ReferralAttributionsList
+        attributions={attributionsQuery.items}
+        holdDays={referralQuery.data.referral_hold_working_days}
+      />
+      <LoadMoreButton
+        hasMore={attributionsQuery.hasMore}
+        loading={attributionsQuery.loadingMore}
+        onLoadMore={attributionsQuery.loadMore}
+        label="Show more referrals"
+      />
+    </View>
+  );
 
-            {/* Code Box */}
-            <View className="mt-4 flex-row items-center justify-between rounded-xl border border-white/20 bg-white/10 px-4 py-3">
-              <View>
-                <Text className="text-xs font-medium text-text-muted">YOUR REFERRAL CODE</Text>
-                <Text className="text-lg font-mono font-bold tracking-widest text-action-strong">
-                  {referralCode}
-                </Text>
-              </View>
-              <Pressable
-                onPress={copyToClipboard}
-                className="rounded-lg bg-white px-3 py-1.5 active:bg-surface-sunken"
-              >
-                <Text className="text-xs font-bold text-[#0B162C]">
-                  {copied ? "Copied! ✓" : "Copy"}
-                </Text>
-              </Pressable>
+  const section = (
+    <AccountSection
+      title="Refer Friends & Earn"
+      description="Invite friends to Vsolve. Rewards follow the published program: wallet balance, V Coins, or both."
+      collapseHeaderOnMobile
+    >
+      {content}
+    </AccountSection>
+  );
+
+  if (embedded) return section;
+  return (
+    <AccountPageShell activeTab="referrals" onRefresh={onRefresh} refreshing={refreshing}>
+      {section}
+    </AccountPageShell>
+  );
+}
+
+function ReferralShareCard({ summary }: { summary: CustomerReferralSummary }) {
+  const [copied, setCopied] = useState(false);
+  const shareLink = referralLink(webBaseUrl(), summary.code);
+  const shareMessage = shareMessageWith(summary.share_message, summary.share_url, shareLink);
+  const offer = referralOfferCopy(summary.active_program);
+
+  const handleCopy = async () => {
+    try {
+      await Clipboard.setStringAsync(shareLink);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard denied; the share buttons remain.
+    }
+  };
+  const handleShare = async () => {
+    try {
+      await Share.share({ message: shareMessage, url: shareLink, title: "Join V Solve Hub" });
+    } catch {
+      // Dismissed or unsupported; the copy and WhatsApp buttons remain.
+    }
+  };
+  const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareMessage)}`;
+
+  return (
+    <AccountCard className="p-6 md:p-8">
+      <View className="gap-6 lg:flex-row lg:items-center lg:justify-between">
+        <View className="min-w-0 flex-1">
+          <View className="flex-row items-center gap-2">
+            <View className="size-9 items-center justify-center rounded-xl bg-orange-50">
+              <Gift size={20} color="#EA580C" />
+            </View>
+            <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">Invite Friends &amp; Earn</Text>
+          </View>
+
+          <Text className="mt-3 text-2xl font-extrabold tracking-tight text-navy-900 md:text-3xl">{offer.headline}</Text>
+          <Text className="mt-1.5 max-w-prose text-xs leading-relaxed text-text-secondary">
+            {offer.sentence} A code applies only when a new customer signs up — it cannot be attached later.
+          </Text>
+
+          <View className="mt-5 flex-row flex-wrap items-center gap-3">
+            <View className="flex-row items-center rounded-xl border border-dashed border-[#EA580C]/40 bg-orange-50/40 px-3.5 py-2">
+              <Text className="mr-2 text-xs font-medium text-text-muted">Your Code:</Text>
+              <Text selectable className="font-mono text-base font-extrabold tracking-wider text-[#EA580C]">
+                {summary.code}
+              </Text>
             </View>
 
-            {/* Share CTA */}
-            <Button
-              onPress={handleShare}
-              className="mt-4 bg-action"
+            <Button variant="outline" className="h-10 px-4" onPress={() => void handleCopy()}>
+              <View className="flex-row items-center gap-1.5">
+                {copied ? <Check size={16} color="#059669" /> : <Copy size={16} color="#0F172A" />}
+                <Text className="text-xs font-semibold text-text">{copied ? "Copied!" : "Copy Link"}</Text>
+              </View>
+            </Button>
+
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => void Linking.openURL(whatsappUrl)}
+              className="h-10 flex-row items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 shadow-xs active:bg-emerald-700"
             >
-              Share with friends
+              <MessageCircle size={16} color="#FFFFFF" />
+              <Text className="text-xs font-bold text-white">Share on WhatsApp</Text>
+            </Pressable>
+
+            <Button variant="outline" className="h-10 px-4" onPress={() => void handleShare()}>
+              <View className="flex-row items-center gap-1.5">
+                <Share2 size={16} color="#0F172A" />
+                <Text className="text-xs font-semibold text-text">Share</Text>
+              </View>
             </Button>
           </View>
+        </View>
 
-          {/* Program Stats */}
-          <View className="flex-row gap-3">
-            <View className="flex-1 rounded-2xl border border-line bg-white p-4 shadow-xs">
-              <Text className="text-xs text-text-muted">Friends Invited</Text>
-              <Text className="mt-1 text-2xl font-extrabold text-navy-900">
-                {summary?.invited_count ?? 0}
+        <ReferralStats summary={summary} />
+      </View>
+    </AccountCard>
+  );
+}
+
+function ReferralStats({ summary }: { summary: CustomerReferralSummary }) {
+  const earned = rewardLabel(summary.total_earned_paise, summary.total_earned_coins) || "0 V Coins";
+  const onTheWay = rewardLabel(summary.on_the_way_paise, summary.on_the_way_coins);
+  const rows: Array<[string, number]> = [
+    ["Friends invited", summary.invited_count],
+    ["Successful referrals", summary.successful_referral_count],
+    ["Reward on the way", summary.reward_on_the_way_count],
+    ["Waiting for first booking", summary.waiting_booking_count],
+  ];
+  const nextTierCopy =
+    summary.next_tier_min != null && summary.referrals_to_next_tier != null
+      ? `${summary.referrals_to_next_tier} more successful referral${
+          summary.referrals_to_next_tier === 1 ? "" : "s"
+        } to reach the next tier`
+      : "You are on the top tier";
+
+  return (
+    <View className="gap-3 rounded-2xl border border-[#eee9e0] bg-[#FAF9F7] p-5 lg:min-w-[260px]">
+      <View>
+        <Text className="text-[11px] font-bold uppercase tracking-wider text-text-muted">Rewards earned</Text>
+        <Text className="mt-1 text-2xl font-extrabold text-emerald-700">{earned}</Text>
+        {onTheWay ? <Text className="mt-1 text-xs font-semibold text-navy-900">On the way: {onTheWay}</Text> : null}
+      </View>
+
+      <View className="gap-1.5 border-t border-[#eee9e0] pt-2.5">
+        {rows.map(([label, value]) => (
+          <View key={label} className="flex-row items-center justify-between gap-3">
+            <Text className="flex-1 text-xs text-text-secondary">{label}</Text>
+            <Text className="text-xs font-bold text-navy-900">{value}</Text>
+          </View>
+        ))}
+      </View>
+
+      <View className="border-t border-[#eee9e0] pt-2.5">
+        {summary.current_tier_min != null ? (
+          <Text className="text-[11px] font-semibold text-navy-900">Current tier: from referral #{summary.current_tier_min}</Text>
+        ) : null}
+        <Text className="text-[11px] text-text-secondary">{nextTierCopy}</Text>
+      </View>
+    </View>
+  );
+}
+
+function ReferralTiersStepper({ summary }: { summary: CustomerReferralSummary }) {
+  const tiers = summary.active_program?.tiers || [];
+  const currentCount = summary.successful_referral_count;
+  if (tiers.length === 0) return null;
+
+  return (
+    <AccountCard className="p-6 md:p-8">
+      <View className="flex-row flex-wrap items-center justify-between gap-2 border-b border-[#eee9e0] pb-4">
+        <View className="flex-row items-center gap-2">
+          <Award size={20} color="#EA580C" />
+          <Text className="text-base font-bold text-navy-900">Milestone Reward Tiers</Text>
+        </View>
+        <Text className="text-xs text-text-muted">
+          Current: <Text className="text-xs font-bold text-navy-900">{currentCount} completed referrals</Text>
+        </Text>
+      </View>
+
+      <View className="mt-6 gap-4 sm:flex-row sm:flex-wrap">
+        {tiers.map((tier, idx) => {
+          const minCount = tier.min_qualified_referrals ?? idx + 1;
+          const isReached = currentCount >= minCount;
+          const referrerRewardPaise = tier.referrer_wallet_paise ?? 0;
+          const referrerCoins = tier.referrer_coins_amount ?? 0;
+          return (
+            <View
+              key={idx}
+              className={`rounded-xl border p-4 sm:min-w-[200px] sm:flex-1 ${
+                isReached ? "border-emerald-300 bg-emerald-50/40 shadow-xs" : "border-[#e7e2da] bg-[#FAF9F7]/70"
+              }`}
+            >
+              <View className="flex-row items-center justify-between">
+                <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">Tier {idx + 1}</Text>
+                {isReached ? (
+                  <Badge tone="success">
+                    <View className="flex-row items-center gap-1">
+                      <CheckCircle size={12} color="#166534" />
+                      <Text className="text-xs font-semibold text-success-text">Unlocked</Text>
+                    </View>
+                  </Badge>
+                ) : (
+                  <Badge tone="neutral">At {minCount}+ Friends</Badge>
+                )}
+              </View>
+
+              <View className="mt-3">
+                {referrerRewardPaise > 0 ? (
+                  <Text>
+                    <Text className="text-xl font-extrabold text-navy-900">{formatMoney(referrerRewardPaise)}</Text>
+                    <Text className="text-xs font-medium text-text-secondary"> wallet per friend</Text>
+                  </Text>
+                ) : null}
+                {referrerCoins > 0 ? (
+                  <Text className={referrerRewardPaise > 0 ? "mt-1" : ""}>
+                    <Text className="text-xl font-extrabold text-navy-900">{referrerCoins}</Text>
+                    <Text className="text-xs font-medium text-text-secondary"> V Coins per friend</Text>
+                  </Text>
+                ) : null}
+              </View>
+
+              <Text className="mt-2 text-[11px] leading-tight text-text-secondary">
+                Applies once you reach {minCount} successfully verified friends.
               </Text>
             </View>
-            <View className="flex-1 rounded-2xl border border-line bg-white p-4 shadow-xs">
-              <Text className="text-xs text-text-muted">Earned Rewards</Text>
-              <Text className="mt-1 text-2xl font-extrabold text-success-text">
-                {formatMoney(summary?.total_earned_paise ?? 0)}
-              </Text>
-            </View>
-          </View>
+          );
+        })}
+      </View>
+    </AccountCard>
+  );
+}
 
-          {/* Invited Friends / Attributions */}
-          <View className="rounded-2xl border border-line bg-white p-4 shadow-xs">
-            <Text className="text-base font-bold text-navy-900">Friends invited</Text>
-            {attributionsQuery.isPending ? (
-              <View className="py-6 items-center">
-                <Spinner size="sm" />
-              </View>
-            ) : attributionsQuery.data && attributionsQuery.data.length > 0 ? (
-              <View className="mt-3 divide-y divide-surface-sunken">
-                {attributionsQuery.data.map((item) => (
-                  <View key={item.id} className="flex-row items-center justify-between py-3">
-                    <View className="flex-1 min-w-0 pr-2">
-                      <Text className="text-sm font-semibold text-navy-900">
-                        {item.referee_display || "Invited friend"}
-                      </Text>
-                      <Text className="text-xs text-text-muted mt-0.5">
-                        {new Date(item.attributed_at).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </Text>
-                    </View>
-                    <View className="rounded-full bg-success-surface px-2.5 py-0.5 border border-success-line">
-                      <Text className="text-xs font-bold text-success-text">
-                        {item.status.replace("_", " ")}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            ) : (
-              <View className="py-8 items-center justify-center">
-                <Svg viewBox="0 0 24 24" width={32} height={32} fill="none" stroke={COLOR_TOKENS.textMuted} strokeWidth={1.5}>
-                  <Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                  <Circle cx={9} cy={7} r={4} />
-                  <Path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                  <Path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                </Svg>
-                <Text className="mt-2 text-sm text-text-muted">No referrals yet</Text>
-                <Text className="text-xs text-text-muted">Share your code to earn wallet cash and coins!</Text>
-              </View>
-            )}
-          </View>
-        </>
-      );
+function statusMeta(attr: ReferralAttribution) {
+  switch (attr.status) {
+    case "REWARDED":
+      return { label: "Reward added", tone: "success" as const, description: "Your reward has been added" };
+    case "QUALIFIED":
+      return {
+        label: "Reward on the way",
+        tone: "info" as const,
+        description: attr.reward_available_at
+          ? `Booked · reward on ${formatDate(attr.reward_available_at)}`
+          : "Booked · reward coming soon",
+      };
+    case "INELIGIBLE":
+      return { label: "Not eligible", tone: "neutral" as const, description: "This referral did not qualify" };
+    case "REVERSED":
+      return { label: "Reversed", tone: "neutral" as const, description: "This reward was withdrawn" };
+    case "PENDING":
+    default:
+      return { label: "Waiting for booking", tone: "warning" as const, description: "Joined · no completed booking yet" };
+  }
+}
 
-  if (embedded) {
-    return <View className="gap-5">{content}</View>;
+function ReferralAttributionsList({ attributions, holdDays }: { attributions: ReferralAttribution[]; holdDays: number }) {
+  if (attributions.length === 0) {
+    return (
+      <EmptyCard
+        icon={<Users size={24} color="#64748B" />}
+        title="No invited friends yet"
+        message="Share your referral link on WhatsApp or social media. When friends sign up, they will appear here."
+      />
+    );
   }
 
   return (
-    <View className="flex-1 bg-warm-50" style={{ paddingTop: Math.max(insets.top, 20) }}>
-      <AppHeader
-        title="Refer & Earn"
-        subtitle="Invite friends to earn rewards"
-        backLabel="Back to Profile"
-        onBack={() => {
-          if (router.canGoBack()) {
-            router.back();
-          } else {
-            router.push("/account");
-          }
-        }}
-      />
-      <ScrollView
-        className="flex-1 bg-warm-50"
-        contentContainerClassName="px-4 pb-24 pt-2 gap-4"
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
-        }
-      >
-        {content}
-      </ScrollView>
-    </View>
+    <AccountCard>
+      <View className="border-b border-[#eee9e0] px-6 py-4">
+        <Text className="text-base font-bold text-navy-900">Referred Friends History</Text>
+      </View>
+      <View>
+        {attributions.map((attr, index) => {
+          const meta = statusMeta(attr);
+          const reward = referralRewardLine(attr);
+          return (
+            <View key={attr.id} className={`px-6 py-4 ${index > 0 ? "border-t border-[#eee9e0]" : ""}`}>
+              <View className="flex-row items-center gap-3.5">
+                <View className="size-9 shrink-0 items-center justify-center rounded-xl bg-orange-50">
+                  <Gift size={18} color="#EA580C" />
+                </View>
+                <View className="min-w-0 flex-1">
+                  <View className="flex-row flex-wrap items-center gap-2">
+                    <Text className="text-sm font-bold text-navy-900">{attr.referee_display || "Friend"}</Text>
+                    <Badge tone={meta.tone}>{meta.label}</Badge>
+                  </View>
+                  <Text className="mt-0.5 text-xs text-text-muted">
+                    Invited on {formatDate(attr.attributed_at)} • {meta.description}
+                  </Text>
+                  {reward ? (
+                    <Text
+                      className={`mt-1 text-xs font-semibold ${
+                        attr.status === "REWARDED" ? "text-emerald-700" : "text-navy-900"
+                      }`}
+                    >
+                      {attr.status === "REWARDED" ? "You got " : "You get "}
+                      {reward}
+                      {attr.reward_is_estimate && attr.status !== "REWARDED"
+                        ? " *"
+                        : ""}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+      <Text className="border-t border-[#eee9e0] px-6 py-3 text-[11px] text-text-secondary">
+        {holdExplanation(holdDays)} * Amounts on the way follow your reward tier when they are paid.
+      </Text>
+    </AccountCard>
   );
 }

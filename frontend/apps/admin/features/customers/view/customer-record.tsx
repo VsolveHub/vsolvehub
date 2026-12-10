@@ -9,7 +9,7 @@ import { useState } from "react";
 import type { StepUpSession } from "@/features/finance/queries";
 import { StepUpGate } from "@/features/finance/view/step-up-gate";
 import { CustomerLedgerPanel } from "@/features/loyalty/view/customer-ledger-panel";
-import { useFileDeletionForUser } from "@/features/privacy-requests/queries";
+import { useFileDeletionForUser, type AccountScope } from "@/features/privacy-requests/queries";
 
 import {
   BOOKING_KIND_LABEL,
@@ -26,20 +26,28 @@ const WHEN_TIME = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
 });
 
+const ACCOUNT_CHOICES: { value: AccountScope; label: string }[] = [
+  { value: "CUSTOMER", label: "Customer account" },
+  { value: "PARTNER", label: "Partner account" },
+];
+
 /**
  * File an account deletion for someone who reached support instead of the app (the route the
- * public deletion page offers). Support confirms it is them first; the reason records how. They
- * get the same 30 days, and signing in again keeps the account.
+ * public deletion page offers). Support confirms it is them first; the reason records how, and
+ * which of their accounts they meant. Only that one is deleted. They get the same 30 days, and
+ * signing in to it again keeps it.
  */
 function DeleteAccountAction({ record }: { record: Record_ }) {
   const fileDeletion = useFileDeletionForUser(record.id);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const [scope, setScope] = useState<AccountScope | null>(null);
 
   function close() {
     if (fileDeletion.isPending) return;
     setOpen(false);
     setReason("");
+    setScope(null);
     fileDeletion.reset();
   }
 
@@ -57,10 +65,10 @@ function DeleteAccountAction({ record }: { record: Record_ }) {
           title={fileDeletion.data ? "Deletion filed" : "Delete this account?"}
           description={
             fileDeletion.data
-              ? `They are signed out everywhere. The account is erased on ${WHEN.format(
+              ? `They are signed out of that account. It is erased on ${WHEN.format(
                   new Date(fileDeletion.data.scheduled_for ?? fileDeletion.data.requested_at),
-                )} unless they sign in again. Follow it on Account deletions.`
-              : "Only when they asked support to. They are signed out everywhere now and the account is erased 30 days later, unless they sign in again. Open bookings must be finished or cancelled first."
+                )} unless they sign in to it again. Follow it on Account deletions.`
+              : "Only when they asked support to. The account you choose is signed out now and erased 30 days later, unless they sign in to it again. Their other account is not touched. Open bookings must be finished or cancelled first."
           }
           footer={
             fileDeletion.data ? (
@@ -72,10 +80,10 @@ function DeleteAccountAction({ record }: { record: Record_ }) {
                 </Button>
                 <Button
                   variant="danger"
-                  disabled={!reason.trim()}
+                  disabled={!reason.trim() || scope === null}
                   loading={fileDeletion.isPending}
                   loadingLabel="Filing"
-                  onClick={() => fileDeletion.mutate(reason.trim())}
+                  onClick={() => scope && fileDeletion.mutate({ reason: reason.trim(), scope })}
                 >
                   File the deletion
                 </Button>
@@ -83,6 +91,24 @@ function DeleteAccountAction({ record }: { record: Record_ }) {
             )
           }
         >
+          {fileDeletion.data ? null : (
+            <fieldset className="mb-4">
+              <legend className="text-sm font-semibold text-text">Which account?</legend>
+              <div className="mt-1 flex flex-wrap gap-x-6">
+                {ACCOUNT_CHOICES.map((choice) => (
+                  <label key={choice.value} className="flex min-h-10 items-center gap-2 text-sm text-text">
+                    <input
+                      type="radio"
+                      name="deletion-account"
+                      checked={scope === choice.value}
+                      onChange={() => setScope(choice.value)}
+                    />
+                    {choice.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           {fileDeletion.data ? null : (
             <Field
               label="How they asked, and how you checked it was them"

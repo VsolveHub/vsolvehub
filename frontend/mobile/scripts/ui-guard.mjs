@@ -29,6 +29,13 @@ const WEB_PARITY_PATHS = [
   // Owner-directed Money, notifications and Me parity, 7 December 2026.
   "apps/partner/src/features/earnings/view/",
   "apps/partner/src/features/session/view/me-home.tsx",
+  "apps/partner/src/features/notifications/view/partner-push-preferences-screen.tsx",
+  // Owner-directed account page parity: /me/profile, /me/documents and /me/language look exactly
+  // like the website's.
+  "apps/partner/src/features/profile/view/profile-panel.tsx",
+  "apps/partner/src/features/profile/view/edit-location-dialog.tsx",
+  "apps/partner/src/features/profile/view/partner-documents-view.tsx",
+  "apps/partner/src/features/session/view/language-picker.tsx",
   "apps/partner/src/features/notifications/view/notification-panel.tsx",
   // Owner-directed Partner Stays parity: preserve the website's exact scale and truncation.
   "apps/partner/src/features/stays/",
@@ -48,6 +55,16 @@ const WEB_PARITY_PATHS = [
   "apps/customer/src/features/catalog/view/service-detail-sections.tsx",
   "apps/customer/src/features/catalog/view/service-screen.tsx",
 ];
+// The website's account pages use their own status palette (emerald, amber, rose, blue, purple, teal), so
+// these files keep it too. Only these files: every other parity screen stays on the theme.
+const WEB_PARITY_COLOUR_PATHS = new Set([
+  "apps/partner/src/features/notifications/view/partner-push-preferences-screen.tsx",
+  "apps/partner/src/features/session/view/me-home.tsx",
+  "apps/partner/src/features/profile/view/profile-panel.tsx",
+  "apps/partner/src/features/profile/view/edit-location-dialog.tsx",
+  "apps/partner/src/features/profile/view/partner-documents-view.tsx",
+  "apps/partner/src/features/session/view/language-picker.tsx",
+]);
 const WEB_PARITY_RULES = new Set(["small-text", "off-scale-text", "line-limit"]);
 const isWebParity = (file) =>
   WEB_PARITY_PATHS.some((path) => (path.endsWith("/") ? file.startsWith(path) : file === path));
@@ -163,6 +180,7 @@ function scan(scopes) {
             if (onlyIn && !file.startsWith(onlyIn)) continue;
             if (onlyExt && !file.endsWith(onlyExt)) continue;
             if (WEB_PARITY_RULES.has(rule) && isWebParity(file)) continue;
+            if (rule === "off-theme-colour" && WEB_PARITY_COLOUR_PATHS.has(file)) continue;
             const prev = lines.slice(Math.max(0, index - before), index).join("\n");
             const n = count(line, lines.slice(index, index + window).join("\n"), prev);
             if (n === 0) continue;

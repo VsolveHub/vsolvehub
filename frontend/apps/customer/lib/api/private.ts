@@ -24,6 +24,7 @@ export async function createPrivateApi(): Promise<ApiClient> {
 
   return createApiClient({
     baseUrl: SERVER_API_BASE_URL,
+    app: "customer",
     fetch: (request) => {
       // The browser's `credentials: "include"` has no meaning server-side; the
       // cookie has to be attached by hand.

@@ -26,7 +26,7 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 
 const CONSEQUENCE =
-  "Your account closes now: you're signed out everywhere and stop getting job offers. We delete your data after 30 days, except records the law requires us to keep. Sign in again before then to keep your account.";
+  "Your Partner account closes now: you're signed out of it everywhere and stop getting job offers. We delete its data after 30 days, except records the law requires us to keep. Sign in again before then to keep it. Your Customer account is not affected.";
 
 async function open(onOpenChange = jest.fn()) {
   const view = await render(
@@ -78,11 +78,13 @@ describe("DeleteAccountDialog", () => {
     expect(getByText("Your account is closed")).toBeTruthy();
     expect(
       getByText(
-        "We'll delete it on 18 Dec 2026. Changed your mind? Sign in again before then and your account stays.",
+        "We will delete it on or after 18 Dec 2026. Unsettled money can delay this. Changed your mind? Sign in again before then and your account stays.",
       ),
     ).toBeTruthy();
     expect(mockSignOut).not.toHaveBeenCalled();
-    await fireEvent.press(getAllByText("Sign out")[0]);
+    // One button, not two with the same word.
+    expect(getAllByText("Sign out")).toHaveLength(1);
+    await fireEvent.press(getByText("Sign out"));
     expect(mockSignOut).toHaveBeenCalled();
   });
 
@@ -113,7 +115,7 @@ describe("DeleteAccountDialog", () => {
     };
     const { getByText } = await open();
     expect(
-      getByText("Finish or cancel your open bookings first, then delete your account."),
+      getByText("Finish or cancel your open jobs and bookings first, then delete your account."),
     ).toBeTruthy();
   });
 });

@@ -39,6 +39,7 @@ from django.utils import timezone
 from psycopg.types.range import Range
 
 from apps.assignments.models import Reservation
+from apps.identity.account_status import pending_deletion_user_ids
 from apps.locations.models import Address, ServiceArea
 from apps.locations.services import operating_ranges_for_date
 from apps.partners.models import (
@@ -51,7 +52,6 @@ from apps.partners.models import (
     PartnerPushSubscription,
     PartnerShift,
 )
-from apps.partners.selectors import availability_window_contains
 from common.observability.context import get_request_id
 
 logger = logging.getLogger(__name__)
@@ -261,38 +261,14 @@ def schedule_covers(
     other about what a Partner's calendar says.
     """
 
-    zone = ZoneInfo(area.timezone)
-    local_start = starts_at.astimezone(zone)
-    local_end = local_start + timedelta(minutes=duration_minutes)
+    from apps.partners.schedule_windows import schedule_covers as covers  # noqa: PLC0415
 
-    # A dated exception replaces the weekly rules for that day outright — it is
-    # how a Partner takes leave, so falling back to the rules would book them
-    # on a day they said they were away.
-    exception = next(
-        (candidate for candidate in exceptions if candidate.date == local_start.date()),
-        None,
-    )
-    if exception is not None:
-        if not exception.is_available or exception.starts_at is None or exception.ends_at is None:
-            return False
-        return availability_window_contains(
-            local_start,
-            local_end,
-            starts_at=exception.starts_at,
-            ends_at=exception.ends_at,
-            ends_next_day=exception.ends_next_day,
-        )
-
-    return any(
-        availability_window_contains(
-            local_start,
-            local_end,
-            starts_at=rule.starts_at,
-            ends_at=rule.ends_at,
-            ends_next_day=rule.ends_next_day,
-        )
-        for rule in rules
-        if rule.weekday == local_start.weekday()
+    return covers(
+        area=area,
+        rules=rules,
+        exceptions=exceptions,
+        starts_at=starts_at,
+        duration_minutes=duration_minutes,
     )
 
 
@@ -432,7 +408,7 @@ def _eligible_partners(
     Partner holding *any* of the skills, and a visit needs all of them.
     """
 
-    candidates = PartnerProfile.objects.filter(
+    candidates = PartnerProfile.objects.exclude(user_id__in=pending_deletion_user_ids()).filter(
         application__status=PartnerApplication.Status.APPROVED,
         service_area_links__service_area=area,
         service_area_links__is_active=True,

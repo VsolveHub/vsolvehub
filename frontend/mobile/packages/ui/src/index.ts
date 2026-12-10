@@ -92,6 +92,8 @@ export type { DisclosureProps } from "./disclosure";
 
 export { PageHeader } from "./page-header";
 export type { PageHeaderProps } from "./page-header";
+export { PhotoViewer } from "./photo-viewer";
+export type { ViewerPhoto } from "./photo-viewer";
 export { Drawer } from "./drawer";
 export type { DrawerProps } from "./drawer";
 export { StatusChip } from "./status-chip";

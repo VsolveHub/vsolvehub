@@ -5,12 +5,12 @@ import { ink , roomError as friendlyErrorMessage , BackButton, Choices, ErrorNot
 import { useT, Card, Dialog, Text } from "@vsolve/mobile-ui";
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { formatPaise, type StayTaxonomyVariant } from '../model';
-import { createRoomConfiguration as createPartnerStayUnit, updateRoomConfiguration as updatePartnerStayUnit, refreshRooms, roomsPath as pathFor, type StayProperty } from '../room-management-queries';
+import { fetchRoomProperties, addConfigurationRoom, createRoomConfiguration as createPartnerStayUnit, updateRoomConfiguration as updatePartnerStayUnit, refreshRooms, roomsPath as pathFor, type StayProperty } from '../room-management-queries';
 import { FloorManager } from './room-management-sheets';
-import { buildRoomInventory, configurationFacilities, roomTypeSuggestions, type InitialRoomGroup } from './room-management-model';
+import { missingRoomBatches, buildRoomInventory, configurationFacilities, roomTypeSuggestions, type InitialRoomGroup } from './room-management-model';
 import { RoomPhotos } from './configuration-photos';
 import { RoomPage } from './rooms-workspace';
 const facilities = ['Work desk', 'Wardrobe', 'TV', 'Geyser', 'Kitchenette', 'Mini fridge'];
@@ -51,6 +51,8 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
   const [floorsOpen, setFloorsOpen] = useState(false);
   const [addInitial, setAddInitial] = useState(!configuration || !!search.get("number"));
   const [error, setError] = useState("");
+  const createdId = useRef<string | null>(null);
+  const plannedInventory = useRef<ReturnType<typeof buildRoomInventory> | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const pendingRoom = search.has("number");
   const returnToRoom = new URLSearchParams({ addTo: root?.id ?? "", number: search.get("number") ?? "", floor: search.get("floor") ?? "" });
@@ -72,17 +74,35 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
 
   const save = useMutation({ mutationFn: async () => {
     if (!roomName) throw new Error("Select a room type, or choose Other and enter a name.");
-    if (duplicate) throw new Error("This room type already exists. Add rooms or configurations under it.");
+    if (duplicate && !createdId.current) throw new Error("This room type already exists. Add rooms or configurations under it.");
     if (!Number.isInteger(Number(capacity)) || Number(capacity) < 1 || Number(capacity) > 50) throw new Error("Enter a guest capacity between 1 and 50.");
     if (editingType && editing) return updatePartnerStayUnit(editing.id, { name: roomName, max_guests: Number(capacity), sharing_count: property.room_style === "SHARED" ? Number(capacity) : 1 });
     if (!displayName || displayName.length > 60) throw new Error("Select a configuration name of 1–60 characters.");
     if (nameChoice === "__custom__" && !confirmName) throw new Error("Confirm that the custom name matches the selected facilities.");
     if (!rate || rate < 1) throw new Error("Enter a positive price.");
     if (size && (!Number.isInteger(Number(size)) || Number(size) < 1)) throw new Error("Room size must be a positive whole number.");
-    if (editing) return updatePartnerStayUnit(editing.id, { configuration_name: displayName, nightly_rate_paise: rate, attributes: attrs });
+    const period = property.price_period === "NIGHT" ? "NIGHT" as const : "MONTH" as const;
+    const sourcePrices = samePrice && root ? root.prices : editing?.prices;
+    const prices = sourcePrices?.length
+      ? sourcePrices.map(p => p.period === period && !samePrice ? { ...p, amount_paise: rate } : p)
+      : [{ period, amount_paise: rate }];
+    const pricing = { prices, price_basis: (editing ?? root)?.price_basis ?? "PER_ROOM" as const };
+    if (editing) return updatePartnerStayUnit(editing.id, { configuration_name: displayName, nightly_rate_paise: rate, attributes: attrs, ...pricing });
     if (!photos.length) throw new Error("Add a room photo before saving the configuration.");
-    const inventory = addInitial ? buildRoomInventory(groups, allRooms) : { quantity: 0, room_numbers: [], room_floors: [] };
-    return createPartnerStayUnit(property.id, { name: roomName, is_active: true, room_type_id: configuration ? root?.id : undefined, configuration_name: displayName, nightly_rate_paise: rate, max_guests: Number(capacity), sharing_count: property.room_style === "SHARED" ? Number(capacity) : 1, attributes: attrs, image_urls: photos, ...inventory });
+    const inventory = plannedInventory.current ?? (addInitial ? buildRoomInventory(groups, allRooms) : { quantity: 0, room_numbers: [], room_floors: [] });
+    plannedInventory.current = inventory;
+    let latestUnits = units;
+    if (createdId.current) {
+      const latest = (await fetchRoomProperties()).find(p => p.id === property.id);
+      if (!latest) throw new Error("This property could not be found.");
+      latestUnits = latest.units ?? [];
+    }
+    const unit = createdId.current ? { id: createdId.current } : await createPartnerStayUnit(property.id, { quantity: 0, name: roomName, is_active: true, room_type_id: configuration ? root?.id : undefined, configuration_name: displayName, nightly_rate_paise: rate, max_guests: Number(capacity), sharing_count: property.room_style === "SHARED" ? Number(capacity) : 1, attributes: attrs, image_urls: photos, ...pricing });
+    createdId.current = unit.id;
+    for (const batch of missingRoomBatches(inventory, latestUnits, unit.id)) {
+      await addConfigurationRoom(unit.id, { ...batch, available: true });
+    }
+    return unit;
   }, onSuccess: async (created) => { await refreshRooms(qc); if (pendingRoom && !addInitial && root) { returnToRoom.set("configuration", created.id); router.push(`${pathFor(property.id)}?${returnToRoom.toString()}`); } else router.push(pathFor(property.id)); }, onError: (reason) => setError(friendlyErrorMessage(reason)) });
 
   if ((search.has("edit") && !editing) || (configuration && !root) || (search.has("roomType") && root?.room_type)) return <RoomPage><Help>{t("stays.rooms.thisRoomTypeCouldNotBeFound1")}</Help><BackButton onPress={() => router.replace(pathFor(property.id))} /></RoomPage>;

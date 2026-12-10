@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/notifications/view/partner-push-preferences.tsx
 import { useEffect, useState } from "react";
-import { COLOR_TOKENS, Dialog, ErrorState, Skeleton, Text, WhatsAppUpdatesSwitch, useT } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Dialog, cn, ErrorState, Skeleton, Text, WhatsAppUpdatesSwitch, useT } from "@vsolve/mobile-ui";
 import { Badge, Button } from "@/features/stays/view/stays-controls";
 import {
   enablePush,
@@ -15,8 +15,10 @@ import {
   Bell,
   CheckCircle,
   Check,
+  MessageCircle,
   ShieldAlert,
 } from "lucide-react-native";
+import { describeError } from "@vsolve/query/native";
 import { useRouter } from "expo-router";
 import { PushDiagnosticsModal } from "./push-diagnostics-modal";
 import * as WebBrowser from "expo-web-browser";
@@ -106,7 +108,7 @@ export function PartnerPushPreferencesScreen({ embedded = false }: { embedded?: 
         <View className="border-b border-line p-4">
           <View className="flex-row flex-wrap items-center gap-2">
             <Bell size={20} color={COLOR_TOKENS.action} />
-            <Pressable accessibilityRole={embedded ? "link" : "header"} onPress={embedded ? () => router.push("/me/notifications" as never) : undefined}><Text className="text-base font-bold text-navy-900">{t("screens.pushNotificationSettings")}</Text></Pressable>
+            <Text accessibilityRole="header" className="text-sm font-bold text-navy-900">{t("screens.pushNotificationSettings")}</Text>
           </View>
           <Text className="mt-1 text-xs text-text-secondary">
             {t("screens.configureRealTimeAlertsForIncoming")}
@@ -295,7 +297,7 @@ export function PartnerPushPreferencesScreen({ embedded = false }: { embedded?: 
           </View>
         </View>
       </Dialog>
-      {embedded && process.env.EXPO_PUBLIC_WHATSAPP_UPDATES_ENABLED === "true" && <WhatsAppSettings />}
+      {embedded && process.env.EXPO_PUBLIC_WHATSAPP_UPDATES_ENABLED === "true" && <WhatsAppUpdatesCard />}
       {!embedded && <View className="gap-2"><Button variant="outline" onPress={() => router.push("/job-alerts" as never)}>{t("jobAlerts.title")}</Button><Button variant="outline" onPress={() => setDiagnostics(true)}>{t("screens.pushNotificationDiagnostics")}</Button><Button variant="outline" onPress={() => router.push("/me/delete-account")}>{t("screens.deleteAccount")}</Button><Button variant="ghost" onPress={() => { void WebBrowser.openBrowserAsync(`${process.env.EXPO_PUBLIC_WEB_BASE_URL ?? "https://partner.vsolvehub.com"}/terms`); }}>{t("proposal.screens.sheet.terms")}</Button><Button variant="ghost" onPress={() => { void WebBrowser.openBrowserAsync(`${process.env.EXPO_PUBLIC_WEB_BASE_URL ?? "https://partner.vsolvehub.com"}/privacy`); }}>{t("screens.privacy")}</Button></View>}
       {diagnostics && <PushDiagnosticsModal open={diagnostics} onOpenChange={setDiagnostics} />}
     </Container>
@@ -323,5 +325,49 @@ function WhatsAppSettings() {
         <Text className="text-xs text-danger-text">{t("notifications.whatsapp.saveError")}</Text>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * The website's WhatsApp card on the account page: a green icon, one line of what it sends, and
+ * a checkbox. Hidden until the choice has loaded, as on the website.
+ */
+function WhatsAppUpdatesCard() {
+  const t = useT();
+  const choice = useWhatsAppUpdates();
+  const save = useSetWhatsAppUpdates();
+  if (choice.isPending || choice.isError) return null;
+  const isOn = choice.data === true;
+
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={t("notifications.whatsapp.cardTitle")}
+      accessibilityState={{ checked: isOn, disabled: save.isPending, busy: save.isPending }}
+      disabled={save.isPending}
+      onPress={() => save.mutate({ enabled: !isOn, source: "settings" })}
+      className="mt-1.5 flex-row items-start gap-3 overflow-hidden rounded-2xl border border-line bg-surface p-4"
+    >
+      <View className="size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600">
+        <MessageCircle size={20} color={COLOR_TOKENS.white} />
+      </View>
+      <View className="min-w-0 flex-1">
+        <Text className="text-sm font-semibold text-text">{t("notifications.whatsapp.cardTitle")}</Text>
+        <Text className="mt-0.5 text-xs text-text-secondary">{t("notifications.whatsapp.cardBody")}</Text>
+        {save.isError ? (
+          <Text accessibilityRole="alert" className="mt-1 text-xs font-medium text-danger-text">
+            {describeError(save.error, "mutation").message}
+          </Text>
+        ) : null}
+      </View>
+      <View
+        className={cn(
+          "mt-2 size-6 shrink-0 items-center justify-center rounded-sm",
+          isOn ? "bg-action" : "border border-line-strong bg-surface",
+        )}
+      >
+        {isOn ? <Check size={18} color={COLOR_TOKENS.text} strokeWidth={3} /> : null}
+      </View>
+    </Pressable>
   );
 }

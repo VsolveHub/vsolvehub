@@ -18,6 +18,15 @@ export type { Page } from "./paged-list";
 export { safeNextPath } from "./next-path";
 
 export {
+  accountClosedMessage,
+  deletionDate,
+  pendingDeletionMessage,
+  DELETION_BEFORE_CONFIRM_MESSAGE,
+  DELETION_CANCELLED_MESSAGE,
+  DELETION_OPEN_WORK_MESSAGE,
+} from "./account-deletion";
+
+export {
   STATIC_CONTENT,
   SESSION_STATE,
   VOLATILE_STATE,
@@ -52,6 +61,18 @@ export type {
   RecoveryAction,
   StateChange,
 } from "./error-presentation";
+
+export {
+  awaitsPartnerAnswer,
+  cancellationQueryKey,
+  customerCancellationNotice,
+  isProjectCancellable,
+  isRequestCancellable,
+  readLiveCancellation,
+  CUSTOMER_CANCEL_COPY,
+  CUSTOMER_CANCEL_REASON,
+} from "./m2-cancellation";
+export type { CancellationSubject, RequirementCancellation } from "./m2-cancellation";
 
 // M2 (A3 workforce / A5 project). Keys are kept out of `queryKeys` until the
 // contract publishes their endpoints — see the header of `m2-keys.ts`.

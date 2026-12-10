@@ -17,6 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.assignments.models import DispatchOffer
+from apps.identity.account_status import account_is_closing
 from apps.identity.models import User
 from apps.partners.exceptions import (
     PartnerEligibilityError,
@@ -45,7 +46,10 @@ logger = logging.getLogger(__name__)
 
 
 def _assert_operational_eligibility(application: PartnerApplication) -> None:
-    if application.status != PartnerApplication.Status.APPROVED:
+    if (
+        account_is_closing(application.partner.user_id)
+        or application.status != PartnerApplication.Status.APPROVED
+    ):
         raise PartnerEligibilityError("Only an approved Partner can go online.")
     if not _base_application_is_complete(application):
         raise PartnerEligibilityError("Your Partner eligibility configuration is incomplete.")

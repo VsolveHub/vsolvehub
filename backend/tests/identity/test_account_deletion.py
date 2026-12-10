@@ -15,6 +15,7 @@ from rest_framework.test import APIClient
 
 from apps.identity import account_deletion
 from apps.identity.account_deletion import (
+    AccountDeletionHeldError,
     AccountDeletionRefusedError,
     DeletionHold,
     hold_deletion,
@@ -25,6 +26,7 @@ from apps.identity.account_deletion import (
 from apps.identity.models import PrivacyRequest, Role, User, UserRole, UserSession
 from apps.locations.models import Address
 from apps.notifications.models import NotificationIntent
+from apps.partners.capabilities import has_approved_application
 from apps.partners.models import (
     EmployerProfile,
     PartnerApplication,
@@ -33,8 +35,11 @@ from apps.partners.models import (
     PartnerProfile,
 )
 from apps.payouts.models import PartnerPayoutAccount
+from apps.rides.models import CaptainDutySession, CaptainVehicle, Ride, RideState
+from apps.rides.serializers import RideSerializer
 from tests.fulfilment.conftest import create_booked_group
 from tests.helpers import force_role_client
+from tests.rides.ride_world import make_area, quote_for
 
 pytestmark = pytest.mark.django_db
 
@@ -43,8 +48,9 @@ CANONICAL = "+919876543210"
 
 
 @pytest.fixture(autouse=True)
-def clear_rate_limit_cache() -> None:
+def clear_rate_limit_cache(monkeypatch: pytest.MonkeyPatch) -> None:
     cache.clear()
+    monkeypatch.setattr("apps.rides.location.forget", lambda _partner_id: None)
 
 
 def _sign_in(phone: str = PHONE) -> APIClient:
@@ -259,6 +265,8 @@ def test_partner_erasure_deletes_files_offboards_and_retires_the_payout_account(
     account = PartnerPayoutAccount.objects.get(partner=partner)
     assert account.status == PartnerPayoutAccount.Status.REPLACED
     assert account.account_last4 == "4321"
+    assert account.holder_name == ""
+    assert account.name_at_bank == ""
 
 
 def test_employer_erasure_blanks_personal_and_business_details_and_the_logo(
@@ -332,7 +340,7 @@ def test_a_hold_moves_the_request_to_review_and_is_rechecked_every_run(
     privacy_request = request_account_deletion(user=user, current_session_key=None)
     _make_due(privacy_request)
     owed = DeletionHold(kind=account_deletion.HOLD_MONEY_OWED, detail="₹120.00 still to pay.")
-    monkeypatch.setattr(account_deletion, "deletion_holds", lambda _user: [owed])
+    monkeypatch.setattr(account_deletion, "deletion_holds", lambda _user, _scope: [owed])
 
     assert process_due_account_deletions() == {"erased": 0, "held": 1, "failed": 0}
     privacy_request.refresh_from_db()
@@ -340,7 +348,7 @@ def test_a_hold_moves_the_request_to_review_and_is_rechecked_every_run(
     assert privacy_request.handled_by is None
     assert "₹120.00 still to pay." in privacy_request.notes
 
-    monkeypatch.setattr(account_deletion, "deletion_holds", lambda _user: [])
+    monkeypatch.setattr(account_deletion, "deletion_holds", lambda _user, _scope: [])
     assert process_due_account_deletions()["erased"] == 1
     privacy_request.refresh_from_db()
     assert privacy_request.status == PrivacyRequest.Status.COMPLETED
@@ -404,3 +412,162 @@ def test_operations_can_file_a_deletion_for_someone_who_called_support() -> None
     assert body["status"] == "RECEIVED"
     assert body["notes"].startswith("Filed by Operations:")
     assert body["handled_by_name"] == "Asha Ops"
+
+
+@pytest.mark.parametrize("as_captain", [False, True])
+def test_open_ride_blocks_deletion_for_rider_and_captain(as_captain: bool) -> None:
+
+    rider = User.objects.create_user(phone_number="+919811111111")
+    driver = User.objects.create_user(phone_number="+919822222222")
+    partner = PartnerProfile.objects.create(user=driver, display_name="Captain")
+    area = make_area()
+    quote = quote_for(rider, area)
+    ride = Ride.objects.create(
+        rider=rider,
+        captain=partner,
+        quote=quote,
+        service_area=area,
+        vehicle_type="BIKE",
+        state=RideState.IN_TRIP,
+        pickup_latitude=quote.pickup_latitude,
+        pickup_longitude=quote.pickup_longitude,
+        pickup_label=quote.pickup_label,
+        drop_latitude=quote.drop_latitude,
+        drop_longitude=quote.drop_longitude,
+        drop_label=quote.drop_label,
+        fare_paise=quote.fare_paise,
+    )
+    user = driver if as_captain else rider
+    with pytest.raises(AccountDeletionRefusedError):
+        request_account_deletion(user=user, current_session_key=None)
+    assert not PrivacyRequest.objects.filter(user=user).exists()
+    Ride.objects.filter(pk=ride.pk).update(
+        state=RideState.COMPLETED, final_fare_paise=ride.fare_paise
+    )
+    assert account_deletion._open_booking_count(user) == 0
+
+
+def test_deletion_ends_captain_duty() -> None:
+
+    user = User.objects.create_user(phone_number="+919833333333")
+    partner = PartnerProfile.objects.create(user=user, display_name="Captain")
+    duty = CaptainDutySession.objects.create(partner=partner)
+    request_account_deletion(user=user, current_session_key=None)
+    duty.refresh_from_db()
+    assert duty.ended_at is not None
+    assert duty.end_reason == CaptainDutySession.EndReason.OPERATIONS
+
+
+def test_manual_hold_blocks_direct_erasure_until_released() -> None:
+    user = User.objects.create_user(phone_number="+919844444444")
+    actor = User.objects.create_user(phone_number="+919855555555")
+    privacy_request = request_account_deletion(user=user, current_session_key=None)
+    hold_deletion(privacy_request_id=privacy_request.id, actor=actor, reason="Manual dispute")
+    with pytest.raises(AccountDeletionHeldError):
+        account_deletion.erase_account(privacy_request_id=privacy_request.id, actor=actor)
+    user.refresh_from_db()
+    assert user.is_active
+    release_deletion(privacy_request_id=privacy_request.id, actor=actor)
+    account_deletion.erase_account(privacy_request_id=privacy_request.id, actor=actor)
+    user.refresh_from_db()
+    assert not user.is_active
+
+
+def test_deletion_temporarily_removes_eligibility_and_erases_vehicle() -> None:
+
+    user = User.objects.create_user(phone_number="+919866666666")
+    partner = PartnerProfile.objects.create(user=user, display_name="Captain")
+    PartnerApplication.objects.create(partner=partner, status=PartnerApplication.Status.APPROVED)
+    CaptainVehicle.objects.create(
+        partner=partner,
+        vehicle_type="BIKE",
+        registration_number="TS09AB1234",
+        make_model="Bike",
+        colour="Black",
+    )
+    assert has_approved_application(partner)
+    request_account_deletion(user=user, current_session_key=None)
+    assert not has_approved_application(partner)
+    account_deletion.cancel_deletion_on_sign_in(user)
+    assert has_approved_application(partner)
+    partner.application.refresh_from_db()
+    assert partner.application.status == PartnerApplication.Status.APPROVED
+    request = request_account_deletion(user=user, current_session_key=None)
+    account_deletion.erase_account(privacy_request_id=request.id, actor=None)
+    assert not CaptainVehicle.objects.filter(partner=partner).exists()
+    fresh_partner = PartnerProfile.objects.get(pk=partner.pk)
+    assert RideSerializer().get_captain(Ride(captain=fresh_partner)) is None
+
+
+def test_held_requests_cannot_starve_one_that_is_ready(monkeypatch: pytest.MonkeyPatch) -> None:
+    held_user = User.objects.create_user(phone_number="+919870000001")
+    ready_user = User.objects.create_user(phone_number="+919870000002")
+    held = request_account_deletion(user=held_user, current_session_key=None)
+    ready = request_account_deletion(user=ready_user, current_session_key=None)
+    _make_due(ready)
+    # The held one is older, so ordering by date alone would pick it every run.
+    PrivacyRequest.objects.filter(id=held.id).update(
+        scheduled_for=timezone.now() - timedelta(days=10)
+    )
+    owed = DeletionHold(kind=account_deletion.HOLD_MONEY_OWED, detail="Still to pay.")
+    monkeypatch.setattr(
+        account_deletion,
+        "deletion_holds",
+        lambda user, _scope: [owed] if user.pk == held_user.pk else [],
+    )
+
+    assert process_due_account_deletions(limit=1)["held"] == 1
+    assert process_due_account_deletions(limit=1)["erased"] == 1
+
+    ready.refresh_from_db()
+    assert ready.status == PrivacyRequest.Status.COMPLETED
+
+
+@pytest.mark.parametrize("how", ["released", "filed"])
+def test_a_system_hold_on_an_operator_request_is_still_retried(
+    how: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    operator = User.objects.create_user(phone_number="+919811112222")
+    user = User.objects.create_user(phone_number=CANONICAL)
+    privacy_request = request_account_deletion(
+        user=user,
+        current_session_key=None,
+        actor=operator if how == "filed" else None,
+        reason="Called support." if how == "filed" else "",
+    )
+    if how == "released":
+        hold_deletion(privacy_request_id=privacy_request.id, actor=operator, reason="Dispute")
+        release_deletion(privacy_request_id=privacy_request.id, actor=operator)
+    _make_due(privacy_request)
+    owed = DeletionHold(kind=account_deletion.HOLD_WALLET_BALANCE, detail="Money in wallet.")
+    monkeypatch.setattr(account_deletion, "deletion_holds", lambda _user, _scope: [owed])
+    assert process_due_account_deletions()["held"] == 1
+    privacy_request.refresh_from_db()
+    assert privacy_request.handled_by is None
+
+    monkeypatch.setattr(account_deletion, "deletion_holds", lambda _user, _scope: [])
+    assert process_due_account_deletions()["erased"] == 1
+
+
+@pytest.mark.parametrize("decision", ["held", "cancelled"])
+def test_the_sweep_never_overrides_an_operator_decision(decision: str) -> None:
+    operator = User.objects.create_user(phone_number="+919811112222")
+    user = User.objects.create_user(phone_number=CANONICAL)
+    privacy_request = request_account_deletion(user=user, current_session_key=None)
+    if decision == "held":
+        hold_deletion(privacy_request_id=privacy_request.id, actor=operator, reason="Police")
+    else:
+        account_deletion.cancel_deletion(
+            privacy_request_id=privacy_request.id, actor=operator, reason="Asked to stay"
+        )
+    privacy_request.refresh_from_db()
+    before = (privacy_request.status, privacy_request.notes, privacy_request.handled_by)
+
+    # What the sweep does when it had picked the request up just before the operator acted.
+    account_deletion._record_system_hold(
+        privacy_request.id,
+        [DeletionHold(kind=account_deletion.HOLD_MONEY_OWED, detail="Still to pay.")],
+    )
+
+    privacy_request.refresh_from_db()
+    assert (privacy_request.status, privacy_request.notes, privacy_request.handled_by) == before

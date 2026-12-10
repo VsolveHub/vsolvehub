@@ -4,6 +4,7 @@ from typing import Any
 from django.db.models import Count, Q, QuerySet
 from django.utils import timezone
 
+from apps.identity.account_status import pending_deletion_user_ids
 from apps.listings.models import Listing
 from apps.partners.models import EmployerProfile, PartnerApplication, PartnerBusinessProfile
 
@@ -107,9 +108,8 @@ def public_listings(  # noqa: PLR0912
 
     filters = filters or {}
     qs = (
-        Listing.objects.select_related(
-            "poster", *EMPLOYER_IDENTITY_RELATED, "variant", "variant__service"
-        )
+        Listing.objects.exclude(poster__user_id__in=pending_deletion_user_ids())
+        .select_related("poster", *EMPLOYER_IDENTITY_RELATED, "variant", "variant__service")
         .prefetch_related("variant__a10_configurations")
         .annotate(
             application_count=Count(

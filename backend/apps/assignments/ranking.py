@@ -29,6 +29,7 @@ from psycopg.types.range import Range
 from apps.assignments.models import AssignmentAttempt, Reservation
 from apps.carts.availability import schedule_available_partner_ids
 from apps.carts.models import BookingGroup, FulfilmentUnit
+from apps.identity.account_status import account_is_closing, pending_deletion_user_ids
 from apps.mobile.models import PushDevice
 from apps.partners.models import (
     PartnerApplication,
@@ -156,13 +157,19 @@ def _exclusions_for(  # noqa: PLR0912
     fresh_location_ids: frozenset[UUID],
     schedule_available_ids: frozenset[UUID],
     booked_ids: frozenset[UUID],
+    closing_user_ids: frozenset[UUID] | None = None,
     freshness_cutoff: datetime | None = None,
     unit_id: UUID | None = None,
     now: datetime | None = None,
 ) -> tuple[str, ...]:
     reasons: list[str] = []
     application = getattr(candidate, "application", None)
-    if application is None or application.status != PartnerApplication.Status.APPROVED:
+    closing = (
+        candidate.user_id in closing_user_ids
+        if closing_user_ids is not None
+        else account_is_closing(candidate.user_id)
+    )
+    if application is None or closing or application.status != PartnerApplication.Status.APPROVED:
         reasons.append(ExclusionReason.APPLICATION_NOT_APPROVED)
     offered = {str(link.variant_id) for link in candidate.service_links.all() if link.is_active}
     if not required or not required.issubset(offered):
@@ -368,6 +375,10 @@ def evaluate_unit_candidates(unit: FulfilmentUnit) -> UnitRanking:
     )
     booked_ids = _booked_partner_ids(unit=unit, partner_ids=pool_ids)
 
+    # One bounded lookup, rather than a deletion query for every candidate.
+    closing_user_ids = frozenset(
+        pending_deletion_user_ids().filter(user_id__in=[candidate.user_id for candidate in pool])
+    )
     evaluations: list[CandidateEvaluation] = []
     for candidate in pool:
         exclusions = _exclusions_for(
@@ -382,6 +393,7 @@ def evaluate_unit_candidates(unit: FulfilmentUnit) -> UnitRanking:
             fresh_location_ids=fresh_location_ids,
             schedule_available_ids=schedule_available_ids,
             booked_ids=booked_ids,
+            closing_user_ids=closing_user_ids,
             freshness_cutoff=now
             - timedelta(days=getattr(settings, "PUSH_SUBSCRIPTION_FRESHNESS_DAYS", 30))
             if feature_push_gated

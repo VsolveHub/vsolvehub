@@ -5,6 +5,7 @@ from drf_spectacular.utils import OpenApiExample, extend_schema_serializer
 from rest_framework import serializers
 
 from apps.identity.models import (
+    AccountScope,
     CommunicationPreference,
     ConsentReceipt,
     PrivacyRequest,
@@ -341,9 +342,23 @@ class CommunicationPreferenceSerializer(serializers.ModelSerializer[Communicatio
 
 class PrivacyRequestCreateSerializer(serializers.Serializer[dict[str, object]]):
     kind = serializers.ChoiceField(choices=PrivacyRequest.Kind.choices)
+    scope = serializers.ChoiceField(
+        choices=AccountScope.choices,
+        required=False,
+        help_text=(
+            "ERASURE only: which account to delete. Defaults to the calling app's "
+            "(`X-Vsolve-App`). Required when the person has both and neither is given."
+        ),
+    )
 
 
 class PrivacyRequestSerializer(serializers.ModelSerializer[PrivacyRequest]):
+    scope = serializers.ChoiceField(
+        choices=AccountScope.choices,
+        read_only=True,
+        allow_blank=True,
+        help_text="ERASURE only: the account being deleted. Blank for ACCESS and old requests.",
+    )
     scheduled_for = serializers.DateTimeField(
         read_only=True,
         allow_null=True,
@@ -358,6 +373,7 @@ class PrivacyRequestSerializer(serializers.ModelSerializer[PrivacyRequest]):
         fields = (
             "id",
             "kind",
+            "scope",
             "status",
             "requested_at",
             "scheduled_for",

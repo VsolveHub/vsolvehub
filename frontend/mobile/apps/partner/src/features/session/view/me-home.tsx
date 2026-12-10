@@ -40,10 +40,11 @@ export function MeHome() {
       <View className="gap-1.5"><Text className="px-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("me.home.sectionNotifications")}</Text><PartnerPushPreferencesScreen embedded /></View>
       {(showMoney || canManageCrew) && <Section title={t("me.home.sectionWorkFinancials")}>
         {showMoney && <SettingsRow icon={Wallet} title={t("me.home.moneyTitle")} subtitle={t("me.home.moneySubtitle")} tone="documents" onPress={() => router.push("/money")} last={!canManageCrew} />}
-        {canManageCrew && <SettingsRow icon={Users} title={t("me.home.crewTitle")} subtitle={t("me.home.crewSubtitle")} tone="support" onPress={() => router.push("/me/crew")} last />}
+        {canManageCrew && <SettingsRow icon={Users} title={t("me.home.crewTitle")} subtitle={t("me.home.crewSubtitle")} tone="crew" onPress={() => router.push("/me/crew")} last />}
       </Section>}
       <Section title={t("me.home.sectionSupportSafety")}><SettingsRow icon={Phone} title={t("me.home.helplineTitle")} subtitle={`${PARTNER_SUPPORT_PHONE_DISPLAY} \u2022 ${t(PARTNER_SUPPORT_HOURS_KEY)}`} tone="support" onPress={() => { void Linking.openURL(`tel:${PARTNER_SUPPORT_PHONE}`); }} last /></Section>
-      <View className="pt-2"><Button variant="outline" size="lg" block className="h-12 border-danger-line bg-surface" loading={signingOut} loadingLabel={t("common.signingOut")} onPress={() => { setSigningOut(true); void logout().finally(() => setSigningOut(false)); }}><Power size={16} color={COLOR_TOKENS.danger} />{t("common.signOut")}</Button></View>
+      <Pressable accessibilityRole="link" onPress={() => router.push("/me/delete-account")} className="min-h-touch rounded-xl border border-line bg-surface p-4"><Text className="font-semibold text-danger-text">{t("apply.account.delete.headerTitle")}</Text></Pressable>
+      <View className="pt-2"><Button variant="outline" size="lg" block className="h-12 border-red-200 bg-red-50/40 active:bg-red-50" loading={signingOut} loadingLabel={t("common.signingOut")} onPress={() => { setSigningOut(true); void logout().finally(() => setSigningOut(false)); }}><Power size={16} color={COLOR_TOKENS.danger} /><Text className="text-base font-bold text-red-700">{t("common.signOut")}</Text></Button></View>
     </View>
   </ScrollView></FontScaleCap>;
 }
@@ -58,8 +59,8 @@ function IdentityCard() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return <View className="gap-1.5"><Text className="px-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">{title}</Text><Card padding="none" className="overflow-hidden rounded-2xl">{children}</Card></View>;
 }
-function SettingsRow({ icon: Icon, title, subtitle, tone, onPress, last }: { icon: LucideIcon; title: string; subtitle: string; tone: "profile" | "documents" | "language" | "support"; onPress: () => void; last?: boolean }) {
-  const colours = { profile: COLOR_TOKENS.settingsProfile, documents: COLOR_TOKENS.settingsDocuments, language: COLOR_TOKENS.settingsLanguage, support: COLOR_TOKENS.settingsSupport };
-  const surfaces = { profile: "bg-blue-50 border-blue-100", documents: "bg-emerald-50 border-emerald-100", language: "bg-purple-50 border-purple-100", support: "bg-teal-50 border-teal-100" };
+function SettingsRow({ icon: Icon, title, subtitle, tone, onPress, last }: { icon: LucideIcon; title: string; subtitle: string; tone: "profile" | "documents" | "language" | "support" | "crew"; onPress: () => void; last?: boolean }) {
+  const colours = { profile: COLOR_TOKENS.settingsProfile, documents: COLOR_TOKENS.settingsDocuments, language: COLOR_TOKENS.settingsLanguage, support: COLOR_TOKENS.settingsSupport, crew: COLOR_TOKENS.warning };
+  const surfaces = { profile: "bg-blue-50 border-blue-100", documents: "bg-emerald-50 border-emerald-100", language: "bg-purple-50 border-purple-100", support: "bg-teal-50 border-teal-100", crew: "bg-amber-50 border-amber-100" };
   return <Pressable accessibilityRole="link" onPress={onPress} className={cn("flex-row items-center justify-between gap-2 p-3.5 active:bg-surface-sunken", !last && "border-b border-line/60")}><View className="min-w-0 flex-1 flex-row items-center gap-3.5"><View className={cn("size-10 shrink-0 items-center justify-center rounded-xl border", surfaces[tone])}><Icon size={20} color={colours[tone]} /></View><View className="min-w-0 flex-1"><Text className="text-sm font-bold leading-tight text-navy-900">{title}</Text><Text numberOfLines={2} className="mt-0.5 text-xs text-text-secondary">{subtitle}</Text></View></View><ChevronRight size={20} color={COLOR_TOKENS.textMuted} /></Pressable>;
 }

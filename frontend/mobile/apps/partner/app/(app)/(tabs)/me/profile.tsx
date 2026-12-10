@@ -1,5 +1,5 @@
-import { ProfileScreen } from "@/features/profile/view/profile-screen";
+import { ProfilePanel } from "@/features/profile/view/profile-panel";
 
 export default function Screen() {
-  return <ProfileScreen />;
+  return <ProfilePanel />;
 }

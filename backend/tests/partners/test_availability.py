@@ -1,4 +1,4 @@
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from http import HTTPStatus
 from zoneinfo import ZoneInfo
 
@@ -17,6 +17,7 @@ from apps.partners.models import (
     PartnerScheduleChangeAudit,
     PartnerServiceArea,
 )
+from apps.partners.schedule_windows import schedule_covers
 from apps.partners.services.review import (
     _seed_default_availability_if_missing,
     transition_partner_application,
@@ -419,3 +420,86 @@ def test_a_customer_cannot_read_a_partners_hours(partner_setup: PartnerSetup) ->
     )
 
     assert response.status_code == HTTPStatus.FORBIDDEN
+
+
+@pytest.mark.parametrize("weekday", [0, 6])
+def test_night_shift_covers_after_midnight_and_respects_day_off(weekday: int) -> None:
+
+    area = ServiceArea(timezone="Asia/Kolkata")
+    # 7 December 2026 is Monday; Sunday exercises the week boundary too.
+    anchor = date(2026, 12, 7) + timedelta(days=weekday)
+    rule = PartnerAvailabilityRule(
+        weekday=weekday,
+        starts_at=time(22),
+        ends_at=time(6),
+        ends_next_day=True,
+    )
+    start = datetime.combine(anchor + timedelta(days=1), time(2), ZoneInfo(area.timezone))
+    assert schedule_covers(
+        area=area, rules=[rule], exceptions=[], starts_at=start, duration_minutes=60
+    )
+    assert not schedule_covers(
+        area=area,
+        rules=[rule],
+        exceptions=[],
+        starts_at=start.replace(hour=5, minute=30),
+        duration_minutes=60,
+    )
+    leave = PartnerAvailabilityException(date=start.date(), is_available=False)
+    assert not schedule_covers(
+        area=area, rules=[rule], exceptions=[leave], starts_at=start, duration_minutes=60
+    )
+
+
+def test_overnight_work_cannot_cross_into_next_days_leave() -> None:
+    area = ServiceArea(timezone="Asia/Kolkata")
+    start = datetime(2026, 12, 7, 23, tzinfo=ZoneInfo(area.timezone))
+    night = PartnerAvailabilityRule(
+        weekday=0, starts_at=time(22), ends_at=time(6), ends_next_day=True
+    )
+    leave = PartnerAvailabilityException(date=date(2026, 12, 8), is_available=False)
+    assert not schedule_covers(
+        area=area, rules=[night], exceptions=[leave], starts_at=start, duration_minutes=120
+    )
+    assert schedule_covers(
+        area=area, rules=[night], exceptions=[leave], starts_at=start, duration_minutes=60
+    )
+
+
+def test_next_days_exception_replaces_overnight_tail_and_adjacent_windows_join() -> None:
+    area = ServiceArea(timezone="Asia/Kolkata")
+    start = datetime(2026, 12, 7, 23, tzinfo=ZoneInfo(area.timezone))
+    night = PartnerAvailabilityRule(
+        weekday=0, starts_at=time(22), ends_at=time(6), ends_next_day=True
+    )
+    exception = PartnerAvailabilityException(
+        date=date(2026, 12, 8), is_available=True, starts_at=time(1), ends_at=time(8)
+    )
+    assert not schedule_covers(
+        area=area, rules=[night], exceptions=[exception], starts_at=start, duration_minutes=180
+    )
+    exception.starts_at = time(0)
+    assert schedule_covers(
+        area=area, rules=[night], exceptions=[exception], starts_at=start, duration_minutes=180
+    )
+
+
+@pytest.mark.parametrize("as_exception", [False, True])
+def test_equal_clock_times_are_validation_errors_not_database_errors(
+    partner_setup: PartnerSetup, as_exception: bool
+) -> None:
+    _create_application(partner_setup)
+    window = {
+        "service_area_id": str(partner_setup.service_area.id),
+        "starts_at": "09:00",
+        "ends_at": "09:00",
+        "ends_next_day": True,
+    }
+    payload = {"rules": [], "exceptions": []}
+    if as_exception:
+        payload["exceptions"] = [{**window, "date": "2026-12-10", "is_available": True}]
+    else:
+        payload["rules"] = [{**window, "weekday": 0}]
+    result = partner_setup.client.put("/api/v1/partner/availability/", payload, format="json")
+    assert result.status_code == HTTPStatus.BAD_REQUEST
+    assert not PartnerAvailabilityRule.objects.exists()

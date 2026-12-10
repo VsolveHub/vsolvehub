@@ -45,6 +45,12 @@ export interface CreateApiClientOptions {
    * Native apps use a bearer token: no cookies, no CSRF bootstrap.
    */
   auth?: { mode: "cookie" } | { mode: "bearer"; getToken: () => string | null };
+  /**
+   * Which account this app is for. One phone number can hold a Customer and a Partner
+   * account; the server uses this to decide which one a sign-in opens and a deletion removes.
+   * Operations omits it.
+   */
+  app?: "customer" | "partner";
 }
 
 /**
@@ -318,6 +324,7 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
 
   const client = createClient<paths>({
     baseUrl,
+    ...(options.app ? { headers: { "X-Vsolve-App": options.app } } : {}),
     // Session cookies are HttpOnly and set by Django; the browser must send them
     // cross-origin. No session value is ever read from JavaScript, and the CSRF
     // token lives in memory only — never in browser storage.

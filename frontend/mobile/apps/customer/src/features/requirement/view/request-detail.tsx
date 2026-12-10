@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/requirement/view/request-detail-screen.tsx
-import { bookingPhase, categorizeError, describeError, isFreelyEditable, useServerCountdown } from "@vsolve/query/native";
+import { bookingPhase, categorizeError, describeError, isFreelyEditable, isRequestCancellable, useServerCountdown } from "@vsolve/query/native";
 import { AppHeader,
   COLOR_TOKENS,
   Badge,
@@ -37,6 +37,7 @@ import {
 } from "@/features/requirement/model/request-state";
 import { useQuoteTeasers } from "@/features/access/queries";
 import { useRequirement, useRequirementTimeline } from "@/features/requirement/queries";
+import { CancelSection } from "@/features/requirement/view/cancel-section";
 import { REQUEST_STATE_COPY } from "@/features/requirement/view/request-state";
 import {
   engagementHref,
@@ -202,12 +203,21 @@ export function RequestDetail({ requirementId }: { requirementId: string }) {
         // The A3 crew panel or its quote fallback, or the A5 visit tracker, chosen from the
         // server's inferred archetype — the website's money surface.
         <RequestAccessPanel
+          isClosed={draft.status.startsWith("CLOSED")}
           requirementId={requirementId}
           archetype={toArchetype(draft)}
           supportAction={support}
           requestFacts={requestFacts}
           serviceName={draft.service_name}
         />
+      ) : null}
+      {/* Project requests only: a crew booking is cancelled from its own panel. Once a
+          project exists this screen redirects there, and the button is on it. */}
+      {draft !== null &&
+      draft.engagement_id === null &&
+      isRequestCancellable(draft.status) &&
+      toArchetype(draft) !== "A3_TIME_BLOCK" ? (
+        <CancelSection requirementId={requirementId} subject="request" />
       ) : null}
     </RequestDetailLayout>
   );

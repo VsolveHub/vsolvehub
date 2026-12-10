@@ -69,11 +69,7 @@ export function StayVisitsWorkspace() {
   return <FontScaleCap max={1}><StaysFontFaces />
     <ScrollView className="flex-1 bg-canvas" refreshControl={<RefreshControl refreshing={visits.isRefetching && !visits.isFetchingNextPage} onRefresh={() => { void visits.refetch(); counts.forEach(count => { void count.refetch(); }); }} />}>
       <View className="mx-auto w-full max-w-5xl gap-6 px-4 py-6">
-        <View>
-          <Text className="text-xs font-semibold uppercase tracking-[2.16px] text-action">{t("stays.bookings.eyebrow")}</Text>
-          <Text className="mt-1 text-2xl font-extrabold text-navy-900">{t("stays.visits.heading")}</Text>
-          <Text className="mt-1 text-sm text-text-secondary">{t("stays.visits.intro")}</Text>
-        </View>
+        <Text accessibilityRole="header" className="text-2xl font-extrabold text-navy-900">{t("stays.visits.heading")}</Text>
         <View accessibilityRole="tablist" accessibilityLabel={t("stays.sections.ariaLabel")} className="flex-row gap-1 rounded-control bg-surface-sunken p-1 lg:hidden">
           {(["properties", "enquiries", "visits"] as const).map(item => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: item === "visits" }} onPress={() => router.push(item === "properties" ? "/stays" : `/stays/${item}`)} className={cn("min-h-10 flex-1 items-center justify-center rounded-control px-3", item === "visits" && "bg-surface shadow-sm")}><Text className={cn("text-sm font-bold tracking-tight", item === "visits" ? "text-text" : "text-text-secondary")}>{t(`stays.sections.${item}`)}</Text></Pressable>)}
         </View>

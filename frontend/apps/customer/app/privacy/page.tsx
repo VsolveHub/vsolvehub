@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-const UPDATED = "23 November 2026";
+const UPDATED = "10 December 2026";
 
 const SECTIONS: LegalSection[] = [
   {
@@ -127,6 +127,11 @@ const SECTIONS: LegalSection[] = [
           <li>nominate someone to exercise these rights for you; and</li>
           <li>raise a grievance with us, and then with the Data Protection Board of India.</li>
         </ul>
+        <p id="delete-account">
+          To delete your account, follow the steps on{" "}
+          <Link href="/delete-account">Delete your account</Link>. It also lists what we delete and
+          what we keep.
+        </p>
         <p>
           Write to{" "}
           <a href={`mailto:${SUPPORT.email}?subject=Privacy%20request`}>{SUPPORT.email}</a> with

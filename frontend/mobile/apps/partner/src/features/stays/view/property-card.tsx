@@ -1,16 +1,23 @@
 import { Card , Badge , Button } from "./stays-controls";
-import { Dialog, Text, useT, COLOR_TOKENS } from "@vsolve/mobile-ui";
-import { useState } from "react";
-import { Pressable, View, useWindowDimensions } from "react-native";
+import { PhotoViewer, Sheet, Text, cn, useT, COLOR_TOKENS } from "@vsolve/mobile-ui";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { PanResponder, Pressable, View, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  Archive,
+  BedDouble,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock3,
+  Expand,
+  Images,
   MapPin,
-  MoreHorizontal,
+  Pencil,
+  PauseCircle,
+  PlayCircle,
 } from "lucide-react-native";
 
 import {
@@ -46,6 +53,134 @@ function statusNote(property: StayProperty): string | null {
   }
 }
 
+/**
+ * The building's photos, whole, over a blurred copy of themselves (the website never crops them).
+ * A phone swipes between them; the arrows are for a wide screen, as on the website.
+ */
+function PhotoStage({
+  slides,
+  label,
+  wide,
+  badge,
+}: {
+  slides: { id: string; url: string }[];
+  label: string;
+  wide: boolean;
+  badge: ReactNode;
+}) {
+  const t = useT();
+  const [index, setIndex] = useState(0);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const safeIndex = Math.min(index, Math.max(slides.length - 1, 0));
+  const count = slides.length;
+  const go = (delta: number) => {
+    if (count < 2) return;
+    setIndex((current) => (Math.min(current, count - 1) + delta + count) % count);
+  };
+  const goRef = useRef(go);
+  goRef.current = go;
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_event, gesture) =>
+          Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
+        onPanResponderRelease: (_event, gesture) => {
+          if (gesture.dx <= -40) goRef.current(1);
+          else if (gesture.dx >= 40) goRef.current(-1);
+        },
+        // A tap, not a swipe, opens the photo full screen.
+        onStartShouldSetPanResponder: () => false,
+      }),
+    [],
+  );
+  const current = slides[safeIndex];
+
+  return (
+    <View
+      accessibilityLabel={t("stays.carousel.photosAriaLabel", { label })}
+      className="relative aspect-[4/3] overflow-hidden bg-surface-sunken sm:aspect-auto sm:min-h-[180px] sm:w-[240px]"
+      {...swipe.panHandlers}
+    >
+      {current?.url ? (
+        <>
+          <Image source={{ uri: current.url }} blurRadius={24} contentFit="cover" style={{ position: "absolute", width: "100%", height: "100%" }} />
+          <Image source={{ uri: current.url }} contentFit="contain" accessibilityLabel={label} style={{ position: "absolute", width: "100%", height: "100%" }} />
+        </>
+      ) : (
+        <View className="flex-1 items-center justify-center">
+          <Text className="text-sm text-text-muted">{t("stays.carousel.noPhoto")}</Text>
+        </View>
+      )}
+
+      {current?.url ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("stays.carousel.openFullScreen", { n: safeIndex + 1, total: count })}
+          onPress={() => setViewerOpen(true)}
+          style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
+        />
+      ) : null}
+
+      {count > 1 && wide ? (
+        <>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("stays.carousel.previous")} onPress={() => go(-1)} className="absolute left-2 top-1/2 -mt-[18px] size-9 items-center justify-center rounded-full border border-line bg-surface/90">
+            <ChevronLeft size={16} color={COLOR_TOKENS.text} />
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("stays.carousel.next")} onPress={() => go(1)} className="absolute right-2 top-1/2 -mt-[18px] size-9 items-center justify-center rounded-full border border-line bg-surface/90">
+            <ChevronRight size={16} color={COLOR_TOKENS.text} />
+          </Pressable>
+        </>
+      ) : null}
+
+      {current?.url ? (
+        <View pointerEvents="none" className="absolute bottom-2 left-2 flex-row items-center gap-1 rounded-control border border-line bg-surface/90 px-2 py-0.5">
+          <Expand size={12} color={COLOR_TOKENS.textSecondary} />
+          {count > 1 ? <Text className="text-[11px] font-semibold text-text-secondary">{safeIndex + 1} / {count}</Text> : null}
+        </View>
+      ) : null}
+      <View className="absolute right-2 top-2">{badge}</View>
+      <PhotoViewer
+        open={viewerOpen}
+        onOpenChange={setViewerOpen}
+        photos={slides.map((slide) => ({ url: slide.url, alt: label }))}
+        index={safeIndex}
+        onIndexChange={setIndex}
+        title={label}
+      />
+    </View>
+  );
+}
+
+function MenuItem({
+  icon,
+  children,
+  onPress,
+  disabled = false,
+  tone = "neutral",
+}: {
+  icon: ReactNode;
+  children: string;
+  onPress: () => void;
+  disabled?: boolean;
+  tone?: "neutral" | "danger";
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      className={cn(
+        "min-h-12 flex-row items-center gap-3 rounded-control px-3",
+        tone === "danger" ? "active:bg-danger-surface" : "active:bg-surface-hover",
+        disabled && "opacity-50",
+      )}
+    >
+      <View className="size-5 shrink-0 items-center justify-center">{icon}</View>
+      <Text className={cn("min-w-0 flex-1 text-sm font-semibold", tone === "danger" ? "text-danger-text" : "text-navy-900")}>{children}</Text>
+    </Pressable>
+  );
+}
+
 export function PropertyCard({
   property,
   onEditDetails,
@@ -60,14 +195,10 @@ export function PropertyCard({
   onManagePhotos?: (property: StayProperty) => void;
 }) {
   const t = useT();
-  const router = useRouter();
   const wide = useWindowDimensions().width >= 640;
   const qc = useQueryClient();
-  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
-  const [confirmPauseOpen, setConfirmPauseOpen] = useState(false);
-  const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [actionsOpen, setActionsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["partner-stay-properties"] });
@@ -78,8 +209,6 @@ export function PropertyCard({
     mutationFn: (action: StayPropertyAction) => partnerStayPropertyAction(property.id, action),
     onSuccess: () => {
       setActionError(null);
-      setConfirmPauseOpen(false);
-      setConfirmArchiveOpen(false);
       invalidate();
     },
     onError: (err: any) => setActionError(err?.message || "Failed to perform action"),
@@ -103,16 +232,15 @@ export function PropertyCard({
 
   const approved = property.moderation_status === "APPROVED";
   const archived = property.listing_status === "ARCHIVED";
-  const canPublish =
+  const unpublished =
     !archived &&
     (property.moderation_status === "DRAFT" || property.moderation_status === "REJECTED");
   const note = statusNote(property);
 
-  // Photos fallback: building photos first; direct image_urls second; room photos third.
+  // Photos: building photos first; direct image_urls second; room photos third.
   const directUrls = (property.image_urls ?? [])
     .filter(Boolean)
     .map((url, i) => ({ id: `img-${i}`, url }));
-
   const photoSlides: { id: string; url: string }[] =
     media.length > 0
       ? media.filter((m) => Boolean(m.url)).map((m) => ({ id: m.id, url: m.url }))
@@ -122,94 +250,93 @@ export function PropertyCard({
             (unit.media ?? []).filter((m) => Boolean(m.url)).map((m) => ({ id: m.id, url: m.url })),
           );
 
-  const currentSlide = photoSlides[activePhotoIndex] || photoSlides[0];
-
-  const handlePrev = () => {
-    if (photoSlides.length > 1) {
-      setActivePhotoIndex((prev) => (prev - 1 + photoSlides.length) % photoSlides.length);
-    }
-  };
-
-  const handleNext = () => {
-    if (photoSlides.length > 1) {
-      setActivePhotoIndex((prev) => (prev + 1) % photoSlides.length);
-    }
+  const choose = (action: () => void) => () => {
+    setMenuOpen(false);
+    action();
   };
 
   return (
     <>
-      <Card padding="none" className="overflow-hidden shadow-sm">
-        <View style={{ flexDirection: wide ? "row" : "column" }}>
-          <View className="relative overflow-hidden bg-surface-sunken" style={wide ? { width: 240, minHeight: 180 } : { width: "100%", aspectRatio: 4 / 3 }}>
-            {currentSlide?.url ? <Image source={{ uri: currentSlide.url }} style={{ position: "absolute", width: "100%", height: "100%" }} contentFit="cover" accessibilityLabel={property.title} /> : <View className="flex-1 items-center justify-center"><Text className="text-sm text-text-muted">{t("screens.noPhotosYet")}</Text></View>}
-            {photoSlides.length > 1 && <><Pressable accessibilityRole="button" accessibilityLabel={t("stays.carousel.previous")} onPress={handlePrev} className="absolute left-2 top-1/2 size-8 items-center justify-center rounded-full border border-line bg-surface" style={{ transform: [{ translateY: -16 }] }}><ChevronLeft size={16} color={COLOR_TOKENS.textLink} /></Pressable><Pressable accessibilityRole="button" accessibilityLabel={t("stays.carousel.next")} onPress={handleNext} className="absolute right-2 top-1/2 size-8 items-center justify-center rounded-full border border-line bg-surface" style={{ transform: [{ translateY: -16 }] }}><ChevronRight size={16} color={COLOR_TOKENS.textLink} /></Pressable><View className="absolute bottom-2 left-2 rounded-control border border-line bg-surface px-1.5 py-0.5"><Text className="text-xs font-semibold text-text-secondary">{activePhotoIndex + 1} / {photoSlides.length}</Text></View></>}
-            <View className="absolute right-2 top-2"><Badge tone={status.tone}>{status.label}</Badge></View>
-          </View>
+      <Card padding="none" className="overflow-hidden">
+        <View className="sm:flex-row">
+          <PhotoStage
+            slides={photoSlides}
+            label={property.title}
+            wide={wide}
+            badge={<Badge tone={status.tone}>{status.label}</Badge>}
+          />
           <View className="min-w-0 flex-1 gap-3 p-4">
-            <View className="gap-1"><Text className="text-base font-semibold text-navy-900">{property.title}</Text>{property.location_text && <View className="flex-row items-center gap-1"><MapPin size={14} color={COLOR_TOKENS.textSecondary} /><Text className="shrink text-sm leading-5 text-text-secondary">{property.location_text}</Text></View>}<Text className="text-sm leading-5 text-text-secondary">{cheapest !== null ? `From ${formatPaise(cheapest)} ${ratePeriodSuffix(property.price_period)} · ` : ""}{totalAvailableRooms} of {totalRoomUnits} {t("screens.roomsAvailable")}</Text>{note && <Text className="text-xs leading-4 text-text-secondary">{note}</Text>}{(property.moderation_status === "REJECTED" || property.moderation_status === "REMOVED") && property.moderation_reason && <Text className="text-sm text-danger-text">{property.moderation_reason}</Text>}</View>
-            <View className="flex-row flex-wrap items-center gap-2">
-              {canPublish && <Button size="sm" disabled={act.isPending || activeRooms.length === 0} onPress={() => act.mutate("publish")}>{act.isPending ? t("stays.card.publishing") : t("stays.card.publish")}</Button>}
-              {approved && property.listing_status === "LIVE" && <Button size="sm" variant="outline" disabled={act.isPending} onPress={() => act.mutate("pause")}>{t("stays.card.pause")}</Button>}
-              {approved && property.listing_status === "PAUSED" && <Button size="sm" disabled={act.isPending} onPress={() => act.mutate("resume")}>{t("stays.card.resume")}</Button>}
-              {!archived ? <><Button size="sm" variant="secondary" onPress={() => onManageRooms(property)}>{t("stays.card.rooms")}</Button><Button size="sm" variant="outline" onPress={() => onEditDetails(property)}>{t("stays.card.editDetails")}</Button></> : null}
-              <Pressable accessibilityRole="button" accessibilityLabel={t("stays.card.moreActions")} accessibilityState={{ expanded: actionsOpen }} onPress={() => setActionsOpen((open) => !open)} className="size-9 items-center justify-center rounded-control border border-line bg-surface"><MoreHorizontal size={20} color={COLOR_TOKENS.textLink} /></Pressable>
+            <View className="gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+              <Text className="min-w-0 shrink text-lg font-semibold text-navy-900 sm:pt-1">{property.title}</Text>
+              {/* One clear next step on the left, everything else under Manage on the right. */}
+              <View className="w-full shrink-0 flex-row items-center justify-between gap-2 sm:w-auto sm:justify-end">
+                {archived ? (
+                  <Button size="sm" variant="outline" disabled={act.isPending} onPress={() => act.mutate("restore")}>
+                    {t("stays.card.restore")}
+                  </Button>
+                ) : unpublished ? (
+                  <Button size="sm" disabled={act.isPending || activeRooms.length === 0} onPress={() => act.mutate("publish")}>
+                    {act.isPending ? t("stays.card.publishing") : t("stays.card.publish")}
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="secondary" onPress={() => onManageRooms(property)}>
+                    {t("stays.card.rooms")}
+                  </Button>
+                )}
+                {!archived ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("stays.card.moreActionsNamed", { name: property.title })}
+                    accessibilityState={{ expanded: menuOpen }}
+                    onPress={() => setMenuOpen(true)}
+                    className="h-9 flex-row items-center gap-1 rounded-control border border-line bg-surface px-3 active:bg-surface-hover"
+                  >
+                    <Text className="text-sm font-semibold text-navy-900">{t("stays.card.manage")}</Text>
+                    <ChevronDown size={16} color={COLOR_TOKENS.text} />
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
-            {actionsOpen && <View className="flex-row flex-wrap gap-2 rounded-control bg-surface-sunken p-2">
-              {!archived ? <><Button size="sm" variant="outline" onPress={() => { setActionsOpen(false); router.push(`/stays/properties/${property.id}/setup`); }}>{t("stays.card.setup")}</Button><Button size="sm" variant="outline" onPress={() => { setActionsOpen(false); onManagePhotos?.(property); }}>{t("stays.card.buildingPhotos")}</Button><Button size="sm" variant="outline" onPress={() => { setActionsOpen(false); onVisitingHours(property); }}>{t("stays.visitingHours.heading")}</Button><Button size="sm" variant="ghost" disabled={act.isPending} onPress={() => { setActionsOpen(false); act.mutate("archive"); }}>{t("stays.card.archive")}</Button></> : <Button size="sm" variant="outline" disabled={act.isPending} onPress={() => { setActionsOpen(false); act.mutate("restore"); }}>{t("stays.card.restore")}</Button>}
-            </View>}
-            {actionError && <Text accessibilityRole="alert" className="text-sm text-danger-text">{actionError}</Text>}
+
+            <View className="gap-1">
+              {property.location_text ? (
+                <View className="flex-row items-center gap-1">
+                  <MapPin size={14} color={COLOR_TOKENS.textSecondary} />
+                  <Text className="min-w-0 shrink text-sm text-text-secondary">{property.location_text}</Text>
+                </View>
+              ) : null}
+              <Text className="text-sm text-text-secondary">
+                {cheapest !== null ? `${t("stays.card.fromPrice", { price: formatPaise(cheapest), period: ratePeriodSuffix(property.price_period) })} · ` : ""}
+                {t("stays.card.roomsAvailable", { available: totalAvailableRooms, total: totalRoomUnits })}
+              </Text>
+              {note ? <Text className="text-xs text-text-secondary">{note}</Text> : null}
+              {(property.moderation_status === "REJECTED" || property.moderation_status === "REMOVED") && property.moderation_reason ? (
+                <Text className="text-sm text-danger-text">{property.moderation_reason}</Text>
+              ) : null}
+            </View>
+
+            {actionError ? <Text accessibilityRole="alert" className="text-sm text-danger-text">{actionError}</Text> : null}
           </View>
         </View>
       </Card>
 
-
-      {/* Two-step confirm: Pause */}
-      <Dialog
-        open={confirmPauseOpen}
-        onOpenChange={setConfirmPauseOpen}
-        title={t("screens.pauseThisStay")}
-        description={t("screens.guestsWonTBeAbleTo")}
-      >
-        <View className="flex-row justify-end gap-2 pt-3">
-          <Button variant="ghost" size="sm" onPress={() => setConfirmPauseOpen(false)}>
-            <Text className="text-xs font-semibold text-text">{t("screens.keepLive")}</Text>
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onPress={() => act.mutate("pause")}
-            disabled={act.isPending}
-          >
-            <Text className="text-xs font-bold text-white">
-              {act.isPending ? "Pausing…" : "Pause Listing"}
-            </Text>
-          </Button>
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen} title={property.title}>
+        <View className="gap-0.5">
+          <MenuItem icon={<Pencil size={18} color={COLOR_TOKENS.textSecondary} />} onPress={choose(() => onEditDetails(property))}>{t("stays.card.editDetails")}</MenuItem>
+          <MenuItem icon={<Images size={18} color={COLOR_TOKENS.textSecondary} />} onPress={choose(() => (onManagePhotos ?? onEditDetails)(property))}>{t("stays.card.buildingPhotos")}</MenuItem>
+          <MenuItem icon={<BedDouble size={18} color={COLOR_TOKENS.textSecondary} />} onPress={choose(() => onManageRooms(property))}>{t("stays.card.roomTypes")}</MenuItem>
+          <MenuItem icon={<Clock3 size={18} color={COLOR_TOKENS.textSecondary} />} onPress={choose(() => onVisitingHours(property))}>{t("stays.visitingHours.heading")}</MenuItem>
+          {approved && property.listing_status === "LIVE" ? (
+            <MenuItem icon={<PauseCircle size={18} color={COLOR_TOKENS.textSecondary} />} disabled={act.isPending} onPress={choose(() => act.mutate("pause"))}>{t("stays.card.pause")}</MenuItem>
+          ) : null}
+          {approved && property.listing_status === "PAUSED" ? (
+            <MenuItem icon={<PlayCircle size={18} color={COLOR_TOKENS.textSecondary} />} disabled={act.isPending} onPress={choose(() => act.mutate("resume"))}>{t("stays.card.resume")}</MenuItem>
+          ) : null}
+          {/* Set apart, so it is not tapped on the way to something else. */}
+          <View className="my-1 h-px bg-line" />
+          <MenuItem tone="danger" icon={<Archive size={18} color={COLOR_TOKENS.danger} />} disabled={act.isPending} onPress={choose(() => act.mutate("archive"))}>{t("stays.card.archive")}</MenuItem>
         </View>
-      </Dialog>
-
-      {/* Two-step confirm: Archive */}
-      <Dialog
-        open={confirmArchiveOpen}
-        onOpenChange={setConfirmArchiveOpen}
-        title={t("screens.archiveThisProperty")}
-        description={t("screens.archivingHidesThePropertyFromAll")}
-      >
-        <View className="flex-row justify-end gap-2 pt-3">
-          <Button variant="ghost" size="sm" onPress={() => setConfirmArchiveOpen(false)}>
-            <Text className="text-xs font-semibold text-text">{t("common.cancel")}</Text>
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onPress={() => act.mutate("archive")}
-            disabled={act.isPending}
-          >
-            <Text className="text-xs font-bold text-white">
-              {act.isPending ? "Archiving…" : "Archive"}
-            </Text>
-          </Button>
-        </View>
-      </Dialog>
+      </Sheet>
     </>
   );
 }

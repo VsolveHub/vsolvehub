@@ -53,6 +53,16 @@ describe("ProfileOverview", () => {
     );
   });
 
+  it("leads to privacy, where the account can be deleted", () => {
+    render(<ProfileOverview />);
+
+    const menu = screen.getByRole("navigation", { name: "Profile actions" });
+    expect(within(menu).getByRole("link", { name: /privacy.*delete your account/i })).toHaveAttribute(
+      "href",
+      "/account/privacy",
+    );
+  });
+
   it("goes to login after sign out succeeds", () => {
     render(<ProfileOverview />);
 

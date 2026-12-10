@@ -18,6 +18,7 @@ from apps.commerce.services.base import PAYMENT_FINAL_STATES, _open_exception
 from apps.commerce.services.payments import initiate_standalone_payment_attempt
 from apps.foundation.models import OutboxEvent
 from apps.foundation.storage import public_stored_name
+from apps.identity.account_status import pending_deletion_user_ids
 from apps.locations.nearby import Point, nearest_first
 from apps.locations.pins import KeepPin, Pin, apply_pin
 from apps.notifications.models import NotificationIntent
@@ -1768,7 +1769,9 @@ def public_properties(  # noqa: PLR0912
     )
     # Whichever way the host was allowed to list, their application must still be approved: a
     # capability is not revoked by a suspension, so it alone would keep a suspended host public.
-    host_active = PartnerApplication.objects.filter(
+    host_active = PartnerApplication.objects.exclude(
+        partner__user_id__in=pending_deletion_user_ids()
+    ).filter(
         partner=models.OuterRef("host"),
         status=PartnerApplication.Status.APPROVED,
     )

@@ -19,7 +19,8 @@ from typing import Final, Literal
 
 from django.db import IntegrityError, transaction
 
-from apps.identity.models import User
+from apps.identity.hashing import keyed_hash
+from apps.identity.models import BlockedPartnerNumber, User
 from apps.identity.phone import InvalidPhoneNumberError, normalize_phone_number
 from apps.locations.models import ServiceArea
 from apps.partners.exceptions import PartnerDomainError
@@ -212,6 +213,11 @@ def _check(rows: list[_ParsedRow]) -> list[ImportRowResult]:
             "phone_number", flat=True
         )
     )
+    blocked = set(
+        BlockedPartnerNumber.objects.filter(
+            phone_hash__in=[keyed_hash(p) for p in phones.values() if p]
+        ).values_list("phone_hash", flat=True)
+    )
     areas = {
         area.slug: area
         for area in ServiceArea.objects.filter(is_active=True, is_accepting_partners=True)
@@ -238,6 +244,9 @@ def _check(rows: list[_ParsedRow]) -> list[ImportRowResult]:
         elif phone in registered:
             result.status = "skipped"
             result.message = "This phone is already registered."
+        elif phone and keyed_hash(phone) in blocked:
+            result.status = "skipped"
+            result.message = "A Partner account cannot be opened for this phone."
         results.append(result)
     return results
 

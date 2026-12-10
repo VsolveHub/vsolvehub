@@ -6,6 +6,7 @@ import { getApiClient } from "@/lib/api/browser";
 export type PrivacyRequestRow = Schemas["OperationsPrivacyRequest"];
 export type PrivacyRequestHold = Schemas["PrivacyRequestHold"];
 export type QueueState = "open" | "closed";
+export type AccountScope = NonNullable<Schemas["OperationsDeletionRequestRequest"]["scope"]>;
 
 export const privacyRequestKeys = {
   all: ["ops-privacy-requests"] as const,
@@ -88,11 +89,11 @@ export function usePrivacyRequestCommand(command: Command) {
 export function useFileDeletionForUser(userId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (reason: string) =>
+    mutationFn: (body: { reason: string; scope: AccountScope }) =>
       request(() =>
         getApiClient().POST("/api/v1/operations/users/{user_id}/deletion-request/", {
           params: { path: { user_id: userId } },
-          body: { reason },
+          body,
         }),
       ),
     onSuccess: () => {

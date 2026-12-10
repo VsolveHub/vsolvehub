@@ -81,7 +81,8 @@ describe("status is Django's word", () => {
     expect(screen.getByText("In review")).toBeInTheDocument();
     expect(screen.getByText("Completed")).toBeInTheDocument();
     expect(screen.getByText("Cancelled")).toBeInTheDocument();
-    expect(screen.getByText(/signed in again, so we kept your account/i)).toBeInTheDocument();
+    // Operations can cancel too, so the sentence does not say who did.
+    expect(screen.getByText(/was cancelled\. your account was kept/i)).toBeInTheDocument();
   });
 
   it("says plainly when nothing has been asked for", async () => {
@@ -128,6 +129,32 @@ describe("a second identical request is not offered", () => {
   });
 });
 
+describe("a deletion that is already pending", () => {
+  it("shows when the account will go, not a promise to come back", async () => {
+    client.GET.mockResolvedValue(
+      ok([
+        privacyRequest({
+          kind: "ERASURE",
+          status: "RECEIVED",
+          scheduled_for: "2026-12-18T06:30:00Z",
+        }),
+      ]),
+    );
+    render(<PrivacyRequests />, { wrapper });
+
+    expect(await screen.findByText(/deleted on or after 18 Dec 2026/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /delete my account/i })).toBeDisabled();
+    expect(screen.queryByText(/we will come back to you/i)).not.toBeInTheDocument();
+  });
+
+  it("says when it is on hold", async () => {
+    client.GET.mockResolvedValue(ok([privacyRequest({ kind: "ERASURE", status: "IN_REVIEW" })]));
+    render(<PrivacyRequests />, { wrapper });
+
+    expect(await screen.findByText(/deletion is on hold/i)).toBeInTheDocument();
+  });
+});
+
 describe("erasure is confirmed, and the confirmation is honest about it", () => {
   it("sends nothing on the first press", async () => {
     client.GET.mockResolvedValue(ok([]));
@@ -146,7 +173,8 @@ describe("erasure is confirmed, and the confirmation is honest about it", () => 
     fireEvent.click(await screen.findByRole("button", { name: /delete my account/i }));
 
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText(/signed out everywhere/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/signed out of it everywhere/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/partner account on this number stays/i)).toBeInTheDocument();
     expect(within(dialog).getByText(/unless you sign in again/i)).toBeInTheDocument();
     expect(
       within(dialog).getByText(/must be finished or cancelled first/i),
@@ -188,8 +216,25 @@ describe("erasure is confirmed, and the confirmation is honest about it", () => 
     expect(client.POST.mock.calls[0]![1].body).toEqual({ kind: "ERASURE" });
     // The date is Django's `scheduled_for`, never one this screen worked out.
     expect(await screen.findByText("Your account is closed")).toBeInTheDocument();
-    expect(screen.getByText(/delete it on 18 Dec 2026/i)).toBeInTheDocument();
+    expect(screen.getByText(/delete it on or after 18 Dec 2026/i)).toBeInTheDocument();
+    expect(screen.getByText(/unsettled money can delay this/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /sign out/i })).toBeInTheDocument();
+  });
+
+  it("links to the bookings when open work blocks the deletion", async () => {
+    client.GET.mockResolvedValue(ok([]));
+    client.POST.mockResolvedValue(refusal("account_deletion_open_work", 409));
+    render(<PrivacyRequests />, { wrapper });
+
+    fireEvent.click(await screen.findByRole("button", { name: /delete my account/i }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: /delete my account/i }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/still open/i);
+    expect(within(dialog).getByRole("link", { name: /view my bookings/i })).toHaveAttribute(
+      "href",
+      "/activity",
+    );
   });
 
   it("keeps the dialog open and says why when the request is refused", async () => {

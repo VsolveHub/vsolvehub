@@ -362,6 +362,9 @@ export function useAuthGuard(
   const autoSelect = options.autoSelectRole ?? true;
   const wanted = options.requiredRoles?.[0] ?? null;
   const shouldSelect =
+    // A disabled guard acts on nothing. The session stays cached for a moment while someone
+    // signs out, and switching then sends a request with no session (a 403).
+    options.enabled !== false &&
     autoSelect &&
     decision.reason === "role_not_selected" &&
     wanted !== null &&

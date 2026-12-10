@@ -19,3 +19,8 @@
 ## Found while matching the service page (8 Dec 2026)
 
 - Customer `features/session/view/site-header.tsx`: the header is marked `sticky top-0`, but at 360px on a service page it scrolls away with the page. The app keeps its header pinned.
+
+## Found while matching the account pages (9 Dec 2026)
+
+- Partner `features/profile/view/partner-documents-view.tsx`: the "Back to Profile" link goes to `/me` (Account), not `/me/profile`. Ported as it is.
+- Partner `features/session/partner-shell.tsx`: the header logo links to `/me/documents` for an approved phone partner, not `/home`. The app keeps the logo going Home.

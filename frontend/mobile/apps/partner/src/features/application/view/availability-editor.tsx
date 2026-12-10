@@ -11,9 +11,9 @@ import { useApplyDock } from "../model/dock-context";
 import { WEEKDAYS, scheduleProblems, weeklyHours, type DraftPeriod, type PeriodProblem } from "../model/schedule";
 
 const PROBLEM_MESSAGES: Record<PeriodProblem, string> = {
-  ZERO_LENGTH: "Start and end are the same. Tick 'ends next day' for a full day.",
-  ENDS_BEFORE_START: "This ends before it starts. Tick 'ends next day' if it runs overnight.",
-  OVERLAPS_ANOTHER: "This overlaps another period on the same day.",
+  ZERO_LENGTH: "apply.schedule.problem.zeroLength",
+  ENDS_BEFORE_START: "apply.schedule.problem.endsBeforeStart",
+  OVERLAPS_ANOTHER: "apply.schedule.problem.overlaps",
 };
 
 export interface ServiceAreaOption {
@@ -34,6 +34,7 @@ export interface AvailabilityEditorProps {
   nextStepName: string | null;
   /** An older draft had different hours per area; saving writes one set to all of them. */
   differed?: boolean;
+  standalone?: boolean;
 }
 
 type ModalShiftState = {
@@ -56,17 +57,28 @@ export function AvailabilityEditor({
   nextHref,
   nextStepName,
   differed = false,
+  standalone = false,
 }: AvailabilityEditorProps) {
   const t = useT();
   const router = useRouter();
   const { registerDock } = useApplyDock();
+  const [baseline, setBaseline] = useState<readonly DraftPeriod[]>(initialPeriods);
   const [periods, setPeriods] = useState<DraftPeriod[]>([...initialPeriods]);
+  const [observedInitial, setObservedInitial] = useState(initialPeriods);
+  // A new server snapshot may update a pristine form, never a draft the partner edited.
+  if (JSON.stringify(initialPeriods) !== JSON.stringify(observedInitial)) {
+    setObservedInitial(initialPeriods);
+    if (JSON.stringify(periods) === JSON.stringify(baseline)) {
+      setPeriods([...initialPeriods]);
+      setBaseline(initialPeriods);
+    }
+  }
   const [modalShift, setModalShift] = useState<ModalShiftState>(null);
 
   const problems = useMemo(() => scheduleProblems(periods), [periods]);
   const hours = weeklyHours(periods);
   const hasProblems = problems.size > 0;
-  const hasChanges = JSON.stringify(periods) !== JSON.stringify(initialPeriods);
+  const hasChanges = JSON.stringify(periods) !== JSON.stringify(baseline);
 
   /**
    * Back and Continue belong to the apply layout's dock, like every other step. This screen used
@@ -76,11 +88,12 @@ export function AvailabilityEditor({
    */
   const onCommit = useCallback(() => {
     if (hasProblems || isSaving) return;
-    if (hasChanges) onSave(periods, () => router.push(nextHref as never));
+    if (hasChanges) onSave(periods, () => { setBaseline(periods); router.push(nextHref as never); });
     else router.push(nextHref as never);
   }, [hasChanges, hasProblems, isSaving, nextHref, onSave, periods, router]);
 
   useEffect(() => {
+    if (standalone) return;
     registerDock({
       label: hasChanges ? "Save and continue" : "Continue",
       backHref,
@@ -97,7 +110,7 @@ export function AvailabilityEditor({
       requestId: null,
       fieldMessages: [],
     });
-  }, [backHref, hasChanges, hasProblems, isSaving, nextStepName, onCommit, registerDock, saveError]);
+  }, [standalone, backHref, hasChanges, hasProblems, isSaving, nextStepName, onCommit, registerDock, saveError]);
 
   useEffect(() => {
     return () => registerDock(null);
@@ -192,6 +205,10 @@ export function AvailabilityEditor({
 
   return (
     <View className="flex-col gap-6">
+      {standalone && <View className="gap-3">
+        {saveError && <Text accessibilityRole="alert" className="text-danger-text">{saveError}</Text>}
+        <Button disabled={hasProblems || isSaving} loading={isSaving} onPress={onCommit}>{t("apply.editor.saveAndContinue")}</Button>
+      </View>}
       {differed ? (
         <Text
           accessibilityLiveRegion="polite"
@@ -302,7 +319,7 @@ export function AvailabilityEditor({
                     </Text>
                     {problem ? (
                       <Text accessibilityRole="alert" className="text-xs font-semibold text-danger-text">
-                        ⚠️ {PROBLEM_MESSAGES[problem]}
+                        ⚠️ {t(PROBLEM_MESSAGES[problem])}
                       </Text>
                     ) : null}
                   </View>

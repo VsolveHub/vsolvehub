@@ -1,5 +1,7 @@
-import { Text, type Locale, useT } from "@vsolve/mobile-ui";
-import { Check, Globe } from "lucide-react-native";
+// Ported from frontend/apps/partner/features/session/view/language-picker.tsx
+import { Button, COLOR_TOKENS, FontScaleCap, Text, cn, useT, type Locale } from "@vsolve/mobile-ui";
+import { useRouter } from "expo-router";
+import { ArrowLeft, Check, Globe } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
@@ -7,236 +9,160 @@ import { useLocaleStore } from "@/i18n/locale-store";
 
 interface LanguageOption {
   code: Locale;
-  nativeName: string;
+  script: string;
   englishName: string;
-  subtext: string;
-  badgeIcon: string;
+  badgeLetter: string;
+  region: string;
 }
 
+// Each language is named in its own script, whatever the app's language is, so none of this is
+// translated.
 const OPTIONS: readonly LanguageOption[] = [
   {
     code: "en-IN",
-    nativeName: "English",
+    script: "English",
     englishName: "English (India)",
-    subtext: "Default system language",
-    badgeIcon: "Aa",
+    badgeLetter: "Aa",
+    region: "Default system language",
   },
   {
     code: "te-IN",
-    nativeName: "తెలుగు",
+    script: "తెలుగు",
     englishName: "Telugu",
-    subtext: "ఆంధ్రప్రదేశ్ & తెలంగాణ (AP & TS)",
-    badgeIcon: "తె",
+    badgeLetter: "తె",
+    region: "ఆంధ్రప్రదేశ్ & తెలంగాణ (AP & TS)",
   },
   {
     code: "hi-IN",
-    nativeName: "हिन्दी",
+    script: "हिन्दी",
     englishName: "Hindi",
-    subtext: "उत्तर व मध्य भारत (North & Central India)",
-    badgeIcon: "अ",
+    badgeLetter: "अ",
+    region: "उत्तर व मध्य भारत (North & Central India)",
   },
 ];
 
+/**
+ * `/me/language`. Tapping a language only selects it; "Confirm language" switches the app,
+ * saves the choice and goes back to Account.
+ */
 export function LanguagePicker() {
+  const router = useRouter();
   const t = useT();
-  const currentLocale = useLocaleStore((s) => s.locale);
+  const locale = useLocaleStore((s) => s.locale);
   const setLocale = useLocaleStore((s) => s.setLocale);
-  const [selected, setSelected] = useState<Locale>(currentLocale);
+  const [selected, setSelected] = useState<Locale>(locale);
 
-  const handleSelect = async (code: Locale) => {
-    setSelected(code);
-    await setLocale(code);
+  const handleSave = () => {
+    void setLocale(selected);
+    router.push("/me" as never);
   };
 
   return (
-    <ScrollView
-      className="flex-1 bg-canvas"
-      contentContainerStyle={{
-        paddingHorizontal: 20,
-        paddingTop: 16,
-        paddingBottom: 48,
-      }}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* App Language Header Section */}
-      <View style={{ marginBottom: 24 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 12, marginBottom: 8 }}>
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 14,
-              backgroundColor: "#faf5ff",
-              borderWidth: 1,
-              borderColor: "#f3e8ff",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
+    <FontScaleCap max={1}>
+      <ScrollView className="flex-1 bg-canvas" contentContainerClassName="grow px-4 py-5 pb-12 sm:px-6">
+        <View className="mx-auto w-full max-w-lg flex-1">
+          {/* Navigation back to Account */}
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push("/me" as never)}
+            className="flex-row items-center gap-2 self-start active:opacity-70"
           >
-            <Globe size={22} color="#9333ea" />
+            <ArrowLeft size={16} color={COLOR_TOKENS.textMuted} />
+            <Text className="text-xs font-semibold text-text-muted">{t("me.language.backToAccount")}</Text>
+          </Pressable>
+
+          {/* Header with icon */}
+          <View className="flex-row items-start gap-3.5 pb-6 pt-4">
+            <View className="size-11 shrink-0 items-center justify-center rounded-2xl border border-purple-100 bg-purple-50">
+              <Globe size={20} color={COLOR_TOKENS.settingsLanguage} />
+            </View>
+            <View className="min-w-0 flex-1">
+              <Text accessibilityRole="header" className="text-xl font-bold tracking-tight text-text">
+                {t("me.language.title")}
+              </Text>
+              <Text className="mt-1 text-xs leading-relaxed text-text-muted sm:text-sm">
+                {t("me.language.subtitle")}
+              </Text>
+            </View>
           </View>
-          <Text
-            style={{
-              fontSize: 22,
-              fontWeight: "800",
-              color: "#00112e",
-              letterSpacing: -0.3,
-            }}
-          >
-            {t("me.language.title")}
-          </Text>
-        </View>
-        <Text
-          style={{
-            fontSize: 13,
-            color: "#64748b",
-            lineHeight: 19,
-            paddingLeft: 2,
-          }}
-        >
-          {t("me.language.subtitle")}
-        </Text>
-      </View>
 
-      {/* Language Options Stack */}
-      <View style={{ rowGap: 14 }}>
-        {OPTIONS.map((option) => {
-          const isSelected = selected === option.code;
-          const isActive = currentLocale === option.code;
+          {/* Language Selection List */}
+          <View accessibilityRole="radiogroup" accessibilityLabel={t("me.language.title")} className="gap-3">
+            {OPTIONS.map((option) => {
+              const isSelected = selected === option.code;
+              const isCurrentLocale = locale === option.code;
 
-          return (
-            <Pressable cssInterop={false}
-              key={option.code}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: isSelected }}
-              onPress={() => void handleSelect(option.code)}
-              style={({ pressed }) => ({
-                width: "100%",
-                borderRadius: 20,
-                borderWidth: isSelected ? 1.5 : 1,
-                borderColor: isSelected ? "#ea580c" : "#e2e8f0",
-                backgroundColor: isSelected ? "#fff7ee" : "#ffffff",
-                padding: 16,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                opacity: pressed ? 0.92 : 1,
-                boxShadow: isSelected
-                  ? "0 4px 14px rgba(234, 88, 12, 0.08)"
-                  : "0 2px 6px rgba(0, 17, 46, 0.03)",
-              })}
-            >
-              {/* Left Badge Icon + Texts */}
-              <View style={{ flexDirection: "row", alignItems: "center", columnGap: 14, flex: 1, paddingRight: 8 }}>
-                {/* Script Character Icon Box */}
-                <View
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 13,
-                    borderWidth: 1,
-                    borderColor: isSelected ? "#fed7aa" : "#e2e8f0",
-                    backgroundColor: isSelected ? "#ffedd5" : "#f8fafc",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
+              return (
+                <Pressable
+                  key={option.code}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: isSelected, selected: isSelected }}
+                  aria-checked={isSelected}
+                  onPress={() => setSelected(option.code)}
+                  className={cn(
+                    "flex-row items-center gap-3.5 rounded-2xl border p-4",
+                    isSelected ? "border-action bg-action/5" : "border-line bg-surface active:bg-surface-hover",
+                  )}
                 >
-                  <Text
-                    style={{
-                      fontSize: 16,
-                      fontWeight: "700",
-                      color: isSelected ? "#c2410c" : "#475569",
-                    }}
+                  {/* Script Badge */}
+                  <View
+                    className={cn(
+                      "size-12 shrink-0 items-center justify-center rounded-xl border",
+                      isSelected ? "border-action/30 bg-action/15" : "border-line bg-canvas",
+                    )}
                   >
-                    {option.badgeIcon}
-                  </Text>
-                </View>
-
-                {/* Details Column */}
-                <View style={{ flex: 1 }}>
-                  {/* Top Line: Native Name + Active Tag */}
-                  <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
-                    <Text
-                      style={{
-                        fontSize: 17,
-                        fontWeight: "800",
-                        color: "#00112e",
-                        letterSpacing: -0.2,
-                      }}
-                    >
-                      {option.nativeName}
+                    <Text className={cn("text-base font-bold", isSelected ? "text-action-active" : "text-text-muted")}>
+                      {option.badgeLetter}
                     </Text>
-
-                    {isActive ? (
-                      <View
-                        style={{
-                          backgroundColor: "#ecfdf5",
-                          borderWidth: 1,
-                          borderColor: "#a7f3d0",
-                          borderRadius: 6,
-                          paddingHorizontal: 7,
-                          paddingVertical: 1.5,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            fontWeight: "700",
-                            color: "#059669",
-                          }}
-                        >
-                          {t("me.language.activeBadge")}
-                        </Text>
-                      </View>
-                    ) : null}
                   </View>
 
-                  {/* Second Line: English Name */}
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      fontWeight: "500",
-                      color: "#64748b",
-                      marginTop: 2,
-                    }}
-                  >
-                    {option.englishName}
-                  </Text>
+                  {/* Text details */}
+                  <View className="min-w-0 flex-1">
+                    <View className="flex-row items-center gap-2">
+                      <Text className="text-lg font-bold text-text">{option.script}</Text>
+                      {isCurrentLocale ? (
+                        <View className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5">
+                          <Text className="text-[10px] font-semibold text-emerald-700">
+                            {t("me.language.activeBadge")}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text className="text-xs font-medium text-text-muted">{option.englishName}</Text>
+                    <Text numberOfLines={1} className="mt-0.5 text-[11px] text-text">
+                      {option.region}
+                    </Text>
+                  </View>
 
-                  {/* Third Line: Subtext region / description */}
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      color: "#64748b",
-                      marginTop: 2,
-                    }}
+                  {/* Selection Radio / Check Indicator */}
+                  <View
+                    className={cn(
+                      "size-6 shrink-0 items-center justify-center rounded-full",
+                      isSelected ? "bg-action" : "border-2 border-line-strong bg-surface",
+                    )}
                   >
-                    {option.subtext}
-                  </Text>
-                </View>
-              </View>
+                    {isSelected ? <Check size={14} color={COLOR_TOKENS.actionText} strokeWidth={3} /> : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
 
-              {/* Right Radio Indicator */}
-              <View
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 11,
-                  borderWidth: isSelected ? 0 : 2,
-                  borderColor: "#94a3b8",
-                  backgroundColor: isSelected ? "#ea580c" : "transparent",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                {isSelected ? (
-                  <Check size={13} color="#111827" strokeWidth={3} />
-                ) : null}
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-    </ScrollView>
+          {/* Action Button */}
+          <View className="mt-8 pt-4">
+            <Button
+              variant="primary"
+              size="lg"
+              block
+              className="h-12 w-full rounded-xl"
+              icon={<Check size={16} color={COLOR_TOKENS.actionText} />}
+              onPress={handleSave}
+            >
+              {t("me.language.confirm")}
+            </Button>
+          </View>
+        </View>
+      </ScrollView>
+    </FontScaleCap>
   );
 }

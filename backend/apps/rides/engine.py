@@ -21,6 +21,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.foundation.services import enqueue_outbox_event
+from apps.identity.account_status import pending_deletion_user_ids
 from apps.partners.models import PartnerApplication, PartnerProfile
 from apps.rides import location, notify, selectors
 from apps.rides.exceptions import (
@@ -306,6 +307,7 @@ def _eligible_captains(ride: Ride, *, candidate_ids: list[str], now: datetime) -
         PartnerProfile.objects.select_for_update(skip_locked=True)
         .filter(id__in=candidate_ids)
         .exclude(user_id=ride.rider_id)
+        .exclude(user_id__in=pending_deletion_user_ids())
         .filter(
             models.Exists(
                 CaptainDutySession.objects.filter(partner=partner, ended_at__isnull=True)

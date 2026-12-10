@@ -13,6 +13,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.commerce.models import PaymentAttempt
 from apps.commerce.services.payments import initiate_standalone_payment_attempt
+from apps.identity.account_status import account_is_closing
 from apps.locations.geocoding import GeocodingError, reverse_geocode
 from apps.locations.models import ServiceArea
 from apps.locations.services import check_serviceability
@@ -512,11 +513,14 @@ def buy_pass(
     """
     _lock_partner(partner)
     # A pass is only worth buying to drive: never take money from a partner who cannot.
-    if not PartnerApplication.objects.filter(
-        partner=partner,
-        track=PartnerApplication.Track.RIDE_CAPTAIN,
-        status=PartnerApplication.Status.APPROVED,
-    ).exists():
+    if (
+        account_is_closing(partner.user_id)
+        or not PartnerApplication.objects.filter(
+            partner=partner,
+            track=PartnerApplication.Track.RIDE_CAPTAIN,
+            status=PartnerApplication.Status.APPROVED,
+        ).exists()
+    ):
         raise CaptainNotApprovedError(
             "You can buy a pass once your captain application is approved."
         )

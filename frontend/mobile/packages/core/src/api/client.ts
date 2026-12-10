@@ -1,7 +1,7 @@
 import { createApiClient, type ApiClient } from "@vsolve/api-client";
 
 import { useAuthStore } from "../auth/auth-store";
-import { apiBaseUrl } from "../config";
+import { apiBaseUrl, appKind } from "../config";
 import { getMobileQueryClient } from "../query/query-client";
 
 export interface ExtendedHttpMethods {
@@ -21,6 +21,7 @@ export function getApiClient(): MobileApiClient {
   if (!client) {
     client = createApiClient({
       baseUrl: apiBaseUrl(),
+      app: appKind(),
       auth: {
         mode: "bearer",
         getToken: () => useAuthStore.getState().token,
