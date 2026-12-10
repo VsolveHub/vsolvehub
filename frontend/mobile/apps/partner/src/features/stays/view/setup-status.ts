@@ -30,7 +30,7 @@ type SetupData = {
 };
 
 /** A page of a saved property's setup. Its type has none: it is fixed. */
-export const SAVED_STEPS = ["floors", "rooms", "visits", "review"] as const;
+export const SAVED_STEPS = ["name", "about", "amenities", "photos", "floors", "rooms", "visits", "review"] as const;
 export type SavedStep = (typeof SAVED_STEPS)[number];
 
 export function stepPath(propertyId: string, step: SavedStep | "done"): string {
@@ -38,7 +38,7 @@ export function stepPath(propertyId: string, step: SavedStep | "done"): string {
 }
 
 /** Where "Finish setup" lands: the first thing a guest would still miss. Visits are optional. */
-export function firstOpenStep(property: SetupData): SavedStep {
+export function firstOpenStep(property: SetupData): "floors" | "rooms" | "review" {
   if (!(property.managed_floors ?? []).length) return "floors";
   return (property.units ?? []).some((unit) => (unit.rooms ?? []).length > 0) ? "review" : "rooms";
 }

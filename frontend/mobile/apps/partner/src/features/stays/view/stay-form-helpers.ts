@@ -69,3 +69,8 @@ export function collectSchemaAnswers(
   }
   return { values };
 }
+
+export function answersFrom(values: unknown): Record<string, string> {
+  if (!values || typeof values !== "object" || Array.isArray(values)) return {};
+  return Object.fromEntries(Object.entries(values).map(([key, value]) => [key, String(value)]));
+}

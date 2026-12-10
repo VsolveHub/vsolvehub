@@ -37,7 +37,7 @@ function RoomsDashboard({ property }: { property: StayProperty }) {
   const search = useLocalSearchParams<{ addTo?: string }>();
   const { width } = useWindowDimensions();
   const wide = width >= 1280;
-  const status = stayListingStatus({ moderation_status: property.moderation_status, listing_status: property.listing_status });
+  const status = stayListingStatus({ moderation_status: property.moderation_status, listing_status: property.listing_status }, t);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
   const [floor, setFloor] = useState("");

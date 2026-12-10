@@ -79,7 +79,7 @@ export function PropertyCard({
     onError: (err: Error) => setActionError(err.message),
   });
 
-  const status = stayListingStatus(property);
+  const status = stayListingStatus(property, t);
   const rooms = property.units ?? [];
   const from = startingPrice(property);
   const approved = property.moderation_status === "APPROVED";
@@ -104,7 +104,7 @@ export function PropertyCard({
   const menuItems: MenuEntry[] = [
     { label: t("stays.card.editDetails"), Icon: Pencil, onPress: () => onEditDetails(property) },
     { label: t("stays.card.buildingPhotos"), Icon: Images, onPress: () => onManagePhotos(property) },
-    { label: t("stays.card.roomTypes"), Icon: BedDouble, onPress: () => onManageRooms(property) },
+    { label: t("stays.card.roomTypes"), Icon: BedDouble, onPress: () => router.push(stepPath(property.id, "rooms")) },
     { label: t("stays.visitingHours.heading"), Icon: Clock3, onPress: () => onVisitingHours(property) },
   ];
   if (approved && property.listing_status === "LIVE") {

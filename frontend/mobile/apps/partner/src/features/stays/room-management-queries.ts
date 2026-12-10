@@ -27,6 +27,10 @@ export async function createRoomConfiguration(id: string, input: Schemas["Create
 export async function updateRoomConfiguration(id: string, input: Schemas["PatchedUpdateUnitRequest"]): Promise<StayUnit> {
   return request(() => getApiClient().PATCH<StayUnit>("/api/v1/partner/stays/units/{unit_id}", { params: { path: { unit_id: id } }, body: input }));
 }
+/** One setup page's answers; the server keeps what is not sent. */
+export async function updateSetupProperty(id: string, input: Schemas["PatchedUpdatePropertyRequest"] & { custom_amenities?: string[] }): Promise<StayProperty> {
+  return request(() => getApiClient().PATCH<StayProperty>("/api/v1/partner/stays/properties/{property_id}", { params: { path: { property_id: id } }, body: input }));
+}
 export async function setRoomFloors(id: string, floors: string[]): Promise<StayProperty> {
   return request(() => getApiClient().PUT<StayProperty>("/api/v1/partner/stays/properties/{property_id}/floors", { params: { path: { property_id: id } }, body: { floors } }));
 }

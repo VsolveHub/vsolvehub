@@ -1,5 +1,4 @@
-// Ported from frontend/apps/partner/features/stays/view/listing-setup.tsx. Editing a saved
-// property's name, questions, amenities and photos is not on these pages in the app yet.
+// Ported from frontend/apps/partner/features/stays/view/listing-setup.tsx
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { COLOR_TOKENS, ChoiceChips, Dialog, Spinner, Text, WholePhoto, cn, formatMoney, useT } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -7,8 +6,8 @@ import { CheckCircle2, Clock3, Eye, Pencil, Plus } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
-import { byRoomNumber, stayListingStatus, unitPrices, type StayProperty as StayCardProperty, type StayUnit as StayCardUnit } from "../model";
-import { partnerStayPropertyAction } from "../queries";
+import { byRoomNumber, stayListingStatus, stayPropertyTypes, unitPrices, type StayProperty as StayCardProperty, type StayUnit as StayCardUnit } from "../model";
+import { fetchStayTaxonomy, partnerStayPropertyAction } from "../queries";
 import {
   fetchRoomProperties,
   refreshRooms,
@@ -19,6 +18,7 @@ import {
   type StayUnit,
 } from "../room-management-queries";
 import { GuestPreview } from "./guest-preview";
+import { PropertyDetailsEditor } from "./property-create-form";
 import { configName, roomGroups } from "./room-management-model";
 import { FloorPicker, RoomEditor } from "./room-management-sheets";
 import { roomError } from "./room-management-ui";
@@ -41,6 +41,7 @@ export function ListingSetup() {
   const router = useRouter();
   const params = useLocalSearchParams<{ propertyId: string; step?: string }>();
   const query = useQuery({ queryKey: roomsKey, queryFn: fetchRoomProperties });
+  const taxonomy = useQuery({ queryKey: ["partner-stays", "taxonomy"], queryFn: fetchStayTaxonomy });
   const property = query.data?.find((item) => item.id === params.propertyId);
 
   if (!property) {
@@ -68,18 +69,42 @@ export function ListingSetup() {
   const index = SAVED_STEPS.indexOf(step);
   const onBack = () => (index > 0 ? go(SAVED_STEPS[index - 1]!) : router.replace("/stays"));
   const onNext = () => go(SAVED_STEPS[index + 1] ?? "done");
-  const access = (flowStep: FlowStep): StayStepAccess => {
-    const saved = SAVED_STEPS.find((item) => item === flowStep);
-    if (!saved) return { done: true, locked: flowStep === "type" };
-    return { done: savedStepDone(property, saved), open: () => go(saved) };
-  };
+  const access = savedAccess(property, go);
   const frame = { step, onBack, access };
   const key = `${property.id}-${step}`;
 
+  if (step === "name" || step === "about" || step === "amenities" || step === "photos") {
+    // Editing amenities needs the category's list, or saving would drop the ticked ones.
+    if (!taxonomy.data) {
+      return (
+        <View className="flex-1 items-start gap-3 bg-canvas p-6">
+          {taxonomy.error ? (
+            <>
+              <Text accessibilityRole="alert" className="text-danger-text">{roomError(taxonomy.error)}</Text>
+              <Button onPress={() => void taxonomy.refetch()}>{t("common.retry")}</Button>
+              <Button variant="ghost" onPress={onBack}>{t("stays.setup.back")}</Button>
+            </>
+          ) : (
+            <Spinner />
+          )}
+        </View>
+      );
+    }
+    const variant = stayPropertyTypes(taxonomy.data).find((type) => type.variant.id === property.variant)?.variant;
+    return <PropertyDetailsEditor key={key} property={property} variant={variant} step={step} onBack={onBack} onSaved={onNext} access={access} />;
+  }
   if (step === "floors") return <FloorsStep key={key} property={property} frame={frame} onNext={onNext} />;
   if (step === "rooms") return <RoomsStep key={key} property={property} frame={frame} onNext={onNext} />;
   if (step === "visits") return <VisitsStep key={key} property={property} frame={frame} onNext={onNext} />;
   return <ReviewStep key={key} property={property} frame={frame} onEdit={go} onPublished={() => go("done")} />;
+}
+
+/** The step list for a saved property: its type is fixed, every other page opens. */
+function savedAccess(property: StayProperty, go: (step: SavedStep) => void) {
+  return (flowStep: FlowStep): StayStepAccess => {
+    const saved = SAVED_STEPS.find((item) => item === flowStep);
+    return saved ? { done: savedStepDone(property, saved), open: () => go(saved) } : { done: true, locked: true };
+  };
 }
 
 function PropertyName({ property }: { property: StayProperty }) {
@@ -254,7 +279,7 @@ function ReviewStep({
   const units = property.units ?? [];
   const rooms = allRooms(property);
   const photos = (property.media?.length ?? 0) + units.reduce((n, unit) => n + (unit.media?.length ?? 0), 0);
-  const status = stayListingStatus(property);
+  const status = stayListingStatus(property, t);
   const canPublish =
     property.listing_status !== "ARCHIVED" &&
     (property.moderation_status === "DRAFT" || property.moderation_status === "REJECTED");
@@ -268,8 +293,8 @@ function ReviewStep({
   const shown = units.find((unit) => unit.id === preview);
 
   const rows: { label: string; value: string; step?: SavedStep }[] = [
-    { label: t("stays.setup.step.name"), value: [property.title, property.location_text].filter(Boolean).join(" · ") },
-    { label: t("stays.setup.review.photos"), value: t("stays.setup.review.photoCount", { count: photos }) },
+    { label: t("stays.setup.step.name"), value: [property.title, property.location_text].filter(Boolean).join(" · "), step: "name" },
+    { label: t("stays.setup.review.photos"), value: t("stays.setup.review.photoCount", { count: photos }), step: "photos" },
     { label: t("stays.setup.step.floors"), value: (property.managed_floors ?? []).join(", "), step: "floors" },
     {
       label: t("stays.setup.step.rooms"),
@@ -376,10 +401,7 @@ function Published({ property, go }: { property: StayProperty; go: (step: SavedS
   const router = useRouter();
   const pending = property.moderation_status === "PENDING";
   const Icon = pending ? Clock3 : CheckCircle2;
-  const access = (flowStep: FlowStep): StayStepAccess => {
-    const saved = SAVED_STEPS.find((item) => item === flowStep);
-    return saved ? { done: savedStepDone(property, saved), open: () => go(saved) } : { done: true, locked: flowStep === "type" };
-  };
+  const access = savedAccess(property, go);
   return (
     <StaySetupChrome step={null} onBack={() => router.replace("/stays")} access={access}>
       <Card className="items-center gap-4 px-6 py-10">

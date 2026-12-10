@@ -13,20 +13,21 @@ import { BackHandler, Pressable, View, useWindowDimensions, type ScrollView } fr
 import { FindOnMap } from "@/features/application/view/employer-business-step";
 
 import { stayPropertyTypes, type StayPropertyType, type StayTaxonomyVariant } from "../model";
-import { createPartnerStayProperty, fetchPartnerDefaultLocation, fetchPartnerStayProperties, fetchStayTaxonomy } from "../queries";
-import { refreshRooms, uploadConfigurationPhoto } from "../room-management-queries";
+import { addPartnerStayPropertyMedia, createPartnerStayProperty, deletePartnerStayPropertyMedia, fetchPartnerDefaultLocation, fetchPartnerStayProperties, fetchStayTaxonomy } from "../queries";
+import { refreshRooms, updateSetupProperty, uploadConfigurationPhoto, type StayProperty as SavedProperty } from "../room-management-queries";
 import { AmenityChecklist } from "./amenity-checklist";
 import { ink, roomError } from "./room-management-ui";
 import { SchemaQuestions } from "./schema-questions";
-import { DETAIL_STEPS, stepPath, type DetailStep, type FlowStep } from "./setup-status";
-import { collectSchemaAnswers, schemaPropertyMap } from "./stay-form-helpers";
-import { StaySetupChrome, StayStepDock, StayStepPage } from "./stay-setup-chrome";
+import { DETAIL_STEPS, stepPath, type DetailStep, type FlowStep, type SavedStep } from "./setup-status";
+import { answersFrom, collectSchemaAnswers, schemaPropertyMap } from "./stay-form-helpers";
+import { StaySetupChrome, StayStepDock, StayStepPage, type StayStepAccess } from "./stay-setup-chrome";
 import { Button, Input } from "./stays-controls";
 
 const MAX_PHOTOS = 8;
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
 type Translate = ReturnType<typeof useT>;
+type EditableDetailStep = Extract<SavedStep, DetailStep>;
 type Pin = { latitude: string; longitude: string };
 
 type PropertyDraft = {
@@ -381,6 +382,182 @@ function PropertyCreateFlow() {
         {step === "photos" ? (
           <>
             <PhotoGrid photos={photos} onAdd={() => void addPhotos()} onRemove={(localId) => setPhotos((current) => current.filter((photo) => photo.localId !== localId))} />
+            <Field label={t("stays.property.descriptionLabel")} showOptional>
+              <Textarea accessibilityLabel={t("stays.property.descriptionLabel")} rows={3} value={draft.description} onChangeText={(description) => patch({ description })} placeholder={t("stays.property.descriptionPlaceholder")} />
+            </Field>
+          </>
+        ) : null}
+      </StayStepPage>
+    </StaySetupChrome>
+  );
+}
+
+/** A saved property's answers, ready to edit on the same pages that first asked them. */
+function draftFrom(property: SavedProperty, variant: StayTaxonomyVariant | undefined): PropertyDraft {
+  const fields: Record<string, unknown> =
+    property.structured_fields && typeof property.structured_fields === "object" ? { ...property.structured_fields } : {};
+  const custom: unknown = "custom_amenities" in property ? property.custom_amenities : [];
+  return {
+    variantId: property.variant,
+    title: property.title,
+    location: property.location_text ?? "",
+    pin: property.latitude && property.longitude ? { latitude: property.latitude, longitude: property.longitude } : null,
+    answers: answersFrom(fields),
+    tenantPreference: typeof fields.tenant_preference === "string" ? fields.tenant_preference : "ANY",
+    amenities: Object.fromEntries((variant?.amenity_options ?? []).map(({ key }) => [key, fields[key] === true])),
+    customAmenities: Array.isArray(custom) ? custom.filter((item): item is string => typeof item === "string") : [],
+    description: property.description ?? "",
+  };
+}
+
+/** A saved property's photos: adding or removing one saves at once. */
+function useSavedPhotos(property: SavedProperty) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [pending, setPending] = useState<PhotoDraft[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const media = [...(property.media ?? [])]
+    .filter((item) => Boolean(item.url))
+    .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
+
+  async function add() {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, quality: 0.8 });
+    if (result.canceled) return;
+    const fits = result.assets.filter((asset) => !asset.fileSize || asset.fileSize <= MAX_PHOTO_BYTES);
+    const chosen = fits
+      .slice(0, MAX_PHOTOS - media.length - pending.length)
+      .map((asset, index) => ({ asset, localId: `${Date.now()}-${index}` }));
+    setError(fits.length < result.assets.length ? t("stays.photos.tooLarge") : null);
+    setPending((current) => [
+      ...current,
+      ...chosen.map(({ asset, localId }) => ({ localId, previewUrl: asset.uri, upright: asset.height > asset.width * 1.1, uploading: true })),
+    ]);
+    let order = media.length;
+    const saved: string[] = [];
+    for (const { asset, localId } of chosen) {
+      try {
+        const uploaded = await uploadConfigurationPhoto(asset);
+        await addPartnerStayPropertyMedia(property.id, { url: uploaded.url, display_order: order });
+        order += 1;
+        saved.push(localId);
+      } catch (reason) {
+        setError(roomError(reason));
+        setPending((current) => current.map((photo) => (photo.localId === localId ? { ...photo, uploading: false, failed: true } : photo)));
+      }
+    }
+    // Keep the previews until the saved photos are back from the server, so nothing blinks.
+    await refreshRooms(qc);
+    setPending((current) => current.filter((photo) => !saved.includes(photo.localId)));
+  }
+
+  const remove = useMutation({
+    mutationFn: (mediaId: string) => deletePartnerStayPropertyMedia(property.id, mediaId),
+    onSuccess: () => {
+      setError(null);
+      void refreshRooms(qc);
+    },
+    onError: (reason) => setError(roomError(reason)),
+  });
+
+  return {
+    photos: [...media.map((item) => ({ localId: item.id, previewUrl: item.url, upright: false, uploading: false })), ...pending],
+    busy: pending.some((photo) => photo.uploading),
+    error,
+    add,
+    remove: (localId: string) => {
+      if (pending.some((photo) => photo.localId === localId)) setPending((current) => current.filter((photo) => photo.localId !== localId));
+      else remove.mutate(localId);
+    },
+  };
+}
+
+/**
+ * Pages 2–5 for a property that already exists, filled in with what was saved. "Save &
+ * continue" saves this page's answers and moves on; Back leaves them unsaved.
+ */
+export function PropertyDetailsEditor({
+  property,
+  variant,
+  step,
+  onBack,
+  onSaved,
+  access,
+}: {
+  property: SavedProperty;
+  variant: StayTaxonomyVariant | undefined;
+  step: EditableDetailStep;
+  onBack: () => void;
+  onSaved: () => void;
+  access: (step: FlowStep) => StayStepAccess;
+}) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [draft, setDraft] = useState<PropertyDraft>(() => draftFrom(property, variant));
+  const [error, setError] = useState<string | null>(null);
+  const saved = useSavedPhotos(property);
+  const location = draft.location ?? "";
+  const patch: Patch = (next) => {
+    setError(null);
+    setDraft((current) => ({ ...current, ...next }));
+  };
+  const save = useMutation({
+    mutationFn: (body: Parameters<typeof updateSetupProperty>[1]) => updateSetupProperty(property.id, body),
+    onSuccess: async () => {
+      await refreshRooms(qc);
+      onSaved();
+    },
+    onError: (reason) => setError(roomError(reason)),
+  });
+
+  function onContinue() {
+    const problem = stepProblem(step, draft, location, variant, t);
+    if (problem) return setError(problem);
+    if (step === "name") {
+      return save.mutate({ title: draft.title.trim(), location_text: location.trim(), ...(draft.pin ?? {}) });
+    }
+    if (step === "photos") return save.mutate({ description: draft.description.trim() });
+    // The server replaces `structured_fields` whole, so both pages send all of it.
+    const collected = collectSchemaAnswers(variant?.property_schema, draft.answers, t);
+    if ("missing" in collected) return setError(t("stays.property.chooseMissing", { field: collected.missing }));
+    const tenant = !asksGender(variant) && draft.tenantPreference !== "ANY" ? { tenant_preference: draft.tenantPreference } : {};
+    save.mutate({
+      structured_fields: { ...collected.values, ...draft.amenities, ...tenant },
+      ...(step === "amenities" ? { custom_amenities: draft.customAmenities } : {}),
+    });
+  }
+
+  return (
+    <StaySetupChrome
+      step={step}
+      onBack={onBack}
+      access={access}
+      dock={
+        <StayStepDock
+          onBack={onBack}
+          error={error ?? saved.error}
+          label={t("stays.setup.saveContinue")}
+          disabled={saved.busy}
+          loading={save.isPending}
+          onPress={onContinue}
+        />
+      }
+    >
+      <Text numberOfLines={1} className="mb-3 px-1 text-sm font-semibold text-text-secondary">{property.title}</Text>
+      <StayStepPage title={t(STEP_TITLE[step])}>
+        {step === "name" ? <NamePage draft={draft} location={location} patch={patch} /> : null}
+        {step === "about" ? <AboutPage draft={draft} patch={patch} variant={variant} /> : null}
+        {step === "amenities" ? (
+          <AmenityChecklist
+            options={variant?.amenity_options}
+            value={draft.amenities}
+            onChange={(amenities) => patch({ amenities })}
+            custom={draft.customAmenities}
+            onCustomChange={(customAmenities) => patch({ customAmenities })}
+          />
+        ) : null}
+        {step === "photos" ? (
+          <>
+            <PhotoGrid photos={saved.photos} onAdd={() => void saved.add()} onRemove={saved.remove} />
             <Field label={t("stays.property.descriptionLabel")} showOptional>
               <Textarea accessibilityLabel={t("stays.property.descriptionLabel")} rows={3} value={draft.description} onChangeText={(description) => patch({ description })} placeholder={t("stays.property.descriptionPlaceholder")} />
             </Field>

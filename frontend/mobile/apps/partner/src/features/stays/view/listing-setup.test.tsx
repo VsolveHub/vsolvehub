@@ -8,20 +8,24 @@ let mockParams: Record<string, string> = {};
 jest.mock("expo-router", () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: () => undefined,
 }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
 const mockFetch = jest.fn();
 const mockFloors = jest.fn();
+const mockUpdate = jest.fn();
 jest.mock("../room-management-queries", () => ({
   ...jest.requireActual("../room-management-queries"),
   fetchRoomProperties: () => mockFetch(),
   setRoomFloors: (...args: unknown[]) => mockFloors(...args),
+  updateSetupProperty: (...args: unknown[]) => mockUpdate(...args),
 }));
 const mockAction = jest.fn();
 jest.mock("../queries", () => ({
   ...jest.requireActual("../queries"),
   partnerStayPropertyAction: (...args: unknown[]) => mockAction(...args),
+  fetchStayTaxonomy: () => Promise.resolve([]),
 }));
 
 const draft = {
@@ -74,4 +78,14 @@ it("publishes only after the host confirms the details", async () => {
 
   await waitFor(() => expect(mockAction).toHaveBeenCalledWith("p1", "publish"));
   await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/stays/properties/p1/setup?step=done"));
+});
+
+it("saves only what the name page shows", async () => {
+  mockUpdate.mockResolvedValue(draft);
+  await open(draft, "name");
+
+  await fireEvent.changeText(await screen.findByDisplayValue("Lakeview Hostel"), "Lakeview PG");
+  await fireEvent.press(screen.getByRole("button", { name: /Save & continue/ }));
+
+  await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith("p1", { title: "Lakeview PG", location_text: "Gachibowli" }));
 });

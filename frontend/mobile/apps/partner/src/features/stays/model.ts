@@ -276,24 +276,25 @@ export function ratePeriodSuffix(pricePeriod: string | undefined): string {
 
 export function stayListingStatus(
   property: Pick<StayProperty, "moderation_status" | "listing_status">,
+  t: (key: string) => string,
 ): {
   label: string;
   tone: "neutral" | "success" | "warning" | "danger";
 } {
-  if (property.listing_status === "ARCHIVED") return { label: "Archived", tone: "neutral" };
+  if (property.listing_status === "ARCHIVED") return { label: t("stays.status.archived"), tone: "neutral" };
   switch (property.moderation_status) {
     case "APPROVED":
       return property.listing_status === "PAUSED"
-        ? { label: "Paused — hidden from guests", tone: "neutral" }
-        : { label: "Live", tone: "success" };
+        ? { label: t("stays.status.paused"), tone: "neutral" }
+        : { label: t("stays.status.live"), tone: "success" };
     case "PENDING":
-      return { label: "Under quick review", tone: "warning" };
+      return { label: t("stays.status.pending"), tone: "warning" };
     case "REJECTED":
-      return { label: "Changes needed", tone: "danger" };
+      return { label: t("stays.status.rejected"), tone: "danger" };
     case "REMOVED":
-      return { label: "Removed by VSolve", tone: "danger" };
+      return { label: t("stays.status.removed"), tone: "danger" };
     default:
-      return { label: "Draft", tone: "neutral" };
+      return { label: t("stays.status.draft"), tone: "neutral" };
   }
 }
 
