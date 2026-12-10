@@ -63,5 +63,5 @@ it("asks one thing per page and sends the property on the last one", async () =>
     custom_amenities: [],
     pin: null,
   })));
-  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/stays/properties/new-property/rooms"));
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/stays/properties/new-property/setup?step=floors"));
 });

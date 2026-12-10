@@ -30,6 +30,7 @@ import {
   type StayUnit,
 } from "../room-management-queries";
 import { CustomChips } from "./amenity-checklist";
+import { stepPath } from "./setup-status";
 import { RoomPhotos } from "./configuration-photos";
 import {
   buildRoomInventory,
@@ -171,7 +172,8 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
 
   const pendingRoom = search.has("number");
   const returnToRoom = new URLSearchParams({ addTo: root?.id ?? "", number: search.get("number") ?? "", floor: search.get("floor") ?? "" });
-  const cancelHref = pendingRoom && root ? `${roomsPath(property.id)}?${returnToRoom.toString()}` : roomsPath(property.id);
+  const doneHref = search.get("from") === "setup" ? stepPath(property.id, "rooms") : roomsPath(property.id);
+  const cancelHref = pendingRoom && root ? `${roomsPath(property.id)}?${returnToRoom.toString()}` : doneHref;
   const names = [...new Set([
     [cooling, balcony !== "None" ? `${balcony} balcony`.toLowerCase() : null].filter(Boolean).join(" · "),
     `${cooling} · ${bathroom.toLowerCase()} bathroom`,
@@ -232,7 +234,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
       if (pendingRoom && !addInitial && root) {
         returnToRoom.set("configuration", unit.id);
         router.push(`${roomsPath(property.id)}?${returnToRoom.toString()}`);
-      } else router.push(roomsPath(property.id));
+      } else router.push(doneHref);
     },
     onError: (reason) => {
       void refreshRooms(qc);

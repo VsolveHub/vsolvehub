@@ -14,11 +14,11 @@ import { FindOnMap } from "@/features/application/view/employer-business-step";
 
 import { stayPropertyTypes, type StayPropertyType, type StayTaxonomyVariant } from "../model";
 import { createPartnerStayProperty, fetchPartnerDefaultLocation, fetchPartnerStayProperties, fetchStayTaxonomy } from "../queries";
-import { refreshRooms, roomsPath, uploadConfigurationPhoto } from "../room-management-queries";
+import { refreshRooms, uploadConfigurationPhoto } from "../room-management-queries";
 import { AmenityChecklist } from "./amenity-checklist";
 import { ink, roomError } from "./room-management-ui";
 import { SchemaQuestions } from "./schema-questions";
-import { DETAIL_STEPS, type DetailStep, type FlowStep } from "./setup-status";
+import { DETAIL_STEPS, stepPath, type DetailStep, type FlowStep } from "./setup-status";
 import { collectSchemaAnswers, schemaPropertyMap } from "./stay-form-helpers";
 import { StaySetupChrome, StayStepDock, StayStepPage } from "./stay-setup-chrome";
 import { Button, Input } from "./stays-controls";
@@ -298,8 +298,7 @@ function PropertyCreateFlow() {
     mutationFn: createPartnerStayProperty,
     onSuccess: async (created) => {
       await refreshRooms(qc);
-      // Floors and rooms come next; the website's setup pages are not in the app yet.
-      router.replace(roomsPath(created.id));
+      router.replace(stepPath(created.id, "floors"));
     },
     onError: (reason) => setError(roomError(reason)),
   });

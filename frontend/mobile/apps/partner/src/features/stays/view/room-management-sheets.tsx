@@ -1,14 +1,63 @@
 import { Button, Input, Select } from "./stays-controls";
 // Ported from frontend/apps/partner/features/stays/view/rooms-inventory.tsx
-import { useT, Sheet } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, useT, Sheet } from "@vsolve/mobile-ui";
+import { Check, Plus } from "lucide-react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { roomError as friendlyErrorMessage , Choices, ErrorNote, FormField, Help, Toggle } from "./room-management-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { formatPaise, unitPrices } from "../model";
 import { addConfigurationRooms, editConfigurationRoom, refreshRooms, roomsKey, roomsPath, setRoomFloors, type StayProperty, type StayRoom, type StayUnit } from "../room-management-queries";
 import { MAX_ROOMS_PER_ENTRY, RoomNumberError, configName, configurationFacilities, parseRoomNumbers } from "./room-management-model";
+
+/** The setup page's floor chips: each tap is saved by the caller. */
+export function FloorPicker({ property, floors, onChange, busy = false }: { property: StayProperty; floors: string[]; onChange: (next: string[]) => void; busy?: boolean }) {
+  const t = useT();
+  const [custom, setCustom] = useState("");
+  const [error, setError] = useState("");
+  const choices = [...new Set(["Ground floor", "1st floor", "2nd floor", "3rd floor", "4th floor", "5th floor", ...floors])];
+  const roomsOn = (floor: string) => (property.units ?? []).reduce((n, u) => n + (u.rooms ?? []).filter((r) => r.floor === floor).length, 0);
+  function toggle(name: string) {
+    const count = roomsOn(name);
+    if (floors.includes(name) && count > 0) return setError(t("stays.floors.hasRooms", { floor: name, count }));
+    setError("");
+    onChange(floors.includes(name) ? floors.filter((f) => f !== name) : [...floors, name]);
+  }
+  function addCustom() {
+    const name = custom.trim().replace(/\s+/g, " ");
+    if (!name) return setError(t("stays.floors.nameMissing"));
+    if (floors.some((f) => f.toLocaleLowerCase() === name.toLocaleLowerCase())) return setError(t("stays.floors.duplicate"));
+    setCustom("");
+    setError("");
+    onChange([...floors, name]);
+  }
+  return (
+    <View className="gap-5">
+      <View className="flex-row flex-wrap gap-2">
+        {choices.map((name) => {
+          const on = floors.includes(name);
+          const count = roomsOn(name);
+          const Icon = on ? Check : Plus;
+          return (
+            <Pressable key={name} accessibilityRole="button" accessibilityState={{ selected: on, disabled: busy }} disabled={busy} onPress={() => toggle(name)} className={`min-h-11 flex-row items-center gap-2 rounded-full border px-4 ${on ? "border-selected bg-selected-surface" : "border-line bg-surface"}`}>
+              <Icon size={16} color={on ? COLOR_TOKENS.textLink : COLOR_TOKENS.textSecondary} />
+              <Text className={`text-sm font-semibold ${on ? "text-navy-700" : "text-text-secondary"}`}>{name}</Text>
+              {on && count > 0 ? <Text className="rounded-full bg-surface px-2 text-xs font-bold text-text-muted">{t("stays.floors.roomCount", { count })}</Text> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+      <View className="flex-row gap-2">
+        <View className="min-w-0 flex-1">
+          <Input accessibilityLabel={t("stays.rooms.addAnotherFloor55")} placeholder={t("stays.floors.otherPlaceholder")} value={custom} maxLength={60} onChangeText={setCustom} onSubmitEditing={addCustom} />
+        </View>
+        <Button variant="outline" disabled={busy} onPress={addCustom}>{t("stays.rooms.add57")}</Button>
+      </View>
+      <ErrorNote message={error} />
+    </View>
+  );
+}
 
 export function FloorManager({ property, open, onOpenChange }: { property: StayProperty; open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useT();

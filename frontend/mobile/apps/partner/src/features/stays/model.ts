@@ -128,6 +128,7 @@ export interface StayProperty {
   image_urls?: string[];
   media?: StayPropertyMedia[];
   units?: StayUnit[];
+  managed_floors?: string[];
   variant?: StayTaxonomyVariant;
   house_rules?: string;
   structured_fields?: Record<string, unknown>;

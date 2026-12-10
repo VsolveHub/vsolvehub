@@ -1,6 +1,7 @@
 // Ported from frontend/apps/partner/features/stays/view/property-card.tsx. The website opens
 // details, photos and visiting hours inside the card; the app keeps its sheets for them.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
 import { COLOR_TOKENS, PhotoViewer, Text, WholePhoto, cn, useSwipe, useT } from "@vsolve/mobile-ui";
 import {
   Archive,
@@ -28,6 +29,7 @@ import {
   stayListingStatus,
 } from "../model";
 import { partnerStayPropertyAction } from "../queries";
+import { firstOpenStep, stepPath } from "./setup-status";
 import { Badge, Button, Card } from "./stays-controls";
 
 /** What the host sees about where the property stands and what they can do next. */
@@ -64,6 +66,7 @@ export function PropertyCard({
   const t = useT();
   const wide = useWindowDimensions().width >= 640;
   const qc = useQueryClient();
+  const router = useRouter();
   const [actionError, setActionError] = useState<string | null>(null);
 
   const act = useMutation({
@@ -134,13 +137,8 @@ export function PropertyCard({
                   {t("stays.card.restore")}
                 </Button>
               ) : unpublished ? (
-                // The website says "Finish setup" here; the app has no setup pages yet.
-                <Button
-                  size="sm"
-                  disabled={act.isPending || !rooms.some((unit) => unit.is_active !== false)}
-                  onPress={() => act.mutate("publish")}
-                >
-                  {act.isPending ? t("stays.card.publishing") : t("stays.card.publish")}
+                <Button size="sm" onPress={() => router.push(stepPath(property.id, firstOpenStep(property)))}>
+                  {t("stays.card.setup.finish")}
                 </Button>
               ) : (
                 <Button size="sm" variant="secondary" onPress={() => onManageRooms(property)}>

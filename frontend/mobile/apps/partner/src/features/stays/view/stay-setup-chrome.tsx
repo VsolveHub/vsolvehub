@@ -15,6 +15,8 @@ export type StayStepAccess = {
   done: boolean;
   /** Opens the page; omitted when it cannot be opened from here yet. */
   open?: () => void;
+  /** Saved and fixed, like the type of a property that exists. */
+  locked?: boolean;
 };
 
 /**
@@ -29,10 +31,11 @@ export function StaySetupChrome({
   scrollRef,
   children,
 }: {
-  step: FlowStep;
+  /** The page on screen; `null` once the listing is published. */
+  step: FlowStep | null;
   onBack: () => void;
   access: (step: FlowStep) => StayStepAccess;
-  dock: ReactNode;
+  dock?: ReactNode;
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
   children: ReactNode;
 }) {
@@ -55,7 +58,7 @@ export function StaySetupChrome({
             </Pressable>
           </View>
           <Text numberOfLines={1} className="min-w-0 flex-1 text-center text-xs font-semibold text-text-secondary sm:text-sm">
-            {t("stays.setup.stepCount", { n: FLOW_STEPS.indexOf(step) + 1, total: FLOW_STEPS.length })}
+            {step ? t("stays.setup.stepCount", { n: FLOW_STEPS.indexOf(step) + 1, total: FLOW_STEPS.length }) : ""}
           </Text>
           <View className="flex-row items-center">
             <Pressable accessibilityRole="button" accessibilityLabel={t("stays.setup.sheet.open")} onPress={() => setStepsOpen(true)} className="size-10 items-center justify-center rounded-control">
@@ -72,9 +75,11 @@ export function StaySetupChrome({
         <View className="mx-auto w-full max-w-3xl px-3.5 py-4 sm:px-6 sm:py-8">{children}</View>
       </ScrollView>
 
-      <View className="border-t border-line bg-surface" style={{ paddingBottom: insets.bottom }}>
-        <View className="mx-auto w-full max-w-3xl gap-2 px-3.5 py-3 sm:px-6">{dock}</View>
-      </View>
+      {dock ? (
+        <View className="border-t border-line bg-surface" style={{ paddingBottom: insets.bottom }}>
+          <View className="mx-auto w-full max-w-3xl gap-2 px-3.5 py-3 sm:px-6">{dock}</View>
+        </View>
+      ) : null}
 
       <Sheet open={stepsOpen} onOpenChange={setStepsOpen} title={t("stays.setup.sheet.title")}>
         <ScrollView style={{ flexShrink: 1 }}>
@@ -85,9 +90,11 @@ export function StaySetupChrome({
               const optional = flowStep === "visits";
               const description = current
                 ? t("stays.setup.sheet.here")
-                : state.done
-                  ? t("common.done")
-                  : optional
+                : state.locked
+                  ? t("stays.setup.sheet.locked")
+                  : state.done
+                    ? t("common.done")
+                    : optional
                     ? t("stays.setup.sheet.optional")
                     : t("stays.setup.sheet.todo");
               return (
@@ -117,10 +124,16 @@ export function StaySetupChrome({
 }
 
 /** One page's card: the question as its heading, then the answers. */
-export function StayStepPage({ title, children }: { title: string; children: ReactNode }) {
+export function StayStepPage({ title, description, aside, children }: { title: string; description?: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <View className="gap-6 rounded-card border border-line bg-surface p-4 sm:p-8">
-      <Text accessibilityRole="header" className="text-xl font-bold tracking-tight text-text sm:text-2xl">{title}</Text>
+      <View className="gap-1.5">
+        <View className="flex-row flex-wrap items-center justify-between gap-2">
+          <Text accessibilityRole="header" className="text-xl font-bold tracking-tight text-text sm:text-2xl">{title}</Text>
+          {aside}
+        </View>
+        {description ? <Text className="text-sm leading-relaxed text-text-secondary">{description}</Text> : null}
+      </View>
       {children}
     </View>
   );
