@@ -5,6 +5,7 @@ import { View } from "react-native";
 
 import { AccountCard } from "./account-kit";
 import { AccountPageShell, AccountSection } from "./account-page-shell";
+import { SITE_COLORS } from "@/lib/site-colors";
 
 /**
  * Your documents, in the website's frame. The website lists sample "verified" records and an
@@ -22,7 +23,7 @@ export function DocumentsScreen({ embedded = false }: { embedded?: boolean } = {
     >
       <AccountCard className="items-center p-8">
         <View className="size-12 items-center justify-center rounded-full bg-orange-50">
-          <FileText size={22} color="#EA580C" />
+          <FileText size={22} color={SITE_COLORS.accent} />
         </View>
         <Text className="mt-3 text-center text-base font-bold text-navy-900">No documents yet</Text>
         <Text className="mt-1 max-w-[280px] text-center text-sm leading-relaxed text-text-muted">

@@ -54,6 +54,12 @@ const WEB_PARITY_PATHS = [
   "apps/customer/src/features/catalog/view/promo-banners.tsx",
   "apps/customer/src/features/catalog/view/service-detail-sections.tsx",
   "apps/customer/src/features/catalog/view/service-screen.tsx",
+  // Customer account pages, ported from the website's (Rajesh, 9 December 2026): its 10-11px
+  // badges and captions, and the wallet's one-line transaction note.
+  "apps/customer/src/features/account/view/account-page-shell.tsx",
+  "apps/customer/src/features/account/view/coins-screen.tsx",
+  "apps/customer/src/features/account/view/referral-screen.tsx",
+  "apps/customer/src/features/account/view/wallet-screen.tsx",
 ];
 // The website's account pages use their own status palette (emerald, amber, rose, blue, purple, teal), so
 // these files keep it too. Only these files: every other parity screen stays on the theme.
@@ -64,6 +70,15 @@ const WEB_PARITY_COLOUR_PATHS = new Set([
   "apps/partner/src/features/profile/view/edit-location-dialog.tsx",
   "apps/partner/src/features/profile/view/partner-documents-view.tsx",
   "apps/partner/src/features/session/view/language-picker.tsx",
+  // Customer account pages: the website's wallet, coins, referral, address and message pages
+  // use the same status palette. Their other colours are named in src/lib/site-colors.js.
+  "apps/customer/src/features/account/view/account-kit.tsx",
+  "apps/customer/src/features/account/view/address-book.tsx",
+  "apps/customer/src/features/account/view/coins-screen.tsx",
+  "apps/customer/src/features/account/view/documents-screen.tsx",
+  "apps/customer/src/features/account/view/messages-screen.tsx",
+  "apps/customer/src/features/account/view/referral-screen.tsx",
+  "apps/customer/src/features/account/view/wallet-screen.tsx",
 ]);
 const WEB_PARITY_RULES = new Set(["small-text", "off-scale-text", "line-limit"]);
 const isWebParity = (file) =>

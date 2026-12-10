@@ -24,6 +24,7 @@ import { useUnreadNotificationCount } from "@/features/notifications/queries";
 import { useIsDesktop } from "@/lib/responsive";
 import { DesktopAccountNav } from "./desktop-account-nav";
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
+import { SITE_COLORS } from "@/lib/site-colors";
 
 export type AccountTabKey =
   | "profile"
@@ -62,15 +63,15 @@ export function AccountTopBar() {
   const unread = useUnreadNotificationCount(true).data?.unread ?? 0;
 
   return (
-    <View className="-mx-4 min-h-16 flex-row items-center justify-between border-b border-[#ECE7E1] bg-[#FAF9F7] px-4 py-3">
+    <View className="-mx-4 min-h-16 flex-row items-center justify-between border-b border-site-edge bg-site-page px-4 py-3">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Go to home"
         onPress={() => router.push("/")}
         hitSlop={10}
-        className="size-9 items-center justify-center rounded-full active:bg-[#F2EFE9]"
+        className="size-9 items-center justify-center rounded-full active:bg-surface-sunken"
       >
-        <ChevronLeft size={24} strokeWidth={2.2} color="#0F172A" />
+        <ChevronLeft size={24} strokeWidth={2.2} color={SITE_COLORS.night} />
       </Pressable>
 
       <Pressable
@@ -80,8 +81,8 @@ export function AccountTopBar() {
         className="flex-row items-center gap-2"
       >
         <Image source={require("../../../../assets/logo-mark.png")} style={{ width: 26, height: 26 }} contentFit="contain" />
-        <Text className="text-xl font-extrabold tracking-tight text-[#0F172A]">
-          V Solve <Text className="text-xl font-extrabold text-[#EA580C]">Hub</Text>
+        <Text className="text-xl font-extrabold tracking-tight text-site-night">
+          V Solve <Text className="text-xl font-extrabold text-site-accent">Hub</Text>
         </Text>
       </Pressable>
 
@@ -185,9 +186,9 @@ export function AccountPageShell({
   }
 
   return (
-    <View className="flex-1 bg-[#FAF9F7]" style={{ paddingTop: insets.top }}>
+    <View className="flex-1 bg-site-page" style={{ paddingTop: insets.top }}>
       <ScrollView
-        className="flex-1 bg-[#FAF9F7]"
+        className="flex-1 bg-site-page"
         contentContainerClassName="px-4 pb-24"
         stickyHeaderIndices={[0]}
         showsVerticalScrollIndicator={false}
@@ -196,7 +197,7 @@ export function AccountPageShell({
         <AccountTopBar />
 
         <View className="mt-4">
-          <Text className="text-[1.875rem] font-extrabold leading-[1.15] tracking-tight text-[#0B1B3D] sm:text-[2.125rem]">
+          <Text className="text-[1.875rem] font-extrabold leading-[1.15] tracking-tight text-text sm:text-[2.125rem]">
             Your profile
           </Text>
         </View>
@@ -226,10 +227,10 @@ export function AccountPageShell({
                     if (!isActive) router.replace(tab.href as never);
                   }}
                   className={`min-h-11 flex-row items-center gap-1.5 rounded-full border px-3.5 py-2 ${
-                    isActive ? "border-[#EA580C] bg-[#EA580C] shadow-xs" : "border-[#e7e2da] bg-white active:bg-surface-hover"
+                    isActive ? "border-site-accent bg-site-accent shadow-xs" : "border-line bg-white active:bg-surface-hover"
                   }`}
                 >
-                  <Icon size={16} strokeWidth={2.1} color={isActive ? "#FFFFFF" : "#0B1B3D"} />
+                  <Icon size={16} strokeWidth={2.1} color={isActive ? COLOR_TOKENS.white : COLOR_TOKENS.text} />
                   <Text className={`text-sm ${isActive ? "font-bold text-white" : "font-semibold text-navy-900"}`}>
                     {tab.label}
                   </Text>

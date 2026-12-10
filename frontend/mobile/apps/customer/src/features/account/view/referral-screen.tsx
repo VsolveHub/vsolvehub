@@ -1,6 +1,6 @@
 import { webBaseUrl } from "@vsolve/mobile-core";
 import { describeError } from "@vsolve/query/native";
-import { Badge, Button, ErrorState, Spinner, Text, formatMoney } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Button, ErrorState, Spinner, Text, formatMoney } from "@vsolve/mobile-ui";
 import * as Clipboard from "expo-clipboard";
 import {
   Award,
@@ -38,6 +38,7 @@ import {
   formatDate,
 } from "./account-kit";
 import { AccountPageShell, AccountSection } from "./account-page-shell";
+import { SITE_COLORS } from "@/lib/site-colors";
 
 /**
  * Refer & Earn, the website's screen (`features/referral/view/*`): the share card with the
@@ -136,7 +137,7 @@ function ReferralShareCard({ summary }: { summary: CustomerReferralSummary }) {
         <View className="min-w-0 flex-1">
           <View className="flex-row items-center gap-2">
             <View className="size-9 items-center justify-center rounded-xl bg-orange-50">
-              <Gift size={20} color="#EA580C" />
+              <Gift size={20} color={SITE_COLORS.accent} />
             </View>
             <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">Invite Friends &amp; Earn</Text>
           </View>
@@ -147,16 +148,16 @@ function ReferralShareCard({ summary }: { summary: CustomerReferralSummary }) {
           </Text>
 
           <View className="mt-5 flex-row flex-wrap items-center gap-3">
-            <View className="flex-row items-center rounded-xl border border-dashed border-[#EA580C]/40 bg-orange-50/40 px-3.5 py-2">
+            <View className="flex-row items-center rounded-xl border border-dashed border-site-accent/40 bg-orange-50/40 px-3.5 py-2">
               <Text className="mr-2 text-xs font-medium text-text-muted">Your Code:</Text>
-              <Text selectable className="font-mono text-base font-extrabold tracking-wider text-[#EA580C]">
+              <Text selectable className="font-mono text-base font-extrabold tracking-wider text-site-accent">
                 {summary.code}
               </Text>
             </View>
 
             <Button variant="outline" className="h-10 px-4" onPress={() => void handleCopy()}>
               <View className="flex-row items-center gap-1.5">
-                {copied ? <Check size={16} color="#059669" /> : <Copy size={16} color="#0F172A" />}
+                {copied ? <Check size={16} color={COLOR_TOKENS.settingsDocuments} /> : <Copy size={16} color={SITE_COLORS.night} />}
                 <Text className="text-xs font-semibold text-text">{copied ? "Copied!" : "Copy Link"}</Text>
               </View>
             </Button>
@@ -166,13 +167,13 @@ function ReferralShareCard({ summary }: { summary: CustomerReferralSummary }) {
               onPress={() => void Linking.openURL(whatsappUrl)}
               className="h-10 flex-row items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 shadow-xs active:bg-emerald-700"
             >
-              <MessageCircle size={16} color="#FFFFFF" />
+              <MessageCircle size={16} color={COLOR_TOKENS.white} />
               <Text className="text-xs font-bold text-white">Share on WhatsApp</Text>
             </Pressable>
 
             <Button variant="outline" className="h-10 px-4" onPress={() => void handleShare()}>
               <View className="flex-row items-center gap-1.5">
-                <Share2 size={16} color="#0F172A" />
+                <Share2 size={16} color={SITE_COLORS.night} />
                 <Text className="text-xs font-semibold text-text">Share</Text>
               </View>
             </Button>
@@ -202,14 +203,14 @@ function ReferralStats({ summary }: { summary: CustomerReferralSummary }) {
       : "You are on the top tier";
 
   return (
-    <View className="gap-3 rounded-2xl border border-[#eee9e0] bg-[#FAF9F7] p-5 lg:min-w-[260px]">
+    <View className="gap-3 rounded-2xl border border-site-edge bg-site-page p-5 lg:min-w-[260px]">
       <View>
         <Text className="text-[11px] font-bold uppercase tracking-wider text-text-muted">Rewards earned</Text>
         <Text className="mt-1 text-2xl font-extrabold text-emerald-700">{earned}</Text>
         {onTheWay ? <Text className="mt-1 text-xs font-semibold text-navy-900">On the way: {onTheWay}</Text> : null}
       </View>
 
-      <View className="gap-1.5 border-t border-[#eee9e0] pt-2.5">
+      <View className="gap-1.5 border-t border-site-edge pt-2.5">
         {rows.map(([label, value]) => (
           <View key={label} className="flex-row items-center justify-between gap-3">
             <Text className="flex-1 text-xs text-text-secondary">{label}</Text>
@@ -218,7 +219,7 @@ function ReferralStats({ summary }: { summary: CustomerReferralSummary }) {
         ))}
       </View>
 
-      <View className="border-t border-[#eee9e0] pt-2.5">
+      <View className="border-t border-site-edge pt-2.5">
         {summary.current_tier_min != null ? (
           <Text className="text-[11px] font-semibold text-navy-900">Current tier: from referral #{summary.current_tier_min}</Text>
         ) : null}
@@ -235,9 +236,9 @@ function ReferralTiersStepper({ summary }: { summary: CustomerReferralSummary })
 
   return (
     <AccountCard className="p-6 md:p-8">
-      <View className="flex-row flex-wrap items-center justify-between gap-2 border-b border-[#eee9e0] pb-4">
+      <View className="flex-row flex-wrap items-center justify-between gap-2 border-b border-site-edge pb-4">
         <View className="flex-row items-center gap-2">
-          <Award size={20} color="#EA580C" />
+          <Award size={20} color={SITE_COLORS.accent} />
           <Text className="text-base font-bold text-navy-900">Milestone Reward Tiers</Text>
         </View>
         <Text className="text-xs text-text-muted">
@@ -255,7 +256,7 @@ function ReferralTiersStepper({ summary }: { summary: CustomerReferralSummary })
             <View
               key={idx}
               className={`rounded-xl border p-4 sm:min-w-[200px] sm:flex-1 ${
-                isReached ? "border-emerald-300 bg-emerald-50/40 shadow-xs" : "border-[#e7e2da] bg-[#FAF9F7]/70"
+                isReached ? "border-emerald-300 bg-emerald-50/40 shadow-xs" : "border-line bg-site-page/70"
               }`}
             >
               <View className="flex-row items-center justify-between">
@@ -263,7 +264,7 @@ function ReferralTiersStepper({ summary }: { summary: CustomerReferralSummary })
                 {isReached ? (
                   <Badge tone="success">
                     <View className="flex-row items-center gap-1">
-                      <CheckCircle size={12} color="#166534" />
+                      <CheckCircle size={12} color={COLOR_TOKENS.successActive} />
                       <Text className="text-xs font-semibold text-success-text">Unlocked</Text>
                     </View>
                   </Badge>
@@ -324,7 +325,7 @@ function ReferralAttributionsList({ attributions, holdDays }: { attributions: Re
   if (attributions.length === 0) {
     return (
       <EmptyCard
-        icon={<Users size={24} color="#64748B" />}
+        icon={<Users size={24} color={SITE_COLORS.icon} />}
         title="No invited friends yet"
         message="Share your referral link on WhatsApp or social media. When friends sign up, they will appear here."
       />
@@ -333,7 +334,7 @@ function ReferralAttributionsList({ attributions, holdDays }: { attributions: Re
 
   return (
     <AccountCard>
-      <View className="border-b border-[#eee9e0] px-6 py-4">
+      <View className="border-b border-site-edge px-6 py-4">
         <Text className="text-base font-bold text-navy-900">Referred Friends History</Text>
       </View>
       <View>
@@ -341,10 +342,10 @@ function ReferralAttributionsList({ attributions, holdDays }: { attributions: Re
           const meta = statusMeta(attr);
           const reward = referralRewardLine(attr);
           return (
-            <View key={attr.id} className={`px-6 py-4 ${index > 0 ? "border-t border-[#eee9e0]" : ""}`}>
+            <View key={attr.id} className={`px-6 py-4 ${index > 0 ? "border-t border-site-edge" : ""}`}>
               <View className="flex-row items-center gap-3.5">
                 <View className="size-9 shrink-0 items-center justify-center rounded-xl bg-orange-50">
-                  <Gift size={18} color="#EA580C" />
+                  <Gift size={18} color={SITE_COLORS.accent} />
                 </View>
                 <View className="min-w-0 flex-1">
                   <View className="flex-row flex-wrap items-center gap-2">
@@ -373,7 +374,7 @@ function ReferralAttributionsList({ attributions, holdDays }: { attributions: Re
           );
         })}
       </View>
-      <Text className="border-t border-[#eee9e0] px-6 py-3 text-[11px] text-text-secondary">
+      <Text className="border-t border-site-edge px-6 py-3 text-[11px] text-text-secondary">
         {holdExplanation(holdDays)} * Amounts on the way follow your reward tier when they are paid.
       </Text>
     </AccountCard>

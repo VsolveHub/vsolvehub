@@ -6,6 +6,7 @@ import { Button, Text } from "@vsolve/mobile-ui";
 import { welcomeRewardLine } from "@/features/referral/model";
 
 import { useCustomerReferral } from "../queries";
+import { SITE_COLORS } from "@/lib/site-colors";
 
 /**
  * Shared furniture for the profile screens, mirroring the website's account screens
@@ -45,7 +46,7 @@ export function AccountNote({ children }: { children: ReactNode }) {
   );
 }
 
-/** The white bordered card every account screen draws (`rounded-card border-[#e7e2da]`). */
+/** The white bordered card every account screen draws (`rounded-card border-line`). */
 export function AccountCard({
   children,
   className = "",
@@ -54,7 +55,7 @@ export function AccountCard({
   className?: string;
 }) {
   return (
-    <View className={`overflow-hidden rounded-card border border-[#e7e2da] bg-white shadow-sm ${className}`}>
+    <View className={`overflow-hidden rounded-card border border-line bg-white shadow-sm ${className}`}>
       {children}
     </View>
   );
@@ -63,7 +64,7 @@ export function AccountCard({
 /** Heading row of a card: icon, title, hairline under it. */
 export function CardHeading({ icon, title, right }: { icon?: ReactNode; title: string; right?: ReactNode }) {
   return (
-    <View className="flex-row items-center justify-between border-b border-[#eee9e0] pb-3.5">
+    <View className="flex-row items-center justify-between border-b border-site-edge pb-3.5">
       <View className="flex-row items-center gap-2">
         {icon}
         <Text className="text-base font-bold text-navy-900">{title}</Text>
@@ -136,7 +137,7 @@ export function WelcomeRewardBanner() {
 
 function GiftGlyph() {
   return (
-    <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="#EA580C" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={SITE_COLORS.accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       <Rect x={3} y={8} width={18} height={4} rx={1} />
       <Path d="M12 8v13" />
       <Path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />

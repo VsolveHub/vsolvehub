@@ -28,6 +28,7 @@ import {
   formatDate,
 } from "./account-kit";
 import { AccountPageShell, AccountSection } from "./account-page-shell";
+import { SITE_COLORS } from "@/lib/site-colors";
 
 /**
  * V Coins, the website's screen (`features/coins/view/*`): the buckets card, "How V Coins Work",
@@ -108,7 +109,7 @@ function BucketStat({
   description: string;
 }) {
   return (
-    <View className="flex-1 flex-row items-start gap-3 rounded-xl border border-[#eee9e0] bg-[#FAF9F7] p-3.5">
+    <View className="flex-1 flex-row items-start gap-3 rounded-xl border border-site-edge bg-site-page p-3.5">
       <View className={`size-8 shrink-0 items-center justify-center rounded-lg ${iconBg}`}>{icon}</View>
       <View className="min-w-0 flex-1">
         <View className="flex-row items-center gap-1.5">
@@ -134,7 +135,7 @@ function CoinsBucketsCard({ summary }: { summary: CustomerCoinsSummary }) {
         <View>
           <View className="flex-row items-center gap-2">
             <View className="size-9 items-center justify-center rounded-xl bg-amber-50">
-              <CoinsIcon size={20} color="#D97706" />
+              <CoinsIcon size={20} color={SITE_COLORS.coin} />
             </View>
             <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">Spendable V Coins</Text>
           </View>
@@ -158,7 +159,7 @@ function CoinsBucketsCard({ summary }: { summary: CustomerCoinsSummary }) {
 
         <View className="gap-3 sm:flex-row lg:w-auto">
           <BucketStat
-            icon={<Sparkles size={16} color="#B45309" />}
+            icon={<Sparkles size={16} color={SITE_COLORS["coin-deep"]} />}
             iconBg="bg-amber-100/70"
             count={summary.pending_coins}
             label="Pending"
@@ -169,14 +170,14 @@ function CoinsBucketsCard({ summary }: { summary: CustomerCoinsSummary }) {
             }
           />
           <BucketStat
-            icon={<Lock size={16} color="#EA580C" />}
+            icon={<Lock size={16} color={SITE_COLORS.accent} />}
             iconBg="bg-orange-100/70"
             count={summary.locked_coins}
             label="Locked"
             description="Welcome or campaign coins. They unlock when you complete a booking."
           />
           <BucketStat
-            icon={<AlertCircle size={16} color="#B45309" />}
+            icon={<AlertCircle size={16} color={SITE_COLORS["coin-deep"]} />}
             iconBg="bg-amber-100/70"
             count={summary.expiring_soon_coins}
             label="Expiring Soon"
@@ -192,7 +193,7 @@ function RuleRow({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <View className="flex-row items-start gap-2.5">
       <View className="size-5 shrink-0 items-center justify-center rounded-full bg-orange-100">
-        <Text className="text-[11px] font-bold text-[#EA580C]">{n}</Text>
+        <Text className="text-[11px] font-bold text-site-accent">{n}</Text>
       </View>
       <Text className="min-w-0 flex-1 text-xs leading-relaxed text-text-secondary">{children}</Text>
     </View>
@@ -221,7 +222,7 @@ function CoinsBurnExplainer({ summary }: { summary: CustomerCoinsSummary }) {
   return (
     <View className="gap-6 lg:flex-row">
       <AccountCard className="p-6 lg:flex-1">
-        <CardHeading icon={<HelpCircle size={18} color="#EA580C" />} title="How V Coins Work" />
+        <CardHeading icon={<HelpCircle size={18} color={SITE_COLORS.accent} />} title="How V Coins Work" />
         <View className="mt-4 gap-3.5">
           <RuleRow n={1}>
             <Text className="text-xs font-bold text-navy-900">Earn with every booking:</Text> Earn coins on verified
@@ -241,7 +242,7 @@ function CoinsBurnExplainer({ summary }: { summary: CustomerCoinsSummary }) {
       </AccountCard>
 
       <AccountCard className="p-6 lg:flex-1">
-        <CardHeading icon={<Sparkles size={18} color="#F59E0B" />} title="Checkout Savings Preview" />
+        <CardHeading icon={<Sparkles size={18} color={SITE_COLORS["coin-bright"]} />} title="Checkout Savings Preview" />
         <View className="mt-4 gap-4">
           <View>
             <Text className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
@@ -254,7 +255,7 @@ function CoinsBurnExplainer({ summary }: { summary: CustomerCoinsSummary }) {
                 onChangeText={setOrderAmountRupees}
                 keyboardType="numeric"
                 accessibilityLabel="Enter sample booking total in rupees"
-                className="min-h-10 rounded-xl border border-[#e7e2da] bg-white py-2 pl-7 pr-3 text-sm font-bold text-navy-900"
+                className="min-h-10 rounded-xl border border-line bg-white py-2 pl-7 pr-3 text-sm font-bold text-navy-900"
                 placeholderTextColor={COLOR_TOKENS.textMuted}
               />
             </View>
@@ -329,7 +330,7 @@ function CoinsTransactionList({ transactions }: { transactions: CoinTransaction[
   if (transactions.length === 0) {
     return (
       <EmptyCard
-        icon={<Clock size={24} color="#64748B" />}
+        icon={<Clock size={24} color={SITE_COLORS.icon} />}
         title="No coins activity yet"
         message="Complete bookings and refer friends to earn V Coins. Your coin activity will appear here."
       />
@@ -338,7 +339,7 @@ function CoinsTransactionList({ transactions }: { transactions: CoinTransaction[
 
   return (
     <AccountCard>
-      <View className="border-b border-[#eee9e0] px-6 py-4">
+      <View className="border-b border-site-edge px-6 py-4">
         <Text className="text-base font-bold text-navy-900">Coins Activity History</Text>
       </View>
       <View>
@@ -352,7 +353,7 @@ function CoinsTransactionList({ transactions }: { transactions: CoinTransaction[
             <View
               key={txn.id}
               className={`flex-row items-center justify-between gap-3 px-6 py-4 ${
-                index > 0 ? "border-t border-[#eee9e0]" : ""
+                index > 0 ? "border-t border-site-edge" : ""
               }`}
             >
               <View className="min-w-0 flex-1 flex-row items-center gap-3.5">
@@ -361,7 +362,7 @@ function CoinsTransactionList({ transactions }: { transactions: CoinTransaction[
                     isCredit ? "bg-amber-50" : "bg-slate-100"
                   }`}
                 >
-                  <meta.Icon size={18} color={isCredit ? "#D97706" : "#475569"} />
+                  <meta.Icon size={18} color={isCredit ? SITE_COLORS.coin : SITE_COLORS["icon-strong"]} />
                 </View>
                 <View className="min-w-0 flex-1">
                   <Text className="text-sm font-semibold text-navy-900">{meta.label}</Text>

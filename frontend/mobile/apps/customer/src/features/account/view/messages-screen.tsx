@@ -1,6 +1,6 @@
 import { describeError } from "@vsolve/query/native";
 import { useSetWhatsAppUpdates, useWhatsAppUpdates } from "@vsolve/mobile-core";
-import { Badge, Button, EmptyState, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Button, EmptyState, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MessageCircle, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
@@ -15,6 +15,7 @@ import {
 import { AccountNote, formatDateTime } from "./account-kit";
 import { AccountPageShell, AccountSection } from "./account-page-shell";
 import { PushPreferencesSection } from "./push-preferences-screen";
+import { SITE_COLORS } from "@/lib/site-colors";
 
 /**
  * Message settings, the website's screen: the WhatsApp card, one switch per purpose and channel
@@ -93,11 +94,11 @@ function WhatsAppUpdatesPrompt() {
         hitSlop={8}
         className="absolute right-3.5 top-3.5 z-10 size-7 items-center justify-center rounded-lg active:bg-slate-100"
       >
-        <X size={16} color="#94A3B8" />
+        <X size={16} color={SITE_COLORS["icon-faint"]} />
       </Pressable>
       <View className="flex-row items-start gap-4">
         <View className="size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-600">
-          <MessageCircle size={20} color="#FFFFFF" />
+          <MessageCircle size={20} color={COLOR_TOKENS.white} />
         </View>
         <View className="min-w-0 flex-1 gap-1.5 pr-6">
           <Text className="text-sm font-bold text-slate-900 sm:text-base">Get updates on WhatsApp</Text>

@@ -1,5 +1,5 @@
 import { describeError, isFieldError } from "@vsolve/query/native";
-import { Badge, Button, Disclosure, Field, Input, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Badge, Button, Disclosure, Field, Input, Text } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { Check } from "lucide-react-native";
@@ -215,7 +215,7 @@ export function AccountAddressForm({
               draft.is_default ? "border-action bg-action" : "border-line-strong bg-white"
             }`}
           >
-            {draft.is_default ? <Check size={14} color="#FFFFFF" strokeWidth={3} /> : null}
+            {draft.is_default ? <Check size={14} color={COLOR_TOKENS.white} strokeWidth={3} /> : null}
           </View>
           <View className="min-w-0 flex-1">
             <Text className="text-sm text-text">Use this address by default</Text>

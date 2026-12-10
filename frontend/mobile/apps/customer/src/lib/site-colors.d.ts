@@ -14,7 +14,14 @@ export declare const SITE_COLORS: Readonly<
     | "night"
     | "offer"
     | "offer-line"
-    | "offer-text",
+    | "offer-text"
+    | "icon"
+    | "icon-faint"
+    | "icon-strong"
+    | "delete"
+    | "coin"
+    | "coin-deep"
+    | "coin-bright",
     string
   >
 >;

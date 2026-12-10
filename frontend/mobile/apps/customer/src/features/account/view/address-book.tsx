@@ -1,5 +1,5 @@
 import { describeError } from "@vsolve/query/native";
-import { Badge, Button, Dialog, EmptyState, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, PALETTE, Badge, Button, Dialog, EmptyState, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
 import { Home, MapPin, MoreVertical, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -25,6 +25,7 @@ import {
   type AddressDraft,
 } from "./account-address-form";
 import { AccountPageShell, AccountSection } from "./account-page-shell";
+import { SITE_COLORS } from "@/lib/site-colors";
 
 /**
  * The saved address book, the website's `address-book.tsx`: list, add, edit, delete.
@@ -46,8 +47,8 @@ function AddressBookHeader({ onAdd }: { onAdd: () => void }) {
     <View className="mb-4 gap-3 md:hidden min-[380px]:flex-row min-[380px]:items-start min-[380px]:justify-between">
       <View className="min-w-0 flex-1">
         <View className="flex-row items-center gap-2.5">
-          <View className="size-9 shrink-0 items-center justify-center rounded-full bg-[#FFF4EC]">
-            <MapPin size={16} strokeWidth={2.2} color="#EA580C" />
+          <View className="size-9 shrink-0 items-center justify-center rounded-full bg-signal-50">
+            <MapPin size={16} strokeWidth={2.2} color={SITE_COLORS.accent} />
           </View>
           <Text className="text-lg font-extrabold text-navy-900">Saved addresses</Text>
         </View>
@@ -58,10 +59,10 @@ function AddressBookHeader({ onAdd }: { onAdd: () => void }) {
       <Pressable
         accessibilityRole="button"
         onPress={onAdd}
-        className="h-11 shrink-0 flex-row items-center justify-center gap-1 self-start rounded-full border border-[#EA580C] bg-white px-3.5 shadow-xs active:bg-[#FFF8F3]"
+        className="h-11 shrink-0 flex-row items-center justify-center gap-1 self-start rounded-full border border-site-accent bg-white px-3.5 shadow-xs active:bg-signal-50"
       >
-        <Plus size={16} strokeWidth={2.4} color="#EA580C" />
-        <Text className="text-sm font-bold text-[#EA580C]">Add address</Text>
+        <Plus size={16} strokeWidth={2.4} color={SITE_COLORS.accent} />
+        <Text className="text-sm font-bold text-site-accent">Add address</Text>
       </Pressable>
     </View>
   );
@@ -81,10 +82,10 @@ function AddressRow({
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <View className="rounded-2xl border border-[#ece7e0] bg-white shadow-xs" style={{ zIndex: menuOpen ? 10 : 0 }}>
+    <View className="rounded-2xl border border-site-edge bg-white shadow-xs" style={{ zIndex: menuOpen ? 10 : 0 }}>
       <View className="flex-row items-start gap-3 p-4">
-        <View className="mt-0.5 size-11 shrink-0 items-center justify-center rounded-full bg-[#FFF4EC]">
-          <Home size={20} strokeWidth={2} color="#EA580C" />
+        <View className="mt-0.5 size-11 shrink-0 items-center justify-center rounded-full bg-signal-50">
+          <Home size={20} strokeWidth={2} color={SITE_COLORS.accent} />
         </View>
         <View className="min-w-0 flex-1">
           <View className="flex-row items-start gap-2">
@@ -103,9 +104,9 @@ function AddressRow({
                 accessibilityLabel={`More actions for ${address.label || "saved address"}`}
                 accessibilityState={{ expanded: menuOpen }}
                 onPress={() => setMenuOpen((open) => !open)}
-                className="size-11 items-center justify-center rounded-full active:bg-[#FAF9F7]"
+                className="size-11 items-center justify-center rounded-full active:bg-site-page"
               >
-                <MoreVertical size={20} strokeWidth={2} color="#64748B" />
+                <MoreVertical size={20} strokeWidth={2} color={SITE_COLORS.icon} />
               </Pressable>
               {menuOpen ? (
                 <View className="absolute right-0 top-12 z-10 min-w-[9.5rem] overflow-hidden rounded-xl border border-line bg-white py-1 shadow-md">
@@ -115,9 +116,9 @@ function AddressRow({
                       setMenuOpen(false);
                       onEdit();
                     }}
-                    className="flex-row items-center gap-2 px-3 py-2.5 active:bg-[#FAF9F7]"
+                    className="flex-row items-center gap-2 px-3 py-2.5 active:bg-site-page"
                   >
-                    <Pencil size={14} strokeWidth={2} color="#0F172A" />
+                    <Pencil size={14} strokeWidth={2} color={SITE_COLORS.night} />
                     <Text className="text-sm font-semibold text-navy-900">Edit</Text>
                   </Pressable>
                   <Pressable
@@ -128,7 +129,7 @@ function AddressRow({
                     }}
                     className="flex-row items-center gap-2 px-3 py-2.5 active:bg-red-50"
                   >
-                    <Trash2 size={14} strokeWidth={2} color="#DC2626" />
+                    <Trash2 size={14} strokeWidth={2} color={SITE_COLORS.delete} />
                     <Text className="text-sm font-semibold text-red-600">Delete</Text>
                   </Pressable>
                 </View>
@@ -138,13 +139,13 @@ function AddressRow({
         </View>
       </View>
 
-      <View className="flex-row border-t border-[#ece7e0]">
+      <View className="flex-row border-t border-site-edge">
         <Pressable
           accessibilityRole="button"
           onPress={onEdit}
-          className="min-h-11 flex-1 flex-row items-center justify-center gap-1.5 border-r border-[#ece7e0] active:bg-[#FAF9F7]"
+          className="min-h-11 flex-1 flex-row items-center justify-center gap-1.5 border-r border-site-edge active:bg-site-page"
         >
-          <Pencil size={14} strokeWidth={2.2} color="#0F2A5A" />
+          <Pencil size={14} strokeWidth={2.2} color={COLOR_TOKENS.textLink} />
           <Text className="text-sm font-bold text-navy-800">Edit</Text>
         </Pressable>
         <Pressable
@@ -152,13 +153,13 @@ function AddressRow({
           onPress={onDelete}
           className="min-h-11 flex-1 flex-row items-center justify-center gap-1.5 active:bg-red-50"
         >
-          <Trash2 size={14} strokeWidth={2.2} color="#DC2626" />
+          <Trash2 size={14} strokeWidth={2.2} color={SITE_COLORS.delete} />
           <Text className="text-sm font-bold text-red-600">Delete</Text>
         </Pressable>
       </View>
 
       {isOnlyAddress && !isGeocoded(address) ? (
-        <Text className="border-t border-[#ece7e0] px-4 py-3 text-sm text-warning-text">
+        <Text className="border-t border-site-edge px-4 py-3 text-sm text-warning-text">
           Pin this address before you book — we cannot send anyone to an address without one.
         </Text>
       ) : null}
@@ -169,12 +170,12 @@ function AddressRow({
 function AddressPromoArt() {
   return (
     <Svg viewBox="0 0 88 72" width={80} height={64}>
-      <Rect x={18} y={28} width={48} height={32} rx={4} fill="#FFE8D4" />
-      <Path d="M14 32 42 12l28 20" fill="#FDBA8C" />
-      <Rect x={36} y={42} width={12} height={18} rx={1.5} fill="#EA580C" />
-      <Circle cx={64} cy={18} r={12} fill="#EA580C" />
+      <Rect x={18} y={28} width={48} height={32} rx={4} fill={PALETTE.signal[100]} />
+      <Path d="M14 32 42 12l28 20" fill={PALETTE.signal[200]} />
+      <Rect x={36} y={42} width={12} height={18} rx={1.5} fill={SITE_COLORS.accent} />
+      <Circle cx={64} cy={18} r={12} fill={SITE_COLORS.accent} />
       <Path d="M64 11.5c-3.2 0-5.8 2.5-5.8 5.6 0 4.2 5.8 10.4 5.8 10.4s5.8-6.2 5.8-10.4c0-3.1-2.6-5.6-5.8-5.6Z" fill="white" />
-      <Circle cx={64} cy={17.1} r={2.1} fill="#EA580C" />
+      <Circle cx={64} cy={17.1} r={2.1} fill={SITE_COLORS.accent} />
     </Svg>
   );
 }
@@ -327,7 +328,7 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
         </Text>
 
         {addresses.length === 0 ? (
-          <View className="rounded-[1.25rem] border border-[#ece7e0] bg-white p-4 shadow-xs md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+          <View className="rounded-[1.25rem] border border-site-edge bg-white p-4 shadow-xs md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
             <AddressBookHeader onAdd={startCreate} />
             <EmptyState
               title="No saved addresses"
@@ -336,7 +337,7 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
             />
           </View>
         ) : (
-          <View className="rounded-[1.25rem] border border-[#ece7e0] bg-white p-4 shadow-xs md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+          <View className="rounded-[1.25rem] border border-site-edge bg-white p-4 shadow-xs md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
             <AddressBookHeader onAdd={startCreate} />
             <View className="gap-3">
               {addresses.map((address) => (
@@ -350,11 +351,11 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
               ))}
             </View>
 
-            <View className="mt-4 flex-row items-start gap-3 rounded-2xl border border-[#dbeafe] bg-[#eff6ff] px-3.5 py-3 md:hidden">
+            <View className="mt-4 flex-row items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50 px-3.5 py-3 md:hidden">
               <View className="mt-0.5 size-8 shrink-0 items-center justify-center rounded-full bg-white">
-                <ShieldCheck size={16} strokeWidth={2.1} color="#2563eb" />
+                <ShieldCheck size={16} strokeWidth={2.1} color={COLOR_TOKENS.settingsProfile} />
               </View>
-              <Text className="min-w-0 flex-1 text-sm leading-relaxed text-[#1e40af]">
+              <Text className="min-w-0 flex-1 text-sm leading-relaxed text-blue-800">
                 Your default address will be used for faster checkout.
               </Text>
             </View>
@@ -363,10 +364,10 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
               accessibilityRole="button"
               accessibilityLabel="Add another address"
               onPress={startCreate}
-              className="mt-4 flex-row items-center gap-3 rounded-2xl border border-[#fde8d4] bg-[#FFF6EE] px-4 py-3.5 active:bg-[#FFEFDF] md:hidden"
+              className="mt-4 flex-row items-center gap-3 rounded-2xl border border-signal-100 bg-signal-50 px-4 py-3.5 active:bg-site-tint md:hidden"
             >
               <View className="size-10 shrink-0 items-center justify-center rounded-full bg-white shadow-xs">
-                <MapPin size={20} strokeWidth={2.1} color="#EA580C" />
+                <MapPin size={20} strokeWidth={2.1} color={SITE_COLORS.accent} />
               </View>
               <View className="min-w-0 flex-1">
                 <Text className="text-sm font-extrabold text-navy-900">Add more addresses</Text>

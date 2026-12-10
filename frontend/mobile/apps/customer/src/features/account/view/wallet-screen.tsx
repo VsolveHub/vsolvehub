@@ -39,6 +39,7 @@ import {
   formatDate,
 } from "./account-kit";
 import { AccountPageShell, AccountSection } from "./account-page-shell";
+import { SITE_COLORS } from "@/lib/site-colors";
 
 /**
  * The wallet, the website's screen (`features/wallet/view/*`): the balance card, "Add money",
@@ -112,7 +113,7 @@ function WalletHeroCard({ wallet }: { wallet: WalletAccount }) {
         <View>
           <View className="flex-row items-center gap-2">
             <View className="size-9 items-center justify-center rounded-xl bg-orange-50">
-              <WalletIcon size={20} color="#EA580C" />
+              <WalletIcon size={20} color={SITE_COLORS.accent} />
             </View>
             <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">Prepaid Vsolve Balance</Text>
           </View>
@@ -126,7 +127,7 @@ function WalletHeroCard({ wallet }: { wallet: WalletAccount }) {
 
           {hasReserved ? (
             <View className="mt-2.5 flex-row items-center gap-1.5">
-              <Lock size={14} color="#D97706" />
+              <Lock size={14} color={SITE_COLORS.coin} />
               <Text className="flex-1 text-xs text-text-muted">
                 {formatMoney(wallet.reserved_paise)} temporarily held for in-progress orders
               </Text>
@@ -134,9 +135,9 @@ function WalletHeroCard({ wallet }: { wallet: WalletAccount }) {
           ) : null}
         </View>
 
-        <View className="gap-2 rounded-xl border border-[#eee9e0] bg-[#FAF9F7] p-3.5 sm:max-w-xs">
+        <View className="gap-2 rounded-xl border border-site-edge bg-site-page p-3.5 sm:max-w-xs">
           <View className="flex-row items-center gap-1.5">
-            <ShieldCheck size={16} color="#059669" />
+            <ShieldCheck size={16} color={COLOR_TOKENS.settingsDocuments} />
             <Text className="text-xs font-semibold text-navy-900">1-Click Fast Checkout</Text>
           </View>
           <Text className="text-xs leading-relaxed text-text-secondary">
@@ -232,7 +233,7 @@ function WalletTopUpForm({ wallet, onToppedUp }: { wallet: WalletAccount; onTopp
 
   return (
     <AccountCard className="p-6 md:p-8">
-      <View className="border-b border-[#eee9e0] pb-4">
+      <View className="border-b border-site-edge pb-4">
         <Text className="text-lg font-bold text-navy-900">Add money</Text>
         <Text className="text-xs text-text-secondary">Prepaid balance for bookings only. It cannot be withdrawn.</Text>
         {limitsPublished ? (
@@ -250,7 +251,7 @@ function WalletTopUpForm({ wallet, onToppedUp }: { wallet: WalletAccount; onTopp
         <View className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50/50 p-5">
           <View className="flex-row items-start gap-3">
             <View className="mt-0.5">
-              <CheckCircle2 size={20} color="#059669" />
+              <CheckCircle2 size={20} color={COLOR_TOKENS.settingsDocuments} />
             </View>
             <View className="min-w-0 flex-1">
               <Text className="text-sm font-bold text-emerald-900">
@@ -293,8 +294,8 @@ function WalletTopUpForm({ wallet, onToppedUp }: { wallet: WalletAccount; onTopp
                 accessibilityLabel="Amount in rupees"
                 placeholder={limitsPublished && minPaise != null ? String(minPaise / 100) : ""}
                 placeholderTextColor={COLOR_TOKENS.textMuted}
-                className={`min-h-11 rounded-xl border border-[#e7e2da] py-2.5 pl-8 pr-4 text-sm font-bold text-navy-900 ${
-                  limitsPublished ? "bg-white" : "bg-[#FAF9F7]"
+                className={`min-h-11 rounded-xl border border-line py-2.5 pl-8 pr-4 text-sm font-bold text-navy-900 ${
+                  limitsPublished ? "bg-white" : "bg-site-page"
                 }`}
               />
             </View>
@@ -305,7 +306,7 @@ function WalletTopUpForm({ wallet, onToppedUp }: { wallet: WalletAccount; onTopp
           <View className="pt-2">
             <Button
               variant="primary"
-              className="w-full rounded-xl bg-[#EA580C] py-3"
+              className="w-full rounded-xl bg-site-accent py-3"
               disabled={!limitsPublished || amountPaise == null || topUpMutation.isPending || isHandingOff}
               onPress={handleSubmit}
             >
@@ -344,7 +345,7 @@ function WalletTransactionList({ transactions }: { transactions: WalletTransacti
   if (transactions.length === 0) {
     return (
       <EmptyCard
-        icon={<Clock size={24} color="#64748B" />}
+        icon={<Clock size={24} color={SITE_COLORS.icon} />}
         title="No transactions yet"
         message="Your wallet top-ups, referral bonuses, and booking payments will be tracked here."
       />
@@ -353,7 +354,7 @@ function WalletTransactionList({ transactions }: { transactions: WalletTransacti
 
   return (
     <AccountCard>
-      <View className="border-b border-[#eee9e0] px-6 py-4">
+      <View className="border-b border-site-edge px-6 py-4">
         <Text className="text-base font-bold text-navy-900">Transaction History</Text>
       </View>
       <View>
@@ -363,7 +364,7 @@ function WalletTransactionList({ transactions }: { transactions: WalletTransacti
             <View
               key={txn.id}
               className={`flex-row items-center justify-between gap-3 px-6 py-4 ${
-                index > 0 ? "border-t border-[#eee9e0]" : ""
+                index > 0 ? "border-t border-site-edge" : ""
               }`}
             >
               <View className="min-w-0 flex-1 flex-row items-center gap-3.5">
@@ -372,7 +373,7 @@ function WalletTransactionList({ transactions }: { transactions: WalletTransacti
                     meta.isCredit ? "bg-emerald-50" : "bg-slate-100"
                   }`}
                 >
-                  <meta.Icon size={18} color={meta.isCredit ? "#059669" : "#475569"} />
+                  <meta.Icon size={18} color={meta.isCredit ? COLOR_TOKENS.settingsDocuments : SITE_COLORS["icon-strong"]} />
                 </View>
                 <View className="min-w-0 flex-1">
                   <View className="flex-row flex-wrap items-center gap-2">
