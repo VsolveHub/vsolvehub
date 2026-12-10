@@ -1,4 +1,9 @@
-import { describeError, isStageTransitionNotAllowed } from "@vsolve/query/native";
+import {
+  describeError,
+  isShiftDayNotStarted,
+  isStageTransitionNotAllowed,
+  shiftDayStartsOn,
+} from "@vsolve/query/native";
 import { Button, ErrorState, Text, buttonStyles, useT } from "@vsolve/mobile-ui";
 import { Linking, Pressable, View } from "react-native";
 
@@ -84,6 +89,12 @@ export function MorningPhase({
   const t = useT();
   const confirm = useConfirmShiftArrival(scope);
   const names = day.crew.map((member) => member.display_name).join(", ");
+  // The server decides "today" in India time. Before the day there is nothing to tap: say when
+  // it starts. A refusal for the same reason (the screen was open past midnight, or the day
+  // moved) is the same state, not an error to paint red.
+  const refusedAsEarly = confirm.isError && isShiftDayNotStarted(confirm.error);
+  const upcoming = day.day_state === "upcoming" || refusedAsEarly;
+  const startsOn = dateLabel(shiftDayStartsOn(confirm.error) ?? day.scheduled_on);
 
   return (
     <View className="gap-4">
@@ -92,7 +103,14 @@ export function MorningPhase({
         <Text className="font-semibold text-text">{t("work.morning.crewLabel")}</Text> {names}
       </Text>
 
-      {canConfirm ? (
+      {upcoming ? (
+        <View className="gap-1 rounded-card border border-info-line bg-info-surface p-4">
+          {startsOn === null ? null : (
+            <Text className="text-base font-semibold text-info-text">{t("work.morning.upcoming.title", { date: startsOn })}</Text>
+          )}
+          <Text className="text-sm leading-6 text-text-secondary">{t("work.morning.upcoming.message")}</Text>
+        </View>
+      ) : canConfirm ? (
         <Button
           size="lg"
           loading={confirm.isPending}
@@ -106,11 +124,21 @@ export function MorningPhase({
         <Text className="text-sm text-text-secondary">{t("work.morning.cannotConfirm")}</Text>
       )}
 
-      {day.position === 1 ? <Text className="text-xs text-text-muted">{t(DAY_ONE_EARNS_FEE)}</Text> : null}
+      {day.position === 1 && !upcoming ? <Text className="text-xs text-text-muted">{t(DAY_ONE_EARNS_FEE)}</Text> : null}
 
-      {confirm.isError ? <ArrivalFailure error={confirm.error} /> : null}
+      {confirm.isError && !refusedAsEarly ? <ArrivalFailure error={confirm.error} /> : null}
     </View>
   );
+}
+
+/** "Fri 11 Dec" from "2026-12-11", read as a calendar date (never shifted by the phone's zone). */
+function dateLabel(iso: string | null): string | null {
+  const match = iso === null ? null : /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (match === null) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" })
+    .format(date)
+    .replace(",", "");
 }
 
 function ArrivalFailure({ error }: { readonly error: unknown }) {

@@ -1,3 +1,4 @@
+import { ApiRequestError } from "@vsolve/api-client";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -15,6 +16,7 @@ import {
   realDays,
   toDayState,
 } from "./crew-day";
+import { isShiftDayNotStarted, shiftDayStartsOn } from "./m2-engagement-customer";
 
 describe("which day the hub calls today", () => {
   it("says Today only on the day itself", () => {
@@ -123,5 +125,36 @@ describe("groupDayRates", () => {
 
   it("is empty when there are no rates", () => {
     expect(groupDayRates([])).toEqual([]);
+  });
+});
+
+describe("a day tapped before it starts", () => {
+  const refusal = (details: unknown) =>
+    new ApiRequestError(409, {
+      code: "m2_shift_day_not_started",
+      message: "This day starts on Fri, 11 Dec.",
+      details,
+      retryable: false,
+      request_id: "req_1",
+    });
+
+  it("is recognised by its own code, with the date it starts", () => {
+    const error = refusal({ starts_on: "2026-12-11" });
+    expect(isShiftDayNotStarted(error)).toBe(true);
+    expect(shiftDayStartsOn(error)).toBe("2026-12-11");
+  });
+
+  it("gives no date for another refusal or a missing one", () => {
+    const other = new ApiRequestError(409, {
+      code: "m2_stage_transition_not_allowed",
+      message: "No.",
+      details: { starts_on: "2026-12-11" },
+      retryable: false,
+      request_id: null,
+    });
+    expect(isShiftDayNotStarted(other)).toBe(false);
+    expect(shiftDayStartsOn(other)).toBeNull();
+    expect(shiftDayStartsOn(refusal(null))).toBeNull();
+    expect(shiftDayStartsOn(new Error("boom"))).toBeNull();
   });
 });

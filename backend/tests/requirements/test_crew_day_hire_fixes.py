@@ -141,7 +141,11 @@ def test_arrival_is_refused_before_the_day_and_says_when_it_starts(world: M2Worl
         workforce.confirm_shift_arrival(stage_id=day_one.id, actor=world.vendor.user)
 
     assert raised.value.code == "m2_shift_day_not_started"
-    assert raised.value.message == f"This day starts on {day_one.scheduled_on:%a, %-d %b}."
+    starts_on = day_one.scheduled_on
+    assert starts_on is not None
+    assert raised.value.message == (
+        f"This day starts on {starts_on:%a}, {starts_on.day} {starts_on:%b}."
+    )
 
 
 def test_headcount_response_and_settlement_are_refused_before_the_day(world: M2World) -> None:

@@ -702,6 +702,26 @@ export function isStageTransitionNotAllowed(error: unknown): boolean {
 }
 
 /**
+ * `409 m2_shift_day_not_started` — arrival, head-count or settlement tapped before the day's
+ * own date.
+ *
+ * Not a failure to paint red: the day is simply later. The screen reads the day again (its
+ * `day_state` is then "upcoming") and says when it starts.
+ */
+export function isShiftDayNotStarted(error: unknown): boolean {
+  return hasCode(error, "m2_shift_day_not_started");
+}
+
+/** The ISO date a refused day starts on (`details.starts_on`), or null when it is not that refusal. */
+export function shiftDayStartsOn(error: unknown): string | null {
+  if (!(error instanceof ApiRequestError) || error.code !== "m2_shift_day_not_started") return null;
+  const details = error.details;
+  if (details === null || typeof details !== "object" || !("starts_on" in details)) return null;
+  const value: unknown = (details as { starts_on?: unknown }).starts_on;
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+/**
  * `409 m2_amendment_not_actionable` — expired, already decided, or one is
  * already open.
  *

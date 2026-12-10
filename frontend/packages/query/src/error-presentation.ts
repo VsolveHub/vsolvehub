@@ -109,7 +109,9 @@ function inferStateChange(error: unknown, operation: OperationKind): StateChange
 }
 
 function reassurance(stateChange: StateChange, operation: OperationKind): string {
-  if (operation === "read") return "";
+  // Money is only worth mentioning where money moves. "You have not been charged" under a
+  // partner's "We've reached" or a saved address reads as if something cost them.
+  if (operation !== "financial") return "";
   if (stateChange === "none") return " You have not been charged.";
   if (stateChange === "unknown") {
     return " We are confirming whether your payment went through — do not pay again yet.";
@@ -149,6 +151,12 @@ const FRIENDLY_DOMAIN_MESSAGES: Record<string, { title: string; message: string 
   stay_state_invalid: {
     title: "That step is not available",
     message: "This stay cannot move to that step right now. Refresh and try again.",
+  },
+  // The server's catch-all for a fault on its side. Its own text ("An unexpected error
+  // occurred.") tells the person nothing they can do.
+  internal_error: {
+    title: "Something went wrong on our side",
+    message: "This did not go through. Please try again in a minute. If it keeps happening, call support.",
   },
 };
 

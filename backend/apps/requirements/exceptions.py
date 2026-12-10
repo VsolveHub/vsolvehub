@@ -443,7 +443,9 @@ class ShiftDayNotStartedError(RequirementDomainError):
     def __init__(self, starts_on: date) -> None:
         super().__init__(
             code="m2_shift_day_not_started",
-            message=f"This day starts on {starts_on.strftime('%a, %-d %b')}.",
+            # `%-d` (no leading zero) is glibc-only and raises on Windows, which turned this
+            # refusal into a 500 on a local server. The day number is written out instead.
+            message=f"This day starts on {starts_on:%a}, {starts_on.day} {starts_on:%b}.",
             status_code=409,
             api_details={"starts_on": starts_on.isoformat()},
         )

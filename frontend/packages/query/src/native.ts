@@ -310,6 +310,8 @@ export {
   isStageNotFundable,
   isStageDisputed,
   isStageTransitionNotAllowed,
+  isShiftDayNotStarted,
+  shiftDayStartsOn,
   isAmendmentNotActionable,
   isAmendmentRequired,
   isEngagementNotFound,

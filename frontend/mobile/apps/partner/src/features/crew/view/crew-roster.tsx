@@ -84,9 +84,11 @@ export function CrewRoster({
 
       <GenderGapNotice count={view.genderUnrecordedCount} />
 
+      {/* The website's grid: one column on a phone, two from 420px. Two fixed columns at
+          360px squeezed every card and left them at different heights. */}
       <View className="flex-row flex-wrap gap-3">
         {view.active.map((row) => (
-          <View key={row.membershipId} className="w-[48%]">
+          <View key={row.membershipId} className="w-full min-[420px]:w-[48%]">
             <CrewCard
               row={row}
               pending={archivingId === row.membershipId}
@@ -168,7 +170,7 @@ function CrewCard({
   const t = useT();
   const [confirming, setConfirming] = useState(false);
   return (
-    <Card className="items-center gap-2.5 p-4">
+    <Card className="flex-1 items-center gap-2.5 p-4">
       <CrewAvatar name={row.name} />
       <Text className="text-center text-sm font-semibold text-text">{row.name}</Text>
       <Text className="text-center text-xs text-text-muted">{row.phoneMasked}</Text>
@@ -177,7 +179,7 @@ function CrewCard({
         {row.gender === "" ? null : <Badge tone="neutral">{crewGenderLabel(row.gender, t)}</Badge>}
       </View>
       {error ? <Text className="text-center text-xs text-danger-text">{error}</Text> : null}
-      <View className="flex-row flex-wrap justify-center gap-2 pt-1">
+      <View className="mt-auto flex-row flex-wrap justify-center gap-2 pt-1">
         <Button variant="outline" onPress={onEdit}>
           {row.gender === "" ? t("crew.roster.editDetails") : t("common.edit")}
         </Button>
