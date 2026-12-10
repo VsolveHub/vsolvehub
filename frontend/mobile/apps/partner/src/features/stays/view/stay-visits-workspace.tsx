@@ -69,11 +69,7 @@ export function StayVisitsWorkspace() {
   return <FontScaleCap max={1}><StaysFontFaces />
     <ScrollView className="flex-1 bg-canvas" refreshControl={<RefreshControl refreshing={visits.isRefetching && !visits.isFetchingNextPage} onRefresh={() => { void visits.refetch(); counts.forEach(count => { void count.refetch(); }); }} />}>
       <View className="mx-auto w-full max-w-5xl gap-6 px-4 py-6">
-        <View>
-          <Text className="text-xs font-semibold uppercase tracking-[2.16px] text-action">{t("stays.bookings.eyebrow")}</Text>
-          <Text className="mt-1 text-2xl font-extrabold text-navy-900">{t("stays.visits.heading")}</Text>
-          <Text className="mt-1 text-sm text-text-secondary">{t("stays.visits.intro")}</Text>
-        </View>
+        <Text className="text-2xl font-extrabold text-navy-900">{t("stays.visits.heading")}</Text>
         <View accessibilityRole="tablist" accessibilityLabel={t("stays.sections.ariaLabel")} className="flex-row gap-1 rounded-control bg-surface-sunken p-1 lg:hidden">
           {(["properties", "enquiries", "visits"] as const).map(item => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: item === "visits" }} onPress={() => router.push(item === "properties" ? "/stays" : `/stays/${item}`)} className={cn("min-h-10 flex-1 items-center justify-center rounded-control px-3", item === "visits" && "bg-surface shadow-sm")}><Text className={cn("text-sm font-bold tracking-tight", item === "visits" ? "text-text" : "text-text-secondary")}>{t(`stays.sections.${item}`)}</Text></Pressable>)}
         </View>
@@ -90,7 +86,7 @@ export function StayVisitsWorkspace() {
           <View className="mt-3 gap-4">{groups.map(group => {
             const first = group[0]!;
             return <View key={`${first.visit_date}|${first.start_time}|${first.end_time}|${first.property}`}>
-              <View className="mb-2 flex-row flex-wrap items-center gap-2"><CalendarClock size={16} color={COLOR_TOKENS.action} /><Text className="min-w-0 shrink text-sm font-bold text-navy-900">{dayLabel(first.visit_date)} · {clockWindow(first.start_time, first.end_time)}<Text className="font-normal text-text-secondary"> · {first.property_title} · {t("stays.visits.visitors", { count: group.length })}</Text></Text></View>
+              <View className="mb-2 flex-row flex-wrap items-center gap-2"><CalendarClock size={16} color={COLOR_TOKENS.action} /><Text className="text-sm font-bold text-navy-900">{dayLabel(first.visit_date)} · {clockWindow(first.start_time, first.end_time)}</Text><Text className="min-w-0 shrink text-sm text-text-secondary">· {first.property_title} · {t("stays.visits.visitors", { count: group.length })}</Text></View>
               <View className="gap-2">{group.map(visit => {
                 const look = STATUS[visit.status ?? "EXPIRED"];
                 return <View key={visit.id} className="gap-3 rounded-card border border-line p-3 sm:flex-row sm:items-center sm:justify-between">

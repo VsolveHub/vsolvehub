@@ -22,6 +22,12 @@ describe("homeForApplication", () => {
   });
 });
 
+describe("stay bookings", () => {
+  it("keeps the normal header and tab bar, like the other stay pages", () => {
+    expect(getPartnerChromeMode("/stays/bookings")).toBe("full");
+  });
+});
+
 describe("safeNextPath", () => {
   it("keeps a same-origin path and rejects an open redirect", () => {
     expect(safeNextPath("/home")).toBe("/home");

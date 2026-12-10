@@ -410,3 +410,39 @@ export function dayLabel(isoDate: string): string {
 export function byRoomNumber(a: StayRoom, b: StayRoom): number {
   return a.number.localeCompare(b.number, undefined, { numeric: true });
 }
+
+// Room type prices, ported from frontend/apps/partner/features/stays/queries.ts.
+const PRICE_PERIODS = ["MONTH", "NIGHT", "WEEK", "DAY", "HOUR"] as const;
+export type PricePeriod = (typeof PRICE_PERIODS)[number];
+export type UnitPrice = { period: PricePeriod; amount_paise: number };
+
+/** The order guests' "from" price prefers a period in; the server's starting price uses it too. */
+const STARTING_PERIOD_ORDER: readonly PricePeriod[] = ["MONTH", "WEEK", "NIGHT", "DAY", "HOUR"];
+
+/**
+ * A room type's prices exactly as the host entered them, headline first. A room type saved
+ * before per-period prices has one price, quoted per the property's own period.
+ */
+export function unitPrices(unit: StayUnit, propertyPeriod: string | null | undefined): UnitPrice[] {
+  const stored = (unit as StayUnit & { prices?: UnitPrice[] }).prices;
+  if (Array.isArray(stored) && stored.length > 0) {
+    return stored.filter(
+      (price) => (PRICE_PERIODS as readonly string[]).includes(price.period) && price.amount_paise > 0,
+    );
+  }
+  return [{ period: propertyPeriod === "NIGHT" ? "NIGHT" : "MONTH", amount_paise: unit.nightly_rate_paise }];
+}
+
+/** "From ₹6,500 per month": the lowest price in the first period any active room type offers. */
+export function startingPrice(property: StayProperty): UnitPrice | null {
+  const prices = (property.units ?? [])
+    .filter((unit) => unit.is_active !== false)
+    .flatMap((unit) => unitPrices(unit, property.price_period));
+  for (const period of STARTING_PERIOD_ORDER) {
+    const inPeriod = prices.filter((price) => price.period === period);
+    if (inPeriod.length) {
+      return inPeriod.reduce((lowest, price) => (price.amount_paise < lowest.amount_paise ? price : lowest));
+    }
+  }
+  return null;
+}
