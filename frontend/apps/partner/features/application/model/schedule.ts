@@ -123,17 +123,19 @@ export function periodProblem(
 ): PeriodProblem | null {
   const [start, end] = interval(period);
 
-  if (end === start) return "ZERO_LENGTH";
+  if (period.startsAt === period.endsAt) return "ZERO_LENGTH";
   if (end < start) return "ENDS_BEFORE_START";
 
   const overlaps = all.some((other) => {
     if (other.key === period.key) return false;
-    if (other.weekday !== period.weekday) return false;
     if (other.serviceAreaId !== period.serviceAreaId) return false;
     const [otherStart, otherEnd] = interval(other);
     // Touching endpoints are fine: 09:00–13:00 and 13:00–17:00 are two shifts,
     // not a conflict.
-    return start < otherEnd && otherStart < end;
+    const offset = (other.weekday - period.weekday) * 24 * 60;
+    return [-7 * 24 * 60, 0, 7 * 24 * 60].some((week) =>
+      start < otherEnd + offset + week && otherStart + offset + week < end,
+    );
   });
 
   return overlaps ? "OVERLAPS_ANOTHER" : null;

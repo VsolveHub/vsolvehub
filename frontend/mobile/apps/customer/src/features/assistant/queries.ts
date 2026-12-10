@@ -39,6 +39,7 @@ function getTurnClient(): ApiClient {
   turnClient ??= createApiClient({
     baseUrl: apiBaseUrl(),
     timeoutMs: TURN_TIMEOUT_MS,
+    app: "customer",
     auth: { mode: "bearer", getToken: () => useAuthStore.getState().token },
   });
   return turnClient;

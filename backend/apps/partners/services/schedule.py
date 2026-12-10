@@ -49,6 +49,10 @@ def _validate_schedule_rules(rules: Sequence[ScheduleRuleInput]) -> None:
         ends_at = rule["ends_at"]
         if not isinstance(starts_at, time) or not isinstance(ends_at, time):
             raise PartnerScheduleError("Availability times are invalid.")
+        if starts_at == ends_at:
+            raise PartnerScheduleError(
+                "Start and end times must differ. Split a full day into two shifts."
+            )
         start = weekday * MINUTES_PER_DAY + _minutes(starts_at)
         end = weekday * MINUTES_PER_DAY + _minutes(ends_at)
         if bool(rule.get("ends_next_day")):
@@ -96,6 +100,21 @@ def _replace_schedule_for_application(
     if application.status == PartnerApplication.Status.OFFBOARDED:
         raise PartnerTransitionError("An offboarded Partner cannot publish availability.")
     _validate_schedule_rules(rules)
+    exception_days: set[tuple[uuid.UUID, object]] = set()
+    for exception in exceptions:
+        key = (exception["service_area_id"], exception["date"])
+        if key in exception_days:
+            raise PartnerScheduleError("Only one exception is allowed per area and date.")
+        exception_days.add(key)
+        if not exception["is_available"]:
+            continue
+        start, end = exception.get("starts_at"), exception.get("ends_at")
+        if not isinstance(start, time) or not isinstance(end, time) or start == end:
+            raise PartnerScheduleError(
+                "Available exceptions require different start and end times."
+            )
+        if end < start and not exception.get("ends_next_day", False):
+            raise PartnerScheduleError("An overnight exception must be marked explicitly.")
     allowed_area_ids = set(
         PartnerServiceArea.objects.filter(
             partner=application.partner,

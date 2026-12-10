@@ -9,6 +9,27 @@ import type { Catalog, Locale } from "@vsolve/ui";
  */
 
 const en: Catalog = {
+  "apply.account.delete.continue": "Continue to deletion",
+  "apply.account.delete.headerTitle": "Delete account",
+  "apply.account.delete.subtitle": "Your Partner account closes now and is deleted after 30 days. Your Customer account is not affected.",
+  "apply.account.delete.bullet.signOut": "You are signed out of the Partner app everywhere and stop getting job offers.",
+  "apply.account.delete.bullet.data": "After 30 days we delete your profile, photo, documents and bank details. Sign in again before then to keep your account.",
+  "apply.account.delete.bullet.openWork": "Finish any open jobs first. Earnings we owe you are paid before deletion, and we keep job and payout records without your name, as tax law requires.",
+  "apply.account.delete.error.openWork": "You have jobs that are still open. Finish them, or call support to pass them to another partner, then delete your account.",
+  "apply.account.delete.error.generic": "We could not send your request. Nothing has changed. Check your connection and try again.",
+  "apply.account.delete.typeTitle": "Type DELETE to confirm",
+  "apply.account.delete.typeBody": "This closes your account now. To continue, type DELETE in the box below.",
+  "apply.account.delete.closed.bodyNoDate": "Your deletion request has been received. Contact support to confirm its scheduled date.",
+  "apply.account.delete.keep": "Keep my account",
+  "apply.account.delete.title": "Delete your account?",
+  "apply.account.delete.consequence": "Your Partner account closes now: you're signed out of it everywhere and stop getting job offers. We delete its data after 30 days, except records the law requires us to keep. Sign in again before then to keep it. Your Customer account is not affected.",
+  "apply.account.delete.confirm": "Delete my account",
+  "apply.account.delete.requested": "Your account will be deleted on or after {date}.",
+  "apply.account.delete.failed": "We couldn't send that request",
+  "apply.account.delete.openWork": "Finish or cancel your open jobs and bookings first, then delete your account.",
+  "apply.account.delete.closed.title": "Your account is closed",
+  "apply.account.delete.closed.body": "We will delete it on or after {date}. Unsettled money can delay this. Changed your mind? Sign in again before then and your account stays.",
+  "apply.account.delete.closed.ok": "Sign out",
   "apply.overview.track.employer.title": "I want to hire staff",
   "apply.overview.track.employer.description": "For your home or your business: find people to work for you.",
   "apply.overview.preview.after.employer": "After approval, you post your jobs and people can apply.",
@@ -342,7 +363,7 @@ const en: Catalog = {
   "apply.schedule.setShift": "Set Shift",
   "apply.schedule.clearDay": "Clear {weekday}",
   "apply.schedule.nextDay": "(Next day)",
-  "apply.schedule.problem.zeroLength": "Start and end are the same. Tick 'ends next day' for a full day.",
+  "apply.schedule.problem.zeroLength": "Start and end must differ. Split a full day into two shifts.",
   "apply.schedule.problem.endsBeforeStart": "This ends before it starts. Tick 'ends next day' if it runs overnight.",
   "apply.schedule.problem.overlaps": "This overlaps another period on the same day.",
   "apply.schedule.modal.setShiftTitle": "Set Shift: {weekday}",
@@ -474,16 +495,16 @@ const en: Catalog = {
   "apply.profile.notAccepted": "Not accepted yet",
   "apply.profile.nextDay": "(next day)",
   "apply.account.language": "Language",
-  "apply.account.delete.cta": "Delete my account",
-  "apply.account.delete.title": "Delete your account?",
-  "apply.account.delete.consequence": "Your account closes now: you're signed out everywhere and stop getting job offers. We delete your data after 30 days, except records the law requires us to keep. Sign in again before then to keep your account.",
-  "apply.account.delete.confirm": "Delete my account",
-  "apply.account.delete.requested": "Your account will be deleted on {date}.",
-  "apply.account.delete.failed": "We couldn't send that request",
-  "apply.account.delete.openWork": "Finish or cancel your open bookings first, then delete your account.",
-  "apply.account.delete.closed.title": "Your account is closed",
-  "apply.account.delete.closed.body": "We'll delete it on {date}. Changed your mind? Sign in again before then and your account stays.",
-  "apply.account.delete.closed.ok": "Sign out",
+
+
+
+
+
+
+
+
+
+
   "apply.push.title": "Get notified about your application",
   "apply.push.body": "We'll tell you when it's reviewed, approved or needs a change.",
   "apply.push.turnOn": "Turn on",
@@ -527,6 +548,27 @@ const en: Catalog = {
 };
 
 const te: Catalog = {
+  "apply.account.delete.continue": "అకౌంట్ తొలగింపునకు కొనసాగించండి",
+  "apply.account.delete.headerTitle": "అకౌంట్ తొలగించు",
+  "apply.account.delete.subtitle": "మీ పార్ట్‌నర్ అకౌంట్ ఇప్పుడే క్లోజ్ అవుతుంది, 30 రోజుల తర్వాత డిలీట్ అవుతుంది. మీ కస్టమర్ అకౌంట్‌పై ఎలాంటి ప్రభావం ఉండదు.",
+  "apply.account.delete.bullet.signOut": "అన్ని పరికరాల్లో పార్ట్‌నర్ యాప్ నుండి మీరు సైన్ అవుట్ అవుతారు, ఇకపై జాబ్ ఆఫర్లు రావు.",
+  "apply.account.delete.bullet.data": "30 రోజుల తర్వాత మీ ప్రొఫైల్, ఫోటో, డాక్యుమెంట్లు, బ్యాంక్ వివరాలు డిలీట్ చేస్తాం. అకౌంట్ ఉంచుకోవాలంటే ఆ లోపు మళ్ళీ సైన్ ఇన్ చేయండి.",
+  "apply.account.delete.bullet.openWork": "ముందు తెరిచి ఉన్న పనులు పూర్తి చేయండి. మీకు రావాల్సిన డబ్బులు డిలీట్ చేసే ముందే ఇచ్చేస్తాం. ట్యాక్స్ చట్టం ప్రకారం పని, పేమెంట్ రికార్డులు మీ పేరు లేకుండా ఉంచుతాం.",
+  "apply.account.delete.error.openWork": "మీకు ఇంకా తెరిచి ఉన్న పనులు ఉన్నాయి. వాటిని పూర్తి చేయండి, లేదా వేరే పార్ట్‌నర్‌కి ఇవ్వడానికి సపోర్ట్‌కి కాల్ చేయండి, తర్వాత అకౌంట్ డిలీట్ చేయండి.",
+  "apply.account.delete.error.generic": "మీ రిక్వెస్ట్‌ని పంపలేకపోయాము. ఏమీ మారలేదు. మీ కనెక్షన్‌ను చూసి మళ్లీ ప్రయత్నించండి.",
+  "apply.account.delete.typeTitle": "కన్ఫర్మ్ చేయడానికి DELETE అని టైప్ చేయండి",
+  "apply.account.delete.typeBody": "ఇది మీ అకౌంట్‌ని ఇప్పుడే మూసివేస్తుంది. కొనసాగించడానికి, కింది బాక్స్‌లో DELETE అని టైప్ చేయండి.",
+  "apply.account.delete.closed.bodyNoDate": "మీ తొలగింపు అభ్యర్థన అందింది. నిర్ణయించిన తేదీని నిర్ధారించడానికి సపోర్ట్‌ని సంప్రదించండి.",
+  "apply.account.delete.keep": "నా అకౌంట్‌ని ఉంచు",
+  "apply.account.delete.title": "మీ అకౌంట్ డిలీట్ చేయాలా?",
+  "apply.account.delete.consequence": "మీ పార్ట్‌నర్ అకౌంట్ ఇప్పుడే క్లోజ్ అవుతుంది: అన్ని ఫోన్‌లలో దాని నుండి సైన్ అవుట్ అవుతారు, జాబ్ ఆఫర్లు రావు. 30 రోజుల తర్వాత, చట్టం ప్రకారం ఉంచాల్సిన రికార్డులు తప్ప, దాని డేటా డిలీట్ చేస్తాం. అకౌంట్ ఉంచుకోవాలంటే ఆ లోపు మళ్ళీ సైన్ ఇన్ చేయండి. మీ కస్టమర్ అకౌంట్‌పై ఎలాంటి ప్రభావం ఉండదు.",
+  "apply.account.delete.confirm": "నా అకౌంట్ డిలీట్ చేయండి",
+  "apply.account.delete.requested": "మీ అకౌంట్ {date}న లేదా ఆ తర్వాత డిలీట్ అవుతుంది.",
+  "apply.account.delete.failed": "ఆ రిక్వెస్ట్‌ని పంపలేకపోయాం",
+  "apply.account.delete.openWork": "ముందుగా మీ ఓపెన్ జాబ్‌లు, బుకింగ్‌లను పూర్తి చేయండి లేదా క్యాన్సిల్ చేయండి, తర్వాత అకౌంట్ డిలీట్ చేయండి.",
+  "apply.account.delete.closed.title": "మీ అకౌంట్ క్లోజ్ అయింది",
+  "apply.account.delete.closed.body": "{date}న లేదా ఆ తర్వాత దాన్ని డిలీట్ చేస్తాం. సెటిల్ కాని డబ్బు ఉంటే ఆలస్యం కావచ్చు. మనసు మార్చుకున్నారా? ఆ లోపు మళ్ళీ సైన్ ఇన్ చేస్తే మీ అకౌంట్ అలాగే ఉంటుంది.",
+  "apply.account.delete.closed.ok": "సైన్ అవుట్",
   "apply.overview.track.employer.title": "నేను సిబ్బందిని నియమించుకోవాలి",
   "apply.overview.track.employer.description": "మీ ఇంటి కోసం లేదా మీ వ్యాపారం కోసం: మీ కోసం పని చేసే వారిని వెతకండి.",
   "apply.overview.preview.after.employer": "అప్రూవ్ అయ్యాక, మీరు ఉద్యోగాలను పోస్ట్ చేస్తారు, వ్యక్తులు దరఖాస్తు చేసుకుంటారు.",
@@ -839,7 +881,7 @@ const te: Catalog = {
   "apply.schedule.setShift": "షిఫ్ట్ సెట్ చేయండి",
   "apply.schedule.clearDay": "{weekday}ని తీసివేయండి",
   "apply.schedule.nextDay": "(మర్నాడు)",
-  "apply.schedule.problem.zeroLength": "మొదలు మరియు ముగింపు ఒకేలా ఉన్నాయి. పూర్తి రోజు కోసం 'మర్నాడు ముగుస్తుంది' టిక్ చేయండి.",
+  "apply.schedule.problem.zeroLength": "మొదలు, ముగింపు సమయాలు వేరుగా ఉండాలి. పూర్తి రోజును రెండు షిఫ్ట్‌లుగా విభజించండి.",
   "apply.schedule.problem.endsBeforeStart": "ఇది మొదలయ్యే ముందే ముగుస్తుంది. ఇది రాత్రి పొడిగితే 'మర్నాడు ముగుస్తుంది' టిక్ చేయండి.",
   "apply.schedule.problem.overlaps": "ఇది అదే రోజు మరొక పీరియడ్‌తో అతివ్యాప్తి చెందుతుంది.",
   "apply.schedule.modal.setShiftTitle": "షిఫ్ట్ సెట్ చేయండి: {weekday}",
@@ -966,16 +1008,16 @@ const te: Catalog = {
   "apply.profile.notAccepted": "ఇంకా ఆమోదించలేదు",
   "apply.profile.nextDay": "(మరుసటి రోజు)",
   "apply.account.language": "భాష",
-  "apply.account.delete.cta": "నా అకౌంట్ డిలీట్ చేయండి",
-  "apply.account.delete.title": "మీ అకౌంట్ డిలీట్ చేయాలా?",
-  "apply.account.delete.consequence": "మీ అకౌంట్ ఇప్పుడే మూసివేయబడుతుంది: అన్ని ఫోన్‌లలో సైన్ అవుట్ అవుతారు, జాబ్ ఆఫర్లు రావు. 30 రోజుల తర్వాత, చట్టం ప్రకారం ఉంచాల్సిన రికార్డులు తప్ప, మీ డేటాను డిలీట్ చేస్తాం. అకౌంట్ ఉంచుకోవాలంటే ఆ లోపు మళ్ళీ సైన్ ఇన్ చేయండి.",
-  "apply.account.delete.confirm": "నా అకౌంట్ డిలీట్ చేయండి",
-  "apply.account.delete.requested": "మీ అకౌంట్ {date}న డిలీట్ అవుతుంది.",
-  "apply.account.delete.failed": "ఆ అభ్యర్థనను పంపలేకపోయాం",
-  "apply.account.delete.openWork": "ముందుగా మీ ఓపెన్ బుకింగ్‌లను పూర్తి చేయండి లేదా రద్దు చేయండి, తర్వాత అకౌంట్ డిలీట్ చేయండి.",
-  "apply.account.delete.closed.title": "మీ అకౌంట్ మూసివేయబడింది",
-  "apply.account.delete.closed.body": "{date}న దాన్ని డిలీట్ చేస్తాం. మనసు మార్చుకున్నారా? ఆ లోపు మళ్ళీ సైన్ ఇన్ చేస్తే మీ అకౌంట్ అలాగే ఉంటుంది.",
-  "apply.account.delete.closed.ok": "సైన్ అవుట్",
+
+
+
+
+
+
+
+
+
+
   "apply.push.title": "మీ అప్లికేషన్ గురించి నోటిఫికేషన్లు పొందండి",
   "apply.push.body": "రివ్యూ అయినప్పుడు, అప్రూవ్ అయినప్పుడు లేదా మార్పు కావాల్సినప్పుడు మీకు చెబుతాం.",
   "apply.push.turnOn": "ఆన్ చేయండి",
@@ -1019,6 +1061,27 @@ const te: Catalog = {
 };
 
 const hi: Catalog = {
+  "apply.account.delete.continue": "अकाउंट हटाने के लिए आगे बढ़ें",
+  "apply.account.delete.headerTitle": "अकाउंट हटाएं",
+  "apply.account.delete.subtitle": "आपका पार्टनर अकाउंट अभी बंद हो जाएगा और 30 दिन बाद हटा दिया जाएगा। आपके कस्टमर अकाउंट पर कोई असर नहीं होगा।",
+  "apply.account.delete.bullet.signOut": "आप हर डिवाइस पर पार्टनर ऐप से साइन आउट हो जाएंगे और जॉब ऑफ़र आना बंद हो जाएंगे।",
+  "apply.account.delete.bullet.data": "30 दिन बाद हम आपकी प्रोफ़ाइल, फ़ोटो, डॉक्यूमेंट और बैंक की जानकारी डिलीट कर देंगे। अकाउंट रखना हो तो उससे पहले फिर से साइन इन करें।",
+  "apply.account.delete.bullet.openWork": "पहले सभी खुले काम पूरे करें। हम पर बकाया आपकी कमाई हटाने से पहले चुका दी जाएगी, और टैक्स कानून के अनुसार हम काम और पेमेंट के रिकॉर्ड आपके नाम के बिना रखते हैं।",
+  "apply.account.delete.error.openWork": "आपके कुछ काम अभी खुले हैं। उन्हें पूरा करें, या किसी दूसरे पार्टनर को सौंपने के लिए सपोर्ट को कॉल करें, फिर अकाउंट हटाएं।",
+  "apply.account.delete.error.generic": "आपकी रिक्वेस्ट नहीं भेजी जा सकी। कुछ नहीं बदला। इंटरनेट चेक करके फिर कोशिश करें।",
+  "apply.account.delete.typeTitle": "कन्फर्म करने के लिए DELETE लिखें",
+  "apply.account.delete.typeBody": "इससे आपका अकाउंट अभी बंद हो जाएगा। आगे बढ़ने के लिए नीचे के बॉक्स में DELETE लिखें।",
+  "apply.account.delete.closed.bodyNoDate": "आपका अकाउंट हटाने का अनुरोध मिल गया है। तय तारीख की पुष्टि के लिए सपोर्ट से संपर्क करें।",
+  "apply.account.delete.keep": "मेरा अकाउंट रखें",
+  "apply.account.delete.title": "अपना अकाउंट डिलीट करें?",
+  "apply.account.delete.consequence": "आपका पार्टनर अकाउंट अभी बंद हो जाएगा: हर डिवाइस पर इससे साइन आउट हो जाएँगे और जॉब ऑफ़र आने बंद हो जाएँगे। 30 दिन बाद हम इसका डेटा डिलीट कर देंगे, सिवाय उन रिकॉर्ड के जिन्हें क़ानून के अनुसार रखना ज़रूरी है। अकाउंट रखना हो तो उससे पहले फिर से साइन इन करें। आपके कस्टमर अकाउंट पर कोई असर नहीं होगा।",
+  "apply.account.delete.confirm": "मेरा अकाउंट डिलीट करें",
+  "apply.account.delete.requested": "आपका अकाउंट {date} को या उसके बाद डिलीट हो जाएगा।",
+  "apply.account.delete.failed": "वो रिक्वेस्ट नहीं भेज पाए",
+  "apply.account.delete.openWork": "पहले अपने खुले काम और बुकिंग पूरी या कैंसल करें, फिर अकाउंट डिलीट करें।",
+  "apply.account.delete.closed.title": "आपका अकाउंट बंद हो गया है",
+  "apply.account.delete.closed.body": "हम इसे {date} को या उसके बाद डिलीट करेंगे। बकाया पैसे का हिसाब बाकी होने पर देर हो सकती है। इरादा बदल गया? उससे पहले फिर से साइन इन करें, आपका अकाउंट बना रहेगा।",
+  "apply.account.delete.closed.ok": "साइन आउट",
   "apply.overview.track.employer.title": "मुझे स्टाफ़ रखना है",
   "apply.overview.track.employer.description": "आपके घर या आपके व्यवसाय के लिए: अपने लिए काम करने वाले लोग खोजें।",
   "apply.overview.preview.after.employer": "अप्रूव होने के बाद आप नौकरियाँ पोस्ट करते हैं और लोग आवेदन कर सकते हैं।",
@@ -1329,7 +1392,7 @@ const hi: Catalog = {
   "apply.schedule.setShift": "शिफ़्ट सेट करें",
   "apply.schedule.clearDay": "{weekday} हटाएं",
   "apply.schedule.nextDay": "(अगले दिन)",
-  "apply.schedule.problem.zeroLength": "शुरुआत और अंत एक जैसे हैं। पूरे दिन के लिए 'अगले दिन खत्म होता है' टिक करें।",
+  "apply.schedule.problem.zeroLength": "शुरुआत और अंत का समय अलग होना चाहिए। पूरे दिन को दो शिफ्ट में बांटें।",
   "apply.schedule.problem.endsBeforeStart": "यह शुरू होने से पहले ही खत्म हो जाता है। रात भर चलता है तो 'अगले दिन खत्म होता है' टिक करें।",
   "apply.schedule.problem.overlaps": "यह उसी दिन की किसी और अवधि से टकराता है।",
   "apply.schedule.modal.setShiftTitle": "शिफ़्ट सेट करें: {weekday}",
@@ -1456,16 +1519,16 @@ const hi: Catalog = {
   "apply.profile.notAccepted": "अभी स्वीकार नहीं किया",
   "apply.profile.nextDay": "(अगले दिन)",
   "apply.account.language": "भाषा",
-  "apply.account.delete.cta": "मेरा अकाउंट डिलीट करें",
-  "apply.account.delete.title": "अपना अकाउंट डिलीट करें?",
-  "apply.account.delete.consequence": "आपका अकाउंट अभी बंद हो जाएगा: हर डिवाइस से साइन आउट हो जाएँगे और जॉब ऑफ़र आने बंद हो जाएँगे। 30 दिन बाद हम आपका डेटा डिलीट कर देंगे, सिवाय उन रिकॉर्ड के जिन्हें क़ानून के अनुसार रखना ज़रूरी है। अकाउंट रखना हो तो उससे पहले फिर से साइन इन करें।",
-  "apply.account.delete.confirm": "मेरा अकाउंट डिलीट करें",
-  "apply.account.delete.requested": "आपका अकाउंट {date} को डिलीट हो जाएगा।",
-  "apply.account.delete.failed": "वह अनुरोध नहीं भेज पाए",
-  "apply.account.delete.openWork": "पहले अपनी खुली बुकिंग पूरी या रद्द करें, फिर अकाउंट डिलीट करें।",
-  "apply.account.delete.closed.title": "आपका अकाउंट बंद हो गया है",
-  "apply.account.delete.closed.body": "हम इसे {date} को डिलीट करेंगे। इरादा बदल गया? उससे पहले फिर से साइन इन करें, आपका अकाउंट बना रहेगा।",
-  "apply.account.delete.closed.ok": "साइन आउट",
+
+
+
+
+
+
+
+
+
+
   "apply.push.title": "अपने आवेदन की सूचना पाएं",
   "apply.push.body": "रिव्यू होने, मंज़ूर होने या बदलाव की ज़रूरत होने पर हम आपको बताएंगे।",
   "apply.push.turnOn": "चालू करें",

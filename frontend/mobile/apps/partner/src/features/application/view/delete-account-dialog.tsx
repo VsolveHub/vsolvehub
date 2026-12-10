@@ -1,7 +1,7 @@
 // Ported from frontend/apps/partner/features/application/view/account-menu.tsx (delete dialog)
 import { ApiRequestError } from "@vsolve/api-client";
 import { useMobileLogout } from "@vsolve/mobile-core";
-import { ConfirmAction, Text, useT } from "@vsolve/mobile-ui";
+import { Button, ConfirmAction, Dialog, Text, useT } from "@vsolve/mobile-ui";
 import { useState } from "react";
 
 import { useCreatePrivacyRequest } from "@/features/account/privacy-queries";
@@ -70,20 +70,22 @@ export function DeleteAccountDialog({
         ) : null}
       </ConfirmAction>
 
-      {/* The account is closed: say when it goes, then sign out either way. */}
-      <ConfirmAction
+      {/* The account is closed: say when it goes, then sign out either way. One button, since
+          there is nothing to go back to. */}
+      <Dialog
         open={closedUntil !== null}
         onOpenChange={(next) => {
           if (!next) void signOut();
         }}
         title={t("apply.account.delete.closed.title")}
-        consequence={
-          closedUntil ? t("apply.account.delete.closed.body", { date: deletionDate(closedUntil) }) : ""
+        footer={
+          <Button onPress={() => void signOut()}>{t("apply.account.delete.closed.ok")}</Button>
         }
-        confirmLabel={t("apply.account.delete.closed.ok")}
-        cancelLabel={t("apply.account.delete.closed.ok")}
-        onConfirm={() => void signOut()}
-      />
+      >
+        <Text className="text-sm text-text-secondary">
+          {closedUntil ? t("apply.account.delete.closed.body", { date: deletionDate(closedUntil) }) : ""}
+        </Text>
+      </Dialog>
     </>
   );
 }

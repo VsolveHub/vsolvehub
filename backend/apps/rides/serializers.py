@@ -903,7 +903,8 @@ class RideSerializer(_RideBaseSerializer):
 
     @extend_schema_field(RideCaptainSerializer(allow_null=True))
     def get_captain(self, obj: Ride) -> dict[str, Any] | None:
-        if obj.captain is None:
+        if obj.captain is None or getattr(obj.captain, "ride_vehicle", None) is None:
+            # Erasure removes the vehicle's identifying plate; historical rides remain readable.
             return None
         context = {"ride": obj, "live": captain_live(obj)}
         return dict(RideCaptainSerializer(obj.captain, context=context).data)

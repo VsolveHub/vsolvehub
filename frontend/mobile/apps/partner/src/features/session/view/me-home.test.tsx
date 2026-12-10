@@ -26,6 +26,10 @@ it("keeps profile, bank and sign-out navigation functional", async () => {
   await fireEvent.press(screen.getByText("Money & Earnings")); expect(mockPush).toHaveBeenCalledWith("/money");
   await fireEvent.press(screen.getByText("Sign Out")); expect(mockLogout).toHaveBeenCalledTimes(1);
 });
+it("uses the website's red sign-out label", async () => {
+  await render(<MeHome />);
+  expect(screen.getByText("Sign Out").props.className).toContain("text-red-700");
+});
 it("calls the configured support contact", async () => {
   const call = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
   try { await render(<MeHome />); await fireEvent.press(screen.getByText("Partner Helpline")); expect(call).toHaveBeenCalledWith("tel:+918790564634"); } finally { call.mockRestore(); }
@@ -41,4 +45,10 @@ it("shows My day rates under Me for a crew lead, and not for anyone else", async
   await unmount();
   mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A9_STAY", actions: [] }], isPending: false }); await render(<MeHome />);
   expect(screen.queryByText("My day rates")).toBeNull();
+});
+
+it("opens account deletion from Me", async () => {
+  await render(<MeHome />);
+  await fireEvent.press(screen.getByText("Delete account"));
+  expect(mockPush).toHaveBeenCalledWith("/me/delete-account");
 });

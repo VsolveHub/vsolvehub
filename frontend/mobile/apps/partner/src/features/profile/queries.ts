@@ -19,41 +19,50 @@ import { getApiClient } from "@vsolve/mobile-core";
  */
 
 export type PartnerProfile = Schemas["PartnerProfile"];
+export type PartnerProfileUpdate = Schemas["PatchedPartnerProfileUpdateRequest"];
 
 /** `404` is a real answer: an applicant with no profile yet has none to show. */
 export function isNoProfileYet(error: unknown): boolean {
   return error instanceof ApiRequestError && error.status === 404;
 }
 
-export function usePartnerProfile() {
+/**
+ * `enabled` is for the marketing chrome, which renders for visitors and
+ * applicants alike: Django answers `403` to anyone without the `partner` role,
+ * and every one of those refusals is a red line in the console.
+ */
+export function usePartnerProfile({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: queryKeys.partner.me(),
     queryFn: () => request(() => getApiClient().GET("/api/v1/partner/me/")),
     ...SESSION_STATE,
+    // 401, 403 and 404 are answers about who is asking. Asking again gets the
+    // same answer, so only transport and server failures are retried.
     retry: (failureCount, error) =>
-      error instanceof ApiRequestError && error.status === 404 ? false : failureCount < 2,
+      error instanceof ApiRequestError && [401, 403, 404].includes(error.status)
+        ? false
+        : failureCount < 2,
   });
 }
 
 /**
- * Changes the name Customers see.
+ * Changes what a Partner may change about themselves.
  *
- * `display_name` only. The phone number is the login credential — moving it
- * moves who can sign in — so it belongs behind an OTP challenge on the new
- * number rather than behind a field on this form. Django refuses it here.
+ * Accepts `default_location_text`. The name is fixed once the application is
+ * sent (Operations checked it against the Partner's ID), and the phone number is
+ * the login credential — moving it moves who can sign in.
  *
- * No optimistic write: the response is the authoritative profile, and a name
- * that appeared before the server accepted it would be a claim this client
- * cannot make.
+ * No optimistic write: the response is the authoritative profile.
  */
 export function useUpdatePartnerProfile() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (displayName: string) =>
+    mutationFn: (patch: PartnerProfileUpdate) =>
       request(() =>
         getApiClient().PATCH("/api/v1/partner/me/", {
-          body: { display_name: displayName },
+          body: patch,
         }),
       ),
     onSuccess: (profile) => {

@@ -34,6 +34,7 @@ export interface AvailabilityEditorProps {
   nextHref: string;
   /** An older draft had different hours per area; saving writes one set to all of them. */
   differed?: boolean;
+  autoSaveOnLeave?: boolean;
 }
 
 type ModalShiftState = {
@@ -56,9 +57,20 @@ export function AvailabilityEditor({
   backHref,
   nextHref,
   differed = false,
+  autoSaveOnLeave = true,
 }: AvailabilityEditorProps) {
   const router = useRouter();
+  const [baseline, setBaseline] = useState<readonly DraftPeriod[]>(initialPeriods);
   const [periods, setPeriods] = useState<DraftPeriod[]>([...initialPeriods]);
+  const [observedInitial, setObservedInitial] = useState(initialPeriods);
+  // A new server snapshot may update a pristine form, never a draft the partner edited.
+  if (JSON.stringify(initialPeriods) !== JSON.stringify(observedInitial)) {
+    setObservedInitial(initialPeriods);
+    if (JSON.stringify(periods) === JSON.stringify(baseline)) {
+      setPeriods([...initialPeriods]);
+      setBaseline(initialPeriods);
+    }
+  }
   const [modalShift, setModalShift] = useState<ModalShiftState>(null);
   const t = useT();
   const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
@@ -66,7 +78,7 @@ export function AvailabilityEditor({
   const problems = useMemo(() => scheduleProblems(periods), [periods]);
   const hours = weeklyHours(periods);
   const hasProblems = problems.size > 0;
-  const hasChanges = JSON.stringify(periods) !== JSON.stringify(initialPeriods);
+  const hasChanges = JSON.stringify(periods) !== JSON.stringify(baseline);
 
   // Keep ref for auto-saving on unmount
   const stateRef = useRef({ periods, hasChanges, hasProblems, onSave });
@@ -77,17 +89,18 @@ export function AvailabilityEditor({
   useEffect(() => {
     return () => {
       const current = stateRef.current;
-      if (current.hasChanges && !current.hasProblems) {
+      if (autoSaveOnLeave && current.hasChanges && !current.hasProblems) {
         void current.onSave(current.periods);
       }
     };
-  }, []);
+  }, [autoSaveOnLeave]);
 
   async function handleNavigate(href: string) {
     if (hasChanges && !hasProblems) {
       setNavigatingTo(href);
       try {
         await onSave(periods);
+        setBaseline(periods);
       } catch {
         setNavigatingTo(null);
         return;
@@ -471,7 +484,7 @@ export function AvailabilityEditor({
               <Button
                 variant="outline"
                 size="lg"
-                onClick={() => void onSave(periods)}
+                onClick={() => { void Promise.resolve(onSave(periods)).then(() => setBaseline(periods)).catch(() => {}); }}
                 disabled={hasProblems || isSaving || navigatingTo !== null}
                 loading={isSaving && navigatingTo === null}
                 loadingLabel={t("common.saving")}

@@ -1,6 +1,7 @@
 const router = {
   push: typeof jest !== "undefined" ? jest.fn() : () => {},
   replace: typeof jest !== "undefined" ? jest.fn() : () => {},
+  canGoBack: typeof jest !== "undefined" ? jest.fn(() => true) : () => true,
   back: typeof jest !== "undefined" ? jest.fn() : () => {},
 };
 
@@ -25,6 +26,8 @@ function Passthrough({ children }) {
 module.exports = {
   router,
   useRouter,
+  useFocusEffect: (effect) => require("react").useEffect(effect, [effect]),
+  usePreventRemove: () => () => {},
   usePathname,
   setPathname,
   Slot: Passthrough,

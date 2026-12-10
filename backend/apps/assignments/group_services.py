@@ -18,6 +18,7 @@ from apps.assignments.ranking import (
 from apps.carts.exceptions import BookingGroupConflictApiError
 from apps.carts.models import BookingGroup, CheckoutSession, FulfilmentUnit
 from apps.commerce.models import Booking, PaymentAttempt
+from apps.identity.account_status import account_is_closing
 from apps.locations.pauses import is_area_paused
 from apps.notifications.services import request_notification
 from apps.partners.models import PartnerProfile
@@ -35,6 +36,8 @@ GROUP_TERMINAL_STATUSES = (
 
 
 def _partner_available(*, partner: PartnerProfile, unit: FulfilmentUnit) -> bool:
+    if account_is_closing(partner.user_id):
+        return False
     return partner_available_during(
         partner=partner,
         service_area=unit.service_area,

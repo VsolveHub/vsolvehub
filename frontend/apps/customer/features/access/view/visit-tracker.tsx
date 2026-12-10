@@ -96,6 +96,8 @@ const LottiePlayer = dynamic(
 export interface VisitTrackerProps {
   /** The request this plan belongs to. Needed to inline a lone visit's page. */
   requirementId: string;
+  /** The request is over, so nobody is being invited any more. */
+  isClosed?: boolean;
   phase: VisitPlanPhase;
   tracker: VisitTrackerView | null;
 
@@ -189,6 +191,7 @@ export interface VisitTrackerProps {
 
 export function VisitTracker({
   requirementId,
+  isClosed = false,
   phase,
   tracker,
   isLoading,
@@ -367,7 +370,11 @@ export function VisitTracker({
           <EmptyState
             compact
             title="No visits yet"
-            description="We are inviting professionals who cover this work. Each one that accepts confirms a time here."
+            description={
+              isClosed
+                ? "This request is closed, so no visits will be arranged."
+                : "We are inviting professionals who cover this work. Each one that accepts confirms a time here."
+            }
           />
         ) : (
           <ul className="flex list-none flex-col gap-3 p-0">

@@ -75,3 +75,42 @@ export function buildRoomInventory(groups: InitialRoomGroup[], existing: StayRoo
   return { room_numbers, room_floors, quantity: room_numbers.length };
 }
 
+
+const MAX_ROOMS_PER_ENTRY = 50;
+export function roomBatches(inventory: { room_numbers: string[]; room_floors: string[] }): { floor: string; numbers: string[] }[] {
+  const byFloor = new Map<string, string[]>();
+  inventory.room_numbers.forEach((number, index) => {
+    const floor = inventory.room_floors[index] ?? "";
+    byFloor.set(floor, [...(byFloor.get(floor) ?? []), number]);
+  });
+  const batches: { floor: string; numbers: string[] }[] = [];
+  for (const [floor, numbers] of byFloor) {
+    for (let start = 0; start < numbers.length; start += MAX_ROOMS_PER_ENTRY) {
+      batches.push({ floor, numbers: numbers.slice(start, start + MAX_ROOMS_PER_ENTRY) });
+    }
+  }
+  return batches;
+}
+
+
+/** Reconcile retries against the server, including a successful POST whose response was lost. */
+export function missingRoomBatches(
+  inventory: { room_numbers: string[]; room_floors: string[] },
+  units: Pick<StayUnit, "id" | "rooms">[],
+  unitId: string,
+) {
+  const existing = new Map(units.flatMap(unit => (unit.rooms ?? []).map(room =>
+    [room.number.toLocaleLowerCase(), { unitId: unit.id, floor: room.floor }] as const,
+  )));
+  return roomBatches(inventory).flatMap(batch => {
+    const numbers = batch.numbers.filter(number => {
+      const room = existing.get(number.toLocaleLowerCase());
+      if (!room) return true;
+      if (room.unitId !== unitId || room.floor !== batch.floor) {
+        throw new Error("This room number already exists in the property.");
+      }
+      return false;
+    });
+    return numbers.length ? [{ ...batch, numbers }] : [];
+  });
+}

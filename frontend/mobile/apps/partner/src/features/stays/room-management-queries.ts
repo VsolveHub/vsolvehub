@@ -30,8 +30,8 @@ export async function updateRoomConfiguration(id: string, input: Schemas["Patche
 export async function setRoomFloors(id: string, floors: string[]): Promise<StayProperty> {
   return request(() => getApiClient().PUT<StayProperty>("/api/v1/partner/stays/properties/{property_id}/floors", { params: { path: { property_id: id } }, body: { floors } }));
 }
-export async function addConfigurationRoom(id: string, input: Schemas["AddRoomRequest"]): Promise<StayRoom> {
-  return request(() => getApiClient().POST<StayRoom>("/api/v1/partner/stays/units/{unit_id}/rooms", { params: { path: { unit_id: id } }, body: input }));
+export async function addConfigurationRoom(id: string, input: Schemas["AddRoomRequest"]): Promise<StayRoom[]> {
+  return request(() => getApiClient().POST<StayRoom[]>("/api/v1/partner/stays/units/{unit_id}/rooms", { params: { path: { unit_id: id } }, body: input }));
 }
 export async function editConfigurationRoom(id: string, input: Schemas["PatchedUpdateRoomRequest"]): Promise<StayRoom> {
   return request(() => getApiClient().PATCH<StayRoom>("/api/v1/partner/stays/rooms/{room_id}", { params: { path: { room_id: id } }, body: input }));

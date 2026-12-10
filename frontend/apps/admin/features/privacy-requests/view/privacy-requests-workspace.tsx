@@ -48,6 +48,26 @@ const STATUS: Record<PrivacyRequestRow["status"], { label: string; tone: "info" 
 
 type TextCommand = "hold" | "cancel" | "reject" | "complete";
 
+function accountLabel(row: PrivacyRequestRow): string {
+  if (row.scope === "CUSTOMER") return "Customer account deletion";
+  if (row.scope === "PARTNER") return "Partner account deletion";
+  return "Account deletion";
+}
+
+/** What "Erase now" removes. The login goes only when no other account is left on it. */
+function eraseDescription(row: PrivacyRequestRow): string {
+  const kept =
+    "Bookings, payments, payouts and required reconciliation identifiers are retained. This cannot be undone.";
+  const both = row.person.accounts.length > 1;
+  if (row.scope === "CUSTOMER" && both) {
+    return `Only their Customer account is erased: the customer profile and saved address details. Their Partner account, name and number stay. ${kept}`;
+  }
+  if (row.scope === "PARTNER" && both) {
+    return `Only their Partner account is erased: the partner profile, photo and documents. Their payout account is retired and their listings are withdrawn. Their Customer account, name and number stay. ${kept}`;
+  }
+  return `This is their only account. Their name, number, photo, documents and saved address details are erased. Any payout account is retired and listings are withdrawn. ${kept}`;
+}
+
 const TEXT_COMMAND: Record<
   TextCommand,
   { title: string; description: string; label: string; confirm: string; danger: boolean }
@@ -152,7 +172,7 @@ function EraseNowDialog({
         if (!next && !erase.isPending) onClose();
       }}
       title="Erase this account now?"
-      description="This cannot be undone. Their name, number, photo, documents, bank details and addresses are removed now. Bookings, payments and payouts stay, without their name."
+      description={eraseDescription(row)}
       footer={
         <>
           <Button variant="outline" disabled={erase.isPending} onClick={onClose}>
@@ -256,7 +276,7 @@ function RequestCard({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="neutral">{isErasure ? "Account deletion" : "Data copy"}</Badge>
+          <Badge tone="neutral">{isErasure ? accountLabel(row) : "Data copy"}</Badge>
           <Badge tone={status.tone}>{status.label}</Badge>
         </div>
       </div>
@@ -298,6 +318,12 @@ function RequestCard({
         <p className="mt-3 rounded-control bg-surface-sunken p-3 text-sm text-text-secondary">{row.notes}</p>
       ) : null}
 
+      {isErasure && isOpen && row.held_by_operations ? (
+        <p className="mt-3 text-sm font-semibold text-warning-text">
+          Operations has put this deletion on hold. Release it before the account can be erased.
+        </p>
+      ) : null}
+
       {isErasure && isOpen ? (
         row.holds.length ? (
           <div className="mt-3 rounded-control border border-warning-line bg-warning-surface p-3">
@@ -308,14 +334,14 @@ function RequestCard({
               ))}
             </ul>
           </div>
-        ) : (
+        ) : !row.held_by_operations ? (
           <p className="mt-3 text-sm text-text-secondary">
             Nothing stands in the way.
             {row.status === "IN_REVIEW" && !row.held_by_operations
               ? " The next hourly run erases it."
               : ""}
           </p>
-        )
+        ) : null
       ) : null}
 
       {isOpen ? (
@@ -335,7 +361,7 @@ function RequestCard({
               <Button
                 size="sm"
                 variant="danger"
-                disabled={row.holds.length > 0}
+                disabled={row.held_by_operations || row.holds.length > 0}
                 onClick={() => setDialog("erase")}
               >
                 Erase now

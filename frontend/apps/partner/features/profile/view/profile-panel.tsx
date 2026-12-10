@@ -192,6 +192,7 @@ export function ProfilePanel() {
         )}
       </div>
 
+      <Link href="/me/hours" className="block rounded-xl border border-line bg-surface p-4 font-semibold">{t("apply.schedule.pageTitle")}</Link>
       {/* Hero Partner Identity Card */}
       <Card className="relative overflow-hidden rounded-2xl border border-line bg-surface p-4 sm:p-6 shadow-xs">
         {/* Soft background glow */}

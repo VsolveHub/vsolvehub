@@ -1,7 +1,7 @@
 // Ported from frontend/apps/partner/features/session/partner-shell.tsx BottomTabBar
 import { Logo, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useRouter, usePathname, Slot } from "expo-router";
-import { ArrowLeft, Bell, UserCircle2, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, UserCircle2, type LucideIcon } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,7 +11,13 @@ import { PushPermissionBanner } from "@/features/notifications/view/job-alerts-b
 import { subscribeOpenAlerts } from "@/features/notifications/alerts-bus";
 import { unreadBadgeDisplay, unreadBadgeLabel } from "@/features/notifications/model/feed";
 import { useUnreadNotificationCount } from "@/features/notifications/queries";
-import { focusedHeaderTitle, getPartnerChromeMode } from "@/features/session/chrome";
+import {
+  focusedHeaderTitle,
+  getPartnerChromeMode,
+  showsTabBar,
+} from "@/features/session/chrome";
+import { HeaderSignOut } from "@/features/session/view/header-sign-out";
+import { safeBack } from "@/features/session/safe-back";
 import { handleFocusedBack } from "@/features/session/focused-back";
 import {
   primaryShellNavFor,
@@ -78,13 +84,13 @@ export default function TabsLayout() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("common.goBack")}
-            onPress={() => handleFocusedBack(() => router.back())}
+            onPress={() => handleFocusedBack(() => safeBack(router))}
             className="h-11 w-11 items-center justify-center rounded-control active:bg-surface-hover"
           >
             <ArrowLeft size={20} color="#071328" />
           </Pressable>
           <Text className="flex-1 px-2 text-center text-base font-semibold text-text">
-            {focusedHeaderTitle(pathname, null)}
+            {pathname === "/me/delete-account" ? t("apply.account.delete.headerTitle") : focusedHeaderTitle(pathname, null)}
           </Text>
           <View className="h-11 w-11" />
         </View>
@@ -127,22 +133,6 @@ export default function TabsLayout() {
           <View className="flex-row items-center gap-1">
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={unreadBadgeLabel(unread)}
-              onPress={() => setAlertsOpen(true)}
-              className={cn(
-                "relative size-10 items-center justify-center rounded-full",
-                isDarkHero ? "active:bg-white/10" : "active:bg-surface-hover",
-              )}
-            >
-              <Bell size={21} color={isDarkHero ? "#ffffff" : "#071328"} strokeWidth={1.9} />
-              {badge ? (
-                <View className="absolute right-0.5 top-0.5 min-h-4 min-w-4 items-center justify-center rounded-full bg-signal-500 px-1">
-                  <Text className="text-xs font-extrabold text-white">{badge}</Text>
-                </View>
-              ) : null}
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
               accessibilityLabel={t("common.account")}
               onPress={() => router.push("/me" as never)}
               className={cn(
@@ -152,6 +142,7 @@ export default function TabsLayout() {
             >
               <UserCircle2 size={24} color={isDarkHero ? "#ffffff" : "#071328"} strokeWidth={1.7} />
             </Pressable>
+            <HeaderSignOut dark={isDarkHero} />
           </View>
         </View>
       ) : null}
@@ -166,7 +157,7 @@ export default function TabsLayout() {
       </View>
 
       {/* Bottom tab bar: flat, equal tabs */}
-      {chrome === "full" ? (
+      {showsTabBar(pathname) ? (
         <View
           style={{ paddingBottom: Math.max(insets.bottom, 8) }}
           className="border-t border-line bg-surface px-2 pt-1.5"

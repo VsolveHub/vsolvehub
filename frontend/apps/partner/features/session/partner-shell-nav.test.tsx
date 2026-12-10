@@ -43,6 +43,10 @@ function navHrefs(items: readonly WorkspaceNavItem[]): string[] {
 }
 
 describe("getPartnerChromeMode", () => {
+  it("gives deletion its own step-aware header without the navigation dock", () => {
+    expect(getPartnerChromeMode("/me/delete-account")).toBe("focused");
+    expect(hasOwnFocusedHeader("/me/delete-account")).toBe(true);
+  });
   it("gives full chrome on the Listings home (dock visible)", () => {
     expect(getPartnerChromeMode("/listings")).toBe("full");
   });

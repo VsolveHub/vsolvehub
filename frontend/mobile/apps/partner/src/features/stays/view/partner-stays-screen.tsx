@@ -1,4 +1,4 @@
-import { Button } from "./stays-controls";
+import { Badge, Button } from "./stays-controls";
 import { EmptyState, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
 import { useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -62,7 +62,7 @@ export function PartnerStaysScreen({
   const [tab, setTab] = useState<"properties" | "enquiries" | "visits" | "bookings">(initialTab);
 
   // Property sub-filters & sheets
-  const [propertyFilter, setPropertyFilter] = useState<"active" | "archived">("active");
+  const [showArchived, setShowArchived] = useState(false);
   const [propertySheetOpen, setPropertySheetOpen] = useState(false);
   const [editingProperty, setEditingProperty] = useState<StayProperty | null>(null);
 
@@ -212,12 +212,29 @@ export function PartnerStaysScreen({
 
   // Filter properties (Active vs Archived)
   const properties = useMemo(() => propertiesQuery.data ?? [], [propertiesQuery.data]);
-  const filteredProperties = useMemo(() => {
-    if (propertyFilter === "archived") {
-      return properties.filter((p) => p.listing_status === "ARCHIVED");
-    }
-    return properties.filter((p) => p.listing_status !== "ARCHIVED");
-  }, [properties, propertyFilter]);
+  const currentProperties = useMemo(() => properties.filter((p) => p.listing_status !== "ARCHIVED"), [properties]);
+  const archivedProperties = useMemo(() => properties.filter((p) => p.listing_status === "ARCHIVED"), [properties]);
+  const renderProperty = (property: StayProperty) => (
+    <PropertyCard
+      key={property.id}
+      property={property}
+      onEditDetails={(p) => {
+        setEditingProperty(p);
+        setPropertySheetOpen(true);
+      }}
+      onManageRooms={(p) => {
+        router.push(`/stays/properties/${p.id}/rooms`);
+      }}
+      onVisitingHours={(p) => {
+        setVisitingHoursProperty(p);
+        setVisitingHoursSheetOpen(true);
+      }}
+      onManagePhotos={(p) => {
+        setEditingProperty(p);
+        setPropertySheetOpen(true);
+      }}
+    />
+  );
 
   // Filter enquiries
   const allEnquiries = useMemo(() => enquiriesQuery.data ?? [], [enquiriesQuery.data]);
@@ -264,7 +281,14 @@ return (
         contentContainerClassName="mx-auto w-full max-w-5xl gap-6 px-4 py-6 pb-24"
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />}
       >
-        <View className="flex-row flex-wrap items-end justify-between gap-3"><View className="w-full"><Text className="text-xs font-semibold uppercase tracking-[0.18em] text-action">{tr("stays.workspace.eyebrow")}</Text><Text className="mt-1 text-2xl font-extrabold text-navy-900">{tr("stays.workspace.heading")}</Text><Text className="mt-1 text-sm leading-5 text-text-secondary">{tr("stays.workspace.intro")}</Text></View><Button onPress={() => { setEditingProperty(null); setPropertySheetOpen(true); }}>{tr("stays.workspace.addProperty")}</Button></View>
+        <View className="flex-row flex-wrap items-center justify-between gap-3">
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text accessibilityRole="header" className="text-2xl font-extrabold text-navy-900">{tr("stays.workspace.heading")}</Text>
+            {/* No plans are sold at launch (owner, 8 December 2026): every host is on the free plan. */}
+            <Badge tone="success">{tr("stays.plan.free")}</Badge>
+          </View>
+          <Button onPress={() => { setEditingProperty(null); setPropertySheetOpen(true); }}>{tr("stays.workspace.addProperty")}</Button>
+        </View>
         <View className="flex-row gap-1 rounded-control bg-surface-sunken p-1 lg:hidden">{(["properties", "enquiries", "visits"] as const).map(item => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: tab === item }} onPress={() => { setTab(item); if (item !== "properties") router.push('/stays/' + item); }} className={cn("min-h-10 flex-1 items-center justify-center rounded-control px-3", tab === item && "bg-surface shadow-sm")}><Text className={cn("text-sm font-bold tracking-tight", tab === item ? "text-text" : "text-text-secondary")}>{tr('stays.sections.' + item)}</Text></Pressable>)}</View>
 
         {actionError ? (
@@ -290,68 +314,49 @@ return (
                 onAction={() => void propertiesQuery.refetch()}
                 actionLabel={tr("common.retry")}
               />
-            ) : filteredProperties.length === 0 ? (
+            ) : properties.length === 0 ? (
               <EmptyState
-                title={
-                  propertyFilter === "archived"
-                    ? "No archived properties"
-                    : "No stay properties listed yet"
-                }
-                description={
-                  propertyFilter === "archived"
-                    ? "Archived stays will appear here."
-                    : "Tap 'Add a property' above to list your PG, room, or hostel."
-                }
+                title={tr("stays.workspace.emptyTitle")}
+                description={tr("stays.workspace.emptyBody")}
                 action={
-                  propertyFilter === "active" ? (
-                    <Button
-                      onPress={() => {
-                        setEditingProperty(null);
-                        setPropertySheetOpen(true);
-                      }}
-                    >
-                      {tr("screens.addAProperty")}
-                    </Button>
-                  ) : undefined
+                  <Button
+                    onPress={() => {
+                      setEditingProperty(null);
+                      setPropertySheetOpen(true);
+                    }}
+                  >
+                    {tr("screens.addAProperty")}
+                  </Button>
                 }
               />
             ) : (
-              <View className="flex-col">
-                {filteredProperties.map((property) => (
-                  <PropertyCard
-                    key={property.id}
-                    property={property}
-                    onEditDetails={(p) => {
-                      setEditingProperty(p);
-                      setPropertySheetOpen(true);
-                    }}
-                    onManageRooms={(p) => {
-                      router.push(`/stays/properties/${p.id}/rooms`);
-                    }}
-                    onVisitingHours={(p) => {
-                      setVisitingHoursProperty(p);
-                      setVisitingHoursSheetOpen(true);
-                    }}
-                    onManagePhotos={(p) => {
-                      setEditingProperty(p);
-                      setPropertySheetOpen(true);
-                    }}
+              <View className="gap-4">
+                {currentProperties.length > 0 ? (
+                  currentProperties.map(renderProperty)
+                ) : (
+                  <EmptyState
+                    compact
+                    title={tr("stays.workspace.noActiveTitle")}
+                    description={tr("stays.workspace.noActiveDescription")}
                   />
-                ))}
+                )}
 
-                {properties.some((p) => p.listing_status === "ARCHIVED") ? (
-                  <Pressable
-                    onPress={() =>
-                      setPropertyFilter((curr) => (curr === "active" ? "archived" : "active"))
-                    }
-                    className="py-3 items-center"
-                  >
-                    <Text className="text-xs font-semibold text-text-muted active:text-text">
-                      {propertyFilter === "archived"
-                        ? "← Show active properties"
-                        : "View archived properties"}
-                    </Text>
-                  </Pressable>
+                {archivedProperties.length > 0 ? (
+                  <View className="gap-3">
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: showArchived }}
+                      onPress={() => setShowArchived((open) => !open)}
+                      className="min-h-11 justify-center self-start"
+                    >
+                      <Text className="text-sm font-semibold text-text-link">
+                        {showArchived
+                          ? tr("stays.workspace.hideArchived", { n: archivedProperties.length })
+                          : tr("stays.workspace.showArchived", { n: archivedProperties.length })}
+                      </Text>
+                    </Pressable>
+                    {showArchived ? <View className="gap-4">{archivedProperties.map(renderProperty)}</View> : null}
+                  </View>
                 ) : null}
               </View>
             )}

@@ -63,6 +63,7 @@ from apps.partners.services import (
     ScheduleRuleInput,
     _ensure_partner_role,
     _record_transition,
+    assert_partner_signup_allowed,
     create_partner_document_applicant_access,
     finalize_partner_document_upload,
     go_offline,
@@ -227,6 +228,10 @@ class PartnerApplicationView(APIView):
         if application is None:
             partner = PartnerProfile.objects.filter(user=user).first()
             if partner is None:
+                try:
+                    assert_partner_signup_allowed(user)
+                except PartnerDomainError as exc:
+                    _raise_api_error(exc)
                 partner = PartnerProfile.objects.create(
                     user=user,
                     display_name=user.full_name or "",

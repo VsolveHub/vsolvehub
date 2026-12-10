@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.136.0)
- * Checksum: 5e434729d7c30beb
+ * Source:   contracts/openapi/v1.yaml (version 1.137.0)
+ * Checksum: 34e2a116d29cae51
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -266,7 +266,7 @@ export interface paths {
         };
         get: operations["auth_privacy_requests_list"];
         put?: never;
-        /** @description File an ACCESS or ERASURE request. ERASURE closes the account: every other session is signed out at once and this one ends within minutes, and the account is erased at `scheduled_for` unless the person signs in again first. Repeating an ERASURE request returns the open one. */
+        /** @description File an ACCESS or ERASURE request. ERASURE deletes one account, Customer or Partner; the other is untouched. That app's other sessions are signed out at once and this one within minutes, and the account is erased at `scheduled_for` unless the person signs in to that app again first. Repeating an ERASURE request returns the open one. */
         post: operations["auth_privacy_requests_create"];
         delete?: never;
         options?: never;
@@ -5355,8 +5355,8 @@ export interface paths {
         /**
          * @description File a deletion for somebody who asked support (they could not use the app or website).
          *
-         *     Support checks it is them first; the reason records how. The person is signed out
-         *     everywhere and gets the same grace period as a request they filed themselves.
+         *     Support checks it is them first; the reason records how, and which account they meant. That
+         *     account is signed out and gets the same grace period as a request they filed themselves.
          */
         post: operations["operations_user_deletion_request"];
         delete?: never;
@@ -16416,6 +16416,17 @@ export interface components {
             reason: string;
             extra_hours: number;
         };
+        OperationsDeletionRequestRequest: {
+            /** @description Kept in the request's history. */
+            reason: string;
+            /**
+             * @description Which account to delete. Required when the person has both.
+             *
+             *     * `CUSTOMER` - Customer
+             *     * `PARTNER` - Partner
+             */
+            scope?: components["schemas"]["RaterRoleEnum"];
+        };
         /**
          * @description * `APPROVED` - APPROVED
          *     * `REJECTED` - REJECTED
@@ -16639,6 +16650,13 @@ export interface components {
             /** Format: uuid */
             id: string;
             kind: components["schemas"]["PrivacyRequestKindEnum"];
+            /**
+             * @description ERASURE only: the account being deleted. Blank for ACCESS and old requests.
+             *
+             *     * `CUSTOMER` - Customer
+             *     * `PARTNER` - Partner
+             */
+            scope: components["schemas"]["RaterRoleEnum"] | components["schemas"]["BlankEnum"];
             status: components["schemas"]["PrivacyStatusEnum"];
             /** Format: date-time */
             requested_at: string;
@@ -19969,6 +19987,13 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             readonly kind: components["schemas"]["PrivacyRequestKindEnum"];
+            /**
+             * @description ERASURE only: the account being deleted. Blank for ACCESS and old requests.
+             *
+             *     * `CUSTOMER` - Customer
+             *     * `PARTNER` - Partner
+             */
+            readonly scope: components["schemas"]["RaterRoleEnum"] | components["schemas"]["BlankEnum"];
             readonly status: components["schemas"]["PrivacyStatusEnum"];
             /** Format: date-time */
             readonly requested_at: string;
@@ -19984,6 +20009,13 @@ export interface components {
         };
         PrivacyRequestCreateRequest: {
             kind: components["schemas"]["PrivacyRequestKindEnum"];
+            /**
+             * @description ERASURE only: which account to delete. Defaults to the calling app's (`X-Vsolve-App`). Required when the person has both and neither is given.
+             *
+             *     * `CUSTOMER` - Customer
+             *     * `PARTNER` - Partner
+             */
+            scope?: components["schemas"]["RaterRoleEnum"];
         };
         PrivacyRequestHold: {
             /**
@@ -19992,6 +20024,7 @@ export interface components {
              *     * `open_work` - open_work
              *     * `money_owed` - money_owed
              *     * `wallet_balance` - wallet_balance
+             *     * `account_unspecified` - account_unspecified
              */
             kind: components["schemas"]["PrivacyRequestHoldKindEnum"];
             /** @description Plain words an operator can act on or relay. */
@@ -20001,9 +20034,10 @@ export interface components {
          * @description * `open_work` - open_work
          *     * `money_owed` - money_owed
          *     * `wallet_balance` - wallet_balance
+         *     * `account_unspecified` - account_unspecified
          * @enum {string}
          */
-        PrivacyRequestHoldKindEnum: "open_work" | "money_owed" | "wallet_balance";
+        PrivacyRequestHoldKindEnum: "open_work" | "money_owed" | "wallet_balance" | "account_unspecified";
         /**
          * @description * `ACCESS` - Access
          *     * `ERASURE` - Erasure
@@ -20024,6 +20058,8 @@ export interface components {
             roles: string[];
             /** Format: uuid */
             partner_id: string | null;
+            /** @description The accounts this person holds now. */
+            accounts: components["schemas"]["RaterRoleEnum"][];
         };
         PrivacyRequestReasonRequest: {
             /** @description Kept in the request's history. */
@@ -25714,7 +25750,7 @@ export interface operations {
                     "application/json": components["schemas"]["PrivacyRequest"];
                 };
             };
-            /** @description ERASURE only: the account cannot be deleted yet (`account_deletion_open_work`: bookings still open). */
+            /** @description ERASURE only: the account cannot be deleted. `account_deletion_open_work`: bookings still open. `account_scope_required`: the person has both accounts and the request does not say which. `account_not_found`: no such account. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -37169,9 +37205,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PrivacyRequestReasonRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["PrivacyRequestReasonRequest"];
-                "multipart/form-data": components["schemas"]["PrivacyRequestReasonRequest"];
+                "application/json": components["schemas"]["OperationsDeletionRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OperationsDeletionRequestRequest"];
+                "multipart/form-data": components["schemas"]["OperationsDeletionRequestRequest"];
             };
         };
         responses: {

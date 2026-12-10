@@ -19,6 +19,7 @@ import {
   type StatusTone,
 } from "@/features/engagement/model/engagement-copy";
 import type { Engagement, EngagementStage } from "@/features/engagement/queries";
+import { CancellationRequestCard } from "@/features/engagement/view/cancellation-request-card";
 import { ProblemSheet } from "@/features/shift/view/problem-sheet";
 import { shortDate } from "@/lib/format";
 
@@ -456,6 +457,7 @@ function ProjectJobView({ engagement }: { readonly engagement: Engagement }) {
       </div>
 
       <div className="flex flex-1 flex-col gap-2.5 px-4 pt-4 pb-5">
+        <CancellationRequestCard requirementId={engagement.requirement} />
         {stages.length === 0 ? (
           <EmptyStages wording={wording} />
         ) : (

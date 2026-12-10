@@ -1,5 +1,12 @@
 // Ported from frontend/apps/customer/features/engagement/view/engagement-screen.tsx
-import { describeError, isStageNotFundable, liveDayHeading, realDays, type StageKind } from "@vsolve/query/native";
+import {
+  describeError,
+  isProjectCancellable,
+  isStageNotFundable,
+  liveDayHeading,
+  realDays,
+  type StageKind,
+} from "@vsolve/query/native";
 import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
 import { COLOR_TOKENS, Badge, Button, Dialog, EmptyState, ErrorState, Readout, Sheet, Skeleton, Text, Timeline, TimelineEvent, buttonStyles } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
@@ -42,6 +49,7 @@ import { TodayCard } from "@/features/engagement/view/today-card";
 import { toRateTermsView } from "@/features/crew/adapters";
 import { RateTermsLink } from "@/features/crew/view/rate-terms-sheet";
 import { CompletionRating } from "@/features/ratings/view/completion-rating";
+import { CancelSection } from "@/features/requirement/view/cancel-section";
 import { BookingSupport } from "@/features/support/view/booking-support";
 import { DayChips } from "./day-chips";
 import { ProblemSheet } from "./problem-sheet";
@@ -277,6 +285,9 @@ export function EngagementScreen({ engagementId }: { engagementId: string }) {
         </View>
       )}
       <EngagementTimeline engagementId={engagementId} />
+      {isProject && isProjectCancellable(view.status) ? (
+        <CancelSection requirementId={view.requirementId} subject="project" />
+      ) : null}
       <BookingSupport reference={view.engagementId} />
       <View className={isProject ? "mt-6" : "mt-8"}>
         <CompletionRating

@@ -18,6 +18,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.identity.accounts import request_app
 from apps.identity.exceptions import InvalidOtpApiError
 from apps.identity.hashing import keyed_hash
 from apps.identity.models import User, UserSession
@@ -85,6 +86,7 @@ class MobileOtpVerifyView(APIView):
                 phone_number=data["phone_number"],
                 code=data["code"],
                 whatsapp_updates=data.get("whatsapp_updates"),
+                app=request_app(request),
             )
         except OtpVerificationError as exc:
             raise InvalidOtpApiError from exc

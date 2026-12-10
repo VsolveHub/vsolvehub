@@ -1,23 +1,23 @@
 import { ApiRequestError } from "@vsolve/api-client";
-import { Text, useT, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { Text, useT, MAX_FONT_SCALE, COLOR_TOKENS } from "@vsolve/mobile-ui";
 import { useMobileLogout } from "@vsolve/mobile-core";
-import { useRouter } from "expo-router";
-import { Check, Trash2 } from "lucide-react-native";
-import { useCallback, useEffect, useState } from "react";
+import { useRouter, useFocusEffect, usePreventRemove } from "expo-router";
+import { ArrowLeft, Check, Trash2 } from "lucide-react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
-  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { BrandHeader } from "@/features/onboarding/components/brand-header";
+import { safeBack } from "@/features/session/safe-back";
 import { setFocusedBackHandler } from "@/features/session/focused-back";
 import { useCreatePrivacyRequest } from "./privacy-queries";
 
@@ -47,8 +47,6 @@ function deletionDate(value: string): string {
 export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolean } = {}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const isDesktop = Platform.OS === "web" && width >= 1024;
   const bottomInset = Math.max(insets.bottom, Platform.OS === "ios" ? 34 : 16);
 
   const signOut = useMobileLogout("/login");
@@ -57,14 +55,27 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
   const [step, setStep] = useState<DeleteStep>("STEP_1_WARN");
   const [confirmInput, setConfirmInput] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const submitting = useRef(false);
+  const signingOut = useRef(false);
+  const disableRemovalRef = useRef<() => void>(() => {});
   const [deletesOn, setDeletesOn] = useState<string | null>(null);
 
   const isConfirmed = confirmInput.trim() === "DELETE";
   const t = useT();
 
   const handleDone = useCallback(async () => {
-    await signOut();
-    router.replace("/login" as any);
+    if (signingOut.current) return;
+    signingOut.current = true;
+    setIsSigningOut(true);
+    try {
+      disableRemovalRef.current();
+      await signOut();
+      router.replace("/login");
+    } finally {
+      signingOut.current = false;
+      setIsSigningOut(false);
+    }
   }, [signOut, router]);
 
   /**
@@ -73,8 +84,9 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
    * the app, and nothing moves while the request is in flight.
    */
   const stepBack = useCallback((): boolean => {
-    if (isDeleting) return true;
+    if (isDeleting || submitting.current) return true;
     if (step === "STEP_2_CONFIRM") {
+      setConfirmInput("");
       setStep("STEP_1_WARN");
       return true;
     }
@@ -86,43 +98,57 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
   }, [isDeleting, step, handleDone]);
 
   const handleBack = () => {
-    if (!stepBack()) router.back();
+    if (!stepBack()) safeBack(router, showHeader ? "/apply" : "/me");
   };
 
-  useEffect(() => {
-    if (showHeader) return undefined;
-    setFocusedBackHandler(stepBack);
-    return () => setFocusedBackHandler(null);
-  }, [showHeader, stepBack]);
+  const disableRemoval = usePreventRemove(
+    !isSigningOut && (step !== "STEP_1_WARN" || isDeleting),
+    () => { stepBack(); },
+  );
+  useEffect(() => { disableRemovalRef.current = disableRemoval; }, [disableRemoval]);
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener("hardwareBackPress", stepBack);
-    return () => subscription.remove();
-  }, [stepBack]);
+  useFocusEffect(useCallback(() => {
+    if (!showHeader) setFocusedBackHandler(stepBack);
+    const subscription = Platform.OS === "android"
+      ? BackHandler.addEventListener("hardwareBackPress", stepBack)
+      : null;
+    return () => {
+      if (!showHeader) setFocusedBackHandler(null);
+      subscription?.remove();
+    };
+  }, [showHeader, stepBack]));
 
   const handleDeleteSubmit = () => {
-    if (!isConfirmed || isDeleting) return;
+    if (!isConfirmed || isDeleting || submitting.current) return;
+    submitting.current = true;
     setIsDeleting(true);
 
     createRequest.mutate("ERASURE", {
       onSuccess: (created) => {
+        submitting.current = false;
         setIsDeleting(false);
         setDeletesOn(created.scheduled_for ?? null);
         setStep("STEP_3_DONE");
       },
       // Never say "requested" when it was not: stay here and let them try again.
-      onError: () => setIsDeleting(false),
+      onError: () => { submitting.current = false; setIsDeleting(false); },
     });
   };
 
   return (
-    <View style={styles.root}>
+    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       {showHeader ? (
-        <BrandHeader
-          showBack={step !== "STEP_3_DONE"}
-          onBack={handleBack}
-          showAvatar={false}
-        />
+        <View style={{ paddingTop: insets.top }} className="border-b border-line bg-surface">
+          <View className="min-h-14 flex-row items-center justify-between px-4">
+            <Pressable accessibilityRole="button" accessibilityLabel={t("shell.focusedHeader.goBack")}
+              onPress={handleBack} disabled={isDeleting || isSigningOut}
+              className="min-h-touch min-w-touch items-center justify-center rounded-xl">
+              <ArrowLeft size={20} color={COLOR_TOKENS.text} />
+            </Pressable>
+            <Text className="flex-1 px-2 text-center text-base font-semibold">{t("apply.account.delete.headerTitle")}</Text>
+            <View className="w-11" />
+          </View>
+        </View>
       ) : null}
 
       <ScrollView
@@ -130,8 +156,8 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
         contentContainerStyle={[
           styles.scrollContent,
           {
-            maxWidth: isDesktop ? 540 : "100%",
-            paddingBottom: bottomInset + 120,
+            maxWidth: 540,
+            paddingBottom: bottomInset + (step === "STEP_1_WARN" ? 200 : 120),
           },
         ]}
         keyboardShouldPersistTaps="handled"
@@ -142,7 +168,7 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
           <View style={styles.stepContainer}>
             {/* Red Trash Icon */}
             <View style={styles.trashCircle}>
-              <Trash2 size={36} color="#dc2626" strokeWidth={2.2} />
+              <Trash2 size={36} color={COLOR_TOKENS.danger} strokeWidth={2.2} />
             </View>
 
             {/* Title & Description */}
@@ -178,19 +204,11 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
         ) : null}
 
         {/* Screen 16: Delete account - Step 2 (Type DELETE) */}
-        {createRequest.isError ? (
-          <Text accessibilityRole="alert" style={{ color: "#b91c1c", fontWeight: "600", marginBottom: 12 }}>
-            {createRequest.error instanceof ApiRequestError &&
-            createRequest.error.code === "account_deletion_open_work"
-              ? t("apply.account.delete.error.openWork")
-              : t("apply.account.delete.error.generic")}
-          </Text>
-        ) : null}
         {step === "STEP_2_CONFIRM" ? (
           <View style={styles.stepContainer}>
             {/* Smaller Red Trash Icon */}
             <View style={[styles.trashCircle, { width: 64, height: 64, borderRadius: 32 }]}>
-              <Trash2 size={30} color="#dc2626" strokeWidth={2.2} />
+              <Trash2 size={30} color={COLOR_TOKENS.danger} strokeWidth={2.2} />
             </View>
 
             {/* Title & Description */}
@@ -205,16 +223,27 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 value={confirmInput}
                 onChangeText={setConfirmInput}
+                accessibilityLabel={t("apply.account.delete.typeTitle")}
+                editable={!isDeleting}
+                autoCorrect={false}
                 placeholder="DELETE"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor={COLOR_TOKENS.textMuted}
                 autoCapitalize="characters"
                 style={styles.deleteInput}
               />
             </View>
+            {createRequest.isError ? (
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {createRequest.error instanceof ApiRequestError &&
+                createRequest.error.code === "account_deletion_open_work"
+                  ? t("apply.account.delete.error.openWork")
+                  : t("apply.account.delete.error.generic")}
+              </Text>
+            ) : null}
           </View>
         ) : null}
 
-        {/* Screen 17: Account deleted */}
+        {/* Closure receipt: erasure is scheduled, not completed. */}
         {step === "STEP_3_DONE" ? (
           <View style={styles.stepContainer}>
             {/* Green Celebration Circle with Rays */}
@@ -230,7 +259,7 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
               <View style={[styles.burstDot, { bottom: 12, right: 12 }]} />
 
               <View style={styles.greenCheckCircle}>
-                <Check size={40} color="#16a34a" strokeWidth={3.2} />
+                <Check size={40} color={COLOR_TOKENS.successText} strokeWidth={3.2} />
               </View>
             </View>
 
@@ -246,28 +275,28 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
 
       {/* Bottom Sticky Action Buttons */}
       <View style={[styles.dockContainer, { paddingBottom: bottomInset + 16 }]}>
-        <View style={[styles.dockInner, { maxWidth: isDesktop ? 540 : "100%" }]}>
+        <View style={[styles.dockInner, { maxWidth: 492 }]}>
           {step === "STEP_1_WARN" ? (
             <View style={styles.buttonStack}>
               <Pressable cssInterop={false}
                 accessibilityRole="button"
-                accessibilityLabel={t("apply.account.delete.confirm")}
-                onPress={() => setStep("STEP_2_CONFIRM")}
+                accessibilityLabel={t("apply.account.delete.continue")}
+                onPress={() => { createRequest.reset(); setStep("STEP_2_CONFIRM"); }}
                 style={({ pressed }) => [
                   styles.solidRedButton,
                   pressed ? { opacity: 0.9 } : null,
                 ]}
               >
-                <Text style={styles.solidRedButtonText}>{t("apply.account.delete.confirm")}</Text>
+                <Text style={styles.solidRedButtonText}>{t("apply.account.delete.continue")}</Text>
               </Pressable>
 
               <Pressable cssInterop={false}
                 accessibilityRole="button"
                 accessibilityLabel={t("apply.account.delete.keep")}
-                onPress={() => router.back()}
+                onPress={handleBack}
                 style={({ pressed }) => [
                   styles.outlineButton,
-                  pressed ? { backgroundColor: "#f8fafc" } : null,
+                  pressed ? { backgroundColor: COLOR_TOKENS.surfaceHover } : null,
                 ]}
               >
                 <Text style={styles.outlineButtonText}>{t("apply.account.delete.keep")}</Text>
@@ -279,6 +308,7 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
             <Pressable cssInterop={false}
               accessibilityRole="button"
               accessibilityLabel={t("apply.account.delete.confirm")}
+              accessibilityState={{ disabled: !isConfirmed || isDeleting, busy: isDeleting }}
               disabled={!isConfirmed || isDeleting}
               onPress={handleDeleteSubmit}
               style={({ pressed }) => [
@@ -288,7 +318,7 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
               ]}
             >
               {isDeleting ? (
-                <ActivityIndicator color="#ffffff" size="small" />
+                <ActivityIndicator color={COLOR_TOKENS.surface} size="small" />
               ) : (
                 <Text style={styles.solidRedButtonText}>{t("apply.account.delete.confirm")}</Text>
               )}
@@ -298,26 +328,28 @@ export function DeleteAccountScreen({ showHeader = true }: { showHeader?: boolea
           {step === "STEP_3_DONE" ? (
             <Pressable cssInterop={false}
               accessibilityRole="button"
-              accessibilityLabel={t("common.done")}
-              onPress={handleDone}
+              accessibilityLabel={t("apply.account.delete.closed.ok")}
+              accessibilityState={{ disabled: isSigningOut, busy: isSigningOut }}
+              disabled={isSigningOut}
+              onPress={() => { void handleDone(); }}
               style={({ pressed }) => [
                 styles.solidOrangeButton,
                 pressed ? { opacity: 0.9 } : null,
               ]}
             >
-              <Text style={styles.solidOrangeButtonText}>{t("common.done")}</Text>
+              {isSigningOut ? <ActivityIndicator color={COLOR_TOKENS.actionText} /> : <Text style={styles.solidOrangeButtonText}>{t("apply.account.delete.closed.ok")}</Text>}
             </Pressable>
           ) : null}
         </View>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#ffffff",
+    backgroundColor: COLOR_TOKENS.surface,
   },
   scrollView: {
     flex: 1,
@@ -336,9 +368,9 @@ const styles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: "#fef2f2",
+    backgroundColor: COLOR_TOKENS.dangerSurface,
     borderWidth: 1,
-    borderColor: "#fecaca",
+    borderColor: COLOR_TOKENS.dangerLine,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 24,
@@ -356,28 +388,28 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#86efac",
+    backgroundColor: COLOR_TOKENS.successLine,
   },
   greenCheckCircle: {
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: "#dcfce7",
+    backgroundColor: COLOR_TOKENS.successSurface,
     borderWidth: 1,
-    borderColor: "#bbf7d0",
+    borderColor: COLOR_TOKENS.successLine,
     alignItems: "center",
     justifyContent: "center",
   },
   title: {
     fontSize: 24,
     fontWeight: "800",
-    color: "#00112e",
+    color: COLOR_TOKENS.text,
     letterSpacing: -0.4,
     textAlign: "center",
   },
   subtitle: {
     fontSize: 14.5,
-    color: "#64748b",
+    color: COLOR_TOKENS.textSecondary,
     lineHeight: 22,
     textAlign: "center",
     marginTop: 8,
@@ -398,30 +430,36 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#dc2626",
+    backgroundColor: COLOR_TOKENS.danger,
     marginRight: 12,
   },
   bulletText: {
     fontSize: 14.5,
-    color: "#334155",
+    color: COLOR_TOKENS.textSecondary,
     fontWeight: "500",
     flex: 1,
     lineHeight: 20,
+  },
+  errorText: {
+    color: COLOR_TOKENS.dangerText,
+    fontWeight: "600",
+    marginTop: 12,
+    alignSelf: "stretch",
   },
   inputWrapper: {
     marginTop: 28,
     alignSelf: "stretch",
   },
   deleteInput: {
-    backgroundColor: "#ffffff",
+    backgroundColor: COLOR_TOKENS.surface,
     borderWidth: 1.5,
-    borderColor: "#e2e8f0",
+    borderColor: COLOR_TOKENS.line,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 16,
     fontWeight: "700",
-    color: "#00112e",
+    color: COLOR_TOKENS.text,
     textAlign: "left",
   },
   dockContainer: {
@@ -429,7 +467,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: "#ffffff",
+    backgroundColor: COLOR_TOKENS.surface,
     paddingHorizontal: 24,
     paddingTop: 12,
   },
@@ -442,44 +480,47 @@ const styles = StyleSheet.create({
     rowGap: 12,
   },
   solidRedButton: {
-    backgroundColor: "#dc2626",
+    backgroundColor: COLOR_TOKENS.danger,
     borderRadius: 14,
-    height: 52,
+    minHeight: 52,
+    paddingVertical: 14,
     alignItems: "center",
     justifyContent: "center",
   },
   solidRedButtonDisabled: {
-    backgroundColor: "#fca5a5",
+    backgroundColor: COLOR_TOKENS.dangerLine,
     opacity: 0.7,
   },
   solidRedButtonText: {
-    color: "#ffffff",
+    color: COLOR_TOKENS.surface,
     fontSize: 16,
     fontWeight: "700",
   },
   outlineButton: {
-    backgroundColor: "#ffffff",
+    backgroundColor: COLOR_TOKENS.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#e2e8f0",
-    height: 52,
+    borderColor: COLOR_TOKENS.line,
+    minHeight: 52,
+    paddingVertical: 14,
     alignItems: "center",
     justifyContent: "center",
   },
   outlineButtonText: {
-    color: "#00112e",
+    color: COLOR_TOKENS.text,
     fontSize: 16,
     fontWeight: "700",
   },
   solidOrangeButton: {
-    backgroundColor: "#f26a0f",
+    backgroundColor: COLOR_TOKENS.action,
     borderRadius: 14,
-    height: 52,
+    minHeight: 52,
+    paddingVertical: 14,
     alignItems: "center",
     justifyContent: "center",
   },
   solidOrangeButtonText: {
-    color: "#ffffff",
+    color: COLOR_TOKENS.actionText,
     fontSize: 16,
     fontWeight: "700",
   },

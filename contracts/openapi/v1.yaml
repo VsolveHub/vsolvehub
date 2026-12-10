@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.136.0
+  version: 1.137.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -668,10 +668,11 @@ paths:
           description: ''
     post:
       operationId: auth_privacy_requests_create
-      description: 'File an ACCESS or ERASURE request. ERASURE closes the account:
-        every other session is signed out at once and this one ends within minutes,
-        and the account is erased at `scheduled_for` unless the person signs in again
-        first. Repeating an ERASURE request returns the open one.'
+      description: File an ACCESS or ERASURE request. ERASURE deletes one account,
+        Customer or Partner; the other is untouched. That app's other sessions are
+        signed out at once and this one within minutes, and the account is erased
+        at `scheduled_for` unless the person signs in to that app again first. Repeating
+        an ERASURE request returns the open one.
       tags:
       - Privacy
       requestBody:
@@ -700,8 +701,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
-          description: 'ERASURE only: the account cannot be deleted yet (`account_deletion_open_work`:
-            bookings still open).'
+          description: 'ERASURE only: the account cannot be deleted. `account_deletion_open_work`:
+            bookings still open. `account_scope_required`: the person has both accounts
+            and the request does not say which. `account_not_found`: no such account.'
   /api/v1/auth/profile/:
     get:
       operationId: auth_profile_retrieve
@@ -12989,8 +12991,8 @@ paths:
       description: |-
         File a deletion for somebody who asked support (they could not use the app or website).
 
-        Support checks it is them first; the reason records how. The person is signed out
-        everywhere and gets the same grace period as a request they filed themselves.
+        Support checks it is them first; the reason records how, and which account they meant. That
+        account is signed out and gets the same grace period as a request they filed themselves.
       parameters:
       - in: path
         name: user_id
@@ -13004,13 +13006,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PrivacyRequestReasonRequest'
+              $ref: '#/components/schemas/OperationsDeletionRequestRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PrivacyRequestReasonRequest'
+              $ref: '#/components/schemas/OperationsDeletionRequestRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PrivacyRequestReasonRequest'
+              $ref: '#/components/schemas/OperationsDeletionRequestRequest'
         required: true
       security:
       - cookieAuth: []
@@ -39715,6 +39717,24 @@ components:
       required:
       - extra_hours
       - reason
+    OperationsDeletionRequestRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          description: Kept in the request's history.
+          maxLength: 480
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/RaterRoleEnum'
+          description: |-
+            Which account to delete. Required when the person has both.
+
+            * `CUSTOMER` - Customer
+            * `PARTNER` - Partner
+      required:
+      - reason
     OperationsDocumentReviewDecisionEnum:
       enum:
       - APPROVED
@@ -40387,6 +40407,15 @@ components:
           format: uuid
         kind:
           $ref: '#/components/schemas/PrivacyRequestKindEnum'
+        scope:
+          description: |-
+            ERASURE only: the account being deleted. Blank for ACCESS and old requests.
+
+            * `CUSTOMER` - Customer
+            * `PARTNER` - Partner
+          oneOf:
+          - $ref: '#/components/schemas/RaterRoleEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         status:
           $ref: '#/components/schemas/PrivacyStatusEnum'
         requested_at:
@@ -40435,6 +40464,7 @@ components:
       - person
       - requested_at
       - scheduled_for
+      - scope
       - status
     OperationsReasonRequest:
       type: object
@@ -49086,6 +49116,16 @@ components:
           allOf:
           - $ref: '#/components/schemas/PrivacyRequestKindEnum'
           readOnly: true
+        scope:
+          readOnly: true
+          description: |-
+            ERASURE only: the account being deleted. Blank for ACCESS and old requests.
+
+            * `CUSTOMER` - Customer
+            * `PARTNER` - Partner
+          oneOf:
+          - $ref: '#/components/schemas/RaterRoleEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         status:
           allOf:
           - $ref: '#/components/schemas/PrivacyStatusEnum'
@@ -49118,12 +49158,21 @@ components:
       - kind
       - requested_at
       - scheduled_for
+      - scope
       - status
     PrivacyRequestCreateRequest:
       type: object
       properties:
         kind:
           $ref: '#/components/schemas/PrivacyRequestKindEnum'
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/RaterRoleEnum'
+          description: |-
+            ERASURE only: which account to delete. Defaults to the calling app's (`X-Vsolve-App`). Required when the person has both and neither is given.
+
+            * `CUSTOMER` - Customer
+            * `PARTNER` - Partner
       required:
       - kind
     PrivacyRequestHold:
@@ -49138,6 +49187,7 @@ components:
             * `open_work` - open_work
             * `money_owed` - money_owed
             * `wallet_balance` - wallet_balance
+            * `account_unspecified` - account_unspecified
         detail:
           type: string
           description: Plain words an operator can act on or relay.
@@ -49149,11 +49199,13 @@ components:
       - open_work
       - money_owed
       - wallet_balance
+      - account_unspecified
       type: string
       description: |-
         * `open_work` - open_work
         * `money_owed` - money_owed
         * `wallet_balance` - wallet_balance
+        * `account_unspecified` - account_unspecified
     PrivacyRequestKindEnum:
       enum:
       - ACCESS
@@ -49192,7 +49244,13 @@ components:
           type: string
           format: uuid
           nullable: true
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/RaterRoleEnum'
+          description: The accounts this person holds now.
       required:
+      - accounts
       - name
       - partner_id
       - phone_number

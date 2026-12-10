@@ -1,5 +1,30 @@
 # API Contract Changelog
 
+## 1.137.0 - Customer and Partner accounts are deleted separately (10 December 2026)
+
+One phone number can hold a Customer account and a Partner account. A deletion now removes only
+one of them.
+
+**Every Customer and Partner client sends `X-Vsolve-App: customer` or `partner`.** It decides which
+account a sign-in opens, which pending deletion a sign-in cancels, and which account a deletion
+means. An app whose account is being deleted is treated as signed out. Clients that send nothing
+keep working: a sign-in cancels any pending deletion, as before.
+
+**Privacy**
+
+- **Added** `scope` (`CUSTOMER` or `PARTNER`) to `POST /auth/privacy/requests/` (optional, defaults
+  to the calling app) and to every privacy request returned. With the header, the list leaves out
+  the other account's deletion.
+- **Added** `409` `account_scope_required` (the person has both accounts and the request does not
+  say which) and `409` `account_not_found`.
+
+**Operations**
+
+- **Added** `scope` and `person.accounts` to privacy requests, and the hold kind
+  `account_unspecified` for deletions filed before this version by someone with both accounts.
+- **Changed** `POST /operations/users/{user_id}/deletion-request/`: accepts `scope`, required
+  when the person has both accounts.
+
 ## 1.136.0 - Crew day-hire fixes from the owner's test (10 December 2026)
 
 Crew day-hire (A3). Fixes what the owner found running a crew booking end to end.

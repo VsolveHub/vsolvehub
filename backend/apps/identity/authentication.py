@@ -1,6 +1,7 @@
 """API authentication backed by a revocable server-side session record."""
 
 from datetime import timedelta
+from typing import cast
 
 from django.contrib.auth import logout
 from django.utils import timezone
@@ -8,9 +9,10 @@ from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.request import Request
 
+from apps.identity.accounts import request_app, session_allows_app
 from apps.identity.auth_cookies import mark_auth_cookies_for_clearing
 from apps.identity.hashing import keyed_hash
-from apps.identity.models import UserSession
+from apps.identity.models import User, UserSession
 
 
 class RevocableSessionAuthentication(SessionAuthentication):
@@ -47,6 +49,14 @@ class RevocableSessionAuthentication(SessionAuthentication):
 
         if session.last_seen_at <= now - timedelta(minutes=5):
             UserSession.objects.filter(pk=session.pk).update(last_seen_at=now)
+
+        # The account of the calling app is being deleted, or has been: signed out as far as
+        # that app goes. The session itself stays, because the other app may be using it.
+        app = request_app(request)
+        if app is not None and not session_allows_app(
+            session_id=session.pk, user=cast(User, user), app=app
+        ):
+            return None
 
         return user, auth
 

@@ -25,6 +25,7 @@ from apps.commerce.services.base import PAYMENT_FINAL_STATES, _open_exception
 from apps.commerce.services.payments import initiate_standalone_payment_attempt
 from apps.foundation.models import OutboxEvent
 from apps.foundation.storage import public_stored_name
+from apps.identity.account_status import pending_deletion_user_ids
 from apps.locations.nearby import Point, nearest_first
 from apps.locations.pins import KeepPin, Pin, apply_pin
 from apps.notifications.models import NotificationIntent
@@ -1723,7 +1724,8 @@ def public_assets(
 ) -> models.QuerySet[RentalAsset]:
     """Items a customer can see. With ``near``, only those near that point, nearest first."""
     qs = (
-        RentalAsset.objects.filter(
+        RentalAsset.objects.exclude(partner__user_id__in=pending_deletion_user_ids())
+        .filter(
             moderation_status="APPROVED",
             current_status=RentalAsset.Status.ACTIVE,
             # Only while the owner's account is active: suspending them hides every item at once.

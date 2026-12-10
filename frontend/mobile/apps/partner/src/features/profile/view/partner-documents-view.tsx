@@ -1,229 +1,432 @@
 // Ported from frontend/apps/partner/features/profile/view/partner-documents-view.tsx
 import type { Schemas } from "@vsolve/api-client";
-import { Badge, Button, ErrorState, Skeleton, Text, useT } from "@vsolve/mobile-ui";
+import { Card, COLOR_TOKENS, ErrorState, FontScaleCap, PALETTE, Skeleton, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
-import * as WebBrowser from "expo-web-browser";
+import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { Linking, RefreshControl, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as WebBrowser from "expo-web-browser";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Building,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  Eye,
+  FileCheck2,
+  FileSpreadsheet,
+  FileText,
+  Info,
+  Lock,
+  MapPin,
+  Phone,
+  RefreshCw,
+  Shield,
+  ShieldCheck,
+  UserCheck,
+  type LucideIcon,
+} from "lucide-react-native";
+import { useState, type ReactNode } from "react";
+import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
 
+import { trackLabelKey } from "@/features/application/model/status";
 import { formatBytes } from "@/features/application/model/upload";
 import { usePartnerApplication } from "@/features/application/queries";
 import { usePartnerDocumentAccess } from "@/features/application/upload-queries";
-import { usePartnerProfile } from "@/features/profile/queries";
 import {
-  PARTNER_SUPPORT_HOURS,
-  PARTNER_SUPPORT_PHONE,
+  PARTNER_SUPPORT_HOURS_KEY,
   PARTNER_SUPPORT_PHONE_DISPLAY,
+  openSupportCall,
 } from "@/features/support/contact";
+
+import { formatDate } from "../model/format-date";
+import { usePartnerProfile } from "../queries";
 
 type PartnerDocument = Schemas["PartnerApplication"]["documents"][number];
 
-const KIND: Record<string, { title: string; subtitle: string }> = {
-  GOVERNMENT_ID: { title: "Government Photo Identification", subtitle: "Aadhaar Card, PAN Card, or Passport" },
-  ADDRESS_PROOF: {
-    title: "Proof of Operating Address",
-    subtitle: "Electricity bill, lease agreement, or property document",
-  },
-  BANK: { title: "Bank Passbook / Cancelled Cheque", subtitle: "Verified account for automated payout disbursement" },
-  TAX: { title: "Tax & GST Registration", subtitle: "GSTIN certificate or commercial tax registration" },
-  BACKGROUND_CHECK: { title: "Police Verification Clearance", subtitle: "Jurisdictional police background report" },
-};
-const OTHER_KIND = { title: "Trade & Supporting Document", subtitle: "Trade license, vocational certification, or credential" };
-
-const TRACK: Record<string, string> = {
-  SERVICES: "Services",
-  STAY_HOST: "Stays",
-  RENTAL_OWNER: "Rentals",
-  EMPLOYER: "Employer",
-};
-
-const STATUS: Record<string, string> = {
-  DRAFT: "Draft",
-  SUBMITTED: "Submitted",
-  UNDER_REVIEW: "Under review",
-  CHANGES_REQUIRED: "Changes needed",
-  APPROVED: "Approved & active",
-  REJECTED: "Not approved",
-};
-
-function purposeLabel(purpose: string): string {
-  if (purpose === "partner_terms") return "V Solve Hub Partner Terms of Service";
-  if (purpose === "privacy_notice") return "Partner Privacy Policy & Data Processing Agreement";
-  return purpose.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+interface KindMeta {
+  key: string;
+  Icon: LucideIcon;
+  color: string;
+  surface: string;
 }
 
-function formatDay(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const at = new Date(iso);
-  return Number.isNaN(at.getTime())
-    ? "—"
-    : at.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+function documentKindMeta(kind: string): KindMeta {
+  switch (kind) {
+    case "GOVERNMENT_ID":
+      return { key: "governmentId", Icon: CreditCard, color: COLOR_TOKENS.settingsProfile, surface: "bg-blue-50 border-blue-100" };
+    case "ADDRESS_PROOF":
+      return { key: "addressProof", Icon: MapPin, color: COLOR_TOKENS.warning, surface: "bg-amber-50 border-amber-100" };
+    case "BANK":
+      return { key: "bank", Icon: Building, color: COLOR_TOKENS.settingsDocuments, surface: "bg-emerald-50 border-emerald-100" };
+    case "TAX":
+      return { key: "tax", Icon: FileSpreadsheet, color: COLOR_TOKENS.settingsLanguage, surface: "bg-purple-50 border-purple-100" };
+    case "BACKGROUND_CHECK":
+      return { key: "police", Icon: ShieldCheck, color: COLOR_TOKENS.settingsSupport, surface: "bg-teal-50 border-teal-100" };
+    default:
+      return { key: "other", Icon: FileText, color: PALETTE.navy[700], surface: "bg-navy-50 border-navy-100" };
+  }
 }
 
-/**
- * The Partner's application, its documents and the agreements they signed: the web's
- * `/me/documents` (which `/me/application` also opens).
- */
+type StatusTone = "good" | "waiting" | "bad" | "neutral";
+
+/** What each application status means to the partner, in their words. */
+const APPLICATION_STATUS: Record<string, { key: string; tone: StatusTone }> = {
+  DRAFT: { key: "me.documents.status.draft", tone: "neutral" },
+  SUBMITTED: { key: "me.documents.status.submitted", tone: "waiting" },
+  UNDER_REVIEW: { key: "me.documents.status.underReview", tone: "waiting" },
+  CHANGES_REQUIRED: { key: "me.documents.status.changesRequired", tone: "bad" },
+  APPROVED: { key: "me.documents.status.approved", tone: "good" },
+  DECLINED: { key: "me.documents.status.declined", tone: "bad" },
+  SUSPENDED: { key: "me.documents.status.suspended", tone: "bad" },
+  OFFBOARDED: { key: "me.documents.status.offboarded", tone: "neutral" },
+};
+
+const STATUS_PILL: Record<StatusTone, { box: string; ink: string }> = {
+  good: { box: "border-emerald-200 bg-emerald-50", ink: "text-emerald-800" },
+  waiting: { box: "border-amber-200 bg-amber-50", ink: "text-amber-800" },
+  bad: { box: "border-red-200 bg-red-50", ink: "text-red-800" },
+  neutral: { box: "border-line bg-surface-sunken", ink: "text-text-secondary" },
+};
+
+const STATUS_TEXT: Record<StatusTone, string> = {
+  good: "text-emerald-700",
+  waiting: "text-amber-700",
+  bad: "text-red-700",
+  neutral: "text-text-secondary",
+};
+
+function Page({ children, onRefresh }: { children: ReactNode; onRefresh: () => Promise<unknown> }) {
+  const [refreshing, setRefreshing] = useState(false);
+  return (
+    <FontScaleCap max={1}>
+      <ScrollView
+        className="flex-1 bg-canvas"
+        contentContainerClassName="mx-auto w-full max-w-3xl gap-5 px-4 py-5 pb-10 sm:gap-6 sm:px-6 sm:py-8 lg:max-w-5xl lg:px-8 xl:max-w-6xl"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              void onRefresh().finally(() => setRefreshing(false));
+            }}
+            colors={[COLOR_TOKENS.navy]}
+            tintColor={COLOR_TOKENS.navy}
+          />
+        }
+      >
+        {children}
+      </ScrollView>
+    </FontScaleCap>
+  );
+}
+
+function BackLink() {
+  const t = useT();
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => router.push("/me" as never)}
+      className="-ml-2 min-h-11 shrink flex-row items-center gap-2 rounded-xl px-2 active:opacity-70"
+    >
+      <View className="size-8 items-center justify-center rounded-lg border border-line bg-surface">
+        <ArrowLeft size={16} color={COLOR_TOKENS.textSecondary} />
+      </View>
+      <Text className="shrink text-sm font-semibold text-text-secondary">{t("me.documents.backToProfile")}</Text>
+    </Pressable>
+  );
+}
+
 export function PartnerDocumentsView() {
   const t = useT();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const applicationQuery = usePartnerApplication();
   const profileQuery = usePartnerProfile();
   const documentAccess = usePartnerDocumentAccess();
-  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [viewingDocId, setViewingDocId] = useState<string | null>(null);
   const [docError, setDocError] = useState<{ id: string; message: string } | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
 
-  async function viewDocument(id: string) {
+  const refresh = () => Promise.all([applicationQuery.refetch(), profileQuery.refetch()]);
+
+  async function handleViewDocument(docId: string) {
     setDocError(null);
-    setViewingId(id);
+    setViewingDocId(docId);
     try {
-      const response = await documentAccess.mutateAsync(id);
-      if (response.access_url) await WebBrowser.openBrowserAsync(response.access_url);
-      else setDocError({ id, message: "No preview link available for this document." });
+      const response = await documentAccess.mutateAsync(docId);
+      if (response.access_url) {
+        await WebBrowser.openBrowserAsync(response.access_url);
+      } else {
+        setDocError({ id: docId, message: t("me.documents.noPreview") });
+      }
     } catch {
-      setDocError({ id, message: "Unable to open document. Please try again." });
+      setDocError({ id: docId, message: t("me.documents.openFailed") });
     } finally {
-      setViewingId(null);
+      setViewingDocId(null);
     }
   }
 
-  const container = (children: React.ReactNode) => (
-    <ScrollView
-      className="flex-1 bg-canvas"
-      contentContainerClassName="gap-4 px-4"
-      contentContainerStyle={{ paddingTop: 16, paddingBottom: insets.bottom + 32 }}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={async () => {
-            setRefreshing(true);
-            await Promise.all([applicationQuery.refetch(), profileQuery.refetch()]);
-            setRefreshing(false);
-          }}
-          colors={["#EA580C"]}
-          tintColor="#EA580C"
-        />
-      }
-    >
-      {children}
-    </ScrollView>
-  );
-
   if (applicationQuery.isPending || profileQuery.isPending) {
-    return container(
-      <>
-        <Skeleton className="h-36 w-full" />
-        <Skeleton className="h-56 w-full" />
-      </>,
+    return (
+      <Page onRefresh={refresh}>
+        <View className="flex-row items-center gap-2">
+          <Skeleton className="h-6 w-28 rounded-lg" />
+        </View>
+        <Skeleton className="h-36 w-full rounded-2xl" />
+        <Skeleton className="h-56 w-full rounded-2xl" />
+        <Skeleton className="h-40 w-full rounded-2xl" />
+      </Page>
     );
   }
-  if (applicationQuery.isError || !applicationQuery.data) {
-    return container(
-      <ErrorState
-        title={t("screens.weCouldNotLoadYourApplication")}
-        message={describeError(applicationQuery.error, "read").message}
-        actionLabel={t("common.tryAgain")}
-        onAction={() => void applicationQuery.refetch()}
-      />,
+
+  if (applicationQuery.isError) {
+    return (
+      <Page onRefresh={refresh}>
+        <View className="flex-row items-center">
+          <BackLink />
+        </View>
+        <ErrorState
+          title={t("me.documents.loadError")}
+          message={describeError(applicationQuery.error, "read").message}
+          actionLabel={t("common.tryAgain")}
+          onAction={() => void applicationQuery.refetch()}
+        />
+      </Page>
     );
   }
 
   const app = applicationQuery.data;
   const profile = profileQuery.data;
-  const documents = app.documents.filter((doc) => doc.status !== "SUPERSEDED");
+  const isApproved = app.status === "APPROVED";
+  const activeDocuments = app.documents.filter((d) => d.status !== "SUPERSEDED");
+  // "Verified" only when there is something verified: an approval with no documents on file
+  // must not read as a completed KYC.
+  const isVerified = isApproved && activeDocuments.some((d) => d.status === "APPROVED");
+  const known = APPLICATION_STATUS[app.status];
+  const tone: StatusTone = known?.tone ?? "neutral";
+  const statusLabel = known ? t(known.key) : app.status;
+  const trackName = t(trackLabelKey(app.track));
+  const facts = [
+    { label: t("me.documents.track"), value: trackName },
+    {
+      label: t("me.documents.experience"),
+      value:
+        app.experience_years > 0
+          ? t("me.documents.years", { count: app.experience_years })
+          : t("me.documents.entryLevel"),
+    },
+    { label: t("me.documents.created"), value: formatDate(app.created_at) },
+    { label: t("me.documents.statusLabel"), value: statusLabel, valueClass: STATUS_TEXT[tone] },
+  ];
+  // The number is bold inside the sentence, wherever the language puts it.
+  const [helpBefore, helpAfter] = t("me.documents.helpBody", {
+    phone: "|",
+    hours: t(PARTNER_SUPPORT_HOURS_KEY),
+  }).split("|");
 
-  return container(
-    <>
-      <View>
-        <Text className="text-2xl font-bold text-navy-900">{t("screens.applicationKycDocuments")}</Text>
-        <Text className="mt-1 text-sm text-text-secondary">
-          {t("screens.officialRegistrationRecordsIdentityProofsAnd")}
-        </Text>
+  return (
+    <Page onRefresh={refresh}>
+      {/* Top Header & Breadcrumb */}
+      <View className="flex-row items-center justify-between gap-2">
+        <BackLink />
+        {isVerified ? (
+          <View className="shrink flex-row items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1">
+            <ShieldCheck size={14} color={COLOR_TOKENS.settingsDocuments} />
+            <Text className="shrink text-xs font-semibold text-emerald-800">{t("me.documents.verifiedCompliant")}</Text>
+          </View>
+        ) : null}
       </View>
 
-      <View className="gap-3 rounded-2xl border border-line bg-surface p-4">
-        <View className="flex-row flex-wrap items-center gap-2">
-          <Text className="text-lg font-bold text-navy-900">
-            {app.display_name || profile?.display_name || "Partner Application"}
-          </Text>
-          <Badge tone={app.status === "APPROVED" ? "success" : "neutral"}>{STATUS[app.status] ?? app.status}</Badge>
-        </View>
-        <Text className="text-xs text-text-secondary">
-          {`${TRACK[app.track ?? "SERVICES"] ?? "Services"} • Reference #${app.id.slice(0, 8).toUpperCase()}`}
+      {/* Main Title Banner */}
+      <View>
+        <Text accessibilityRole="header" className="text-2xl font-bold tracking-tight text-navy-900 sm:text-3xl">
+          {t("me.documents.title")}
         </Text>
-        <View className="flex-row flex-wrap gap-y-3 border-t border-line pt-3">
-          {[
-            ["Track", TRACK[app.track ?? "SERVICES"] ?? "Services"],
-            ["Experience", app.experience_years > 0 ? `${app.experience_years} Years` : "Entry Level"],
-            ["Created", formatDay(app.created_at)],
-            ["Status", STATUS[app.status] ?? app.status],
-          ].map(([label, value]) => (
-            <View key={label} className="w-1/2">
-              <Text className="text-xs font-semibold uppercase text-text-muted">{label}</Text>
-              <Text className="mt-0.5 text-xs font-bold text-navy-900">{value}</Text>
+        <Text className="mt-1 text-sm text-text-secondary">{t("me.documents.subtitle")}</Text>
+      </View>
+
+      {/* Application Master File Card */}
+      <Card padding="none" className="rounded-2xl p-5 sm:p-6">
+        <View className="gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <View className="min-w-0 flex-row items-start gap-4 sm:flex-1">
+            <LinearGradient
+              colors={[PALETTE.navy[800], PALETTE.navy[950]]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{ width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center" }}
+            >
+              <UserCheck size={24} color={COLOR_TOKENS.white} />
+            </LinearGradient>
+            <View className="min-w-0 flex-1">
+              <View className="flex-row flex-wrap items-center gap-2">
+                <Text className="shrink text-lg font-bold leading-tight text-navy-900">
+                  {app.display_name || profile?.display_name || t("me.documents.defaultName")}
+                </Text>
+                <View className={cn("flex-row items-center gap-1 rounded-full border px-2.5 py-0.5", STATUS_PILL[tone].box)}>
+                  {tone === "good" ? <CheckCircle2 size={12} color={COLOR_TOKENS.settingsDocuments} /> : null}
+                  <Text className={cn("text-[11px] font-bold", STATUS_PILL[tone].ink)}>{statusLabel}</Text>
+                </View>
+              </View>
+              <Text className="mt-1 text-xs text-text-secondary">
+                {t("me.documents.reference", { track: trackName, reference: app.id.slice(0, 8).toUpperCase() })}
+              </Text>
+            </View>
+          </View>
+
+          {isApproved ? (
+            <View className="flex-row items-center gap-1.5 self-start rounded-xl border border-line bg-surface-sunken px-3 py-1.5 sm:self-center">
+              <Lock size={14} color={COLOR_TOKENS.textMuted} />
+              <Text className="text-xs font-medium text-navy-900">{t("me.documents.lockedAfterApproval")}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Timeline Grid: two across on a phone, four from `sm` */}
+        <View className="mt-5 flex-row flex-wrap gap-y-3 border-t border-line/70 pt-4">
+          {facts.map((fact) => (
+            <View key={fact.label} className="w-1/2 pr-3 sm:w-1/4">
+              <Text className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">{fact.label}</Text>
+              <Text className={cn("mt-0.5 text-xs font-bold", fact.valueClass ?? "text-navy-900")}>{fact.value}</Text>
             </View>
           ))}
         </View>
+      </Card>
+
+      {/* Uploaded Verification Documents Section */}
+      <View className="gap-3">
+        <View className="flex-row items-center gap-2">
+          <View className="size-8 items-center justify-center rounded-lg border border-blue-100 bg-blue-50">
+            <FileCheck2 size={16} color={COLOR_TOKENS.settingsProfile} />
+          </View>
+          <View className="min-w-0 flex-1">
+            <Text className="text-base font-bold leading-tight text-navy-900">
+              {t("me.documents.count", { count: activeDocuments.length })}
+            </Text>
+            <Text className="text-xs text-text-secondary">{t("me.documents.storedSecurely")}</Text>
+          </View>
+        </View>
+
+        {activeDocuments.length === 0 ? (
+          <Card padding="none" className="items-center rounded-2xl border-dashed p-8">
+            <View className="size-12 items-center justify-center rounded-2xl bg-surface-sunken">
+              <FileText size={24} color={COLOR_TOKENS.textMuted} />
+            </View>
+            <Text className="mt-3 text-center text-sm font-bold text-navy-900">{t("me.documents.noneTitle")}</Text>
+            <Text className="mt-1 max-w-sm text-center text-xs text-text-secondary">{t("me.documents.noneBody")}</Text>
+          </Card>
+        ) : (
+          <View className="gap-4 lg:flex-row lg:flex-wrap">
+            {activeDocuments.map((doc) => (
+              // Two columns on a computer.
+              <View key={doc.id} className="lg:w-[49%]">
+                <DocumentCard
+                  doc={doc}
+                  isOpening={viewingDocId === doc.id}
+                  error={docError?.id === doc.id ? docError.message : null}
+                  onView={() => void handleViewDocument(doc.id)}
+                  onReupload={() => router.push("/apply/documents" as never)}
+                />
+              </View>
+            ))}
+          </View>
+        )}
       </View>
 
-      <View className="gap-3">
-        <View>
-          <Text className="text-base font-bold text-navy-900">{`Documents (${documents.length})`}</Text>
-          <Text className="text-xs text-text-secondary">{t("screens.securelyStoredAndCheckedByOperations")}</Text>
+      {/* Platform Legal Consents Card */}
+      <Card padding="none" className="rounded-2xl p-5">
+        <View className="mb-3.5 flex-row items-center gap-3">
+          <View className="size-9 shrink-0 items-center justify-center rounded-xl border border-purple-100 bg-purple-50">
+            <Shield size={16} color={COLOR_TOKENS.settingsLanguage} />
+          </View>
+          <View className="min-w-0 flex-1">
+            <Text className="text-sm font-bold leading-tight text-navy-900">
+              {t("me.documents.consentsTitle", { count: app.consents.length })}
+            </Text>
+            <Text className="mt-0.5 text-xs text-text-secondary">{t("me.documents.consentsSubtitle")}</Text>
+          </View>
         </View>
-        {documents.length === 0 ? (
-          <View className="items-center rounded-2xl border border-dashed border-line bg-surface p-6">
-            <Text className="text-sm font-bold text-navy-900">{t("screens.noDocumentsOnFile")}</Text>
-            <Text className="mt-1 text-center text-xs text-text-secondary">
-              {t("screens.noVerificationDocumentsHaveBeenUploaded")}
+
+        {app.consents.length === 0 ? (
+          <Text className="text-xs italic text-text-secondary">{t("me.documents.noConsents")}</Text>
+        ) : (
+          <View className="overflow-hidden rounded-xl border border-line">
+            {app.consents.map((consent, index) => (
+              <View
+                key={consent.id}
+                className={cn(
+                  "flex-row items-center justify-between gap-2 bg-surface p-3.5",
+                  index > 0 && "border-t border-line/70",
+                )}
+              >
+                <View className="min-w-0 flex-1 flex-row items-center gap-3">
+                  <CheckCircle2 size={16} color={COLOR_TOKENS.settingsDocuments} />
+                  <View className="min-w-0 flex-1">
+                    <Text numberOfLines={1} className="text-xs font-bold text-navy-900">
+                      {purposeLabel(consent.purpose, t)}
+                    </Text>
+                    <Text className="mt-0.5 text-[11px] text-text-muted">
+                      {t("me.documents.versionAccepted", {
+                        version: consent.document_version,
+                        date: formatDate(consent.accepted_at),
+                      })}
+                    </Text>
+                  </View>
+                </View>
+                <View className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5">
+                  <Text className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                    {t("me.documents.active")}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+      </Card>
+
+      {/* Document Updates & Partner Helpline Card */}
+      <View className="justify-between gap-4 rounded-2xl border border-line bg-surface-sunken/60 p-5 sm:flex-row sm:items-center">
+        <View className="min-w-0 flex-row items-start gap-3.5 sm:flex-1">
+          <View className="size-10 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-blue-50">
+            <Phone size={20} color={COLOR_TOKENS.settingsProfile} />
+          </View>
+          <View className="min-w-0 flex-1">
+            <Text className="text-sm font-bold text-navy-900">{t("me.documents.helpTitle")}</Text>
+            <Text className="mt-0.5 text-xs leading-relaxed text-text-secondary">
+              {helpBefore}
+              <Text className="text-xs font-semibold text-text-secondary">{PARTNER_SUPPORT_PHONE_DISPLAY}</Text>
+              {helpAfter}
             </Text>
           </View>
-        ) : (
-          documents.map((doc) => (
-            <DocumentCard
-              key={doc.id}
-              doc={doc}
-              isOpening={viewingId === doc.id}
-              error={docError?.id === doc.id ? docError.message : null}
-              onView={() => void viewDocument(doc.id)}
-              onReupload={() => router.push("/apply/documents" as never)}
-            />
-          ))
-        )}
+        </View>
+        <Pressable
+          accessibilityRole="link"
+          onPress={openSupportCall}
+          className="min-h-11 shrink-0 items-center justify-center rounded-xl bg-navy-900 px-5 active:bg-navy-800"
+        >
+          <Text className="text-xs font-bold text-white">{t("me.documents.callDesk")}</Text>
+        </Pressable>
       </View>
-
-      <View className="gap-3 rounded-2xl border border-line bg-surface p-4">
-        <Text className="text-sm font-bold text-navy-900">{`Signed Agreements & Legal Consents (${app.consents.length})`}</Text>
-        {app.consents.length === 0 ? (
-          <Text className="text-xs italic text-text-secondary">{t("screens.noLegalAgreementsRecorded")}</Text>
-        ) : (
-          app.consents.map((consent) => (
-            <View key={consent.id} className="flex-row items-center justify-between gap-3 border-t border-line pt-3">
-              <View className="min-w-0 flex-1">
-                <Text className="text-xs font-bold text-navy-900">{purposeLabel(consent.purpose)}</Text>
-                <Text className="mt-0.5 text-xs text-text-muted">
-                  {`Version ${consent.document_version} • Accepted on ${formatDay(consent.accepted_at)}`}
-                </Text>
-              </View>
-              <Badge tone="success">{t("me.language.activeBadge")}</Badge>
-            </View>
-          ))
-        )}
-      </View>
-
-      <View className="gap-3 rounded-2xl border border-line bg-surface-sunken p-4">
-        <Text className="text-sm font-bold text-navy-900">{t("screens.needToUpdateVerifiedDocuments")}</Text>
-        <Text className="text-xs leading-5 text-text-secondary">
-          {`To renew an expired ID or update bank certificates, contact the Partner Operations desk at ${PARTNER_SUPPORT_PHONE_DISPLAY} (${PARTNER_SUPPORT_HOURS}).`}
-        </Text>
-        <Button onPress={() => void Linking.openURL(`tel:${PARTNER_SUPPORT_PHONE}`)}>{t("screens.callSupportDesk")}</Button>
-      </View>
-    </>,
+    </Page>
   );
+}
+
+function purposeLabel(purpose: string, t: (key: string) => string): string {
+  if (purpose === "partner_terms") return t("me.documents.purpose.terms");
+  if (purpose === "privacy_notice") return t("me.documents.purpose.privacy");
+  return purpose.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function DocumentPill({ box, ink, icon, label }: { box: string; ink: string; icon: ReactNode; label: string }) {
+  return (
+    <View className={cn("flex-row items-center gap-1 rounded-full border px-2 py-0.5", box)}>
+      {icon}
+      <Text className={cn("text-[10px] font-bold", ink)}>{label}</Text>
+    </View>
+  );
+}
+
+function Detail({ children }: { children: string }) {
+  return <Text className="text-[11px] text-text-muted">{children}</Text>;
 }
 
 function DocumentCard({
@@ -240,43 +443,152 @@ function DocumentCard({
   onReupload: () => void;
 }) {
   const t = useT();
-  const meta = KIND[doc.kind] ?? OTHER_KIND;
-  const rejected = doc.status === "REJECTED";
+  const meta = documentKindMeta(doc.kind);
+  const Icon = meta.Icon;
+  const title = t(`me.documents.kind.${meta.key}.title`);
+  const isRejected = doc.status === "REJECTED";
+
   return (
-    <View className="gap-3 rounded-2xl border border-line bg-surface p-4">
-      <View className="flex-row flex-wrap items-center gap-2">
-        <Text className="text-sm font-bold text-navy-900">{meta.title}</Text>
-        {doc.status === "APPROVED" ? <Badge tone="success">{t("apply.documents.status.approved")}</Badge> : null}
-        {doc.status === "PENDING" ? <Badge tone="warning">{t("screens.underReview")}</Badge> : null}
-        {rejected ? <Badge tone="danger">{t("crew.documents.rejected")}</Badge> : null}
-      </View>
-      <Text className="text-xs text-text-secondary">{meta.subtitle}</Text>
-      <Text className="text-xs text-text-muted">
-        {`Uploaded: ${formatDay(doc.uploaded_at)} • Format: ${doc.content_type.split("/")[1]?.toUpperCase() || "DOC"} • Size: ${formatBytes(doc.size_bytes)}${doc.scan_status === "CLEAN" ? " • Scanned & Secure" : ""}`}
-      </Text>
-      <View className="flex-row flex-wrap gap-2">
-        <Button variant="outline" size="sm" loading={isOpening} loadingLabel={t("screens.opening")} onPress={onView}>
-          {t("screens.view")}
-        </Button>
-        {rejected ? (
-          <Button size="sm" onPress={onReupload}>
-            {t("screens.reUpload")}
-          </Button>
-        ) : null}
-      </View>
-      {error ? <Text className="text-xs text-danger-text">{error}</Text> : null}
-      {rejected ? (
-        <View className="rounded-xl border border-rose-200 bg-rose-50 p-3">
-          <Text className="text-xs font-bold text-rose-950">{t("screens.actionRequiredDocumentNeedsReUpload")}</Text>
-          <Text className="mt-0.5 text-xs text-rose-800">
-            {doc.review_reason || "This document could not be verified by Operations. Please re-upload a clear and valid copy."}
-          </Text>
+    <Card padding="none" className="rounded-2xl p-5">
+      <View className="gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <View className="min-w-0 flex-row items-start gap-3.5 sm:flex-1">
+          <View className={cn("size-11 shrink-0 items-center justify-center rounded-xl border", meta.surface)}>
+            <Icon size={20} color={meta.color} />
+          </View>
+
+          <View className="min-w-0 flex-1">
+            <View className="flex-row flex-wrap items-center gap-2">
+              <Text className="shrink text-sm font-bold leading-tight text-navy-900">{title}</Text>
+              {doc.status === "APPROVED" ? (
+                <DocumentPill
+                  box="border-emerald-200 bg-emerald-50"
+                  ink="text-emerald-800"
+                  icon={<CheckCircle2 size={12} color={COLOR_TOKENS.settingsDocuments} />}
+                  label={t("me.documents.docApproved")}
+                />
+              ) : null}
+              {doc.status === "PENDING" ? (
+                <DocumentPill
+                  box="border-amber-200 bg-amber-50"
+                  ink="text-amber-800"
+                  icon={<Clock size={12} color={COLOR_TOKENS.warning} />}
+                  label={t("me.documents.docPending")}
+                />
+              ) : null}
+              {isRejected ? (
+                <DocumentPill
+                  box="border-rose-200 bg-rose-50"
+                  ink="text-rose-800"
+                  icon={<AlertTriangle size={12} color={COLOR_TOKENS.danger} />}
+                  label={t("me.documents.docRejected")}
+                />
+              ) : null}
+            </View>
+
+            <Text className="mt-1 text-xs text-text-secondary">{t(`me.documents.kind.${meta.key}.subtitle`)}</Text>
+
+            {/* File Details Tag Row */}
+            <View className="mt-2.5 flex-row flex-wrap items-center gap-3">
+              <Detail>{t("me.documents.uploaded", { date: formatDate(doc.uploaded_at) })}</Detail>
+              <Detail>•</Detail>
+              <Detail>
+                {t("me.documents.format", { format: doc.content_type.split("/")[1]?.toUpperCase() || "DOC" })}
+              </Detail>
+              <Detail>•</Detail>
+              <Detail>{t("me.documents.size", { size: formatBytes(doc.size_bytes) })}</Detail>
+              {doc.scan_status === "CLEAN" ? (
+                <>
+                  <Detail>•</Detail>
+                  <View className="flex-row items-center gap-1">
+                    <ShieldCheck size={12} color={COLOR_TOKENS.settingsDocuments} />
+                    <Text className="text-[11px] font-semibold text-emerald-700">{t("me.documents.scanned")}</Text>
+                  </View>
+                </>
+              ) : null}
+            </View>
+          </View>
         </View>
-      ) : doc.review_reason ? (
-        <View className="rounded-xl border border-line bg-surface-sunken p-3">
-          <Text className="text-xs text-text-secondary">{`Review Note: ${doc.review_reason}`}</Text>
+
+        <View className="shrink-0 flex-row flex-wrap items-center gap-2 self-start sm:self-center">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("me.documents.viewNamed", { title })}
+            accessibilityState={{ disabled: isOpening, busy: isOpening }}
+            disabled={isOpening}
+            onPress={onView}
+            className={cn(
+              "flex-row items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 active:bg-surface-sunken",
+              isOpening && "opacity-60",
+            )}
+          >
+            {isOpening ? <Spinner size="sm" /> : <Eye size={14} color={PALETTE.navy[700]} />}
+            <Text className="text-xs font-bold text-navy-900">
+              {isOpening ? t("me.documents.opening") : t("me.documents.view")}
+            </Text>
+          </Pressable>
+
+          {isRejected ? (
+            <Pressable
+              accessibilityRole="link"
+              onPress={onReupload}
+              className="flex-row items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 active:bg-rose-700"
+            >
+              <RefreshCw size={14} color={COLOR_TOKENS.white} />
+              <Text className="text-xs font-bold text-white">{t("me.documents.reupload")}</Text>
+            </Pressable>
+          ) : (
+            <View className="flex-row items-center gap-1 rounded-lg border border-line bg-surface-sunken px-2.5 py-1">
+              <Lock size={12} color={COLOR_TOKENS.textMuted} />
+              <Text className="text-[11px] font-semibold text-text-secondary">
+                {t("me.documents.verifiedOnRecord")}
+              </Text>
+            </View>
+          )}
+        </View>
+      </View>
+
+      {/* Document Access Error Note */}
+      {error ? (
+        <View className="mt-3 flex-row items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-2.5">
+          <AlertTriangle size={16} color={COLOR_TOKENS.danger} />
+          <Text className="min-w-0 flex-1 text-xs text-rose-800">{error}</Text>
         </View>
       ) : null}
-    </View>
+
+      {/* Rejection / Review note if needed */}
+      {isRejected ? (
+        <View className="mt-3.5 items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3.5 sm:flex-row sm:items-center">
+          <View className="min-w-0 flex-row items-start gap-2.5 sm:flex-1">
+            <View className="mt-0.5">
+              <AlertTriangle size={16} color={COLOR_TOKENS.danger} />
+            </View>
+            <View className="min-w-0 flex-1">
+              <Text className="text-xs font-bold text-rose-950">{t("me.documents.actionRequired")}</Text>
+              <Text className="mt-0.5 text-xs font-medium text-rose-800">
+                {doc.review_reason || t("me.documents.rejectedFallback")}
+              </Text>
+            </View>
+          </View>
+          <Pressable
+            accessibilityRole="link"
+            onPress={onReupload}
+            className="shrink-0 flex-row items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 active:bg-rose-700"
+          >
+            <RefreshCw size={14} color={COLOR_TOKENS.white} />
+            <Text className="text-xs font-bold text-white">{t("me.documents.reuploadDocument")}</Text>
+          </Pressable>
+        </View>
+      ) : doc.review_reason ? (
+        <View className="mt-3.5 flex-row items-start gap-2 rounded-xl border border-line/70 bg-surface-sunken p-3">
+          <View className="mt-0.5">
+            <Info size={16} color={PALETTE.navy[600]} />
+          </View>
+          <Text className="min-w-0 flex-1 text-xs text-text-secondary">
+            <Text className="text-xs font-semibold text-navy-900">{t("me.documents.reviewNote")} </Text>
+            {doc.review_reason}
+          </Text>
+        </View>
+      ) : null}
+    </Card>
   );
 }

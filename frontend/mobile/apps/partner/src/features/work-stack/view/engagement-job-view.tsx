@@ -16,6 +16,7 @@ import {
   type StatusTone,
 } from "@/features/engagement/model/engagement-copy";
 import type { Engagement, EngagementStage } from "@/features/engagement/queries";
+import { CancellationRequestCard } from "@/features/engagement/view/cancellation-request-card";
 
 import {
   collectedDirectlyPaise,
@@ -283,6 +284,7 @@ function ProjectJobView({ engagement }: { readonly engagement: Engagement }) {
         </View>
       </View>
       <View className="flex-col gap-2.5 px-4 pb-5 pt-4">
+        <CancellationRequestCard requirementId={engagement.requirement} />
         {stages.length === 0 ? <EmptyStages wording={wording} /> : stages.map((stage) => (
           <StageRow key={stage.id} stage={stage} wording={wording} href={isMaterialAdvance(stage) ? null : `/work/jobs/${engagement.id}/stages/${stage.id}`} />
         ))}

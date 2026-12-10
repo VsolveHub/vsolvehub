@@ -15,10 +15,12 @@ from django.db.models import Q
 from django.http import HttpRequest
 from django.utils import timezone
 
+from apps.identity.accounts import open_customer_account, request_app
 from apps.identity.delivery import OtpDeliveryError, get_otp_sender, mark_delivery_failed
 from apps.identity.hashing import keyed_hash
 from apps.identity.models import (
     AccessAuditEvent,
+    AccountScope,
     CommunicationPreference,
     ConsentReceipt,
     CustomerProfile,
@@ -280,6 +282,7 @@ def verify_login_otp(
     code: str,
     referral_code: str = "",
     whatsapp_updates: bool | None = None,
+    app: str | None = None,
 ) -> User:
     """Sign a person in with the code they were sent.
 
@@ -303,6 +306,7 @@ def verify_login_otp(
             user, _user_created = provision_login_user(
                 canonical_phone=canonical_phone,
                 referral_code=referral_code,
+                app=app,
             )
             if whatsapp_updates is not None and not has_whatsapp_choice(user):
                 set_whatsapp_updates(user=user, enabled=whatsapp_updates, source="sign_in")
@@ -318,28 +322,17 @@ def provision_login_user(
     *,
     canonical_phone: str,
     referral_code: str = "",
+    app: str | None = None,
 ) -> tuple[User, bool]:
-    """Ensure a User, CustomerProfile, and default customer role exist for canonical_phone.
+    """Ensure the login for ``canonical_phone`` exists, with the account of the app signing in.
 
-    If the user account is newly created, fires the loyalty on_customer_signup hook.
+    The Partner app creates no Customer account; the Partner account itself is created when the
+    application is started. Any other caller gets a Customer account, and the loyalty signup
+    hook fires the first time one is created. Returns the user and whether the login is new.
     """
     user, user_created = User.objects.get_or_create(phone_number=canonical_phone)
-    CustomerProfile.objects.get_or_create(user=user)
-    customer_role, _created = Role.objects.get_or_create(
-        code="customer",
-        defaults={"name": "Customer", "is_system": True},
-    )
-    UserRole.objects.get_or_create(
-        user=user,
-        role=customer_role,
-        revoked_at__isnull=True,
-    )
-    if user_created:
-        # Referral codes are accepted only here, in the request that creates the
-        # account, and signup coin campaigns fire exactly once.
-        from apps.loyalty.services.signup import on_customer_signup  # noqa: PLC0415
-
-        on_customer_signup(user=user, referral_code=referral_code)
+    if app != AccountScope.PARTNER:
+        open_customer_account(user, referral_code=referral_code)
     return user, user_created
 
 
@@ -379,13 +372,13 @@ def create_authenticated_session(
             },
         )
 
-    active_role = (
-        UserRole.objects.filter(user=user, revoked_at__isnull=True)
-        .select_related("role")
-        .order_by("role__code")
-        .values_list("role", flat=True)
-        .first()
-    )
+    app = request_app(request)
+    granted = UserRole.objects.filter(user=user, revoked_at__isnull=True).order_by("role__code")
+    active_role = None
+    if app == AccountScope.PARTNER:
+        active_role = granted.filter(role__code="partner").values_list("role", flat=True).first()
+    if active_role is None:
+        active_role = granted.values_list("role", flat=True).first()
     session, _ = UserSession.objects.update_or_create(
         session_key_hash=keyed_hash(session_key),
         defaults={
@@ -394,25 +387,51 @@ def create_authenticated_session(
             "active_role_id": active_role,
             "expires_at": request.session.get_expiry_date(),
             "revoked_at": None,
+            "uses_customer": app == AccountScope.CUSTOMER,
+            "uses_partner": app == AccountScope.PARTNER,
+            "customer_closes_at": None,
+            "partner_closes_at": None,
         },
     )
     # Every sign-in path ends here, so this is the one place "signing in again before the
     # deletion date keeps the account" has to be true.
     from apps.identity.account_deletion import cancel_deletion_on_sign_in  # noqa: PLC0415
 
-    cancel_deletion_on_sign_in(user)
+    cancel_deletion_on_sign_in(user, app)
     return session
 
 
+def _kept_for_other_app(session: UserSession, app: str) -> bool:
+    """``app``'s account is being deleted and the other app is still using this session."""
+
+    if app == AccountScope.CUSTOMER:
+        return bool(session.customer_closes_at and session.uses_partner)
+    return bool(session.partner_closes_at and session.uses_customer)
+
+
 @transaction.atomic
-def revoke_current_session(request: HttpRequest) -> None:
+def revoke_current_session(request: HttpRequest) -> bool:
+    """Sign this session out. Returns False when it had to be kept for the other app.
+
+    After deleting one account the app signs itself out. If the browser session also serves the
+    other account, it ends for the deleting app only.
+    """
+
     session_key = request.session.session_key
     if session_key:
-        UserSession.objects.filter(
+        current = UserSession.objects.filter(
             session_key_hash=keyed_hash(session_key),
             revoked_at__isnull=True,
-        ).update(revoked_at=timezone.now())
+        )
+        app = request_app(request)
+        session = current.first()
+        if session is not None and app is not None and _kept_for_other_app(session, app):
+            field = "customer_closes_at" if app == AccountScope.CUSTOMER else "partner_closes_at"
+            current.update(**{field: timezone.now()})
+            return False
+        current.update(revoked_at=timezone.now())
     logout(request)
+    return True
 
 
 @transaction.atomic
@@ -614,13 +633,15 @@ def has_whatsapp_choice(user: User) -> bool:
 
 
 def create_privacy_request(
-    *, user: User, kind: str, current_session_key: str | None = None
+    *, user: User, kind: str, current_session_key: str | None = None, scope: str | None = None
 ) -> PrivacyRequest:
     if kind == PrivacyRequest.Kind.ERASURE:
         # A deletion is a lifecycle, not a row: it closes the account and schedules erasure.
         from apps.identity.account_deletion import request_account_deletion  # noqa: PLC0415
 
-        return request_account_deletion(user=user, current_session_key=current_session_key)
+        return request_account_deletion(
+            user=user, current_session_key=current_session_key, scope=scope
+        )
     request = PrivacyRequest.objects.create(user=user, kind=kind)
     record_access_event(
         actor=user,

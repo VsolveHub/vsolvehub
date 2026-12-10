@@ -15,6 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.foundation.services import enqueue_outbox_event
+from apps.identity.account_status import account_is_closing
 from apps.identity.models import User
 from apps.partners.exceptions import (
     BusinessTypeInvalidError,
@@ -42,7 +43,11 @@ from apps.partners.models import (
 def assert_kyc_complete(partner: PartnerProfile) -> None:
     """Gate for accepting a first enquiry."""
     application = PartnerApplication.objects.filter(partner=partner).first()
-    if application is None or application.status != PartnerApplication.Status.APPROVED:
+    if (
+        application is None
+        or account_is_closing(partner.user_id)
+        or application.status != PartnerApplication.Status.APPROVED
+    ):
         raise KycRequiredError()
 
 

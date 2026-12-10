@@ -105,3 +105,21 @@ describe("MeHome's availability switch", () => {
     expect(screen.getByTestId("presence")).toBeInTheDocument();
   });
 });
+
+describe("MeHome's delete account row", () => {
+  it("is named for what it opens, not phrased as a question", () => {
+    vi.mocked(usePartnerWorkspaceGrants).mockReturnValue({
+      grants: [],
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+
+    renderMeHome();
+
+    expect(screen.getByRole("link", { name: "Delete account" })).toHaveAttribute(
+      "href",
+      "/me/delete-account",
+    );
+  });
+});

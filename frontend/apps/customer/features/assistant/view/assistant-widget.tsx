@@ -16,6 +16,7 @@ import {
   updateAssistantLauncherState,
   type AssistantMode,
 } from "../launcher-bridge";
+import { nudgeAllowedOn } from "../nudge-route";
 import {
   playReplyChime,
   readNudgeDismissed,
@@ -295,7 +296,7 @@ function AssistantLauncher({ pathname }: { pathname: string }) {
                 <X className="size-3.5" aria-hidden />
               </button>
             </div>
-          ) : nudgeVisible && !pathname.startsWith("/listings") ? (
+          ) : nudgeVisible && nudgeAllowedOn(pathname) ? (
             <div className="assistant-peek-enter fixed inset-x-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex w-fit items-center gap-1.5 rounded-full border border-[#EA580C]/25 bg-white px-3.5 py-2 shadow-lg lg:inset-x-auto lg:right-24 lg:bottom-8 lg:mx-0">
               <button
                 type="button"

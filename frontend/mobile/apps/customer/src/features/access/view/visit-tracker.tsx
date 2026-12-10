@@ -38,6 +38,8 @@ import { VisitDetailAside, VisitDetailPrimary } from "./visit-detail-body";
  */
 export interface VisitTrackerProps {
   requirementId: string;
+  /** The request is over, so nobody is being invited any more. */
+  isClosed?: boolean;
   phase: VisitPlanPhase;
   tracker: VisitTrackerView | null;
   isLoading: boolean;
@@ -84,6 +86,7 @@ const COLOR = {
 
 export function VisitTracker({
   requirementId,
+  isClosed = false,
   phase,
   tracker,
   isLoading,
@@ -208,7 +211,11 @@ export function VisitTracker({
           <EmptyState
             compact
             title="No visits yet"
-            description="We are inviting professionals who cover this work. Each one that accepts confirms a time here."
+            description={
+              isClosed
+                ? "This request is closed, so no visits will be arranged."
+                : "We are inviting professionals who cover this work. Each one that accepts confirms a time here."
+            }
           />
         ) : (
           <View className="gap-3">

@@ -31,6 +31,7 @@ from .application import (
     _set_active_skills,
     _update_partner_profile,
     _validate_service_configuration,
+    assert_partner_signup_allowed,
     submit_partner_application,
     update_partner_application,
 )
@@ -133,6 +134,7 @@ __all__ = [
     "_update_partner_profile",
     "_validate_schedule_rules",
     "_validate_service_configuration",
+    "assert_partner_signup_allowed",
     "cache",
     "claim_partner_application",
     "cleanup_stale_partner_document_uploads",

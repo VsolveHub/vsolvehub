@@ -1,6 +1,11 @@
 "use client";
 
-import { describeError, isStageNotFundable, type StageKind } from "@vsolve/query";
+import {
+  describeError,
+  isProjectCancellable,
+  isStageNotFundable,
+  type StageKind,
+} from "@vsolve/query";
 
 import {
   REQUESTS_HREF,
@@ -15,6 +20,7 @@ import { useState } from "react";
 import { AccessRefusal } from "@/features/access/view/access-refusal";
 import { BookingSupport } from "@/features/support/view/booking-support";
 import { CompletionRating } from "@/features/ratings/view/completion-rating";
+import { CancelSection } from "@/features/requirement/view/cancel-section";
 import { evidenceIndex, toProjectView } from "@/features/project/adapters";
 import { useProject } from "@/features/project/queries";
 import { ProjectDecisions, ProjectWarranty } from "@/features/project/view/project-panels";
@@ -409,6 +415,10 @@ export function EngagementScreen({ engagementId }: EngagementScreenProps) {
       )}
 
       <EngagementTimeline engagementId={engagementId} />
+
+      {isProject && isProjectCancellable(view.status) ? (
+        <CancelSection requirementId={view.requirementId} subject="project" />
+      ) : null}
 
       <BookingSupport reference={view.engagementId} />
 

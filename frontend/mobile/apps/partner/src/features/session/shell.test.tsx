@@ -1,4 +1,4 @@
-import { focusedHeaderTitle, getPartnerChromeMode, routeRequiresPartnerRole } from "./chrome";
+import { focusedHeaderTitle, getPartnerChromeMode, routeRequiresPartnerRole, showsTabBar } from "./chrome";
 import { homeForApplication, safeNextPath } from "./model/redirect";
 import { PartnerGuardView } from "./partner-guard";
 import { render } from "@testing-library/react-native";
@@ -43,10 +43,20 @@ describe("chrome", () => {
     expect(getPartnerChromeMode("/apply/about")).toBe("onboarding");
     expect(getPartnerChromeMode("/home")).toBe("full");
     expect(getPartnerChromeMode("/me")).toBe("full");
-    expect(getPartnerChromeMode("/me/profile")).toBe("focused");
+    expect(getPartnerChromeMode("/me/profile")).toBe("full");
     expect(getPartnerChromeMode("/work/offers/1")).toBe("focused");
     expect(routeRequiresPartnerRole("/home")).toBe(false);
     expect(routeRequiresPartnerRole("/money")).toBe(true);
+  });
+
+  it("frames the account pages as the website does", () => {
+    for (const path of ["/me/profile", "/me/documents", "/me/language"]) {
+      expect(getPartnerChromeMode(path)).toBe("full");
+    }
+    expect(showsTabBar("/me/language")).toBe(true);
+    expect(showsTabBar("/me/profile")).toBe(true);
+    expect(showsTabBar("/me/documents")).toBe(false);
+    expect(showsTabBar("/work/offers/1")).toBe(false);
   });
 
   it("lets any signed-in account open Help and Delete account", () => {

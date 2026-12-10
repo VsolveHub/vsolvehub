@@ -1,6 +1,6 @@
 "use client";
 
-import { bookingPhase, isFreelyEditable } from "@vsolve/query";
+import { bookingPhase, isFreelyEditable, isRequestCancellable } from "@vsolve/query";
 import { buttonStyles, formatMoney, useIsWideScreen } from "@vsolve/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -28,6 +28,7 @@ import { TapRow, TapRowGroup } from "@/components/patterns";
 
 import { QuestionInbox } from "@/features/quotes/view/question-inbox";
 
+import { CancelSection } from "./cancel-section";
 import { RequestAttachments } from "./request-attachments";
 import { RequestDetail } from "./request-detail";
 import { titleForSlug } from "./my-requests-screen";
@@ -275,6 +276,7 @@ export function RequestDetailScreen({ requirementId }: RequestDetailScreenProps)
   if (!isWide && isCrewRequest && draft !== null && isFullScreenCrewPhase(crewPhase)) {
     return (
       <RequestAccessPanel
+        isClosed={draft.status.startsWith("CLOSED")}
         slot="main"
         requirementId={requirementId}
         archetype={toArchetype(draft)}
@@ -296,6 +298,7 @@ export function RequestDetailScreen({ requirementId }: RequestDetailScreenProps)
         railTop={
           draft === null ? null : (
           <RequestAccessPanel
+            isClosed={draft.status.startsWith("CLOSED")}
             slot="rail"
             requirementId={requirementId}
             archetype={toArchetype(draft)}
@@ -357,6 +360,7 @@ export function RequestDetailScreen({ requirementId }: RequestDetailScreenProps)
         // from the server's inferred archetype, and nothing at all for a
         // lifecycle this build has no screens for.
         <RequestAccessPanel
+          isClosed={draft.status.startsWith("CLOSED")}
           slot="main"
           requirementId={requirementId}
           archetype={toArchetype(draft)}
@@ -365,6 +369,14 @@ export function RequestDetailScreen({ requirementId }: RequestDetailScreenProps)
           requestFacts={requestFacts}
           serviceName={draft.service_name}
         />
+      ) : null}
+      {/* Project requests only: a crew booking is cancelled from its own panel. Once a
+          project exists this page redirects there, and the button is on it. */}
+      {draft !== null &&
+      draft.engagement_id === null &&
+      isRequestCancellable(draft.status) &&
+      toArchetype(draft) !== "A3_TIME_BLOCK" ? (
+        <CancelSection requirementId={requirementId} subject="request" />
       ) : null}
       </RequestDetail>
   );

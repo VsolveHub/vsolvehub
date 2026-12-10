@@ -5,7 +5,7 @@ import { Button, Card, ErrorState, Logo, Spinner, cn, useT } from "@vsolve/ui";
 import { ArrowLeft, UserCircle2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 import { ApiRequestError } from "@vsolve/api-client";
 
@@ -29,6 +29,12 @@ import { translateNavLabel } from "@/features/workspace/nav-labels";
 
 export const PARTNER_ROLE = "partner";
 
+// Root providers can resolve the shared session before this boundary hydrates.
+// Keep the server and first client render on the same access-checking screen.
+const subscribeHydration = () => () => {};
+const browserHydrated = () => true;
+const serverHydrated = () => false;
+
 export type PartnerChromeMode = "full" | "focused" | "onboarding";
 
 /**
@@ -39,6 +45,7 @@ export type PartnerChromeMode = "full" | "focused" | "onboarding";
  * - "focused": compact Back button header, NO bottom tabs on detail/action routes
  */
 export function getPartnerChromeMode(pathname: string): PartnerChromeMode {
+  if (pathname === "/me/delete-account") return "focused";
   if (pathname.startsWith("/apply")) {
     return "onboarding";
   }
@@ -158,6 +165,7 @@ function NoPartnerAccess({ onSignOut }: { onSignOut: () => void }) {
  */
 export function hasOwnFocusedHeader(pathname: string): boolean {
   return (
+    pathname === "/me/delete-account" ||
     pathname === "/listings/post" ||
     pathname.startsWith("/listings/") ||
     pathname === "/work/how-day-hire-works" ||
@@ -222,6 +230,7 @@ export interface PartnerShellProps {
 }
 
 export function PartnerShell({ children, requirePartnerRole = false }: PartnerShellProps) {
+  const hydrated = useSyncExternalStore(subscribeHydration, browserHydrated, serverHydrated);
   const t = useT();
   const pathname = usePathname();
   const isApplyRoute = pathname.startsWith("/apply");
@@ -320,7 +329,7 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
     router.replace(homeForApplication(applicationStatus));
   }, [applicationStatus, mustLeavePortal, router]);
 
-  if (session.isPending || guard.status === "checking") {
+  if (!hydrated || session.isPending || guard.status === "checking") {
     return (
       <ShellMessage>
         <Spinner size="sm" />
@@ -415,7 +424,9 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
   const isRegistrationDocumentsRoute =
     pathname.startsWith("/apply") ||
     pathname.startsWith("/me/documents") ||
-    pathname === "/me/application";
+    pathname === "/me/application" ||
+    // Account deletion must remain accessible on desktop for phone-only partners too.
+    pathname === "/me/delete-account";
   const isStaysRoute = pathname === "/stays" || pathname.startsWith("/stays/");
 
   return (
@@ -452,6 +463,7 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
                   "relative flex min-h-screen w-full max-w-md flex-col border-x border-line/50 shadow-sm",
                   // Stay forms and inventory use the available tablet width too.
                   isStaysRoute && "sm:max-w-none sm:border-x-0 sm:shadow-none",
+                  pathname === "/me/delete-account" && "max-w-none border-x-0 shadow-none",
                   isStaySetupRoute(pathname) && "pt-[env(safe-area-inset-top)]",
                   // Wide on a computer for registration and documents, and for desk partners'
                   // whole workspace; a phone-width column otherwise.

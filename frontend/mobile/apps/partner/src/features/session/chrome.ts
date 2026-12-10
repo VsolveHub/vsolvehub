@@ -3,6 +3,18 @@ export const PARTNER_ROLE = "partner";
 
 export type PartnerChromeMode = "full" | "focused" | "onboarding";
 
+/** Account pages ported exactly: their header is the website's (account shortcut and Sign out). */
+const WEBSITE_ACCOUNT_PAGES = ["/me/profile", "/me/documents", "/me/language"];
+
+export function usesWebsiteAccountHeader(pathname: string): boolean {
+  return WEBSITE_ACCOUNT_PAGES.includes(pathname);
+}
+
+/** The website shows no tab bar under the registration documents. */
+export function showsTabBar(pathname: string): boolean {
+  return getPartnerChromeMode(pathname) === "full" && pathname !== "/me/documents";
+}
+
 export function getPartnerChromeMode(pathname: string): PartnerChromeMode {
   if (pathname.startsWith("/apply")) return "onboarding";
   if (pathname.startsWith("/stays/properties/")) return "full";
@@ -11,6 +23,9 @@ export function getPartnerChromeMode(pathname: string): PartnerChromeMode {
     pathname === "/work/all" ||
     pathname === "/money" ||
     pathname === "/me" ||
+    // The website gives these pages the full shell and each carries its own back link, so there
+    // is no second back arrow above them.
+    usesWebsiteAccountHeader(pathname) ||
     pathname === "/rentals" ||
     pathname === "/rentals/bookings" ||
     pathname === "/stays" ||
@@ -57,6 +72,7 @@ export function focusedHeaderTitle(pathname: string, titleOverride: string | nul
   else if (pathname === "/me/documents") title = "Registration Documents";
   else if (pathname === "/me/crew") title = "Contractor Crew";
   else if (pathname === "/me/rate-card") title = "Rate Card";
+  else if (pathname === "/me/hours") title = "Working hours";
   else if (pathname === "/me/delete-account") title = "Delete Account";
   else if (pathname === "/money/bank-account") title = "Bank account";
   else if (pathname.startsWith("/account") || pathname.startsWith("/me")) title = "Account";

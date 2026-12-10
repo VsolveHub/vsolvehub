@@ -167,6 +167,7 @@ export function MeHome() {
           </div>
         </section>
 
+        <Link href="/me/delete-account" className="min-h-11 rounded-xl border border-line bg-surface p-4 font-semibold text-danger-text">{t("apply.account.delete.headerTitle")}</Link>
         {/* Sign Out Action */}
         <div className="pt-2">
           <Button

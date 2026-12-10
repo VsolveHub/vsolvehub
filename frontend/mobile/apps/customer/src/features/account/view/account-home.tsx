@@ -3,7 +3,7 @@ import { webBaseUrl } from "@vsolve/mobile-core";
 import { COLOR_TOKENS, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
-import { Bell, FileText, LifeBuoy, Pencil, RotateCcw, ShieldCheck, User } from "lucide-react-native";
+import { FileText, LifeBuoy, Pencil, RotateCcw, Shield, ShieldCheck, User } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -26,7 +26,6 @@ import { MessagesScreen } from "./messages-screen";
 import { DocumentsScreen } from "./documents-screen";
 import { PrivacyScreen } from "./privacy-screen";
 import { SessionsScreen } from "./sessions-screen";
-import { PushPreferencesScreen } from "./push-preferences-screen";
 import { ProfileEditor } from "./profile-editor";
 
 export function AccountHome({ initialSection = "profile" }: { initialSection?: AccountSectionKey } = {}) {
@@ -188,6 +187,13 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
                       showDivider
                     />
                     <MenuItemRow
+                      icon={<PrivacyIcon />}
+                      title="Privacy"
+                      subtitle="Your data, or delete your account"
+                      onPress={() => setActiveSection("privacy")}
+                      showDivider
+                    />
+                    <MenuItemRow
                       icon={<DevicesIcon />}
                       title="Devices"
                       subtitle="Where you're signed in"
@@ -292,11 +298,6 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
               </View>
             )}
 
-            {activeSection === "notifications" && (
-              <View className="min-w-0 flex-1">
-                <PushPreferencesScreen embedded />
-              </View>
-            )}
           </View>
         </View>
 
@@ -466,28 +467,36 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
             showDivider
           />
   
-          {/* Item 7: Devices */}
+          {/* Item 7: Privacy, the way to account deletion */}
+          <MenuItemRow
+            icon={<PrivacyIcon />}
+            title="Privacy"
+            subtitle="Your data, or delete your account"
+            onPress={() => router.push("/account/privacy")}
+            showDivider
+          />
+
+          {/* Item 8: Devices */}
           <MenuItemRow
             icon={<DevicesIcon />}
             title="Devices"
             subtitle="Where you're signed in"
             onPress={() => router.push("/account/sessions")}
-            showDivider
-          />
-  
-          {/* Item 8: Notifications */}
-          <MenuItemRow
-            icon={<Bell size={22} color={COLOR_TOKENS.actionStrong} />}
-            title="Notifications"
-            subtitle="Alerts & preferences"
-            onPress={() => router.push("/account/notifications")}
             showDivider={false}
           />
         </View>
-  
-        {/* Discreet Sign Out Section */}
-        <View className="mt-6 items-center">
-          <LogoutButton />
+
+        {/* Signed in as + Sign out, as the website's profile page */}
+        <View className="mt-5 flex-row items-center justify-between rounded-xl border border-line bg-white p-4">
+          {person.phone_number || person.email ? (
+            <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-x-2 gap-y-0.5 pr-2">
+              <Text className="text-xs font-semibold text-navy-900">Signed in as:</Text>
+              <Text className="min-w-0 text-xs text-text-muted">{person.phone_number || person.email}</Text>
+            </View>
+          ) : (
+            <View />
+          )}
+          <LogoutButton variant="ghost" />
         </View>
       </ScrollView>
     </View>
@@ -601,6 +610,10 @@ function DocumentsIcon() {
       <Path d="M10 9H8" />
     </Svg>
   );
+}
+
+function PrivacyIcon() {
+  return <Shield size={22} color={COLOR_TOKENS.actionStrong} strokeWidth={1.9} />;
 }
 
 function DevicesIcon() {

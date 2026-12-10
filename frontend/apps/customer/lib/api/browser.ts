@@ -20,6 +20,7 @@ export function getApiClient(): ApiClient {
 
   client = createApiClient({
     baseUrl: PUBLIC_API_BASE_URL,
+    app: "customer",
     onUnauthorized: () => {
       // Django has decided this session is over. Telling sibling tabs is what
       // stops a second tab continuing to act as though the customer is signed

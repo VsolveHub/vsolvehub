@@ -1,6 +1,6 @@
 // Ported from frontend/apps/customer/features/account/queries.ts
 import { request, type Schemas } from "@vsolve/api-client";
-import { SESSION_STATE, queryKeys } from "@vsolve/query/native";
+import { SESSION_STATE, queryKeys, usePagedList } from "@vsolve/query/native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getApiClient } from "@vsolve/mobile-core";
@@ -222,37 +222,9 @@ export function isRequestOpen(privacyRequest: PrivacyRequest): boolean {
    Wallet queries and mutations
    ------------------------------------------------------------------------- */
 
-export interface WalletAccount {
-  wallet_id: string;
-  currency: string;
-  balance_paise: number;
-  available_balance_paise: number;
-  reserved_paise: number;
-  top_up_policy?: {
-    min_top_up_paise: number;
-    max_top_up_paise: number;
-  };
-}
-
-export interface WalletTransaction {
-  id: string;
-  amount_paise: number;
-  kind: string;
-  status: string;
-  idempotency_key?: string;
-  notes?: string;
-  created_at: string;
-}
-
-export interface WalletTopUpResponse {
-  payment_attempt_id: string;
-  purpose: string;
-  amount_paise: number;
-  currency: string;
-  provider: string;
-  provider_order_id: string;
-  status: string;
-}
+export type WalletAccount = Schemas["WalletAccount"];
+export type WalletTransaction = Schemas["WalletTransaction"];
+export type WalletTopUpResponse = Schemas["WalletTopUpResponse"];
 
 export const walletKeys = {
   detail: ["customer", "wallet"] as const,
@@ -273,19 +245,13 @@ export function useWallet() {
 }
 
 export function useWalletTransactions() {
-  return useQuery({
-    queryKey: walletKeys.transactions,
-    queryFn: async () => {
-      const data = await request(() =>
-        getApiClient().GET("/api/v1/customer/wallet/transactions/"),
-      );
-      if (Array.isArray(data)) {
-        return data as WalletTransaction[];
-      }
-      const page = data as unknown as { results?: WalletTransaction[] } | null;
-      return page?.results ?? [];
-    },
-    ...SESSION_STATE,
+  return usePagedList<WalletTransaction>(walletKeys.transactions, async (cursor) => {
+    const data = await request(() =>
+      getApiClient().GET("/api/v1/customer/wallet/transactions/", {
+        params: { query: cursor ? { cursor } : {} },
+      }),
+    );
+    return data as unknown as { next: string | null; results: WalletTransaction[] };
   });
 }
 
@@ -335,14 +301,27 @@ export function useCustomerCoins({ enabled = true }: { enabled?: boolean } = {})
 }
 
 export function useCoinTransactions() {
-  return useQuery({
-    queryKey: coinsKeys.transactions,
-    queryFn: async (): Promise<CoinTransaction[]> => {
-      // The newest page; the screen shows recent activity only.
-      const page = await request(() => getApiClient().GET("/api/v1/customer/coins/transactions/"));
-      return page.results;
-    },
-    ...SESSION_STATE,
+  return usePagedList<CoinTransaction>(coinsKeys.transactions, (cursor) =>
+    request(() =>
+      getApiClient().GET("/api/v1/customer/coins/transactions/", {
+        params: { query: cursor ? { cursor } : {} },
+      }),
+    ),
+  );
+}
+
+/** The server's own arithmetic for what coins would save on a bill of this size. */
+export function useCoinBurnPreview() {
+  return useMutation({
+    mutationFn: (input: { order_payable_paise: number; requested_coins: number }) =>
+      request(() =>
+        getApiClient().POST("/api/v1/customer/coins/preview-burn/", {
+          body: {
+            order_payable_paise: input.order_payable_paise,
+            requested_coins: input.requested_coins,
+          },
+        }),
+      ),
   });
 }
 
@@ -357,15 +336,7 @@ export function useCoinTransactions() {
  */
 export type CustomerReferralSummary = Schemas["CustomerReferralSummary"];
 
-export interface ReferralAttribution {
-  id: string;
-  referee_display: string;
-  status: string;
-  attributed_at: string;
-  qualified_at: string | null;
-  reward_available_at: string | null;
-  rewarded_at: string | null;
-}
+export type ReferralAttribution = Schemas["ReferralAttribution"];
 
 export const referralKeys = {
   summary: ["customer", "referral", "summary"] as const,
@@ -386,19 +357,13 @@ export function useCustomerReferral() {
 }
 
 export function useReferralAttributions() {
-  return useQuery({
-    queryKey: referralKeys.attributions,
-    queryFn: async () => {
-      const data = await request(() =>
-        getApiClient().GET("/api/v1/customer/referral/attributions/"),
-      );
-      if (Array.isArray(data)) {
-        return data as ReferralAttribution[];
-      }
-      const page = data as unknown as { results?: ReferralAttribution[] } | null;
-      return page?.results ?? [];
-    },
-    ...SESSION_STATE,
+  return usePagedList<ReferralAttribution>(referralKeys.attributions, async (cursor) => {
+    const data = await request(() =>
+      getApiClient().GET("/api/v1/customer/referral/attributions/", {
+        params: { query: cursor ? { cursor } : {} },
+      }),
+    );
+    return data as unknown as { next: string | null; results: ReferralAttribution[] };
   });
 }
 

@@ -22,9 +22,26 @@ const mockTransactions: CoinTransaction[] = [
     } as CoinTransaction,
   ]);
 
+const mockSummary = {
+  spendable_coins: 120,
+  pending_coins: 10,
+  locked_coins: 5,
+  expiring_soon_coins: 2,
+  next_pending_available_at: null,
+  active_burn_policy: { coin_value_paise: 10, max_burn_percent: 20 },
+};
+
 jest.mock("../queries", () => ({
-  useCustomerCoins: () => ({ isPending: false, isError: false, data: undefined, refetch: jest.fn() }),
-  useCoinTransactions: () => ({ isPending: false, isError: false, data: mockTransactions, refetch: jest.fn() }),
+  useCustomerCoins: () => ({ isLoading: false, isError: false, data: mockSummary, refetch: jest.fn() }),
+  useCoinTransactions: () => ({
+    items: mockTransactions,
+    hasMore: false,
+    loadMore: jest.fn(),
+    loadingMore: false,
+    refetch: jest.fn(),
+  }),
+  useCoinBurnPreview: () => ({ mutate: jest.fn(), isPending: false, isError: false }),
+  useCustomerReferral: () => ({ data: undefined }),
 }));
 
 jest.mock("expo-router", () => ({
@@ -35,25 +52,37 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
+describe("CoinsScreen", () => {
+  it("reads the website's balance card from the live burn policy", async () => {
+    await render(<CoinsScreen embedded />);
+
+    expect(screen.getByText("Spendable V Coins")).toBeTruthy();
+    expect(screen.getByText(/≈ ₹12 discount/)).toBeTruthy();
+    expect(screen.getByText("Apply at checkout for up to 20% off your service bill.")).toBeTruthy();
+    expect(screen.getByText("Checkout Savings Preview")).toBeTruthy();
+    expect(screen.getByText("How V Coins Work")).toBeTruthy();
+  });
+});
+
 describe("CoinsScreen history", () => {
   it("shows the customer's words, never the Operations notes", async () => {
     await render(<CoinsScreen embedded />);
 
-    expect(screen.getByText("Fan installation, 4 Aug")).toBeTruthy();
+    expect(screen.getByText(/Fan installation, 4 Aug/)).toBeTruthy();
     expect(screen.queryByText(/Granted via rule/)).toBeNull();
   });
 
   it("takes the sign from the server's amount, so a deduction never reads as a gift", async () => {
     await render(<CoinsScreen embedded />);
 
-    expect(screen.getByText("-50 Coins")).toBeTruthy();
-    expect(screen.getByText("+30 Coins")).toBeTruthy();
-    expect(screen.getByText("-20 Coins")).toBeTruthy();
+    expect(screen.getByText("-50 coins")).toBeTruthy();
+    expect(screen.getByText("+30 coins")).toBeTruthy();
+    expect(screen.getByText("-20 coins")).toBeTruthy();
   });
 
   it("shows a hold that was given back without a minus, since it took nothing", async () => {
     await render(<CoinsScreen embedded />);
 
-    expect(screen.getByText("40 Coins")).toBeTruthy();
+    expect(screen.getByText("40 coins")).toBeTruthy();
   });
 });

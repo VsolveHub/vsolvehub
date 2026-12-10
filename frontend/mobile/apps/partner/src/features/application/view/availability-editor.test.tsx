@@ -127,3 +127,26 @@ describe("AvailabilityEditor", () => {
     });
   });
 });
+
+it("saves profile hours without depending on the onboarding dock", async () => {
+  const onSave = jest.fn();
+  const { ui, docks } = mount({ standalone: true, onSave, nextHref: "/me/profile" });
+  const view = await render(ui);
+  expect(docks.filter(Boolean)).toHaveLength(0);
+  await fireEvent.press(view.getByLabelText("Clear Monday"));
+  await fireEvent.press(view.getByText("Save and Continue"));
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(mockPush).not.toHaveBeenCalled();
+  await act(async () => onSave.mock.calls[0][1]());
+  expect(mockPush).toHaveBeenCalledWith("/me/profile");
+});
+
+it("retains a dirty hours draft when a refetch supplies different initial periods", async () => {
+  const onSave = jest.fn();
+  const original = mount({ standalone: true, onSave });
+  const view = await render(original.ui);
+  await fireEvent.press(view.getByLabelText("Clear Monday"));
+  await view.rerender(mount({ standalone: true, onSave, initialPeriods: [{ ...monday, startsAt: "10:00" }] }).ui);
+  await fireEvent.press(view.getByText("Save and Continue"));
+  expect(onSave.mock.calls[0][0]).toEqual([]);
+});
