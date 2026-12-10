@@ -2,6 +2,25 @@ export { makeQueryClient, getQueryClient } from "./client";
 export { QueryProvider } from "./provider";
 
 export { queryKeys } from "./keys";
+
+// Crew-day wording shared by the Customer and Partner apps, web and native.
+export {
+  toDayState,
+  liveDayHeading,
+  crewComesLine,
+  realDays,
+  EXTRA_HOURS_QUICK,
+  EXTRA_HOURS_MAX,
+  EXTRA_HOURS_MORE_FROM,
+  clampExtraHours,
+  extraHoursChoice,
+  CREW_PHONE_DIGITS,
+  crewPhoneDigits,
+  crewPhoneProblem,
+  crewPhoneE164,
+  groupDayRates,
+} from "./crew-day";
+export type { DayState, CrewPhoneProblem, DayRateGroup } from "./crew-day";
 export type { QueryKeys } from "./keys";
 
 export { CursorContractError, cursorFromNextUrl } from "./cursor";
@@ -513,7 +532,6 @@ export type {
   // The A3 shift-day — see the value block above for why every name is
   // prefixed and why no wire type is republished here.
   AssignableCrew,
-  CrewIneligibility,
   CrewReleaseReason,
   CrewSelectionProblem,
   ShiftAddOn,

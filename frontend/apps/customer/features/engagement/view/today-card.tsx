@@ -1,6 +1,6 @@
 "use client";
 
-import { canRecordCrewDay, describeError, isNotAShiftDay, type ShortfallChoice } from "@vsolve/query";
+import { canRecordCrewDay, crewComesLine, describeError, isNotAShiftDay, type ShortfallChoice } from "@vsolve/query";
 import { Button, ConfirmAction, Skeleton, buttonStyles, formatMoney } from "@vsolve/ui";
 import { useState } from "react";
 
@@ -133,12 +133,27 @@ function TodayCardBody({
 
   // Before arrival — day 1 only. Later days have no customer arrival action;
   // the supervisor's own record is what moves `arrival_confirmed_at`.
-  const canRecordArrival = day.position === 1 && (rateQuery.data === undefined ? false : canRecordCrewDay(rateQuery.data));
+  //
+  // And only once the day has started: the server refuses an arrival, or a
+  // "nobody came", on a day that is still ahead (`m2_shift_day_not_started`),
+  // so the buttons are not drawn for it rather than drawn and refused.
+  const isUpcoming = shift.dayState === "upcoming";
+  const canRecordArrival =
+    day.position === 1 && !isUpcoming && (rateQuery.data === undefined ? false : canRecordCrewDay(rateQuery.data));
   // The server's own fee amount, never a figure this screen invents.
   const feeAmountLabel =
     rateQuery.data?.booking_fee != null ? formatMoney(rateQuery.data.booking_fee.amount_paise) : "the booking fee";
 
   if (shift.attendance === "not_started" || shift.attendance === "awaiting_arrival") {
+    if (isUpcoming) {
+      return (
+        <Card>
+          {amendmentRow}
+          <p className="text-base text-text">{crewLine}</p>
+          <p className="mt-1 text-sm text-text-secondary">{crewComesLine(shift.scheduledOn)}</p>
+        </Card>
+      );
+    }
     if (!canRecordArrival) {
       return (
         <Card>
@@ -199,7 +214,6 @@ function TodayCardBody({
     const present = shift.presentCount ?? 0;
     const expected = shift.expectedCount ?? 0;
     const countLine = `${supervisorName.split(" ")[0]} says ${present} of ${expected} came`;
-    const overtimeNote = pendingAmendment !== null && pendingAmendment.kind === "TIME_EXTENSION" ? " · 2 h extra" : "";
 
     if (shift.mustChooseShortfall) {
       return (
@@ -207,7 +221,6 @@ function TodayCardBody({
           {amendmentRow}
           <p className="text-base text-text">
             {countLine}
-            {overtimeNote}
           </p>
           <div className="mt-3 flex flex-col gap-2">
             {SHORTFALL_ROWS.map((row) => (
@@ -268,7 +281,6 @@ function TodayCardBody({
         {amendmentRow}
         <p className="text-base text-text">
           {countLine}
-          {overtimeNote}
         </p>
         <p className="mt-1 text-sm text-text-secondary">Today&apos;s amount {day.amountLabel}</p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -394,7 +406,10 @@ function AmendmentRow({ engagementId, amendment }: { engagementId: string; amend
   return (
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-control border border-warning-line bg-warning-surface px-3 py-2">
       <p className="text-sm font-medium text-text">
-        Asks {amendment.kind === "TIME_EXTENSION" ? "extra time" : "a change"} · {amendment.deltaLabel}
+        {/* The server's own line ("Overtime: 4 workers x 2 hours"), never a count this
+            screen made up. */}
+        Asks {amendment.kind === "TIME_EXTENSION" ? "extra time" : "a change"}
+        {amendment.lines[0] === undefined ? "" : ` · ${amendment.lines[0].title}`} · {amendment.deltaLabel}
       </p>
       <div className="flex shrink-0 gap-2">
         <Button

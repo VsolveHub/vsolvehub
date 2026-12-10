@@ -2,7 +2,7 @@
 
 import { hasWorkspaceAction, useLogout } from "@vsolve/query";
 import { Button, useT, useTranslator, type Locale } from "@vsolve/ui";
-import { ChevronRight, FileText, Globe, Phone, Power, ShieldCheck, User, Users, Wallet, type LucideIcon } from "lucide-react";
+import { ChevronRight, FileText, Globe, IndianRupee, Phone, Power, ShieldCheck, User, Users, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import { PartnerPresence } from "@/features/presence/view/partner-presence";
@@ -125,6 +125,16 @@ export function MeHome() {
                 subtitle={t("me.home.crewSubtitle")}
                 colorClass="bg-amber-50 border-amber-100/80"
                 iconClass="text-amber-600"
+              />
+            ) : null}
+            {canManageCrew ? (
+              <SettingsRow
+                href="/me/day-rates"
+                icon={IndianRupee}
+                title={t("me.home.dayRatesTitle")}
+                subtitle={t("me.home.dayRatesSubtitle")}
+                colorClass="bg-emerald-50 border-emerald-100/80"
+                iconClass="text-emerald-600"
               />
             ) : null}
           </div>

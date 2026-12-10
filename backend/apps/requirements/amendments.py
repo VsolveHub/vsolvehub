@@ -602,7 +602,24 @@ def _apply(*, link: EngagementAmendment, actor: User | None) -> EngagementAmendm
     engagement = link.engagement
     now = timezone.now()
 
-    if link.delta_paise > 0:
+    if link.delta_paise > 0 and _is_day_extra(link=link, engagement=engagement):
+        # An A3 overtime or add-on belongs to the shift-day it was asked on. It is already counted
+        # in that day's amount by `settlement._stage_extras_paise`; what it must not do is appear
+        # as a day of its own, because a day that nobody turns up for can never settle and the
+        # engagement could then never complete.
+        _apply_day_extra(link=link, engagement=engagement)
+        link.applied_at = now
+        link.save(update_fields=("applied_at", "updated_at"))
+        stages.record_event(
+            engagement=engagement,
+            stage=link.stage,
+            from_status="",
+            to_status=link.stage.status if link.stage is not None else "",
+            actor=actor,
+            reason_code="amendment_day_extra_applied",
+            reason=f"{link.delta_paise} paise from amendment {link.id}",
+        )
+    elif link.delta_paise > 0:
         created = _append_stage(link=link, engagement=engagement)
         link.applied_at = now
         link.save(update_fields=("applied_at", "updated_at"))
@@ -633,6 +650,36 @@ def _apply(*, link: EngagementAmendment, actor: User | None) -> EngagementAmendm
         },
     )
     return link
+
+
+def _is_day_extra(*, link: EngagementAmendment, engagement: Engagement) -> bool:
+    """True for an A3 overtime or add-on asked on a shift-day, which grows that day.
+
+    Whole extra days (`LineUnit.DAY`) still append stages, and so does every A5 change order:
+    those add scope somebody has to turn up for or review. Only the two per-day extras — priced
+    per hour or per add-on, and tied to a stage by `stage_id` — are folded into their day.
+    """
+    if engagement.commercial_mode != Engagement.CommercialMode.LEAD_ONLY or link.stage is None:
+        return False
+    units = [(line.snapshot or {}).get("unit", LineUnit.DAY) for line in link.amendment.lines.all()]
+    return bool(units) and all(unit in (LineUnit.OVERTIME_HOUR, LineUnit.ADD_ON) for unit in units)
+
+
+def _apply_day_extra(*, link: EngagementAmendment, engagement: Engagement) -> None:
+    """Grow the named shift-day by the extra, keeping `M2-BE-504` true without a new stage.
+
+    The day's own agreed amount and both engagement running totals move by the same delta, so
+    `staged_total = total + amendment_delta` still holds at every statement. Nothing is funded:
+    `LEAD_ONLY` collects no platform money.
+    """
+    assert link.stage_id is not None  # noqa: S101 - `_is_day_extra` established it
+    stage = EngagementStage.objects.select_for_update().get(pk=link.stage_id)
+    stage.apply_amendment_amount(stage.amount_paise + link.delta_paise)
+    stages.add_engagement_money(
+        engagement.id,
+        staged_total_paise=link.delta_paise,
+        amendment_delta_paise=link.delta_paise,
+    )
 
 
 def _append_stage(*, link: EngagementAmendment, engagement: Engagement) -> EngagementStage:

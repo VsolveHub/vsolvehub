@@ -31,7 +31,6 @@ import {
   type ShiftDay,
 } from "../queries";
 import {
-  INELIGIBILITY_WORDING,
   RELEASE_REASON_LABEL,
   describeSelectionProblem,
 } from "../model/shift-copy";
@@ -134,7 +133,7 @@ export function CrewPanel({ day, scope, canAssign, bookedFor, remainingDays, onS
         <Skeleton className="h-32 w-full" />
       ) : roster.isError ? (
         <RosterFailure error={roster.error} onRetry={() => void roster.refetch()} />
-      ) : split.eligible.length === 0 && split.blocked.length === 0 ? (
+      ) : split.eligible.length === 0 ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-text-secondary">{t("work.crewPanel.rosterEmpty")}</p>
           <Link href="/me/crew" className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-action">
@@ -217,20 +216,6 @@ export function CrewPanel({ day, scope, canAssign, bookedFor, remainingDays, onS
               </li>
             );
           })}
-          {split.blocked.map(({ member, why }) => (
-            <li key={member.membership_id} className={cn(ROW, "border-line bg-surface-sunken opacity-70")}>
-              <span className="grid size-7 shrink-0 place-items-center rounded-full border border-line text-transparent">
-                <Pictogram name="no" size="sm" />
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-semibold text-text-secondary">{member.display_name}</span>
-                <span className="text-xs text-text-muted">
-                  {t(INELIGIBILITY_WORDING[why])}
-                  {member.gender === "" ? "" : ` · ${crewGenderLabel(member.gender, t)}`}
-                </span>
-              </span>
-            </li>
-          ))}
         </ul>
       )}
 

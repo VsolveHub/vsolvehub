@@ -20,6 +20,7 @@ import {
   type ShiftCommandScope,
   type ShiftDay,
 } from "../queries";
+import { ExtraHoursPicker } from "./extra-hours-picker";
 
 /**
  * Evening close — who came, extra hours, today's amount, one send.
@@ -50,15 +51,6 @@ export interface EveningCloseProps {
   readonly customerFirstName: string;
   /** True while the two-step send is in flight or the overtime step needs a retry. */
   readonly onBusy: (busy: boolean) => void;
-}
-
-function overtimeOptions(t: ReturnType<typeof useT>) {
-  return [
-    { value: "0", label: t("work.eveningClose.overtime.none") },
-    { value: "1", label: t("work.eveningClose.overtime.hours", { hours: 1 }) },
-    { value: "2", label: t("work.eveningClose.overtime.hours", { hours: 2 }) },
-    { value: "3", label: t("work.eveningClose.overtime.hours", { hours: 3 }) },
-  ] as const;
 }
 
 /** The amendment reason the customer reads: "2 extra hours on Day 3". */
@@ -220,13 +212,11 @@ export function EveningClose({ day, scope, canConfirm, canPropose, customerFirst
       {overtime.hourlyPaise === null ? null : (
         <div className="flex flex-col gap-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{t("work.eveningClose.extraHoursQ")}</p>
-          <ChoiceChips
+          <ExtraHoursPicker
             label={t("work.eveningClose.extraHoursLabel")}
             name="overtime-hours"
-            layout="bar"
-            options={overtimeOptions(t)}
-            value={String(hours)}
-            onChange={(value) => setHours(Number.parseInt(value, 10))}
+            hours={hours}
+            onChange={setHours}
             disabled={record.isPending || propose.isPending || !canPropose}
           />
           {overtimeHours > 0 ? (
@@ -234,6 +224,7 @@ export function EveningClose({ day, scope, canConfirm, canPropose, customerFirst
               {t("work.eveningClose.overtimeMaths", {
                 hours: overtimeHours,
                 present,
+                rate: formatMoney(overtime.hourlyPaise ?? 0),
                 amount: formatMoney(overtimePaise),
               })}
             </p>
@@ -337,13 +328,11 @@ export function ExtrasDisclosure({
         {offersOvertime ? (
           <div className="flex flex-col gap-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{t("work.eveningClose.extras.extraHours")}</p>
-            <ChoiceChips
+            <ExtraHoursPicker
               label={t("work.eveningClose.extraHoursLabel")}
               name="late-overtime-hours"
-              layout="bar"
-              options={overtimeOptions(t)}
-              value={String(hours)}
-              onChange={(value) => setHours(Number.parseInt(value, 10))}
+              hours={hours}
+              onChange={setHours}
               disabled={propose.isPending}
             />
             {hours > 0 ? (

@@ -329,6 +329,11 @@ class ShiftDaySerializer(serializers.Serializer[dict[str, Any]]):
     #: would make the guard check a day nobody is working.
     scheduled_on = serializers.DateField(read_only=True, allow_null=True)
     stage_status = serializers.CharField(read_only=True)
+    #: `upcoming` | `today` | `past` against the server's calendar day (Asia/Kolkata); null when
+    #: the day has no date. Arrival, head-count and settlement are refused while `upcoming`.
+    day_state = serializers.ChoiceField(
+        choices=("upcoming", "today", "past"), read_only=True, allow_null=True
+    )
     crew = StageCrewMemberSerializer(many=True, read_only=True)
     #: Empty on every job that asks for no men/women split, which is most of them.
     role_fulfilment = RoleFulfilmentSerializer(many=True, read_only=True)

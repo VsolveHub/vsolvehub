@@ -160,6 +160,31 @@ export function crewMathsLine(
   return `${formatMoney(perWorker)} × ${input.headcount} × ${input.days}`;
 }
 
+/**
+ * "₹850 per person per day", or null when the server's day figure does not divide exactly by the
+ * headcount — a per-person figure the lead cannot check against the server's own is not printed.
+ */
+export function perHeadDayLine(
+  t: ReturnType<typeof useT>,
+  input: { readonly leadDayReceiptPaise: number; readonly headcount: number },
+): string | null {
+  const perWorker = perWorkerDayPaise(input.leadDayReceiptPaise, input.headcount);
+  return perWorker === null
+    ? null
+    : t("work.crewOfferPopup.perHeadDay", { amount: formatMoney(perWorker) });
+}
+
+/** The men and women asked for across every role — the server's per-role numbers, added. */
+export function mixTotals(lines: readonly Schemas["CrewMixLine"][]): {
+  readonly men: number;
+  readonly women: number;
+} {
+  return {
+    men: lines.reduce((sum, line) => sum + line.men, 0),
+    women: lines.reduce((sum, line) => sum + line.women, 0),
+  };
+}
+
 /** The half of the maths line that must not be softened. */
 export function paidDailyLabel(t: ReturnType<typeof useT>): string {
   return t("work.crewOfferState.paidDaily");

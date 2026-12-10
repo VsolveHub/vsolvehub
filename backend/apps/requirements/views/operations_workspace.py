@@ -58,6 +58,7 @@ class OperationsCrewVerificationQueueView(APIView):
     @extend_schema(
         tags=["M2 - Operations"],
         operation_id="m2_operations_crew_verification_queue",
+        deprecated=True,
         parameters=[
             OpenApiParameter(
                 name="partner",
@@ -187,6 +188,7 @@ class OperationsCrewVerificationView(APIView):
     @extend_schema(
         tags=["M2 - Operations"],
         operation_id="m2_operations_crew_verify",
+        deprecated=True,
         parameters=[IDEMPOTENCY_KEY_HEADER],
         request=CrewVerificationSerializer,
         description=(
@@ -314,6 +316,7 @@ class OperationsCrewDocumentListView(APIView):
     @extend_schema(
         tags=["M2 - Operations"],
         operation_id="m2_operations_crew_documents",
+        deprecated=True,
         description=(
             "Every live identity document on one crew membership, newest version of each kind, "
             "each with a short-lived signed link to the stored file.\n\n"
@@ -379,6 +382,7 @@ class OperationsCrewDocumentDecisionView(APIView):
     @extend_schema(
         tags=["M2 - Operations"],
         operation_id="m2_operations_crew_document_review",
+        deprecated=True,
         parameters=[IDEMPOTENCY_KEY_HEADER],
         request=CrewDocumentDecisionSerializer,
         description=(

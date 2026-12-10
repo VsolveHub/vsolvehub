@@ -22,7 +22,6 @@ vi.mock("@/features/application/queries", () => ({
 vi.mock("@/features/workspace/queries", () => ({
   usePartnerWorkspaceGrants: () => ({ grants: [{ workspaceKey: "A9_STAY", commercialMode: null, actions: [] }] }),
 }));
-vi.mock("@/features/crew-offer/view/live-offer-sheet", () => ({ LiveOfferSheet: () => null }));
 vi.mock("@/features/notifications/view/notification-bell", () => ({
   NotificationNavTab: ({ label }: { label: string }) => <button type="button">{label}</button>,
 }));

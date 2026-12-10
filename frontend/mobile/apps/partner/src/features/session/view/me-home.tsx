@@ -3,7 +3,7 @@ import { hasWorkspaceAction } from "@vsolve/query/native";
 import { COLOR_TOKENS, FontScaleCap, Text, cn, useT, useTranslator } from "@vsolve/mobile-ui";
 import { useMobileLogout } from "@vsolve/mobile-core";
 import { useRouter } from "expo-router";
-import { ChevronRight, FileText, Globe, Phone, Power, ShieldCheck, User, Users, Wallet, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, FileText, Globe, IndianRupee, Phone, Power, ShieldCheck, User, Users, Wallet, type LucideIcon } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { Linking, Platform, Pressable, ScrollView, View } from "react-native";
 import { usePartnerProfile } from "@/features/profile/queries";
@@ -40,7 +40,8 @@ export function MeHome() {
       <View className="gap-1.5"><Text className="px-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("me.home.sectionNotifications")}</Text><PartnerPushPreferencesScreen embedded /></View>
       {(showMoney || canManageCrew) && <Section title={t("me.home.sectionWorkFinancials")}>
         {showMoney && <SettingsRow icon={Wallet} title={t("me.home.moneyTitle")} subtitle={t("me.home.moneySubtitle")} tone="documents" onPress={() => router.push("/money")} last={!canManageCrew} />}
-        {canManageCrew && <SettingsRow icon={Users} title={t("me.home.crewTitle")} subtitle={t("me.home.crewSubtitle")} tone="support" onPress={() => router.push("/me/crew")} last />}
+        {canManageCrew && <SettingsRow icon={Users} title={t("me.home.crewTitle")} subtitle={t("me.home.crewSubtitle")} tone="support" onPress={() => router.push("/me/crew")} />}
+        {canManageCrew && <SettingsRow icon={IndianRupee} title={t("me.home.dayRatesTitle")} subtitle={t("me.home.dayRatesSubtitle")} tone="documents" onPress={() => router.push("/me/day-rates" as never)} last />}
       </Section>}
       <Section title={t("me.home.sectionSupportSafety")}><SettingsRow icon={Phone} title={t("me.home.helplineTitle")} subtitle={`${PARTNER_SUPPORT_PHONE_DISPLAY} \u2022 ${t(PARTNER_SUPPORT_HOURS_KEY)}`} tone="support" onPress={() => { void Linking.openURL(`tel:${PARTNER_SUPPORT_PHONE}`); }} last /></Section>
       <View className="pt-2"><Button variant="outline" size="lg" block className="h-12 border-danger-line bg-surface" loading={signingOut} loadingLabel={t("common.signingOut")} onPress={() => { setSigningOut(true); void logout().finally(() => setSigningOut(false)); }}><Power size={16} color={COLOR_TOKENS.danger} />{t("common.signOut")}</Button></View>

@@ -355,6 +355,20 @@ const en: Catalog = {
     other: "Ends in {days} days. Renew it before then so your work is not interrupted.",
     one: "Ends in {days} day. Renew it before then so your work is not interrupted.",
   },
+
+  "me.home.dayRatesTitle": "My day rates",
+  "me.home.dayRatesSubtitle": "What you are paid per person per day",
+  "dayRates.title": "My day rates",
+  "dayRates.description":
+    "What you are paid for each person you send for a day, in each area you work. The customer pays you directly at the end of the day.",
+  "dayRates.loading": "Loading your day rates",
+  "dayRates.emptyTitle": "No day rates yet",
+  "dayRates.emptyBody":
+    "Day rates show up here once a crew trade is approved for you and a rate is published for your area.",
+  "dayRates.perPersonPerDay": "{amount} per person per day",
+  "dayRates.dayLength": "{hours}-hour day",
+  "dayRates.overtime": "{amount} an hour extra",
+  "dayRates.includes": "A day includes",
 };
 
 const te: Catalog = {
@@ -709,6 +723,20 @@ const te: Catalog = {
     other: "{days} రోజుల్లో ముగుస్తుంది. మీ పనికి అంతరాయం రాకుండా దానికి ముందు రెన్యూ చేయండి.",
     one: "{days} రోజులో ముగుస్తుంది. మీ పనికి అంతరాయం రాకుండా దానికి ముందు రెన్యూ చేయండి.",
   },
+
+  "me.home.dayRatesTitle": "నా రోజు రేట్లు",
+  "me.home.dayRatesSubtitle": "ఒక్కో వ్యక్తికి ఒక రోజుకు మీకు వచ్చే మొత్తం",
+  "dayRates.title": "నా రోజు రేట్లు",
+  "dayRates.description":
+    "మీరు పంపే ప్రతి వ్యక్తికి ఒక రోజుకు, మీరు పనిచేసే ప్రతి ప్రాంతంలో మీకు వచ్చే మొత్తం. కస్టమర్ రోజు చివర నేరుగా మీకు చెల్లిస్తారు.",
+  "dayRates.loading": "మీ రోజు రేట్లు లోడ్ అవుతున్నాయి",
+  "dayRates.emptyTitle": "ఇంకా రోజు రేట్లు లేవు",
+  "dayRates.emptyBody":
+    "మీకు ఒక సిబ్బంది పని ఆమోదం అయ్యి, మీ ప్రాంతానికి రేటు పెట్టాక రోజు రేట్లు ఇక్కడ కనిపిస్తాయి.",
+  "dayRates.perPersonPerDay": "ఒక్కో వ్యక్తికి రోజుకు {amount}",
+  "dayRates.dayLength": "{hours} గంటల రోజు",
+  "dayRates.overtime": "అదనపు గంటకు {amount}",
+  "dayRates.includes": "రోజులో ఉండేవి",
 };
 
 const hi: Catalog = {
@@ -1061,6 +1089,20 @@ const hi: Catalog = {
     other: "{days} दिनों में खत्म होगा। काम में रुकावट न आए इसके लिए इससे पहले रिन्यू करें।",
     one: "{days} दिन में खत्म होगा। काम में रुकावट न आए इसके लिए इससे पहले रिन्यू करें।",
   },
+
+  "me.home.dayRatesTitle": "मेरे दिन के रेट",
+  "me.home.dayRatesSubtitle": "हर व्यक्ति के एक दिन का आपको मिलने वाला पैसा",
+  "dayRates.title": "मेरे दिन के रेट",
+  "dayRates.description":
+    "आप जिस हर व्यक्ति को एक दिन के लिए भेजते हैं, उसके लिए आपके हर इलाके में आपको कितना मिलता है। ग्राहक दिन के अंत में सीधे आपको पैसे देता है।",
+  "dayRates.loading": "आपके दिन के रेट लोड हो रहे हैं",
+  "dayRates.emptyTitle": "अभी कोई दिन का रेट नहीं",
+  "dayRates.emptyBody":
+    "जब आपके लिए कोई क्रू काम मंज़ूर हो जाएगा और आपके इलाके का रेट तय होगा, तब रेट यहाँ दिखेंगे।",
+  "dayRates.perPersonPerDay": "हर व्यक्ति, प्रति दिन {amount}",
+  "dayRates.dayLength": "{hours} घंटे का दिन",
+  "dayRates.overtime": "हर अतिरिक्त घंटे के {amount}",
+  "dayRates.includes": "दिन में शामिल",
 };
 
 export const catalogsByLocale: Record<Locale, Catalog> = {

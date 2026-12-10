@@ -31,6 +31,7 @@ from .m2_crew import (
     PartnerCrewCollectionView,
     PartnerCrewDetailView,
     PartnerCrewDocumentView,
+    PartnerCrewRestoreView,
     _crew_entry,
     _crew_membership_or_404,
 )
@@ -141,6 +142,7 @@ __all__ = [
     "PartnerCrewCollectionView",
     "PartnerCrewDetailView",
     "PartnerCrewDocumentView",
+    "PartnerCrewRestoreView",
     "PartnerDocumentAccessView",
     "PartnerDocumentCreateView",
     "PartnerDocumentUploadView",

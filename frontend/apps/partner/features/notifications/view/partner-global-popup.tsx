@@ -3,6 +3,7 @@
 import { hasRole, useCurrentSession, useSwitchRole } from "@vsolve/query";
 import { useEffect } from "react";
 
+import { usePartnerApplication } from "@/features/application/queries";
 import { getApiClient } from "@/lib/api/browser";
 import { PARTNER_ROLE } from "@/features/session/partner-shell";
 
@@ -36,6 +37,10 @@ export function PartnerGlobalPopup() {
   // a reconnect after every sign-in.
   const partnerReady = !session.isPending && hasPartner && activeRole === PARTNER_ROLE;
 
+  // Crew offers go to approved Partners only — the same gate the old crew-offer sheet had.
+  const application = usePartnerApplication({ enabled: partnerReady });
+  const isApproved = application.data?.status === "APPROVED";
+
   return (
     <PartnerLiveDelivery
       offersEnabled={partnerReady && isReceivingOffers}
@@ -44,6 +49,8 @@ export function PartnerGlobalPopup() {
       // five-minute clock must be interrupted whether or not they pressed Go
       // Online for same-day work. Only the A1 stream stays presence-gated.
       invitationsEnabled={partnerReady}
+      // Dispatched by capability and area, like the fixed-visit offer: presence is not a gate.
+      crewOffersEnabled={partnerReady && isApproved}
     />
   );
 }

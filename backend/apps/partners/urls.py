@@ -41,6 +41,7 @@ from apps.partners.views import (
     PartnerCrewCollectionView,
     PartnerCrewDetailView,
     PartnerCrewDocumentView,
+    PartnerCrewRestoreView,
     PartnerDocumentAccessView,
     PartnerDocumentCreateView,
     PartnerDocumentUploadView,
@@ -60,6 +61,10 @@ from apps.partners.views import (
     RequiredPartnerConsentListView,
 )
 from apps.partners.views.operations import PartnerImportView
+from apps.partners.views.operations_capabilities import (
+    OperationsCapabilityDecisionView,
+    OperationsCapabilityRequestListView,
+)
 
 urlpatterns = [
     path("service-areas/", ApplicantServiceAreaListView.as_view(), name="partner-service-areas"),
@@ -169,9 +174,24 @@ urlpatterns = [
         name="m2-partner-crew-archive",
     ),
     path(
+        "partner/crew/<uuid:membership_id>/restore/",
+        PartnerCrewRestoreView.as_view(),
+        name="m2-partner-crew-restore",
+    ),
+    path(
         "partner/crew/<uuid:membership_id>/availability/",
         PartnerCrewAvailabilityView.as_view(),
         name="m2-partner-crew-availability",
+    ),
+    path(
+        "operations/capability-requests/",
+        OperationsCapabilityRequestListView.as_view(),
+        name="operations-capability-request-list",
+    ),
+    path(
+        "operations/capability-requests/<uuid:capability_id>/decision/",
+        OperationsCapabilityDecisionView.as_view(),
+        name="operations-capability-decision",
     ),
     path(
         "operations/partner-applications/",

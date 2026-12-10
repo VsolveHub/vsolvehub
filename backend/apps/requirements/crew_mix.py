@@ -298,18 +298,11 @@ def role_codes(requirement: CustomerRequirement) -> frozenset[str]:
     return frozenset(line.role_code for line in mix_lines(requirement))
 
 
-def roster_mix(partner: PartnerProfile, *, verified_only: bool = False) -> RosterMix:
-    """Count a lead's active roster by gender.
-
-    `verified_only` is the same distinction `crew_dispatch.verified_roster_size` already draws:
-    active membership is right for a quote, where a lead may still be verifying people, and
-    verified is right for a booking that confirms a crew today.
-    """
+def roster_mix(partner: PartnerProfile) -> RosterMix:
+    """Count a lead's active roster by gender."""
     rows = PartnerCrewMembership.objects.filter(
         partner=partner, status=PartnerCrewMembership.Status.ACTIVE
     )
-    if verified_only:
-        rows = rows.filter(documents_verified_at__isnull=False)
 
     men = women = unknown = 0
     for gender in rows.values_list("crew_member__gender", flat=True):

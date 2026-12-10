@@ -10,8 +10,9 @@ export default async function ReviewsPage({
   const tab = Array.isArray(query.tab) ? query.tab[0] : query.tab;
   const applicant = Array.isArray(query.applicant) ? query.applicant[0] : query.applicant;
 
+  // Crew documents are no longer reviewed. A bookmark to that tab lands on the crew leads instead.
   if (tab === "crew-documents") {
-    redirect("/operations/partners?mode=crew-documents");
+    redirect("/operations/partners?mode=crew-leads");
   }
 
   if (applicant && applicant.trim()) {

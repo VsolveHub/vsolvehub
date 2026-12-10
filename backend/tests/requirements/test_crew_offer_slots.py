@@ -276,12 +276,19 @@ def test_a_customer_read_moves_a_cascade_the_beat_has_not_reached(world: M2World
     The lapsed offer is expired and the cascade advanced by the Customer's own read of the
     request, so "finding your crew" cannot outlive every offer on it. With no configured cascade
     policy the advance parks the booking as exhausted, which is the honest answer here.
+
+    "No worker" has to be true of the roster too: an active person counts toward eligibility since
+    10 December 2026, so every vendor's crew are archived or the cascade would rightly offer the job
+    again.
     """
     requirement = submitted_requirement(world=world)
     booking = _rate_card_booking(world=world, requirement=requirement)
     invitation = invitation_for(requirement=requirement, partner=world.vendor)
     VendorInvitation.objects.filter(pk=invitation.pk).update(
         responds_by=timezone.now() - timedelta(seconds=1)
+    )
+    PartnerCrewMembership.objects.all().update(
+        status=PartnerCrewMembership.Status.ARCHIVED, archived_at=timezone.now()
     )
 
     response = world.customer_client.get(f"/api/v1/requirements/{requirement.id}/rate-card/")

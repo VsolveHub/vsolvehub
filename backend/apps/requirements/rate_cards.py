@@ -32,7 +32,7 @@ from apps.identity.models import User
 from apps.locations.models import ServiceArea
 from apps.partners.capabilities import assert_rate_meets_wage_floor
 from apps.partners.exceptions import PartnerDomainError
-from apps.partners.models import Skill
+from apps.partners.models import PartnerCapability, PartnerProfile, Skill
 from apps.requirements.exceptions import (
     LifecycleNotSupportedError,
     PolicyUnavailableError,
@@ -449,3 +449,86 @@ def published_rate_cards(*, service_area_id: uuid.UUID | None = None) -> list[Ra
     if service_area_id is not None:
         queryset = queryset.filter(service_area_id=service_area_id)
     return list(queryset.order_by("service_area__slug", "skill__code", "-effective_from"))
+
+
+@dataclass(frozen=True, slots=True)
+class PartnerDayRate:
+    """One row of a lead's own price list: a trade, a city, and what they receive per head per day.
+
+    Carries **only the lead's side** of the card. The Customer's all-inclusive rate, the booking
+    fee and the supervision split are never here, for the same reason `CrewOffer` omits them: a
+    lead shown the Customer's number would reasonably expect to receive it.
+    """
+
+    capability_id: uuid.UUID
+    trade_name: str
+    service_area_id: uuid.UUID
+    service_area_name: str
+    lead_day_receipt_paise: int
+    overtime_hourly_paise: int
+    standard_day_hours: int
+    inclusions: list[str]
+    effective_from: date
+
+
+def partner_day_rates(partner: PartnerProfile) -> list[PartnerDayRate]:
+    """Every day rate this lead works to: approved A3 capability x active area with a live card.
+
+    The same intersection `record_acceptances_for_approved_capability` uses — the Partner's active
+    service areas, narrowed (never widened) by the capability's own areas — and the same live-card
+    rule as `live_rate_card`. An area with no published card contributes no row: an empty list is
+    the honest answer to "what is my rate", not a placeholder.
+    """
+    today = timezone.localdate()
+    rows: list[PartnerDayRate] = []
+    capabilities = (
+        PartnerCapability.objects.select_related("variant")
+        .prefetch_related("service_areas")
+        .filter(
+            partner=partner,
+            status=PartnerCapability.Status.APPROVED,
+            archetype=A3,
+        )
+        .order_by("variant__name")
+    )
+    active_areas = {
+        link.service_area_id: link.service_area
+        for link in partner.service_area_links.filter(is_active=True).select_related("service_area")
+    }
+    for capability in capabilities:
+        configuration = (
+            capability.variant.m2_configurations.filter(status="ACTIVE")
+            .select_related("wage_floor_skill")
+            .first()
+        )
+        if configuration is None or configuration.wage_floor_skill is None:
+            continue
+        scoped = {area.id for area in capability.service_areas.all()}
+        for area_id, area in sorted(active_areas.items(), key=lambda item: item[1].name):
+            if scoped and area_id not in scoped:
+                continue
+            card = (
+                RateCard.objects.filter(
+                    service_area_id=area_id,
+                    skill=configuration.wage_floor_skill,
+                    effective_from__lte=today,
+                )
+                .order_by("-effective_from", "-created_at")
+                .first()
+            )
+            if card is None:
+                continue
+            rows.append(
+                PartnerDayRate(
+                    capability_id=capability.id,
+                    trade_name=capability.variant.name,
+                    service_area_id=area.id,
+                    service_area_name=area.name,
+                    lead_day_receipt_paise=card.lead_day_receipt_paise,
+                    overtime_hourly_paise=card.overtime_hourly_paise,
+                    standard_day_hours=card.standard_day_hours,
+                    inclusions=[str(item) for item in card.inclusions],
+                    effective_from=card.effective_from,
+                )
+            )
+    return rows

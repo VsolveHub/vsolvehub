@@ -32,7 +32,12 @@ from apps.requirements.models import (
     ShiftAttendance,
 )
 
-from .base import _assert_workforce_stage, _locked_stage, ensure_attendance
+from .base import (
+    _assert_workforce_stage,
+    _locked_stage,
+    assert_day_has_started,
+    ensure_attendance,
+)
 from .crew import assigned_crew
 from .settlement import _refresh_settlement
 
@@ -70,6 +75,7 @@ def confirm_shift_arrival(*, stage_id: uuid.UUID, actor: User) -> ShiftAttendanc
     attendance = ensure_attendance(stage=stage)
     if attendance.arrival_confirmed_at is not None:
         return attendance
+    assert_day_has_started(stage)
     if not assigned_crew(stage):
         raise StageTransitionError(
             "Name the workers coming to this shift before confirming they arrived.",
@@ -141,6 +147,7 @@ def confirm_attendance(
     stage = _locked_stage(stage_id)
     engagement = _assert_workforce_stage(stage)
     attendance = ensure_attendance(stage=stage)
+    assert_day_has_started(stage)
     if attendance.arrival_confirmed_at is None:
         raise StageTransitionError("Confirm the crew arrived before recording the day.")
     if attendance.status in (
@@ -222,6 +229,7 @@ def respond_attendance(
     stage = _locked_stage(stage_id)
     engagement = _assert_workforce_stage(stage)
     attendance = ensure_attendance(stage=stage)
+    assert_day_has_started(stage)
     if attendance.status == ShiftAttendance.Status.PENDING:
         raise StageTransitionError("The supervisor has not recorded this day yet.")
     if attendance.status in (

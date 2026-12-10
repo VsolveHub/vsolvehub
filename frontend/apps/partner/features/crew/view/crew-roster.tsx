@@ -4,9 +4,9 @@ import { Badge, Button, Card, ConfirmAction, EmptyState, cn, useT } from "@vsolv
 import { useState } from "react";
 
 import { AsyncSection, type AsyncState } from "@/components/async-section";
-import { Pictogram, type PictogramName } from "@/components/pictogram";
+import { Pictogram } from "@/components/pictogram";
 
-import { outstandingDocumentKinds, type CrewRow, type RosterView } from "../adapters/roster";
+import type { CrewRow, RosterView } from "../adapters/roster";
 import { crewGenderLabel } from "./crew-gender";
 
 /**
@@ -29,40 +29,18 @@ import { crewGenderLabel } from "./crew-gender";
  * shift starts, is the difference between a two-minute fix and a phone call at
  * seven in the morning from a site.
  *
- * ## Archived stays visible
+ * ## Removed people stay findable
  *
- * Seasonal labour is the normal case. Someone let go in March comes back in
- * September, and `add_crew_member` reinstates rather than duplicating — but only
- * if the Partner can find them. A hidden archive is one that gets re-entered by
- * hand, which breaks the double-booking check that global identity exists for.
+ * Seasonal labour is the normal case. Someone let go in March comes back in September, and
+ * "Add back" reinstates their membership rather than creating a second one — but only if the
+ * Partner can find them. A person who never worked a day can be deleted for good; anybody who
+ * did stays on the removed list because that day still reads their name, and the server says so.
  *
- * ## Restyled: avatar-grid (Task 12, tap-first redesign)
+ * ## Nobody checks documents
  *
- * Presentation only. `activeMembers`/`archivedMembers` still come from
- * `adapters/roster.ts` unchanged, `CrewRosterProps` is unchanged, and every
- * command (`onAdd`, `onArchive`, retry) is wired exactly as before — only
- * `CrewCard`'s internals and the two list containers changed shape.
- *
- * Each person gets a gradient-filled circular avatar carrying their initials
- * (`initialsFor` — the same slice-first-two-words pattern the customer app's
- * `ProfileMark` already uses for the same fallback-avatar purpose) with a
- * small status dot: green check once `documentsVerified`, orange clock while
- * it is not yet, grey cross once archived (`avatarStatusFor`). There is no
- * fourth membership status to draw a dot for — `CREW_STATUSES` is exactly
- * `ACTIVE`/`ARCHIVED` (`features/capability/adapters/wire.ts`) — so "pending"
- * reads as "documents not checked yet" rather than an invented state, and the
- * existing "Documents checked"/"Documents not checked" badge stays exactly as
- * it was rather than being replaced by the dot, so nothing already on screen
- * is lost.
- *
- * No `Crew.dc.html` canvas exists anywhere in this repository to transcribe
- * pixel values from (confirmed absent from the whole tree, not merely
- * unread), so — like Task 10's Money screen hit the same gap and resolved it
- * — this is pattern-matched from the brief's own text description plus this
- * app's already-approved tokens: the avatar gradient is `me-home.tsx`'s exact
- * `linear-gradient(150deg, navy-300, navy-500)` treatment, and the warning
- * banner's icon follows `earnings-panel.tsx`'s established icon-plus-text
- * pattern for a `warning-surface` card.
+ * A person counts toward the roster the moment the lead adds them, so there is no "documents
+ * checked" state to show and no upload to ask for. The avatar is initials on a gradient circle,
+ * the same fallback-avatar pattern the customer app's `ProfileMark` uses.
  */
 
 export interface CrewRosterProps {
@@ -70,9 +48,15 @@ export interface CrewRosterProps {
   readonly onAdd: () => void;
   readonly onArchive: (membershipId: string) => void;
   readonly onEdit: (row: CrewRow) => void;
+  readonly onRestore: (membershipId: string) => void;
+  readonly onDelete: (membershipId: string) => void;
   readonly archivingId?: string | null;
-  /** Set when archiving was refused — a future assignment, most often. */
+  readonly restoringId?: string | null;
+  readonly deletingId?: string | null;
+  /** Set when removing was refused — a future assignment, most often. */
   readonly archiveError?: { readonly membershipId: string; readonly message: string } | null;
+  /** Set when adding back or deleting was refused — a person who worked a day, for a delete. */
+  readonly removedError?: { readonly membershipId: string; readonly message: string } | null;
   readonly onRetry?: () => void;
   readonly className?: string;
 }
@@ -82,8 +66,13 @@ export function CrewRoster({
   onAdd,
   onArchive,
   onEdit,
+  onRestore,
+  onDelete,
   archivingId = null,
+  restoringId = null,
+  deletingId = null,
   archiveError = null,
+  removedError = null,
   onRetry,
   className,
 }: CrewRosterProps) {
@@ -151,21 +140,26 @@ export function CrewRoster({
           {view.archived.length > 0 ? (
             <details className="rounded-card border border-line bg-surface p-4">
               <summary className="cursor-pointer text-sm font-semibold text-text">
-                {t("crew.roster.archivedSummary", { count: view.archived.length })}
+                {t("crew.roster.removedSummary", { count: view.archived.length })}
               </summary>
               <p className="mt-2 text-sm leading-6 text-text-secondary">
-                {t("crew.roster.archivedHint")}
+                {t("crew.roster.removedHint")}
               </p>
-              <ul className="mt-3 flex list-none flex-col gap-2.5 p-0">
+              <ul className="mt-3 flex list-none flex-col gap-3 p-0">
                 {view.archived.map((row) => (
-                  <li
-                    key={row.membershipId}
-                    className="flex items-center gap-2.5 text-sm text-text-secondary"
-                  >
-                    <CrewAvatar name={row.name} status={avatarStatusFor(row)} size="sm" />
-                    <span>
-                      {row.name} <span className="text-text-muted">· {row.phoneMasked}</span>
-                    </span>
+                  <li key={row.membershipId}>
+                    <RemovedPerson
+                      row={row}
+                      restoring={restoringId === row.membershipId}
+                      deleting={deletingId === row.membershipId}
+                      error={
+                        removedError?.membershipId === row.membershipId
+                          ? removedError.message
+                          : null
+                      }
+                      onRestore={() => onRestore(row.membershipId)}
+                      onDelete={() => onDelete(row.membershipId)}
+                    />
                   </li>
                 ))}
               </ul>
@@ -178,30 +172,8 @@ export function CrewRoster({
 }
 
 /* ---------------------------------------------------------------------------
-   The avatar: initials on a gradient circle, a status dot at the corner
+   The avatar: initials on a gradient circle
    --------------------------------------------------------------------------- */
-
-type CrewAvatarStatus = "verified" | "pending" | "archived";
-
-/**
- * Derives the dot purely from fields `describeRoster` already publishes on
- * `CrewRow` — no new data, no invented membership state. `isArchived` first:
- * an archived person's documents stop mattering to the dot the moment they
- * are off the roster, even if they were verified before.
- */
-function avatarStatusFor(row: CrewRow): CrewAvatarStatus {
-  if (row.isArchived) return "archived";
-  return row.documentsVerified ? "verified" : "pending";
-}
-
-const STATUS_STYLE: Record<CrewAvatarStatus, { readonly dot: string; readonly icon: PictogramName }> = {
-  verified: { dot: "bg-success-text", icon: "yes" },
-  // "later" rather than "time"/"now": the icon this codebase already uses for
-  // an on-hold/not-yet state (earnings-panel.tsx's "On hold" plate), not a
-  // duration-elapsed one.
-  pending: { dot: "bg-warning-text", icon: "later" },
-  archived: { dot: "bg-text-muted", icon: "no" },
-};
 
 /** First letter of up to the first two words, same slicing `ProfileMark` (customer app) uses. */
 function initialsFor(name: string): string {
@@ -216,56 +188,36 @@ function initialsFor(name: string): string {
 
 function CrewAvatar({
   name,
-  status,
+  removed = false,
   size = "md",
 }: {
   name: string;
-  status: CrewAvatarStatus;
+  removed?: boolean;
   size?: "sm" | "md";
 }) {
-  const style = STATUS_STYLE[status];
   const initials = initialsFor(name);
 
   return (
-    <span className="relative inline-flex shrink-0">
-      <span
-        aria-hidden
-        className={cn(
-          "grid place-items-center rounded-full font-bold text-surface",
-          size === "md" ? "h-14 w-14 text-base" : "h-9 w-9 text-xs",
-          // Archived gets the same gradient formula in muted warm neutrals
-          // rather than the vivid navy used for an active person — reinforcing
-          // "not currently on the roster" through tokens already in
-          // tokens.css, not a new colour.
-          status === "archived"
-            ? "bg-[linear-gradient(150deg,var(--color-warm-300)_0%,var(--color-warm-500)_100%)]"
-            : "bg-[linear-gradient(150deg,var(--color-navy-300)_0%,var(--color-navy-500)_100%)]",
-        )}
-      >
-        {initials || <Pictogram name="crew" size={size === "md" ? "md" : "sm"} />}
-      </span>
-      <span
-        aria-hidden
-        className={cn(
-          "absolute -bottom-0.5 -right-0.5 grid place-items-center rounded-full ring-2 ring-surface",
-          size === "md" ? "h-5 w-5" : "h-4 w-4",
-          style.dot,
-        )}
-      >
-        {/* Both badge sizes resolve to `xs`. The small variant asked for 10px,
-            which is off the five-step scale — and never rendered at 10px
-            anyway, because the old className lost its fight with the
-            component's hard-coded default and drew at 24px, overflowing a
-            16px dot. 12px is the nearest scale step and the first size this
-            badge has actually had. */}
-        <Pictogram name={style.icon} size="xs" className="text-surface" />
-      </span>
+    <span
+      aria-hidden
+      className={cn(
+        "grid shrink-0 place-items-center rounded-full font-bold text-surface",
+        size === "md" ? "h-14 w-14 text-base" : "h-9 w-9 text-xs",
+        // A removed person gets the same gradient formula in muted warm neutrals rather than the
+        // vivid navy of an active one — "not currently on the roster", through tokens already in
+        // tokens.css, not a new colour.
+        removed
+          ? "bg-[linear-gradient(150deg,var(--color-warm-300)_0%,var(--color-warm-500)_100%)]"
+          : "bg-[linear-gradient(150deg,var(--color-navy-300)_0%,var(--color-navy-500)_100%)]",
+      )}
+    >
+      {initials || <Pictogram name="crew" size={size === "md" ? "md" : "sm"} />}
     </span>
   );
 }
 
 /* ---------------------------------------------------------------------------
-   One person, active
+   One person, active: Edit · Remove
    --------------------------------------------------------------------------- */
 
 function CrewCard({
@@ -286,43 +238,23 @@ function CrewCard({
 
   return (
     <Card className="flex flex-col items-center gap-2.5 p-4 text-center">
-      <CrewAvatar name={row.name} status={avatarStatusFor(row)} />
+      <CrewAvatar name={row.name} />
 
       <div className="min-w-0">
         <p className="text-sm font-semibold text-text">{row.name}</p>
-        {/* Masked at the server. A roster read on a shared site phone is a
-            contact export waiting to happen, and the Partner who needs the
-            full number already has it. */}
+        {/* Masked at the server. A roster read on a shared site phone is a contact export
+            waiting to happen, and the Partner who needs the full number already has it. */}
         <p className="text-xs text-text-muted">{row.phoneMasked}</p>
       </div>
 
       <div className="flex flex-wrap justify-center gap-1.5">
         {row.isSupervisor ? <Badge tone="info">{t("crew.roster.supervisorBadge")}</Badge> : null}
-        <Badge tone={row.documentsVerified ? "success" : "neutral"}>
-          {row.documentsVerified ? t("crew.roster.documentsChecked") : t("crew.roster.documentsNotChecked")}
-        </Badge>
         {/* Only the gap is called out. A recorded gender is not news and a badge for it on
             every card would bury the one row that needs attention. */}
         {row.gender === "" ? null : (
           <Badge tone="neutral">{crewGenderLabel(row.gender, t)}</Badge>
         )}
       </div>
-
-      {row.skillCodes.length > 0 ? (
-        <p className="text-xs text-text-secondary">{row.skillCodes.join(" · ")}</p>
-      ) : null}
-
-      {/* Two unverified states that look identical on a badge and mean opposite things. A row
-          with nothing uploaded is the Partner's move; a row with a file on it is Operations'.
-          Collapsing them is why every worker read as "waiting on Vsolve" and nobody sent
-          anything. */}
-      {!row.documentsVerified ? (
-        <p className="text-xs leading-5 text-text-muted">
-          {outstandingDocumentKinds(row).length > 0
-            ? t("crew.roster.sendIdHint")
-            : t("crew.roster.withOperationsHint")}
-        </p>
-      ) : null}
 
       {error ? (
         <p role="alert" className="text-xs text-danger-text">
@@ -337,30 +269,103 @@ function CrewCard({
         <Button
           variant="ghost"
           loading={pending}
-          loadingLabel={t("crew.roster.archiving")}
+          loadingLabel={t("crew.roster.removing")}
           onClick={() => setConfirming(true)}
         >
-          {t("crew.roster.archive")}
+          {t("crew.roster.remove")}
         </Button>
       </div>
 
       <ConfirmAction
         open={confirming}
         onOpenChange={setConfirming}
-        title={t("crew.roster.archiveConfirmTitle", { name: row.name })}
-        consequence={t("crew.roster.archiveConsequence")}
-        confirmLabel={t("crew.roster.archive")}
+        title={t("crew.roster.removeConfirmTitle", { name: row.name })}
+        consequence={t("crew.roster.removeConsequence")}
+        confirmLabel={t("crew.roster.remove")}
         pending={pending}
         onConfirm={() => {
           setConfirming(false);
           onArchive();
         }}
       />
-
     </Card>
   );
 }
 
+/* ---------------------------------------------------------------------------
+   One person, removed: Add back · Delete
+   --------------------------------------------------------------------------- */
+
+function RemovedPerson({
+  row,
+  restoring,
+  deleting,
+  error,
+  onRestore,
+  onDelete,
+}: {
+  row: CrewRow;
+  restoring: boolean;
+  deleting: boolean;
+  error: string | null;
+  onRestore: () => void;
+  onDelete: () => void;
+}) {
+  const t = useT();
+  const [confirming, setConfirming] = useState(false);
+  const busy = restoring || deleting;
+
+  return (
+    <div className="flex flex-col gap-2 rounded-control border border-line p-3">
+      <div className="flex items-center gap-2.5 text-sm text-text-secondary">
+        <CrewAvatar name={row.name} removed size="sm" />
+        <span className="min-w-0">
+          {row.name} <span className="text-text-muted">· {row.phoneMasked}</span>
+        </span>
+      </div>
+
+      {error ? (
+        <p role="alert" className="text-xs leading-5 text-danger-text">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          disabled={busy}
+          loading={restoring}
+          loadingLabel={t("crew.roster.addingBack")}
+          onClick={onRestore}
+        >
+          {t("crew.roster.addBack")}
+        </Button>
+        <Button
+          variant="ghost"
+          disabled={busy}
+          loading={deleting}
+          loadingLabel={t("crew.roster.deleting")}
+          onClick={() => setConfirming(true)}
+        >
+          {t("crew.roster.delete")}
+        </Button>
+      </div>
+
+      <ConfirmAction
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t("crew.roster.deleteConfirmTitle", { name: row.name })}
+        consequence={t("crew.roster.deleteConsequence")}
+        confirmLabel={t("crew.roster.delete")}
+        pending={deleting}
+        onConfirm={() => {
+          setConfirming(false);
+          onDelete();
+        }}
+      />
+    </div>
+  );
+}
 
 /**
  * The one roster gap with a consequence a Partner cannot see coming.

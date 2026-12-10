@@ -1,12 +1,16 @@
 "use client";
 
 import { request } from "@vsolve/api-client";
-import { describeError, m2QueryKeys, queryKeys, useServerCountdown } from "@vsolve/query";
-import { Button, Dialog, ErrorState, Spinner, formatMoney, useT } from "@vsolve/ui";
+import { describeError, m2QueryKeys, queryKeys } from "@vsolve/query";
+import { ErrorState, Spinner, formatMoney, useT } from "@vsolve/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Clock } from "lucide-react";
+import { Clock } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { crewOffersKey, usePartnerCrewOffers } from "@/features/crew-offer/queries";
+import { isOfferLive } from "@/features/crew-offer/model/offer-state";
+import { CrewOfferPopup } from "@/features/crew-offer/view/crew-offer-popup";
 import { isUnread } from "@/features/notifications/model/feed";
 import { NOTIFICATION_AUDIENCE } from "@/features/notifications/queries";
 import {
@@ -23,56 +27,17 @@ import { DeclineDialog } from "@/features/enquiry/view/decline-dialog";
 import { RequirementSummary } from "@/features/enquiry/view/requirement-summary";
 import { getApiClient } from "@/lib/api/browser";
 
+import { OfferAlertDialog } from "./offer-alert-dialog";
 import { useBookingAlertSound } from "./use-booking-alert-sound";
 import { stopBookingAlertLoop } from "./booking-alert-audio";
 
 const LIVE_INVITATION_PURPOSE = "m2.invitation.received";
+/** The crew-offer notification (A3). It only refreshes the crew-offer list; see the stream handler. */
+const CREW_OFFER_PURPOSE = "m2.crew_offer.invited";
 /** The fixed-visit offer (1.52.0): a Customer-chosen time, first professional to take it wins. */
 const LIVE_FIXED_VISIT_PURPOSE = "m2.fixed_visit_offer.received";
 const LIVE_INVITATION_PURPOSES = new Set([LIVE_INVITATION_PURPOSE, LIVE_FIXED_VISIT_PURPOSE]);
 const LIVE_BOOKING_POLL_MS = 10_000;
-
-function BookingPopupTimer({
-  deadlineIso,
-  onExpired,
-}: {
-  deadlineIso: string;
-  onExpired?: () => void;
-}) {
-  const countdown = useServerCountdown(deadlineIso, 1000);
-  const t = useT();
-
-  useEffect(() => {
-    if (countdown?.isExpired) onExpired?.();
-  }, [countdown?.isExpired, onExpired]);
-
-  if (countdown === null) return null;
-
-  return (
-    <div
-      className="flex flex-col items-center rounded-card border-2 border-warning-line bg-warning-surface px-4 py-4"
-      role="timer"
-      aria-live="polite"
-    >
-      <p className="text-xs font-semibold uppercase tracking-wide text-warning-text">
-        {t("notifications.liveBooking.timer.label")}
-      </p>
-      <p
-        className={`mt-1 font-mono text-4xl font-bold tabular-nums ${
-          countdown.isExpired ? "text-text-muted" : "text-warning-text"
-        }`}
-      >
-        <span aria-hidden>{countdown.isExpired ? "0:00" : countdown.display}</span>
-        <span className="sr-only">{countdown.announce}</span>
-      </p>
-      <p className="mt-1 text-center text-xs leading-5 text-warning-text/90">
-        {countdown.isExpired
-          ? t("notifications.liveBooking.timer.expired")
-          : t("notifications.liveBooking.timer.running")}
-      </p>
-    </div>
-  );
-}
 
 function isLiveBookingNotification(notification: {
   purpose: string;
@@ -102,12 +67,14 @@ interface LiveOfferSignal {
 
 type LiveBooking =
   | { kind: "offer"; offerId: string; payload: LiveOfferSignal }
+  /** A crew offer (A3): a lead is asked to take N people for D days, on a two-minute clock. */
+  | { kind: "crew_offer"; invitationId: string }
   | { kind: "invitation"; invitationId: string; title: string; body: string };
 
 function bookingKey(booking: LiveBooking): string {
-  return booking.kind === "offer"
-    ? `offer:${booking.offerId}`
-    : `invitation:${booking.invitationId}`;
+  if (booking.kind === "offer") return `offer:${booking.offerId}`;
+  if (booking.kind === "crew_offer") return `crew:${booking.invitationId}`;
+  return `invitation:${booking.invitationId}`;
 }
 
 /**
@@ -119,9 +86,10 @@ function bookingKey(booking: LiveBooking): string {
 function enqueueBooking(queue: LiveBooking[], booking: LiveBooking): LiveBooking[] {
   if (queue.some((pending) => bookingKey(pending) === bookingKey(booking))) return queue;
   if (booking.kind === "invitation") return [...queue, booking];
+  // A crew offer runs on the same two-minute clock as an A1 offer, so it queues with them.
   let lastOffer = -1;
   queue.forEach((pending, index) => {
-    if (pending.kind === "offer") lastOffer = index;
+    if (pending.kind === "offer" || pending.kind === "crew_offer") lastOffer = index;
   });
   return [...queue.slice(0, lastOffer + 1), booking, ...queue.slice(lastOffer + 1)];
 }
@@ -139,13 +107,6 @@ function formatWhen(instant: string | null | undefined): string | null {
 
 function findOffer(pages: { results: Offer[] }[] | undefined, offerId: string): Offer | undefined {
   return pages?.flatMap((page) => page.results).find((offer) => offer.id === offerId);
-}
-
-function bookingActionProps(onUserAction: () => void) {
-  return {
-    "data-booking-alert-action": true,
-    onPointerDown: () => onUserAction(),
-  } as const;
 }
 
 function OfferBookingPopup({
@@ -189,104 +150,73 @@ function OfferBookingPopup({
   const errorMessage = command.isError ? describeError(command.error, "mutation").message : null;
 
   return (
-    <Dialog
-      open
-      onOpenChange={(next) => {
-        if (!next) handleDismiss();
-      }}
+    <OfferAlertDialog
       title={t("notifications.offerPopup.title")}
       description={t("notifications.offerPopup.description")}
+      waitingCount={waitingCount}
+      deadlineIso={deadlineIso}
+      onExpired={handleDismiss}
+      alert={{
+        title: t("notifications.offerPopup.actionNeeded.title"),
+        message: t("notifications.offerPopup.actionNeeded.message"),
+      }}
       dismissable={!isBusy}
-      footer={
-        <>
-          <Button
-            variant="outline"
-            onClick={() => handleCommand("decline")}
-            disabled={isBusy}
-            {...bookingActionProps(onUserAction)}
-          >
-            {t("notifications.liveBooking.decline")}
-          </Button>
-          <Button
-            onClick={() => handleCommand("accept")}
-            loading={isBusy}
-            loadingLabel={t("notifications.liveBooking.accepting")}
-            {...bookingActionProps(onUserAction)}
-          >
-            {t("notifications.liveBooking.accept")}
-          </Button>
-        </>
-      }
+      onDismiss={handleDismiss}
+      onUserAction={onUserAction}
+      decline={{
+        label: t("notifications.liveBooking.decline"),
+        onPress: () => handleCommand("decline"),
+        disabled: isBusy,
+      }}
+      accept={{
+        label: t("notifications.liveBooking.accept"),
+        loadingLabel: t("notifications.liveBooking.accepting"),
+        onPress: () => handleCommand("accept"),
+        loading: isBusy,
+      }}
+      error={errorMessage ? { title: t("notifications.offerPopup.updateError"), message: errorMessage } : null}
     >
-      <div className="flex flex-col gap-4">
-        {waitingCount > 0 ? (
-          <p aria-live="polite" className="text-xs font-semibold text-text-secondary">
-            {t("notifications.liveBooking.waitingCount", { count: waitingCount })}
-          </p>
-        ) : null}
-
-        {deadlineIso ? (
-          <BookingPopupTimer deadlineIso={deadlineIso} onExpired={handleDismiss} />
-        ) : null}
-
-        <div className="flex items-start gap-3 rounded-card border border-warning-line bg-warning-surface p-4">
-          <AlertTriangle className="mt-0.5 size-6 shrink-0 text-warning-text" aria-hidden />
-          <div className="min-w-0">
-            <p className="font-semibold text-warning-text">
-              {t("notifications.offerPopup.actionNeeded.title")}
-            </p>
-            <p className="mt-1 text-sm leading-6 text-warning-text/90">
-              {t("notifications.offerPopup.actionNeeded.message")}
-            </p>
-          </div>
+      {detailsLoading ? (
+        <div className="flex items-center gap-2 py-4 text-sm text-text-secondary">
+          <Spinner size="sm" />
+          {t("notifications.liveBooking.loadingServiceDetails")}
         </div>
-
-        {detailsLoading ? (
-          <div className="flex items-center gap-2 py-4 text-sm text-text-secondary">
-            <Spinner size="sm" />
-            {t("notifications.liveBooking.loadingServiceDetails")}
+      ) : offer === undefined ? (
+        /* The list settled without this offer in it. Say so — a made-up
+           service name here would be the mock request this popup replaced. */
+        <p className="py-2 text-sm leading-6 text-text-secondary">
+          {t("notifications.offerPopup.detailsUnavailable")}
+        </p>
+      ) : (
+        <>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
+              {t("notifications.liveBooking.service")}
+            </p>
+            <p className="mt-1 text-lg font-bold text-text">{serviceLabel}</p>
+            {area ? <p className="mt-1 text-sm text-text-secondary">{area}</p> : null}
           </div>
-        ) : offer === undefined ? (
-          /* The list settled without this offer in it. Say so — a made-up
-             service name here would be the mock request this popup replaced. */
-          <p className="py-2 text-sm leading-6 text-text-secondary">
-            {t("notifications.offerPopup.detailsUnavailable")}
-          </p>
-        ) : (
-          <>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                {t("notifications.liveBooking.service")}
-              </p>
-              <p className="mt-1 text-lg font-bold text-text">{serviceLabel}</p>
-              {area ? <p className="mt-1 text-sm text-text-secondary">{area}</p> : null}
+
+          {when ? (
+            <div className="flex items-center gap-2 text-sm text-text-secondary">
+              <Clock size={16} aria-hidden />
+              <time dateTime={offer.starts_at ?? booking.payload.requested_start ?? undefined}>
+                {when}
+              </time>
             </div>
+          ) : null}
 
-            {when ? (
-              <div className="flex items-center gap-2 text-sm text-text-secondary">
-                <Clock size={16} aria-hidden />
-                <time dateTime={offer.starts_at ?? booking.payload.requested_start ?? undefined}>
-                  {when}
-                </time>
+          {offer.estimated_net ? (
+            <div className="rounded-card border border-line bg-surface-sunken p-3">
+              <div className="flex justify-between gap-3 text-sm font-semibold text-text">
+                <span>{t("notifications.offerPopup.youReceive")}</span>
+                <span>{formatMoney(offer.estimated_net.amount_paise)}</span>
               </div>
-            ) : null}
-
-            {offer.estimated_net ? (
-              <div className="rounded-card border border-line bg-surface-sunken p-3">
-                <div className="flex justify-between gap-3 text-sm font-semibold text-text">
-                  <span>{t("notifications.offerPopup.youReceive")}</span>
-                  <span>{formatMoney(offer.estimated_net.amount_paise)}</span>
-                </div>
-              </div>
-            ) : null}
-          </>
-        )}
-
-        {errorMessage ? (
-          <ErrorState inline title={t("notifications.offerPopup.updateError")} message={errorMessage} />
-        ) : null}
-      </div>
-    </Dialog>
+            </div>
+          ) : null}
+        </>
+      )}
+    </OfferAlertDialog>
   );
 }
 
@@ -406,140 +336,112 @@ function InvitationBookingPopup({
     if (unanswerable && !inFlight) handleDismiss();
   }, [handleDismiss, inFlight, unanswerable]);
 
+  const alertCopy = isFixedVisit
+    ? {
+        title: t("notifications.invitationPopup.alert.title.fixedVisit"),
+        message: t("notifications.invitationPopup.alert.message.fixedVisit"),
+      }
+    : {
+        title: t("notifications.invitationPopup.alert.title.open"),
+        message: t("notifications.invitationPopup.alert.message.open"),
+      };
+
   return (
-    <>
-      <Dialog
-        open
-        onOpenChange={(next) => {
-          if (!next && !inFlight) handleDismiss();
-        }}
-        title={booking.title}
-        description={
-          isFixedVisit
-            ? t("notifications.invitationPopup.description.fixedVisit")
-            : t("notifications.invitationPopup.description.open")
-        }
-        dismissable={!inFlight}
-        footer={
+    <OfferAlertDialog
+      title={booking.title}
+      description={
+        isFixedVisit
+          ? t("notifications.invitationPopup.description.fixedVisit")
+          : t("notifications.invitationPopup.description.open")
+      }
+      waitingCount={waitingCount}
+      deadlineIso={deadlineIso}
+      onExpired={handleDismiss}
+      alert={alertCopy}
+      dismissable={!inFlight}
+      onDismiss={() => {
+        if (!inFlight) handleDismiss();
+      }}
+      onUserAction={onUserAction}
+      decline={{
+        label: isFixedVisit
+          ? t("notifications.invitationPopup.decline.fixedVisit")
+          : t("notifications.liveBooking.decline"),
+        onPress: () => {
+          onUserAction();
+          setDeclining(true);
+        },
+        disabled: inFlight || !canDecline,
+      }}
+      accept={{
+        label: isFixedVisit
+          ? t("notifications.invitationPopup.accept.fixedVisit")
+          : t("notifications.liveBooking.accept"),
+        loadingLabel: isFixedVisit
+          ? t("notifications.invitationPopup.accepting.fixedVisit")
+          : t("notifications.liveBooking.accepting"),
+        onPress: () => {
+          onUserAction();
+          accept.mutate(undefined, { onSuccess: handleDismiss });
+        },
+        loading: accept.isPending,
+        disabled: !canAccept,
+      }}
+      error={
+        errorMessage
+          ? { title: t("notifications.invitationPopup.updateError.enquiry"), message: errorMessage }
+          : null
+      }
+      overlays={
+        <DeclineDialog
+          open={declining}
+          onOpenChange={setDeclining}
+          pending={decline.isPending}
+          error={decline.error ? describeError(decline.error, "mutation").message : null}
+          onActionPointerDown={onUserAction}
+          onDecline={(reasonCode) => {
+            onUserAction();
+            decline.mutate({ reasonCode }, { onSuccess: handleDismiss });
+          }}
+        />
+      }
+    >
+      {detailQuery.isPending ? (
+        <div className="flex items-center gap-2 py-4 text-sm text-text-secondary">
+          <Spinner size="sm" />
+          {t("notifications.liveBooking.loadingServiceDetails")}
+        </div>
+      ) : enquiry ? (
+        isFixedVisit ? (
+          <FixedVisitOfferSummary enquiry={enquiry} />
+        ) : (
           <>
-            <Button
-              variant="outline"
-              onClick={() => {
-                onUserAction();
-                setDeclining(true);
-              }}
-              disabled={inFlight || !canDecline}
-              {...bookingActionProps(onUserAction)}
-            >
-              {isFixedVisit
-                ? t("notifications.invitationPopup.decline.fixedVisit")
-                : t("notifications.liveBooking.decline")}
-            </Button>
-            <Button
-              onClick={() => {
-                onUserAction();
-                accept.mutate(undefined, { onSuccess: handleDismiss });
-              }}
-              loading={accept.isPending}
-              loadingLabel={
-                isFixedVisit
-                  ? t("notifications.invitationPopup.accepting.fixedVisit")
-                  : t("notifications.liveBooking.accepting")
-              }
-              disabled={!canAccept}
-              {...bookingActionProps(onUserAction)}
-            >
-              {isFixedVisit
-                ? t("notifications.invitationPopup.accept.fixedVisit")
-                : t("notifications.liveBooking.accept")}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          {waitingCount > 0 ? (
-            <p aria-live="polite" className="text-xs font-semibold text-text-secondary">
-              {t("notifications.liveBooking.waitingCount", { count: waitingCount })}
-            </p>
-          ) : null}
-
-          {deadlineIso ? (
-            <BookingPopupTimer deadlineIso={deadlineIso} onExpired={handleDismiss} />
-          ) : null}
-
-          <div className="flex items-start gap-3 rounded-card border border-warning-line bg-warning-surface p-4">
-            <AlertTriangle className="mt-0.5 size-6 shrink-0 text-warning-text" aria-hidden />
-            <div className="min-w-0">
-              <p className="font-semibold text-warning-text">
-                {isFixedVisit
-                  ? t("notifications.invitationPopup.alert.title.fixedVisit")
-                  : t("notifications.invitationPopup.alert.title.open")}
-              </p>
-              <p className="mt-1 text-sm leading-6 text-warning-text/90">
-                {isFixedVisit
-                  ? t("notifications.invitationPopup.alert.message.fixedVisit")
-                  : t("notifications.invitationPopup.alert.message.open")}
-              </p>
-            </div>
-          </div>
-
-          {detailQuery.isPending ? (
-            <div className="flex items-center gap-2 py-4 text-sm text-text-secondary">
-              <Spinner size="sm" />
-              {t("notifications.liveBooking.loadingServiceDetails")}
-            </div>
-          ) : enquiry ? (
-            isFixedVisit ? (
-              <FixedVisitOfferSummary enquiry={enquiry} />
-            ) : (
-              <>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                    {t("notifications.liveBooking.service")}
-                  </p>
-                  <p className="mt-1 text-lg font-bold text-text">{enquiry.serviceName}</p>
-                </div>
-                <RequirementSummary enquiry={enquiry} />
-              </>
-            )
-          ) : (
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                {t("notifications.invitationPopup.aboutService")}
+                {t("notifications.liveBooking.service")}
               </p>
-              <p className="mt-1 text-sm leading-6 text-text-secondary">{booking.body}</p>
+              <p className="mt-1 text-lg font-bold text-text">{enquiry.serviceName}</p>
             </div>
-          )}
-
-          {detailQuery.isError ? (
-            <ErrorState
-              inline
-              title={t("notifications.invitationPopup.detailsError.title")}
-              message={t("notifications.invitationPopup.detailsError.message")}
-            />
-          ) : null}
-          {errorMessage ? (
-            <ErrorState
-              inline
-              title={t("notifications.invitationPopup.updateError.enquiry")}
-              message={errorMessage}
-            />
-          ) : null}
+            <RequirementSummary enquiry={enquiry} />
+          </>
+        )
+      ) : (
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
+            {t("notifications.invitationPopup.aboutService")}
+          </p>
+          <p className="mt-1 text-sm leading-6 text-text-secondary">{booking.body}</p>
         </div>
-      </Dialog>
+      )}
 
-      <DeclineDialog
-        open={declining}
-        onOpenChange={setDeclining}
-        pending={decline.isPending}
-        error={decline.error ? describeError(decline.error, "mutation").message : null}
-        onActionPointerDown={onUserAction}
-        onDecline={(reasonCode) => {
-          onUserAction();
-          decline.mutate({ reasonCode }, { onSuccess: handleDismiss });
-        }}
-      />
-    </>
+      {detailQuery.isError ? (
+        <ErrorState
+          inline
+          title={t("notifications.invitationPopup.detailsError.title")}
+          message={t("notifications.invitationPopup.detailsError.message")}
+        />
+      ) : null}
+    </OfferAlertDialog>
   );
 }
 
@@ -553,14 +455,18 @@ function InvitationBookingPopup({
 export function PartnerLiveDelivery({
   offersEnabled,
   invitationsEnabled,
+  crewOffersEnabled = false,
 }: {
   /** A1 same-day offers: gated on the Partner's go-online presence. */
   offersEnabled: boolean;
   /** M2 invitations and fixed-visit offers: any signed-in Partner, presence or not. */
   invitationsEnabled: boolean;
+  /** Crew offers (A3): an approved Partner, presence or not — dispatched by capability. */
+  crewOffersEnabled?: boolean;
   workspaceKeys?: readonly string[];
 }) {
-  const enabled = offersEnabled || invitationsEnabled;
+  const pathname = usePathname();
+  const enabled = offersEnabled || invitationsEnabled || crewOffersEnabled;
   const queryClient = useQueryClient();
   /** Pending interrupts, soonest-clock first; the head is the one on screen. */
   const [queue, setQueue] = useState<LiveBooking[]>([]);
@@ -569,6 +475,7 @@ export function PartnerLiveDelivery({
   const offerDeduper = useRef(createOfferDeduper());
   const notificationDeduper = useRef(createIdDeduper("notification"));
   const seenOfferIds = useRef(new Set<string>());
+  const seenCrewOfferIds = useRef(new Set<string>());
   const seenNotificationIds = useRef(new Set<string>());
   const offersInitialized = useRef(false);
   const unreadInitialized = useRef(false);
@@ -601,6 +508,13 @@ export function PartnerLiveDelivery({
     },
     [queryClient],
   );
+
+  const showCrewOffer = useCallback((invitationId: string) => {
+    if (seenCrewOfferIds.current.has(invitationId)) return;
+    seenCrewOfferIds.current.add(invitationId);
+    setAlertSound(true);
+    setQueue((prev) => enqueueBooking(prev, { kind: "crew_offer", invitationId }));
+  }, []);
 
   const stopAlertSound = useCallback(() => {
     stopBookingAlertLoop();
@@ -635,6 +549,7 @@ export function PartnerLiveDelivery({
     offersInitialized.current = false;
     unreadInitialized.current = false;
     prevUnread.current = null;
+    seenCrewOfferIds.current.clear();
     /* Going offline must also silence the alert loop — an external system — so
        this cannot become a render-time derivation of `enabled`. The whole deck
        clears, not just the head: everything pending belonged to the online
@@ -652,6 +567,11 @@ export function PartnerLiveDelivery({
         showOffer(payload.offer_id, payload);
       },
       onNotificationCreated: (payload) => {
+        if (crewOffersEnabled && payload.purpose === CREW_OFFER_PURPOSE) {
+          // The crew-offer list is the one source of truth; the stream only makes it look now.
+          void queryClient.invalidateQueries({ queryKey: crewOffersKey() });
+          return;
+        }
         if (!invitationsEnabled) return;
         if (!LIVE_INVITATION_PURPOSES.has(payload.purpose)) return;
         const invitationId = payload.target_id;
@@ -659,7 +579,23 @@ export function PartnerLiveDelivery({
         showInvitation(payload, invitationId);
       },
     });
-  }, [enabled, invitationsEnabled, offersEnabled, showInvitation, showOffer]);
+  }, [crewOffersEnabled, enabled, invitationsEnabled, offersEnabled, queryClient, showInvitation, showOffer]);
+
+  /*
+    Crew offers. Unlike an A1 offer, one that is already open when the lead opens the app is not
+    backlog: it carries a two-minute clock and a live answer, so it is shown — `responds_by` is
+    judged against the server's own `server_now`. The offer's own screen is the one place it is
+    not interrupted, because the same offer is already on it.
+  */
+  const crewOffersQuery = usePartnerCrewOffers(crewOffersEnabled);
+  const onOwnOfferScreen = pathname?.startsWith("/work/offers/") ?? false;
+  useEffect(() => {
+    const data = crewOffersQuery.data;
+    if (!crewOffersEnabled || data === undefined || onOwnOfferScreen) return;
+    for (const offer of data.offers) {
+      if (isOfferLive(offer, data.server_now)) showCrewOffer(offer.invitation_id);
+    }
+  }, [crewOffersEnabled, crewOffersQuery.data, onOwnOfferScreen, showCrewOffer]);
 
   const offersQuery = usePartnerOffers(offersEnabled);
 
@@ -836,6 +772,10 @@ function BookingPopupWithSound({
 
   if (booking.kind === "offer") {
     return <OfferBookingPopup booking={booking} {...soundProps} />;
+  }
+
+  if (booking.kind === "crew_offer") {
+    return <CrewOfferPopup invitationId={booking.invitationId} {...soundProps} />;
   }
 
   return <InvitationBookingPopup booking={booking} {...soundProps} />;

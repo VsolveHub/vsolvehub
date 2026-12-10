@@ -1,4 +1,5 @@
 // Ported from frontend/apps/customer/features/engagement/view/day-chips.tsx
+import { realDays } from "@vsolve/query/native";
 import { Text, cn } from "@vsolve/mobile-ui";
 import { Link } from "expo-router";
 import { Pressable, ScrollView } from "react-native";
@@ -21,7 +22,9 @@ export function DayChips({
   days: readonly StageView[];
   className?: string;
 }) {
-  if (days.length === 0) return null;
+  // Only the days that were booked: a cancelled extra is not a day anyone is coming for.
+  const real = realDays(days);
+  if (real.length === 0) return null;
 
   return (
     <ScrollView
@@ -30,7 +33,7 @@ export function DayChips({
       className={className}
       contentContainerClassName="gap-2 pb-1"
     >
-      {days.map((day) => (
+      {real.map((day) => (
         <DayChip key={day.stageId} engagementId={engagementId} day={day} />
       ))}
     </ScrollView>

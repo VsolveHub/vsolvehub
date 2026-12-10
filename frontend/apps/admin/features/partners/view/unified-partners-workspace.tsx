@@ -6,8 +6,8 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useCrewVerificationQueue } from "@/features/crew-verification/queries";
-import { CrewVerificationWorkspace } from "@/features/crew-verification/view/crew-verification-workspace";
+import { useCrewLeadRequests } from "@/features/crew-leads/queries";
+import { CrewLeadReview } from "@/features/crew-leads/view/crew-lead-review";
 import { useApplicationQueue, type ApplicantTrack } from "@/features/partner-review/queries";
 import { usePartnerDirectory, type PartnerDirectoryFilters } from "@/features/partners/queries";
 
@@ -19,11 +19,11 @@ import {
 import { UnifiedDirectoryPane } from "./unified-directory-pane";
 import { UnifiedQueuePane } from "./unified-queue-pane";
 
-export type WorkspaceMode = "review" | "directory" | "crew-documents";
+export type WorkspaceMode = "review" | "directory" | "crew-leads";
 
 function parseMode(raw: string | null): WorkspaceMode {
   if (raw === "directory") return "directory";
-  if (raw === "crew-documents") return "crew-documents";
+  if (raw === "crew-leads") return "crew-leads";
   return "review";
 }
 
@@ -66,7 +66,7 @@ export function UnifiedPartnersWorkspace() {
   const unassignedReviewQuery = useApplicationQueue({ unassigned: true });
   const approvedDirectoryQuery = usePartnerDirectory({ status: "APPROVED" });
   const allDirectoryQuery = usePartnerDirectory({});
-  const crewPendingQuery = useCrewVerificationQueue("PENDING");
+  const crewLeadsQuery = useCrewLeadRequests("UNDER_REVIEW");
 
   const queueItems = useMemo(
     () => allReviewQuery.data?.pages.flatMap((p) => p.results) ?? [],
@@ -83,7 +83,7 @@ export function UnifiedPartnersWorkspace() {
   const totalDirectoryCount =
     allDirectoryQuery.data?.pages.flatMap((p) => p.results).length ?? 0;
   const totalDirectoryMore = Boolean(allDirectoryQuery.hasNextPage);
-  const crewWaitingCount = crewPendingQuery.data?.memberships.length ?? 0;
+  const crewLeadsWaiting = crewLeadsQuery.data?.results.length ?? 0;
 
   // Derived auto-selected desktop record so the inspector never sits empty when items exist.
   const effectiveApplicationId =
@@ -191,7 +191,7 @@ export function UnifiedPartnersWorkspace() {
         }
       }
 
-      if (mode === "crew-documents") return;
+      if (mode === "crew-leads") return;
 
       if (event.key === "j" || event.key === "ArrowDown") {
         if (activeIds.length === 0) return;
@@ -255,7 +255,7 @@ export function UnifiedPartnersWorkspace() {
     ],
   );
 
-  const isSplitDetailOnMobile = mode !== "crew-documents" && showDetailOnMobile;
+  const isSplitDetailOnMobile = mode !== "crew-leads" && showDetailOnMobile;
 
   return (
     <div className="flex flex-col gap-4">
@@ -381,19 +381,19 @@ export function UnifiedPartnersWorkspace() {
 
           <button
             type="button"
-            onClick={() => switchMode("crew-documents")}
+            onClick={() => switchMode("crew-leads")}
             className={[
               "rounded-card border bg-canvas p-3 text-left transition-colors hover:border-navy-700",
-              mode === "crew-documents" ? "border-navy-700" : "border-line",
+              mode === "crew-leads" ? "border-navy-700" : "border-line",
             ].join(" ")}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-text-secondary">Crew documents</span>
-              <Badge tone={crewWaitingCount > 0 ? "info" : "neutral"} className="tabular-nums">
-                {crewPendingQuery.isPending ? "…" : crewWaitingCount}
+              <span className="text-xs font-semibold text-text-secondary">Crew leads</span>
+              <Badge tone={crewLeadsWaiting > 0 ? "warning" : "neutral"} className="tabular-nums">
+                {crewLeadsQuery.isPending ? "…" : crewLeadsWaiting}
               </Badge>
             </div>
-            <p className="mt-1 text-xs text-text-muted">Agency safety checks</p>
+            <p className="mt-1 text-xs text-text-muted">Waiting for approval</p>
           </button>
         </div>
 
@@ -445,18 +445,18 @@ export function UnifiedPartnersWorkspace() {
             <button
               type="button"
               role="tab"
-              aria-selected={mode === "crew-documents"}
-              onClick={() => switchMode("crew-documents")}
+              aria-selected={mode === "crew-leads"}
+              onClick={() => switchMode("crew-leads")}
               className={[
                 "inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3.5 text-sm font-semibold transition-colors",
-                mode === "crew-documents"
+                mode === "crew-leads"
                   ? "border-action text-navy-900"
                   : "border-transparent text-text-secondary hover:border-line-strong hover:text-text",
               ].join(" ")}
             >
-              <span>Crew documents</span>
-              <Badge tone={crewWaitingCount > 0 ? "info" : "neutral"} className="tabular-nums">
-                {crewPendingQuery.isPending ? "…" : crewWaitingCount}
+              <span>Crew leads</span>
+              <Badge tone={crewLeadsWaiting > 0 ? "warning" : "neutral"} className="tabular-nums">
+                {crewLeadsQuery.isPending ? "…" : crewLeadsWaiting}
               </Badge>
             </button>
           </div>
@@ -480,9 +480,9 @@ export function UnifiedPartnersWorkspace() {
       </Card>
 
       {/* Main Content Area */}
-      {mode === "crew-documents" ? (
+      {mode === "crew-leads" ? (
         <div className="pb-6">
-          <CrewVerificationWorkspace
+          <CrewLeadReview
             onOpenPartner={(partnerId) => {
               setMode("directory");
               syncModeUrl("directory");

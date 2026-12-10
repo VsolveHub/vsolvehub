@@ -496,6 +496,12 @@ def _resolve(event: OutboxEvent) -> _Recipients:
             context.setdefault("requirement_id", str(invitation.requirement_id))
             context.setdefault("archetype", invitation.requirement.archetype)
             context.setdefault("partner_name", invitation.partner.display_name or "Your crew")
+            responds_by = payload.get("responds_by")
+            if event.event_type == "m2.crew_offer.invited" and isinstance(responds_by, str):
+                # The push layer rings a crew offer like a job offer: its TTL ends at the
+                # deadline, and the offer id collapses a re-send onto the first.
+                context["offer_id"] = str(invitation.id)
+                context["expires_at"] = responds_by
 
     context.setdefault("partner_name", _partner_name(engagement))
     context.setdefault("headcount", payload.get("crew_size") or "your crew")
