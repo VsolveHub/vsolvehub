@@ -21,6 +21,7 @@ import {
   formatPaise,
   formatRate,
   pricePeriodOf,
+  reviewPhotoUrls,
   roomOccupancyLabel,
   stayLengthLabel,
   type StayProperty,
@@ -43,7 +44,7 @@ import { NoStayPhotos } from "./no-stay-photos";
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { pickLook, visibleLooks } from "../looks";
 
-const LENGTH_CHOICES = { MONTH: 24, NIGHT: 90 } as const;
+const LENGTH_CHOICES = { HOUR: 90, DAY: 90, WEEK: 90, MONTH: 24, NIGHT: 90 } as const;
 
 function formatToIndianDate(isoDate: string): string {
   if (!isoDate) return "";
@@ -141,12 +142,8 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
       : [];
 
   const existingEnquiry = enquiriesList.find((e) => {
-    const propId = typeof e.property === "string" ? e.property : e.property?.id;
-    const propSlug =
-      e.property_slug ||
-      (typeof e.property === "object" ? e.property?.slug : undefined);
     return (
-      (propId === property.id || propSlug === property.slug) &&
+      (e.property === property.id || e.property_slug === property.slug) &&
       (e.status === "SUBMITTED" || e.status === "RESPONDED")
     );
   });
@@ -168,7 +165,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
   // Gallery media selection
   const lookMediaUrls = currentLook?.media?.map((m) => m.url).filter(Boolean) ?? [];
   const unitMediaUrls = currentUnit?.media?.map((m) => m.url).filter(Boolean) ?? [];
-  const propertyImages = property.image_urls ?? [];
+  const propertyImages = (property.media ?? []).map((m) => m.url).filter(Boolean);
   const rawImages =
     lookMediaUrls.length > 0
       ? lookMediaUrls
@@ -238,13 +235,15 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
 
   // Live Quote query
   const quoteQuery = useQuery({
-    queryKey: ["stay-quote", property.id, currentUnitId, checkIn, length],
+    queryKey: ["stay-quote", property.id, currentUnitId, checkIn, length, period, totalGuests],
     queryFn: () =>
       fetchStayQuote({
         property_id: property.id,
         unit_id: currentUnitId || null,
         check_in: checkIn,
         length,
+        price_period: period,
+        guest_count: totalGuests,
       }),
     enabled: Boolean(property.id && checkIn && currentUnitId),
     retry: false,
@@ -270,10 +269,11 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
         property_id: property.id,
         unit_id: currentUnitId || null,
         check_in: checkIn,
-        length,
+        stay_length: length,
+        price_period: period,
         guest_count: totalGuests,
-        adult_count: adults,
-        child_count: children,
+        adults,
+        children,
         message,
         look_id: selectedLookId || null,
       }),
@@ -331,16 +331,9 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
   const averageRating =
     reviews.length > 0
       ? (reviews.reduce((acc, r) => acc + (r.rating || 0), 0) / reviews.length).toFixed(1)
-      : property.average_rating
-        ? Number(property.average_rating).toFixed(1)
-        : null;
+      : null;
 
-  const hostName =
-    property.host_name ||
-    property.partner?.business_name ||
-    property.partner?.company_name ||
-    property.partner?.full_name ||
-    null;
+  const hostName = property.host_name || null;
 
   // Similar Stays Query
   const city = property.location_text ? property.location_text.split(",")[0]?.trim() : undefined;
@@ -693,9 +686,9 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                         </Text>
                       ) : null}
 
-                      {rev.image_urls && rev.image_urls.length > 0 ? (
+                      {reviewPhotoUrls(rev.image_urls).length > 0 ? (
                         <View className="flex-row flex-wrap gap-2 pt-1">
-                          {rev.image_urls.map((photoUrl: string, pIdx: number) => (
+                          {reviewPhotoUrls(rev.image_urls).map((photoUrl, pIdx) => (
                             <View
                               key={pIdx}
                               className="size-16 overflow-hidden rounded-xl border border-line"

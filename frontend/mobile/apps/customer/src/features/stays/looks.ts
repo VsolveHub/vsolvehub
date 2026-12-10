@@ -21,7 +21,7 @@ export function looksOf(unit: StayUnit): RoomLook[] {
       display_order: 0,
       media: unit.media ?? [],
       // Public payloads list only active types, so a type with no count has a room free.
-      available_count: unit.available_count ?? unit.quantity_available ?? 1,
+      available_count: unit.available_count ?? 1,
       room_count: unit.quantity ?? 0,
     },
   ];

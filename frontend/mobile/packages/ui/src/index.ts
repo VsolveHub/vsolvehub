@@ -108,3 +108,6 @@ export {
 } from "./skeleton-cards";
 
 export { COLOR_TOKENS, PALETTE } from "./tokens";
+
+export { PhotoViewer, WholePhoto, useSwipe, swipeDirection, boundedView } from "./photo-viewer";
+export type { ViewerPhoto, ZoomView } from "./photo-viewer";

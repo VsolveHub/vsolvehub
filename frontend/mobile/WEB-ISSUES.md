@@ -19,3 +19,7 @@
 ## Found while matching the service page (8 Dec 2026)
 
 - Customer `features/session/view/site-header.tsx`: the header is marked `sticky top-0`, but at 360px on a service page it scrolls away with the page. The app keeps its header pinned.
+
+## Found while matching the Stays page (10 Dec 2026)
+
+- Customer `app/(flow)/stays/[slug]/page.tsx`: the fixed Enquire / Visit bar is `z-30`, but the mobile bottom nav is `z-50`, so on a phone the nav covers it. Only each room type's own Enquire button reaches the sheet, and Visit is not reachable from the page. The app lays its tab bar out below the screen, so its Enquire / Visit bar sits above the tabs and works.
