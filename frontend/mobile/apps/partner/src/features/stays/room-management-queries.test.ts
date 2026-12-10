@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import { addConfigurationRoom, createRoomConfiguration, editConfigurationRoom, refreshRooms, setRoomFloors, uploadConfigurationPhoto } from "./room-management-queries";
+import { addConfigurationRooms, createRoomConfiguration, editConfigurationRoom, refreshRooms, setRoomFloors, uploadConfigurationPhoto } from "./room-management-queries";
 
 const mockPost = jest.fn();
 const mockPatch = jest.fn();
@@ -8,16 +8,16 @@ jest.mock("@vsolve/mobile-core", () => ({ getApiClient: () => ({ POST: mockPost,
 jest.mock("@vsolve/api-client", () => ({ request: (run: () => unknown) => run() }));
 
 beforeEach(() => { jest.clearAllMocks(); });
-it("sends configuration facilities, price and floor inventory without dropping new fields", async () => {
-  const input = { name: "Single Room", room_type_id: "root", configuration_name: "AC · private balcony", attributes: { ac: "AC", balcony: "Private" }, nightly_rate_paise: 950000, sharing_count: 1, max_guests: 2, quantity: 2, room_numbers: ["101", "201"], room_floors: ["Ground", "1st floor"], is_active: true };
+it("sends configuration facilities and prices, with no rooms (the server refuses them here)", async () => {
+  const input = { name: "Single Room", room_type_id: "root", configuration_name: "AC · private balcony", attributes: { ac: "AC", balcony: "Private" }, nightly_rate_paise: 950000, prices: [{ period: "MONTH" as const, amount_paise: 950000 }], price_basis: "PER_ROOM" as const, custom_features: [], sharing_count: 1, max_guests: 2, quantity: 0, is_active: true, image_urls: [] };
   await createRoomConfiguration("property", input);
   expect(mockPost).toHaveBeenCalledWith("/api/v1/partner/stays/properties/{property_id}/units", { params: { path: { property_id: "property" } }, body: input });
 });
-it("sends managed floors and each physical room's assigned floor", async () => {
+it("sends managed floors and each floor's rooms as a list of numbers", async () => {
   await setRoomFloors("property", ["Ground", "1st floor"]);
   expect(mockPut).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ body: { floors: ["Ground", "1st floor"] } }));
-  await addConfigurationRoom("configuration", { number: "101", floor: "Ground", available: true });
-  expect(mockPost).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ body: { number: "101", floor: "Ground", available: true } }));
+  await addConfigurationRooms("configuration", { floor: "Ground", numbers: ["101", "102"] });
+  expect(mockPost).toHaveBeenCalledWith("/api/v1/partner/stays/units/{unit_id}/rooms/bulk", expect.objectContaining({ body: { floor: "Ground", numbers: ["101", "102"], available: true } }));
   await editConfigurationRoom("room", { number: "201", floor: "1st floor" });
   expect(mockPatch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ body: { number: "201", floor: "1st floor" } }));
 });

@@ -4,7 +4,7 @@ import Native from "react-native";
 import { PreviewCard } from "./room-management-ui";
 
 it("keeps preview capacity readable and physical room numbers private", async () => {
-  await render(<PreviewCard property="Lakeview" name="Single Room" configuration="AC" capacity={2} rate={850000} period="month" facilities={["AC", "Private balcony"]} />);
+  await render(<PreviewCard property="Lakeview" name="Single Room" configuration="AC" capacity={2} prices={[{ period: "MONTH", amount_paise: 850000 }]} facilities={["AC", "Private balcony"]} />);
   expect(screen.getByText("Up to 2 guests")).toBeTruthy();
   expect(screen.getByText("Single Room")).toBeTruthy();
   expect(screen.getByText("Private balcony")).toBeTruthy();

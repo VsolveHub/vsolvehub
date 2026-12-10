@@ -30,8 +30,9 @@ export async function updateRoomConfiguration(id: string, input: Schemas["Patche
 export async function setRoomFloors(id: string, floors: string[]): Promise<StayProperty> {
   return request(() => getApiClient().PUT<StayProperty>("/api/v1/partner/stays/properties/{property_id}/floors", { params: { path: { property_id: id } }, body: { floors } }));
 }
-export async function addConfigurationRoom(id: string, input: Schemas["AddRoomRequest"]): Promise<StayRoom> {
-  return request(() => getApiClient().POST<StayRoom>("/api/v1/partner/stays/units/{unit_id}/rooms", { params: { path: { unit_id: id } }, body: input }));
+/** Several numbered rooms on one floor of one room type, all or none (proposal 0032). */
+export async function addConfigurationRooms(id: string, input: { floor: string; numbers: string[]; look_id?: string }): Promise<StayRoom[]> {
+  return request(() => getApiClient().POST<StayRoom[]>("/api/v1/partner/stays/units/{unit_id}/rooms/bulk", { params: { path: { unit_id: id } }, body: { floor: input.floor, numbers: input.numbers, available: true, ...(input.look_id ? { look_id: input.look_id } : {}) } }));
 }
 export async function editConfigurationRoom(id: string, input: Schemas["PatchedUpdateRoomRequest"]): Promise<StayRoom> {
   return request(() => getApiClient().PATCH<StayRoom>("/api/v1/partner/stays/rooms/{room_id}", { params: { path: { room_id: id } }, body: input }));
@@ -47,4 +48,14 @@ export async function uploadConfigurationPhoto(asset: ImagePickerAsset): Promise
     form.append("file", { uri: asset.uri, name: asset.fileName || "room.jpg", type: asset.mimeType || "image/jpeg" } as unknown as Blob);
   }
   return request(() => getApiClient().POST<Schemas["StayPhotoUpload"]>("/api/v1/partner/stays/photos", { body: form, bodySerializer: () => form }));
+}
+
+/** The beds inside each room, for the "2 beds" line (same endpoint as the website). */
+export async function fetchStaySpaces(propertyId: string) {
+  const data = await request(() =>
+    getApiClient().GET("/api/v1/stays/properties/{property_id}/spaces", {
+      params: { path: { property_id: propertyId } },
+    }),
+  );
+  return Array.isArray(data) ? data : [];
 }

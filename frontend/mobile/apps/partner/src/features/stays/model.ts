@@ -412,7 +412,7 @@ export function byRoomNumber(a: StayRoom, b: StayRoom): number {
 }
 
 // Room type prices, ported from frontend/apps/partner/features/stays/queries.ts.
-const PRICE_PERIODS = ["MONTH", "NIGHT", "WEEK", "DAY", "HOUR"] as const;
+export const PRICE_PERIODS = ["MONTH", "NIGHT", "WEEK", "DAY", "HOUR"] as const;
 export type PricePeriod = (typeof PRICE_PERIODS)[number];
 export type UnitPrice = { period: PricePeriod; amount_paise: number };
 
@@ -423,8 +423,8 @@ const STARTING_PERIOD_ORDER: readonly PricePeriod[] = ["MONTH", "WEEK", "NIGHT",
  * A room type's prices exactly as the host entered them, headline first. A room type saved
  * before per-period prices has one price, quoted per the property's own period.
  */
-export function unitPrices(unit: StayUnit, propertyPeriod: string | null | undefined): UnitPrice[] {
-  const stored = (unit as StayUnit & { prices?: UnitPrice[] }).prices;
+export function unitPrices(unit: Pick<StayUnit, "nightly_rate_paise">, propertyPeriod: string | null | undefined): UnitPrice[] {
+  const stored = (unit as { prices?: UnitPrice[] }).prices;
   if (Array.isArray(stored) && stored.length > 0) {
     return stored.filter(
       (price) => (PRICE_PERIODS as readonly string[]).includes(price.period) && price.amount_paise > 0,
@@ -445,4 +445,32 @@ export function startingPrice(property: StayProperty): UnitPrice | null {
     }
   }
   return null;
+}
+
+export type PriceBasis = "PER_BED" | "PER_ROOM";
+type UnitPricingExtras = { price_basis?: string; deposit_paise?: number | null; custom_features?: unknown };
+
+export function unitPriceBasis(unit: object): PriceBasis {
+  return (unit as UnitPricingExtras).price_basis === "PER_BED" ? "PER_BED" : "PER_ROOM";
+}
+
+export function unitDeposit(unit: object): number {
+  return (unit as UnitPricingExtras).deposit_paise ?? 0;
+}
+
+export function unitCustomFeatures(unit: object): string[] {
+  const features = (unit as UnitPricingExtras).custom_features;
+  return Array.isArray(features) ? features.filter((feature) => typeof feature === "string") : [];
+}
+
+/** The typed rupees as paise, or null when it is not a price. */
+export function rupeesToPaise(input: string): number | null {
+  const trimmed = input.trim().replace(/,/g, "").replace(/^₹\s*/u, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return null;
+  const rupees = Number(trimmed);
+  return Number.isFinite(rupees) && rupees > 0 ? Math.round(rupees * 100) : null;
+}
+
+export function paiseToRupeeInput(paise: number): string {
+  return (paise / 100).toString();
 }

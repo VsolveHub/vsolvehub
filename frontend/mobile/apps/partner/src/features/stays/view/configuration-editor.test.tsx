@@ -2,15 +2,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { ConfigurationEditor } from "./configuration-editor";
-import { FloorManager } from "./room-management-sheets";
+import { FloorManager, RoomEditor } from "./room-management-sheets";
 import type { StayProperty } from "../room-management-queries";
 
 const mockPush = jest.fn();
 const mockCreate = jest.fn().mockResolvedValue({ id: "configuration" });
 const mockSetFloors = jest.fn();
+const mockAddRooms = jest.fn().mockResolvedValue([]);
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush, replace: mockPush }), useLocalSearchParams: () => ({}) }));
 jest.mock("@vsolve/mobile-core", () => ({ getApiClient: jest.fn() }));
-jest.mock("../room-management-queries", () => ({ ...jest.requireActual("../room-management-queries"), createRoomConfiguration: (...args: unknown[]) => mockCreate(...args), setRoomFloors: (...args: unknown[]) => mockSetFloors(...args), refreshRooms: jest.fn().mockResolvedValue(undefined) }));
+jest.mock("../room-management-queries", () => ({ ...jest.requireActual("../room-management-queries"), createRoomConfiguration: (...args: unknown[]) => mockCreate(...args), setRoomFloors: (...args: unknown[]) => mockSetFloors(...args), addConfigurationRooms: (...args: unknown[]) => mockAddRooms(...args), refreshRooms: jest.fn().mockResolvedValue(undefined) }));
 jest.mock("./configuration-photos", () => ({ RoomPhotos: ({ onChange }: { onChange: (urls: string[]) => void }) => { const { Button } = jest.requireActual("@vsolve/mobile-ui"); return <Button onPress={() => onChange(["https://example.test/room.jpg"])}>Pick fixture photo</Button>; } }));
 jest.mock("./rooms-workspace", () => ({ RoomPage: ({ children, footer }: { children: ReactNode; footer: ReactNode }) => <>{children}{footer}</> }));
 
@@ -22,17 +23,18 @@ function mount(children: ReactNode) {
 beforeEach(() => jest.clearAllMocks());
 it("creates a room type with selected facilities, explicit price, photos and physical inventory", async () => {
   await mount(<ConfigurationEditor property={property} />);
-  await fireEvent.press(screen.getByText("Select a room type"));
-  await fireEvent.press(screen.getByText("Other — enter room type"));
+  await fireEvent.press(screen.getAllByText("Other")[0]!);
   await fireEvent.changeText(screen.getByLabelText(/^Custom room type/), "Garden suite");
   await fireEvent.changeText(screen.getByLabelText(/^Maximum guests per room/), "2");
   await fireEvent.press(screen.getByLabelText("Cooling: AC"));
   await fireEvent.press(screen.getByLabelText("Balcony: Private"));
-  await fireEvent.changeText(screen.getByLabelText(/Room price|Rent per month/), "9500");
+  await fireEvent.changeText(screen.getByLabelText("Price in rupees"), "9500");
   await fireEvent.changeText(screen.getByLabelText(/^Room numbers/), "101, 102");
   await fireEvent.press(screen.getByText("Pick fixture photo"));
   await fireEvent.press(screen.getByText("Create room type"));
-  await waitFor(() => expect(mockCreate).toHaveBeenCalledWith("property", expect.objectContaining({ name: "Garden suite", configuration_name: "AC · private balcony", nightly_rate_paise: 950000, max_guests: 2, room_numbers: ["101", "102"], room_floors: ["", ""], quantity: 2, attributes: expect.objectContaining({ ac: "AC", balcony: "Private" }), image_urls: ["https://example.test/room.jpg"] })));
+  // The type is created empty; the rooms follow in their own request (proposal 0032).
+  await waitFor(() => expect(mockAddRooms).toHaveBeenCalledWith("configuration", { floor: "Ground", numbers: ["101", "102"] }));
+  expect(mockCreate).toHaveBeenCalledWith("property", expect.objectContaining({ name: "Garden suite", configuration_name: "AC · private balcony", nightly_rate_paise: 950000, prices: [{ period: "MONTH", amount_paise: 950000 }], price_basis: "PER_ROOM", max_guests: 2, quantity: 0, attributes: expect.objectContaining({ ac: "AC", balcony: "Private" }), image_urls: ["https://example.test/room.jpg"] }));
   expect(mockPush).toHaveBeenCalledWith("/stays/properties/property/rooms");
 });
 it("does not submit a room without a selected type", async () => {
@@ -47,4 +49,11 @@ it("prevents removing a floor assigned to a physical room", async () => {
   await fireEvent.press(screen.getByRole("checkbox", { name: "Ground" }));
   expect(screen.getByText("Reassign rooms before removing their floor.")).toBeTruthy();
   expect(mockSetFloors).not.toHaveBeenCalled();
+});
+it("adds a range of rooms to an existing room type on its first floor", async () => {
+  const existing = { ...property, units: [{ id: "single", name: "Single", nightly_rate_paise: 850000, max_guests: 1, rooms: [] }] } as unknown as StayProperty;
+  await mount(<RoomEditor property={existing} rootId="single" onClose={jest.fn()} />);
+  await fireEvent.changeText(screen.getByLabelText(/^Room numbers/), "101-103");
+  await fireEvent.press(screen.getAllByText("Add rooms").at(-1)!);
+  await waitFor(() => expect(mockAddRooms).toHaveBeenCalledWith("single", { floor: "Ground", numbers: ["101", "102", "103"], look_id: undefined }));
 });

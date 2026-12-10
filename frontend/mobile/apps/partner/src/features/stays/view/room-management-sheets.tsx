@@ -6,9 +6,9 @@ import { roomError as friendlyErrorMessage , Choices, ErrorNote, FormField, Help
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { formatPaise } from "../model";
-import { addConfigurationRoom, editConfigurationRoom, refreshRooms, roomsKey, roomsPath, setRoomFloors, type StayProperty, type StayRoom, type StayUnit } from "../room-management-queries";
-import { configName, configurationFacilities } from "./room-management-model";
+import { formatPaise, unitPrices } from "../model";
+import { addConfigurationRooms, editConfigurationRoom, refreshRooms, roomsKey, roomsPath, setRoomFloors, type StayProperty, type StayRoom, type StayUnit } from "../room-management-queries";
+import { MAX_ROOMS_PER_ENTRY, RoomNumberError, configName, configurationFacilities, parseRoomNumbers } from "./room-management-model";
 
 export function FloorManager({ property, open, onOpenChange }: { property: StayProperty; open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useT();
@@ -35,23 +35,87 @@ export function RoomEditor({ property, rootId, editing, onClose }: { property: S
   const client = useQueryClient();
   const search = useLocalSearchParams<{ addTo?: string; configuration?: string; number?: string; floor?: string }>();
   const router = useRouter();
-  const options = (property.units ?? []).filter(u => (u.room_type || u.id) === rootId);
+  const options = (property.units ?? []).filter((u) => (u.room_type || u.id) === rootId);
   const returning = search.addTo === rootId;
   const [id, setId] = useState(editing?.unit.id ?? (returning ? search.configuration || rootId : rootId));
-  const [number, setNumber] = useState(editing?.room.number ?? (returning ? search.number ?? "" : ""));
-  const [floor, setFloor] = useState(editing?.room.floor ?? (returning ? search.floor ?? "" : ""));
+  const [number, setNumber] = useState(editing?.room.number ?? (returning ? (search.number ?? "") : ""));
+  // New rooms always sit on a floor; an older room may still have none, so an edit keeps that.
+  const [floor, setFloor] = useState(editing ? (editing.room.floor ?? "") : (returning ? search.floor : "") || (property.managed_floors?.[0] ?? ""));
   const [lookId, setLookId] = useState(editing?.room.look ?? "");
   const [floorsOpen, setFloorsOpen] = useState(false);
   const [error, setError] = useState("");
-  const selected = options.find(u => u.id === id) ?? options[0];
-  const save = useMutation({ mutationFn: async () => {
-    if (!selected) throw new Error("This room type could not be found.");
-    const cleaned = number.trim();
-    if (!cleaned) throw new Error("Enter a room number.");
-    if (property.units?.flatMap(u => u.rooms ?? []).some(r => r.id !== editing?.room.id && r.number.toLocaleLowerCase() === cleaned.toLocaleLowerCase())) throw new Error("This room number already exists in the property.");
-    return editing ? editConfigurationRoom(editing.room.id, { number: cleaned, floor, ...(lookId ? { look_id: lookId } : {}) }) : addConfigurationRoom(selected.id, { available: true, number: cleaned, floor, ...(lookId ? { look_id: lookId } : {}) });
-  }, onSuccess: () => { void refreshRooms(client); onClose(); }, onError: reason => setError(friendlyErrorMessage(reason)) });
-  if (!selected) return null;
-  return <><Sheet side="end" open={!floorsOpen} onOpenChange={open => { if (!open) onClose(); }} title={editing ? "Edit room details" : "Add a room"} description={`${selected.name} · ${property.title}`} footer={<View className="flex-row justify-end gap-2"><Button variant="ghost" disabled={save.isPending} onPress={onClose}>{t("stays.rooms.cancel2")}</Button><Button loading={save.isPending} onPress={() => save.mutate()}>{editing ? "Save changes" : "Add room"}</Button></View>}><View className="gap-5"><FormField label={t("stays.rooms.roomNumber59")} required description={t("stays.rooms.visibleOnlyToYou60")}><Input accessibilityLabel={t("stays.rooms.roomNumber59")} value={number} maxLength={40} placeholder={t("stays.rooms.eg10561")} onChangeText={setNumber} /></FormField><FormField label={t("stays.rooms.floor37")}><Select value={floor} placeholder={t("stays.rooms.floor37")} options={[{ value: "", label: "Not assigned" }, ...(property.managed_floors ?? []).map(f => ({ value: f, label: f })), { value: "__add__", label: "+ Manage floors" }]} onChange={e => e.target.value === "__add__" ? setFloorsOpen(true) : setFloor(e.target.value)} /></FormField>{!editing && <><Choices label={t("stays.rooms.chooseAConfiguration62")} value={id} choices={[]} onChange={setId} />{options.map(u => <View key={u.id} className="gap-2"><Toggle label={`${configName(u)} · ${formatPaise(u.nightly_rate_paise)}`} checked={id === u.id} onChange={() => { setId(u.id); setLookId(""); }} /><Help>{configurationFacilities(u).join(" · ")}</Help></View>)}<Button variant="outline" onPress={() => router.push(`${roomsPath(property.id)}/new?roomType=${rootId}&number=${encodeURIComponent(number)}&floor=${encodeURIComponent(floor)}`)}>{t("stays.rooms.createAConfiguration63")}</Button></>}{(selected.looks?.length ?? 0) > 1 && <FormField label={t("stays.rooms.roomPhotos48")}><Select placeholder={t("stays.rooms.roomPhotos48")} value={lookId || selected.looks?.[0]?.id} options={(selected.looks ?? []).map(l => ({ value: l.id, label: l.name || "Main photos" }))} onChange={e => setLookId(e.target.value)} /></FormField>}<Help>{configName(selected)} · {formatPaise(selected.nightly_rate_paise)} / {property.price_period === "NIGHT" ? "night" : "month"}. {editing ? "This changes room details only." : "The room shares this configuration’s facilities and photos and starts as available."}</Help><ErrorNote message={error} /></View></Sheet><FloorManager property={property} open={floorsOpen} onOpenChange={setFloorsOpen} /></>;
-}
+  const selected = options.find((u) => u.id === id) ?? options[0];
+  const priceText = (unit: StayUnit) => unitPrices(unit, property.price_period).map((price) => `${formatPaise(price.amount_paise)} ${t(`stays.price.per.${price.period}`)}`).join(" · ");
 
+  // A new entry may name several rooms ("101-105, 110"); an edit renames exactly one.
+  const mutation = useMutation({
+    mutationFn: async (numbers: string[]) => {
+      if (editing) return editConfigurationRoom(editing.room.id, { number: numbers[0]!, floor, ...(lookId ? { look_id: lookId } : {}) });
+      return addConfigurationRooms(selected!.id, { floor, numbers, look_id: lookId || undefined });
+    },
+    onSuccess: () => {
+      void refreshRooms(client);
+      onClose();
+    },
+  });
+  if (!selected) return null;
+
+  function save() {
+    let numbers: string[];
+    try {
+      numbers = editing ? [number.trim()].filter(Boolean) : parseRoomNumbers(number);
+    } catch (cause) {
+      return setError(cause instanceof RoomNumberError ? t(cause.code === "tooMany" ? "stays.roomsAdd.tooMany" : `stays.roomsAdd.error.${cause.code}`, { part: cause.part, n: MAX_ROOMS_PER_ENTRY }) : String(cause));
+    }
+    if (!numbers.length) return setError(t("stays.roomsAdd.numberMissing"));
+    if (!editing && !floor) return setError(t("stays.roomsAdd.floorMissing"));
+    if (numbers.length > MAX_ROOMS_PER_ENTRY) return setError(t("stays.roomsAdd.tooMany", { n: MAX_ROOMS_PER_ENTRY }));
+    const taken = new Set((property.units ?? []).flatMap((u) => u.rooms ?? []).filter((r) => r.id !== editing?.room.id).map((r) => r.number.toLocaleLowerCase()));
+    const clash = numbers.filter((n) => taken.has(n.toLocaleLowerCase()));
+    if (clash.length) return setError(t("stays.roomsAdd.taken", { rooms: clash.join(", ") }));
+    setError("");
+    mutation.mutate(numbers);
+  }
+
+  return (
+    <>
+      <Sheet
+        side="end"
+        open={!floorsOpen}
+        onOpenChange={(open) => { if (!open) onClose(); }}
+        title={editing ? t("stays.roomsAdd.editTitle") : t("stays.roomsAdd.title")}
+        description={`${selected.name} · ${property.title}`}
+        footer={<View className="flex-row justify-end gap-2"><Button variant="ghost" disabled={mutation.isPending} onPress={onClose}>{t("stays.rooms.cancel2")}</Button><Button loading={mutation.isPending} onPress={save}>{editing ? t("stays.roomsAdd.save") : t("stays.roomsAdd.add")}</Button></View>}
+      >
+        <View className="gap-5">
+          <FormField label={editing ? t("stays.rooms.roomNumber59") : t("stays.roomsAdd.numbersLabel")} required description={editing ? t("stays.rooms.visibleOnlyToYou60") : t("stays.roomsAdd.numbersHint")}>
+            <Input accessibilityLabel={editing ? t("stays.rooms.roomNumber59") : t("stays.roomsAdd.numbersLabel")} value={number} maxLength={editing ? 40 : 400} placeholder={editing ? t("stays.rooms.eg10561") : "101-105, 110"} onChangeText={setNumber} />
+          </FormField>
+          <FormField label={t("stays.rooms.floor37")}>
+            <Select value={floor} placeholder={t("stays.rooms.floor37")} options={[...(editing ? [{ value: "", label: t("stays.floors.none") }] : []), ...(property.managed_floors ?? []).map((f) => ({ value: f, label: f })), { value: "__add__", label: `+ ${t("stays.rooms.manageFloors53")}` }]} onChange={(e) => (e.target.value === "__add__" ? setFloorsOpen(true) : setFloor(e.target.value))} />
+          </FormField>
+          {!editing && (
+            <>
+              <Choices label={t("stays.rooms.chooseAConfiguration62")} value={id} choices={[]} onChange={setId} />
+              {options.map((u) => (
+                <View key={u.id} className="gap-2">
+                  <Toggle label={`${configName(u)} · ${priceText(u)}`} checked={id === u.id} onChange={() => { setId(u.id); setLookId(""); }} />
+                  <Help>{configurationFacilities(u).join(" · ")}</Help>
+                </View>
+              ))}
+              <Button variant="outline" onPress={() => router.push(`${roomsPath(property.id)}/new?roomType=${rootId}&number=${encodeURIComponent(number)}&floor=${encodeURIComponent(floor)}`)}>{t("stays.setup.rooms.addType")}</Button>
+            </>
+          )}
+          {(selected.looks?.length ?? 0) > 1 && (
+            <FormField label={t("stays.rooms.roomPhotos48")}>
+              <Select placeholder={t("stays.rooms.roomPhotos48")} value={lookId || selected.looks?.[0]?.id} options={(selected.looks ?? []).map((l) => ({ value: l.id, label: l.name || t("stays.looks.main") }))} onChange={(e) => setLookId(e.target.value)} />
+            </FormField>
+          )}
+          <Help>{configName(selected)} · {priceText(selected)}</Help>
+          <ErrorNote message={error || (mutation.error ? friendlyErrorMessage(mutation.error) : "")} />
+        </View>
+      </Sheet>
+      <FloorManager property={property} open={floorsOpen} onOpenChange={setFloorsOpen} />
+    </>
+  );
+}
