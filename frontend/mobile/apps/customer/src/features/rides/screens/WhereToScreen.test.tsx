@@ -9,6 +9,10 @@ const mockGetCurrentPosition = jest.fn();
 const mockAnimateToRegion = jest.fn();
 let mockMapProps: Record<string, unknown> | null = null;
 const WARANGAL = { label: "Warangal, Telangana", latitude: "17.968000", longitude: "79.594000" };
+const KAPIL = { place_id: "p-kapil", main_text: "Kapil Towers", secondary_text: "Financial District", distance_m: 3400 };
+const mockAutocomplete = jest.fn();
+const mockPlaceDetails = jest.fn();
+let mockSaved: Record<string, unknown>[] = [];
 
 jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn(), push: mockPush }) }));
 jest.mock("react-native-maps", () => {
@@ -32,13 +36,23 @@ jest.mock("react-native-safe-area-context", () => ({
 jest.mock("@vsolve/mobile-core", () => ({
   PERMISSION_DENIED: 1,
   getCurrentPosition: (...args: unknown[]) => mockGetCurrentPosition(...args),
-  usePlaceSearch: (query: string) => ({
-    data: query.length >= 3 ? { results: [WARANGAL] } : undefined,
-    isFetching: false,
+  usePlaceAutocomplete: (query: string, session: string, bias: unknown) => {
+    mockAutocomplete(query, session, bias);
+    return { data: query.length >= 3 ? { results: [KAPIL] } : undefined, isFetching: false, isError: false };
+  },
+  usePlaceDetails: () => ({
+    isPending: false,
     isError: false,
+    mutate: (input: unknown, options: { onSuccess: (place: unknown) => void }) => {
+      mockPlaceDetails(input);
+      options.onSuccess(WARANGAL);
+    },
   }),
   useReverseGeocode: () => ({ mutate: jest.fn() }),
 }));
+jest.mock("expo-crypto", () => ({ randomUUID: () => `session-${++mockSessions}` }));
+let mockSessions = 0;
+jest.mock("../../addresses/queries", () => ({ useAddresses: () => ({ data: mockSaved }) }));
 jest.mock("@vsolve/query/native", () => ({ describeError: () => ({ message: "error" }) }));
 jest.mock("../LaterSheet", () => ({
   LaterSheet: (props: (typeof mockSheets)[number]) => {
@@ -67,6 +81,10 @@ beforeEach(() => {
   mockGetCurrentPosition.mockResolvedValue({ coords: { latitude: 17.44, longitude: 78.35, accuracy: 10 } });
   mockAvailability = { vehicle_types: ["CAB"], rental: [], outstation: [], book_ahead: BOOK_AHEAD };
   mockRecent = [];
+  mockSaved = [];
+  mockAutocomplete.mockClear();
+  mockPlaceDetails.mockClear();
+  mockSessions = 0;
 });
 
 describe("the RECENT list", () => {
@@ -179,8 +197,8 @@ describe("the Outstation tab", () => {
     const view = await render(<WhereToScreen />);
     await fireEvent.press(view.getByText("Outstation"));
     await fireEvent.changeText(view.getByLabelText("Where to?"), "Warangal");
-    await waitFor(() => expect(view.getByLabelText(WARANGAL.label)).toBeTruthy());
-    await fireEvent.press(view.getByLabelText(WARANGAL.label));
+    await waitFor(() => expect(view.getByLabelText("Kapil Towers, Financial District")).toBeTruthy());
+    await fireEvent.press(view.getByLabelText("Kapil Towers, Financial District"));
     await waitFor(() => expect(view.getByLabelText("Continue")).toBeTruthy());
 
     await fireEvent.press(view.getByText("Round trip"));
@@ -252,5 +270,85 @@ describe("the destination map", () => {
         300,
       ),
     );
+  });
+});
+
+describe("search like a ride app", () => {
+  async function typeInDrop(text: string) {
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
+    await fireEvent.press(view.getByLabelText("Where to?"));
+    await fireEvent.changeText(view.getByLabelText("Where to?"), text);
+    return view;
+  }
+
+  it("shows each result's name, area and distance", async () => {
+    const view = await typeInDrop("Kapil");
+
+    await waitFor(() => expect(view.getByText("Kapil Towers")).toBeTruthy());
+    expect(view.getByText("Financial District")).toBeTruthy();
+    expect(view.getByText("3.4 km")).toBeTruthy();
+  });
+
+  it("gets the pin of the chosen result in the same session as the typing", async () => {
+    const view = await typeInDrop("Kapil");
+    await waitFor(() => expect(view.getByText("Kapil Towers")).toBeTruthy());
+    const [, session] = mockAutocomplete.mock.calls.at(-1) ?? [];
+
+    await fireEvent.press(view.getByLabelText("Kapil Towers, Financial District"));
+
+    expect(mockPlaceDetails).toHaveBeenCalledWith({ placeId: "p-kapil", session });
+    await waitFor(() => expect(view.getByLabelText("Continue")).toBeTruthy());
+  });
+
+  it("looks around the pickup within 50 km", async () => {
+    await typeInDrop("Kapil");
+
+    await waitFor(() =>
+      expect(mockAutocomplete).toHaveBeenLastCalledWith("Kapil", expect.any(String), {
+        latitude: 17.44,
+        longitude: 78.35,
+        radiusM: 50000,
+      }),
+    );
+  });
+
+  it("looks all over India for an Outstation drop, still measuring from the pickup", async () => {
+    mockAvailability = { vehicle_types: ["CAB"], rental: [], outstation: [{ id: "o" }], book_ahead: BOOK_AHEAD };
+    const view = await render(<WhereToScreen initialTab="OUTSTATION" />);
+    await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
+    await fireEvent.changeText(view.getByLabelText("Where to?"), "Kapil");
+
+    await waitFor(() =>
+      expect(mockAutocomplete).toHaveBeenLastCalledWith("Kapil", expect.any(String), {
+        latitude: 17.44,
+        longitude: 78.35,
+      }),
+    );
+  });
+
+  it("lists saved addresses before typing, and a tap makes one the drop", async () => {
+    mockSaved = [
+      {
+        id: "a-1",
+        label: "Home",
+        line1: "12 Road No 4",
+        locality: "Gachibowli",
+        city: "Hyderabad",
+        latitude: "17.440000",
+        longitude: "78.350000",
+      },
+    ];
+    const view = await render(<WhereToScreen />);
+    await waitFor(() => expect(view.getByLabelText("Where to?")).toBeTruthy());
+    await fireEvent.press(view.getByLabelText("Where to?"));
+
+    expect(view.getByText("Saved")).toBeTruthy();
+    await fireEvent.press(view.getByLabelText("Home, 12 Road No 4, Gachibowli, Hyderabad"));
+
+    await waitFor(() => expect(view.getByLabelText("Continue")).toBeTruthy());
+    await fireEvent.press(view.getByLabelText("Continue"));
+    const [target] = mockPush.mock.calls[0] ?? [];
+    expect(target.params.dropLabel).toBe("12 Road No 4, Gachibowli, Hyderabad");
   });
 });

@@ -80,8 +80,10 @@ export { sessionGet, sessionSet, sessionRemove } from "./storage/session";
 
 export { startCrashReporting, reportError } from "./crash/crash-reporting";
 
-export { PlaceSearch, usePlaceSearch, useReverseGeocode } from './places';
+export { PlaceSearch, usePlaceAutocomplete, usePlaceDetails, usePlaceSearch, useReverseGeocode } from './places';
 export type {
+  PlaceBias,
+  PlacePrediction,
   PlaceSearchProps,
   PlaceSuggestion,
   ResolvedLocation,
