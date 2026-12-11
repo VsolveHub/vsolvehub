@@ -15,33 +15,6 @@ export const MONO_FONT_FAMILY = Platform.select({
   default: "monospace",
 });
 
-const JAKARTA_FAMILIES: readonly [string, string][] = [
-  ["font-black", "PlusJakartaSans_800ExtraBold"],
-  ["font-extrabold", "PlusJakartaSans_800ExtraBold"],
-  ["font-bold", "PlusJakartaSans_700Bold"],
-  ["font-semibold", "PlusJakartaSans_600SemiBold"],
-  ["font-medium", "PlusJakartaSans_500Medium"],
-  ["font-normal", "PlusJakartaSans_400Regular"],
-];
-
-const MUKTA_FAMILIES: readonly [string, string][] = [
-  ["font-black", "Mukta_800ExtraBold"],
-  ["font-extrabold", "Mukta_800ExtraBold"],
-  ["font-bold", "Mukta_700Bold"],
-  ["font-semibold", "Mukta_600SemiBold"],
-  ["font-medium", "Mukta_500Medium"],
-  ["font-normal", "Mukta_400Regular"],
-];
-
-const HIND_GUNTUR_FAMILIES: readonly [string, string][] = [
-  ["font-black", "HindGuntur_700Bold"],
-  ["font-extrabold", "HindGuntur_700Bold"],
-  ["font-bold", "HindGuntur_700Bold"],
-  ["font-semibold", "HindGuntur_600SemiBold"],
-  ["font-medium", "HindGuntur_500Medium"],
-  ["font-normal", "HindGuntur_400Regular"],
-];
-
 const WEIGHTS: readonly [string, TextStyle["fontWeight"]][] = [
   ["font-black", "900"],
   ["font-extrabold", "800"],

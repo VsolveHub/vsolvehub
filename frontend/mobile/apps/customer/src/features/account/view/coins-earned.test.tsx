@@ -49,7 +49,7 @@ describe("CoinsCelebration", () => {
     expect(screen.getByText("Usable from Sat, 12 Dec")).toBeTruthy();
     // No coin value from the server: the "Worth up to" line is left out, never guessed.
     expect(screen.queryByText(/Worth up to/)).toBeNull();
-    first.unmount();
+    await first.unmount();
 
     await render(<CoinsCelebration visits={[visit]} />, { wrapper });
     await new Promise((resolve) => setTimeout(resolve, 50));

@@ -1,6 +1,6 @@
 // Ported from frontend/packages/ui/src/otp-form.tsx
 import { useEffect, useRef, type ReactNode } from "react";
-import { TextInput, View } from "react-native";
+import { View } from "react-native";
 
 import { Button } from "./button";
 import { cn } from "./cn";
