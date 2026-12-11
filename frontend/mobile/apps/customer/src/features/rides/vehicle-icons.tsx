@@ -1,13 +1,14 @@
+import { COLOR_TOKENS } from "@vsolve/mobile-ui";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 /**
  * Side-view vehicle art for Rides: bike, auto, cab, SUV and van. Two-tone in the VSolve theme, so they do not
- * take a colour prop. The values are the tokens in guide/03-design-system.md: navy-700, signal-500
- * and white. Drawn on a 48px grid; `size` scales the whole picture.
+ * take a colour prop. The colours are the theme tokens navy-700, signal-500 and white. Drawn on a
+ * 48px grid; `size` scales the whole picture.
  */
-const NAVY = "#00246b";
-const SIGNAL = "#f87000";
-const WHITE = "#ffffff";
+const NAVY = COLOR_TOKENS.actionSecondary;
+const SIGNAL = COLOR_TOKENS.action;
+const WHITE = COLOR_TOKENS.white;
 
 interface VehicleIconProps {
   size?: number;

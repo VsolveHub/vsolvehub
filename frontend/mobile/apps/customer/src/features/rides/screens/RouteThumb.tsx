@@ -4,8 +4,7 @@ import MapView, { Marker, Polyline } from "react-native-maps";
 
 import mapStyle from "../map-style.json";
 import { decodePolyline, routeRegion } from "../polyline";
-
-const ROUTE_BLUE = "#2563EB";
+import { ROUTE_BLUE } from "./RideMap";
 
 /**
  * A small map of a past trip's route, for a list row. Android draws it as a static image

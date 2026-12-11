@@ -1,4 +1,4 @@
-import { Badge, Button, Text, formatMoney } from "@vsolve/mobile-ui";
+import { Badge, Button, COLOR_TOKENS, Text, formatMoney } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -25,7 +25,7 @@ function stamp(iso: string | null | undefined): string | null {
 function Stop({ shape, address, time }: { shape: "dot" | "square"; address: string; time: string | null }) {
   return (
     <View className="flex-row items-start gap-3">
-      <View className={`mt-1.5 h-2.5 w-2.5 ${shape === "dot" ? "rounded-full bg-green-600" : "bg-text"}`} />
+      <View className={`mt-1.5 h-2.5 w-2.5 ${shape === "dot" ? "rounded-full bg-success" : "bg-text"}`} />
       <View className="flex-1">
         <Text className="text-sm text-text">{address}</Text>
         {time ? <Text className="text-xs text-text-muted">{time}</Text> : null}
@@ -67,14 +67,14 @@ export function TripDetailScreen() {
   if (ride.isPending) {
     return (
       <View className="flex-1 items-center justify-center bg-canvas">
-        <ActivityIndicator color="#2563EB" />
+        <ActivityIndicator color={COLOR_TOKENS.actionSecondary} />
       </View>
     );
   }
   if (ride.isError) {
     return (
       <View className="flex-1 items-center justify-center gap-4 bg-canvas px-4">
-        <Text className="text-center text-slate-700">{describeError(ride.error, "read").message}</Text>
+        <Text className="text-center text-text-secondary">{describeError(ride.error, "read").message}</Text>
         <Button onPress={() => void ride.refetch()}>Try again</Button>
       </View>
     );
@@ -127,7 +127,7 @@ export function TripDetailScreen() {
             <View accessibilityLabel={`You rated ${data.my_rating} stars`} className="flex-row items-center gap-1">
               <Text className="mr-1 text-sm text-text-muted">You rated</Text>
               {[1, 2, 3, 4, 5].map((n) => (
-                <Star key={n} size={18} color="#f87000" fill={n <= (data.my_rating ?? 0) ? "#f87000" : "transparent"} />
+                <Star key={n} size={18} color={COLOR_TOKENS.action} fill={n <= (data.my_rating ?? 0) ? COLOR_TOKENS.action : "transparent"} />
               ))}
             </View>
           ) : (

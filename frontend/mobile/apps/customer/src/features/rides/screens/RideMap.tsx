@@ -1,3 +1,4 @@
+import { COLOR_TOKENS } from "@vsolve/mobile-ui";
 import { LocateFixed } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -10,7 +11,7 @@ import { useReduceMotion } from "../use-reduce-motion";
 import { CaptainMarker } from "./CaptainMarker";
 import { PulseRings } from "./PulseRings";
 
-const ROUTE_BLUE = "#2563EB";
+export const ROUTE_BLUE = "#2563EB";
 /** How long the camera takes to catch up with the captain after each position. */
 const FOLLOW_MS = 1000;
 
@@ -84,7 +85,7 @@ export function RideMap({ ride }: { ride: Ride }) {
           onPress={() => setFollowing(true)}
           className="absolute bottom-3 right-3 h-11 w-11 items-center justify-center rounded-full bg-surface shadow-lg active:bg-surface-hover"
         >
-          <LocateFixed size={22} color="#00246b" />
+          <LocateFixed size={22} color={COLOR_TOKENS.actionSecondary} />
         </Pressable>
       ) : null}
     </View>

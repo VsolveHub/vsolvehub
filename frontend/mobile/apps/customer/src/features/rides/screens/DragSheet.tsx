@@ -73,7 +73,7 @@ export function DragSheet({
         accessibilityLabel="Drag to see more vehicles"
         className="items-center py-3"
       >
-        <View className="h-1.5 w-10 rounded-full bg-slate-300" />
+        <View className="h-1.5 w-10 rounded-full bg-line-strong" />
       </View>
       <View className="flex-1 px-3">{children}</View>
       {footer ? <View className="px-3 pt-1">{footer}</View> : null}

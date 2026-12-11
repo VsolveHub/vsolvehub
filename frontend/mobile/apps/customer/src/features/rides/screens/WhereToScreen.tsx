@@ -614,7 +614,7 @@ export function WhereToScreen({
                 </View>
                 <View className="flex-1 border-b border-line pb-3">
                   <Text className="text-base font-semibold text-text">{address.label}</Text>
-                  <Text numberOfLines={1} className="text-sm text-text-muted">
+                  <Text className="text-sm text-text-muted">
                     {addressLine(address)}
                   </Text>
                 </View>
