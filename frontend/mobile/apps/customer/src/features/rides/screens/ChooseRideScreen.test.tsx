@@ -1,6 +1,7 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { ChooseRideScreen } from "./ChooseRideScreen";
+import { SHEET_COLLAPSED } from "./DragSheet";
 
 const mockFit = jest.fn();
 const mockRefetch = jest.fn();
@@ -39,7 +40,7 @@ jest.mock("react-native-maps", () => {
       return this.props.children ?? null;
     }
   }
-  return { __esModule: true, default: MockMap, Marker: View, Polyline: View };
+  return { __esModule: true, default: MockMap, Marker: View, Polyline: View, Circle: View };
 });
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -115,10 +116,25 @@ describe("the map", () => {
     expect(mockFit).toHaveBeenCalledTimes(2);
   });
 
-  it("leaves a small, even margin around the trip, not room for a sheet over the map", async () => {
+  it("keeps the trip clear of the collapsed sheet at the bottom", async () => {
     await render(<ChooseRideScreen />);
     const options = mockFit.mock.calls[0]?.[1] as { edgePadding: Record<string, number> };
-    expect(options.edgePadding).toEqual({ top: 40, right: 40, bottom: 40, left: 40 });
+    expect(options.edgePadding).toEqual({ top: 60, right: 40, bottom: SHEET_COLLAPSED + 40, left: 40 });
+  });
+});
+
+describe("the sheet", () => {
+  it("shows placeholder rows while the prices load, then the vehicles", async () => {
+    mockQuotes = { ...quotes(""), isPending: true, data: undefined };
+    const view = await render(<ChooseRideScreen />);
+    expect(view.getByLabelText("Getting prices")).toBeTruthy();
+    expect(view.queryByText("Bike")).toBeNull();
+
+    mockQuotes = quotes("");
+    await view.rerender(<ChooseRideScreen />);
+    expect(view.queryByLabelText("Getting prices")).toBeNull();
+    expect(view.getByLabelText("Drag to see more vehicles")).toBeTruthy();
+    expect(view.getAllByRole("radio")).toHaveLength(2);
   });
 });
 
