@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 
-import { Alert } from "react-native";
+import { AccessibilityInfo, Alert } from "react-native";
 
 import { canRiderCancel, etaText, rideStage, shareTripText } from "../ride-stage";
 import { RideScreen } from "./RideScreen";
@@ -11,6 +11,10 @@ const mockRate = jest.fn();
 const mockSos = jest.fn();
 let mockRide: Record<string, unknown>;
 
+jest.mock("lottie-react-native", () => {
+  const { View } = jest.requireActual("react-native");
+  return { __esModule: true, default: () => <View testID="trip-tick" /> };
+});
 jest.mock("expo-router", () => ({
   useRouter: () => ({ replace: mockReplace }),
   useLocalSearchParams: () => ({ rideId: "ride-1" }),
@@ -24,7 +28,7 @@ jest.mock("react-native-maps", () => {
       return this.props.children ?? null;
     }
   }
-  return { __esModule: true, default: MockMap, Marker: View, Polyline: View };
+  return { __esModule: true, default: MockMap, Marker: View, Polyline: View, Circle: View };
 });
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -81,6 +85,7 @@ async function renderRide() {
 }
 
 beforeEach(() => {
+  jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
   mockReplace.mockClear();
   mockCancel.mockReset();
   mockRate.mockReset();
@@ -221,6 +226,18 @@ test("after the trip, one sheet says what to pay, over a centred Trip complete p
   expect(view.getByText("Cash or UPI, straight to your captain.")).toBeTruthy();
   expect(view.getAllByText("₹43").length).toBeGreaterThan(0); // the amount, large, in the sheet
   expect(view.getByText("How was your ride with Ravi?")).toBeTruthy();
+});
+
+test("the tick plays on Trip complete, and gives way to a still icon when animations are removed", async () => {
+  mockRide = ride("COMPLETED", { captain: CAPTAIN, final_fare_paise: 4300 });
+  const view = await renderRide();
+  expect(view.getByTestId("trip-tick")).toBeTruthy();
+  await view.unmount();
+
+  jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+  const still = await renderRide();
+  await waitFor(() => expect(still.queryByTestId("trip-tick")).toBeNull());
+  expect(still.getByText("Trip complete")).toBeTruthy();
 });
 
 test("after the trip, the rider rates the captain once", async () => {

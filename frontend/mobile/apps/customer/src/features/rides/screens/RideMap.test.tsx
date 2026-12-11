@@ -10,6 +10,7 @@ const mockCamera = jest.fn();
 const mockTiming = jest.fn();
 const mockSetValue = jest.fn();
 let mockMapProps: Record<string, unknown> = {};
+const mockCircles: Record<string, unknown>[] = [];
 let mockMarker: Record<string, unknown> | null = null;
 
 jest.mock("react-native-maps", () => {
@@ -30,6 +31,10 @@ jest.mock("react-native-maps", () => {
     mockMarker = props;
     return null;
   };
+  const Circle = function MockCircle(props: Record<string, unknown>) {
+    mockCircles.push(props);
+    return null;
+  };
   class AnimatedRegion {
     timing(config: unknown) {
       mockTiming(config);
@@ -39,7 +44,7 @@ jest.mock("react-native-maps", () => {
       mockSetValue(value);
     }
   }
-  return { __esModule: true, default: MockMap, Marker, Polyline: () => null, AnimatedRegion };
+  return { __esModule: true, default: MockMap, Marker, Polyline: () => null, Circle, AnimatedRegion };
 });
 
 type Position = { latitude: number; longitude: number; heading: number | null; captured_at: string };
@@ -71,6 +76,7 @@ async function ready(view: Awaited<ReturnType<typeof render>>) {
 beforeEach(() => {
   [mockFit, mockCamera, mockTiming, mockSetValue].forEach((fn) => fn.mockClear());
   mockMarker = null;
+  mockCircles.length = 0;
   jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
 });
 
@@ -161,5 +167,25 @@ describe("the camera", () => {
     await fireEvent.press(view.getByLabelText("Follow your captain"));
     expect(mockCamera).toHaveBeenCalledWith({ center: { latitude: 17.401, longitude: 78.302 } }, { duration: 1000 });
     expect(view.queryByLabelText("Follow your captain")).toBeNull();
+  });
+});
+
+describe("the pulse while searching", () => {
+  it("spreads rings from the pickup while no captain is found, and stops once one is", async () => {
+    const view = await render(<RideMap ride={ride("SEARCHING", null)} />);
+    expect(mockCircles.length).toBeGreaterThanOrEqual(2);
+    expect(mockCircles[0]?.center).toEqual({ latitude: 17.44, longitude: 78.35 });
+
+    mockCircles.length = 0;
+    await view.rerender(<RideMap ride={ride("CAPTAIN_ASSIGNED", at(17.4, 78.3))} />);
+    expect(mockCircles).toHaveLength(0);
+  });
+
+  it("stands still as one ring when the phone has animations removed", async () => {
+    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+    await render(<RideMap ride={ride("SEARCHING", null)} />);
+
+    await waitFor(() => expect(mockCircles.at(-1)?.radius).toBe(200));
+    expect(new Set(mockCircles.slice(-1).map((c) => c.radius)).size).toBe(1);
   });
 });

@@ -8,6 +8,7 @@ import { decodePolyline, type LatLng } from "../polyline";
 import type { Ride } from "../queries";
 import { useReduceMotion } from "../use-reduce-motion";
 import { CaptainMarker } from "./CaptainMarker";
+import { PulseRings } from "./PulseRings";
 
 const ROUTE_BLUE = "#2563EB";
 /** How long the camera takes to catch up with the captain after each position. */
@@ -66,6 +67,7 @@ export function RideMap({ ride }: { ride: Ride }) {
         customMapStyle={mapStyle}
         initialRegion={{ ...pickup, latitudeDelta: 0.04, longitudeDelta: 0.04 }}
       >
+        {captain === null && ride.state === "SEARCHING" ? <PulseRings center={pickup} reduceMotion={reduceMotion} /> : null}
         <Marker coordinate={pickup} title="Pickup" pinColor="green" />
         {drop ? <Marker coordinate={drop} title="Drop" pinColor="red" /> : null}
         {route.length > 1 ? <Polyline coordinates={route} strokeColor={ROUTE_BLUE} strokeWidth={4} /> : null}
