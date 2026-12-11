@@ -1,4 +1,4 @@
-import type { Trip, TripPoint } from "./queries";
+import type { Ride, Trip, TripPoint } from "./queries";
 
 /** What the Where-to screen hands to the next one, as route parameters. */
 export type TripParams = Record<
@@ -13,6 +13,8 @@ export type TripParams = Record<
   outstation?: string;
   roundTrip?: string;
   returnAt?: string;
+  /** Book again: the vehicle to select first, when it is still offered. */
+  vehicle?: string;
 };
 
 function point(lat?: string, lng?: string, address?: string): TripPoint | null {
@@ -33,4 +35,20 @@ export function tripFrom(params: Partial<TripParams>): Trip | null {
   const pickup = point(params.pickupLat, params.pickupLng, params.pickupLabel);
   const drop = point(params.dropLat, params.dropLng, params.dropLabel);
   return pickup && drop ? { pickup, drop } : null;
+}
+
+/** The same kind of trip again, always for now (a booked time may have passed). */
+export function sameTripParams(ride: Ride): Record<string, string> {
+  const pickup = { pickupLat: ride.pickup.latitude, pickupLng: ride.pickup.longitude, pickupLabel: ride.pickup.address };
+  const drop = { dropLat: ride.drop.latitude ?? "", dropLng: ride.drop.longitude ?? "", dropLabel: ride.drop.address };
+  if (ride.kind === "RENTAL") return { ...pickup, rentalHours: String(ride.rental_hours) };
+  if (ride.kind === "OUTSTATION") {
+    return {
+      ...pickup,
+      ...drop,
+      outstation: "1",
+      ...(ride.round_trip && ride.return_at ? { roundTrip: "1", returnAt: ride.return_at } : {}),
+    };
+  }
+  return { ...pickup, ...drop };
 }

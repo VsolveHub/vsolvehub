@@ -78,7 +78,7 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
   });
   const list = quotes.data?.quotes ?? [];
   // Remember the vehicle, not the quote: a fresh answer has new quote ids for the same vehicles.
-  const [selectedType, setSelectedType] = useState<VehicleType | null>(null);
+  const [selectedType, setSelectedType] = useState<VehicleType | null>((params.vehicle as VehicleType | undefined) ?? null);
   const selected = list.find((q) => q.vehicle_type === selectedType) ?? list[0] ?? null;
   const route = useMemo(() => (selected ? decodePolyline(selected.route_polyline) : []), [selected]);
 

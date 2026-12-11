@@ -233,7 +233,7 @@ export function raiseRiderSos(rideId: string, place: Place | null): Promise<SosA
   );
 }
 
-export type RideHistoryRow = Schemas["RideHistory"];
+export type RideHistoryRow = Schemas["RiderRideHistory"];
 
 /** The rider's rides, newest first (the first page). */
 export function useRideHistory() {

@@ -42,6 +42,12 @@ export default function RidesLayout() {
         }}
       />
       <Stack.Screen
+        name="trip/[rideId]"
+        options={{
+          headerTitle: "Trip details",
+        }}
+      />
+      <Stack.Screen
         name="ride/[rideId]"
         options={{
           headerTitle: "Your ride",

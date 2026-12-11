@@ -12,6 +12,7 @@ import { CodesCard } from "../parcel/CodesCard";
 import { rentalUsageText } from "../rental";
 import { parcelCopy, parcelStageLabel } from "../parcel/model";
 import { cancelRide, rideKey, useRide, type Ride } from "../queries";
+import { sameTripParams } from "../trip-params";
 import { RIDER_CANCEL_REASONS, canRiderCancel, cancelledText, etaText, rideStage } from "../ride-stage";
 import { RideMap } from "./RideMap";
 import { CaptainCard, ReviewSheet, SafetyRow, StartCode, TripSummary } from "./ride-parts";
@@ -72,24 +73,10 @@ export function RideScreen() {
   const stage = rideStage(data.state);
   const captainName = data.captain?.name ?? "Your captain";
   const isParcel = data.kind === "PARCEL";
-  // The same kind of trip again, always for now (a booked time may have passed).
-  const pickupParams = { pickupLat: data.pickup.latitude, pickupLng: data.pickup.longitude, pickupLabel: data.pickup.address };
-  const dropParams = { dropLat: data.drop.latitude ?? "", dropLng: data.drop.longitude ?? "", dropLabel: data.drop.address };
-  const sameTrip =
-    data.kind === "RENTAL"
-      ? { ...pickupParams, rentalHours: String(data.rental_hours) }
-      : data.kind === "OUTSTATION"
-        ? {
-            ...pickupParams,
-            ...dropParams,
-            outstation: "1",
-            ...(data.round_trip && data.return_at ? { roundTrip: "1", returnAt: data.return_at } : {}),
-          }
-        : { ...pickupParams, ...dropParams };
   const tryAgain = () =>
     router.replace({
       pathname: isParcel ? "/rides/parcel/choose" : "/rides/choose-ride",
-      params: sameTrip,
+      params: sameTripParams(data),
     } as never);
 
   const live = stage === "coming" || stage === "arrived" || stage === "in_trip" || stage === "returning";
