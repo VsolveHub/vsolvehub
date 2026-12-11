@@ -225,7 +225,7 @@ class PlaceDetailsView(APIView):
 
     permission_classes = (IsAuthenticated,)
     throttle_classes = (ScopedRateThrottle,)
-    throttle_scope = "places"
+    throttle_scope = "place_details"
 
     @extend_schema(
         tags=["Locations"],

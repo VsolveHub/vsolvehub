@@ -176,3 +176,31 @@ def test_signed_out_callers_are_refused_before_google_is_called() -> None:
         HTTPStatus.FORBIDDEN,
     }
     opened.assert_not_called()
+
+
+@GOOGLE
+def test_details_have_their_own_tighter_limit_and_typing_is_not_blocked_by_it() -> None:
+    place = {
+        "displayName": {"text": "Kapil Towers"},
+        "formattedAddress": "Hyderabad",
+        "location": {"latitude": 17.41, "longitude": 78.34},
+    }
+    client = signed_in()
+    with mock.patch(URLOPEN, side_effect=[FakeUrlResponse(place) for _ in range(21)]):
+        codes = [client.get(DETAILS, {"session": f"s-{n}"}).status_code for n in range(21)]
+    assert codes[:20] == [HTTPStatus.OK] * 20
+    assert codes[20] == HTTPStatus.TOO_MANY_REQUESTS
+
+    with mock.patch(URLOPEN, return_value=_suggestions()):
+        assert client.get(AUTOCOMPLETE, NEAR).status_code == HTTPStatus.OK
+
+
+@GOOGLE
+def test_suggestions_are_kept_only_briefly() -> None:
+    with (
+        mock.patch(URLOPEN, return_value=_suggestions()),
+        mock.patch("apps.locations.geocoding.cache.set") as stored,
+    ):
+        signed_in().get(AUTOCOMPLETE, NEAR)
+
+    assert stored.call_args.kwargs["timeout"] == 600

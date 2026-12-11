@@ -421,7 +421,7 @@ def autocomplete_places(
     cache.set(
         cache_key,
         [asdict(item) for item in predictions],
-        timeout=settings.GEOCODING_CACHE_SECONDS,
+        timeout=settings.PLACES_AUTOCOMPLETE_CACHE_SECONDS,
     )
     return predictions
 

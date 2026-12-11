@@ -155,6 +155,17 @@ describe("the camera", () => {
     expect(mockCamera).toHaveBeenLastCalledWith({ center: { latitude: 17.401, longitude: 78.302 } }, { duration: 1000 });
   });
 
+  it("stops following when the rider pinches or rotates, but not when the app moves the camera", async () => {
+    const view = await ready(await render(<RideMap ride={ride("IN_TRIP", at(17.4, 78.3))} />));
+    const changed = mockMapProps.onRegionChangeComplete as (r: unknown, d: { isGesture: boolean }) => void;
+
+    await act(async () => changed({}, { isGesture: false }));
+    expect(view.queryByLabelText("Follow your captain")).toBeNull();
+
+    await act(async () => changed({}, { isGesture: true }));
+    expect(view.getByLabelText("Follow your captain")).toBeTruthy();
+  });
+
   it("stops following when the rider pans, and a button starts it again", async () => {
     const view = await ready(await render(<RideMap ride={ride("IN_TRIP", at(17.4, 78.3))} />));
     expect(view.queryByLabelText("Follow your captain")).toBeNull();

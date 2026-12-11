@@ -254,6 +254,8 @@ REST_FRAMEWORK = {
         "geocoding": "30/min",
         # Place suggestions while typing (billed per request); signed-in riders only.
         "places": "90/min",
+        # One details call per pick, so far below typing; a script cannot run up Google charges.
+        "place_details": "20/min",
         "serviceability": "60/min",
         # M2 abuse controls (`M2-BE-803`), enforced by `common.throttling.ScopedWriteThrottle`
         # and keyed per authenticated user.
@@ -942,6 +944,8 @@ GEOCODING_PROVIDER = env("GEOCODING_PROVIDER", default="unconfigured")
 GOOGLE_MAPS_SERVER_KEY = env("GOOGLE_MAPS_SERVER_KEY", default="")
 GEOCODING_TIMEOUT_SECONDS = env.float("GEOCODING_TIMEOUT_SECONDS", default=3.0)
 GEOCODING_CACHE_SECONDS = env.int("GEOCODING_CACHE_SECONDS", default=60 * 60 * 24 * 7)
+# Place suggestions are kept only briefly (Google's terms do not allow long storage of them).
+PLACES_AUTOCOMPLETE_CACHE_SECONDS = env.int("PLACES_AUTOCOMPLETE_CACHE_SECONDS", default=600)
 # 60: the Partner app re-asks for the road route as the Partner moves; a minute per rounded
 # origin keeps a still Partner, or a re-rendering screen, at one Routes API call a minute.
 ROUTING_CACHE_SECONDS = env.int("ROUTING_CACHE_SECONDS", default=60)

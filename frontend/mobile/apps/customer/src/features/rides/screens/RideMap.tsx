@@ -63,6 +63,10 @@ export function RideMap({ ride }: { ride: Ride }) {
         style={{ flex: 1 }}
         onMapReady={() => setMapReady(true)}
         onPanDrag={() => setFollowing(false)}
+        // Pinch and rotate do not pan: any move that came from the rider's hand also stops following.
+        onRegionChangeComplete={(_, details) => {
+          if (details?.isGesture) setFollowing(false);
+        }}
         userInterfaceStyle="light"
         customMapStyle={mapStyle}
         initialRegion={{ ...pickup, latitudeDelta: 0.04, longitudeDelta: 0.04 }}
