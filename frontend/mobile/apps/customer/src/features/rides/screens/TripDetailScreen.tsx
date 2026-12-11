@@ -1,7 +1,6 @@
 import { Badge, Button, Text, formatMoney } from "@vsolve/mobile-ui";
 import { describeError } from "@vsolve/query/native";
 import { useQueryClient } from "@tanstack/react-query";
-import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Star } from "lucide-react-native";
 import { useState } from "react";
@@ -17,7 +16,7 @@ import { cancelledText, firstName } from "../ride-stage";
 import { sameTripParams } from "../trip-params";
 import { VEHICLES } from "../vehicles";
 import { RideMap } from "./RideMap";
-import { FareLines, ReviewSheet } from "./ride-parts";
+import { CaptainAvatar, FareLines, ReviewSheet } from "./ride-parts";
 
 function stamp(iso: string | null | undefined): string | null {
   return iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : null;
@@ -41,13 +40,7 @@ function CaptainRow({ ride }: { ride: Ride }) {
   const vehicle = captain.vehicle;
   return (
     <View className="flex-row items-center gap-3 rounded-2xl border border-line bg-surface p-3">
-      {captain.photo_url ? (
-        <Image source={{ uri: captain.photo_url }} style={{ width: 48, height: 48, borderRadius: 24 }} />
-      ) : (
-        <View className="h-12 w-12 items-center justify-center rounded-full bg-surface-sunken">
-          <Text className="text-lg font-bold text-text">{captain.name.trim().charAt(0).toUpperCase()}</Text>
-        </View>
-      )}
+      <CaptainAvatar name={captain.name} photoUrl={captain.photo_url} />
       <View className="flex-1">
         <Text className="text-base font-bold text-text">{captain.name}</Text>
         <Text className="text-sm text-text-muted">

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import MapView, { Marker, Polyline } from "react-native-maps";
 
+import mapStyle from "../map-style.json";
 import { decodePolyline, type LatLng } from "../polyline";
 import type { Ride } from "../queries";
 
@@ -42,6 +43,7 @@ export function RideMap({ ride }: { ride: Ride }) {
       style={{ flex: 1 }}
       onMapReady={() => setMapReady(true)}
       userInterfaceStyle="light"
+      customMapStyle={mapStyle}
       initialRegion={{ ...pickup, latitudeDelta: 0.04, longitudeDelta: 0.04 }}
     >
       <Marker coordinate={pickup} title="Pickup" pinColor="green" />

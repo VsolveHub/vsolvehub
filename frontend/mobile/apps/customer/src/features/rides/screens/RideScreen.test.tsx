@@ -142,7 +142,7 @@ test("in the trip, no code and no cancel", async () => {
   expect(view.getByText("Share")).toBeTruthy();
 });
 
-test("on the trip, the full addresses and vehicle are shown, never cut short, with no profile picture", async () => {
+test("on the trip, the full addresses and vehicle are shown, never cut short, with the captain's photo", async () => {
   const pickup = "Alappuzha Beach Road, Near the Lighthouse, Alappuzha, Kerala 688001";
   const drop = "Boat Jetty, Finishing Point Road, Alappuzha, Kerala 688012";
   mockRide = ride("IN_TRIP", {
@@ -155,7 +155,32 @@ test("on the trip, the full addresses and vehicle are shown, never cut short, wi
   for (const text of [pickup, drop, /Honda Shine, White/]) {
     expect(view.getByText(text).props.numberOfLines).toBeUndefined();
   }
+  expect(view.getByLabelText("Photo of Ravi")).toBeTruthy();
+});
+
+test("the captain card shows the plate in full while the ride is live", async () => {
+  mockRide = ride("CAPTAIN_ASSIGNED", { captain: CAPTAIN });
+  const view = await renderRide();
+
+  expect(view.getByLabelText("Number plate T S 0 9 T C 0 0 0 1")).toBeTruthy();
+});
+
+test("a captain without a photo shows their initial", async () => {
+  mockRide = ride("CAPTAIN_ASSIGNED", { captain: { ...CAPTAIN, photo_url: null } });
+  const view = await renderRide();
+
+  expect(view.getByText("R")).toBeTruthy();
   expect(view.queryByLabelText("Photo of Ravi")).toBeNull();
+});
+
+test("after the trip the captain stays on the page, with only the end of the plate", async () => {
+  const ended = { ...CAPTAIN, vehicle: { ...CAPTAIN.vehicle, registration_number: "0001" } };
+  mockRide = ride("COMPLETED", { captain: ended, my_rating: 5 });
+  const view = await renderRide();
+
+  expect(view.getByText("Ravi")).toBeTruthy();
+  expect(view.getByText("•••• 0001")).toBeTruthy();
+  expect(view.queryByText("TS09TC0001")).toBeNull();
 });
 
 test("SOS asks first, then alerts support and offers the emergency number", async () => {

@@ -170,6 +170,7 @@ export function RideScreen() {
           </View>
         </View>
         <View className="gap-3 px-4" style={{ paddingBottom: Math.max(insets.bottom, 16) + 20 }}>
+          {data.captain && (stage === "pay" || stage === "returned") ? <CaptainCard ride={data} /> : null}
           <TripSummary ride={data} />
           {stage === "booked" ? cancelError : null}
           {stage === "booked" ? cancelControls : null}

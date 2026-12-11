@@ -31,6 +31,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAddresses, type Address } from "../../addresses/queries";
 import { LaterSheet } from "../LaterSheet";
 import { whenLabel } from "../later";
+import mapStyle from "../map-style.json";
 import { defaultPackage, rentalPackages } from "../rental";
 import { rideTabs, type RideTab } from "../ride-tabs";
 import { useAvailability, useRecentPlaces, type RideKind } from "../queries";
@@ -361,6 +362,7 @@ export function WhereToScreen({
             }}
             onPress={handleMapPress}
             userInterfaceStyle="light"
+            customMapStyle={mapStyle}
             showsUserLocation
             showsMyLocationButton
           >

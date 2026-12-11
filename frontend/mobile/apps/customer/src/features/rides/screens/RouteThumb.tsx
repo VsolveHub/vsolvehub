@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
 
+import mapStyle from "../map-style.json";
 import { decodePolyline, routeRegion } from "../polyline";
 
 const ROUTE_BLUE = "#2563EB";
@@ -28,6 +29,7 @@ export function RouteThumb({ polyline, height = 96 }: { polyline: string; height
         pitchEnabled={false}
         toolbarEnabled={false}
         userInterfaceStyle="light"
+        customMapStyle={mapStyle}
       >
         <Marker coordinate={start} pinColor="green" />
         <Marker coordinate={end} pinColor="red" />

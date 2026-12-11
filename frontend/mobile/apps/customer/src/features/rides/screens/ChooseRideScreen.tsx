@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
 
 import { whenLabel } from "../later";
+import mapStyle from "../map-style.json";
 import { limitsText } from "../parcel/model";
 import { decodePolyline } from "../polyline";
 import { bookRide, findOpenRide, useFareQuotes, type QuoteTrip, type RideKind } from "../queries";
@@ -159,6 +160,7 @@ export function ChooseRideScreen({ kind = "RIDE" }: { kind?: RideKind } = {}) {
           style={{ flex: 1 }}
           onMapReady={() => setMapReady(true)}
           userInterfaceStyle="light"
+          customMapStyle={mapStyle}
           initialRegion={
             pickup ? { ...pickup, latitudeDelta: 0.05, longitudeDelta: 0.05 } : undefined
           }
