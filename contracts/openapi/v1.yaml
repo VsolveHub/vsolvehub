@@ -5359,6 +5359,121 @@ paths:
               schema:
                 $ref: '#/components/schemas/FulfilmentPlanSet'
           description: ''
+  /api/v1/geocoding/autocomplete/:
+    get:
+      operationId: geocoding_autocomplete_retrieve
+      description: Suggestions while typing a pickup or drop, nearest first as Google
+        ranks them.
+      parameters:
+      - in: query
+        name: latitude
+        schema:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+      - in: query
+        name: longitude
+        schema:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+      - in: query
+        name: q
+        schema:
+          type: string
+          minLength: 3
+          maxLength: 200
+        required: true
+      - in: query
+        name: radius_m
+        schema:
+          type: integer
+          maximum: 50000
+          minimum: 1
+      - in: query
+        name: session
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9_-]{1,36}$
+        required: true
+      tags:
+      - Locations
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceAutocompleteResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/geocoding/places/{place_id}/:
+    get:
+      operationId: geocoding_places_retrieve
+      description: The label and pin of the suggestion the person chose.
+      parameters:
+      - in: path
+        name: place_id
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: session
+        schema:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9_-]{1,36}$
+        required: true
+      tags:
+      - Locations
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceSuggestion'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/geocoding/reverse/:
     post:
       operationId: geocoding_reverse_create
@@ -48726,6 +48841,37 @@ components:
           maxItems: 366
       required:
       - days
+    PlaceAutocompleteResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlacePrediction'
+          readOnly: true
+      required:
+      - results
+    PlacePrediction:
+      type: object
+      properties:
+        place_id:
+          type: string
+          readOnly: true
+        main_text:
+          type: string
+          readOnly: true
+        secondary_text:
+          type: string
+          readOnly: true
+        distance_m:
+          type: integer
+          readOnly: true
+          nullable: true
+      required:
+      - distance_m
+      - main_text
+      - place_id
+      - secondary_text
     PlaceSearchResponse:
       type: object
       properties:

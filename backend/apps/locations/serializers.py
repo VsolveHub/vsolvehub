@@ -84,6 +84,38 @@ class PlaceSearchResponseSerializer(serializers.Serializer[dict[str, object]]):
     results = PlaceSuggestionSerializer(many=True, read_only=True)
 
 
+class PlaceSessionQuerySerializer(serializers.Serializer[dict[str, object]]):
+    #: Made by the app, one per search: the typing and the chosen place are billed as one.
+    session = serializers.RegexField(r"^[A-Za-z0-9_-]{1,36}$")
+
+
+class PlaceAutocompleteQuerySerializer(PlaceSessionQuerySerializer):
+    q = serializers.CharField(min_length=3, max_length=200, trim_whitespace=True)
+    latitude = serializers.FloatField(required=False, min_value=-90, max_value=90)
+    longitude = serializers.FloatField(required=False, min_value=-180, max_value=180)
+    radius_m = serializers.IntegerField(required=False, min_value=1, max_value=50000)
+
+    def validate(self, attrs: dict[str, object]) -> dict[str, object]:
+        if ("latitude" in attrs) != ("longitude" in attrs):
+            raise serializers.ValidationError(
+                {"longitude": "Send latitude and longitude together."},
+            )
+        if "radius_m" in attrs and "latitude" not in attrs:
+            raise serializers.ValidationError({"radius_m": "A radius needs a point."})
+        return attrs
+
+
+class PlacePredictionSerializer(serializers.Serializer[dict[str, object]]):
+    place_id = serializers.CharField(read_only=True)
+    main_text = serializers.CharField(read_only=True)
+    secondary_text = serializers.CharField(read_only=True)
+    distance_m = serializers.IntegerField(read_only=True, allow_null=True)
+
+
+class PlaceAutocompleteResponseSerializer(serializers.Serializer[dict[str, object]]):
+    results = PlacePredictionSerializer(many=True, read_only=True)
+
+
 class ServiceabilityRequestSerializer(serializers.Serializer[dict[str, object]]):
     postal_code = PostalCodeField(max_length=12)
     service_variant_id = serializers.UUIDField(required=False)

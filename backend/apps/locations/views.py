@@ -16,12 +16,22 @@ from rest_framework.views import APIView
 
 from apps.identity.models import User
 from apps.locations.exceptions import GeocodingUnavailableApiError
-from apps.locations.geocoding import GeocodingError, reverse_geocode, search_places
+from apps.locations.geocoding import (
+    GeocodingError,
+    autocomplete_places,
+    place_details,
+    reverse_geocode,
+    search_places,
+)
 from apps.locations.models import Address
 from apps.locations.serializers import (
     AddressSerializer,
+    PlaceAutocompleteQuerySerializer,
+    PlaceAutocompleteResponseSerializer,
     PlaceSearchQuerySerializer,
     PlaceSearchResponseSerializer,
+    PlaceSessionQuerySerializer,
+    PlaceSuggestionSerializer,
     ReverseGeocodeRequestSerializer,
     ReverseGeocodeResponseSerializer,
     ServiceabilityRequestSerializer,
@@ -176,6 +186,67 @@ class PlaceSearchView(APIView):
         return Response(
             PlaceSearchResponseSerializer({"results": [asdict(result) for result in results]}).data
         )
+
+
+class PlaceAutocompleteView(APIView):
+    """Suggestions while typing a pickup or drop, nearest first as Google ranks them."""
+
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "geocoding"
+
+    @extend_schema(
+        tags=["Locations"],
+        parameters=[PlaceAutocompleteQuerySerializer],
+        responses={
+            200: PlaceAutocompleteResponseSerializer,
+            400: ApiErrorSerializer,
+            429: ApiErrorSerializer,
+            503: ApiErrorSerializer,
+        },
+    )
+    def get(self, request: Request) -> Response:
+        query = PlaceAutocompleteQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        data = dict(query.validated_data)
+        try:
+            results = autocomplete_places(query=str(data.pop("q")), **data)
+        except GeocodingError as exc:
+            raise GeocodingUnavailableApiError from exc
+        return Response(
+            PlaceAutocompleteResponseSerializer(
+                {"results": [asdict(result) for result in results]}
+            ).data
+        )
+
+
+class PlaceDetailsView(APIView):
+    """The label and pin of the suggestion the person chose."""
+
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "geocoding"
+
+    @extend_schema(
+        tags=["Locations"],
+        parameters=[PlaceSessionQuerySerializer],
+        responses={
+            200: PlaceSuggestionSerializer,
+            400: ApiErrorSerializer,
+            429: ApiErrorSerializer,
+            503: ApiErrorSerializer,
+        },
+    )
+    def get(self, request: Request, place_id: str) -> Response:
+        query = PlaceSessionQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        try:
+            place = place_details(place_id=place_id, session=str(query.validated_data["session"]))
+        except GeocodingError as exc:
+            raise GeocodingUnavailableApiError from exc
+        return Response(PlaceSuggestionSerializer(asdict(place)).data)
 
 
 class ServiceabilityCheckView(APIView):

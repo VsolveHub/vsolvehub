@@ -7,6 +7,12 @@ Customer:
 - **Added** `GET /rides/recent-places/`: the rider's last 5 distinct drop places from completed
   rides, newest first (§5.1 RECENT). Same shape as the place search: `{results: [{label,
   latitude, longitude}]}`.
+- **Added** `GET /geocoding/autocomplete/` (`q`, `session`; optional `latitude`, `longitude`,
+  `radius_m` up to 50000): Google Places suggestions in India as `{results: [{place_id,
+  main_text, secondary_text, distance_m}]}`. A point gives distances; a radius also prefers
+  places around it.
+- **Added** `GET /geocoding/places/{place_id}/` (`session`): `{label, latitude, longitude}` of
+  the chosen suggestion. `GET /geocoding/search/` is unchanged.
 
 ## 1.137.0 - Customer and Partner accounts are deleted separately (10 December 2026)
 

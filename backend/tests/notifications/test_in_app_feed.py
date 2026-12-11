@@ -206,6 +206,9 @@ def test_every_registered_template_renders_from_its_documented_context() -> None
         "quote_amount": "750",
         # V Coins (`apps.loyalty.services.notifications.notify_coins_ready`).
         "coins": 50,
+        # Ride and parcel offers (`apps.rides.notify.new_offer`).
+        "pickup_km": "0.6",
+        "trip_km": "4.2",
     }
     for template_code in registered_template_codes():
         rendered = render_notification(template_code=template_code, context=context)

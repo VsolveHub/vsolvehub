@@ -1,4 +1,4 @@
-"""Geocoding adapters (reverse, and place search) with bounded latency and cacheable output."""
+"""Geocoding adapters (reverse, place search, autocomplete) with bounded latency and caching."""
 
 import hashlib
 import json
@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass
 from decimal import Decimal
 from typing import Protocol, cast
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from django.conf import settings
@@ -307,3 +307,141 @@ def search_places(*, query: str) -> list[PlaceSuggestion]:
         timeout=settings.GEOCODING_CACHE_SECONDS,
     )
     return suggestions
+
+
+@dataclass(frozen=True, slots=True)
+class PlacePrediction:
+    """One suggestion while typing. It has no pin: `place_details` gives that once chosen."""
+
+    place_id: str
+    main_text: str
+    secondary_text: str
+    #: Straight line from the point given, or None when none was given.
+    distance_m: int | None
+
+
+GOOGLE_PLACES_URL = "https://places.googleapis.com/v1"
+#: Typists this close together (3 decimals, about 100 m) share one cached answer.
+_BIAS_CELL_DECIMALS = 3
+
+
+def _google_places(
+    path: str, *, body: dict[str, object] | None = None, field_mask: str = ""
+) -> dict[str, object]:
+    """One call to Places API (New). The key goes in a header and no failure repeats it."""
+    key = cast(str, settings.GOOGLE_MAPS_SERVER_KEY)
+    if cast(str, settings.GEOCODING_PROVIDER).lower() != "google" or not key:
+        raise GeocodingError("No geocoding provider is configured.")
+    headers = {"Accept": "application/json", "X-Goog-Api-Key": key}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    if field_mask:
+        headers["X-Goog-FieldMask"] = field_mask
+    request = Request(  # noqa: S310 - fixed HTTPS endpoint.
+        f"{GOOGLE_PLACES_URL}/{path}",
+        data=None if body is None else json.dumps(body).encode("utf-8"),
+        headers=headers,
+    )
+    try:
+        with urlopen(request, timeout=settings.GEOCODING_TIMEOUT_SECONDS) as response:  # noqa: S310
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise GeocodingError("Places provider request failed.") from exc
+    if not isinstance(payload, dict):
+        raise GeocodingError("Places provider returned malformed data.")
+    return payload
+
+
+def _text(value: object) -> str:
+    """The string inside Google's `{"text": ...}` objects."""
+    return str(value.get("text", "")).strip() if isinstance(value, dict) else ""
+
+
+def autocomplete_places(
+    *,
+    query: str,
+    session: str,
+    latitude: float | None = None,
+    longitude: float | None = None,
+    radius_m: int | None = None,
+) -> list[PlacePrediction]:
+    """Places in India matching what is being typed.
+
+    A point gives each result its distance; `radius_m` also prefers places that close to it
+    (leave it out to search all of India evenly). `session` groups the typing and the final
+    `place_details` call, which Google then bills as one.
+    """
+    normalized = " ".join(query.lower().split())
+    body: dict[str, object] = {
+        "input": normalized,
+        "sessionToken": session,
+        "includedRegionCodes": ["in"],
+        "regionCode": "in",
+        "languageCode": "en",
+    }
+    cell = ""
+    if latitude is not None and longitude is not None:
+        point = {
+            "latitude": round(latitude, _BIAS_CELL_DECIMALS),
+            "longitude": round(longitude, _BIAS_CELL_DECIMALS),
+        }
+        body["origin"] = point
+        if radius_m is not None:
+            body["locationBias"] = {"circle": {"center": point, "radius": radius_m}}
+        cell = f"{point['latitude']},{point['longitude']},{radius_m}"
+
+    digest = hashlib.sha256(f"{normalized}|{cell}".encode()).hexdigest()
+    cache_key = f"geocoding:autocomplete:{digest}"
+    cached = cache.get(cache_key)
+    if isinstance(cached, list):
+        return [PlacePrediction(**item) for item in cached]
+
+    suggestions = _google_places("places:autocomplete", body=body).get("suggestions")
+    predictions: list[PlacePrediction] = []
+    for suggestion in suggestions if isinstance(suggestions, list) else []:
+        place = suggestion.get("placePrediction") if isinstance(suggestion, dict) else None
+        if not isinstance(place, dict):
+            continue
+        place_id = str(place.get("placeId", ""))
+        parts = place.get("structuredFormat")
+        parts = parts if isinstance(parts, dict) else {}
+        main = _text(parts.get("mainText")) or _text(place.get("text"))
+        if not place_id or not main:
+            continue
+        distance = place.get("distanceMeters")
+        predictions.append(
+            PlacePrediction(
+                place_id=place_id,
+                main_text=main,
+                secondary_text=_text(parts.get("secondaryText")),
+                distance_m=distance if isinstance(distance, int) else None,
+            )
+        )
+    cache.set(
+        cache_key,
+        [asdict(item) for item in predictions],
+        timeout=settings.GEOCODING_CACHE_SECONDS,
+    )
+    return predictions
+
+
+def place_details(*, place_id: str, session: str) -> PlaceSuggestion:
+    """The label and pin of a chosen suggestion. Not cached: this call closes the session."""
+    params = urlencode({"sessionToken": session, "languageCode": "en", "regionCode": "in"})
+    payload = _google_places(
+        f"places/{quote(place_id, safe='')}?{params}",
+        field_mask="displayName,formattedAddress,location",
+    )
+    name = _text(payload.get("displayName"))
+    address = str(payload.get("formattedAddress", "")).strip()
+    # A building's address often leaves its name out, and the name is what people look for.
+    label = address if address.startswith(name) else ", ".join(filter(None, (name, address)))
+    location = payload.get("location")
+    if not label or not isinstance(location, dict):
+        raise GeocodingError("Places provider returned no usable place.")
+    try:
+        latitude = Decimal(str(location["latitude"])).quantize(_COORDINATE)
+        longitude = Decimal(str(location["longitude"])).quantize(_COORDINATE)
+    except (KeyError, ArithmeticError, ValueError) as exc:
+        raise GeocodingError("Places provider returned malformed data.") from exc
+    return PlaceSuggestion(label=label, latitude=latitude, longitude=longitude)

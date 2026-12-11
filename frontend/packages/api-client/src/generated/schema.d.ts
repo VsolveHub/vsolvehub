@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.138.0)
- * Checksum: 214479fd3ca4af2a
+ * Checksum: 2c9c29338b6b435c
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -2145,6 +2145,40 @@ export interface paths {
             cookie?: never;
         };
         get: operations["fulfilment_plan_sets_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geocoding/autocomplete/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Suggestions while typing a pickup or drop, nearest first as Google ranks them. */
+        get: operations["geocoding_autocomplete_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geocoding/places/{place_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The label and pin of the suggestion the person chose. */
+        get: operations["geocoding_places_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -19835,6 +19869,15 @@ export interface components {
             days: components["schemas"]["PickupDayInputRequest"][];
             closed_dates?: string[];
         };
+        PlaceAutocompleteResponse: {
+            readonly results: components["schemas"]["PlacePrediction"][];
+        };
+        PlacePrediction: {
+            readonly place_id: string;
+            readonly main_text: string;
+            readonly secondary_text: string;
+            readonly distance_m: number | null;
+        };
         PlaceSearchResponse: {
             readonly results: components["schemas"]["PlaceSuggestion"][];
         };
@@ -30036,6 +30079,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FulfilmentPlanSet"];
+                };
+            };
+        };
+    };
+    geocoding_autocomplete_retrieve: {
+        parameters: {
+            query: {
+                latitude?: number;
+                longitude?: number;
+                q: string;
+                radius_m?: number;
+                session: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceAutocompleteResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    geocoding_places_retrieve: {
+        parameters: {
+            query: {
+                session: string;
+            };
+            header?: never;
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceSuggestion"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };
