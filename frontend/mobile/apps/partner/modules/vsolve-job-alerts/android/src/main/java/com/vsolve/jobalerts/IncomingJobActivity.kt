@@ -70,7 +70,13 @@ class IncomingJobActivity : Activity() {
   private fun bind(intent: Intent) {
     key = intent.getStringExtra(EXTRA_KEY)
     expiresAt = intent.getLongExtra(EXTRA_EXPIRES_AT, 0L)
-    val isOffer = intent.getStringExtra(EXTRA_KIND) != JobAlert.Kind.TEST.name
+    val kind = intent.getStringExtra(EXTRA_KIND)
+    val isOffer = kind != JobAlert.Kind.TEST.name
+    val heading = when (kind) {
+      JobAlert.Kind.TEST.name -> "TEST JOB ALERT"
+      JobAlert.Kind.RIDE_OFFER.name -> "NEW RIDE REQUEST"
+      else -> "NEW JOB"
+    }
     val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
     val body = intent.getStringExtra(EXTRA_BODY).orEmpty()
     val openLink = intent.getStringExtra(EXTRA_OPEN_LINK)?.let(Uri::parse)
@@ -83,7 +89,7 @@ class IncomingJobActivity : Activity() {
       setBackgroundColor(NAVY)
       setPadding(dp(24), dp(64), dp(24), dp(32))
     }
-    root.addView(text(if (isOffer) "NEW JOB" else "TEST JOB ALERT", 14f, ORANGE, bold = true))
+    root.addView(text(heading, 14f, ORANGE, bold = true))
     root.addView(text(title, 28f, Color.WHITE, bold = true).withTopMargin(dp(20)))
     root.addView(text(body, 18f, MUTED, bold = false).withTopMargin(dp(12)))
     countdown = text("", 22f, ORANGE, bold = true).withTopMargin(dp(28))

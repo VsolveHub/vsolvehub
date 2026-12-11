@@ -8,6 +8,7 @@ const mockDecline = jest.fn();
 const mockRing = jest.fn();
 let mockOffer: Record<string, unknown> | null;
 let mockRemainingMs = 12_000;
+let mockQuery: Record<string, unknown> = {};
 
 const OFFER = {
   id: "offer-1",
@@ -46,7 +47,7 @@ jest.mock("../queries", () => ({
   captainStatusKey: ["rides", "me"],
   currentOfferKey: ["rides", "offer", "current"],
   currentRideKey: ["rides", "ride", "current"],
-  useCurrentOffer: () => ({ isPending: false, data: { offer: mockOffer, server_now: "x" } }),
+  useCurrentOffer: () => ({ isPending: false, data: { offer: mockOffer, server_now: "x" }, ...mockQuery }),
 }));
 
 async function renderOffer(action?: string) {
@@ -69,6 +70,7 @@ beforeEach(() => {
   mockCancelAlert.mockClear();
   mockOffer = OFFER;
   mockRemainingMs = 12_000;
+  mockQuery = {};
 });
 
 test("shows the countdown, fare and places, and rings", async () => {
@@ -225,4 +227,30 @@ test("an outstation round trip booked for later says when", async () => {
 
   expect(view.getByText("OUTSTATION · ROUND TRIP · Sat 6:00 AM")).toBeTruthy();
   expect(view.getByText("Hitec City")).toBeTruthy();
+});
+
+test("stops the phone's own alert once this screen is ringing", async () => {
+  await renderOffer();
+
+  expect(mockCancelAlert).toHaveBeenCalledWith("offer-1");
+});
+
+test("stops the phone's own alert when the request has ended", async () => {
+  mockOffer = null;
+  await renderOffer();
+
+  expect(mockCancelAlert).toHaveBeenCalledWith("offer-1");
+});
+
+test("a failed check offers a retry instead of saying the request ended", async () => {
+  const refetch = jest.fn();
+  mockOffer = null;
+  mockQuery = { isError: true, error: new Error("offline"), refetch };
+  const view = await renderOffer();
+
+  expect(view.queryByText("This ride request has ended.")).toBeNull();
+  await fireEvent.press(view.getByText("Try again"));
+
+  expect(refetch).toHaveBeenCalled();
+  expect(mockCancelAlert).not.toHaveBeenCalled();
 });

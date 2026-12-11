@@ -104,3 +104,12 @@ def test_a_new_rider_gets_an_empty_list() -> None:
 
 def test_signed_out_is_refused() -> None:
     assert APIClient().get(RECENT).status_code == 403
+
+
+def test_two_different_pins_with_the_same_label_both_show() -> None:
+    rider, area = make_user(), make_area()
+    first = ride_to(rider, area, "Pinned location")
+    Ride.objects.filter(id=first.id).update(drop_latitude=Decimal("17.500000"))
+    ride_to(rider, area, "Pinned location")
+
+    assert labels(customer_client(rider)) == ["Pinned location", "Pinned location"]

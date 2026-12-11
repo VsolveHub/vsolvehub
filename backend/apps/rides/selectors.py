@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db.models import (
     Avg,
@@ -296,32 +297,31 @@ def captain_earnings(partner: PartnerProfile, *, period: str) -> Earnings:
 
 # --- Rider: recent places ---------------------------------------------------------------------
 
-#: How many recent drop places the Where To screen lists (Taxi brief §5.1, RECENT).
-RECENT_PLACES_LIMIT = 5
-#: How many of the rider's latest rides are read to find them. Bounds the query.
-RECENT_PLACES_SCAN = 50
 
-
-def recent_drop_places(rider: Any, *, limit: int = RECENT_PLACES_LIMIT) -> list[dict[str, Any]]:
+def recent_drop_places(rider: Any) -> list[dict[str, Any]]:
     """The rider's last distinct drop places from completed rides, newest first.
 
-    A rental has no drop, so it never appears. Places repeat by address; the newest one wins.
+    A rental has no drop, so it never appears. A repeat is the same address at the same spot
+    (about 100 m, so two different "Pinned location" drops both stay); the newest one wins.
     """
     rows = (
         Ride.objects.filter(rider=rider, state=RideState.COMPLETED)
         .exclude(kind=RideKind.RENTAL)
         .order_by("-created_at")
-        .values_list("drop_label", "drop_latitude", "drop_longitude")[:RECENT_PLACES_SCAN]
+        .values_list("drop_label", "drop_latitude", "drop_longitude")
     )
     places: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    for label, latitude, longitude in rows:
-        key = label.strip().casefold()
-        if not key or latitude is None or longitude is None or key in seen:
+    seen: set[tuple[str, float, float]] = set()
+    for label, latitude, longitude in rows[: settings.RIDES_RECENT_PLACES_SCAN]:
+        name = label.strip().casefold()
+        if not name or latitude is None or longitude is None:
+            continue
+        key = (name, round(float(latitude), 3), round(float(longitude), 3))
+        if key in seen:
             continue
         seen.add(key)
         places.append({"label": label, "latitude": latitude, "longitude": longitude})
-        if len(places) == limit:
+        if len(places) == settings.RIDES_RECENT_PLACES_LIMIT:
             break
     return places
 

@@ -178,8 +178,10 @@ function NativePushRouting() {
     // is delivered here too, once this listener is attached.
     const offTap = onPushTap((data, actionId) => {
       const destination = resolvePartnerPushData(data, actionId);
-      if (destination.type === "route") router.push(destination.href as never);
-      else requestOpenAlerts();
+      if (destination.type !== "route") requestOpenAlerts();
+      // `navigate` reuses a ride request that is already on screen instead of stacking a copy.
+      else if (destination.href.startsWith("/rides/")) router.navigate(destination.href as never);
+      else router.push(destination.href as never);
     });
     const offReceived = onPushReceived((data) => {
       if (isOfferPush(data)) {

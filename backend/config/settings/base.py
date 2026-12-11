@@ -1003,6 +1003,9 @@ RIDES_OUTSTATION_MIN_KM = env.int("RIDES_OUTSTATION_MIN_KM", default=40)
 RIDES_OUTSTATION_MAX_TRIP_DAYS = env.int("RIDES_OUTSTATION_MAX_TRIP_DAYS", default=7)
 # Rental km from the GPS track (D11) skip points less accurate than this.
 RIDES_TRACK_MAX_ACCURACY_M = env.int("RIDES_TRACK_MAX_ACCURACY_M", default=50)
+# "Recent" on Where to: how many drop places, found among how many of the latest rides.
+RIDES_RECENT_PLACES_LIMIT = env.int("RIDES_RECENT_PLACES_LIMIT", default=5)
+RIDES_RECENT_PLACES_SCAN = env.int("RIDES_RECENT_PLACES_SCAN", default=50)
 # Who Rides (rides, Pick up & Drop, Rental, Outstation) is open to: "off", "testers" (only the
 # phone numbers in RIDES_TESTER_PHONES, comma separated) or "everyone" (the launch). Closed by
 # default; Operations always sees the Rides console. See apps.rides.access.

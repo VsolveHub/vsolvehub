@@ -64,6 +64,10 @@ def _send(
     )
 
 
+def _km(metres: int) -> str:
+    return f"{metres / 1000:.1f}"
+
+
 def new_offer(offer: RideOffer, ride: Ride) -> None:
     """The captain's alert: wakes a phone that is in the background or locked."""
     _send(
@@ -77,7 +81,8 @@ def new_offer(offer: RideOffer, ride: Ride) -> None:
             "offer_id": str(offer.id),
             "amount": _rupees(ride.fare_paise),
             "pickup_distance_m": offer.pickup_distance_m,
-            "trip_distance_m": ride.quote.distance_m,
+            "pickup_km": _km(offer.pickup_distance_m),
+            "trip_km": _km(ride.quote.distance_m),
             "expires_at": offer.expires_at.isoformat(),
         },
     )

@@ -3,7 +3,7 @@ import { describeError, useServerCountdown } from "@vsolve/query/native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, AppState, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { cancelJobAlert } from "@/features/job-alerts/native";
@@ -97,9 +97,17 @@ export function RideOfferScreen({ offerId, action }: { offerId: string; action?:
 
   // Opened from a notification, an old "no offer" may be cached: wait for a fresh answer.
   const loading = current.isPending || (offer === null && current.isFetchedAfterMount === false);
-  const ended = !busy && !loading && (offer === null || seconds <= 0);
+  // A check that failed says nothing about the request: offer a retry, not "ended".
+  const failed = !busy && !loading && offer === null && current.isError;
+  const ended = !busy && !loading && !failed && (offer === null || seconds <= 0);
 
   const live = offer !== null && !ended && !loading;
+
+  // This screen does the ringing, so the phone's own alert is stopped: again on each check, for a
+  // push that lands later. Not in the background, where that alert is all the captain can hear.
+  useEffect(() => {
+    if (ended || (offer !== null && AppState.currentState !== "background")) cancelJobAlert(offerId);
+  }, [ended, offer, offerId, current.dataUpdatedAt]);
 
   const answered = useRef(false);
   const { mutate: sendAccept } = accept;
@@ -132,6 +140,18 @@ export function RideOfferScreen({ offerId, action }: { offerId: string; action?:
 
         {loading ? (
           <ActivityIndicator color="#ffffff" />
+        ) : failed ? (
+          <View className="gap-4">
+            <Text accessibilityRole="alert" className="text-center text-base text-white">
+              {describeError(current.error).message}
+            </Text>
+            <Button size="lg" block onPress={() => void current.refetch()}>
+              Try again
+            </Button>
+            <Button size="lg" block variant="outline" onPress={() => void leave()}>
+              Back
+            </Button>
+          </View>
         ) : ended ? (
           <View className="gap-4">
             <Text className="text-center text-xl font-bold text-white">
