@@ -49,7 +49,7 @@ export interface PlaceBias {
 export function usePlaceAutocomplete(query: string, session: string, bias: PlaceBias | null) {
   const q = query.trim();
   // About 100 m cells, as on the server, so a few steps of walking do not search again.
-  const cell = bias ? [bias.latitude.toFixed(3), bias.longitude.toFixed(3), bias.radiusM ?? 0] : null;
+  const cell = bias ? [bias.latitude.toFixed(4), bias.longitude.toFixed(4), bias.radiusM ?? 0] : null;
   return useQuery({
     queryKey: ["geocoding", "autocomplete", q.toLowerCase(), cell],
     queryFn: () =>

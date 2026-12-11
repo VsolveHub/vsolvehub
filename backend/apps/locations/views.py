@@ -191,10 +191,9 @@ class PlaceSearchView(APIView):
 class PlaceAutocompleteView(APIView):
     """Suggestions while typing a pickup or drop, nearest first as Google ranks them."""
 
-    authentication_classes = ()
-    permission_classes = (AllowAny,)
+    permission_classes = (IsAuthenticated,)
     throttle_classes = (ScopedRateThrottle,)
-    throttle_scope = "geocoding"
+    throttle_scope = "places"
 
     @extend_schema(
         tags=["Locations"],
@@ -224,10 +223,9 @@ class PlaceAutocompleteView(APIView):
 class PlaceDetailsView(APIView):
     """The label and pin of the suggestion the person chose."""
 
-    authentication_classes = ()
-    permission_classes = (AllowAny,)
+    permission_classes = (IsAuthenticated,)
     throttle_classes = (ScopedRateThrottle,)
-    throttle_scope = "geocoding"
+    throttle_scope = "places"
 
     @extend_schema(
         tags=["Locations"],

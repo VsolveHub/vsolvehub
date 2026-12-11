@@ -5402,7 +5402,7 @@ paths:
       tags:
       - Locations
       security:
-      - {}
+      - cookieAuth: []
       responses:
         '200':
           content:
@@ -5448,7 +5448,7 @@ paths:
       tags:
       - Locations
       security:
-      - {}
+      - cookieAuth: []
       responses:
         '200':
           content:

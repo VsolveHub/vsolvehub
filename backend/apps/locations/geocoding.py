@@ -321,8 +321,9 @@ class PlacePrediction:
 
 
 GOOGLE_PLACES_URL = "https://places.googleapis.com/v1"
-#: Typists this close together (3 decimals, about 100 m) share one cached answer.
-_BIAS_CELL_DECIMALS = 3
+#: Typists this close together (4 decimals, about 11 m) share one cached answer; the error stays
+#: near the 10 m the distance is rounded to.
+_BIAS_CELL_DECIMALS = 4
 
 
 def _google_places(

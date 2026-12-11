@@ -252,6 +252,8 @@ REST_FRAMEWORK = {
         # "Yes, I will wait" from the status link: one tap per visit, so a tight limit.
         "booking_status_answer": "10/min",
         "geocoding": "30/min",
+        # Place suggestions while typing (billed per request); signed-in riders only.
+        "places": "90/min",
         "serviceability": "60/min",
         # M2 abuse controls (`M2-BE-803`), enforced by `common.throttling.ScopedWriteThrottle`
         # and keyed per authenticated user.

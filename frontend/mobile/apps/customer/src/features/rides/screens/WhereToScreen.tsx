@@ -254,15 +254,14 @@ export function WhereToScreen({
     details.mutate(
       { placeId: suggestion.place_id, session },
       {
-        onSuccess: (place) => {
-          setSession(Crypto.randomUUID());
-          handlePick(field, place);
-        },
+        onSuccess: (place) => handlePick(field, place),
       },
     );
   }
 
   function handlePick(field: Field, s: PlaceSuggestion) {
+    // Any pick ends the typing session (Google bills one per session), so the next search starts fresh.
+    setSession(Crypto.randomUUID());
     const place = { label: s.label, latitude: Number(s.latitude), longitude: Number(s.longitude) };
     if (field === "pickup") {
       pickupChosenRef.current = true;
@@ -284,6 +283,7 @@ export function WhereToScreen({
   function handleMapPress(e: MapPressEvent) {
     const { latitude, longitude } = e.nativeEvent.coordinate;
     const field = active ?? "drop";
+    setSession(Crypto.randomUUID());
     if (field === "pickup") {
       pickupChosenRef.current = true;
       setPickupStatus("ready");

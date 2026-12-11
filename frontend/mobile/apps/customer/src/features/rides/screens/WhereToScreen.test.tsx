@@ -327,6 +327,32 @@ describe("search like a ride app", () => {
     );
   });
 
+  it("starts a fresh search session after a saved place is picked", async () => {
+    mockSaved = [
+      {
+        id: "a-1",
+        label: "Home",
+        line1: "12 Road No 4",
+        locality: "Gachibowli",
+        city: "Hyderabad",
+        latitude: "17.440000",
+        longitude: "78.350000",
+      },
+    ];
+    const view = await typeInDrop("Kapil");
+    await waitFor(() => expect(view.getByText("Kapil Towers")).toBeTruthy());
+    const [, before] = mockAutocomplete.mock.calls.at(-1) ?? [];
+
+    await fireEvent.changeText(view.getByLabelText("Where to?"), "");
+    await fireEvent.press(view.getByLabelText("Home, 12 Road No 4, Gachibowli, Hyderabad"));
+    await waitFor(() => expect(view.getByLabelText("Continue")).toBeTruthy());
+    await fireEvent.press(view.getByLabelText("Where to?"));
+    await fireEvent.changeText(view.getByLabelText("Where to?"), "Kapil");
+
+    const [, after] = mockAutocomplete.mock.calls.at(-1) ?? [];
+    expect(after).not.toBe(before);
+  });
+
   it("lists saved addresses before typing, and a tap makes one the drop", async () => {
     mockSaved = [
       {

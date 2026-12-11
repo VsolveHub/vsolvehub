@@ -7,6 +7,8 @@ Customer:
 - **Added** `GET /rides/recent-places/`: the rider's last 5 distinct drop places from completed
   rides, newest first (§5.1 RECENT). Same shape as the place search: `{results: [{label,
   latitude, longitude}]}`.
+- **Changed** `GET /geocoding/autocomplete/` and `GET /geocoding/places/{place_id}/` need a
+  signed-in user (they are billed per request) and have their own limit of 90 per minute.
 - **Added** `GET /geocoding/autocomplete/` (`q`, `session`; optional `latitude`, `longitude`,
   `radius_m` up to 50000): Google Places suggestions in India as `{results: [{place_id,
   main_text, secondary_text, distance_m}]}`. A point gives distances; a radius also prefers

@@ -11,6 +11,8 @@ from django.core.cache import cache
 from django.test import override_settings
 from rest_framework.test import APIClient
 
+from apps.identity.models import User
+
 pytestmark = pytest.mark.django_db
 
 AUTOCOMPLETE = "/api/v1/geocoding/autocomplete/"
@@ -18,6 +20,13 @@ DETAILS = "/api/v1/geocoding/places/ChIJ_kapil-1/"
 URLOPEN = "apps.locations.geocoding.urlopen"
 GOOGLE = override_settings(GEOCODING_PROVIDER="google", GOOGLE_MAPS_SERVER_KEY="server-key")
 NEAR = {"q": "Kapil", "session": "s-1", "latitude": 17.44012, "longitude": 78.34891}
+
+
+def signed_in() -> APIClient:
+    user, _ = User.objects.get_or_create(phone_number="+919800000071")
+    client = APIClient()
+    client.force_authenticate(user)
+    return client
 
 
 @pytest.fixture(autouse=True)
@@ -54,7 +63,7 @@ def _suggestions() -> FakeUrlResponse:
 @GOOGLE
 def test_suggestions_carry_name_area_and_distance() -> None:
     with mock.patch(URLOPEN, return_value=_suggestions()) as opened:
-        response = APIClient().get(AUTOCOMPLETE, {**NEAR, "radius_m": 50000})
+        response = signed_in().get(AUTOCOMPLETE, {**NEAR, "radius_m": 50000})
 
     assert response.status_code == HTTPStatus.OK
     assert response.json() == {
@@ -70,7 +79,7 @@ def test_suggestions_carry_name_area_and_distance() -> None:
     request = opened.call_args.args[0]
     assert "server-key" not in request.full_url
     body = json.loads(request.data)
-    point = {"latitude": 17.44, "longitude": 78.349}
+    point = {"latitude": 17.4401, "longitude": 78.3489}
     assert body["origin"] == point
     assert body["locationBias"] == {"circle": {"center": point, "radius": 50000}}
     assert (body["sessionToken"], body["includedRegionCodes"]) == ("s-1", ["in"])
@@ -79,7 +88,7 @@ def test_suggestions_carry_name_area_and_distance() -> None:
 @GOOGLE
 def test_without_a_radius_all_of_india_is_searched_and_distances_stay() -> None:
     with mock.patch(URLOPEN, return_value=_suggestions()) as opened:
-        APIClient().get(AUTOCOMPLETE, NEAR)
+        signed_in().get(AUTOCOMPLETE, NEAR)
 
     body = json.loads(opened.call_args.args[0].data)
     assert "locationBias" not in body
@@ -89,10 +98,10 @@ def test_without_a_radius_all_of_india_is_searched_and_distances_stay() -> None:
 @GOOGLE
 def test_the_same_query_nearby_is_answered_from_cache_but_not_far_away() -> None:
     with mock.patch(URLOPEN, side_effect=[_suggestions(), _suggestions()]) as opened:
-        APIClient().get(AUTOCOMPLETE, NEAR)
-        APIClient().get(AUTOCOMPLETE, {**NEAR, "q": " kapil ", "session": "s-2"})
+        signed_in().get(AUTOCOMPLETE, NEAR)
+        signed_in().get(AUTOCOMPLETE, {**NEAR, "q": " kapil ", "session": "s-2"})
         assert opened.call_count == 1
-        APIClient().get(AUTOCOMPLETE, {**NEAR, "latitude": 17.5})
+        signed_in().get(AUTOCOMPLETE, {**NEAR, "latitude": 17.5})
 
     assert opened.call_count == 2
 
@@ -100,7 +109,7 @@ def test_the_same_query_nearby_is_answered_from_cache_but_not_far_away() -> None
 @GOOGLE
 def test_no_match_is_an_empty_list() -> None:
     with mock.patch(URLOPEN, return_value=FakeUrlResponse({})):
-        response = APIClient().get(AUTOCOMPLETE, NEAR)
+        response = signed_in().get(AUTOCOMPLETE, NEAR)
 
     assert response.json() == {"results": []}
 
@@ -117,7 +126,7 @@ def test_no_match_is_an_empty_list() -> None:
     ],
 )
 def test_bad_input_is_refused(params: dict[str, Any]) -> None:
-    assert APIClient().get(AUTOCOMPLETE, params).status_code == HTTPStatus.BAD_REQUEST
+    assert signed_in().get(AUTOCOMPLETE, params).status_code == HTTPStatus.BAD_REQUEST
 
 
 @GOOGLE
@@ -130,7 +139,7 @@ def test_details_give_the_label_and_pin_in_the_same_session() -> None:
         }
     )
     with mock.patch(URLOPEN, return_value=payload) as opened:
-        response = APIClient().get(DETAILS, {"session": "s-1"})
+        response = signed_in().get(DETAILS, {"session": "s-1"})
 
     assert response.json() == {
         "label": "Kapil Towers, Financial District, Hyderabad 500032",
@@ -144,7 +153,7 @@ def test_details_give_the_label_and_pin_in_the_same_session() -> None:
 @pytest.mark.parametrize("url", [AUTOCOMPLETE, DETAILS])
 def test_an_outage_is_said_honestly(url: str) -> None:
     with mock.patch(URLOPEN, side_effect=URLError("down")):
-        response = APIClient().get(url, NEAR)
+        response = signed_in().get(url, NEAR)
 
     assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
     assert response.json()["error"]["code"] == "geocoding_unavailable"
@@ -152,6 +161,18 @@ def test_an_outage_is_said_honestly(url: str) -> None:
 
 @override_settings(GEOCODING_PROVIDER="unconfigured")
 def test_without_a_provider_it_is_unavailable() -> None:
-    response = APIClient().get(AUTOCOMPLETE, NEAR)
+    response = signed_in().get(AUTOCOMPLETE, NEAR)
 
     assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+
+
+def test_signed_out_callers_are_refused_before_google_is_called() -> None:
+    with mock.patch(URLOPEN) as opened:
+        results = APIClient().get(AUTOCOMPLETE, NEAR)
+        details = APIClient().get(DETAILS, {"session": "s-1"})
+
+    assert {results.status_code, details.status_code} <= {
+        HTTPStatus.UNAUTHORIZED,
+        HTTPStatus.FORBIDDEN,
+    }
+    opened.assert_not_called()
