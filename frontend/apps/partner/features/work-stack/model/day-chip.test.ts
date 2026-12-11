@@ -32,6 +32,7 @@ function summary(overrides: Partial<ShiftSummary> = {}): ShiftSummary {
     settlement_status: "",
     settlement_amount_paise: null,
     shortfall_choice: "",
+    day_state: "today",
     ...overrides,
   };
 }

@@ -21,6 +21,7 @@ import {
   isKnownCommercialMode,
   isLeadOnly,
   stageKind,
+  toDayState,
   nextCustomerAction,
   nextFundableStage,
   orderedStages,
@@ -30,6 +31,7 @@ import {
   type AmendmentDirection,
   type CompletionBlocker,
   type CustomerNextAction,
+  type DayState,
   type Engagement,
   type EngagementAmendment,
   type EngagementAmendmentList,
@@ -244,6 +246,8 @@ export interface ShiftSummaryView {
   settlementStatus: string;
   settlementAmountLabel: string | null;
   shortfallChoice: string | null;
+  /** Today, a later day, or one that has passed — from the server, India time. */
+  dayState: DayState | null;
   /** The chip, decided here so no screen re-derives it. */
   chip: { state: ShiftDayChipState; label: string; needsYou: boolean };
 }
@@ -289,6 +293,7 @@ function toShiftSummaryView(
     settlementStatus: summary.settlement_status,
     settlementAmountLabel: amountLabel,
     shortfallChoice: summary.shortfall_choice.trim() === "" ? null : summary.shortfall_choice,
+    dayState: toDayState(summary.day_state),
     chip,
   };
 }

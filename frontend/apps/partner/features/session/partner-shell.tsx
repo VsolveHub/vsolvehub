@@ -5,13 +5,12 @@ import { Button, Card, ErrorState, Logo, Spinner, cn, useT } from "@vsolve/ui";
 import { ArrowLeft, UserCircle2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 import { ApiRequestError } from "@vsolve/api-client";
 
 import { getApiClient } from "@/lib/api/browser";
 import { prepareBookingAlertsFromGesture } from "@/features/notifications/view/booking-alert-audio";
-import { LiveOfferSheet } from "@/features/crew-offer/view/live-offer-sheet";
 import { NotificationNavTab } from "@/features/notifications/view/notification-bell";
 import { usePartnerApplication } from "@/features/application/queries";
 import { homeForApplication } from "@/features/session/model/redirect";
@@ -30,6 +29,12 @@ import { translateNavLabel } from "@/features/workspace/nav-labels";
 
 export const PARTNER_ROLE = "partner";
 
+// Root providers can resolve the shared session before this boundary hydrates.
+// Keep the server and first client render on the same access-checking screen.
+const subscribeHydration = () => () => {};
+const browserHydrated = () => true;
+const serverHydrated = () => false;
+
 export type PartnerChromeMode = "full" | "focused" | "onboarding";
 
 /**
@@ -40,6 +45,7 @@ export type PartnerChromeMode = "full" | "focused" | "onboarding";
  * - "focused": compact Back button header, NO bottom tabs on detail/action routes
  */
 export function getPartnerChromeMode(pathname: string): PartnerChromeMode {
+  if (pathname === "/me/delete-account") return "focused";
   if (pathname.startsWith("/apply")) {
     return "onboarding";
   }
@@ -159,6 +165,7 @@ function NoPartnerAccess({ onSignOut }: { onSignOut: () => void }) {
  */
 export function hasOwnFocusedHeader(pathname: string): boolean {
   return (
+    pathname === "/me/delete-account" ||
     pathname === "/listings/post" ||
     pathname.startsWith("/listings/") ||
     pathname === "/work/how-day-hire-works" ||
@@ -223,6 +230,7 @@ export interface PartnerShellProps {
 }
 
 export function PartnerShell({ children, requirePartnerRole = false }: PartnerShellProps) {
+  const hydrated = useSyncExternalStore(subscribeHydration, browserHydrated, serverHydrated);
   const t = useT();
   const pathname = usePathname();
   const isApplyRoute = pathname.startsWith("/apply");
@@ -262,7 +270,7 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
 
     It also spent eight portal reads per visit — `crew-offers`, `offers`,
     `enquiries`, `engagements`, `bookings` twice, `workspaces`, `unread-count` —
-    plus `LiveOfferSheet`'s fifteen-second crew-offer poll, on an account that
+    plus `CrewOfferPopup`'s fifteen-second crew-offer poll, on an account that
     cannot hold any of it.
 
     Approval is read here and the two existing rules are reused rather than
@@ -321,7 +329,7 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
     router.replace(homeForApplication(applicationStatus));
   }, [applicationStatus, mustLeavePortal, router]);
 
-  if (session.isPending || guard.status === "checking") {
+  if (!hydrated || session.isPending || guard.status === "checking") {
     return (
       <ShellMessage>
         <Spinner size="sm" />
@@ -409,13 +417,16 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
   const workspaces = resolveWorkspaces(workspaceGrants.grants ?? []);
   const workspaceKeys = workspaces.map((item) => item.key);
   const primaryNav = primaryShellNavFor(workspaces);
-  const isDarkHero =
-    (pathname === "/home" || pathname === "/work" || pathname.startsWith("/work/jobs")) &&
-    isApprovedPartner;
+  // The dark hero belongs to the two landing screens that draw their own navy header over it. A
+  // job or a day (`/work/jobs/*`) is a working screen of dark text on cards, so it sits on the same
+  // light canvas as the rest of the app — the dark ground left the crew count unreadable.
+  const isDarkHero = (pathname === "/home" || pathname === "/work") && isApprovedPartner;
   const isRegistrationDocumentsRoute =
     pathname.startsWith("/apply") ||
     pathname.startsWith("/me/documents") ||
-    pathname === "/me/application";
+    pathname === "/me/application" ||
+    // Account deletion must remain accessible on desktop for phone-only partners too.
+    pathname === "/me/delete-account";
   const isStaysRoute = pathname === "/stays" || pathname.startsWith("/stays/");
 
   return (
@@ -452,6 +463,7 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
                   "relative flex min-h-screen w-full max-w-md flex-col border-x border-line/50 shadow-sm",
                   // Stay forms and inventory use the available tablet width too.
                   isStaysRoute && "sm:max-w-none sm:border-x-0 sm:shadow-none",
+                  pathname === "/me/delete-account" && "max-w-none border-x-0 shadow-none",
                   isStaySetupRoute(pathname) && "pt-[env(safe-area-inset-top)]",
                   // Wide on a computer for registration and documents, and for desk partners'
                   // whole workspace; a phone-width column otherwise.
@@ -529,7 +541,6 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
                   <BottomTabBar items={primaryNav} workspaceKeys={workspaceKeys} />
                 ) : null}
 
-                {isApprovedPartner ? <LiveOfferSheet /> : null}
               </div>
             </div>
           </>

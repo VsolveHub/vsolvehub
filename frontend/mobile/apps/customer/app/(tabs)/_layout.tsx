@@ -11,6 +11,7 @@ import Svg, { Circle, Line, Path, Polyline, Rect } from "react-native-svg";
 import { useCustomerProfile } from "@/features/account/queries";
 import { forgetAssistantChat, useMobileAssistantAlerts } from "@/features/assistant/alerts";
 import { assistantTabLabel } from "@/features/assistant/naming";
+import { nudgeAllowedOn } from "@/features/assistant/nudge-route";
 import {
   AssistantNudgePill,
   AssistantTabOrb,
@@ -421,7 +422,7 @@ export default function TabsLayout() {
           onOpen={openAssistant}
           onDismiss={assistantAlerts.dismissPeek}
         />
-      ) : !assistantOpen && !assistantHidden && !coversStayActions && assistantAlerts.nudgeVisible && !pathname.startsWith("/listings") ? (
+      ) : !assistantOpen && !assistantHidden && !coversStayActions && assistantAlerts.nudgeVisible && nudgeAllowedOn(pathname) ? (
         <AssistantNudgePill
           isDesktop={isDesktop}
           bottomOffset={Math.max(8, insets.bottom) + 84}

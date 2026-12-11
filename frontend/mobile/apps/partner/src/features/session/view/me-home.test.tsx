@@ -11,6 +11,7 @@ jest.mock("@vsolve/mobile-core", () => ({ useMobileLogout: () => mockLogout }));
 jest.mock("@/features/profile/queries", () => ({ usePartnerProfile: () => ({ data: { display_name: "Lakeview PG", phone_number: "+919900000044", skills: [] } }) }));
 jest.mock("@/features/presence/view/partner-presence", () => ({ PartnerPresence: () => { mockPresence(); return null; } }));
 jest.mock("@/features/notifications/view/partner-push-preferences-screen", () => ({ PartnerPushPreferencesScreen: (props: unknown) => { mockEmbedded(props); return null; } }));
+jest.mock("@/features/rides/queries", () => ({ useCaptainStatus: () => ({ data: undefined }) }));
 jest.mock("@/features/workspace/queries", () => ({ usePartnerWorkspaceGrants: () => mockGrants() }));
 beforeEach(() => { jest.clearAllMocks(); mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A9_STAY", actions: [] }], isPending: false }); mockLogout.mockResolvedValue(undefined); });
 it("matches the website account sections and embeds notification preferences", async () => {
@@ -25,6 +26,10 @@ it("keeps profile, bank and sign-out navigation functional", async () => {
   await fireEvent.press(screen.getByText("Money & Earnings")); expect(mockPush).toHaveBeenCalledWith("/money");
   await fireEvent.press(screen.getByText("Sign Out")); expect(mockLogout).toHaveBeenCalledTimes(1);
 });
+it("uses the website's red sign-out label", async () => {
+  await render(<MeHome />);
+  expect(screen.getByText("Sign Out").props.className).toContain("text-red-700");
+});
 it("calls the configured support contact", async () => {
   const call = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
   try { await render(<MeHome />); await fireEvent.press(screen.getByText("Partner Helpline")); expect(call).toHaveBeenCalledWith("tel:+918790564634"); } finally { call.mockRestore(); }
@@ -32,4 +37,18 @@ it("calls the configured support contact", async () => {
 it("does not show Money for a listing-only employer", async () => {
   mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A10_LISTING", actions: [] }], isPending: false }); await render(<MeHome />);
   expect(screen.queryByText("Money & Earnings")).toBeNull();
+});
+it("shows My day rates under Me for a crew lead, and not for anyone else", async () => {
+  mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A3_TIME_BLOCK", actions: ["crew.manage"] }], isPending: false });
+  const { unmount } = await render(<MeHome />);
+  await fireEvent.press(screen.getByText("My day rates")); expect(mockPush).toHaveBeenCalledWith("/me/day-rates");
+  await unmount();
+  mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A9_STAY", actions: [] }], isPending: false }); await render(<MeHome />);
+  expect(screen.queryByText("My day rates")).toBeNull();
+});
+
+it("opens account deletion from Me", async () => {
+  await render(<MeHome />);
+  await fireEvent.press(screen.getByText("Delete account"));
+  expect(mockPush).toHaveBeenCalledWith("/me/delete-account");
 });

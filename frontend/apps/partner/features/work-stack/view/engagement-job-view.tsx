@@ -1,13 +1,13 @@
 "use client";
 
-import { isMaterialAdvance, orderedStages } from "@vsolve/query";
+import { isMaterialAdvance, orderedStages, realDays } from "@vsolve/query";
 import { Badge, buttonStyles, cn, formatMoney, useT } from "@vsolve/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { Pictogram, type PictogramName } from "@/components/pictogram";
-import { HOW_DAY_HIRE_WORKS_HREF, overtimeLine } from "@/features/crew-offer/model/offer-state";
+import { HOW_DAY_HIRE_WORKS_HREF } from "@/features/crew-offer/model/offer-state";
 import { CompletionRating } from "@/features/ratings/view/completion-rating";
 import {
   describeEngagementStatus,
@@ -19,6 +19,7 @@ import {
   type StatusTone,
 } from "@/features/engagement/model/engagement-copy";
 import type { Engagement, EngagementStage } from "@/features/engagement/queries";
+import { CancellationRequestCard } from "@/features/engagement/view/cancellation-request-card";
 import { ProblemSheet } from "@/features/shift/view/problem-sheet";
 import { shortDate } from "@/lib/format";
 
@@ -29,6 +30,7 @@ import {
   nextCrewAction,
   type DayChipTone,
 } from "../model/day-chip";
+import { JobTermsChips } from "./job-terms";
 
 /**
  * The M2 engagement job screen.
@@ -112,13 +114,13 @@ function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
   const t = useT();
   const [problemOpen, setProblemOpen] = useState(false);
   const status = describeEngagementStatus(engagement, getWorkforceWording(t), t);
-  const stages = orderedStages(engagement).filter((stage) => stage.shift_summary !== null);
+  // Only the days that were booked: overtime and add-ons live inside their day, and a stage the
+  // server has cancelled (an extra an older build turned into a "day") is not one to name crew for.
+  const stages = realDays(orderedStages(engagement).filter((stage) => stage.shift_summary !== null));
   const terms = engagement.crew_terms;
   const address = engagement.site_address;
   const customer = engagement.customer_contact;
   const next = nextCrewAction(stages, t);
-  const overtime = terms ? overtimeLine(t, terms.overtime_hourly_paise, terms.standard_day_hours) : null;
-  const inclusions = terms?.inclusions.filter((line) => line.trim() !== "") ?? [];
   const dayHref = (stageId: string) => `/work/jobs/${engagement.id}/days/${stageId}`;
 
   return (
@@ -184,10 +186,7 @@ function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
 
           <DayChips stages={stages} hrefFor={dayHref} />
 
-          {inclusions.length > 0 ? (
-            <p className="text-sm font-semibold leading-5 text-text">{inclusions.join(" · ")}</p>
-          ) : null}
-          {overtime ? <p className="text-sm leading-5 text-text-secondary">{overtime}</p> : null}
+          {terms ? <JobTermsChips terms={terms} /> : null}
 
           {next ? (
             <Link
@@ -458,6 +457,7 @@ function ProjectJobView({ engagement }: { readonly engagement: Engagement }) {
       </div>
 
       <div className="flex flex-1 flex-col gap-2.5 px-4 pt-4 pb-5">
+        <CancellationRequestCard requirementId={engagement.requirement} />
         {stages.length === 0 ? (
           <EmptyStages wording={wording} />
         ) : (

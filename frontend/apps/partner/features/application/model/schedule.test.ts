@@ -38,9 +38,9 @@ describe("period validation", () => {
     expect(periodProblem(one, [one])).toBeNull();
   });
 
-  it("accepts a full 24-hour period when marked as overnight", () => {
+  it("rejects equal clock times consistently with the database", () => {
     const one = period({ startsAt: "09:00", endsAt: "09:00", endsNextDay: true });
-    expect(periodProblem(one, [one])).toBeNull();
+    expect(periodProblem(one, [one])).toBe("ZERO_LENGTH");
   });
 });
 
@@ -116,4 +116,18 @@ describe("weekly hours", () => {
     // The default state. ADR-010: nobody is available until they say so.
     expect(weeklyHours([])).toBe(0);
   });
+});
+
+
+it("rejects overlaps with the next weekday and across Sunday to Monday", () => {
+  for (const weekday of [0, 6]) {
+    const night = period({ key: "night", weekday, startsAt: "22:00", endsAt: "06:00", endsNextDay: true });
+    const next = period({ key: "next", weekday: (weekday + 1) % 7, startsAt: "05:00", endsAt: "08:00" });
+    expect(periodProblem(night, [night, next])).toBe("OVERLAPS_ANOTHER");
+    expect(periodProblem(next, [night, next])).toBe("OVERLAPS_ANOTHER");
+  }
+});
+it("rejects equal clock times even when ends next day is selected", () => {
+  const day = period({ startsAt: "09:00", endsAt: "09:00", endsNextDay: true });
+  expect(periodProblem(day, [day])).toBe("ZERO_LENGTH");
 });

@@ -1,11 +1,11 @@
 // Ported from frontend/apps/partner/features/work-stack/view/engagement-job-view.tsx
-import { isMaterialAdvance, orderedStages } from "@vsolve/query/native";
+import { isMaterialAdvance, orderedStages, realDays } from "@vsolve/query/native";
 import { Badge, Text, buttonStyles, cn, formatMoney, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 
-import { HOW_DAY_HIRE_WORKS_HREF, overtimeLine } from "@/features/crew-offer/model/offer-state";
+import { HOW_DAY_HIRE_WORKS_HREF } from "@/features/crew-offer/model/offer-state";
 import {
   PROJECT_WORDING,
   WORKFORCE_WORDING,
@@ -16,6 +16,7 @@ import {
   type StatusTone,
 } from "@/features/engagement/model/engagement-copy";
 import type { Engagement, EngagementStage } from "@/features/engagement/queries";
+import { CancellationRequestCard } from "@/features/engagement/view/cancellation-request-card";
 
 import {
   collectedDirectlyPaise,
@@ -25,6 +26,7 @@ import {
   type DayChipTone,
 } from "../model/day-chip";
 import { CompletionRating } from "./completion-rating";
+import { JobTermsChips } from "./job-terms";
 import { Pictogram, type PictogramName } from "./pictogram";
 import { ProblemSheet } from "./problem-sheet";
 
@@ -72,13 +74,13 @@ function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
   const router = useRouter();
   const [problemOpen, setProblemOpen] = useState(false);
   const status = describeEngagementStatus(engagement, WORKFORCE_WORDING);
-  const stages = orderedStages(engagement).filter((stage) => stage.shift_summary !== null);
+  // Only the days that were booked: overtime and add-ons live inside their day, and a stage the
+  // server has cancelled (an extra an older build turned into a "day") is not one to name crew for.
+  const stages = realDays(orderedStages(engagement).filter((stage) => stage.shift_summary !== null));
   const terms = engagement.crew_terms;
   const address = engagement.site_address;
   const customer = engagement.customer_contact;
   const next = nextCrewAction(stages);
-  const overtime = terms ? overtimeLine(terms.overtime_hourly_paise, terms.standard_day_hours) : null;
-  const inclusions = terms?.inclusions.filter((line) => line.trim() !== "") ?? [];
   const dayHref = (stageId: string) => `/work/jobs/${engagement.id}/days/${stageId}`;
 
   return (
@@ -117,8 +119,7 @@ function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
             )}
           </View>
           <DayChips stages={stages} hrefFor={dayHref} />
-          {inclusions.length > 0 ? <Text className="text-sm font-semibold leading-5 text-text">{inclusions.join(" · ")}</Text> : null}
-          {overtime ? <Text className="text-sm leading-5 text-text-secondary">{overtime}</Text> : null}
+          {terms ? <JobTermsChips terms={terms} /> : null}
           {next ? (
             <Pressable accessibilityRole="button" onPress={() => router.push(dayHref(next.stageId) as never)} className="mt-2 h-16 flex-row items-center justify-center gap-2 rounded-2xl bg-action">
               <Text className="text-base font-bold text-action-text">{next.label}</Text>
@@ -283,6 +284,7 @@ function ProjectJobView({ engagement }: { readonly engagement: Engagement }) {
         </View>
       </View>
       <View className="flex-col gap-2.5 px-4 pb-5 pt-4">
+        <CancellationRequestCard requirementId={engagement.requirement} />
         {stages.length === 0 ? <EmptyStages wording={wording} /> : stages.map((stage) => (
           <StageRow key={stage.id} stage={stage} wording={wording} href={isMaterialAdvance(stage) ? null : `/work/jobs/${engagement.id}/stages/${stage.id}`} />
         ))}

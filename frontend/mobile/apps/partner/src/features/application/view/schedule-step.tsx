@@ -46,7 +46,7 @@ function exceptionsForAreas(saved: readonly SavedException[], areaIds: readonly 
   }));
 }
 
-export function ScheduleStep() {
+export function ScheduleStep({ profileMode = false }: { profileMode?: boolean } = {}) {
   const t = useT();
   const application = usePartnerApplication();
   const availability = usePartnerAvailability();
@@ -102,7 +102,7 @@ export function ScheduleStep() {
   const savedExceptions = availability.data?.exceptions;
   const mutateAvailability = save.mutate;
   useEffect(() => {
-    if (autoCopied.current || availability.isPending || !savedRules || areas.length === 0) return;
+    if (profileMode || autoCopied.current || availability.isPending || !savedRules || areas.length === 0) return;
     const covered = new Set(
       savedRules.filter((rule) => rule.is_active).map((rule) => rule.service_area_id),
     );
@@ -113,7 +113,7 @@ export function ScheduleStep() {
       rules: toRuleInputs(expandWeeklySet(initialPeriods, areaIds)),
       exceptions: exceptionsForAreas(savedExceptions ?? [], areaIds),
     });
-  }, [areas, availability.isPending, savedRules, savedExceptions, initialPeriods, mutateAvailability]);
+  }, [profileMode, areas, availability.isPending, savedRules, savedExceptions, initialPeriods, mutateAvailability]);
 
   if (availability.isPending || application.isPending || reference.isPending) {
     return (
@@ -124,25 +124,31 @@ export function ScheduleStep() {
     );
   }
 
-  if (availability.isError) {
+  if ((availability.isError && !availability.data) || (application.isError && !application.data)) {
     return (
       <ErrorState
         title={t("apply.schedule.loadError.title")}
         message={t("apply.schedule.loadError.message")}
         actionLabel={t("common.tryAgain")}
-        onAction={() => void availability.refetch()}
+        onAction={() => { void availability.refetch(); void application.refetch(); reference.refetch(); }}
       />
     );
   }
 
   return (
+    <>
+      {(availability.isError || application.isError || reference.isError) && (
+        <ErrorState title={t("apply.schedule.loadError.title")} message={t("apply.schedule.loadError.message")}
+          actionLabel={t("common.tryAgain")} onAction={() => { void availability.refetch(); void application.refetch(); reference.refetch(); }} />
+      )}
     <AvailabilityEditor
-      key={availability.dataUpdatedAt}
+      key={profileMode ? "profile-hours" : availability.dataUpdatedAt}
       areas={areas}
       differed={differed}
       initialPeriods={initialPeriods}
-      backHref={preceding?.href ?? "/apply/areas"}
-      nextHref={following?.href ?? "/apply/documents"}
+      standalone={profileMode}
+      backHref={profileMode ? "/me/profile" : preceding?.href ?? "/apply/areas"}
+      nextHref={profileMode ? "/me/profile" : following?.href ?? "/apply/documents"}
       nextStepName={following?.label ?? null}
       isSaving={save.isPending}
       saveError={
@@ -157,11 +163,12 @@ export function ScheduleStep() {
         save.mutate(
           {
             rules: toRuleInputs(expandWeeklySet(periods, areaIds)),
-            exceptions: exceptionsForAreas(availability.data?.exceptions ?? [], areaIds),
+            exceptions: profileMode ? availability.data?.exceptions ?? [] : exceptionsForAreas(availability.data?.exceptions ?? [], areaIds),
           },
           { onSuccess: () => onSaved?.() },
         );
       }}
     />
+    </>
   );
 }

@@ -6,6 +6,7 @@ renders them without a second envelope.
 """
 
 from collections.abc import Mapping
+from datetime import date
 from typing import Any
 
 
@@ -428,6 +429,25 @@ class StageTransitionError(RequirementDomainError):
             code="m2_stage_transition_not_allowed",
             message=message,
             status_code=409,
+        )
+
+
+class ShiftDayNotStartedError(RequirementDomainError):
+    """A shift-day act (arrival, head-count, settlement) attempted before the day's own date.
+
+    Its own code rather than `m2_stage_transition_not_allowed` so a client can say "this day
+    starts on Thu, 10 Dec" instead of a generic refusal. Naming crew in advance is not an act of
+    the day and stays allowed.
+    """
+
+    def __init__(self, starts_on: date) -> None:
+        super().__init__(
+            code="m2_shift_day_not_started",
+            # `%-d` (no leading zero) is glibc-only and raises on Windows, which turned this
+            # refusal into a 500 on a local server. The day number is written out instead.
+            message=f"This day starts on {starts_on:%a}, {starts_on.day} {starts_on:%b}.",
+            status_code=409,
+            api_details={"starts_on": starts_on.isoformat()},
         )
 
 

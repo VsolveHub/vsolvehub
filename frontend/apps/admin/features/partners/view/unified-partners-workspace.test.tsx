@@ -91,6 +91,24 @@ const DIRECTORY_ROWS = [
   },
 ];
 
+const CREW_LEADS = [
+  {
+    id: "cap-1",
+    partner_id: "partner-5",
+    partner_name: "Kiran Electricals",
+    variant_id: "variant-1",
+    trade_name: "Mason",
+    archetype: "A3_TIME_BLOCK",
+    status: "UNDER_REVIEW",
+    areas: [{ id: "area-1", name: "Hyderabad 500032" }],
+    crew_size: 4,
+    max_crew_size: 10,
+    review_notes: "",
+    requested_at: "2026-12-01T09:10:00Z",
+    reviewed_at: null,
+  },
+];
+
 function ok(data: unknown) {
   return Promise.resolve({ data, error: undefined, response: new Response(null, { status: 200 }) });
 }
@@ -292,24 +310,9 @@ beforeEach(() => {
     if (path === "/api/v1/partner/skills/") {
       return ok([{ code: "electrical", name: "Electrical Wiring" }]);
     }
-    if (path === "/api/v1/operations/crew-memberships/") {
-      return ok({
-        memberships: [
-          {
-            membership_id: "mem-1",
-            partner_id: "partner-5",
-            partner_name: "Kiran Electricals",
-            crew_member_name: "Vikram Rathod",
-            is_supervisor: false,
-            added_at: "2026-12-01T09:10:00Z",
-            documents_verified_at: null,
-            gender: "MAN",
-            documents_pending: 1,
-            documents_approved: 0,
-          },
-        ],
-        server_now: "2026-12-01T12:00:00Z",
-      });
+    if (path === "/api/v1/operations/capability-requests/") {
+      const status = init?.params?.query?.status;
+      return ok({ results: status === "UNDER_REVIEW" ? CREW_LEADS : [] });
     }
     if (path === "/api/v1/service-areas/") {
       return ok([]);
@@ -371,12 +374,19 @@ describe("UnifiedPartnersWorkspace", () => {
     expect(await screen.findByText("Audited KYC documents")).toBeInTheDocument();
   });
 
-  it("lets crew verification jump straight to the agency partner inspector", async () => {
-    nav.search = "mode=crew-documents";
+  it("lists the crew leads waiting for approval and jumps to the agency partner inspector", async () => {
+    nav.search = "mode=crew-leads";
     render(<UnifiedPartnersWorkspace />, { wrapper });
 
-    const agencyLink = await screen.findByRole("button", { name: /Kiran Electricals →/i });
-    fireEvent.click(agencyLink);
+    // Who, which trade, where, and how many people are on the roster today.
+    expect(await screen.findByText("Mason")).toBeInTheDocument();
+    expect(screen.getByText("Hyderabad 500032")).toBeInTheDocument();
+    expect(screen.getByText(/4 people on the roster/)).toBeInTheDocument();
+    expect(screen.getByText(/says up to 10/)).toBeInTheDocument();
+    // Operations no longer checks crew documents.
+    expect(screen.queryByRole("tab", { name: /crew documents/i })).toBeNull();
+
+    fireEvent.click(await screen.findByRole("button", { name: /Kiran Electricals →/i }));
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Kiran Electricals" })).toBeInTheDocument();
@@ -386,5 +396,60 @@ describe("UnifiedPartnersWorkspace", () => {
         name: /All partners/i,
       }),
     ).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("approves a crew lead in one tap through the decision endpoint", async () => {
+    nav.search = "mode=crew-leads";
+    client.POST.mockImplementation(() =>
+      Promise.resolve({
+        data: { ...CREW_LEADS[0], status: "APPROVED" },
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      }),
+    );
+    render(<UnifiedPartnersWorkspace />, { wrapper });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+
+    await waitFor(() => {
+      expect(client.POST).toHaveBeenCalledWith(
+        "/api/v1/operations/capability-requests/{capability_id}/decision/",
+        expect.objectContaining({
+          params: { path: { capability_id: "cap-1" } },
+          body: { action: "approve", note: "" },
+        }),
+      );
+    });
+  });
+
+  it("asks why before asking for changes, rejecting or suspending, and sends the note", async () => {
+    nav.search = "mode=crew-leads";
+    client.POST.mockImplementation(() =>
+      Promise.resolve({
+        data: { ...CREW_LEADS[0], status: "CHANGES_REQUIRED" },
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      }),
+    );
+    render(<UnifiedPartnersWorkspace />, { wrapper });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Ask for changes" }));
+    const send = await screen.findByRole("button", { name: "Send to lead" });
+    // The server refuses a blank note, so the button waits for one instead of failing.
+    expect(send).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/What should they change/i), {
+      target: { value: "Add the areas you cover" },
+    });
+    expect(send).toBeEnabled();
+    fireEvent.click(send);
+
+    await waitFor(() => {
+      expect(client.POST).toHaveBeenCalledWith(
+        "/api/v1/operations/capability-requests/{capability_id}/decision/",
+        expect.objectContaining({
+          body: { action: "request_changes", note: "Add the areas you cover" },
+        }),
+      );
+    });
   });
 });

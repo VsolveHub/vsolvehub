@@ -35,6 +35,7 @@ from apps.requirements.serializers import (
     CrewOfferDeclineSerializer,
     CrewOfferListSerializer,
     CrewOfferSerializer,
+    PartnerDayRateListSerializer,
     RateCardDeclineAlarmListSerializer,
     RateCardListSerializer,
     RateCardPublishSerializer,
@@ -63,10 +64,16 @@ def _crew_offer_payload(offer: crew_dispatch.CrewOffer) -> dict[str, object]:
         "overtime_hourly_paise": offer.overtime_hourly_paise,
         "inclusions": offer.inclusions,
         "responds_by": offer.responds_by,
-        "verified_roster_size": offer.verified_roster_size,
+        "roster_size": offer.roster_size,
+        "verified_roster_size": offer.roster_size,
         "requested_start": requirement.requested_start,
         "area_label": area.name if area is not None else "",
+        "trade_name": requirement.variant.name,
         "brief": [asdict(line) for line in offer.brief],
+        # The men/women split the lead checks against their own roster before accepting. The
+        # field was in the contract and on the offer, but never in this payload, so a screen that
+        # read `crew_mix` got nothing and had to guess "no preference".
+        "crew_mix": [{**asdict(line), "total": line.total} for line in offer.crew_mix],
         "server_now": timezone.now(),
     }
 
@@ -113,7 +120,12 @@ class PartnerCrewOfferListView(APIView):
             )
             # The configuration is what turns stored answer codes into the brief's labels; without
             # it here every offer in the list costs its own lookup.
-            .select_related("requirement__service_area", "requirement__configuration", "partner")
+            .select_related(
+                "requirement__service_area",
+                "requirement__configuration",
+                "requirement__variant",
+                "partner",
+            )
             .order_by("responds_by", "created_at")
         )
         offers = [
@@ -124,6 +136,33 @@ class PartnerCrewOfferListView(APIView):
         return Response(
             CrewOfferListSerializer({"offers": offers, "server_now": timezone.now()}).data
         )
+
+
+class PartnerDayRateListView(APIView):
+    """The lead's own price list: what they receive per head per day, for each trade and city."""
+
+    permission_classes = (IsAuthenticated, IsPartnerUser)
+
+    @extend_schema(
+        tags=["M2 - Rate card"],
+        operation_id="m2_partner_day_rates",
+        description=(
+            "Every day rate this lead works to: each **approved A3 capability** crossed with the "
+            "partner's **active service areas** (narrowed, never widened, by the capability's own "
+            "areas) that have a **live rate card**.\n\n"
+            "Each row carries only the lead's side: `lead_day_receipt_paise` is what they receive "
+            "per head per day, paid directly by the Customer at day end, with the overtime rate "
+            "per hour, the day length and the printed inclusions. **The Customer's price, the "
+            "booking fee and the margin split are never in this payload.** An empty list is an "
+            "honest state — no approved crew capability, or no card published for the lead's "
+            "areas yet."
+        ),
+        responses={200: PartnerDayRateListSerializer, 403: ApiErrorSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        profile = _partner_profile(request)
+        rows = [asdict(row) for row in rate_cards.partner_day_rates(profile)]
+        return Response(PartnerDayRateListSerializer({"rates": rows}).data)
 
 
 class PartnerCrewOfferAcceptView(ThrottledWriteMixin, APIView):

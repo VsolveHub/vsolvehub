@@ -11,12 +11,6 @@
   "apps/customer/src/features/account/view/account-home.tsx": {
     "hex-colour": 4
   },
-  "apps/customer/src/features/account/view/address-book.tsx": {
-    "hex-colour": 14
-  },
-  "apps/customer/src/features/account/view/coins-screen.tsx": {
-    "hex-colour": 1
-  },
   "apps/customer/src/features/account/view/desktop-account-nav.tsx": {
     "hex-colour": 4,
     "off-scale-text": 2
@@ -33,14 +27,8 @@
   "apps/customer/src/features/account/view/push-preferences-screen.tsx": {
     "hex-colour": 3
   },
-  "apps/customer/src/features/account/view/referral-screen.tsx": {
-    "hex-colour": 2
-  },
   "apps/customer/src/features/account/view/sessions-screen.tsx": {
     "hex-colour": 4
-  },
-  "apps/customer/src/features/account/view/wallet-screen.tsx": {
-    "hex-colour": 1
   },
   "apps/customer/src/features/assistant/view/assistant-launcher.tsx": {
     "small-text": 2,

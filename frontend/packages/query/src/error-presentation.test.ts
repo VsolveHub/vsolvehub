@@ -50,6 +50,28 @@ describe("state-change inference", () => {
     expect(presentation.action?.intent).toBe("retry");
   });
 
+  it("says nothing about money when the action had none", () => {
+    // A partner tapping "We've reached" was told "You have not been charged."
+    const presentation = describeError(
+      new ApiRequestError(409, detail("m2_shift_day_not_started", "This day starts on Fri, 11 Dec.")),
+      "mutation",
+    );
+    expect(presentation.message).toBe("This day starts on Fri, 11 Dec.");
+    expect(presentation.message).not.toContain("charged");
+  });
+
+  it("explains a fault on the server's side in words a person can act on", () => {
+    const presentation = describeError(
+      new ApiRequestError(500, detail("internal_error", "An unexpected error occurred.")),
+      "mutation",
+    );
+    expect(presentation.title).toBe("Something went wrong on our side");
+    expect(presentation.message).toContain("Please try again in a minute.");
+    expect(presentation.message).not.toContain("An unexpected error occurred.");
+    expect(presentation.message).not.toContain("charged");
+    expect(presentation.reference).toBe("req_abc123");
+  });
+
   it("adds no money reassurance to a failed read", () => {
     const presentation = describeError(new ApiNetworkError("offline", null), "read");
     expect(presentation.message).not.toContain("charged");

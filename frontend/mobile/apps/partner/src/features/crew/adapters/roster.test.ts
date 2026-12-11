@@ -1,6 +1,8 @@
 // Ported from frontend/apps/partner/features/crew/adapters/roster.test.ts
+import { createTranslator } from "@vsolve/mobile-ui";
 
-import type { CrewMemberInput, CrewMemberRecord } from "@/features/capability/adapters/wire";
+import type { CrewMemberRecord } from "@/features/capability/adapters/wire";
+import { catalogs } from "@/i18n/catalogs";
 import {
   canReportAttendance,
   crewProblems,
@@ -8,6 +10,8 @@ import {
   probableDuplicate,
   sortForDisplay,
 } from "./roster";
+
+const { t } = createTranslator("en-IN", catalogs["en-IN"]);
 
 /**
  * The crew roster: identity, supervisors and archiving.
@@ -31,15 +35,8 @@ function member(overrides: Partial<CrewMemberRecord> = {}): CrewMemberRecord {
   };
 }
 
-function input(overrides: Partial<CrewMemberInput> = {}): CrewMemberInput {
-  return {
-    display_name: "Ramesh K.",
-    phone_e164: "+919876543210",
-    skill_codes: [],
-    is_supervisor: false,
-    gender: "",
-    ...overrides,
-  };
+function input(overrides: Partial<{ display_name: string; phone_e164: string }> = {}) {
+  return { display_name: "Ramesh K.", phone_e164: "+919876543210", ...overrides };
 }
 
 describe("attendance readiness", () => {
@@ -79,25 +76,30 @@ describe("archiving", () => {
 
 describe("validation", () => {
   it("accepts an Indian mobile in E.164", () => {
-    expect(crewProblems(input())).toEqual([]);
+    expect(crewProblems(input(), t)).toEqual([]);
   });
 
   it("rejects a number that is not a mobile", () => {
     // The number is the identity that makes cross-agency double-booking
     // detectable. A landline resolving to an office is worse than a rejection.
-    for (const phone of ["+911234567890", "9876543210", "+9198765432", "+1234567890"]) {
-      expect(crewProblems(input({ phone_e164: phone }))).not.toEqual([]);
+    for (const phone of ["+911234567890", "+91987654321", "+1234567890", "12345"]) {
+      expect(crewProblems(input({ phone_e164: phone }), t)).not.toEqual([]);
     }
   });
 
   it("rejects a name too short to identify anyone", () => {
-    expect(crewProblems(input({ display_name: "R" }))[0]?.field).toBe("display_name");
+    expect(crewProblems(input({ display_name: "R" }), t)[0]?.field).toBe("display_name");
   });
 
-  it("does not require skills", () => {
-    // Three fields, filled in on a site with one hand free. A longer form is one
-    // filled in with placeholder names.
-    expect(crewProblems(input({ skill_codes: [] }))).toEqual([]);
+  it("takes the ten digits typed after the fixed +91", () => {
+    // The form shows "+91" and asks for ten digits, so the digits alone are valid input.
+    expect(crewProblems(input({ phone_e164: "9876543210" }), t)).toEqual([]);
+  });
+
+  it("asks for nothing else — no skills, no documents", () => {
+    // Name and number are the only things that can be wrong. A longer form is one filled in with
+    // placeholder names by someone standing on a site with one hand free.
+    expect(crewProblems(input(), t)).toEqual([]);
   });
 });
 
@@ -139,12 +141,13 @@ describe("what the roster publishes", () => {
     expect(Object.keys(row ?? {})).not.toContain("crewMemberId");
   });
 
-  it("never reports unchecked documents as verified", () => {
-    expect(describeRoster([member()]).active[0]?.documentsVerified).toBe(false);
-    expect(
-      describeRoster([member({ documents_verified_at: "2026-08-02T00:00:00Z" })]).active[0]
-        ?.documentsVerified,
-    ).toBe(true);
+  it("counts a person the moment they are added, with no document check", () => {
+    // Nobody reviews crew documents: a roster row is active, and is in the headcount, whether or
+    // not any document exists. There is deliberately no "verified" flag on the row.
+    const [row] = describeRoster([member({ documents_verified_at: null })]).active;
+
+    expect(row?.isArchived).toBe(false);
+    expect(Object.keys(row ?? {})).not.toContain("documentsVerified");
   });
 });
 

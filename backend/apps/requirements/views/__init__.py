@@ -80,6 +80,7 @@ from .crew_offers import (
     PartnerCrewOfferAcceptView,
     PartnerCrewOfferDeclineView,
     PartnerCrewOfferListView,
+    PartnerDayRateListView,
     _crew_offer_payload,
 )
 from .enquiries import (
@@ -316,6 +317,7 @@ __all__ = [
     "PartnerCrewOfferAcceptView",
     "PartnerCrewOfferDeclineView",
     "PartnerCrewOfferListView",
+    "PartnerDayRateListView",
     "PartnerDemandPreviewView",
     "PartnerEnquiryAcceptView",
     "PartnerEnquiryAttachmentListView",

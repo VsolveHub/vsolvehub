@@ -15,6 +15,13 @@ from apps.identity.managers import UserManager
 from apps.identity.phone import normalize_phone_number
 
 
+class AccountScope(models.TextChoices):
+    """The two accounts one phone number can hold. Each is created and deleted on its own."""
+
+    CUSTOMER = "CUSTOMER", "Customer"
+    PARTNER = "PARTNER", "Partner"
+
+
 class User(AbstractBaseUser, PermissionsMixin):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     phone_number = models.CharField(max_length=16, unique=True)
@@ -109,6 +116,9 @@ class CustomerProfile(models.Model):
         related_name="customer_profile",
     )
     display_name = models.CharField(max_length=100, blank=True)
+    #: When the person first used the Customer app. Null on profiles made before this was
+    #: recorded.
+    opened_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -221,6 +231,14 @@ class UserSession(models.Model):
     )
     session_key_hash = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField()
+    #: Which apps have used this session. The two websites call one API host, so one browser
+    #: session can serve both, and deleting one account must not sign the other out.
+    uses_customer = models.BooleanField(default=False)
+    uses_partner = models.BooleanField(default=False)
+    #: Set when that app's account is being deleted while the session lives on for the other
+    #: app. From this moment the session is signed out as far as that app is concerned.
+    customer_closes_at = models.DateTimeField(null=True, blank=True)
+    partner_closes_at = models.DateTimeField(null=True, blank=True)
     last_seen_at = models.DateTimeField(default=timezone.now)
     stepped_up_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
@@ -322,7 +340,7 @@ class PrivacyRequest(models.Model):
         REJECTED = "REJECTED", "Rejected"
         CANCELLED = "CANCELLED", "Cancelled"
 
-    #: Still being worked on. One person has at most one open ERASURE request (constraint below).
+    #: Still being worked on. Each account has at most one open ERASURE request (constraint below).
     OPEN_STATUSES = (Status.RECEIVED, Status.IN_REVIEW)
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -332,12 +350,18 @@ class PrivacyRequest(models.Model):
         related_name="privacy_requests",
     )
     kind = models.CharField(max_length=16, choices=Kind.choices)
+    #: ERASURE only: which account to delete. Blank for ACCESS, and for deletions filed before
+    #: the two accounts were separated; those are held if the person has both.
+    scope = models.CharField(max_length=8, choices=AccountScope.choices, blank=True, default="")
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.RECEIVED)
     requested_at = models.DateTimeField(default=timezone.now)
     #: ERASURE only: when the account is erased unless the person signs in again first.
     scheduled_for = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
+    #: When the scheduled sweep last tried and could not erase it. The sweep takes the oldest
+    #: first, so requests on hold cannot crowd out one that is ready.
+    hold_checked_at = models.DateTimeField(null=True, blank=True)
     #: The operator who last decided something about it (hold, release, cancel, erase now).
     #: Empty when the person or the scheduled sweep did.
     handled_by = models.ForeignKey(
@@ -356,12 +380,12 @@ class PrivacyRequest(models.Model):
             models.Index(fields=("kind", "status", "scheduled_for")),
         ]
         constraints = [
-            # A second open deletion request for the same person would be a second clock on
-            # the same account; the service returns the open one instead of filing another.
+            # A second open deletion request for the same account would be a second clock on
+            # it; the service returns the open one instead of filing another.
             models.UniqueConstraint(
-                fields=("user",),
+                fields=("user", "scope"),
                 condition=models.Q(kind="ERASURE", status__in=("RECEIVED", "IN_REVIEW")),
-                name="identity_one_open_erasure_per_user",
+                name="identity_one_open_erasure_per_account",
             ),
             # A scheduled deletion without a date would never run and never be noticed.
             models.CheckConstraint(
@@ -373,6 +397,21 @@ class PrivacyRequest(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user_id}:{self.kind}:{self.status}"
+
+
+class BlockedPartnerNumber(models.Model):
+    """A number that may not open a new Partner account.
+
+    Written when a Partner who was suspended, declined or offboarded by Operations deletes their
+    account, so deleting and signing up again is not a way around that decision. Only a keyed
+    hash is kept; the number itself is erased with the account.
+    """
+
+    phone_hash = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return self.phone_hash[:12]
 
 
 class AccessAuditEvent(models.Model):

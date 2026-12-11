@@ -9,6 +9,7 @@ import {
   MapPin,
   MessageCircle,
   Pencil,
+  Shield,
   Smartphone,
   UserRound,
   Users,
@@ -83,7 +84,7 @@ export function ProfileOverview() {
         </div>
       </section>
 
-      {/* 2. White Menu List Card with the 7 Subpage Buttons */}
+      {/* 2. White Menu List Card with the 8 Subpage Buttons */}
       <nav aria-label="Profile actions" className="overflow-hidden rounded-2xl border border-[#F1EFEB] bg-white shadow-xs">
         <div className="divide-y divide-[#F4F2EE]">
           {/* Row 1: Wallet */}
@@ -134,7 +135,16 @@ export function ProfileOverview() {
             subtitle="Your verified documents"
           />
 
-          {/* Row 7: Devices */}
+          {/* Row 7: Privacy. The way to account deletion on a phone, where the section nav is
+              hidden on this page. */}
+          <MenuItemLink
+            href="/account/privacy"
+            icon={<Shield className="size-5 text-[#EA580C]" strokeWidth={2} />}
+            title="Privacy"
+            subtitle="Your data, or delete your account"
+          />
+
+          {/* Row 8: Devices */}
           <MenuItemLink
             href="/account/sessions"
             icon={<Smartphone className="size-5 text-[#EA580C]" strokeWidth={2} />}

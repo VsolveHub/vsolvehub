@@ -17,6 +17,7 @@ from django.db.models import Count, Prefetch, Q, QuerySet
 from django.utils import timezone
 
 from apps.catalog.models import ServiceVariant
+from apps.identity.account_status import account_is_closing
 from apps.identity.hashing import keyed_hash
 from apps.identity.models import User
 from apps.partners.capabilities import masked_crew_phone
@@ -432,7 +433,11 @@ def partner_is_verified(partner: PartnerProfile) -> bool:
     and a badge that is always on is not a badge.
     """
     application = getattr(partner, "application", None)
-    return application is not None and application.status == PartnerApplication.Status.APPROVED
+    return (
+        application is not None
+        and not account_is_closing(partner.user_id)
+        and application.status == PartnerApplication.Status.APPROVED
+    )
 
 
 def verified_partner_ids(partner_ids: Sequence[uuid.UUID]) -> set[uuid.UUID]:
@@ -1039,6 +1044,7 @@ def shift_day_payload(
         "day_label": stage.label,
         "scheduled_on": stage.scheduled_on,
         "stage_status": stage.status,
+        "day_state": workforce.shift_day_state(stage),
         "crew": stage_crew_rows(
             assigned,
             include_membership_id=include_membership_id,

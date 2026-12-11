@@ -48,9 +48,13 @@ logger = logging.getLogger(__name__)
 
 PROVIDER = "onesignal"
 
+#: A crew offer (day-hire) is on the same kind of clock and rings the same way: its TTL ends at the
+#: offer's deadline (`responds_by`, carried as the context's `expires_at`).
+CREW_OFFER_PURPOSE = "m2.crew_offer.invited"
+
 #: A job offer is on a clock. These get the loud "Job offers" Android channel, a TTL that ends
 #: with the offer, and a collapse key so a re-send replaces rather than stacks.
-_OFFER_PURPOSES = frozenset({"partner.offer_created"})
+_OFFER_PURPOSES = frozenset({"partner.offer_created", CREW_OFFER_PURPOSE})
 
 #: What OneSignal answers when nobody with that user id has a subscribed device. Retrying it
 #: cannot help, so it settles the intent at once instead of spending the retry budget.
@@ -128,7 +132,9 @@ def _site_url(audience: str, target: dict[str, str] | None) -> str:
     return f"{base}{_site_path(audience, target)}" if base else ""
 
 
-def _offer_options(context: dict[str, Any]) -> dict[str, Any] | None:
+def _offer_options(
+    context: dict[str, Any], *, is_crew_offer: bool = False
+) -> dict[str, Any] | None:
     """TTL, channel and collapse key for a job offer; `None` when the offer has already lapsed."""
 
     raw_expiry = context.get("expires_at")
@@ -141,16 +147,19 @@ def _offer_options(context: dict[str, Any]) -> dict[str, Any] | None:
         if ttl <= 0:
             return None
     offer_id = str(context.get("offer_id") or "")
-    return {
+    options: dict[str, Any] = {
         "ttl": ttl,
         "priority": 10,
         "android_channel_id": getattr(settings, "ONESIGNAL_PARTNER_OFFER_CHANNEL_ID", "") or None,
         "collapse_id": f"offer-{offer_id}" if offer_id else None,
-        # Answer from the alert itself. The app reads the button's id as the click's
-        # `actionId` and sends the same accept or decline the offer card sends.
-        "buttons": list(OFFER_BUTTONS),
         "android_visibility": 1,
     }
+    if not is_crew_offer:
+        # Answer from the alert itself. The app reads the button's id as the click's `actionId`
+        # and sends the same accept or decline the offer card sends. A crew offer is answered on
+        # its own screen, where the roster check and the mix are shown before accepting.
+        options["buttons"] = list(OFFER_BUTTONS)
+    return options
 
 
 def _refusal(intent: NotificationIntent) -> _Outcome | None:
@@ -195,7 +204,9 @@ def _send(
         return refusal
     options: dict[str, Any] | None = {"priority": 10}
     if intent.purpose in _OFFER_PURPOSES:
-        options = _offer_options(intent.context or {})
+        options = _offer_options(
+            intent.context or {}, is_crew_offer=intent.purpose == CREW_OFFER_PURPOSE
+        )
     app_id, rest_key = onesignal.app_credentials(
         "CUSTOMER" if intent.audience == NotificationIntent.Audience.CUSTOMER else "PARTNER"
     )
@@ -315,6 +326,11 @@ def _mirror_once(
         "template_code": intent.template_code,
         "target": target,
     }
+    if intent.purpose == CREW_OFFER_PURPOSE:
+        for key in ("offer_id", "expires_at"):
+            value = (intent.context or {}).get(key)
+            if isinstance(value, str) and value:
+                data[key] = value
     outcome = _send(intent=intent, title=title, body=body, data=data, target=target)
     NotificationDelivery.objects.create(
         intent=intent,

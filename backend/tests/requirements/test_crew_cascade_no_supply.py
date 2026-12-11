@@ -19,7 +19,7 @@ import pytest
 from django.utils import timezone
 
 from apps.foundation.models import OutboxEvent
-from apps.partners.models import Skill
+from apps.partners.models import PartnerCrewMembership, Skill
 from apps.requirements import crew_dispatch, rate_cards
 from apps.requirements.models import RateCard, RateCardBooking, VendorInvitation
 
@@ -45,7 +45,14 @@ def _published_card(world: M2World, skill: Skill) -> RateCard:
 
 
 def _booked_with_nobody_in_reach(world: M2World) -> RateCardBooking:
-    """A booking whose pool is empty: no partner in this world holds a crew roster at all."""
+    """A booking whose pool is empty: no partner in this world holds a crew roster at all.
+
+    The world's vendor starts with active crew, and since 10 December 2026 an active person counts
+    (nothing checks documents), so the fixture archives them to keep the pool genuinely empty.
+    """
+    PartnerCrewMembership.objects.all().update(
+        status=PartnerCrewMembership.Status.ARCHIVED, archived_at=timezone.now()
+    )
     requirement = draft_requirement(world=world)
     # The card is keyed on the configuration's wage classification, not on the dispatch trade --
     # `rate_card_skill` is explicit that reusing the trade slug would tie a published price to a

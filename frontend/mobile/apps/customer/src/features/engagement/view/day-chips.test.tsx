@@ -40,3 +40,18 @@ test("no days renders nothing", async () => {
   const screen = await render(<DayChips engagementId="engagement-1" days={[]} />);
   expect(screen.toJSON()).toBeNull();
 });
+
+test("a cancelled extra is not drawn as a day", async () => {
+  const screen = await render(
+    <DayChips
+      engagementId="engagement-1"
+      days={[
+        day({ stageId: "day-1", status: "PENDING" }),
+        day({ stageId: "extra", label: "Day 3", status: "CANCELLED" }),
+      ]}
+    />,
+  );
+
+  expect(screen.getByText("Day 1")).toBeTruthy();
+  expect(screen.queryByText("Day 3")).toBeNull();
+});

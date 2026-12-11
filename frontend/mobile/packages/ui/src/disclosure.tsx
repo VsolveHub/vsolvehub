@@ -27,7 +27,20 @@ export function Disclosure({ summary, hint, children, defaultOpen = false, class
         <Text className="flex-1 text-sm font-medium text-text-link">{summary}</Text>
         {hint ? <Text className="text-xs font-medium text-text-muted">{hint}</Text> : null}
       </Pressable>
-      {open ? <Text className={cn("mt-2 text-sm text-text-secondary")}>{children}</Text> : null}
+      {open ? (
+        isPlainText(children) ? (
+          <Text className={cn("mt-2 text-sm text-text-secondary")}>{children}</Text>
+        ) : (
+          // Rows and buttons inside a Text are laid out as inline text on Android: they
+          // overlap the words around them and spill out of the box. Only words go in a Text.
+          <View className="mt-2">{children}</View>
+        )
+      ) : null}
     </View>
   );
+}
+
+function isPlainText(node: ReactNode): boolean {
+  if (typeof node === "string" || typeof node === "number") return true;
+  return Array.isArray(node) && node.every((part) => typeof part === "string" || typeof part === "number");
 }

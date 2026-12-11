@@ -46,7 +46,11 @@ const TURN_TIMEOUT_MS = 55_000;
 let turnClient: ApiClient | undefined;
 
 function getTurnClient(): ApiClient {
-  turnClient ??= createApiClient({ baseUrl: PUBLIC_API_BASE_URL, timeoutMs: TURN_TIMEOUT_MS });
+  turnClient ??= createApiClient({
+    baseUrl: PUBLIC_API_BASE_URL,
+    timeoutMs: TURN_TIMEOUT_MS,
+    app: "customer",
+  });
   return turnClient;
 }
 

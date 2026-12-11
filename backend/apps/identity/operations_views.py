@@ -18,6 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.identity.account_deletion import (
+    HOLD_ACCOUNT_UNSPECIFIED,
     HOLD_MONEY_OWED,
     HOLD_OPEN_WORK,
     HOLD_WALLET_BALANCE,
@@ -33,8 +34,9 @@ from apps.identity.account_deletion import (
     release_deletion,
     request_account_deletion,
 )
+from apps.identity.accounts import existing_accounts
 from apps.identity.exceptions import AccountDeletionHeldApiError, AccountDeletionRefusedApiError
-from apps.identity.models import PrivacyRequest, User
+from apps.identity.models import AccountScope, PrivacyRequest, User
 from apps.partners.permissions import HasRecentOperationsStepUp, IsOperationsUser
 from common.errors.serializers import ApiErrorSerializer
 
@@ -44,7 +46,12 @@ _LIST_LIMIT = 200
 
 class PrivacyRequestHoldSerializer(serializers.Serializer[object]):
     kind = serializers.ChoiceField(
-        choices=(HOLD_OPEN_WORK, HOLD_MONEY_OWED, HOLD_WALLET_BALANCE),
+        choices=(
+            HOLD_OPEN_WORK,
+            HOLD_MONEY_OWED,
+            HOLD_WALLET_BALANCE,
+            HOLD_ACCOUNT_UNSPECIFIED,
+        ),
         help_text="What must be settled before the account can be erased.",
     )
     detail = serializers.CharField(help_text="Plain words an operator can act on or relay.")
@@ -56,11 +63,20 @@ class PrivacyRequestPersonSerializer(serializers.Serializer[object]):
     phone_number = serializers.CharField(help_text="An `erased-…` placeholder once erased.")
     roles = serializers.ListField(child=serializers.CharField())
     partner_id = serializers.UUIDField(allow_null=True)
+    accounts = serializers.ListField(
+        child=serializers.ChoiceField(choices=AccountScope.choices),
+        help_text="The accounts this person holds now.",
+    )
 
 
 class OperationsPrivacyRequestSerializer(serializers.Serializer[object]):
     id = serializers.UUIDField()
     kind = serializers.ChoiceField(choices=PrivacyRequest.Kind.choices)
+    scope = serializers.ChoiceField(
+        choices=AccountScope.choices,
+        allow_blank=True,
+        help_text="ERASURE only: the account being deleted. Blank for ACCESS and old requests.",
+    )
     status = serializers.ChoiceField(choices=PrivacyRequest.Status.choices)
     requested_at = serializers.DateTimeField()
     scheduled_for = serializers.DateTimeField(allow_null=True)
@@ -87,6 +103,15 @@ class PrivacyRequestReasonSerializer(serializers.Serializer[object]):
     reason = serializers.CharField(max_length=480, help_text="Kept in the request's history.")
 
 
+class OperationsDeletionRequestSerializer(serializers.Serializer[object]):
+    reason = serializers.CharField(max_length=480, help_text="Kept in the request's history.")
+    scope = serializers.ChoiceField(
+        choices=AccountScope.choices,
+        required=False,
+        help_text="Which account to delete. Required when the person has both.",
+    )
+
+
 class PrivacyRequestNoteSerializer(serializers.Serializer[object]):
     note = serializers.CharField(
         max_length=480, help_text="How the copy was sent, kept in the request's history."
@@ -110,6 +135,7 @@ def _person(user: User) -> dict[str, Any]:
         "phone_number": user.phone_number,
         "roles": roles,
         "partner_id": partner.id if partner is not None else None,
+        "accounts": sorted(existing_accounts(user)),
     }
 
 
@@ -118,11 +144,12 @@ def _row(privacy_request: PrivacyRequest) -> dict[str, Any]:
         privacy_request.kind == PrivacyRequest.Kind.ERASURE
         and privacy_request.status in PrivacyRequest.OPEN_STATUSES
     )
-    holds = deletion_holds(privacy_request.user) if is_open_erasure else []
+    holds = deletion_holds(privacy_request.user, privacy_request.scope) if is_open_erasure else []
     handled_by = privacy_request.handled_by
     return {
         "id": privacy_request.id,
         "kind": privacy_request.kind,
+        "scope": privacy_request.scope,
         "status": privacy_request.status,
         "requested_at": privacy_request.requested_at,
         "scheduled_for": privacy_request.scheduled_for,
@@ -365,8 +392,8 @@ class OperationsPrivacyRequestEraseView(_PrivacyRequestCommandView):
 class OperationsUserDeletionRequestView(APIView):
     """File a deletion for somebody who asked support (they could not use the app or website).
 
-    Support checks it is them first; the reason records how. The person is signed out
-    everywhere and gets the same grace period as a request they filed themselves.
+    Support checks it is them first; the reason records how, and which account they meant. That
+    account is signed out and gets the same grace period as a request they filed themselves.
     """
 
     permission_classes = (IsAuthenticated, IsOperationsUser)
@@ -374,7 +401,7 @@ class OperationsUserDeletionRequestView(APIView):
     @extend_schema(
         tags=["Operations"],
         operation_id="operations_user_deletion_request",
-        request=PrivacyRequestReasonSerializer,
+        request=OperationsDeletionRequestSerializer,
         responses={
             201: OperationsPrivacyRequestSerializer,
             400: ApiErrorSerializer,
@@ -387,7 +414,7 @@ class OperationsUserDeletionRequestView(APIView):
         user = User.objects.filter(id=user_id).first()
         if user is None:
             raise NotFound("No such account.")
-        body = PrivacyRequestReasonSerializer(data=request.data)
+        body = OperationsDeletionRequestSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         try:
             item = request_account_deletion(
@@ -395,6 +422,7 @@ class OperationsUserDeletionRequestView(APIView):
                 current_session_key=None,
                 actor=cast(User, request.user),
                 reason=body.validated_data["reason"],
+                scope=body.validated_data.get("scope"),
             )
         except AccountDeletionRefusedError as exc:
             raise AccountDeletionRefusedApiError(detail=exc.message, code=exc.code) from exc

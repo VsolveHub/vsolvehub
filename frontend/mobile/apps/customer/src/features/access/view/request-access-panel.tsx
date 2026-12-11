@@ -38,6 +38,8 @@ import { VisitTracker } from "./visit-tracker";
 
 export interface RequestAccessPanelProps {
   requirementId: string;
+  /** The request is over, so nobody is being invited any more. */
+  isClosed?: boolean;
   archetype: RequirementArchetype | null;
   supportAction?: ReactNode;
   /** The request's own facts, for the crew waiting summary. */
@@ -318,7 +320,7 @@ function UnlockAction({
    `A5Access`: the checkout owner around the tracker, with the estimates that have arrived.
    ------------------------------------------------------------------------------------------ */
 
-function A5Access({ requirementId, supportAction }: RequestAccessPanelProps) {
+function A5Access({ requirementId, supportAction, isClosed = false }: RequestAccessPanelProps) {
   const planQuery = useVisitPlan(requirementId);
   const state = planQuery.data ?? null;
 
@@ -349,6 +351,7 @@ function A5Access({ requirementId, supportAction }: RequestAccessPanelProps) {
     >
       {(checkoutFlow) => (
         <VisitTracker
+          isClosed={isClosed}
           requirementId={requirementId}
           estimates={estimates}
           phase={state === null ? "choosing" : visitPlanPhase(state)}

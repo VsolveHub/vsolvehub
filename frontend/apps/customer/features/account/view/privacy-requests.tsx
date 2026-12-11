@@ -1,8 +1,17 @@
 "use client";
 
 import { ApiRequestError } from "@vsolve/api-client";
-import { describeError, useLogout } from "@vsolve/query";
+import {
+  accountClosedMessage,
+  DELETION_BEFORE_CONFIRM_MESSAGE,
+  DELETION_CANCELLED_MESSAGE,
+  DELETION_OPEN_WORK_MESSAGE,
+  describeError,
+  pendingDeletionMessage,
+  useLogout,
+} from "@vsolve/query";
 import { Badge, Button, Dialog, ErrorState, Skeleton } from "@vsolve/ui";
+import Link from "next/link";
 import { useState } from "react";
 
 import { getApiClient } from "@/lib/api/browser";
@@ -47,7 +56,7 @@ const KIND_COPY: Record<PrivacyRequestKind, { label: string; description: string
   ERASURE: {
     label: "Delete my account",
     description:
-      "Your account closes now and is deleted after 30 days. Sign in again before then to keep it. Invoices and payment records that tax and consumer law require are kept, without your name.",
+      "Your Customer account closes now and is deleted after 30 days. A Partner account on the same number is not affected. Sign in again before then to keep it. Invoices and payment records that tax and consumer law require are kept, without your name.",
   },
 };
 
@@ -72,15 +81,8 @@ const STATUS_MEANING: Record<PrivacyStatus, string> = {
   IN_REVIEW: "Someone is working through it now.",
   COMPLETED: "Finished. Check your messages for what we sent.",
   REJECTED: "We could not act on this one. Contact support and we will explain why.",
-  CANCELLED: "You signed in again, so we kept your account.",
+  CANCELLED: DELETION_CANCELLED_MESSAGE,
 };
-
-/** "18 Dec 2026", in India's time zone. */
-function deletionDate(value: string): string {
-  return new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(
-    new Date(value),
-  );
-}
 
 function RequestRow({ privacyRequest }: { privacyRequest: PrivacyRequest }) {
   return (
@@ -119,6 +121,9 @@ export function PrivacyRequests() {
   const [closedUntil, setClosedUntil] = useState<string | null>(null);
 
   const requests = requestsQuery.data ?? [];
+  const hasOpenWork =
+    createRequest.error instanceof ApiRequestError &&
+    createRequest.error.code === "account_deletion_open_work";
 
   /**
    * An open request of the same kind blocks a second one.
@@ -185,8 +190,14 @@ export function PrivacyRequests() {
                 </Button>
                 {open ? (
                   <p className="mt-2 text-xs text-text-muted">
-                    Already asked for on <Moment value={open.requested_at} dateOnly />. We
-                    will come back to you.
+                    {kind === "ERASURE" ? (
+                      pendingDeletionMessage(open)
+                    ) : (
+                      <>
+                        Already asked for on <Moment value={open.requested_at} dateOnly />. We
+                        will come back to you.
+                      </>
+                    )}
                   </p>
                 ) : null}
               </div>
@@ -222,7 +233,7 @@ export function PrivacyRequests() {
         title={confirming ? KIND_COPY[confirming].label : ""}
         description={
           confirming === "ERASURE"
-            ? "Your account closes now: you are signed out everywhere. We delete it 30 days later, unless you sign in again before then."
+            ? "Your Customer account closes now: you are signed out of it everywhere. We delete it 30 days later, unless you sign in again before then. A Partner account on this number stays."
             : "We will put your data together and send it to you."
         }
         dismissable={!createRequest.isPending}
@@ -251,17 +262,24 @@ export function PrivacyRequests() {
       >
         <p className="text-sm text-text-secondary">
           {confirming === "ERASURE"
-            ? "Bookings that are still going ahead must be finished or cancelled first. Wallet money left over is settled before deletion."
+            ? DELETION_BEFORE_CONFIRM_MESSAGE
             : "This usually takes a few days. We will message you when it is ready."}
         </p>
 
         {createRequest.isError ? (
           <p role="alert" className="mt-3 text-sm font-medium text-danger-text">
-            {createRequest.error instanceof ApiRequestError &&
-            createRequest.error.code === "account_deletion_open_work"
-              ? "You have bookings that are still going ahead. Finish or cancel them first, then delete your account."
+            {hasOpenWork
+              ? DELETION_OPEN_WORK_MESSAGE
               : describeError(createRequest.error, "mutation").message}
           </p>
+        ) : null}
+        {hasOpenWork ? (
+          <Link
+            href="/activity"
+            className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-action underline underline-offset-2"
+          >
+            View my bookings
+          </Link>
         ) : null}
       </Dialog>
 
@@ -276,9 +294,7 @@ export function PrivacyRequests() {
         }
       >
         <p className="text-sm text-text-secondary">
-          {closedUntil
-            ? `We will delete it on ${deletionDate(closedUntil)}. Changed your mind? Sign in again before then and your account stays.`
-            : null}
+          {closedUntil ? accountClosedMessage(closedUntil) : null}
         </p>
       </Dialog>
     </div>

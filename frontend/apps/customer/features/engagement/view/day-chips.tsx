@@ -1,5 +1,6 @@
 "use client";
 
+import { realDays } from "@vsolve/query";
 import { cn } from "@vsolve/ui";
 import Link from "next/link";
 
@@ -23,11 +24,12 @@ export function DayChips({
   days: readonly StageView[];
   className?: string;
 }) {
-  if (days.length === 0) return null;
+  const real = realDays(days);
+  if (real.length === 0) return null;
 
   return (
     <ol className={cn("flex list-none gap-2 overflow-x-auto p-0 pb-1", className)}>
-      {days.map((day) => (
+      {real.map((day) => (
         <li key={day.stageId} className="shrink-0">
           <DayChip engagementId={engagementId} day={day} />
         </li>

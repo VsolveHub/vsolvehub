@@ -13,8 +13,9 @@ from datetime import date
 from typing import Any
 
 from django.db import transaction
+from django.utils import timezone
 
-from apps.requirements.exceptions import StageTransitionError
+from apps.requirements.exceptions import ShiftDayNotStartedError, StageTransitionError
 from apps.requirements.models import (
     Engagement,
     EngagementStage,
@@ -137,6 +138,32 @@ def shift_date_of(stage: EngagementStage) -> date:
             "set the working dates for this booking.",
         )
     return stage.scheduled_on
+
+
+def shift_day_state(stage: EngagementStage, *, today: date | None = None) -> str | None:
+    """`upcoming`, `today` or `past`, against the **server's** calendar day in Asia/Kolkata.
+
+    Published on the wire so no client has to read the device clock to label a day "Today". `None`
+    for a stage with no date: there is no honest answer to give for it and no guard to apply.
+    """
+    if stage.scheduled_on is None:
+        return None
+    current = today or timezone.localdate()
+    if stage.scheduled_on > current:
+        return "upcoming"
+    if stage.scheduled_on == current:
+        return "today"
+    return "past"
+
+
+def assert_day_has_started(stage: EngagementStage) -> None:
+    """Arrival, head-count and settlement are acts of the day itself: refuse them before it.
+
+    Naming crew is deliberately not guarded, because a lead plans ahead. An undated stage is left
+    alone — `shift_date_of` already refuses the commands that need the date.
+    """
+    if shift_day_state(stage) == "upcoming" and stage.scheduled_on is not None:
+        raise ShiftDayNotStartedError(stage.scheduled_on)
 
 
 @transaction.atomic

@@ -804,7 +804,7 @@ const URGENCY_RANK: Record<WorkUrgency, number> = {
  *
  * Sort key is `(urgency rank, deadline-or-start ascending)`. Within "live"
  * this puts the offer closest to expiring first — the same ordering
- * `LiveOfferSheet` already relies on ("the server already orders by
+ * `CrewOfferPopup` already relies on ("the server already orders by
  * responds_by, and the one about to lapse is the one worth interrupting
  * for"). Within "needs_price" and "doing" it is oldest-deadline/soonest-
  * start first. "settled" items sort newest-first since there is no

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.135.0
+  version: 1.137.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -668,10 +668,11 @@ paths:
           description: ''
     post:
       operationId: auth_privacy_requests_create
-      description: 'File an ACCESS or ERASURE request. ERASURE closes the account:
-        every other session is signed out at once and this one ends within minutes,
-        and the account is erased at `scheduled_for` unless the person signs in again
-        first. Repeating an ERASURE request returns the open one.'
+      description: File an ACCESS or ERASURE request. ERASURE deletes one account,
+        Customer or Partner; the other is untouched. That app's other sessions are
+        signed out at once and this one within minutes, and the account is erased
+        at `scheduled_for` unless the person signs in to that app again first. Repeating
+        an ERASURE request returns the open one.
       tags:
       - Privacy
       requestBody:
@@ -700,8 +701,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
-          description: 'ERASURE only: the account cannot be deleted yet (`account_deletion_open_work`:
-            bookings still open).'
+          description: 'ERASURE only: the account cannot be deleted. `account_deletion_open_work`:
+            bookings still open. `account_scope_required`: the person has both accounts
+            and the request does not say which. `account_not_found`: no such account.'
   /api/v1/auth/profile/:
     get:
       operationId: auth_profile_retrieve
@@ -7264,6 +7266,140 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
+  /api/v1/operations/capability-requests/:
+    get:
+      operationId: operations_capability_request_list
+      description: 'Capability requests (crew leads are `A3_TIME_BLOCK`), oldest first,
+        narrowed by `status` and `archetype`. At most 200 rows: a longer list is a
+        missing filter.'
+      parameters:
+      - in: query
+        name: archetype
+        schema:
+          enum:
+          - LEGACY
+          - A1_TASK_VISIT
+          - A3_TIME_BLOCK
+          - A5_CUSTOM_PROJECT
+          - A7_RENTAL
+          - A9_STAY
+          - A10_LISTING
+          - ''
+          type: string
+        description: |-
+          * `LEGACY` - Legacy
+          * `A1_TASK_VISIT` - A1 task visit
+          * `A3_TIME_BLOCK` - A3 time block
+          * `A5_CUSTOM_PROJECT` - A5 custom project
+          * `A7_RENTAL` - A7 rental
+          * `A9_STAY` - A9 stay
+          * `A10_LISTING` - A10 listing
+      - in: query
+        name: status
+        schema:
+          enum:
+          - REQUESTED
+          - UNDER_REVIEW
+          - CHANGES_REQUIRED
+          - APPROVED
+          - SUSPENDED
+          - REJECTED
+          - WITHDRAWN
+          - ''
+          type: string
+        description: |-
+          * `REQUESTED` - Requested
+          * `UNDER_REVIEW` - Under review
+          * `CHANGES_REQUIRED` - Changes required
+          * `APPROVED` - Approved
+          * `SUSPENDED` - Suspended
+          * `REJECTED` - Rejected
+          * `WITHDRAWN` - Withdrawn
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsCapabilityRequestList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/operations/capability-requests/{capability_id}/decision/:
+    post:
+      operationId: operations_capability_decide
+      description: |-
+        Take one review decision on a capability request, through the same `transition_capability` command every status move uses, so it is audited in the capability's transition record.
+
+        `approve` (from `UNDER_REVIEW`), `request_changes` (needs a `note`), `reject` (needs a `note`), `suspend` (from `APPROVED`, needs a `note`) and `reinstate` (from `SUSPENDED`). Idempotent by state: repeating a decision whose outcome is already the status answers `200` unchanged. Approving an A3 capability records the partner's acceptance of the live rate cards; suspending routes their committed work.
+      parameters:
+      - in: path
+        name: capability_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Operations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperationsCapabilityDecisionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OperationsCapabilityDecisionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OperationsCapabilityDecisionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsCapabilityRequest'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: '`m2_capability_transition_not_allowed` when the move is not
+            allowed from the current status or a required note is missing.'
   /api/v1/operations/cases/:
     get:
       operationId: operations_cases_list
@@ -8402,6 +8538,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      deprecated: true
       responses:
         '200':
           content:
@@ -8459,6 +8596,7 @@ paths:
       - M2 - Operations
       security:
       - cookieAuth: []
+      deprecated: true
       responses:
         '200':
           content:
@@ -8490,6 +8628,7 @@ paths:
       - M2 - Operations
       security:
       - cookieAuth: []
+      deprecated: true
       responses:
         '200':
           content:
@@ -8620,6 +8759,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      deprecated: true
       responses:
         '200':
           content:
@@ -12851,8 +12991,8 @@ paths:
       description: |-
         File a deletion for somebody who asked support (they could not use the app or website).
 
-        Support checks it is them first; the reason records how. The person is signed out
-        everywhere and gets the same grace period as a request they filed themselves.
+        Support checks it is them first; the reason records how, and which account they meant. That
+        account is signed out and gets the same grace period as a request they filed themselves.
       parameters:
       - in: path
         name: user_id
@@ -12866,13 +13006,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PrivacyRequestReasonRequest'
+              $ref: '#/components/schemas/OperationsDeletionRequestRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PrivacyRequestReasonRequest'
+              $ref: '#/components/schemas/OperationsDeletionRequestRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PrivacyRequestReasonRequest'
+              $ref: '#/components/schemas/OperationsDeletionRequestRequest'
         required: true
       security:
       - cookieAuth: []
@@ -17246,6 +17386,45 @@ paths:
                 $ref: '#/components/schemas/ApiError'
           description: '`m2_crew_gender_conflict` when another agency has this person
             recorded as a different gender.'
+    delete:
+      operationId: m2_partner_crew_delete
+      description: |-
+        Delete a person from this roster for good. **Allowed only when they were never named on any shift-day** — past or future, released or not. Anybody who worked a day stays on the roster as a removed person (`status: ARCHIVED`), because that day still reads their name, and the call is refused with `m2_crew_has_history` saying so.
+
+        Idempotent by state: a repeat of a delete that already happened answers `404`, which is the same end state the first call reached.
+      parameters:
+      - in: path
+        name: membership_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - M2 - Partner crew
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: '`m2_crew_has_history` when the person has been on a shift-day,
+            or has identity files on record from the retired document step.'
   /api/v1/partner/crew/{membership_id}/archive/:
     post:
       operationId: m2_partner_crew_archive
@@ -17351,6 +17530,8 @@ paths:
     post:
       operationId: m2_partner_crew_document_upload
       description: |-
+        **Deprecated 10 December 2026:** crew documents are no longer checked, and no app sends them. The endpoint stays so existing records remain readable.
+
         Ask for somewhere to put one identity document. Returns a short-lived signed URL to `PUT` the file to, and the `document_id` to send back afterwards.
 
         Nothing is visible to a reviewer yet. Declaring metadata first is what lets `m2_partner_crew_document_submit` compare the stored object against it — a client that declares a clean PDF and uploads something else fails there, not at a reviewer's desk.
@@ -17377,6 +17558,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      deprecated: true
       responses:
         '201':
           content:
@@ -17431,6 +17613,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      deprecated: true
       responses:
         '200':
           content:
@@ -17451,6 +17634,67 @@ paths:
                 $ref: '#/components/schemas/ApiError'
           description: ''
         '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/partner/crew/{membership_id}/restore/:
+    post:
+      operationId: m2_partner_crew_restore
+      description: Put a removed person back on this roster (`ARCHIVED` to `ACTIVE`).
+        The Partner sees only the last four digits of a number, so re-adding a removed
+        person by phone was never possible; this needs no number. Restoring somebody
+        who is already active answers `200` with the same record.
+      parameters:
+      - in: path
+        name: membership_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - M2 - Partner crew
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrewMember'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/partner/day-rates/:
+    get:
+      operationId: m2_partner_day_rates
+      description: |-
+        Every day rate this lead works to: each **approved A3 capability** crossed with the partner's **active service areas** (narrowed, never widened, by the capability's own areas) that have a **live rate card**.
+
+        Each row carries only the lead's side: `lead_day_receipt_paise` is what they receive per head per day, paid directly by the Customer at day end, with the overtime rate per hour, the day length and the printed inclusions. **The Customer's price, the booking fee and the margin split are never in this payload.** An empty list is an honest state — no approved crew capability, or no card published for the lead's areas yet.
+      tags:
+      - M2 - Rate card
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerDayRateList'
+          description: ''
+        '403':
           content:
             application/json:
               schema:
@@ -31302,8 +31546,7 @@ components:
         phone_e164:
           type: string
           minLength: 1
-          maxLength: 16
-          pattern: ^\+[1-9]\d{7,14}$
+          maxLength: 20
         skill_codes:
           type: array
           items:
@@ -31471,6 +31714,9 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        roster_size:
+          type: integer
+          readOnly: true
         verified_roster_size:
           type: integer
           readOnly: true
@@ -31480,6 +31726,9 @@ components:
           readOnly: true
           nullable: true
         area_label:
+          type: string
+          readOnly: true
+        trade_name:
           type: string
           readOnly: true
         brief:
@@ -31511,9 +31760,11 @@ components:
       - requested_start
       - requirement_id
       - responds_by
+      - roster_size
       - server_now
       - standard_day_hours
       - status
+      - trade_name
       - verified_roster_size
     CrewOfferAccepted:
       type: object
@@ -32631,6 +32882,16 @@ components:
         * `SUPERVISOR_CLAIMED` - Only the supervisor has confirmed
         * `CUSTOMER_CLAIMED` - Only the Customer has confirmed
         * `SETTLED` - Both sides confirmed
+    DayStateEnum:
+      enum:
+      - upcoming
+      - today
+      - past
+      type: string
+      description: |-
+        * `upcoming` - upcoming
+        * `today` - today
+        * `past` - past
     DeclineReasonEnum:
       enum:
       - ROOM_UNAVAILABLE
@@ -38421,6 +38682,143 @@ components:
       - policy_fee_paise
       - policy_fee_waiver
       - refundable_paise
+    OperationsCapabilityArea:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - name
+    OperationsCapabilityDecisionActionEnum:
+      enum:
+      - approve
+      - request_changes
+      - reject
+      - suspend
+      - reinstate
+      type: string
+      description: |-
+        * `approve` - approve
+        * `request_changes` - request_changes
+        * `reject` - reject
+        * `suspend` - suspend
+        * `reinstate` - reinstate
+    OperationsCapabilityDecisionRequest:
+      type: object
+      description: '`action` is one of five; `note` is required to ask for changes,
+        reject or suspend.'
+      properties:
+        action:
+          $ref: '#/components/schemas/OperationsCapabilityDecisionActionEnum'
+        note:
+          type: string
+          default: ''
+          maxLength: 2000
+      required:
+      - action
+    OperationsCapabilityRequest:
+      type: object
+      description: 'One capability request as a reviewer reads it: who, what trade,
+        where, how big a crew.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        partner_id:
+          type: string
+          format: uuid
+          readOnly: true
+        partner_name:
+          type: string
+          readOnly: true
+        variant_id:
+          type: string
+          format: uuid
+          readOnly: true
+        trade_name:
+          type: string
+          readOnly: true
+        archetype:
+          allOf:
+          - $ref: '#/components/schemas/ArchetypeEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/OperationsCapabilityStatusEnum'
+          readOnly: true
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationsCapabilityArea'
+          readOnly: true
+        crew_size:
+          type: integer
+          readOnly: true
+        max_crew_size:
+          type: integer
+          readOnly: true
+          nullable: true
+        review_notes:
+          type: string
+          readOnly: true
+        requested_at:
+          type: string
+          format: date-time
+          readOnly: true
+        reviewed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - archetype
+      - areas
+      - crew_size
+      - id
+      - max_crew_size
+      - partner_id
+      - partner_name
+      - requested_at
+      - review_notes
+      - reviewed_at
+      - status
+      - trade_name
+      - variant_id
+    OperationsCapabilityRequestList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationsCapabilityRequest'
+          readOnly: true
+      required:
+      - results
+    OperationsCapabilityStatusEnum:
+      enum:
+      - REQUESTED
+      - UNDER_REVIEW
+      - CHANGES_REQUIRED
+      - APPROVED
+      - SUSPENDED
+      - REJECTED
+      - WITHDRAWN
+      type: string
+      description: |-
+        * `REQUESTED` - Requested
+        * `UNDER_REVIEW` - Under review
+        * `CHANGES_REQUIRED` - Changes required
+        * `APPROVED` - Approved
+        * `SUSPENDED` - Suspended
+        * `REJECTED` - Rejected
+        * `WITHDRAWN` - Withdrawn
     OperationsCase:
       type: object
       description: |-
@@ -39319,6 +39717,24 @@ components:
       required:
       - extra_hours
       - reason
+    OperationsDeletionRequestRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          description: Kept in the request's history.
+          maxLength: 480
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/RaterRoleEnum'
+          description: |-
+            Which account to delete. Required when the person has both.
+
+            * `CUSTOMER` - Customer
+            * `PARTNER` - Partner
+      required:
+      - reason
     OperationsDocumentReviewDecisionEnum:
       enum:
       - APPROVED
@@ -39991,6 +40407,15 @@ components:
           format: uuid
         kind:
           $ref: '#/components/schemas/PrivacyRequestKindEnum'
+        scope:
+          description: |-
+            ERASURE only: the account being deleted. Blank for ACCESS and old requests.
+
+            * `CUSTOMER` - Customer
+            * `PARTNER` - Partner
+          oneOf:
+          - $ref: '#/components/schemas/RaterRoleEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         status:
           $ref: '#/components/schemas/PrivacyStatusEnum'
         requested_at:
@@ -40039,6 +40464,7 @@ components:
       - person
       - requested_at
       - scheduled_for
+      - scope
       - status
     OperationsReasonRequest:
       type: object
@@ -43941,6 +44367,67 @@ components:
       - date
       - jobs
       - net_paise
+    PartnerDayRate:
+      type: object
+      description: |-
+        One trade in one area, **from the lead's side only**.
+
+        An explicit field list and the omission is the point: no customer day rate, no booking fee and
+        no supervision split, at any status. `lead_day_receipt_paise` is what the lead receives per
+        head per day, paid by the Customer at day end.
+      properties:
+        capability_id:
+          type: string
+          format: uuid
+          readOnly: true
+        trade_name:
+          type: string
+          readOnly: true
+        service_area_id:
+          type: string
+          format: uuid
+          readOnly: true
+        service_area_name:
+          type: string
+          readOnly: true
+        lead_day_receipt_paise:
+          type: integer
+          readOnly: true
+        overtime_hourly_paise:
+          type: integer
+          readOnly: true
+        standard_day_hours:
+          type: integer
+          readOnly: true
+        inclusions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        effective_from:
+          type: string
+          format: date
+          readOnly: true
+      required:
+      - capability_id
+      - effective_from
+      - inclusions
+      - lead_day_receipt_paise
+      - overtime_hourly_paise
+      - service_area_id
+      - service_area_name
+      - standard_day_hours
+      - trade_name
+    PartnerDayRateList:
+      type: object
+      properties:
+        rates:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerDayRate'
+          readOnly: true
+      required:
+      - rates
     PartnerDocument:
       type: object
       properties:
@@ -48629,6 +49116,16 @@ components:
           allOf:
           - $ref: '#/components/schemas/PrivacyRequestKindEnum'
           readOnly: true
+        scope:
+          readOnly: true
+          description: |-
+            ERASURE only: the account being deleted. Blank for ACCESS and old requests.
+
+            * `CUSTOMER` - Customer
+            * `PARTNER` - Partner
+          oneOf:
+          - $ref: '#/components/schemas/RaterRoleEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         status:
           allOf:
           - $ref: '#/components/schemas/PrivacyStatusEnum'
@@ -48661,12 +49158,21 @@ components:
       - kind
       - requested_at
       - scheduled_for
+      - scope
       - status
     PrivacyRequestCreateRequest:
       type: object
       properties:
         kind:
           $ref: '#/components/schemas/PrivacyRequestKindEnum'
+        scope:
+          allOf:
+          - $ref: '#/components/schemas/RaterRoleEnum'
+          description: |-
+            ERASURE only: which account to delete. Defaults to the calling app's (`X-Vsolve-App`). Required when the person has both and neither is given.
+
+            * `CUSTOMER` - Customer
+            * `PARTNER` - Partner
       required:
       - kind
     PrivacyRequestHold:
@@ -48681,6 +49187,7 @@ components:
             * `open_work` - open_work
             * `money_owed` - money_owed
             * `wallet_balance` - wallet_balance
+            * `account_unspecified` - account_unspecified
         detail:
           type: string
           description: Plain words an operator can act on or relay.
@@ -48692,11 +49199,13 @@ components:
       - open_work
       - money_owed
       - wallet_balance
+      - account_unspecified
       type: string
       description: |-
         * `open_work` - open_work
         * `money_owed` - money_owed
         * `wallet_balance` - wallet_balance
+        * `account_unspecified` - account_unspecified
     PrivacyRequestKindEnum:
       enum:
       - ACCESS
@@ -48735,7 +49244,13 @@ components:
           type: string
           format: uuid
           nullable: true
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/RaterRoleEnum'
+          description: The accounts this person holds now.
       required:
+      - accounts
       - name
       - partner_id
       - phone_number
@@ -56792,6 +57307,12 @@ components:
         stage_status:
           type: string
           readOnly: true
+        day_state:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DayStateEnum'
+          - $ref: '#/components/schemas/NullEnum'
         crew:
           type: array
           items:
@@ -56837,6 +57358,7 @@ components:
       - attendance
       - crew
       - day_label
+      - day_state
       - engagement_id
       - overtime_hourly_paise
       - per_worker_paise
@@ -56885,10 +57407,17 @@ components:
         shortfall_choice:
           type: string
           readOnly: true
+        day_state:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DayStateEnum'
+          - $ref: '#/components/schemas/NullEnum'
       required:
       - arrived_at
       - attendance_status
       - crew_named
+      - day_state
       - expected_count
       - present_count
       - settlement_amount_paise

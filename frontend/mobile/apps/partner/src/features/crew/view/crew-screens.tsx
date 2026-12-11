@@ -4,13 +4,14 @@ import { Card, Text, useToast, useT } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { ScrollView } from "react-native";
 
-import { useApplicationReference } from "@/features/application/reference-queries";
-
-import { crewProblems, describeRoster, probableDuplicate } from "../adapters/roster";
+import { describeRoster, probableDuplicate } from "../adapters/roster";
 import {
+  isCrewHasHistoryRefusal,
   useAddCrewMember,
   useArchiveCrewMember,
+  useDeleteCrewMember,
   usePartnerCrew,
+  useRestoreCrewMember,
   useUpdateCrewMember,
   type CrewAddResult,
 } from "../queries";
@@ -21,14 +22,14 @@ import { CrewRoster } from "./crew-roster";
 export function CrewRosterScreen() {
   const t = useT();
   const roster = usePartnerCrew();
-  const reference = useApplicationReference();
   const add = useAddCrewMember();
   const archive = useArchiveCrewMember();
+  const restore = useRestoreCrewMember();
+  const remove = useDeleteCrewMember();
   const update = useUpdateCrewMember();
   const toast = useToast();
   const [isAdding, setIsAdding] = useState(false);
   const [phone, setPhone] = useState("");
-  const [archivingId, setArchivingId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const members = roster.data?.members ?? [];
@@ -47,10 +48,24 @@ export function CrewRosterScreen() {
     setPhone("");
     toast.notify(
       result.wasReinstated
-        ? `${result.member.display_name} is back on your roster.`
-        : `${result.member.display_name} added to your roster.`,
+        ? t("crew.toast.reinstated", { name: result.member.display_name })
+        : t("crew.toast.added", { name: result.member.display_name }),
     );
   };
+
+  // One person's refusal at a time, shown on their own row. A delete refused because the person
+  // worked a day gets its own sentence, in a word the lead uses.
+  const removedError =
+    restore.isError && restore.variables
+      ? { membershipId: restore.variables, message: describeError(restore.error, "mutation").message }
+      : remove.isError && remove.variables
+        ? {
+            membershipId: remove.variables,
+            message: isCrewHasHistoryRefusal(remove.error)
+              ? t("crew.roster.deleteHasHistory")
+              : describeError(remove.error, "mutation").message,
+          }
+        : null;
 
   return (
     <ScrollView className="flex-1 bg-canvas" contentContainerClassName="gap-4 px-4 py-6">
@@ -62,7 +77,7 @@ export function CrewRosterScreen() {
         loading={roster.isPending}
         failed={
           roster.isError
-            ? { title: "We could not load this", message: describeError(roster.error, "read").message }
+            ? { title: t("common.asyncSection.server.title"), message: describeError(roster.error, "read").message }
             : null
         }
         view={view}
@@ -71,16 +86,26 @@ export function CrewRosterScreen() {
           update.reset();
           setEditingId(row.membershipId);
         }}
-        onArchive={(membershipId) => {
-          setArchivingId(membershipId);
-          archive.mutate(membershipId, { onSettled: () => setArchivingId(null) });
+        onArchive={(membershipId) => archive.mutate(membershipId)}
+        onRestore={(membershipId) => {
+          remove.reset();
+          restore.mutate(membershipId, {
+            onSuccess: (member) => toast.notify(t("crew.toast.reinstated", { name: member.display_name })),
+          });
         }}
-        archivingId={archive.isPending ? archivingId : null}
+        onDelete={(membershipId) => {
+          restore.reset();
+          remove.mutate(membershipId, { onSuccess: () => toast.notify(t("crew.toast.deleted")) });
+        }}
+        archivingId={archive.isPending ? (archive.variables ?? null) : null}
+        restoringId={restore.isPending ? (restore.variables ?? null) : null}
+        deletingId={remove.isPending ? (remove.variables ?? null) : null}
         archiveError={
-          archive.isError && archivingId
-            ? { membershipId: archivingId, message: describeError(archive.error, "mutation").message }
+          archive.isError && archive.variables
+            ? { membershipId: archive.variables, message: describeError(archive.error, "mutation").message }
             : null
         }
+        removedError={removedError}
         onRetry={() => void roster.refetch()}
       />
       {view && view.unrecognised.length > 0 ? (
@@ -99,24 +124,16 @@ export function CrewRosterScreen() {
           setIsAdding(open);
           if (!open) setPhone("");
         }}
-        problems={crewProblems({
-          display_name: "",
-          phone_e164: phone,
-          skill_codes: [],
-          is_supervisor: false,
-          gender: "",
-        }).filter((problem) => problem.field === "phone_e164" && phone.trim() !== "")}
+        onPhoneChange={setPhone}
         probableDuplicate={duplicateRow}
         pending={add.isPending}
         submitError={add.isError ? describeError(add.error, "mutation").message : null}
-        skillOptions={reference.skills.map((skill) => ({ code: skill.code, label: skill.name }))}
         onSubmit={(input) => {
           setPhone(input.phoneE164);
           add.mutate(
             {
               display_name: input.displayName,
               phone_e164: input.phoneE164,
-              skill_codes: [...input.skillCodes],
               is_supervisor: input.isSupervisor,
               gender: input.gender,
             },
@@ -136,13 +153,12 @@ export function CrewRosterScreen() {
         }}
         pending={update.isPending}
         submitError={update.isError ? describeError(update.error, "mutation").message : null}
-        skillOptions={reference.skills.map((skill) => ({ code: skill.code, label: skill.name }))}
         onSubmit={(membershipId, patch) => {
           update.mutate(
             { membershipId, patch },
             {
               onSuccess: (member) => {
-                toast.notify(`${member.display_name} updated.`);
+                toast.notify(t("crew.toast.updated", { name: member.display_name }));
                 setEditingId(null);
               },
             },

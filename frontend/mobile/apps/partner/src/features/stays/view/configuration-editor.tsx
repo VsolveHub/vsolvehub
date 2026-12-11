@@ -23,6 +23,7 @@ import {
 import {
   addConfigurationRooms,
   createRoomConfiguration,
+  fetchRoomProperties,
   refreshRooms,
   roomsPath,
   updateRoomConfiguration,
@@ -35,7 +36,7 @@ import { RoomPhotos } from "./configuration-photos";
 import {
   buildRoomInventory,
   configurationFacilities,
-  roomBatches,
+  missingRoomBatches,
   roomTypeSuggestions,
   type InitialRoomGroup,
 } from "./room-management-model";
@@ -191,14 +192,13 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
   const pricing = prices
     ? { prices, price_basis: shared ? basis : ("PER_ROOM" as const), deposit_paise: depositPaise ?? 0, custom_features: customFeatures }
     : null;
-  const allRooms = units.flatMap((u) => u.rooms ?? []);
   const duplicate = !configuration ? units.find((u) => !u.room_type && u.id !== editing?.id && u.name.toLocaleLowerCase() === roomName.toLocaleLowerCase()) : null;
   const savedPhoto = editing?.media?.[0]?.url ?? root?.media?.[0]?.url;
 
   const save = useMutation({
     mutationFn: async () => {
       if (!roomName) throw new Error("Select a room type, or choose Other and enter a name.");
-      if (duplicate) throw new Error("This room type already exists. Add rooms or configurations under it.");
+      if (duplicate && !created) throw new Error("This room type already exists. Add rooms or configurations under it.");
       if (!Number.isInteger(Number(capacity)) || Number(capacity) < 1 || Number(capacity) > 50) throw new Error("Enter a guest capacity between 1 and 50.");
       const sharing = property.room_style === "SHARED" ? Number(capacity) : 1;
       if (editingType && editing) return updateRoomConfiguration(editing.id, { name: roomName, max_guests: Number(capacity), sharing_count: sharing });
@@ -209,7 +209,9 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
       if (size && (!Number.isInteger(Number(size)) || Number(size) < 1)) throw new Error("Room size must be a positive whole number.");
       if (editing) return updateRoomConfiguration(editing.id, { configuration_name: displayName, nightly_rate_paise: rate, attributes: attrs, ...pricing });
       if (!photos.length) throw new Error("Add a room photo before saving the configuration.");
-      const inventory = addInitial ? buildRoomInventory(groups, allRooms) : { quantity: 0, room_numbers: [], room_floors: [] };
+      // On a retry, the rooms this room type already saved are not clashes.
+      const otherRooms = units.filter((u) => u.id !== created?.id).flatMap((u) => u.rooms ?? []);
+      const inventory = addInitial ? buildRoomInventory(groups, otherRooms) : { quantity: 0, room_numbers: [], room_floors: [] };
       if (inventory.room_floors.some((floor) => !floor)) throw new Error(t("stays.roomsAdd.floorMissing"));
       // The room type is made empty, then its rooms go in floor by floor (proposal 0032).
       const unit = created ?? (await createRoomConfiguration(property.id, {
@@ -226,7 +228,14 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
         ...pricing,
       }));
       setCreated(unit);
-      for (const batch of roomBatches(inventory)) await addConfigurationRooms(unit.id, batch);
+      // Ask the server what it already has, in case a save went through but its reply was lost.
+      let latestUnits = units;
+      if (created) {
+        const latest = (await fetchRoomProperties()).find((p) => p.id === property.id);
+        if (!latest) throw new Error("This property could not be found.");
+        latestUnits = latest.units ?? [];
+      }
+      for (const batch of missingRoomBatches(inventory, latestUnits, unit.id)) await addConfigurationRooms(unit.id, batch);
       return unit;
     },
     onSuccess: async (unit) => {
@@ -335,10 +344,10 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
           {!editingType && (
             <>
               <Section number={configuration ? 1 : 2} title={t("stays.rooms.roomFacilities14")} description={t("stays.rooms.selectTheFacilitiesAvailableInsideRoomsUsingThisConfiguration15")}>
-                <Choices label="Cooling" value={cooling} choices={["AC", "Non-AC"]} onChange={changeFacility(setCooling)} />
-                <Choices label="Bathroom" value={bathroom} choices={["Attached", "Shared"]} onChange={changeFacility(setBathroom)} />
-                <Choices label="Balcony" value={balcony} choices={["None", "Private", "Shared"]} onChange={changeFacility(setBalcony)} />
-                <Choices label="Furnishing" value={furnishing} choices={["Furnished", "Semi-furnished", "Unfurnished"]} onChange={changeFacility(setFurnishing)} />
+                <Choices label={t("stays.rooms.cooling")} value={cooling} choices={["AC", "Non-AC"]} onChange={changeFacility(setCooling)} />
+                <Choices label={t("stays.rooms.bathroom")} value={bathroom} choices={["Attached", "Shared"]} onChange={changeFacility(setBathroom)} />
+                <Choices label={t("stays.rooms.balcony")} value={balcony} choices={["None", "Private", "Shared"]} onChange={changeFacility(setBalcony)} />
+                <Choices label={t("stays.rooms.furnishing")} value={furnishing} choices={["Furnished", "Semi-furnished", "Unfurnished"]} onChange={changeFacility(setFurnishing)} />
                 <Divided>
                   <Text className="text-sm font-semibold text-navy-900">{t("stays.rooms.additionalFacilities16")}</Text>
                   <View className="flex-row flex-wrap gap-2">

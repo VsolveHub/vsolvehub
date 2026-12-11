@@ -153,3 +153,25 @@ export function buildRoomInventory(groups: InitialRoomGroup[], existing: StayRoo
   return { room_numbers, room_floors, quantity: room_numbers.length };
 }
 
+
+/** Reconcile retries against the server, including a successful POST whose response was lost. */
+export function missingRoomBatches(
+  inventory: { room_numbers: string[]; room_floors: string[] },
+  units: Pick<StayUnit, "id" | "rooms">[],
+  unitId: string,
+) {
+  const existing = new Map(units.flatMap(unit => (unit.rooms ?? []).map(room =>
+    [room.number.toLocaleLowerCase(), { unitId: unit.id, floor: room.floor }] as const,
+  )));
+  return roomBatches(inventory).flatMap(batch => {
+    const numbers = batch.numbers.filter(number => {
+      const room = existing.get(number.toLocaleLowerCase());
+      if (!room) return true;
+      if (room.unitId !== unitId || room.floor !== batch.floor) {
+        throw new Error("This room number already exists in the property.");
+      }
+      return false;
+    });
+    return numbers.length ? [{ ...batch, numbers }] : [];
+  });
+}

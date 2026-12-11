@@ -23,6 +23,7 @@ from django.db.models import (
 )
 from django.utils import timezone
 
+from apps.identity.account_status import account_is_closing
 from apps.partners.models import PartnerApplication, PartnerProfile
 from apps.rides import location
 from apps.rides.models import (
@@ -128,7 +129,9 @@ def captain_status(partner: PartnerProfile) -> CaptainStatus:
     current_pass = active_pass(partner)
     session = open_duty_session(partner)
     approval = application.status if application else NOT_STARTED
-    is_approved = approval == PartnerApplication.Status.APPROVED
+    is_approved = approval == PartnerApplication.Status.APPROVED and not account_is_closing(
+        partner.user_id
+    )
 
     blocked: list[str] = []
     if approval == PartnerApplication.Status.SUSPENDED:

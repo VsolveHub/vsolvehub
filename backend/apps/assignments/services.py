@@ -11,6 +11,7 @@ from psycopg.types.range import Range
 from apps.assignments.exceptions import OfferReservationConflictApiError
 from apps.assignments.models import AssignmentAttempt, PartnerOffer, Reservation
 from apps.carts.models import CartItem, CheckoutSession
+from apps.identity.account_status import pending_deletion_user_ids
 from apps.partners.models import (
     PartnerApplication,
     PartnerProfile,
@@ -42,7 +43,8 @@ def _eligible_candidates(checkout: CheckoutSession) -> list[PartnerProfile]:
         "candidate_id", flat=True
     )
     candidates = (
-        PartnerProfile.objects.filter(
+        PartnerProfile.objects.exclude(user_id__in=pending_deletion_user_ids())
+        .filter(
             application__status=PartnerApplication.Status.APPROVED,
             service_links__variant=item.variant,
             service_links__is_active=True,

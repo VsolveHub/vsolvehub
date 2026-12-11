@@ -46,6 +46,15 @@ test("the card shows the name and mobile number, and a pencil that opens editing
   expect(mockPush).toHaveBeenCalledWith("/account/edit");
 });
 
+test("the menu leads to privacy, where the account can be deleted", async () => {
+  const view = await render(<AccountHome />);
+
+  expect(view.getByText("Your data, or delete your account")).toBeTruthy();
+  await fireEvent.press(view.getByText("Privacy"));
+
+  expect(mockPush).toHaveBeenCalledWith("/account/privacy");
+});
+
 test("without a name the number is the heading, shown once on the card", async () => {
   mockPerson = { ...mockPerson, display_name: "" };
   const view = await render(<AccountHome />);

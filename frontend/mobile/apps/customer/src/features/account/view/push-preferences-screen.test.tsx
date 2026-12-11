@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
-import { PushPreferencesScreen } from "./push-preferences-screen";
+import { PushPreferencesSection } from "./push-preferences-screen";
 
 const mockClient = {
   GET: jest.fn(),
@@ -70,7 +70,7 @@ const mockPreferences = {
   ],
 };
 
-describe("PushPreferencesScreen", () => {
+describe("PushPreferencesSection", () => {
   let queryClient: QueryClient;
 
   function QueryWrapper({ children }: { children: ReactNode }) {
@@ -88,7 +88,7 @@ describe("PushPreferencesScreen", () => {
   it("renders preferences with categories and locked state for security", async () => {
     mockClient.GET.mockResolvedValue(ok(mockPreferences));
 
-    const view = await render(<PushPreferencesScreen embedded />, { wrapper: QueryWrapper });
+    const view = await render(<PushPreferencesSection />, { wrapper: QueryWrapper });
 
     expect(await view.findByText("Push Notifications")).toBeTruthy();
     expect(await view.findByText("Booking Updates")).toBeTruthy();
@@ -102,7 +102,7 @@ describe("PushPreferencesScreen", () => {
   it("wraps long preference labels and keeps their controls in a separate row when needed", async () => {
     mockClient.GET.mockResolvedValue(ok(mockPreferences));
 
-    const view = await render(<PushPreferencesScreen embedded />, { wrapper: QueryWrapper });
+    const view = await render(<PushPreferencesSection />, { wrapper: QueryWrapper });
     const label = await view.findByText("Dispatch & Assignment Updates");
     const heading = label.parent;
     const content = heading?.parent;
@@ -116,7 +116,7 @@ describe("PushPreferencesScreen", () => {
     mockPushPermissionState = "granted";
     mockClient.GET.mockResolvedValue(ok(mockPreferences));
 
-    const view = await render(<PushPreferencesScreen embedded />, { wrapper: QueryWrapper });
+    const view = await render(<PushPreferencesSection />, { wrapper: QueryWrapper });
     const title = (await view.findAllByText("Notifications active"))[0];
 
     expect(title.parent?.props.className).toContain("flex-wrap");
@@ -133,7 +133,7 @@ describe("PushPreferencesScreen", () => {
       }),
     );
 
-    const view = await render(<PushPreferencesScreen embedded />, { wrapper: QueryWrapper });
+    const view = await render(<PushPreferencesSection />, { wrapper: QueryWrapper });
 
     const bookingSwitch = await view.findByLabelText("Booking Updates push notifications");
     expect(bookingSwitch).toBeTruthy();
@@ -153,7 +153,7 @@ describe("PushPreferencesScreen", () => {
   it("renders error state when query fails and allows retry", async () => {
     mockClient.GET.mockRejectedValue(new Error("Network failed"));
 
-    const view = await render(<PushPreferencesScreen embedded />, { wrapper: QueryWrapper });
+    const view = await render(<PushPreferencesSection />, { wrapper: QueryWrapper });
 
     expect(await view.findByText("We could not load your push notification settings")).toBeTruthy();
     const retryBtn = view.getByText("Try again");

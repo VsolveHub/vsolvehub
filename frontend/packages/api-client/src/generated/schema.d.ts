@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.135.0)
- * Checksum: b29e5823b71fb094
+ * Source:   contracts/openapi/v1.yaml (version 1.137.0)
+ * Checksum: 34e2a116d29cae51
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -266,7 +266,7 @@ export interface paths {
         };
         get: operations["auth_privacy_requests_list"];
         put?: never;
-        /** @description File an ACCESS or ERASURE request. ERASURE closes the account: every other session is signed out at once and this one ends within minutes, and the account is erased at `scheduled_for` unless the person signs in again first. Repeating an ERASURE request returns the open one. */
+        /** @description File an ACCESS or ERASURE request. ERASURE deletes one account, Customer or Partner; the other is untouched. That app's other sessions are signed out at once and this one within minutes, and the account is erased at `scheduled_for` unless the person signs in to that app again first. Repeating an ERASURE request returns the open one. */
         post: operations["auth_privacy_requests_create"];
         delete?: never;
         options?: never;
@@ -3148,6 +3148,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/capability-requests/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Capability requests (crew leads are `A3_TIME_BLOCK`), oldest first, narrowed by `status` and `archetype`. At most 200 rows: a longer list is a missing filter. */
+        get: operations["operations_capability_request_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/capability-requests/{capability_id}/decision/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Take one review decision on a capability request, through the same `transition_capability` command every status move uses, so it is audited in the capability's transition record.
+         *
+         *     `approve` (from `UNDER_REVIEW`), `request_changes` (needs a `note`), `reject` (needs a `note`), `suspend` (from `APPROVED`, needs a `note`) and `reinstate` (from `SUSPENDED`). Idempotent by state: repeating a decision whose outcome is already the status answers `200` unchanged. Approving an A3 capability records the partner's acceptance of the live rate cards; suspending routes their committed work.
+         */
+        post: operations["operations_capability_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/cases/": {
         parameters: {
             query?: never;
@@ -3539,6 +3577,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
+         * @deprecated
          * @description Record a decision on one crew identity document.
          *
          *     **Approving the last required kind verifies the membership**, through the same `verify_crew_documents` command with the same actor and audit event. The alternative — approve every document, then separately remember to press *verified* — has a failure mode where a fully-approved worker is still excluded from every crew offer, which is exactly the silent state this whole surface exists to end.
@@ -3560,6 +3599,7 @@ export interface paths {
             cookie?: never;
         };
         /**
+         * @deprecated
          * @description Active crew memberships and where their document check stands, oldest first.
          *
          *     This queue is why the A3 cascade can find anybody: `documents_verified_at` is what `verified_roster_size` counts when it sizes a lead's roster against the requested headcount, and a vendor with no verified crew is excluded from every crew offer.
@@ -3583,6 +3623,7 @@ export interface paths {
             cookie?: never;
         };
         /**
+         * @deprecated
          * @description Every live identity document on one crew membership, newest version of each kind, each with a short-lived signed link to the stored file.
          *
          *     `review_url` is **nullable** and null is not an error: a storage outage degrades this to a queue with one missing preview rather than to an error page that hides the other nine people waiting. Nothing stores the URL — a stored URL is a stored expiry.
@@ -3629,6 +3670,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
+         * @deprecated
          * @description Verify — or un-verify — one worker's documents on one vendor's roster.
          *
          *     **This column had four readers and no writer.** `verified_roster_size` counts only verified memberships when sizing a lead's roster against the requested headcount, `assign_crew` refuses an unverified worker outright, and both apps publish a badge from it; with nothing setting it, every vendor's verified roster was zero in every environment and every crew offer excluded every lead. The dev seed has stamped it since Wave C5 so the demo walks; this is the production writer.
@@ -5313,8 +5355,8 @@ export interface paths {
         /**
          * @description File a deletion for somebody who asked support (they could not use the app or website).
          *
-         *     Support checks it is them first; the reason records how. The person is signed out
-         *     everywhere and gets the same grace period as a request they filed themselves.
+         *     Support checks it is them first; the reason records how, and which account they meant. That
+         *     account is signed out and gets the same grace period as a request they filed themselves.
          */
         post: operations["operations_user_deletion_request"];
         delete?: never;
@@ -7004,7 +7046,12 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * @description Delete a person from this roster for good. **Allowed only when they were never named on any shift-day** — past or future, released or not. Anybody who worked a day stays on the roster as a removed person (`status: ARCHIVED`), because that day still reads their name, and the call is refused with `m2_crew_has_history` saying so.
+         *
+         *     Idempotent by state: a repeat of a delete that already happened answers `404`, which is the same end state the first call reached.
+         */
+        delete: operations["m2_partner_crew_delete"];
         options?: never;
         head?: never;
         /**
@@ -7062,17 +7109,59 @@ export interface paths {
         };
         get?: never;
         /**
+         * @deprecated
          * @description The upload finished. The stored object is streamed back through the storage boundary and its real size, media type and SHA-256 compared against what was declared; on a match the document joins the Operations review queue.
          *
          *     **Verified rather than trusted**, because the party claiming the upload succeeded is the party that benefits from the claim. An approved earlier version is left approved until this replacement is itself approved, so re-uploading does not silently un-verify a worker who is already on next Tuesday's shift.
          */
         put: operations["m2_partner_crew_document_submit"];
         /**
-         * @description Ask for somewhere to put one identity document. Returns a short-lived signed URL to `PUT` the file to, and the `document_id` to send back afterwards.
+         * @deprecated
+         * @description **Deprecated 10 December 2026:** crew documents are no longer checked, and no app sends them. The endpoint stays so existing records remain readable.
+         *
+         *     Ask for somewhere to put one identity document. Returns a short-lived signed URL to `PUT` the file to, and the `document_id` to send back afterwards.
          *
          *     Nothing is visible to a reviewer yet. Declaring metadata first is what lets `m2_partner_crew_document_submit` compare the stored object against it — a client that declares a clean PDF and uploads something else fails there, not at a reviewer's desk.
          */
         post: operations["m2_partner_crew_document_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/crew/{membership_id}/restore/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Put a removed person back on this roster (`ARCHIVED` to `ACTIVE`). The Partner sees only the last four digits of a number, so re-adding a removed person by phone was never possible; this needs no number. Restoring somebody who is already active answers `200` with the same record. */
+        post: operations["m2_partner_crew_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/day-rates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Every day rate this lead works to: each **approved A3 capability** crossed with the partner's **active service areas** (narrowed, never widened, by the capability's own areas) that have a **live rate card**.
+         *
+         *     Each row carries only the lead's side: `lead_day_receipt_paise` is what they receive per head per day, paid directly by the Customer at day end, with the overtime rate per hour, the day length and the printed inclusions. **The Customer's price, the booking fee and the margin split are never in this payload.** An empty list is an honest state — no approved crew capability, or no card published for the lead's areas yet.
+         */
+        get: operations["m2_partner_day_rates"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13138,10 +13227,12 @@ export interface components {
             readonly inclusions: string[];
             /** Format: date-time */
             readonly responds_by: string | null;
+            readonly roster_size: number;
             readonly verified_roster_size: number;
             /** Format: date-time */
             readonly requested_start: string | null;
             readonly area_label: string;
+            readonly trade_name: string;
             readonly brief: components["schemas"]["CrewBriefLine"][];
             readonly crew_mix: components["schemas"]["CrewMixLine"][];
             /** Format: date-time */
@@ -13572,6 +13663,13 @@ export interface components {
          * @enum {string}
          */
         DaySettlementStatusEnum: "AWAITING_BOTH" | "SUPERVISOR_CLAIMED" | "CUSTOMER_CLAIMED" | "SETTLED";
+        /**
+         * @description * `upcoming` - upcoming
+         *     * `today` - today
+         *     * `past` - past
+         * @enum {string}
+         */
+        DayStateEnum: "upcoming" | "today" | "past";
         /**
          * @description * `ROOM_UNAVAILABLE` - Room unavailable
          *     * `DATE_MISMATCH` - Date doesn't match
@@ -15903,6 +16001,61 @@ export interface components {
             policy_fee_waiver: string;
             currency: string;
         };
+        OperationsCapabilityArea: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+        };
+        /**
+         * @description * `approve` - approve
+         *     * `request_changes` - request_changes
+         *     * `reject` - reject
+         *     * `suspend` - suspend
+         *     * `reinstate` - reinstate
+         * @enum {string}
+         */
+        OperationsCapabilityDecisionActionEnum: "approve" | "request_changes" | "reject" | "suspend" | "reinstate";
+        /** @description `action` is one of five; `note` is required to ask for changes, reject or suspend. */
+        OperationsCapabilityDecisionRequest: {
+            action: components["schemas"]["OperationsCapabilityDecisionActionEnum"];
+            /** @default  */
+            note: string;
+        };
+        /** @description One capability request as a reviewer reads it: who, what trade, where, how big a crew. */
+        OperationsCapabilityRequest: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly partner_id: string;
+            readonly partner_name: string;
+            /** Format: uuid */
+            readonly variant_id: string;
+            readonly trade_name: string;
+            readonly archetype: components["schemas"]["ArchetypeEnum"];
+            readonly status: components["schemas"]["OperationsCapabilityStatusEnum"];
+            readonly areas: components["schemas"]["OperationsCapabilityArea"][];
+            readonly crew_size: number;
+            readonly max_crew_size: number | null;
+            readonly review_notes: string;
+            /** Format: date-time */
+            readonly requested_at: string;
+            /** Format: date-time */
+            readonly reviewed_at: string | null;
+        };
+        OperationsCapabilityRequestList: {
+            readonly results: components["schemas"]["OperationsCapabilityRequest"][];
+        };
+        /**
+         * @description * `REQUESTED` - Requested
+         *     * `UNDER_REVIEW` - Under review
+         *     * `CHANGES_REQUIRED` - Changes required
+         *     * `APPROVED` - Approved
+         *     * `SUSPENDED` - Suspended
+         *     * `REJECTED` - Rejected
+         *     * `WITHDRAWN` - Withdrawn
+         * @enum {string}
+         */
+        OperationsCapabilityStatusEnum: "REQUESTED" | "UNDER_REVIEW" | "CHANGES_REQUIRED" | "APPROVED" | "SUSPENDED" | "REJECTED" | "WITHDRAWN";
         /**
          * @description One case, with the vocabulary a reviewer needs to close it.
          *
@@ -16263,6 +16416,17 @@ export interface components {
             reason: string;
             extra_hours: number;
         };
+        OperationsDeletionRequestRequest: {
+            /** @description Kept in the request's history. */
+            reason: string;
+            /**
+             * @description Which account to delete. Required when the person has both.
+             *
+             *     * `CUSTOMER` - Customer
+             *     * `PARTNER` - Partner
+             */
+            scope?: components["schemas"]["RaterRoleEnum"];
+        };
         /**
          * @description * `APPROVED` - APPROVED
          *     * `REJECTED` - REJECTED
@@ -16486,6 +16650,13 @@ export interface components {
             /** Format: uuid */
             id: string;
             kind: components["schemas"]["PrivacyRequestKindEnum"];
+            /**
+             * @description ERASURE only: the account being deleted. Blank for ACCESS and old requests.
+             *
+             *     * `CUSTOMER` - Customer
+             *     * `PARTNER` - Partner
+             */
+            scope: components["schemas"]["RaterRoleEnum"] | components["schemas"]["BlankEnum"];
             status: components["schemas"]["PrivacyStatusEnum"];
             /** Format: date-time */
             requested_at: string;
@@ -17920,6 +18091,30 @@ export interface components {
             date: string;
             net_paise: number;
             jobs: number;
+        };
+        /**
+         * @description One trade in one area, **from the lead's side only**.
+         *
+         *     An explicit field list and the omission is the point: no customer day rate, no booking fee and
+         *     no supervision split, at any status. `lead_day_receipt_paise` is what the lead receives per
+         *     head per day, paid by the Customer at day end.
+         */
+        PartnerDayRate: {
+            /** Format: uuid */
+            readonly capability_id: string;
+            readonly trade_name: string;
+            /** Format: uuid */
+            readonly service_area_id: string;
+            readonly service_area_name: string;
+            readonly lead_day_receipt_paise: number;
+            readonly overtime_hourly_paise: number;
+            readonly standard_day_hours: number;
+            readonly inclusions: string[];
+            /** Format: date */
+            readonly effective_from: string;
+        };
+        PartnerDayRateList: {
+            readonly rates: components["schemas"]["PartnerDayRate"][];
         };
         PartnerDocument: {
             /** Format: uuid */
@@ -19792,6 +19987,13 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             readonly kind: components["schemas"]["PrivacyRequestKindEnum"];
+            /**
+             * @description ERASURE only: the account being deleted. Blank for ACCESS and old requests.
+             *
+             *     * `CUSTOMER` - Customer
+             *     * `PARTNER` - Partner
+             */
+            readonly scope: components["schemas"]["RaterRoleEnum"] | components["schemas"]["BlankEnum"];
             readonly status: components["schemas"]["PrivacyStatusEnum"];
             /** Format: date-time */
             readonly requested_at: string;
@@ -19807,6 +20009,13 @@ export interface components {
         };
         PrivacyRequestCreateRequest: {
             kind: components["schemas"]["PrivacyRequestKindEnum"];
+            /**
+             * @description ERASURE only: which account to delete. Defaults to the calling app's (`X-Vsolve-App`). Required when the person has both and neither is given.
+             *
+             *     * `CUSTOMER` - Customer
+             *     * `PARTNER` - Partner
+             */
+            scope?: components["schemas"]["RaterRoleEnum"];
         };
         PrivacyRequestHold: {
             /**
@@ -19815,6 +20024,7 @@ export interface components {
              *     * `open_work` - open_work
              *     * `money_owed` - money_owed
              *     * `wallet_balance` - wallet_balance
+             *     * `account_unspecified` - account_unspecified
              */
             kind: components["schemas"]["PrivacyRequestHoldKindEnum"];
             /** @description Plain words an operator can act on or relay. */
@@ -19824,9 +20034,10 @@ export interface components {
          * @description * `open_work` - open_work
          *     * `money_owed` - money_owed
          *     * `wallet_balance` - wallet_balance
+         *     * `account_unspecified` - account_unspecified
          * @enum {string}
          */
-        PrivacyRequestHoldKindEnum: "open_work" | "money_owed" | "wallet_balance";
+        PrivacyRequestHoldKindEnum: "open_work" | "money_owed" | "wallet_balance" | "account_unspecified";
         /**
          * @description * `ACCESS` - Access
          *     * `ERASURE` - Erasure
@@ -19847,6 +20058,8 @@ export interface components {
             roles: string[];
             /** Format: uuid */
             partner_id: string | null;
+            /** @description The accounts this person holds now. */
+            accounts: components["schemas"]["RaterRoleEnum"][];
         };
         PrivacyRequestReasonRequest: {
             /** @description Kept in the request's history. */
@@ -23009,6 +23222,7 @@ export interface components {
             /** Format: date */
             readonly scheduled_on: string | null;
             readonly stage_status: string;
+            readonly day_state: (components["schemas"]["DayStateEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly crew: components["schemas"]["StageCrewMember"][];
             readonly role_fulfilment: components["schemas"]["RoleFulfilment"][];
             readonly attendance: components["schemas"]["ShiftAttendance"] | null;
@@ -23039,6 +23253,7 @@ export interface components {
             readonly settlement_status: string;
             readonly settlement_amount_paise: number | null;
             readonly shortfall_choice: string;
+            readonly day_state: (components["schemas"]["DayStateEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         /**
          * @description * `OVERTIME` - Hours past the published shift
@@ -25535,7 +25750,7 @@ export interface operations {
                     "application/json": components["schemas"]["PrivacyRequest"];
                 };
             };
-            /** @description ERASURE only: the account cannot be deleted yet (`account_deletion_open_work`: bookings still open). */
+            /** @description ERASURE only: the account cannot be deleted. `account_deletion_open_work`: bookings still open. `account_scope_required`: the person has both accounts and the request does not say which. `account_not_found`: no such account. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -31625,6 +31840,122 @@ export interface operations {
             };
         };
     };
+    operations_capability_request_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `LEGACY` - Legacy
+                 *     * `A1_TASK_VISIT` - A1 task visit
+                 *     * `A3_TIME_BLOCK` - A3 time block
+                 *     * `A5_CUSTOM_PROJECT` - A5 custom project
+                 *     * `A7_RENTAL` - A7 rental
+                 *     * `A9_STAY` - A9 stay
+                 *     * `A10_LISTING` - A10 listing
+                 */
+                archetype?: "LEGACY" | "A1_TASK_VISIT" | "A3_TIME_BLOCK" | "A5_CUSTOM_PROJECT" | "A7_RENTAL" | "A9_STAY" | "A10_LISTING" | "";
+                /**
+                 * @description * `REQUESTED` - Requested
+                 *     * `UNDER_REVIEW` - Under review
+                 *     * `CHANGES_REQUIRED` - Changes required
+                 *     * `APPROVED` - Approved
+                 *     * `SUSPENDED` - Suspended
+                 *     * `REJECTED` - Rejected
+                 *     * `WITHDRAWN` - Withdrawn
+                 */
+                status?: "REQUESTED" | "UNDER_REVIEW" | "CHANGES_REQUIRED" | "APPROVED" | "SUSPENDED" | "REJECTED" | "WITHDRAWN" | "";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsCapabilityRequestList"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    operations_capability_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                capability_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperationsCapabilityDecisionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OperationsCapabilityDecisionRequest"];
+                "multipart/form-data": components["schemas"]["OperationsCapabilityDecisionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsCapabilityRequest"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `m2_capability_transition_not_allowed` when the move is not allowed from the current status or a required note is missing. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     operations_cases_list: {
         parameters: {
             query?: {
@@ -36874,9 +37205,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PrivacyRequestReasonRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["PrivacyRequestReasonRequest"];
-                "multipart/form-data": components["schemas"]["PrivacyRequestReasonRequest"];
+                "application/json": components["schemas"]["OperationsDeletionRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OperationsDeletionRequestRequest"];
+                "multipart/form-data": components["schemas"]["OperationsDeletionRequestRequest"];
             };
         };
         responses: {
@@ -40949,6 +41280,51 @@ export interface operations {
             };
         };
     };
+    m2_partner_crew_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                membership_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `m2_crew_has_history` when the person has been on a shift-day, or has identity files on record from the retired document step. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     m2_partner_crew_update: {
         parameters: {
             query?: never;
@@ -41198,6 +41574,70 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    m2_partner_crew_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                membership_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewMember"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    m2_partner_day_rates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerDayRateList"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,8 +1,8 @@
 "use client";
 
-import { ApiRequestError, type Schemas } from "@vsolve/api-client";
+import { type Schemas } from "@vsolve/api-client";
 import { useCurrentSession, useLogout } from "@vsolve/query";
-import { Button, ConfirmAction, Dialog, Sheet, buttonStyles, useT } from "@vsolve/ui";
+import { Sheet, buttonStyles, useT } from "@vsolve/ui";
 import {
   Bell,
   ChevronRight,
@@ -25,7 +25,6 @@ import { PushOptInCard } from "@/features/notifications/view/partner-push-prefer
 import {
   isPrivacyRequestOpen,
   usePrivacyRequests,
-  useRequestAccountDeletion,
 } from "@/features/profile/queries";
 import {
   PARTNER_SUPPORT_EMAIL,
@@ -55,15 +54,10 @@ export function AccountButton({
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  // Set once the deletion is filed: Django has closed the account and keeps this session only
-  // for a few minutes, so the person is told the date and signed out from here.
-  const [closedUntil, setClosedUntil] = useState<string | null>(null);
 
   const session = useCurrentSession(getApiClient());
   const logout = useLogout(getApiClient());
   const requests = usePrivacyRequests();
-  const removeDeletion = useRequestAccountDeletion();
 
   const user = session.data?.user ?? null;
   const name = (application?.display_name || user?.full_name || "").trim();
@@ -220,7 +214,8 @@ export function AccountButton({
                   <button
                     type="button"
                     onClick={() => {
-                      setConfirmingDelete(true);
+                      setOpen(false);
+                      router.push("/me/delete-account");
                     }}
                     className="flex w-full items-center justify-between py-3.5 px-1 text-left transition-colors hover:bg-slate-50 active:bg-slate-100 rounded-lg cursor-pointer"
                   >
@@ -292,56 +287,7 @@ export function AccountButton({
           )
         : null}
 
-      {/* Confirm Account Deletion Dialog */}
-      <ConfirmAction
-        open={confirmingDelete}
-        onOpenChange={(next) => {
-          if (!next) removeDeletion.reset();
-          setConfirmingDelete(next);
-        }}
-        title={t("apply.account.delete.title")}
-        consequence={t("apply.account.delete.consequence")}
-        confirmLabel={t("apply.account.delete.confirm")}
-        cancelLabel={t("common.cancel")}
-        destructive
-        pending={removeDeletion.isPending}
-        onConfirm={() =>
-          removeDeletion.mutate(undefined, {
-            onSuccess: (created) => {
-              setConfirmingDelete(false);
-              setOpen(false);
-              setClosedUntil(created.scheduled_for ?? created.requested_at);
-            },
-          })
-        }
-      >
-        {removeDeletion.isError ? (
-          <p role="alert" className="text-sm font-semibold text-danger-text">
-            {removeDeletion.error instanceof ApiRequestError &&
-            removeDeletion.error.code === "account_deletion_open_work"
-              ? t("apply.account.delete.openWork")
-              : t("apply.account.delete.failed")}
-          </p>
-        ) : null}
-      </ConfirmAction>
 
-      {/* The account is closed: say when it goes, then sign out. */}
-      <Dialog
-        open={closedUntil !== null}
-        onOpenChange={() => logout.mutate()}
-        title={t("apply.account.delete.closed.title")}
-        footer={
-          <Button onClick={() => logout.mutate()} loading={logout.isPending}>
-            {t("apply.account.delete.closed.ok")}
-          </Button>
-        }
-      >
-        <p className="text-sm text-text-secondary">
-          {closedUntil
-            ? t("apply.account.delete.closed.body", { date: deletionDate(closedUntil) })
-            : null}
-        </p>
-      </Dialog>
     </>
   );
 }

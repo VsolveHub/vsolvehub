@@ -377,11 +377,18 @@ class CrewOfferSerializer(serializers.Serializer[dict[str, Any]]):
     inclusions = serializers.ListField(child=serializers.CharField(), read_only=True)
     #: Wall-clock, minutes away. A crew offer runs on the M1 dispatch clock, not business hours.
     responds_by = serializers.DateTimeField(read_only=True, allow_null=True)
-    #: Your verified roster size, published so the refusal is explainable before it happens rather
-    #: than after: an offer you cannot accept should say why on the screen that offers it.
+    #: How many active people are on your roster, published so the refusal is explainable before it
+    #: happens rather than after: an offer you cannot accept should say why on the screen that
+    #: offers it.
+    roster_size = serializers.IntegerField(read_only=True)
+    #: Deprecated alias of `roster_size` for app builds that predate 10 December 2026, when the
+    #: crew document check was removed. The value is the active roster, not a verified one.
     verified_roster_size = serializers.IntegerField(read_only=True)
     requested_start = serializers.DateTimeField(read_only=True, allow_null=True)
     area_label = serializers.CharField(read_only=True, allow_blank=True)
+    #: The trade, in the catalogue's own words ("Loading and unloading"), so the offer says what
+    #: kind of crew is wanted rather than only how many.
+    trade_name = serializers.CharField(read_only=True, allow_blank=True)
     #: What the Customer asked for beyond a size — the occasion, the roles, the dress code — in
     #: the catalogue's order and words. Empty when the form asked nothing beyond a size.
     brief = CrewBriefLineSerializer(many=True, read_only=True)
@@ -474,3 +481,26 @@ class CrewNoShowSerializer(serializers.Serializer[dict[str, Any]]):
     #: choice with no default and why the reason code below cannot move it.
     party = serializers.ChoiceField(choices=VISIT_NO_SHOW_PARTIES)
     reason_code = serializers.ChoiceField(choices=CREW_NO_SHOW_REASONS)
+
+
+class PartnerDayRateSerializer(serializers.Serializer[dict[str, Any]]):
+    """One trade in one area, **from the lead's side only**.
+
+    An explicit field list and the omission is the point: no customer day rate, no booking fee and
+    no supervision split, at any status. `lead_day_receipt_paise` is what the lead receives per
+    head per day, paid by the Customer at day end.
+    """
+
+    capability_id = serializers.UUIDField(read_only=True)
+    trade_name = serializers.CharField(read_only=True)
+    service_area_id = serializers.UUIDField(read_only=True)
+    service_area_name = serializers.CharField(read_only=True)
+    lead_day_receipt_paise = serializers.IntegerField(read_only=True)
+    overtime_hourly_paise = serializers.IntegerField(read_only=True)
+    standard_day_hours = serializers.IntegerField(read_only=True)
+    inclusions = serializers.ListField(child=serializers.CharField(), read_only=True)
+    effective_from = serializers.DateField(read_only=True)
+
+
+class PartnerDayRateListSerializer(serializers.Serializer[dict[str, Any]]):
+    rates = PartnerDayRateSerializer(many=True, read_only=True)

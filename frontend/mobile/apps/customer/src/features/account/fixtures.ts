@@ -74,6 +74,7 @@ export function privacyRequest(
   return {
     id: "pr-1",
     kind: "ACCESS",
+    scope: "",
     status: "RECEIVED",
     requested_at: "2026-07-28T09:00:00Z",
     scheduled_for: null,

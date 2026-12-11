@@ -13,12 +13,14 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.catalog.models import Service, ServiceVariant
+from apps.identity.accounts import partner_signup_blocked
 from apps.identity.hashing import keyed_hash
 from apps.identity.models import Role, User, UserRole
 from apps.locations.models import ServiceArea, ServiceAreaService
 from apps.partners.exceptions import (
     PartnerApplicationIncompleteError,
     PartnerDomainError,
+    PartnerEligibilityError,
     PartnerServiceAreasUnavailableError,
     PartnerTransitionError,
     PartnerVersionConflictError,
@@ -47,6 +49,15 @@ from .base import (
     _notify_application_event,
     _record_transition,
 )
+
+
+def assert_partner_signup_allowed(user: User) -> None:
+    """Refuse a new Partner account to a number Operations had suspended or turned away."""
+
+    if partner_signup_blocked(user):
+        raise PartnerEligibilityError(
+            "A new Partner account cannot be opened for this number. Contact Vsolve support.",
+        )
 
 
 def _ensure_partner_role(user: User) -> None:
@@ -164,6 +175,7 @@ def _draft_application_for_update(
     if partner is None:
         if expected_version is not None:
             raise PartnerVersionConflictError
+        assert_partner_signup_allowed(user)
         partner = PartnerProfile.objects.create(
             user=user,
             display_name=display_name or "",

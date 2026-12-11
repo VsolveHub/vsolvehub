@@ -17,6 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.identity.account_deletion import AccountDeletionRefusedError
+from apps.identity.accounts import other_account, request_app
 from apps.identity.auth_cookies import mark_auth_cookies_for_clearing
 from apps.identity.delivery import OtpDeliveryError
 from apps.identity.exceptions import (
@@ -29,7 +30,7 @@ from apps.identity.exceptions import (
     StepUpIdentityMismatchApiError,
 )
 from apps.identity.hashing import keyed_hash
-from apps.identity.models import User, UserSession
+from apps.identity.models import PrivacyRequest, User, UserSession
 from apps.identity.phone import normalize_phone_number
 from apps.identity.serializers import (
     ActiveRoleSerializer,
@@ -164,6 +165,7 @@ class OtpVerifyView(APIView):
                 code=data["code"],
                 referral_code=data.get("referral_code", ""),
                 whatsapp_updates=data.get("whatsapp_updates"),
+                app=request_app(request),
             )
         except AccountBlockedError as exc:
             raise AccountBlockedApiError from exc
@@ -255,8 +257,8 @@ class LogoutView(APIView):
         responses={204: OpenApiResponse(description="The current session was revoked.")},
     )
     def post(self, request: Request) -> Response:
-        revoke_current_session(request._request)
-        mark_auth_cookies_for_clearing(request._request)
+        if revoke_current_session(request._request):
+            mark_auth_cookies_for_clearing(request._request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -509,6 +511,10 @@ class PrivacyRequestView(APIView):
     @extend_schema(tags=["Privacy"], responses={200: PrivacyRequestSerializer(many=True)})
     def get(self, request: Request) -> Response:
         requests = cast(User, request.user).privacy_requests.all()
+        # Each app shows only its own account's deletion.
+        app = request_app(request)
+        if app is not None:
+            requests = requests.exclude(kind=PrivacyRequest.Kind.ERASURE, scope=other_account(app))
         return Response(PrivacyRequestSerializer(requests, many=True).data)
 
     @extend_schema(
@@ -519,16 +525,19 @@ class PrivacyRequestView(APIView):
             409: OpenApiResponse(
                 response=ApiErrorSerializer,
                 description=(
-                    "ERASURE only: the account cannot be deleted yet "
-                    "(`account_deletion_open_work`: bookings still open)."
+                    "ERASURE only: the account cannot be deleted. "
+                    "`account_deletion_open_work`: bookings still open. "
+                    "`account_scope_required`: the person has both accounts and the request "
+                    "does not say which. `account_not_found`: no such account."
                 ),
             ),
         },
         description=(
-            "File an ACCESS or ERASURE request. ERASURE closes the account: every other "
-            "session is signed out at once and this one ends within minutes, and the account "
-            "is erased at `scheduled_for` unless the person signs in again first. Repeating an "
-            "ERASURE request returns the open one."
+            "File an ACCESS or ERASURE request. ERASURE deletes one account, Customer or "
+            "Partner; the other is untouched. That app's other sessions are signed out at once "
+            "and this one within minutes, and the account is erased at `scheduled_for` unless "
+            "the person signs in to that app again first. Repeating an ERASURE request "
+            "returns the open one."
         ),
     )
     def post(self, request: Request) -> Response:
@@ -539,6 +548,7 @@ class PrivacyRequestView(APIView):
                 user=cast(User, request.user),
                 kind=serializer.validated_data["kind"],
                 current_session_key=request.session.session_key,
+                scope=serializer.validated_data.get("scope") or request_app(request),
             )
         except AccountDeletionRefusedError as exc:
             raise AccountDeletionRefusedApiError(detail=exc.message, code=exc.code) from exc

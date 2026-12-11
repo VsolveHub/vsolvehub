@@ -34,8 +34,8 @@ export default function DeleteAccountPage() {
       icon={UserX}
       tone="brand"
       title="Delete your account"
-      updated="November 18, 2026"
-      intro="This page explains how to delete your account in the V Solve Hub Partner app (by V Solve Hub), what happens after you ask, and which records Indian law requires us to keep. You can delete your account at any time. You do not need to give a reason."
+      updated="December 10, 2026"
+      intro="This page explains how to delete your account in the V Solve Hub Partner app (by V Solve Hub), what happens after you ask, and which records Indian law requires us to keep. It deletes your Partner account only: if you also use V Solve Hub as a customer with the same number, that account stays. You can delete your account at any time. You do not need to give a reason."
       sections={[
         {
           heading: "Delete it in the app",
@@ -48,8 +48,8 @@ export default function DeleteAccountPage() {
                 <strong>Delete account</strong>.
               </li>
               <li>
-                Read what will happen, tap <strong>Delete my account</strong>, type{" "}
-                <strong>DELETE</strong> and confirm.
+                Read what will happen, tap <strong>Continue to deletion</strong>, type{" "}
+                <strong>DELETE</strong>, then tap <strong>Delete my account</strong>.
               </li>
             </ol>
           ),
@@ -58,9 +58,8 @@ export default function DeleteAccountPage() {
           heading: "Delete it on the website",
           body: (
             <p>
-              If you are applying on the website, sign in at{" "}
-              <a href="/login">partner.vsolvehub.com</a>, open your account menu at the top of the
-              application and choose <strong>Delete account</strong>.
+              Sign in at{" "}
+              <a href="/login">partner.vsolvehub.com</a>, open <strong>Me</strong> and choose <a href="/me/delete-account">Delete account</a>. If you are still applying, use the account menu at the top of the application.
             </p>
           ),
         },
@@ -89,8 +88,8 @@ export default function DeleteAccountPage() {
           body: (
             <ul className="list-disc space-y-1 pl-5">
               <li>
-                <strong>Your account closes straight away.</strong> You are signed out on every
-                phone and computer, and you stop getting job offers.
+                <strong>Your Partner account closes straight away.</strong> You are signed out of
+                it on every phone and computer, and you stop getting job offers.
               </li>
               <li>
                 <strong>It is deleted 30 days later.</strong> Changed your mind? Sign in again
@@ -112,23 +111,36 @@ export default function DeleteAccountPage() {
           heading: "What we delete",
           body: (
             <ul className="list-disc space-y-1 pl-5">
-              <li>Your name, mobile number, email address and profile photo.</li>
+              <li>Your partner name and profile photo.</li>
               <li>
                 Your ID and KYC documents, including the stored files, and your UPI ID and business
                 name.
               </li>
               <li>
-                Your saved addresses. Past bookings keep only the city and the general area.
-              </li>
-              <li>
-                Your bank account is closed for payouts, your devices and notification settings
-                are removed, and you are signed out everywhere.
+                Your bank account is closed for payouts, your Partner app notifications are
+                removed, and you are signed out of your Partner account everywhere.
               </li>
               <li>
                 Your partner profile is taken down. Reviews you received stay on past jobs, shown
                 as &ldquo;Deleted partner&rdquo;.
               </li>
             </ul>
+          ),
+        },
+        {
+          heading: "If you are also a customer",
+          body: (
+            <>
+              <p>
+                Your customer account, with its bookings, saved addresses and wallet, is not
+                touched, and you keep signing in with the same mobile number. To delete that
+                account too, use the V Solve Hub customer app or website.
+              </p>
+              <p>
+                If you have no customer account, we also delete your mobile number, name, email
+                address, saved addresses and devices.
+              </p>
+            </>
           ),
         },
         {

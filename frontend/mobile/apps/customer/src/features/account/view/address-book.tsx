@@ -1,38 +1,205 @@
-// Ported from frontend/apps/customer/features/addresses/view/address-book.tsx
-// Exact match with Image 2 (Saved addresses tab)
 import { describeError } from "@vsolve/query/native";
-import { COLOR_TOKENS, Button, ConfirmAction, Dialog, ErrorState, Field, Input, Spinner, Text } from "@vsolve/mobile-ui";
-import * as Location from "expo-location";
+import { COLOR_TOKENS, PALETTE, Badge, Button, Dialog, EmptyState, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import { Home, MapPin, MoreVertical, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
-import { useAddresses, useArchiveAddress, useCreateAddress, useReverseGeocode, type Address, type AddressInput } from "@/features/addresses/queries";
-import { PlaceSearch } from "@/features/addresses/view/place-search";
-import { AccountPageShell } from "./account-page-shell";
+import {
+  formatAddressLine,
+  isGeocoded,
+  useAddresses,
+  useArchiveAddress,
+  useCreateAddress,
+  useUpdateAddress,
+  type Address,
+  type ResolvedLocation,
+} from "@/features/addresses/queries";
+import { LocationPicker } from "@/features/addresses/view/location-picker";
+
+import {
+  AccountAddressForm,
+  EMPTY_DRAFT,
+  draftFromAddress,
+  patchFromDraft,
+  type AddressDraft,
+} from "./account-address-form";
+import { AccountPageShell, AccountSection } from "./account-page-shell";
+import { SITE_COLORS } from "@/lib/site-colors";
+
+/**
+ * The saved address book, the website's `address-book.tsx`: list, add, edit, delete.
+ *
+ * Adding starts on the map, because an address needs a pin: the fields then arrive filled in.
+ * Deleting is confirmed, then verified (`useArchiveAddress` re-reads the list before it
+ * resolves). Address text is rendered and nothing else: not stored, logged or put in a URL.
+ */
+
+type Editing = { mode: "closed" } | { mode: "create" } | { mode: "edit"; address: Address };
+
+interface Pin {
+  latitude: string;
+  longitude: string;
+}
+
+function AddressBookHeader({ onAdd }: { onAdd: () => void }) {
+  return (
+    <View className="mb-4 gap-3 md:hidden min-[380px]:flex-row min-[380px]:items-start min-[380px]:justify-between">
+      <View className="min-w-0 flex-1">
+        <View className="flex-row items-center gap-2.5">
+          <View className="size-9 shrink-0 items-center justify-center rounded-full bg-signal-50">
+            <MapPin size={16} strokeWidth={2.2} color={SITE_COLORS.accent} />
+          </View>
+          <Text className="text-lg font-extrabold text-navy-900">Saved addresses</Text>
+        </View>
+        <Text className="mt-2 text-sm leading-relaxed text-text-secondary">
+          Where we send someone when you book. Pick one at checkout instead of typing it again.
+        </Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onAdd}
+        className="h-11 shrink-0 flex-row items-center justify-center gap-1 self-start rounded-full border border-site-accent bg-white px-3.5 shadow-xs active:bg-signal-50"
+      >
+        <Plus size={16} strokeWidth={2.4} color={SITE_COLORS.accent} />
+        <Text className="text-sm font-bold text-site-accent">Add address</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function AddressRow({
+  address,
+  onEdit,
+  onDelete,
+  isOnlyAddress,
+}: {
+  address: Address;
+  onEdit: () => void;
+  onDelete: () => void;
+  isOnlyAddress: boolean;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <View className="rounded-2xl border border-site-edge bg-white shadow-xs" style={{ zIndex: menuOpen ? 10 : 0 }}>
+      <View className="flex-row items-start gap-3 p-4">
+        <View className="mt-0.5 size-11 shrink-0 items-center justify-center rounded-full bg-signal-50">
+          <Home size={20} strokeWidth={2} color={SITE_COLORS.accent} />
+        </View>
+        <View className="min-w-0 flex-1">
+          <View className="flex-row items-start gap-2">
+            <View className="min-w-0 flex-1">
+              <View className="flex-row flex-wrap items-center gap-2">
+                <Text className="text-base font-extrabold text-navy-900">{address.label || "Saved address"}</Text>
+                {address.is_default ? <Badge tone="info">Default</Badge> : null}
+                {isGeocoded(address) ? null : <Badge tone="warning">Not pinned</Badge>}
+              </View>
+              <Text className="mt-1 text-sm leading-relaxed text-text-secondary">{formatAddressLine(address)}</Text>
+              {address.landmark ? <Text className="mt-0.5 text-sm text-text-muted">Near {address.landmark}</Text> : null}
+            </View>
+            <View className="relative shrink-0">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`More actions for ${address.label || "saved address"}`}
+                accessibilityState={{ expanded: menuOpen }}
+                onPress={() => setMenuOpen((open) => !open)}
+                className="size-11 items-center justify-center rounded-full active:bg-site-page"
+              >
+                <MoreVertical size={20} strokeWidth={2} color={SITE_COLORS.icon} />
+              </Pressable>
+              {menuOpen ? (
+                <View className="absolute right-0 top-12 z-10 min-w-[9.5rem] overflow-hidden rounded-xl border border-line bg-white py-1 shadow-md">
+                  <Pressable
+                    accessibilityRole="menuitem"
+                    onPress={() => {
+                      setMenuOpen(false);
+                      onEdit();
+                    }}
+                    className="flex-row items-center gap-2 px-3 py-2.5 active:bg-site-page"
+                  >
+                    <Pencil size={14} strokeWidth={2} color={SITE_COLORS.night} />
+                    <Text className="text-sm font-semibold text-navy-900">Edit</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="menuitem"
+                    onPress={() => {
+                      setMenuOpen(false);
+                      onDelete();
+                    }}
+                    className="flex-row items-center gap-2 px-3 py-2.5 active:bg-red-50"
+                  >
+                    <Trash2 size={14} strokeWidth={2} color={SITE_COLORS.delete} />
+                    <Text className="text-sm font-semibold text-red-600">Delete</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+          </View>
+        </View>
+      </View>
+
+      <View className="flex-row border-t border-site-edge">
+        <Pressable
+          accessibilityRole="button"
+          onPress={onEdit}
+          className="min-h-11 flex-1 flex-row items-center justify-center gap-1.5 border-r border-site-edge active:bg-site-page"
+        >
+          <Pencil size={14} strokeWidth={2.2} color={COLOR_TOKENS.textLink} />
+          <Text className="text-sm font-bold text-navy-800">Edit</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onDelete}
+          className="min-h-11 flex-1 flex-row items-center justify-center gap-1.5 active:bg-red-50"
+        >
+          <Trash2 size={14} strokeWidth={2.2} color={SITE_COLORS.delete} />
+          <Text className="text-sm font-bold text-red-600">Delete</Text>
+        </Pressable>
+      </View>
+
+      {isOnlyAddress && !isGeocoded(address) ? (
+        <Text className="border-t border-site-edge px-4 py-3 text-sm text-warning-text">
+          Pin this address before you book — we cannot send anyone to an address without one.
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function AddressPromoArt() {
+  return (
+    <Svg viewBox="0 0 88 72" width={80} height={64}>
+      <Rect x={18} y={28} width={48} height={32} rx={4} fill={PALETTE.signal[100]} />
+      <Path d="M14 32 42 12l28 20" fill={PALETTE.signal[200]} />
+      <Rect x={36} y={42} width={12} height={18} rx={1.5} fill={SITE_COLORS.accent} />
+      <Circle cx={64} cy={18} r={12} fill={SITE_COLORS.accent} />
+      <Path d="M64 11.5c-3.2 0-5.8 2.5-5.8 5.6 0 4.2 5.8 10.4 5.8 10.4s5.8-6.2 5.8-10.4c0-3.1-2.6-5.6-5.8-5.6Z" fill="white" />
+      <Circle cx={64} cy={17.1} r={2.1} fill={SITE_COLORS.accent} />
+    </Svg>
+  );
+}
 
 export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
   const addressesQuery = useAddresses();
   const createAddress = useCreateAddress();
+  const updateAddress = useUpdateAddress();
   const archiveAddress = useArchiveAddress();
-  const geocode = useReverseGeocode();
 
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [deleteCandidate, setDeleteCandidate] = useState<Address | null>(null);
-
-  // Form states
-  const [label, setLabel] = useState("Home");
-  const [line1, setLine1] = useState("");
-  const [locality, setLocality] = useState("");
-  const [city, setCity] = useState("");
-  const [postal, setPostal] = useState("");
-  const [stateName, setStateName] = useState("");
-  const [latitude, setLatitude] = useState("");
-  const [longitude, setLongitude] = useState("");
-
+  const [status, setStatus] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Editing>({ mode: "closed" });
+  const [draft, setDraft] = useState<AddressDraft>(EMPTY_DRAFT);
+  const [pin, setPin] = useState<Pin | null>(null);
+  const [repinned, setRepinned] = useState(false);
+  const [formattedAddress, setFormattedAddress] = useState("");
+  const [step, setStep] = useState<"pin" | "form">("form");
+  const [pendingDelete, setPendingDelete] = useState<Address | null>(null);
+  const [mapTouching, setMapTouching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const addresses = addressesQuery.data ?? [];
+  const saveError = editing.mode === "create" ? createAddress.error : updateAddress.error;
+  const isSaving = createAddress.isPending || updateAddress.isPending;
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -40,279 +207,167 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
     setRefreshing(false);
   };
 
-  /** Put the pin here and describe it with Django's reverse geocode, as the web does. */
-  function placePin(lat: string, lng: string) {
-    setLatitude(lat);
-    setLongitude(lng);
-    geocode.mutate(
-      { latitude: lat, longitude: lng },
-      {
-        onSuccess: (found) => {
-          setLine1(found.line1);
-          setLocality(found.locality);
-          setCity(found.city);
-          setStateName(found.state);
-          setPostal(found.postal_code);
-        },
-      },
-    );
+  function closeEditor() {
+    setEditing({ mode: "closed" });
+    setDraft(EMPTY_DRAFT);
+    setPin(null);
+    setFormattedAddress("");
+    setRepinned(false);
+    setStep("form");
+    createAddress.reset();
+    updateAddress.reset();
   }
 
-  async function handleLocate() {
+  function startCreate() {
+    setEditing({ mode: "create" });
+    setDraft({ ...EMPTY_DRAFT, is_default: addresses.length === 0 });
+    setPin(null);
+    setFormattedAddress("");
+    setRepinned(false);
+    setStep("pin");
+  }
+
+  function startEdit(address: Address) {
+    setEditing({ mode: "edit", address });
+    setDraft(draftFromAddress(address));
+    setPin(isGeocoded(address) ? { latitude: address.latitude, longitude: address.longitude } : null);
+    setFormattedAddress(formatAddressLine(address));
+    setRepinned(false);
+    setStep("form");
+    updateAddress.reset();
+  }
+
+  function onPinConfirmed(resolved: ResolvedLocation) {
+    setPin({ latitude: resolved.latitude, longitude: resolved.longitude });
+    if (editing.mode === "edit") setRepinned(true);
+    setFormattedAddress(resolved.formatted_address || "");
+    setDraft((current) => ({
+      ...current,
+      ...(editing.mode === "create" ? { line1: resolved.line1 } : {}),
+      locality: resolved.locality || current.locality,
+      city: resolved.city || current.city,
+      state: resolved.state || current.state,
+      postal_code: resolved.postal_code || current.postal_code,
+    }));
+    setStep("form");
+  }
+
+  async function save() {
+    const patch = patchFromDraft(draft);
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== "granted") return;
-      const pos = await Location.getCurrentPositionAsync({});
-      placePin(Number(pos.coords.latitude).toFixed(6), Number(pos.coords.longitude).toFixed(6));
+      if (editing.mode === "create") {
+        if (!pin) return;
+        await createAddress.mutateAsync({
+          label: patch.label!,
+          line1: patch.line1!,
+          line2: patch.line2,
+          landmark: patch.landmark,
+          locality: patch.locality!,
+          city: patch.city!,
+          state: patch.state!,
+          postal_code: patch.postal_code!,
+          country_code: "IN",
+          latitude: pin.latitude,
+          longitude: pin.longitude,
+          source: "REVERSE_GEOCODED",
+          is_default: draft.is_default,
+        });
+        setStatus("Address saved.");
+      } else if (editing.mode === "edit") {
+        await updateAddress.mutateAsync({
+          addressId: editing.address.id,
+          patch:
+            pin && (repinned || !isGeocoded(editing.address))
+              ? { ...patch, latitude: pin.latitude, longitude: pin.longitude, source: "REVERSE_GEOCODED" }
+              : patch,
+        });
+        setStatus("Address updated.");
+      }
+      closeEditor();
     } catch {
-      // The search box is the other way to place the pin.
+      // Kept open with the draft intact; the form renders the mutation's own error.
     }
   }
 
-  // A saved address is where somebody is sent, so it needs a real pin and real fields. Nothing is
-  // filled in on the person's behalf (it used to default to a fixed Hyderabad pin).
-  const postalDigits = postal.replace(/\D/g, "").slice(0, 6);
-  const hasPin = latitude !== "" && longitude !== "";
-  const canSave = hasPin && line1.trim() !== "" && city.trim() !== "" && stateName.trim() !== "" && postalDigits.length === 6;
-
-  function handleSaveAddress() {
-    if (!canSave) return;
-    createAddress.mutate(
-      {
-        label: label || "Saved address",
-        line1: line1.trim(),
-        locality: locality.trim() || city.trim(),
-        city: city.trim(),
-        state: stateName.trim(),
-        postal_code: postalDigits,
-        country_code: "IN",
-        latitude,
-        longitude,
-        source: "REVERSE_GEOCODED",
-        is_default: addresses.length === 0,
-      } as AddressInput,
-      {
-        onSuccess: () => {
-          setDialogOpen(false);
-          setLine1("");
-          setLocality("");
-          setCity("");
-          setPostal("");
-          setStateName("");
-          setLatitude("");
-          setLongitude("");
-          void addressesQuery.refetch();
-        },
-      },
-    );
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    const label = pendingDelete.label || "Saved address";
+    try {
+      await archiveAddress.mutateAsync(pendingDelete.id);
+      setPendingDelete(null);
+      setStatus(`${label} deleted.`);
+    } catch {
+      // The dialog stays open and shows why.
+    }
   }
 
-  const content = (
-    <View className="overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-xs">
-        {/* Section Header matching Image 2 */}
-        <View className="mb-4 gap-3 min-[480px]:flex-row min-[480px]:items-start min-[480px]:justify-between">
-          <View className="min-w-0 min-[480px]:flex-1">
-            <View className="flex-row items-center gap-2.5">
-              <View className="size-9 shrink-0 items-center justify-center rounded-full bg-signal-50">
-                <Svg
-                  viewBox="0 0 24 24"
-                  width={18}
-                  height={18}
-                  fill="none"
-                  stroke={COLOR_TOKENS.actionStrong}
-                  strokeWidth={2.2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <Path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                  <Circle cx={12} cy={10} r={3} />
-                </Svg>
-              </View>
-              <Text className="text-lg font-extrabold text-navy-900">Saved addresses</Text>
-            </View>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setLabel("Home");
-              setLine1("");
-              setLocality("");
-              setCity("");
-              setPostal("");
-              setDialogOpen(true);
-            }}
-            className="min-h-10 shrink-0 flex-row items-center gap-1 self-start rounded-full border border-action bg-white px-3.5 shadow-2xs active:bg-action-surface"
-          >
-            <Svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke={COLOR_TOKENS.actionStrong} strokeWidth={2.4}>
-              <Path d="M5 12h14m-7-7v14" />
-            </Svg>
-            <Text className="text-sm font-bold text-action-strong">Add address</Text>
-          </Pressable>
-        </View>
-
-        <Text className="text-sm leading-relaxed text-text-secondary">
-          Where we send someone when you book. Pick one at checkout instead of typing it again.
+  let body;
+  if (addressesQuery.isPending) {
+    body = (
+      <View className="gap-3">
+        {Array.from({ length: 2 }, (_, index) => (
+          <Skeleton key={index} className="h-28 w-full" />
+        ))}
+      </View>
+    );
+  } else if (addressesQuery.isError) {
+    body = (
+      <ErrorState
+        title="We could not load your addresses"
+        message={describeError(addressesQuery.error, "read").message}
+        actionLabel="Try again"
+        onAction={() => void addressesQuery.refetch()}
+        reference={describeError(addressesQuery.error, "read").reference}
+      />
+    );
+  } else {
+    body = (
+      <View>
+        <Text accessibilityLiveRegion="polite" className="sr-only h-0 w-0">
+          {status ?? ""}
         </Text>
 
-        {addressesQuery.isPending ? (
-          <View className="py-8 items-center justify-center">
-            <Spinner size="sm" />
+        {addresses.length === 0 ? (
+          <View className="rounded-[1.25rem] border border-site-edge bg-white p-4 shadow-xs md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+            <AddressBookHeader onAdd={startCreate} />
+            <EmptyState
+              title="No saved addresses"
+              description="Save an address and we can send someone to the right door, and check that we cover your area before you book."
+              action={<Button onPress={startCreate}>Add an address</Button>}
+            />
           </View>
-        ) : addressesQuery.isError ? (
-          <ErrorState
-            title="We could not load your addresses"
-            message={describeError(addressesQuery.error, "read").message}
-            actionLabel="Try again"
-            onAction={() => void addressesQuery.refetch()}
-          />
         ) : (
-          <View className="mt-4 gap-4">
-            {addresses.map((address, index) => {
-              const isDefault = address.is_default || index === 0;
-              const formattedAddress = [
-                address.line1,
-                address.locality,
-                address.city,
-                address.postal_code,
-              ]
-                .filter(Boolean)
-                .join(", ");
-
-              return (
-                <View
+          <View className="rounded-[1.25rem] border border-site-edge bg-white p-4 shadow-xs md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+            <AddressBookHeader onAdd={startCreate} />
+            <View className="gap-3">
+              {addresses.map((address) => (
+                <AddressRow
                   key={address.id}
-                  className="overflow-hidden rounded-2xl border border-[#ece7e0] bg-white shadow-xs"
-                >
-                  <View className="flex-row items-start gap-3.5 p-4">
-                    {/* Peach circle glyph with Orange House icon */}
-                    <View className="mt-0.5 size-11 shrink-0 items-center justify-center rounded-full bg-signal-50">
-                      <Svg
-                        viewBox="0 0 24 24"
-                        width={20}
-                        height={20}
-                        fill="none"
-                        stroke={COLOR_TOKENS.actionStrong}
-                        strokeWidth={2}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <Path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                        <Path d="M9 22V12h6v10" />
-                      </Svg>
-                    </View>
+                  address={address}
+                  isOnlyAddress={addresses.length === 1}
+                  onEdit={() => startEdit(address)}
+                  onDelete={() => setPendingDelete(address)}
+                />
+              ))}
+            </View>
 
-                    <View className="min-w-0 flex-1">
-                      <View className="flex-row items-center justify-between gap-2">
-                        <View className="flex-row items-center gap-2">
-                          <Text className="text-base font-extrabold text-navy-900">
-                            {address.label || "Saved address"}
-                          </Text>
-                          {isDefault ? (
-                            <View className="rounded-md bg-[#EFF6FF] px-2 py-0.5">
-                              <Text className="text-xs font-bold text-[#1D4ED8]">Default</Text>
-                            </View>
-                          ) : null}
-                        </View>
-                        {/* More menu icon */}
-                        <Pressable hitSlop={8} className="size-8 items-center justify-center rounded-full">
-                          <Svg viewBox="0 0 24 24" width={18} height={18} fill={COLOR_TOKENS.textMuted}>
-                            <Circle cx={12} cy={5} r={2} />
-                            <Circle cx={12} cy={12} r={2} />
-                            <Circle cx={12} cy={19} r={2} />
-                          </Svg>
-                        </Pressable>
-                      </View>
-
-                      <Text className="mt-1 text-sm leading-relaxed text-text-secondary">
-                        {formattedAddress}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Split Action Footer matching Image 2 */}
-                  <View className="flex-row border-t border-[#ece7e0]">
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => {
-                        setLabel(address.label || "Home");
-                        setLine1(address.line1);
-                        setLocality(address.locality);
-                        setCity(address.city);
-                        setPostal(address.postal_code);
-                        setDialogOpen(true);
-                      }}
-                      className="min-h-11 flex-1 flex-row items-center justify-center gap-1.5 border-r border-[#ece7e0] active:bg-warm-50"
-                    >
-                      <Svg
-                        viewBox="0 0 24 24"
-                        width={15}
-                        height={15}
-                        fill="none"
-                        stroke={COLOR_TOKENS.text}
-                        strokeWidth={2.2}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <Path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                      </Svg>
-                      <Text className="text-sm font-bold text-navy-900">Edit</Text>
-                    </Pressable>
-
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => setDeleteCandidate(address)}
-                      className="min-h-11 flex-1 flex-row items-center justify-center gap-1.5 active:bg-danger-surface"
-                    >
-                      <Svg
-                        viewBox="0 0 24 24"
-                        width={15}
-                        height={15}
-                        fill="none"
-                        stroke={COLOR_TOKENS.danger}
-                        strokeWidth={2.2}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <Path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                      </Svg>
-                      <Text className="text-sm font-bold text-danger-text">Delete</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              );
-            })}
-
-            {/* Blue Info Banner matching Image 2 */}
-            <View className="mt-1 flex-row items-center gap-3 rounded-2xl border border-[#dbeafe] bg-[#eff6ff] p-3.5">
-              <View className="size-8 shrink-0 items-center justify-center rounded-full bg-white shadow-2xs">
-                <Svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="#2563eb" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
-                  <Path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  <Path d="m9 12 2 2 4-4" />
-                </Svg>
+            <View className="mt-4 flex-row items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50 px-3.5 py-3 md:hidden">
+              <View className="mt-0.5 size-8 shrink-0 items-center justify-center rounded-full bg-white">
+                <ShieldCheck size={16} strokeWidth={2.1} color={COLOR_TOKENS.settingsProfile} />
               </View>
-              <Text className="min-w-0 flex-1 text-sm leading-relaxed text-[#1e40af]">
+              <Text className="min-w-0 flex-1 text-sm leading-relaxed text-blue-800">
                 Your default address will be used for faster checkout.
               </Text>
             </View>
 
-            {/* Peach Promo Card matching Image 2 */}
             <Pressable
               accessibilityRole="button"
-              onPress={() => {
-                setLabel("Home");
-                setLine1("");
-                setLocality("");
-                setCity("");
-                setPostal("");
-                setDialogOpen(true);
-              }}
-              className="mt-1 flex-row items-center gap-3 rounded-2xl border border-[#fde8d4] bg-[#FFF6EE] p-4 active:bg-[#FFEFDF]"
+              accessibilityLabel="Add another address"
+              onPress={startCreate}
+              className="mt-4 flex-row items-center gap-3 rounded-2xl border border-signal-100 bg-signal-50 px-4 py-3.5 active:bg-site-tint md:hidden"
             >
               <View className="size-10 shrink-0 items-center justify-center rounded-full bg-white shadow-xs">
-                <Svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke={COLOR_TOKENS.actionStrong} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
-                  <Path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                  <Circle cx={12} cy={10} r={3} />
-                </Svg>
+                <MapPin size={20} strokeWidth={2.1} color={SITE_COLORS.accent} />
               </View>
               <View className="min-w-0 flex-1">
                 <Text className="text-sm font-extrabold text-navy-900">Add more addresses</Text>
@@ -320,109 +375,148 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
                   Save multiple addresses and choose the one that works best for you.
                 </Text>
               </View>
-              {/* House Artwork Illustration matching Image 2 */}
-              <Svg viewBox="0 0 88 72" width={68} height={56}>
-                <Rect x={18} y={28} width={48} height={32} rx={4} fill="#FFE8D4" />
-                <Path d="M14 32 42 12l28 20" fill="#FDBA8C" />
-                <Rect x={36} y={42} width={12} height={18} rx={1.5} fill={COLOR_TOKENS.actionStrong} />
-                <Circle cx={64} cy={18} r={12} fill={COLOR_TOKENS.actionStrong} />
-                <Path d="M64 11.5c-3.2 0-5.8 2.5-5.8 5.6 0 4.2 5.8 10.4 5.8 10.4s5.8-6.2 5.8-10.4c0-3.1-2.6-5.6-5.8-5.6Z" fill="white" />
-                <Circle cx={64} cy={17.1} r={2.1} fill={COLOR_TOKENS.actionStrong} />
-              </Svg>
+              <AddressPromoArt />
             </Pressable>
+
+            <View className="mt-4 hidden md:flex">
+              <Button variant="outline" onPress={startCreate}>
+                Add another address
+              </Button>
+            </View>
           </View>
         )}
 
-        {/* Delete Confirmation */}
-        <ConfirmAction
-          open={deleteCandidate !== null}
-          onOpenChange={(open) => !open && setDeleteCandidate(null)}
-          title="Delete this address?"
-          consequence="You can add it again at checkout if you need it."
-          confirmLabel="Delete address"
-          pending={archiveAddress.isPending}
-          destructive
-          onConfirm={() => {
-            if (deleteCandidate) {
-              archiveAddress.mutate(deleteCandidate.id, {
-                onSuccess: () => {
-                  setDeleteCandidate(null);
-                  void addressesQuery.refetch();
-                },
-              });
+        <Dialog
+          open={editing.mode !== "closed"}
+          onOpenChange={(open) => {
+            if (!open && !isSaving) closeEditor();
+          }}
+          title={step === "pin" ? "Set the location" : editing.mode === "edit" ? "Edit address" : "Add an address"}
+          description={
+            step === "pin"
+              ? "Search, use your location, or drag the map so the pin sits on the door."
+              : editing.mode === "edit"
+                ? "Correct the details. The pin stays where it is unless you pin again."
+                : "We filled this in from the pin. Correct anything we got wrong."
+          }
+        >
+          <ScrollView
+            scrollEnabled={!mapTouching}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {step === "pin" ? (
+              <>
+                <LocationPicker
+                  initial={pin}
+                  autoLocate={editing.mode === "create" && pin === null}
+                  onConfirm={onPinConfirmed}
+                  onMapTouchingChange={setMapTouching}
+                />
+                <View className="mt-2">
+                  <Button
+                    variant="ghost"
+                    block
+                    onPress={editing.mode === "create" && pin === null ? closeEditor : () => setStep("form")}
+                  >
+                    {editing.mode === "create" && pin === null
+                      ? "Cancel"
+                      : pin === null
+                        ? "Back to the details"
+                        : "Keep the current pin"}
+                  </Button>
+                </View>
+              </>
+            ) : null}
+
+            {step === "form" && editing.mode === "create" && !pin ? (
+              <Text className="mb-4 text-sm text-text-secondary">
+                An address needs a map pin before it can be saved. Pin your location to continue.
+              </Text>
+            ) : null}
+
+            {step === "form" ? (
+              <AccountAddressForm
+                draft={draft}
+                onChange={setDraft}
+                onSubmit={() => void save()}
+                error={saveError}
+                isSaving={isSaving}
+                submitLabel={editing.mode === "edit" ? "Save changes" : "Save address"}
+                onCancel={closeEditor}
+                hasPin={pin !== null}
+                onRepin={() => setStep("pin")}
+                showDefaultToggle={addresses.length > 0}
+                formattedAddress={formattedAddress}
+              />
+            ) : null}
+          </ScrollView>
+        </Dialog>
+
+        <Dialog
+          open={pendingDelete !== null}
+          onOpenChange={(open) => {
+            if (!open && !archiveAddress.isPending) {
+              setPendingDelete(null);
+              archiveAddress.reset();
             }
           }}
-        />
-
-        {/* Add / Edit Dialog */}
-        <Dialog
-          open={dialogOpen}
-          onOpenChange={setDialogOpen}
-          title="Save an address"
-          description="Where we send someone when you book."
+          title="Delete this address?"
+          description="It will no longer be offered when you book. Bookings that already use it keep it."
+          dismissable={!archiveAddress.isPending}
           footer={
-            <View className="flex-row items-center justify-end gap-2 pt-1">
-              <Button variant="ghost" onPress={() => setDialogOpen(false)}>
-                Cancel
+            <View className="flex-row items-center justify-end gap-2">
+              <Button
+                variant="ghost"
+                onPress={() => {
+                  setPendingDelete(null);
+                  archiveAddress.reset();
+                }}
+                disabled={archiveAddress.isPending}
+              >
+                Keep it
               </Button>
-              <Button onPress={handleSaveAddress} loading={createAddress.isPending} disabled={!canSave}>
-                Save address
+              <Button
+                variant="danger"
+                onPress={() => void confirmDelete()}
+                loading={archiveAddress.isPending}
+                loadingLabel="Deleting address"
+              >
+                Delete address
               </Button>
             </View>
           }
         >
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            contentContainerClassName="gap-3.5 py-1"
-          >
-            <PlaceSearch onPick={(place) => placePin(place.latitude, place.longitude)} />
-            <Button variant="outline" size="sm" onPress={handleLocate}>
-              📍 Use my current location
-            </Button>
-            {!hasPin ? (
-              <Text className="text-xs text-text-secondary">
-                Search for the place or use your location to put the pin on the door.
-              </Text>
-            ) : geocode.isPending ? (
-              <Text className="text-xs text-text-secondary">Finding the address for that pin…</Text>
-            ) : null}
-            <Field label="Label" showOptional={false}>
-              <Input placeholder="Home, Office, etc." value={label} onChangeText={setLabel} />
-            </Field>
-            <Field label="Address line" required>
-              <Input placeholder="House / Flat no., building, street" value={line1} onChangeText={setLine1} />
-            </Field>
-            <Field label="Locality / Area" required>
-              <Input placeholder="Locality or landmark" value={locality} onChangeText={setLocality} />
-            </Field>
-            <View className="flex-row gap-3">
-              <View className="flex-1">
-                <Field label="City" required>
-                  <Input placeholder="City" value={city} onChangeText={setCity} />
-                </Field>
-              </View>
-              <View className="w-32">
-                <Field label="Pincode" required>
-                  <Input placeholder="6-digit pincode" value={postal} onChangeText={setPostal} keyboardType="number-pad" />
-                </Field>
-              </View>
+          {pendingDelete ? (
+            <View className="rounded-control border border-line bg-surface-sunken px-3 py-2.5">
+              <Text className="text-sm font-semibold text-text">{pendingDelete.label || "Saved address"}</Text>
+              <Text className="mt-0.5 text-sm text-text-secondary">{formatAddressLine(pendingDelete)}</Text>
             </View>
-            <Field label="State" required>
-              <Input placeholder="State" value={stateName} onChangeText={setStateName} />
-            </Field>
-          </ScrollView>
+          ) : null}
+          {archiveAddress.isError ? (
+            <Text accessibilityRole="alert" className="mt-3 text-sm font-medium text-danger-text">
+              {describeError(archiveAddress.error, "mutation").message}
+            </Text>
+          ) : null}
         </Dialog>
       </View>
-  );
-
-  if (embedded) {
-    return content;
+    );
   }
 
+  const section = (
+    <AccountSection
+      title="Saved addresses"
+      description="Where we send someone when you book. Pick one at checkout instead of typing it again."
+      collapseHeaderOnMobile
+    >
+      {body}
+    </AccountSection>
+  );
+
+  if (embedded) return section;
   return (
     <AccountPageShell activeTab="addresses" onRefresh={onRefresh} refreshing={refreshing}>
-      {content}
+      {section}
     </AccountPageShell>
   );
 }

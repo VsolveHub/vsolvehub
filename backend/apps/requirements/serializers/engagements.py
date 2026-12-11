@@ -35,6 +35,7 @@ from apps.requirements.models import (
     VisitPlanShare,
 )
 from apps.requirements.selectors import access_receipt_for
+from apps.requirements.workforce.base import shift_day_state
 
 from .enquiries import (
     ProposalIncludedSupplyLineSerializer,
@@ -576,6 +577,12 @@ class ShiftDaySummarySerializer(serializers.Serializer[dict[str, Any]]):
     settlement_status = serializers.CharField(read_only=True, allow_blank=True)
     settlement_amount_paise = serializers.IntegerField(read_only=True, allow_null=True)
     shortfall_choice = serializers.CharField(read_only=True, allow_blank=True)
+    #: Where this day sits against the **server's** calendar day (Asia/Kolkata): `upcoming`,
+    #: `today` or `past`. Null on a day with no date. Clients label "Today" from this and never
+    #: from the device clock, and show no arrival or head-count buttons on an `upcoming` day.
+    day_state = serializers.ChoiceField(
+        choices=("upcoming", "today", "past"), read_only=True, allow_null=True
+    )
 
 
 class EngagementStageSerializer(serializers.ModelSerializer[EngagementStage]):
@@ -672,6 +679,7 @@ class EngagementStageSerializer(serializers.ModelSerializer[EngagementStage]):
                 settlement.amount_paise if settlement is not None else None
             ),
             "shortfall_choice": settlement.shortfall_choice if settlement is not None else "",
+            "day_state": shift_day_state(obj),
         }
 
     @extend_schema_field(serializers.JSONField())

@@ -5,7 +5,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.core.cache import cache
@@ -670,39 +669,25 @@ def partner_available_during(
 ) -> bool:
     """Return explicit schedule availability for one occupied range; empty means unavailable."""
 
-    zone = ZoneInfo(service_area.timezone)
-    local_start = starts_at.astimezone(zone)
-    local_end = local_start + timedelta(minutes=duration_minutes)
-    exception = PartnerAvailabilityException.objects.filter(
-        partner=partner,
-        service_area=service_area,
-        date=local_start.date(),
-    ).first()
-    if exception is not None:
-        if not exception.is_available or exception.starts_at is None or exception.ends_at is None:
-            return False
-        return availability_window_contains(
-            local_start,
-            local_end,
-            starts_at=exception.starts_at,
-            ends_at=exception.ends_at,
-            ends_next_day=exception.ends_next_day,
-        )
-    rules = PartnerAvailabilityRule.objects.filter(
-        partner=partner,
-        service_area=service_area,
-        weekday=local_start.weekday(),
-        is_active=True,
-    )
-    return any(
-        availability_window_contains(
-            local_start,
-            local_end,
-            starts_at=rule.starts_at,
-            ends_at=rule.ends_at,
-            ends_next_day=rule.ends_next_day,
-        )
-        for rule in rules
+    from apps.partners.schedule_windows import schedule_covers  # noqa: PLC0415
+
+    return schedule_covers(
+        area=service_area,
+        rules=list(
+            PartnerAvailabilityRule.objects.filter(
+                partner=partner,
+                service_area=service_area,
+                is_active=True,
+            )
+        ),
+        exceptions=list(
+            PartnerAvailabilityException.objects.filter(
+                partner=partner,
+                service_area=service_area,
+            )
+        ),
+        starts_at=starts_at,
+        duration_minutes=duration_minutes,
     )
 
 

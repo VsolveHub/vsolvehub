@@ -769,3 +769,25 @@ describe("bearer mode", () => {
     expect(observedCredentials).toBe("include");
   });
 });
+
+describe("which account the app is for", () => {
+  it("names the app on reads and writes, so a deletion removes only that account", async () => {
+    const { fetchImpl, calls } = stubFetch(() => jsonResponse({ csrf_token: "token" }));
+    const api = createApiClient({ baseUrl: BASE_URL, fetch: fetchImpl, app: "partner" });
+
+    await api.GET("/api/v1/auth/session/");
+    await api.POST("/api/v1/auth/privacy/requests/", { body: { kind: "ERASURE" } });
+
+    const appCalls = calls.filter((call) => !call.url.endsWith("/auth/csrf/"));
+    expect(appCalls.map((call) => call.headers.get("X-Vsolve-App"))).toEqual(["partner", "partner"]);
+  });
+
+  it("says nothing for Operations", async () => {
+    const { fetchImpl, calls } = stubFetch(() => jsonResponse({}));
+    const api = createApiClient({ baseUrl: BASE_URL, fetch: fetchImpl });
+
+    await api.GET("/api/v1/auth/session/");
+
+    expect(calls[0]!.headers.get("X-Vsolve-App")).toBeNull();
+  });
+});

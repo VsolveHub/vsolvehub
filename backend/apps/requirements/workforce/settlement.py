@@ -33,7 +33,13 @@ from apps.requirements.models import (
     ShiftAttendance,
 )
 
-from .base import _assert_workforce_stage, _locked_stage, ensure_attendance, shift_terms
+from .base import (
+    _assert_workforce_stage,
+    _locked_stage,
+    assert_day_has_started,
+    ensure_attendance,
+    shift_terms,
+)
 
 # ---------------------------------------------------------------------------
 # The evening settlement (`M2-BE-536`, `537`)
@@ -142,6 +148,7 @@ def confirm_day_settled(*, stage_id: uuid.UUID, actor: User) -> DaySettlement:
     stage = _locked_stage(stage_id)
     engagement = _assert_workforce_stage(stage)
     attendance = ensure_attendance(stage=stage)
+    assert_day_has_started(stage)
     if attendance.present_count is None:
         raise StageTransitionError(
             "The day has not been recorded yet, so there is no amount to settle.",

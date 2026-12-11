@@ -1,7 +1,12 @@
 "use client";
 
 import { Button, ErrorState, buttonStyles, useT } from "@vsolve/ui";
-import { describeError, isStageTransitionNotAllowed } from "@vsolve/query";
+import {
+  describeError,
+  isShiftDayNotStarted,
+  isStageTransitionNotAllowed,
+  shiftDayStartsOn,
+} from "@vsolve/query";
 
 import { Pictogram } from "@/components/pictogram";
 import type { Engagement } from "@/features/engagement/queries";
@@ -76,6 +81,12 @@ export function MorningPhase({ day, scope, canConfirm, engagement }: MorningPhas
   const t = useT();
   const confirm = useConfirmShiftArrival(scope);
   const names = day.crew.map((member) => member.display_name).join(", ");
+  // The server decides "today" in India time. Before the day there is nothing to tap: say when
+  // it starts. A refusal for the same reason (the page was open past midnight, or the day moved)
+  // is the same state, not an error to paint red.
+  const refusedAsEarly = confirm.isError && isShiftDayNotStarted(confirm.error);
+  const upcoming = day.day_state === "upcoming" || refusedAsEarly;
+  const startsOn = dateLabel(shiftDayStartsOn(confirm.error) ?? day.scheduled_on);
 
   return (
     <section className="flex flex-col gap-4" aria-labelledby="morning-heading">
@@ -89,7 +100,14 @@ export function MorningPhase({ day, scope, canConfirm, engagement }: MorningPhas
         <span className="font-semibold text-text">{t("work.morning.crewLabel")}</span> {names}
       </p>
 
-      {canConfirm ? (
+      {upcoming ? (
+        <div role="status" className="flex flex-col gap-1 rounded-card border border-info-line bg-info-surface p-4">
+          {startsOn === null ? null : (
+            <p className="text-base font-semibold text-info-text">{t("work.morning.upcoming.title", { date: startsOn })}</p>
+          )}
+          <p className="text-sm leading-6 text-text-secondary">{t("work.morning.upcoming.message")}</p>
+        </div>
+      ) : canConfirm ? (
         <Button
           type="button"
           block
@@ -106,11 +124,21 @@ export function MorningPhase({ day, scope, canConfirm, engagement }: MorningPhas
         <p className="text-sm text-text-secondary">{t("work.morning.cannotConfirm")}</p>
       )}
 
-      {day.position === 1 ? <p className="text-xs text-text-muted">{t(DAY_ONE_EARNS_FEE)}</p> : null}
+      {day.position === 1 && !upcoming ? <p className="text-xs text-text-muted">{t(DAY_ONE_EARNS_FEE)}</p> : null}
 
-      {confirm.isError ? <ArrivalFailure error={confirm.error} /> : null}
+      {confirm.isError && !refusedAsEarly ? <ArrivalFailure error={confirm.error} /> : null}
     </section>
   );
+}
+
+/** "Fri 11 Dec" from "2026-12-11", read as a calendar date (never shifted by the browser's zone). */
+function dateLabel(iso: string | null): string | null {
+  const match = iso === null ? null : /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (match === null) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" })
+    .format(date)
+    .replace(",", "");
 }
 
 function ArrivalFailure({ error }: { readonly error: unknown }) {

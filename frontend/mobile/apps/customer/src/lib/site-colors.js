@@ -31,6 +31,16 @@ const SITE_COLORS = {
   offer: "#F1F9F4",
   "offer-line": "#CFE8D8",
   "offer-text": "#137333",
+  /** Account pages: grey icons (menu dots, empty states), the close cross, debit rows. */
+  icon: "#64748B",
+  "icon-faint": "#94A3B8",
+  "icon-strong": "#475569",
+  /** Account pages: the bin icon on an address. */
+  delete: "#DC2626",
+  /** V Coins and wallet: the coin, lock and sparkle icons. */
+  coin: "#D97706",
+  "coin-deep": "#B45309",
+  "coin-bright": "#F59E0B",
 };
 
 module.exports = { SITE_COLORS };

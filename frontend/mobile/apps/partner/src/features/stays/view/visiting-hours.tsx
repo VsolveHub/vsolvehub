@@ -168,7 +168,7 @@ export function VisitingHours({
                 className="min-h-9 flex-row items-center gap-2.5"
               >
                 <View className={cn("size-4 items-center justify-center rounded border", open ? "border-navy-900 bg-navy-900" : "border-line-strong bg-surface")}>
-                  {open ? <Check size={12} strokeWidth={3} color="#ffffff" /> : null}
+                  {open ? <Check size={12} strokeWidth={3} color={COLOR_TOKENS.textInverse} /> : null}
                 </View>
                 <Text className={cn("text-sm font-bold", open ? "text-navy-900" : "text-text-muted")}>{name}</Text>
               </Pressable>

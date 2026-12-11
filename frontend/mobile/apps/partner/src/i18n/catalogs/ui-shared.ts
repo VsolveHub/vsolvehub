@@ -10,6 +10,11 @@ import type { Catalog, Locale } from "@vsolve/mobile-ui";
 
 const en: Catalog = {
   "ui.confirmAction.goBack": "Go back",
+  "ui.photos.viewerTitle": "Photos of {title}",
+  "ui.photos.close": "Close photos",
+  "ui.photos.previous": "Previous photo",
+  "ui.photos.next": "Next photo",
+  "ui.photos.show": "Show photo {n}",
   "ui.confirmAction.working": "Working",
   "ui.confirmAction.typeToConfirm.prefix": "Type",
   "ui.confirmAction.typeToConfirm.suffix": "to confirm",
@@ -113,6 +118,11 @@ const en: Catalog = {
 
 const te: Catalog = {
   "ui.confirmAction.goBack": "వెనక్కి వెళ్ళండి",
+  "ui.photos.viewerTitle": "{title} ఫోటోలు",
+  "ui.photos.close": "ఫోటోలు మూసివేయండి",
+  "ui.photos.previous": "ముందు ఫోటో",
+  "ui.photos.next": "తర్వాతి ఫోటో",
+  "ui.photos.show": "{n}వ ఫోటో చూపించండి",
   "ui.confirmAction.working": "జరుగుతోంది",
   "ui.confirmAction.typeToConfirm.prefix": "కన్ఫర్మ్ చేయడానికి",
   "ui.confirmAction.typeToConfirm.suffix": "అని టైప్ చేయండి",
@@ -218,6 +228,11 @@ const te: Catalog = {
 
 const hi: Catalog = {
   "ui.confirmAction.goBack": "वापस जाएं",
+  "ui.photos.viewerTitle": "{title} की फ़ोटो",
+  "ui.photos.close": "फ़ोटो बंद करें",
+  "ui.photos.previous": "पिछली फ़ोटो",
+  "ui.photos.next": "अगली फ़ोटो",
+  "ui.photos.show": "फ़ोटो {n} दिखाएं",
   "ui.confirmAction.working": "हो रहा है",
   "ui.confirmAction.typeToConfirm.prefix": "कन्फर्म करने के लिए",
   "ui.confirmAction.typeToConfirm.suffix": "टाइप करें",

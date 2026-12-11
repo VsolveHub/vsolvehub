@@ -23,3 +23,8 @@
 ## Found while matching the Stays page (10 Dec 2026)
 
 - Customer `app/(flow)/stays/[slug]/page.tsx`: the fixed Enquire / Visit bar is `z-30`, but the mobile bottom nav is `z-50`, so on a phone the nav covers it. Only each room type's own Enquire button reaches the sheet, and Visit is not reachable from the page. The app lays its tab bar out below the screen, so its Enquire / Visit bar sits above the tabs and works.
+
+## Found while matching the account pages (9 Dec 2026)
+
+- Partner `features/profile/view/partner-documents-view.tsx`: the "Back to Profile" link goes to `/me` (Account), not `/me/profile`. Ported as it is.
+- Partner `features/session/partner-shell.tsx`: the header logo links to `/me/documents` for an approved phone partner, not `/home`. The app keeps the logo going Home.

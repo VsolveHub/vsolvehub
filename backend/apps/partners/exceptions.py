@@ -283,6 +283,22 @@ class CrewConflictError(PartnerDomainError):
         )
 
 
+class CrewHasHistoryError(PartnerDomainError):
+    """Delete refused because the person was named on a shift-day or has files on record.
+
+    A removed person who worked a past day stays on the roster as a removed record: the shift-day,
+    the attendance count and the settlement all read their name, and deleting the row would either
+    be refused by the database or erase who was on a site.
+    """
+
+    def __init__(self, message: str) -> None:
+        super().__init__(
+            code="m2_crew_has_history",
+            message=message,
+            status_code=409,
+        )
+
+
 class CrewGenderConflictError(PartnerDomainError):
     """Two agencies have recorded different genders for the same person.
 

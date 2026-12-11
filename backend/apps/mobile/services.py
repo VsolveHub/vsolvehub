@@ -25,6 +25,7 @@ from apps.notifications.services import MAX_DELIVERY_ATTEMPTS, record_delivery_a
 logger = logging.getLogger(__name__)
 
 OFFER_CREATED_PURPOSE = "partner.offer_created"
+OFFER_PURPOSES = (OFFER_CREATED_PURPOSE, "m2.crew_offer.invited")
 _RECEIPT_DELAY_MINUTES = 15
 
 
@@ -128,7 +129,7 @@ def _message(
         "data": data,
         "sound": "default",
         "priority": "high",
-        "channelId": "offers" if purpose == OFFER_CREATED_PURPOSE else "default",
+        "channelId": "offers" if purpose in OFFER_PURPOSES else "default",
     }
 
 

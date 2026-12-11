@@ -49,6 +49,7 @@ from apps.requirements.models import (
     BookingFee,
     CustomerRequirement,
     Engagement,
+    EngagementStage,
     RateCardBooking,
     VendorInvitation,
 )
@@ -390,6 +391,23 @@ def complete_booking_fee(*, payment_attempt_id: uuid.UUID) -> BookingFee | None:
 # ---------------------------------------------------------------------------
 
 
+def _assert_first_day_started(requirement_id: uuid.UUID) -> None:
+    """Day-one arrival and a day-one no-show are acts of that day: refused before its date.
+
+    Imported late because `workforce` imports this module. A booking with no engagement yet, or a
+    first day with no date, is left to the rules that already govern it.
+    """
+    from apps.requirements.workforce.base import assert_day_has_started  # noqa: PLC0415
+
+    first_day = (
+        EngagementStage.objects.filter(engagement__requirement_id=requirement_id)
+        .order_by("position")
+        .first()
+    )
+    if first_day is not None:
+        assert_day_has_started(first_day)
+
+
 @transaction.atomic
 def earn_booking_fee(*, requirement_id: uuid.UUID, actor: User | None) -> BookingFee:
     """First-day crew arrival confirmed, so the fee is earned (§4c).
@@ -400,6 +418,7 @@ def earn_booking_fee(*, requirement_id: uuid.UUID, actor: User | None) -> Bookin
     Nothing is paid out here. The fee is Vsolve's revenue once the crew arrived; the wages are
     peer-to-peer and are settled by the evening dual tap, which is Wave C4.
     """
+    _assert_first_day_started(requirement_id)
     fee = _locked_fee(requirement_id)
     if fee.status in (BookingFee.Status.EARNED, BookingFee.Status.WAIVED):
         # A waived fee is a free re-dispatch: the crew arriving is exactly what was promised, and
@@ -626,6 +645,7 @@ def report_crew_no_show(
 
     **Customer no-show or a locked gate:** the forfeit split runs. The crew travelled.
     """
+    _assert_first_day_started(requirement_id)
     _open_no_show_case(requirement_id=requirement_id, party=party)
     if party == "VENDOR":
         fee = refund_booking_fee(requirement_id=requirement_id, reason_code=REASON_VENDOR_NO_SHOW)

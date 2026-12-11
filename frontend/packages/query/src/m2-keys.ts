@@ -954,7 +954,8 @@ export const M2_INVALIDATION: Record<M2Command, (ctx: M2CommandContext) => KeyPr
   accept_handover: (c) => stageScope(c),
   decide_project_transfer: (c) => stageScope(c),
 
-  request_cancellation: (c) => (c.engagementId ? [K.engagements.all] : []),
+  // The request, its engagement and both lists can all move: Django may cancel at once.
+  request_cancellation: () => [K.requirements.all, K.engagements.all],
 };
 
 /**

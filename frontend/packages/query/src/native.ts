@@ -5,11 +5,39 @@
  * query client, the web provider, the error boundary, and cross-tab sync.
  */
 export { queryKeys } from "./keys";
+
+// Crew-day wording shared by the Customer and Partner apps, web and native.
+export {
+  toDayState,
+  liveDayHeading,
+  crewComesLine,
+  realDays,
+  EXTRA_HOURS_QUICK,
+  EXTRA_HOURS_MAX,
+  EXTRA_HOURS_MORE_FROM,
+  clampExtraHours,
+  extraHoursChoice,
+  CREW_PHONE_DIGITS,
+  crewPhoneDigits,
+  crewPhoneProblem,
+  crewPhoneE164,
+  groupDayRates,
+} from "./crew-day";
+export type { DayState, CrewPhoneProblem, DayRateGroup } from "./crew-day";
 export type { QueryKeys } from "./keys";
 
 export { CursorContractError, cursorFromNextUrl } from "./cursor";
 
 export { safeNextPath } from "./next-path";
+
+export {
+  accountClosedMessage,
+  deletionDate,
+  pendingDeletionMessage,
+  DELETION_BEFORE_CONFIRM_MESSAGE,
+  DELETION_CANCELLED_MESSAGE,
+  DELETION_OPEN_WORK_MESSAGE,
+} from "./account-deletion";
 
 export {
   STATIC_CONTENT,
@@ -39,6 +67,18 @@ export type {
   RecoveryAction,
   StateChange,
 } from "./error-presentation";
+
+export {
+  awaitsPartnerAnswer,
+  cancellationQueryKey,
+  customerCancellationNotice,
+  isProjectCancellable,
+  isRequestCancellable,
+  readLiveCancellation,
+  CUSTOMER_CANCEL_COPY,
+  CUSTOMER_CANCEL_REASON,
+} from "./m2-cancellation";
+export type { CancellationSubject, RequirementCancellation } from "./m2-cancellation";
 
 // M2 (A3 workforce / A5 project). Keys are kept out of `queryKeys` until the
 // contract publishes their endpoints — see the header of `m2-keys.ts`.
@@ -270,6 +310,8 @@ export {
   isStageNotFundable,
   isStageDisputed,
   isStageTransitionNotAllowed,
+  isShiftDayNotStarted,
+  shiftDayStartsOn,
   isAmendmentNotActionable,
   isAmendmentRequired,
   isEngagementNotFound,
@@ -495,7 +537,6 @@ export type {
   // The A3 shift-day — see the value block above for why every name is
   // prefixed and why no wire type is republished here.
   AssignableCrew,
-  CrewIneligibility,
   CrewReleaseReason,
   CrewSelectionProblem,
   ShiftAddOn,

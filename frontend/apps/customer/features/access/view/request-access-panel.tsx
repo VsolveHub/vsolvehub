@@ -62,6 +62,8 @@ import { VisitTracker } from "./visit-tracker";
 
 export interface RequestAccessPanelProps {
   requirementId: string;
+  /** The request is over, so nobody is being invited any more. */
+  isClosed?: boolean;
   archetype: RequirementArchetype | null;
   /** Where the full quotes and estimates are read. */
   quotesHref: string;
@@ -296,6 +298,7 @@ function A5Access({
   quotesHref,
   supportAction,
   slot = "both",
+  isClosed = false,
 }: RequestAccessPanelProps) {
   const planQuery = useVisitPlan(requirementId);
 
@@ -346,6 +349,7 @@ function A5Access({
     <VisitPlanCheckout requirementId={requirementId} state={state}>
       {(checkoutFlow) => (
         <VisitTracker
+          isClosed={isClosed}
           slot={slot}
           requirementId={requirementId}
           estimates={estimates}

@@ -1,13 +1,30 @@
 import { useRef, type ElementRef, type ReactNode } from "react";
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
+import {
+  ChevronLeft,
+  Coins,
+  FileText,
+  Gift,
+  MapPin,
+  MessageCircle,
+  Shield,
+  Smartphone,
+  User,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react-native";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import Svg, { Circle, Path, Rect } from "react-native-svg";
-import { AppHeader, COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Path } from "react-native-svg";
 
+import { requestOpenNotifications } from "@/features/notifications/alerts-bus";
+import { useUnreadNotificationCount } from "@/features/notifications/queries";
 import { useIsDesktop } from "@/lib/responsive";
 import { DesktopAccountNav } from "./desktop-account-nav";
 import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
+import { SITE_COLORS } from "@/lib/site-colors";
 
 export type AccountTabKey =
   | "profile"
@@ -18,27 +35,108 @@ export type AccountTabKey =
   | "messages"
   | "documents"
   | "privacy"
-  | "devices"
-  | "notifications";
+  | "devices";
 
 interface TabItem {
   key: AccountTabKey;
   label: string;
   href: string;
+  icon: LucideIcon;
 }
 
+// The website's account rail, in the website's order and words (`account-nav.tsx`).
 const TABS: TabItem[] = [
-  { key: "profile", label: "Profile", href: "/account" },
-  { key: "wallet", label: "Wallet", href: "/account/wallet" },
-  { key: "coins", label: "V Coins", href: "/account/coins" },
-  { key: "referrals", label: "Refer", href: "/account/referrals" },
-  { key: "addresses", label: "Addresses", href: "/account/addresses" },
-  { key: "messages", label: "Messages", href: "/account/messages" },
-  { key: "documents", label: "Documents", href: "/account/documents" },
-  { key: "privacy", label: "Privacy", href: "/account/privacy" },
-  { key: "devices", label: "Devices", href: "/account/sessions" },
-  { key: "notifications", label: "Notifications", href: "/account/notifications" },
+  { key: "profile", label: "Profile", href: "/account", icon: User },
+  { key: "wallet", label: "Wallet", href: "/account/wallet", icon: Wallet },
+  { key: "coins", label: "V Coins", href: "/account/coins", icon: Coins },
+  { key: "referrals", label: "Refer & Earn", href: "/account/referrals", icon: Gift },
+  { key: "addresses", label: "Addresses", href: "/account/addresses", icon: MapPin },
+  { key: "messages", label: "Messages", href: "/account/messages", icon: MessageCircle },
+  { key: "documents", label: "Your documents", href: "/account/documents", icon: FileText },
+  { key: "privacy", label: "Privacy", href: "/account/privacy", icon: Shield },
+  { key: "devices", label: "Devices", href: "/account/sessions", icon: Smartphone },
 ];
+
+/** Back arrow, centred logo and the bell: the website's mobile bar over every /account page. */
+export function AccountTopBar() {
+  const router = useRouter();
+  const unread = useUnreadNotificationCount(true).data?.unread ?? 0;
+
+  return (
+    <View className="-mx-4 min-h-16 flex-row items-center justify-between border-b border-site-edge bg-site-page px-4 py-3">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Go to home"
+        onPress={() => router.push("/")}
+        hitSlop={10}
+        className="size-9 items-center justify-center rounded-full active:bg-surface-sunken"
+      >
+        <ChevronLeft size={24} strokeWidth={2.2} color={SITE_COLORS.night} />
+      </Pressable>
+
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="V Solve Hub home"
+        onPress={() => router.push("/")}
+        className="flex-row items-center gap-2"
+      >
+        <Image source={require("../../../../assets/logo-mark.png")} style={{ width: 26, height: 26 }} contentFit="contain" />
+        <Text className="text-xl font-extrabold tracking-tight text-site-night">
+          V Solve <Text className="text-xl font-extrabold text-site-accent">Hub</Text>
+        </Text>
+      </Pressable>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Notifications"
+        onPress={() => requestOpenNotifications()}
+        hitSlop={10}
+        className="relative size-9 items-center justify-center rounded-full active:bg-surface-sunken"
+      >
+        <Svg viewBox="0 0 24 24" width={22} height={22} fill="none" stroke={COLOR_TOKENS.text} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+          <Path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+        </Svg>
+        {unread > 0 ? (
+          <View className="absolute -right-1 -top-1 min-w-4 items-center justify-center rounded-full bg-action px-1">
+            <Text className="text-[10px] font-extrabold text-action-text">{unread > 9 ? "9+" : unread}</Text>
+          </View>
+        ) : null}
+      </Pressable>
+    </View>
+  );
+}
+
+/**
+ * The website's `AccountSection`: a card with a heading and a sentence. With
+ * `collapseHeaderOnMobile` (wallet, V Coins, referrals, addresses, documents) the card and its
+ * heading disappear below 1024px and only the content shows, exactly as on the website.
+ */
+export function AccountSection({
+  title,
+  description,
+  collapseHeaderOnMobile = false,
+  children,
+}: {
+  title: string;
+  description: string;
+  collapseHeaderOnMobile?: boolean;
+  children: ReactNode;
+}) {
+  const isDesktop = useIsDesktop();
+  if (collapseHeaderOnMobile && !isDesktop) {
+    return <View>{children}</View>;
+  }
+  return (
+    <View className="rounded-card border border-line bg-surface p-5 sm:p-6">
+      <View className="max-w-prose">
+        <Text className="text-lg font-bold text-text">{title}</Text>
+        <Text className="mt-1 text-sm text-text-secondary">{description}</Text>
+      </View>
+      <View className="mt-5">{children}</View>
+    </View>
+  );
+}
 
 export function AccountPageShell({
   activeTab,
@@ -56,256 +154,93 @@ export function AccountPageShell({
   const insets = useSafeAreaInsets();
   const accountTabsRef = useRef<ElementRef<typeof ScrollView>>(null);
 
+  const refreshControl = onRefresh ? (
+    <RefreshControl
+      refreshing={Boolean(refreshing)}
+      onRefresh={onRefresh}
+      colors={[COLOR_TOKENS.action]}
+      tintColor={COLOR_TOKENS.action}
+    />
+  ) : undefined;
+
   if (isDesktop) {
     return (
       <ScrollView
         className="flex-1 bg-warm-50"
         contentContainerClassName="pb-0"
         showsVerticalScrollIndicator={true}
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl
-              refreshing={Boolean(refreshing)}
-              onRefresh={onRefresh}
-              colors={[COLOR_TOKENS.action]}
-              tintColor={COLOR_TOKENS.action}
-            />
-          ) : undefined
-        }
+        refreshControl={refreshControl}
       >
         <View className="mx-auto w-full max-w-[1216px] px-6 lg:px-8 pt-8 pb-16 min-h-[calc(100vh-180px)]">
-          {/* Heading Section */}
           <View>
-            <Text className="text-4xl font-extrabold leading-[1.15] tracking-tight text-navy-900">
-              Your profile
-            </Text>
+            <Text className="text-4xl font-extrabold leading-[1.15] tracking-tight text-navy-900">Your profile</Text>
           </View>
-
-          {/* Two-column layout */}
           <View className="mt-8 flex-row items-start gap-10 lg:gap-12">
-            {/* Left Nav */}
             <DesktopAccountNav activeKey={activeTab} />
-
-            {/* Right Subpage Content */}
             <View className="min-w-0 flex-1">{children}</View>
           </View>
         </View>
-
         <DesktopSiteFooter />
       </ScrollView>
     );
   }
 
   return (
-    <View className="flex-1 bg-warm-50" style={{ paddingTop: insets.top }}>
-      <AppHeader
-        title="Your profile"
-        backLabel="Go back"
-        onBack={() => {
-          if (router.canGoBack()) {
-            router.back();
-          } else {
-            router.push("/account");
-          }
-        }}
-      />
+    <View className="flex-1 bg-site-page" style={{ paddingTop: insets.top }}>
       <ScrollView
-        className="flex-1 bg-warm-50"
-        contentContainerClassName="gap-4 px-4 pb-24"
-        contentContainerStyle={{
-          paddingTop: 8,
-        }}
+        className="flex-1 bg-site-page"
+        contentContainerClassName="px-4 pb-24"
+        stickyHeaderIndices={[0]}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl
-              refreshing={Boolean(refreshing)}
-              onRefresh={onRefresh}
-              colors={[COLOR_TOKENS.action]}
-              tintColor={COLOR_TOKENS.action}
-            />
-          ) : undefined
-        }
+        refreshControl={refreshControl}
       >
-        {/* Account Navigation Pills */}
-        <ScrollView
-          ref={accountTabsRef}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2 py-0.5"
-        >
-          {TABS.map((tab) => {
-            const isActive = tab.key === activeTab;
-            return (
-              <Pressable
-                key={tab.key}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: isActive }}
-                onLayout={({ nativeEvent: { layout } }) => {
-                  if (isActive) {
-                    accountTabsRef.current?.scrollTo({ x: Math.max(0, layout.x - 12), animated: false });
-                  }
-                }}
-                onPress={() => {
-                  if (!isActive) {
-                    router.push(tab.href as never);
-                  }
-                }}
-                className={`min-h-11 flex-row items-center gap-1.5 rounded-full border px-3.5 ${
-                  isActive
-                    ? "border-action bg-action"
-                    : "border-warm-200 bg-white active:bg-surface-hover"
-                }`}
-              >
-                {tab.key === "profile" ? (
-                  <Svg
-                    viewBox="0 0 24 24"
-                    width={16}
-                    height={16}
-                    fill="none"
-                    stroke={isActive ? COLOR_TOKENS.white : COLOR_TOKENS.text}
-                    strokeWidth={2.1}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <Path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                    <Circle cx={12} cy={7} r={4} />
-                  </Svg>
-                ) : null}
-                {tab.key === "wallet" ? (
-                  <Svg
-                    viewBox="0 0 24 24"
-                    width={16}
-                    height={16}
-                    fill="none"
-                    stroke={isActive ? COLOR_TOKENS.white : COLOR_TOKENS.text}
-                    strokeWidth={2.1}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <Path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
-                    <Path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
-                  </Svg>
-                ) : null}
-                {tab.key === "coins" ? (
-                  <Svg
-                    viewBox="0 0 24 24"
-                    width={16}
-                    height={16}
-                    fill="none"
-                    stroke={isActive ? COLOR_TOKENS.white : COLOR_TOKENS.text}
-                    strokeWidth={2.1}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <Circle cx={12} cy={12} r={9} />
-                    <Path d="m8.5 8.5 3.5 7 3.5-7" />
-                  </Svg>
-                ) : null}
-                {tab.key === "referrals" ? (
-                  <Svg
-                    viewBox="0 0 24 24"
-                    width={16}
-                    height={16}
-                    fill="none"
-                    stroke={isActive ? COLOR_TOKENS.white : COLOR_TOKENS.text}
-                    strokeWidth={2.1}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                    <Circle cx={9} cy={7} r={4} />
-                    <Path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                    <Path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                  </Svg>
-                ) : null}
-                {tab.key === "documents" ? (
-                  <Svg
-                    viewBox="0 0 24 24"
-                    width={16}
-                    height={16}
-                    fill="none"
-                    stroke={isActive ? COLOR_TOKENS.white : COLOR_TOKENS.text}
-                    strokeWidth={2.1}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <Path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                    <Path d="M14 2v6h6" />
-                  </Svg>
-                ) : null}
-                {tab.key === "addresses" ? (
-                  <Svg
-                    viewBox="0 0 24 24"
-                    width={16}
-                    height={16}
-                    fill="none"
-                    stroke={isActive ? COLOR_TOKENS.white : COLOR_TOKENS.text}
-                    strokeWidth={2.1}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <Path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                    <Circle cx={12} cy={10} r={3} />
-                  </Svg>
-                ) : null}
-                {tab.key === "messages" ? (
-                  <Svg
-                    viewBox="0 0 24 24"
-                    width={16}
-                    height={16}
-                    fill="none"
-                    stroke={isActive ? COLOR_TOKENS.white : COLOR_TOKENS.text}
-                    strokeWidth={2.1}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <Path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
-                  </Svg>
-                ) : null}
-                {tab.key === "privacy" ? (
-                  <Svg
-                    viewBox="0 0 24 24"
-                    width={16}
-                    height={16}
-                    fill="none"
-                    stroke={isActive ? COLOR_TOKENS.white : COLOR_TOKENS.text}
-                    strokeWidth={2.1}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <Path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  </Svg>
-                ) : null}
-                {tab.key === "devices" ? (
-                  <Svg
-                    viewBox="0 0 24 24"
-                    width={16}
-                    height={16}
-                    fill="none"
-                    stroke={isActive ? COLOR_TOKENS.white : COLOR_TOKENS.text}
-                    strokeWidth={2.1}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <Rect width={14} height={20} x={5} y={2} rx={2} ry={2} />
-                    <Path d="M12 18h.01" />
-                  </Svg>
-                ) : null}
-                <Text
-                  className={`text-sm ${
-                    isActive ? "font-bold text-white" : "font-semibold text-navy-900"
+        <AccountTopBar />
+
+        <View className="mt-4">
+          <Text className="text-[1.875rem] font-extrabold leading-[1.15] tracking-tight text-text sm:text-[2.125rem]">
+            Your profile
+          </Text>
+        </View>
+
+        <View className="mt-5 gap-6">
+          <ScrollView
+            ref={accountTabsRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            className="-mx-4"
+            contentContainerClassName="gap-2 px-4 pb-1"
+          >
+            {TABS.map((tab) => {
+              const isActive = tab.key === activeTab;
+              const Icon = tab.icon;
+              return (
+                <Pressable
+                  key={tab.key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: isActive }}
+                  onLayout={({ nativeEvent: { layout } }) => {
+                    if (isActive) {
+                      accountTabsRef.current?.scrollTo({ x: Math.max(0, layout.x - 12), animated: false });
+                    }
+                  }}
+                  onPress={() => {
+                    if (!isActive) router.replace(tab.href as never);
+                  }}
+                  className={`min-h-11 flex-row items-center gap-1.5 rounded-full border px-3.5 py-2 ${
+                    isActive ? "border-site-accent bg-site-accent shadow-xs" : "border-line bg-white active:bg-surface-hover"
                   }`}
                 >
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-  
-        {/* Main Page Content */}
-        {children}
+                  <Icon size={16} strokeWidth={2.1} color={isActive ? COLOR_TOKENS.white : COLOR_TOKENS.text} />
+                  <Text className={`text-sm ${isActive ? "font-bold text-white" : "font-semibold text-navy-900"}`}>
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <View className="min-w-0 gap-6">{children}</View>
+        </View>
       </ScrollView>
     </View>
   );

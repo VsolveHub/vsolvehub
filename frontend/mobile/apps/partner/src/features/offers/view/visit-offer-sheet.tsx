@@ -1,12 +1,13 @@
 // Ported from frontend/apps/partner/features/notifications/view/live-booking-alert.tsx (OfferBookingPopup)
 import { useServerCountdown } from "@vsolve/query/native";
-import { Badge, Button, Sheet, Text, formatMoney, useT, useToast } from "@vsolve/mobile-ui";
+import { Text, formatMoney, useT, useToast } from "@vsolve/mobile-ui";
 import { usePathname, useRouter } from "expo-router";
 import { useState } from "react";
 import { Vibration, View } from "react-native";
 
 import { cancelJobAlert, hasNativeJobAlerts } from "@/features/job-alerts/native";
 import { useOfferRingtone } from "@/features/notifications/use-offer-ringtone";
+import { OfferAlertSheet } from "@/features/notifications/view/offer-alert-sheet";
 
 import { useOfferCommand, usePartnerOffers, type Offer } from "../queries";
 import { describeOfferFailure } from "./offer-inbox";
@@ -87,41 +88,38 @@ function OfferSheet({ offer, onClose }: { readonly offer: Offer; readonly onClos
   }
 
   return (
-    <Sheet
-      open
-      onOpenChange={(next) => (next ? undefined : onClose())}
+    <OfferAlertSheet
       title={t("notifications.offerPopup.title")}
-      footer={
-        <View className="gap-2">
-          <Button
-            size="xl"
-            loading={busy}
-            loadingLabel={t("home.workHome.liveOffer.taking")}
-            onPress={() => answer("accept")}
-          >
-            {t("home.workHome.liveOffer.cta")}
-          </Button>
-          <Button variant="outline" disabled={busy} onPress={() => answer("decline")}>
-            {t("home.workHome.liveOffer.decline")}
-          </Button>
-        </View>
-      }
+      description={t("notifications.offerPopup.description")}
+      deadlineIso={offer.expires_at}
+      alert={{
+        title: t("notifications.offerPopup.actionNeeded.title"),
+        message: t("notifications.offerPopup.actionNeeded.message"),
+      }}
+      dismissable={!busy}
+      onDismiss={() => {
+        if (!busy) onClose();
+      }}
+      decline={{
+        label: t("home.workHome.liveOffer.decline"),
+        disabled: busy,
+        onPress: () => answer("decline"),
+      }}
+      accept={{
+        label: t("home.workHome.liveOffer.cta"),
+        loadingLabel: t("home.workHome.liveOffer.taking"),
+        loading: busy,
+        onPress: () => answer("accept"),
+      }}
+      error={failure === null ? null : { title: t("notifications.offerPopup.updateError"), message: failure }}
     >
-      <View className="gap-2">
-        <View className="flex-row items-center justify-between gap-3">
-          <Text className="min-w-0 flex-1 text-xl font-extrabold text-text">{service}</Text>
-          {countdown !== null ? (
-            <Badge tone={countdown.remainingMs <= 15_000 ? "danger" : "warning"} dot>
-              {countdown.display}
-            </Badge>
-          ) : null}
-        </View>
+      <View className="gap-1">
+        <Text className="text-xl font-extrabold text-text">{service}</Text>
         {offer.approximate_area ? <Text className="text-sm text-text-secondary">{offer.approximate_area}</Text> : null}
         {net !== null ? (
-          <Text className="text-2xl font-extrabold text-text">{t("screens.toYou", { formatMoney: formatMoney(net) })}</Text>
+          <Text className="mt-1 text-2xl font-extrabold text-text">{t("screens.toYou", { formatMoney: formatMoney(net) })}</Text>
         ) : null}
-        {failure ? <Text className="text-sm font-semibold text-danger-text">{failure}</Text> : null}
       </View>
-    </Sheet>
+    </OfferAlertSheet>
   );
 }

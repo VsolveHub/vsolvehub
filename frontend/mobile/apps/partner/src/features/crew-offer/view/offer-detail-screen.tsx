@@ -99,7 +99,7 @@ function OfferDecision({
   });
   const start = startDayLabel(offer.requested_start);
   const area = offer.area_label.trim();
-  const overtime = overtimeLine(offer.overtime_hourly_paise, offer.standard_day_hours);
+  const overtime = overtimeLine(t, offer.overtime_hourly_paise, offer.standard_day_hours);
   const inclusions = inclusionsLine(offer.inclusions, 3);
   const busy = accept.isPending || decline.isPending;
 

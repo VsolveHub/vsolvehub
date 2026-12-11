@@ -9,7 +9,9 @@ import {
   requiresShortfallChoice,
   settlementPaymentLink,
   settlementPhase,
+  toDayState,
   type AttendancePhase,
+  type DayState,
   type SettlementPhase,
   type ShiftCrewMember,
   type ShiftDay,
@@ -63,6 +65,8 @@ export interface ShiftDayView {
   dayLabel: string;
   scheduledOn: string | null;
   stageStatus: string;
+  /** Today, a later day, or one that has passed — from the server, India time. */
+  dayState: DayState | null;
 
   crew: readonly ShiftCrewMemberView[];
   hasCrew: boolean;
@@ -111,6 +115,7 @@ export function toShiftDayView(day: ShiftDay): ShiftDayView {
     dayLabel: day.day_label.trim() === "" ? `Day ${day.position}` : day.day_label,
     scheduledOn: formatDay(day.scheduled_on),
     stageStatus: day.stage_status,
+    dayState: toDayState(day.day_state),
 
     crew: day.crew.map(toCrewMemberView),
     hasCrew: day.crew.length > 0,

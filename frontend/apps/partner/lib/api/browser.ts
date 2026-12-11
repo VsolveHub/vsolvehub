@@ -56,6 +56,7 @@ export function getApiClient(): ApiClient {
 
   client = createApiClient({
     baseUrl: browserApiBaseUrl(),
+    app: "partner",
     onUnauthorized: () => {
       publishToTabs({ type: "session.logout" });
     },

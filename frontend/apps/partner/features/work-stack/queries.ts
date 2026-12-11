@@ -14,7 +14,7 @@ import { toWorkItems, type WorkItem } from "./model/work-item";
 /**
  * The merged, sorted WORK stack. Composes six already-existing queries —
  * no new network call is added; TanStack dedupes each by its existing
- * query key exactly as `LiveOfferSheet` already relies on for the offers
+ * query key exactly as `CrewOfferPopup` already relies on for the offers
  * query alone.
  *
  * Loading is "any source still pending"; error is "any source errored",

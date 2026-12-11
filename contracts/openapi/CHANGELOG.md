@@ -1,5 +1,94 @@
 # API Contract Changelog
 
+## 1.137.0 - Customer and Partner accounts are deleted separately (10 December 2026)
+
+One phone number can hold a Customer account and a Partner account. A deletion now removes only
+one of them.
+
+**Every Customer and Partner client sends `X-Vsolve-App: customer` or `partner`.** It decides which
+account a sign-in opens, which pending deletion a sign-in cancels, and which account a deletion
+means. An app whose account is being deleted is treated as signed out. Clients that send nothing
+keep working: a sign-in cancels any pending deletion, as before.
+
+**Privacy**
+
+- **Added** `scope` (`CUSTOMER` or `PARTNER`) to `POST /auth/privacy/requests/` (optional, defaults
+  to the calling app) and to every privacy request returned. With the header, the list leaves out
+  the other account's deletion.
+- **Added** `409` `account_scope_required` (the person has both accounts and the request does not
+  say which) and `409` `account_not_found`.
+
+**Operations**
+
+- **Added** `scope` and `person.accounts` to privacy requests, and the hold kind
+  `account_unspecified` for deletions filed before this version by someone with both accounts.
+- **Changed** `POST /operations/users/{user_id}/deletion-request/`: accepts `scope`, required
+  when the person has both accounts.
+
+## 1.136.0 - Crew day-hire fixes from the owner's test (10 December 2026)
+
+Crew day-hire (A3). Fixes what the owner found running a crew booking end to end.
+
+**Extras are not days**
+
+- **Changed** an approved overtime or add-on on a crew shift-day now grows **that day** and appends
+  no stage. Before, it appended a stage that every crew screen drew as an extra day and that could
+  never settle, so the booking could never complete. Extra *days* still append a stage. No schema
+  change; `staged_total_paise` and `amendment_delta_paise` move by the same amount as before.
+
+**A day starts on its date**
+
+- **Added** `day_state` (`upcoming` | `today` | `past`, nullable for an undated day) to
+  `ShiftDaySummary` (`shift_summary` on every stage) and to `ShiftDay`. It is computed against the
+  server's calendar day in Asia/Kolkata; clients must not read the device clock to label "Today".
+- **Added** `409` `m2_shift_day_not_started` ("This day starts on Thu, 10 Dec."), with
+  `details.starts_on`, on `POST /engagement-stages/{id}/arrival/`, `.../attendance/`,
+  `.../attendance/respond/`, `.../settle/`, and on day one's
+  `POST /requirements/{id}/crew/arrival/` and `.../crew/no-show/`, when the day is still in the
+  future. Naming crew in advance stays allowed.
+
+**No crew document check**
+
+- **Changed** a crew member counts toward a lead's roster, the offer's headcount and men/women
+  mix, and a shift-day's crew as soon as they are `ACTIVE`. `m2_roster_insufficient`,
+  `m2_crew_mix_unmet` and `m2_crew_conflict` no longer mention verification.
+- **Added** `roster_size` on `CrewOffer`. **Deprecated** `verified_roster_size` (same value, kept for
+  app builds that predate this release).
+- **Added** `trade_name` on `CrewOffer` (the trade in the catalogue's words) so the ringing offer says
+  what kind of crew is wanted. **Fixed** `crew_mix` on `GET /partner/crew-offers/`: it was in the
+  schema but missing from the payload.
+- **Deprecated** `POST/PUT /partner/crew/{id}/documents/` and the four Operations crew-document
+  endpoints (`m2_operations_crew_verification_queue`, `_crew_verify`, `_crew_documents`,
+  `_crew_document_review`). They stay readable and callable; no app uses them.
+
+**Crew roster**
+
+- **Changed** `POST /partner/crew/` `phone_e164` accepts only `+91` and ten digits starting 6 to 9.
+  `skill_codes` stays optional and is no longer sent by the apps.
+- **Added** `POST /partner/crew/{id}/restore/`: removed (`ARCHIVED`) to `ACTIVE`, no phone number
+  needed.
+- **Added** `DELETE /partner/crew/{id}/`: only for somebody never named on any shift-day; `409`
+  `m2_crew_has_history` otherwise (they stay as a removed person).
+
+**Lead's day rates**
+
+- **Added** `GET /partner/day-rates/`: each approved A3 capability x active service area with a live
+  rate card, from the lead's side only (`lead_day_receipt_paise` per head per day, overtime per
+  hour, day length, inclusions, effective date). Never the customer price, booking fee or margin.
+
+**Operations: crew lead approval**
+
+- **Added** `GET /operations/capability-requests/` (filter `status`, `archetype`) and
+  `POST /operations/capability-requests/{id}/decision/` with
+  `action` = `approve` | `request_changes` | `reject` | `suspend` | `reinstate` and a `note`
+  (required except for approve and reinstate), through `transition_capability`. `409`
+  `m2_capability_transition_not_allowed` for a move the state machine forbids or a missing note.
+
+**Push**
+
+- **Changed** crew-offer pushes (`m2.crew_offer.invited`) use the loud "Job offers" Android channel
+  with a TTL that ends at the offer deadline, like a job offer. No schema change.
+
 ## 1.135.0 - Rides open to testers only until the launch (9 December 2026)
 
 Rides, Pick up & Drop, Rental and Outstation (1.132.0-1.134.0) are in `main` before their launch.

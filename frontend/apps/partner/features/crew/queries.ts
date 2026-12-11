@@ -6,19 +6,12 @@ import {
   getStableIdempotencyKey,
   request,
   unwrap,
-  type Schemas,
 } from "@vsolve/api-client";
-import { SESSION_STATE, UserFacingError } from "@vsolve/query";
+import { SESSION_STATE } from "@vsolve/query";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useT } from "@vsolve/ui";
 
 import { getApiClient } from "@/lib/api/browser";
 import { registrationKeys } from "@/features/capability/queries";
-import {
-  isUploadExpired,
-  sha256Hex,
-  type UploadProgress,
-} from "@/features/application/model/upload";
 import type {
   CrewMemberInput,
   CrewMemberPatch,
@@ -211,133 +204,71 @@ export function useArchiveCrewMember() {
   });
 }
 
-/* ---------------------------------------------------------------------------
-   Identity documents (contract 1.58.0)
-   --------------------------------------------------------------------------- */
-
-export type CrewDocumentKind = Schemas["CrewDocumentKindEnum"];
-
-export interface CrewDocumentUploadInput {
-  readonly membershipId: string;
-  readonly kind: CrewDocumentKind;
-  readonly file: File;
-  readonly onProgress?: (progress: UploadProgress) => void;
-}
-
 /**
- * Upload one identity document for one worker.
+ * Put a removed person back on the roster — the person, not a re-typed number.
  *
- * The same three-step shape as the KYC upload — hash, signed PUT straight to
- * storage, confirm — and it reuses that feature's helpers rather than growing a
- * second copy of them. Kept as one mutation for the same reason: an upload
- * requested and never confirmed is an orphan the server has to sweep up, and a
- * caller able to invoke the steps separately would eventually leave one behind.
- *
- * ## Why the bytes are hashed here and not just sent
- *
- * The digest is declared before the transfer and Django streams the stored
- * object back to compare it. Without that, "the upload succeeded" is a claim
- * made by the party who benefits from it, and what reaches a reviewer is
- * whatever actually landed in the bucket. A mismatch fails here rather than at
- * somebody's desk.
- *
- * Nothing is retried automatically. Both the transfer and the confirm are
- * expensive enough that a second attempt should be a deliberate press.
+ * The Partner only ever sees the last four digits of a number, so re-adding a removed person by
+ * phone was never possible; this takes the membership id and needs no number. Restoring somebody
+ * who is already active answers `200` with the same record, so a double tap is harmless.
  */
-export function useUploadCrewDocument() {
-  const t = useT();
+export function useRestoreCrewMember() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: CrewDocumentUploadInput) => {
-      const report = (progress: UploadProgress) => input.onProgress?.(progress);
-
-      report({ phase: "hashing", percent: 0 });
-      const sha256 = await sha256Hex(input.file);
-
-      report({ phase: "requesting", percent: 0 });
-      const grant = await request(() =>
-        getApiClient().POST("/api/v1/partner/crew/{membership_id}/documents/", {
-          params: { path: { membership_id: input.membershipId } },
-          body: {
-            kind: input.kind,
-            content_type: input.file.type,
-            size_bytes: input.file.size,
-            sha256,
-          },
+    mutationFn: (membershipId: string) =>
+      request(() =>
+        getApiClient().POST("/api/v1/partner/crew/{membership_id}/restore/", {
+          params: { path: { membership_id: membershipId } },
         }),
-      );
-
-      // A deadline already past means the clock or the round trip is badly off;
-      // sending bytes at it would waste the whole transfer.
-      if (isUploadExpired(grant.expires_at)) {
-        throw new UserFacingError(t("crew.upload.expired"));
-      }
-
-      report({ phase: "uploading", percent: 0 });
-      await putSignedBytes(
-        grant.upload_url,
-        input.file,
-        (percent) => report({ phase: "uploading", percent }),
-        t,
-      );
-
-      report({ phase: "finalizing", percent: 100 });
-      const member = await request(() =>
-        getApiClient().PUT("/api/v1/partner/crew/{membership_id}/documents/", {
-          params: { path: { membership_id: input.membershipId } },
-          body: { document_id: grant.document_id },
-        }),
-      );
-
-      report({ phase: "done", percent: 100 });
-      return member;
-    },
+      ),
     onSuccess: (member) => {
       applyMember(queryClient, member);
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: registrationKeys.crew() });
     },
     retry: false,
   });
 }
 
 /**
- * PUTs the bytes to storage, reporting progress. Resolves on a 2xx only.
+ * Delete a removed person for good.
  *
- * `XMLHttpRequest` rather than `fetch` for the same reason the KYC upload uses
- * it: no shipping browser reports progress for a `fetch` request body, and a
- * photograph of an ID card over a site connection is exactly where a progress
- * bar is the difference between waiting and tapping again.
+ * Allowed only for someone who was never named on any shift-day; anybody who worked a day stays
+ * on the list of removed people because that day still reads their name, and the server says so
+ * with `m2_crew_has_history`. A repeat answers `404`, which is the same end state, so it is
+ * treated as done.
  */
-function putSignedBytes(
-  url: string,
-  file: File,
-  onProgress: (percent: number) => void,
-  t: ReturnType<typeof useT>,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url, true);
-    xhr.setRequestHeader("content-type", file.type);
+export function useDeleteCrewMember() {
+  const queryClient = useQueryClient();
 
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) {
-        onProgress(Math.round((event.loaded / event.total) * 100));
+  return useMutation({
+    mutationFn: async (membershipId: string) => {
+      try {
+        await request(() =>
+          getApiClient().DELETE("/api/v1/partner/crew/{membership_id}/", {
+            params: { path: { membership_id: membershipId } },
+          }),
+        );
+      } catch (error) {
+        if (!(error instanceof ApiRequestError && error.status === 404)) throw error;
       }
-    };
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        resolve();
-        return;
-      }
-      reject(new UserFacingError(t("crew.upload.storageRefused", { status: xhr.status })));
-    };
-    xhr.onerror = () => reject(new UserFacingError(t("crew.upload.unreachable")));
-    xhr.onabort = () => reject(new UserFacingError(t("crew.upload.cancelled")));
-    xhr.send(file);
+      return membershipId;
+    },
+    onSuccess: (membershipId) => {
+      queryClient.setQueryData<CrewRoster>(registrationKeys.crew(), (roster) =>
+        roster
+          ? {
+              ...roster,
+              members: roster.members.filter((entry) => entry.membership_id !== membershipId),
+            }
+          : roster,
+      );
+    },
+    retry: false,
   });
+}
+
+/** The person has worked a day, so they stay on the removed list: a refusal worth naming. */
+export function isCrewHasHistoryRefusal(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.code === "m2_crew_has_history";
 }
 
 function applyMember(

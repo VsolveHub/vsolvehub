@@ -24,6 +24,7 @@ from apps.assignments.models import Reservation
 from apps.carts.item_inputs import current_item_inputs
 from apps.carts.models import Cart, CartItem, ServiceCompatibilityRule
 from apps.catalog.models import A1VariantConfiguration
+from apps.identity.account_status import pending_deletion_user_ids
 from apps.locations.models import ServiceArea
 from apps.partners.models import PartnerApplication, PartnerProfile
 from apps.partners.selectors import partner_available_during
@@ -144,7 +145,7 @@ def _eligible_partner_ids(
     starts_at: datetime,
     duration_minutes: int,
 ) -> tuple[UUID, ...]:
-    candidates = PartnerProfile.objects.filter(
+    candidates = PartnerProfile.objects.exclude(user_id__in=pending_deletion_user_ids()).filter(
         application__status=PartnerApplication.Status.APPROVED,
         service_area_links__service_area=area,
         service_area_links__is_active=True,
