@@ -66,7 +66,7 @@ export function StayReservationDetailSheet({
     nights > 0 && typeof total === "number" ? Math.round(total / nights) : null;
 
   const badgeTone = stayReservationTone(reservation.status);
-  const badgeLabel = stayReservationStatusLabel(reservation.status);
+  const badgeLabel = stayReservationStatusLabel(reservation.status, t);
 
   const handleCall = () => {
     if (reservation.customer_phone) {

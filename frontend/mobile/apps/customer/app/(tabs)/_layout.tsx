@@ -66,6 +66,8 @@ export default function TabsLayout() {
   const assistantHidden =
     pathname.startsWith("/ai-chat") ||
     ASSISTANT_HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  // On a phone, a stay page has a fixed Enquire / Visit bar; the floating pop-ups would sit on top of it.
+  const coversStayActions = !isDesktop && /^\/stays\/[^/]+/.test(pathname);
   const assistantAlerts = useMobileAssistantAlerts({
     activeOnChat: pathname.startsWith("/ai-chat") || assistantOpen,
     enabled: !assistantHidden,
@@ -411,7 +413,7 @@ export default function TabsLayout() {
       {assistantOpen && !assistantHidden ? (
         <AssistantPopup isDesktop={isDesktop} onClose={() => setAssistantOpen(false)} />
       ) : null}
-      {!assistantOpen && !assistantHidden && assistantAlerts.latestUnread ? (
+      {!assistantOpen && !assistantHidden && !coversStayActions && assistantAlerts.latestUnread ? (
         <ReplyPeekBanner
           mode={assistantAlerts.mode}
           message={assistantAlerts.latestUnread}
@@ -420,7 +422,7 @@ export default function TabsLayout() {
           onOpen={openAssistant}
           onDismiss={assistantAlerts.dismissPeek}
         />
-      ) : !assistantOpen && !assistantHidden && assistantAlerts.nudgeVisible && nudgeAllowedOn(pathname) ? (
+      ) : !assistantOpen && !assistantHidden && !coversStayActions && assistantAlerts.nudgeVisible && nudgeAllowedOn(pathname) ? (
         <AssistantNudgePill
           isDesktop={isDesktop}
           bottomOffset={Math.max(8, insets.bottom) + 84}

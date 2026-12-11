@@ -1,216 +1,127 @@
-import { useQuery } from "@tanstack/react-query";
 import { COLOR_TOKENS, Button, EmptyState, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import { describeError, usePagedList } from "@vsolve/query/native";
+import { useAuthStore } from "@vsolve/mobile-core";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ArrowLeft, Plus } from "lucide-react-native";
+import { CalendarClock, MessageSquare } from "lucide-react-native";
+import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 
-import type { StayEnquiry, StayReservation, StayVisit } from "../model";
-import {
-  fetchMyStayEnquiries,
-  fetchMyStayReservations,
-  fetchMyStayVisits,
-} from "../queries";
+import { fetchMyStayEnquiriesPage, fetchMyStayVisitsPage } from "../queries";
 import { StayEnquiryCard } from "./stay-enquiry-card";
-import { StayReservationCard } from "./stay-reservation-card";
+import { StaySignInCard } from "./stay-sign-in-card";
 import { StayVisitCard } from "./stay-visit-card";
 
-type Tab = "enquiries" | "visits" | "reservations";
+type Tab = "enquiries" | "visits";
 
+const TABS = [
+  { key: "enquiries", label: "Enquiries", Icon: MessageSquare },
+  { key: "visits", label: "Visits", Icon: CalendarClock },
+] as const;
+
+/**
+ * "My stays": the guest's enquiries and visits, one tab each. The lists use the same keys as the
+ * Activity hub and the cards, so withdrawing or cancelling refreshes the list underneath.
+ */
 export function StayMineScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
-  const requested = params?.tab;
-  const activeTab: Tab =
-    requested === "visits" || requested === "reservations" ? requested : "enquiries";
+  const [tab, setTab] = useState<Tab>(params?.tab === "visits" ? "visits" : "enquiries");
+  const status = useAuthStore((state) => state.status);
+  const signedIn = status === "signedIn";
 
-  const setTab = (next: Tab) => {
-    router.setParams({ tab: next });
+  const enquiries = usePagedList(["my-stay-enquiries"], (cursor) => fetchMyStayEnquiriesPage(cursor), {
+    enabled: signedIn && tab === "enquiries",
+  });
+  const visits = usePagedList(["my-stay-visits"], (cursor) => fetchMyStayVisitsPage(cursor), {
+    enabled: signedIn && tab === "visits",
+  });
+  const active = tab === "enquiries" ? enquiries : visits;
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    if (!signedIn) return;
+    setRefreshing(true);
+    try {
+      await active.refetch();
+    } finally {
+      setRefreshing(false);
+    }
   };
+  const count = active.items.length;
 
-  const enquiries = useQuery({
-    queryKey: ["my-stay-enquiries-list"],
-    queryFn: fetchMyStayEnquiries,
-  });
-  const visits = useQuery({
-    queryKey: ["my-stay-visits-list"],
-    queryFn: fetchMyStayVisits,
-  });
-  const reservations = useQuery({
-    queryKey: ["my-stay-reservations-list"],
-    queryFn: fetchMyStayReservations,
-  });
-
-  const enquiryRows = (enquiries.data as StayEnquiry[]) ?? [];
-  const visitRows = (visits.data as StayVisit[]) ?? [];
-  const reservationRows = (reservations.data as StayReservation[]) ?? [];
-
-  // Match web tab counts: openVisits filters REQUESTED or ACCEPTED
-  const openVisits = visitRows.filter(
-    (v) => v.status === "REQUESTED" || v.status === "ACCEPTED",
-  );
-
-  const tabs: { key: Tab; label: string }[] = [
-    { key: "enquiries", label: `Enquiries (${enquiryRows.length})` },
-    { key: "visits", label: `Visits (${openVisits.length})` },
-    ...(reservationRows.length > 0
-      ? [
-          {
-            key: "reservations" as const,
-            label: `Reservations (${reservationRows.length})`,
-          },
-        ]
-      : []),
-  ];
-
-  const current =
-    activeTab === "visits"
-      ? visits
-      : activeTab === "reservations"
-        ? reservations
-        : enquiries;
-
-  const isRefreshing =
-    enquiries.isRefetching || visits.isRefetching || reservations.isRefetching;
-
-  const handleRefresh = () => {
-    void enquiries.refetch();
-    void visits.refetch();
-    void reservations.refetch();
-  };
-
-  const exploreButton = (
-    <Button
-      variant="primary"
-      size="sm"
-      onPress={() => router.push("/stays" as never)}
-      className="mt-2"
-    >
-      Explore Rooms & Stays
-    </Button>
-  );
+  let body;
+  if (status === "loading") {
+    body = <Skeleton className="h-40 w-full" />;
+  } else if (!signedIn) {
+    body = <StaySignInCard title="Sign in to see your stays" message="Your enquiries and visits appear here." />;
+  } else if (active.error) {
+    body = (
+      <ErrorState
+        title="Could not load your stays"
+        message={describeError(active.error, "read").message}
+        actionLabel="Retry"
+        onAction={() => void active.refetch()}
+      />
+    );
+  } else if (active.isLoading) {
+    body = <Skeleton className="h-40 w-full" />;
+  } else if (count === 0) {
+    body = (
+      <EmptyState
+        title={tab === "enquiries" ? "No enquiries yet" : "No visits yet"}
+        description="Find a room and contact its owner."
+      />
+    );
+  } else {
+    body = (
+      <>
+        {tab === "enquiries"
+          ? enquiries.items.map((enquiry) => <StayEnquiryCard key={enquiry.id} enquiry={enquiry} />)
+          : visits.items.map((visit) => <StayVisitCard key={visit.id} visit={visit} />)}
+        {active.hasMore ? (
+          <Button variant="secondary" loading={active.loadingMore} onPress={active.loadMore}>
+            Show more
+          </Button>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <ScrollView
       className="flex-1 bg-canvas"
-      contentContainerClassName="gap-5 px-4 py-4 pb-16"
-      refreshControl={
-        <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
-      }
+      contentContainerClassName="gap-6 px-4 py-8 pb-28"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
     >
-      {/* Top Header */}
-      <View className="flex-row items-center justify-between">
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            if (router.canGoBack()) {
-              router.back();
-            } else {
-              router.push("/stays" as never);
-            }
-          }}
-          className="flex-row items-center gap-1.5"
-        >
-          <ArrowLeft size={16} color={COLOR_TOKENS.text} />
-          <Text className="text-xs font-bold text-navy-900">Back to Stays</Text>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push("/stays" as never)}
-          className="flex-row items-center gap-1 rounded-full bg-brand/10 px-3 py-1.5 active:bg-brand/20"
-        >
-          <Plus size={14} color={COLOR_TOKENS.actionStrong} />
-          <Text className="text-xs font-bold text-brand">Browse Stays</Text>
-        </Pressable>
-      </View>
-
-      <View className="gap-1">
-        <Text className="text-2xl font-black text-navy-900">My Stays</Text>
-        <Text className="text-xs text-text-secondary">
-          Your enquiries and visits, with the owner&apos;s number to call.
+      <View className="flex-row items-center justify-between gap-3">
+        <Text accessibilityRole="header" className="text-2xl font-bold text-text">
+          My stays
         </Text>
+        <Pressable accessibilityRole="link" onPress={() => router.push("/stays" as never)} className="min-h-11 justify-center">
+          <Text className="text-sm font-bold text-text-link">Browse stays</Text>
+        </Pressable>
       </View>
 
-      {/* Tabs */}
-      <View className="flex-row flex-wrap gap-2 border-b border-line pb-2">
-        {tabs.map((tab) => {
-          const isSelected = activeTab === tab.key;
+      <View accessibilityRole="tablist" className="flex-row gap-2 rounded-control bg-surface-sunken p-1">
+        {TABS.map(({ key, label, Icon }) => {
+          const selected = tab === key;
           return (
             <Pressable
-              key={tab.key}
-              onPress={() => setTab(tab.key)}
-              className={`rounded-full px-4 py-1.5 border ${
-                isSelected
-                  ? "border-navy-900 bg-navy-900"
-                  : "border-line bg-surface active:bg-surface-hover"
+              key={key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              onPress={() => setTab(key)}
+              className={`min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-control px-3 ${
+                selected ? "bg-surface shadow-xs" : ""
               }`}
             >
-              <Text
-                className={`text-xs font-bold ${
-                  isSelected ? "text-white" : "text-text-secondary"
-                }`}
-              >
-                {tab.label}
-              </Text>
+              <Icon size={16} color={selected ? COLOR_TOKENS.action : COLOR_TOKENS.textSecondary} />
+              <Text className={`text-sm font-bold ${selected ? "text-action" : "text-text-secondary"}`}>{label}</Text>
             </Pressable>
           );
         })}
       </View>
 
-      {/* Loading Skeletons */}
-      {current.isLoading ? (
-        <View className="gap-4">
-          <Skeleton className="h-32 w-full rounded-2xl" />
-          <Skeleton className="h-32 w-full rounded-2xl" />
-        </View>
-      ) : current.error ? (
-        <ErrorState
-          title="Could not load your stays"
-          message={(current.error as Error).message}
-          actionLabel="Retry"
-          onAction={handleRefresh}
-        />
-      ) : activeTab === "visits" ? (
-        visitRows.length === 0 ? (
-          <EmptyState
-            title="No visits yet"
-            description="Open a property and choose “Schedule a visit” to see it in person."
-            action={exploreButton}
-          />
-        ) : (
-          <View className="gap-4">
-            {visitRows.map((visit) => (
-              <StayVisitCard key={visit.id} visit={visit} />
-            ))}
-          </View>
-        )
-      ) : activeTab === "reservations" ? (
-        reservationRows.length === 0 ? (
-          <EmptyState
-            title="No reservations yet"
-            description="Your confirmed bookings and payment history will appear here."
-            action={exploreButton}
-          />
-        ) : (
-          <View className="gap-4">
-            {reservationRows.map((res) => (
-              <StayReservationCard key={res.id} reservation={res} />
-            ))}
-          </View>
-        )
-      ) : enquiryRows.length === 0 ? (
-        <EmptyState
-          title="No enquiries yet"
-          description="Enquire about a room and the owner's number appears here."
-          action={exploreButton}
-        />
-      ) : (
-        <View className="gap-4">
-          {enquiryRows.map((enquiry) => (
-            <StayEnquiryCard key={enquiry.id} enquiry={enquiry} />
-          ))}
-        </View>
-      )}
+      <View className="gap-4">{body}</View>
     </ScrollView>
   );
 }

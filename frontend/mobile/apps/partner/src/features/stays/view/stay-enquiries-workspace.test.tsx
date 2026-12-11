@@ -63,8 +63,8 @@ it("loads the next cursor without losing the first enquiry", async () => {
   expect(await screen.findByText("Priya")).toBeTruthy(); expect(screen.getByText("Rajesh")).toBeTruthy();
   expect(mockFetch).toHaveBeenCalledWith("SUBMITTED,RESPONDED", "page2");
 });
-it("opens the matching Details panel and books the actual preferred room", async () => {
-  await mount(); await screen.findByText("Rajesh"); await fireEvent.press(screen.getByText("Details"));
+it("opens the details panel from the card and books the actual preferred room", async () => {
+  await mount(); await screen.findByText("Rajesh"); await fireEvent.press(screen.getByText("Rajesh"));
   expect(screen.getByText("Wants to stay")).toBeTruthy(); expect(screen.getByText("Enquiry received")).toBeTruthy();
   await fireEvent.press(screen.getByText("Mark as Booked"));
   expect(await screen.findByText("101 · Single Room")).toBeTruthy();

@@ -11,7 +11,7 @@ import { DesktopSiteFooter } from "@/features/session/view/desktop-site-footer";
 import { PlaceFilter } from "@/features/browse/place-filter";
 import { EMPTY_PLACE, placeKey, placeQuery, type PlaceFilterValue } from "@/features/browse/nearby";
 
-import { formatPaise, pricePeriodOf, roomOccupancyLabel, stayLengthLabel, type StayPropertySummary } from "../model";
+import { pricePeriodOf, roomOccupancyLabel, startingPriceText, stayLengthLabel, type StayPropertySummary } from "../model";
 import { fetchStays, fetchStayTaxonomy } from "../queries";
 import { useSavedItems } from "../use-saved-items";
 import { getAmenityIcon } from "./amenity-icon";
@@ -652,31 +652,17 @@ function DesktopStayCard({ property }: { property: StayPropertySummary }) {
   const isHearted = saved.isSaved(property.id);
 
   const period = pricePeriodOf(property.price_period);
-  const minRate =
-    property.units && property.units.length > 0
-      ? property.units.reduce(
-          (min, u) => (u.nightly_rate_paise < min ? u.nightly_rate_paise : min),
-          property.units[0]?.nightly_rate_paise ?? 0,
-        )
-      : property.min_price_paise ?? 0;
-
-  const rawMedia = (property as { media?: { url?: string }[] }).media;
+  const hero =
+    (Array.isArray((property as { media?: { url?: string }[] }).media) &&
+      (property as { media: { url?: string }[] }).media[0]?.url) ||
+    property.units?.[0]?.media?.[0]?.url;
   // The listing's own photo and host, or nothing, as on the web: never a stand-in.
-  const imageUrl = resolveImageUrl(
-    (Array.isArray(rawMedia) && rawMedia[0]?.url) || property.image_urls?.[0],
-  );
+  const imageUrl = resolveImageUrl(hero || undefined);
 
-  const hostName =
-    property.host_name ||
-    property.partner?.company_name ||
-    property.partner?.full_name ||
-    null;
+  const hostName = property.host_name || null;
 
-  const rawPref =
-    property.tenant_preference ||
-    (typeof property.structured_fields?.tenant_preference === "string"
-      ? property.structured_fields.tenant_preference
-      : undefined);
+  const fields = property.structured_fields as { tenant_preference?: unknown } | null | undefined;
+  const rawPref = typeof fields?.tenant_preference === "string" ? fields.tenant_preference : undefined;
   const tenantLabel =
     rawPref === "BACHELOR_MALE"
       ? "Bachelor (M)"
@@ -821,12 +807,7 @@ function DesktopStayCard({ property }: { property: StayPropertySummary }) {
       <View className="mt-5 border-t border-[#F1EFEA] pt-4">
         <View className="flex-row items-end justify-between">
           <View className="flex-1 pr-2">
-            <View className="flex-row items-baseline gap-1">
-              <Text className="text-xl font-extrabold text-navy-900">{formatPaise(minRate)}</Text>
-              <Text className="text-xs font-medium text-[#6B6560]">
-                / {period === "NIGHT" ? "night" : "month"}
-              </Text>
-            </View>
+            <Text className="text-xl font-extrabold text-navy-900">{startingPriceText(property)}</Text>
             <Text numberOfLines={1} className="mt-0.5 text-[11px] font-medium text-[#8C827A]">
               {typeof property.min_stay_nights === "number" && property.min_stay_nights > 1
                 ? `Minimum stay ${stayLengthLabel(property.min_stay_nights, period)} · `

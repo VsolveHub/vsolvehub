@@ -1,9 +1,21 @@
 /// <reference types="nativewind/types" />
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 
 import { Button } from "./button";
 import { Text } from "./text";
+
+/** The row marked in a picker: the caller's value again each time it changes or the sheet opens. */
+function usePickerSelection(value: string | undefined, open: boolean, fallback: string) {
+  const [selected, setSelected] = useState(value || fallback);
+  const [seen, setSeen] = useState({ value, open });
+  // Adjusted while rendering, not in an effect, so the old row is never painted first.
+  if (seen.value !== value || seen.open !== open) {
+    setSeen({ value, open });
+    if (value) setSelected(value);
+  }
+  return [selected, setSelected] as const;
+}
 
 export interface TouchDatePickerProps {
   open: boolean;
@@ -26,7 +38,7 @@ export function TouchDatePicker({
 }: TouchDatePickerProps) {
   // Generate dates for next 30 days
   const today = new Date();
-  const dates: Array<{ dateString: string; label: string; sublabel: string; disabled: boolean }> = [];
+  const dates: { dateString: string; label: string; sublabel: string; disabled: boolean }[] = [];
 
   for (let i = 0; i < 30; i++) {
     const d = new Date(today);
@@ -50,13 +62,7 @@ export function TouchDatePicker({
     });
   }
 
-  const [selected, setSelected] = useState(value || dates.find((d) => !d.disabled)?.dateString || dates[0]?.dateString || "");
-
-  useEffect(() => {
-    if (value) {
-      setSelected(value);
-    }
-  }, [value, open]);
+  const [selected, setSelected] = usePickerSelection(value, open, dates.find((d) => !d.disabled)?.dateString || dates[0]?.dateString || "");
 
   const handleConfirm = () => {
     onChange(selected);
@@ -155,13 +161,7 @@ export function TouchTimePicker({
     if (hour !== 20) slots.push(`${hh}:30`);
   }
 
-  const [selected, setSelected] = useState(value || "10:00");
-
-  useEffect(() => {
-    if (value) {
-      setSelected(value);
-    }
-  }, [value, open]);
+  const [selected, setSelected] = usePickerSelection(value, open, "10:00");
 
   const formatSlot = (timeStr: string) => {
     const [h, m] = timeStr.split(":").map(Number);

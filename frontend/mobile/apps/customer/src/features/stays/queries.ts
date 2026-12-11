@@ -1,4 +1,4 @@
-import { request } from "@vsolve/api-client";
+import { request, type Schemas } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
 import type { Page } from "@vsolve/query/native";
 
@@ -39,6 +39,7 @@ export function fetchStays(params?: StayFilterParams): Promise<StayPropertySumma
           food: params?.food,
           min_price: params?.min_price,
           max_price: params?.max_price,
+          price_period: params?.price_period,
           tenant_preference: params?.tenant_preference,
           lat: params?.lat,
           lng: params?.lng,
@@ -67,11 +68,10 @@ export function fetchStayQuote(params: {
   property_id: string;
   check_in: string;
   length: number;
-  guest_count?: number;
+  price_period: Schemas["StayPrice"]["period"];
+  guest_count: number;
   unit_id?: string | null;
 }): Promise<StayQuote> {
-  const sanitizedUnitId =
-    params.unit_id === "" || params.unit_id === null ? undefined : params.unit_id;
   return request(() =>
     getApiClient().GET("/api/v1/stays/quote", {
       params: {
@@ -79,42 +79,18 @@ export function fetchStayQuote(params: {
           property_id: params.property_id,
           check_in: params.check_in,
           length: params.length,
-          unit_id: sanitizedUnitId,
+          price_period: params.price_period,
+          guest_count: params.guest_count,
+          unit_id: params.unit_id ?? undefined,
         },
       },
     }),
   ) as unknown as Promise<StayQuote>;
 }
 
-export function createStayEnquiry(payload: {
-  property_id: string;
-  check_in: string;
-  length: number;
-  guest_count?: number;
-  adult_count?: number;
-  child_count?: number;
-  message?: string;
-  unit_id?: string | null;
-  look_id?: string | null;
-}): Promise<StayEnquiry> {
-  const sanitizedUnitId =
-    payload.unit_id === "" || payload.unit_id === null ? undefined : payload.unit_id;
-  const sanitizedLookId =
-    payload.look_id === "" || payload.look_id === null ? undefined : payload.look_id;
+export function createStayEnquiry(payload: Schemas["CreateEnquiryRequest"]): Promise<StayEnquiry> {
   return request(() =>
-    getApiClient().POST("/api/v1/stays/enquire", {
-      body: {
-        property_id: payload.property_id,
-        check_in: payload.check_in,
-        length: payload.length,
-        guest_count: payload.guest_count ?? 1,
-        ...(payload.adult_count !== undefined && { adult_count: payload.adult_count }),
-        ...(payload.child_count !== undefined && { child_count: payload.child_count }),
-        message: payload.message ?? "",
-        unit_id: sanitizedUnitId,
-        look_id: sanitizedLookId,
-      },
-    }),
+    getApiClient().POST("/api/v1/stays/enquire", { body: payload }),
   ) as unknown as Promise<StayEnquiry>;
 }
 
@@ -154,16 +130,12 @@ export function fetchMyStayVisitsPage(cursor?: string): Promise<Page<StayVisit>>
   ) as unknown as Promise<Page<StayVisit>>;
 }
 
-export async function fetchVisitSlots(propertyId: string): Promise<StayVisitSlot[]> {
-  const data = await request(() =>
+export function fetchVisitSlots(propertyId: string): Promise<Schemas["VisitAvailabilityDay"][]> {
+  return request(() =>
     getApiClient().GET("/api/v1/stays/{key}/visit-slots", {
       params: { path: { key: propertyId } },
     }),
-  );
-  if (Array.isArray(data)) {
-    return data as unknown as StayVisitSlot[];
-  }
-  return [];
+  ) as unknown as Promise<Schemas["VisitAvailabilityDay"][]>;
 }
 
 export function createStayVisit(payload: {

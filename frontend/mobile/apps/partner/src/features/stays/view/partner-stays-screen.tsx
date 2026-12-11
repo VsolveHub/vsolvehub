@@ -1,180 +1,90 @@
 import { Badge, Button } from "./stays-controls";
 import { EmptyState, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock } from "lucide-react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 
 import {
-  type PartnerStayVisit,
-  type StayEnquiry,
+  stayPropertyTypes,
   type StayProperty,
   type StayReservation,
   type StayReservationAction,
-  type VisitDeclineReason,
-  clockWindow,
-  dayLabel,
+  type StayTaxonomyVariant,
 } from "../model";
 import {
-  cancelPartnerStayEnquiry,
-  confirmPartnerStayEnquiry,
-  fetchPartnerStayEnquiries,
   fetchPartnerStayProperties,
   fetchPartnerStayReservations,
   fetchPartnerStaySummary,
-  fetchPartnerStayVisits,
+  fetchStayTaxonomy,
   partnerStayReservationAction,
-  partnerStayRoomAction,
-  partnerStayVisitAction,
-  respondPartnerStayEnquiry,
 } from "../queries";
-import { THEME_COLORS } from "../theme-colors";
 import { PropertyCard } from "./property-card";
-import { EnquiryCard } from "./enquiry-card";
-import { VisitCard } from "./visit-card";
 import { StayReservationCard } from "./stay-reservation-card";
-import { PropertySheet } from "./property-sheet";
 import { VisitingHoursSheet } from "./visiting-hours-sheet";
 import { StaySummaryCards } from "./stay-summary-cards";
-import { StayEnquiryDetailSheet } from "./stay-enquiry-detail-sheet";
 import { StayReservationDetailSheet } from "./stay-reservation-detail-sheet";
-
-const OPEN_ENQUIRY = new Set(["SUBMITTED", "RESPONDED"]);
-
-type EnquiryFilter = "OPEN" | "CONFIRMED" | "CLOSED" | "ALL";
-
-const VISIT_FILTERS = [
-  { value: "REQUESTED", label: "To answer" },
-  { value: "ACCEPTED", label: "Accepted" },
-  { value: "CLOSED", label: "Closed" },
-] as const;
-type VisitFilter = (typeof VISIT_FILTERS)[number]["value"];
 
 export function PartnerStaysScreen({
   initialTab = "properties",
 }: {
-  initialTab?: "properties" | "enquiries" | "visits" | "bookings";
+  initialTab?: "properties" | "bookings";
 }) {
   const tr = useT();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<"properties" | "enquiries" | "visits" | "bookings">(initialTab);
+  // Enquiries and visits have their own pages; this one is the dashboard, or the bookings list.
+  const bookings = initialTab === "bookings";
 
   // Property sub-filters & sheets
   const [showArchived, setShowArchived] = useState(false);
-  const [propertySheetOpen, setPropertySheetOpen] = useState(false);
-  const [editingProperty, setEditingProperty] = useState<StayProperty | null>(null);
-
 
   // Visiting Hours Sheet
   const [visitingHoursSheetOpen, setVisitingHoursSheetOpen] = useState(false);
   const [visitingHoursProperty, setVisitingHoursProperty] = useState<StayProperty | null>(null);
 
-  // Enquiries & Detail Sheet
-  const [enquiryFilter, setEnquiryFilter] = useState<EnquiryFilter>("OPEN");
-  const [selectedEnquiry, setSelectedEnquiry] = useState<StayEnquiry | null>(null);
-
-  // Visits Filter
-  const [visitFilter, setVisitFilter] = useState<VisitFilter>("REQUESTED");
   const [actionError, setActionError] = useState<string | null>(null);
 
   // Reservations Detail Sheet
   const [selectedReservation, setSelectedReservation] = useState<StayReservation | null>(null);
 
-  // Queries
+  // Queries. The summary shares its key with the cards, so pull-to-refresh reloads what they show.
   const summaryQuery = useQuery({
-    queryKey: ["partner-stay-summary"],
+    queryKey: ["partner-stays", "summary"],
     queryFn: fetchPartnerStaySummary,
+    enabled: !bookings,
   });
 
   const propertiesQuery = useQuery({
     queryKey: ["partner-stay-properties"],
     queryFn: fetchPartnerStayProperties,
+    enabled: !bookings,
   });
 
-  const enquiriesQuery = useQuery({
-    queryKey: ["partner-stay-enquiries"],
-    queryFn: fetchPartnerStayEnquiries,
+  // Each type's questions and facilities, for "Edit details". Same key as the add-property pages.
+  const taxonomyQuery = useQuery({
+    queryKey: ["partner-stays", "taxonomy"],
+    queryFn: fetchStayTaxonomy,
+    enabled: !bookings,
   });
+  const variantById = useMemo(() => {
+    const map = new Map<string, StayTaxonomyVariant>();
+    for (const type of stayPropertyTypes(taxonomyQuery.data ?? [])) map.set(type.variant.id, type.variant);
+    return map;
+  }, [taxonomyQuery.data]);
 
-  const visitsQuery = useQuery({
-    queryKey: ["partner-stay-visits"],
-    queryFn: fetchPartnerStayVisits,
-  });
+  // As on the website, a host with nothing listed yet goes straight to adding a property.
+  const firstListing = !bookings && propertiesQuery.isSuccess && propertiesQuery.data.length === 0;
+  useFocusEffect(
+    useCallback(() => {
+      if (firstListing) router.replace("/stays/new");
+    }, [firstListing, router]),
+  );
 
   const reservationsQuery = useQuery({
     queryKey: ["partner-stay-reservations"],
     queryFn: fetchPartnerStayReservations,
-  });
-
-  const invalidateAll = () => {
-    void queryClient.invalidateQueries({ queryKey: ["partner-stay-properties"] });
-    void queryClient.invalidateQueries({ queryKey: ["partner-stay-summary"] });
-    void queryClient.invalidateQueries({ queryKey: ["partner-stay-enquiries"] });
-    void queryClient.invalidateQueries({ queryKey: ["partner-stay-visits"] });
-    void queryClient.invalidateQueries({ queryKey: ["partner-stay-reservations"] });
-  };
-
-  // Mutations
-  const enquiryMutation = useMutation({
-    mutationFn: ({
-      id,
-      action,
-      note,
-      roomId,
-    }: {
-      id: string;
-      action: "booked" | "not_available" | "cancel";
-      note?: string;
-      roomId?: string | null;
-    }) => {
-      if (action === "booked") return confirmPartnerStayEnquiry(id, roomId);
-      if (action === "not_available") return respondPartnerStayEnquiry(id, note ?? "", true);
-      return cancelPartnerStayEnquiry(id);
-    },
-    onSuccess: () => {
-      setActionError(null);
-      setSelectedEnquiry(null);
-      invalidateAll();
-    },
-    onError: (err: any) => setActionError(err?.message || "Failed to update enquiry"),
-  });
-
-  const visitMutation = useMutation({
-    mutationFn: ({
-      id,
-      action,
-      reason,
-      note,
-    }: {
-      id: string;
-      action: "accept" | "decline";
-      reason?: VisitDeclineReason;
-      note?: string;
-    }) => partnerStayVisitAction(id, action, { reason, note }),
-    onSuccess: () => {
-      setActionError(null);
-      invalidateAll();
-    },
-    onError: (err: any) => setActionError(err?.message || "Failed to update visit"),
-  });
-
-  const roomBookMutation = useMutation({
-    mutationFn: ({
-      roomId,
-      visitId,
-      guestName,
-    }: {
-      roomId: string;
-      visitId: string;
-      guestName?: string;
-    }) => partnerStayRoomAction(roomId, "book", { occupant_name: guestName }),
-    onSuccess: () => {
-      setActionError(null);
-      invalidateAll();
-    },
-    onError: (err: any) => setActionError(err?.message || "Failed to book room"),
+    enabled: bookings,
   });
 
   const reservationMutation = useMutation({
@@ -190,106 +100,87 @@ export function PartnerStaysScreen({
     onSuccess: () => {
       setActionError(null);
       setSelectedReservation(null);
-      invalidateAll();
+      void queryClient.invalidateQueries({ queryKey: ["partner-stay-reservations"] });
+      void queryClient.invalidateQueries({ queryKey: ["partner-stay-properties"] });
+      void queryClient.invalidateQueries({ queryKey: ["partner-stays"] });
     },
-    onError: (err: any) => setActionError(err?.message || "Failed to update reservation"),
+    onError: (err: Error) => setActionError(err.message),
   });
 
-  const isRefreshing =
-    propertiesQuery.isRefetching ||
-    summaryQuery.isRefetching ||
-    enquiriesQuery.isRefetching ||
-    visitsQuery.isRefetching ||
-    reservationsQuery.isRefetching;
+  const isRefreshing = bookings
+    ? reservationsQuery.isRefetching
+    : propertiesQuery.isRefetching || summaryQuery.isRefetching;
 
   const onRefresh = () => {
+    if (bookings) {
+      void reservationsQuery.refetch();
+      return;
+    }
     void propertiesQuery.refetch();
     void summaryQuery.refetch();
-    void enquiriesQuery.refetch();
-    void visitsQuery.refetch();
-    void reservationsQuery.refetch();
   };
 
-  // Filter properties (Active vs Archived)
   const properties = useMemo(() => propertiesQuery.data ?? [], [propertiesQuery.data]);
-  const currentProperties = useMemo(() => properties.filter((p) => p.listing_status !== "ARCHIVED"), [properties]);
-  const archivedProperties = useMemo(() => properties.filter((p) => p.listing_status === "ARCHIVED"), [properties]);
-  const renderProperty = (property: StayProperty) => (
+  const current = properties.filter((p) => p.listing_status !== "ARCHIVED");
+  const archived = properties.filter((p) => p.listing_status === "ARCHIVED");
+
+  const propertyCard = (property: StayProperty) => (
     <PropertyCard
       key={property.id}
       property={property}
-      onEditDetails={(p) => {
-        setEditingProperty(p);
-        setPropertySheetOpen(true);
-      }}
-      onManageRooms={(p) => {
-        router.push(`/stays/properties/${p.id}/rooms`);
-      }}
+      variant={variantById.get(variantIdOf(property))}
+      onManageRooms={(p) => router.push(`/stays/properties/${p.id}/rooms`)}
       onVisitingHours={(p) => {
         setVisitingHoursProperty(p);
         setVisitingHoursSheetOpen(true);
       }}
-      onManagePhotos={(p) => {
-        setEditingProperty(p);
-        setPropertySheetOpen(true);
-      }}
     />
   );
 
-  // Filter enquiries
-  const allEnquiries = useMemo(() => enquiriesQuery.data ?? [], [enquiriesQuery.data]);
-  const filteredEnquiries = useMemo(() => {
-    return allEnquiries.filter((e) => {
-      const s = e.status ?? "";
-      if (enquiryFilter === "ALL") return true;
-      if (enquiryFilter === "OPEN") return OPEN_ENQUIRY.has(s);
-      if (enquiryFilter === "CONFIRMED") return s === "CONFIRMED";
-      return !OPEN_ENQUIRY.has(s) && s !== "CONFIRMED";
-    });
-  }, [allEnquiries, enquiryFilter]);
-
-  const openEnquiriesCount = allEnquiries.filter((e) => OPEN_ENQUIRY.has(e.status ?? "")).length;
-
-  // Filter & group visits by date + slot
-  const allVisits = useMemo(() => visitsQuery.data ?? [], [visitsQuery.data]);
-  const filteredVisits = useMemo(() => {
-    return allVisits.filter((v) => {
-      const s = v.status ?? "";
-      if (visitFilter === "CLOSED") return s !== "REQUESTED" && s !== "ACCEPTED";
-      return s === visitFilter;
-    });
-  }, [allVisits, visitFilter]);
-
-  const visitGroups = useMemo(() => {
-    const map = new Map<string, PartnerStayVisit[]>();
-    for (const v of filteredVisits) {
-      const key = `${v.visit_date}|${v.start_time}|${v.end_time}|${v.property?.id || v.property_title || ""}`;
-      map.set(key, [...(map.get(key) ?? []), v]);
-    }
-    const list = [...map.values()];
-    return visitFilter === "CLOSED" ? list.reverse() : list;
-  }, [filteredVisits, visitFilter]);
-
-  const requestedVisitsCount = allVisits.filter((v) => v.status === "REQUESTED").length;
-
-  // Reservations
   const allReservations = useMemo(() => reservationsQuery.data ?? [], [reservationsQuery.data]);
-return (
+
+  return (
     <View className="flex-1 bg-canvas">
       <ScrollView showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="mx-auto w-full max-w-5xl gap-6 px-4 py-6 pb-24"
+        contentContainerClassName="mx-auto w-full max-w-5xl gap-4 px-4 py-4 pb-24"
+        // "Edit details" opens inside a card: a tap on Save with the keyboard up still saves.
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />}
       >
-        <View className="flex-row flex-wrap items-center justify-between gap-3">
-          <View className="flex-row flex-wrap items-center gap-2">
-            <Text accessibilityRole="header" className="text-2xl font-extrabold text-navy-900">{tr("stays.workspace.heading")}</Text>
-            {/* No plans are sold at launch (owner, 8 December 2026): every host is on the free plan. */}
-            <Badge tone="success">{tr("stays.plan.free")}</Badge>
+        {bookings ? (
+          <View>
+            <Text accessibilityRole="header" className="text-xl font-extrabold text-navy-900">{tr("stays.bookings.heading")}</Text>
+            <Text className="mt-1 text-sm text-text-secondary">{tr("stays.bookings.intro")}</Text>
           </View>
-          <Button onPress={() => { setEditingProperty(null); setPropertySheetOpen(true); }}>{tr("stays.workspace.addProperty")}</Button>
+        ) : (
+          <View className="flex-row items-center justify-between gap-3">
+            <View className="min-w-0 flex-1 items-start gap-1">
+              <Text accessibilityRole="header" className="text-xl font-extrabold text-navy-900">{tr("stays.workspace.heading")}</Text>
+              {/* No plans are sold at launch (owner, 8 December 2026): every host is on the free plan. */}
+              <Badge tone="success">{tr("stays.plan.free")}</Badge>
+            </View>
+            <Button size="sm" onPress={() => router.push("/stays/new")}>{tr("stays.workspace.addProperty")}</Button>
+          </View>
+        )}
+        <View accessibilityRole="tablist" accessibilityLabel={tr("stays.sections.ariaLabel")} className="flex-row gap-1 rounded-control bg-surface-sunken p-1 lg:hidden">
+          {(["properties", "enquiries", "visits"] as const).map((item) => {
+            const selected = !bookings && item === "properties";
+            return (
+              <Pressable
+                key={item}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  if (!selected) router.push(item === "properties" ? "/stays" : `/stays/${item}`);
+                }}
+                className={cn("min-h-10 flex-1 items-center justify-center rounded-control px-3", selected && "bg-surface shadow-sm")}
+              >
+                <Text className={cn("text-sm font-bold tracking-tight", selected ? "text-text" : "text-text-secondary")}>{tr(`stays.sections.${item}`)}</Text>
+              </Pressable>
+            );
+          })}
         </View>
-        <View className="flex-row gap-1 rounded-control bg-surface-sunken p-1 lg:hidden">{(["properties", "enquiries", "visits"] as const).map(item => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: tab === item }} onPress={() => { setTab(item); if (item !== "properties") router.push('/stays/' + item); }} className={cn("min-h-10 flex-1 items-center justify-center rounded-control px-3", tab === item && "bg-surface shadow-sm")}><Text className={cn("text-sm font-bold tracking-tight", tab === item ? "text-text" : "text-text-secondary")}>{tr('stays.sections.' + item)}</Text></Pressable>)}</View>
 
         {actionError ? (
           <View className="mb-3 rounded-lg bg-rose-50 p-3">
@@ -297,11 +188,9 @@ return (
           </View>
         ) : null}
 
-        {/* ===================== TAB: PROPERTIES ===================== */}
-        {tab === "properties" && (
+        {!bookings && (
           <View className="flex-col gap-4">
-            {/* Top Summary Cards */}
-            <StaySummaryCards onSelectTab={(t) => setTab(t)} />
+            {properties.length > 0 ? <StaySummaryCards /> : null}
 
             {propertiesQuery.isLoading ? (
               <View className="py-12 items-center">
@@ -314,224 +203,37 @@ return (
                 onAction={() => void propertiesQuery.refetch()}
                 actionLabel={tr("common.retry")}
               />
-            ) : properties.length === 0 ? (
+            ) : firstListing ? (
+              <View />
+            ) : current.length === 0 ? (
               <EmptyState
-                title={tr("stays.workspace.emptyTitle")}
-                description={tr("stays.workspace.emptyBody")}
-                action={
-                  <Button
-                    onPress={() => {
-                      setEditingProperty(null);
-                      setPropertySheetOpen(true);
-                    }}
-                  >
-                    {tr("screens.addAProperty")}
-                  </Button>
-                }
+                title={tr("stays.workspace.noActiveTitle")}
+                description={tr("stays.workspace.noActiveDescription")}
               />
             ) : (
-              <View className="gap-4">
-                {currentProperties.length > 0 ? (
-                  currentProperties.map(renderProperty)
-                ) : (
-                  <EmptyState
-                    compact
-                    title={tr("stays.workspace.noActiveTitle")}
-                    description={tr("stays.workspace.noActiveDescription")}
-                  />
-                )}
-
-                {archivedProperties.length > 0 ? (
-                  <View className="gap-3">
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: showArchived }}
-                      onPress={() => setShowArchived((open) => !open)}
-                      className="min-h-11 justify-center self-start"
-                    >
-                      <Text className="text-sm font-semibold text-text-link">
-                        {showArchived
-                          ? tr("stays.workspace.hideArchived", { n: archivedProperties.length })
-                          : tr("stays.workspace.showArchived", { n: archivedProperties.length })}
-                      </Text>
-                    </Pressable>
-                    {showArchived ? <View className="gap-4">{archivedProperties.map(renderProperty)}</View> : null}
-                  </View>
-                ) : null}
-              </View>
+              <View className="gap-3">{current.map(propertyCard)}</View>
             )}
+
+            {archived.length > 0 ? (
+              <View className="gap-3">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: showArchived }}
+                  onPress={() => setShowArchived((open) => !open)}
+                  className="self-start py-1"
+                >
+                  <Text className="text-sm font-semibold text-text-link">
+                    {tr(showArchived ? "stays.workspace.hideArchived" : "stays.workspace.showArchived", { n: archived.length })}
+                  </Text>
+                </Pressable>
+                {showArchived ? <View className="gap-4">{archived.map(propertyCard)}</View> : null}
+              </View>
+            ) : null}
           </View>
         )}
 
-        {/* ===================== TAB: ENQUIRIES ===================== */}
-        {tab === "enquiries" && (
-          <View className="flex-col gap-4 pb-12">
-            {/* Filter Pills */}
-            <View className="flex-row flex-wrap gap-1.5">
-              {(
-                [
-                  { value: "OPEN", label: "To call" },
-                  { value: "CONFIRMED", label: "Booked" },
-                  { value: "CLOSED", label: "Closed" },
-                  { value: "ALL", label: "All" },
-                ] as const
-              ).map((f) => {
-                const isSelected = enquiryFilter === f.value;
-                return (
-                  <Pressable
-                    key={f.value}
-                    onPress={() => setEnquiryFilter(f.value)}
-                    className={`rounded-full px-3 py-1 border ${
-                      isSelected ? "border-navy-900 bg-navy-900" : "border-line bg-surface"
-                    }`}
-                  >
-                    <Text
-                      className={`text-xs font-semibold ${
-                        isSelected ? "text-white" : "text-text"
-                      }`}
-                    >
-                      {f.label}
-                      {f.value === "OPEN" && openEnquiriesCount > 0 ? ` (${openEnquiriesCount})` : ""}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {enquiriesQuery.isLoading ? (
-              <View className="py-12 items-center">
-                <Spinner size="lg" />
-              </View>
-            ) : enquiriesQuery.isError ? (
-              <ErrorState
-                title={tr("screens.couldNotLoadGuestEnquiries")}
-                message={enquiriesQuery.error?.message ?? "An error occurred"}
-                onAction={() => void enquiriesQuery.refetch()}
-                actionLabel={tr("common.retry")}
-              />
-            ) : filteredEnquiries.length === 0 ? (
-              <EmptyState
-                title={
-                  enquiryFilter === "OPEN"
-                    ? "Nobody to call right now"
-                    : "No enquiries in this view"
-                }
-                description={tr("screens.whenGuestsEnquireAboutYourRooms")}
-              />
-            ) : (
-              <View className="flex-col gap-3">
-                {filteredEnquiries.map((enquiry) => (
-                  <EnquiryCard
-                    key={enquiry.id}
-                    enquiry={enquiry}
-                    onSelect={(e) => setSelectedEnquiry(e)}
-                  />
-                ))}
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* ===================== TAB: VISITS ===================== */}
-        {tab === "visits" && (
-          <View className="flex-col gap-4 pb-12">
-            {/* Filter Pills */}
-            <View className="flex-row flex-wrap gap-1.5">
-              {VISIT_FILTERS.map((f) => {
-                const isSelected = visitFilter === f.value;
-                return (
-                  <Pressable
-                    key={f.value}
-                    onPress={() => setVisitFilter(f.value)}
-                    className={`rounded-full px-3 py-1 border ${
-                      isSelected ? "border-navy-900 bg-navy-900" : "border-line bg-surface"
-                    }`}
-                  >
-                    <Text
-                      className={`text-xs font-semibold ${
-                        isSelected ? "text-white" : "text-text"
-                      }`}
-                    >
-                      {f.label}
-                      {f.value === "REQUESTED" && requestedVisitsCount > 0
-                        ? ` (${requestedVisitsCount})`
-                        : ""}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {visitsQuery.isLoading ? (
-              <View className="py-12 items-center">
-                <Spinner size="lg" />
-              </View>
-            ) : visitsQuery.isError ? (
-              <ErrorState
-                title={tr("screens.couldNotLoadVisitRequests")}
-                message={visitsQuery.error?.message ?? "An error occurred"}
-                onAction={() => void visitsQuery.refetch()}
-                actionLabel={tr("common.retry")}
-              />
-            ) : visitGroups.length === 0 ? (
-              <EmptyState
-                title={
-                  visitFilter === "REQUESTED"
-                    ? "No visit requests to answer"
-                    : "No visit requests in this view"
-                }
-                description={tr("screens.whenGuestsScheduleVisitsDuringYour")}
-              />
-            ) : (
-              <View className="flex-col gap-4">
-                {visitGroups.map((group) => {
-                  const first = group[0]!;
-                  const timeWindow = clockWindow(first.start_time, first.end_time);
-
-                  return (
-                    <View key={`${first.visit_date}-${first.start_time}-${first.property?.id || first.property_title}`} className="flex-col gap-2">
-                      {/* Slot Header (GAP-S-11) */}
-                      <View className="flex-row items-center gap-2 px-1">
-                        <CalendarClock size={15} color={THEME_COLORS.action} />
-                        <Text className="text-xs font-bold text-text">
-                          {dayLabel(first.visit_date)} · {timeWindow}
-                          <Text className="font-normal text-text-muted">
-                            {" "}· {first.property?.title || first.property_title || "Stay"} · {group.length} visitor{group.length === 1 ? "" : "s"}
-                          </Text>
-                        </Text>
-                      </View>
-
-                      {/* Visits in this slot */}
-                      <View className="flex-col gap-2.5">
-                        {group.map((visit) => (
-                          <VisitCard
-                            key={visit.id}
-                            visit={visit}
-                            onAccept={(v) => visitMutation.mutate({ id: v.id, action: "accept" })}
-                            onDecline={(v, reason, note) =>
-                              visitMutation.mutate({ id: v.id, action: "decline", reason, note })
-                            }
-                            onBookRoom={(v, roomId) =>
-                              roomBookMutation.mutate({
-                                roomId,
-                                visitId: v.id,
-                                guestName: v.customer_name,
-                              })
-                            }
-                          />
-                        ))}
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* ===================== TAB: BOOKINGS ===================== */}
-        {tab === "bookings" && (
-          <View className="flex-col gap-4 pb-12">
+        {bookings && (
+          <View>
             {reservationsQuery.isLoading ? (
               <View className="items-center py-12">
                 <Spinner />
@@ -565,30 +267,10 @@ return (
       </ScrollView>
 
       {/* Sheets & Dialogs */}
-      <PropertySheet
-        open={propertySheetOpen}
-        onOpenChange={setPropertySheetOpen}
-        editingProperty={editingProperty}
-      />
-
-
       <VisitingHoursSheet
         open={visitingHoursSheetOpen}
         onOpenChange={setVisitingHoursSheetOpen}
         property={visitingHoursProperty}
-      />
-
-      <StayEnquiryDetailSheet
-        open={selectedEnquiry !== null}
-        enquiry={selectedEnquiry}
-        onOpenChange={(open) => {
-          if (!open) setSelectedEnquiry(null);
-        }}
-        onBooked={(id, roomId) => enquiryMutation.mutate({ id, action: "booked", roomId })}
-        onNotAvailable={(id, note) => enquiryMutation.mutate({ id, action: "not_available", note })}
-        onCancelBooking={(id) => enquiryMutation.mutate({ id, action: "cancel" })}
-        isPending={enquiryMutation.isPending}
-        actionError={actionError}
       />
 
       <StayReservationDetailSheet
@@ -609,4 +291,11 @@ return (
       />
     </View>
   );
+}
+
+/** The API sends the property type's id; the app's own type calls it a variant object. */
+function variantIdOf(property: StayProperty): string {
+  const variant: unknown = property.variant;
+  if (typeof variant === "string") return variant;
+  return variant && typeof variant === "object" && "id" in variant && typeof variant.id === "string" ? variant.id : "";
 }

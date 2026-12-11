@@ -1,6 +1,5 @@
 // Ported from frontend/packages/ui/src/input.tsx
-import type { Ref } from "react";
-import { Platform, TextInput, type TextInputProps, type TextStyle } from "react-native";
+import { TextInput, type TextInputProps, type TextStyle } from "react-native";
 
 import { cn } from "./cn";
 import { controlChrome, useFieldContext } from "./field";

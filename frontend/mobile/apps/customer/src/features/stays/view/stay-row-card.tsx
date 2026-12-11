@@ -1,3 +1,4 @@
+// Ported from frontend/apps/customer/features/stays/view/stay-row-card.tsx
 import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
@@ -6,9 +7,8 @@ import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import {
-  formatPaise,
-  pricePeriodOf,
   roomOccupancyLabel,
+  startingPriceText,
   type StayPropertySummary,
 } from "../model";
 import { THEME_COLORS } from "../theme-colors";
@@ -18,94 +18,98 @@ import { getAmenityIcon } from "./amenity-icon";
 export interface StayRowCardProps {
   property: StayPropertySummary;
   isSelected?: boolean;
-  onCheckDates: (property: StayPropertySummary) => void;
+  onQuickCheck: (property: StayPropertySummary) => void;
 }
 
 export function StayRowCard({
   property,
   isSelected = false,
-  onCheckDates,
+  onQuickCheck,
 }: StayRowCardProps) {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const saved = useSavedItems("stay");
   const isHearted = saved.isSaved(property.id);
 
-  const period = pricePeriodOf(property.price_period);
-  const minRate =
-    property.units && property.units.length > 0
-      ? property.units.reduce(
-        (min, u) => (u.nightly_rate_paise < min ? u.nightly_rate_paise : min),
-        property.units[0]?.nightly_rate_paise ?? 0,
-      )
-      : property.min_price_paise ?? 0;
-
-  const rawMedia = (property as { media?: { url?: string }[] }).media;
-  const imageUrl = resolveImageUrl(
-    (Array.isArray(rawMedia) && rawMedia[0]?.url) || property.image_urls?.[0],
-  );
-
-  const hostName =
-    property.host_name ||
-    property.partner?.company_name ||
-    property.partner?.full_name ||
-    null;
-
   const primaryUnit = property.units?.[0];
   const occupancy = primaryUnit
     ? roomOccupancyLabel(primaryUnit, property.room_style)
     : null;
   const amenities = (property.amenities ?? []).slice(0, 2);
+  const imageUrl = resolveImageUrl(
+    (Array.isArray(property.media) && property.media[0]?.url) ||
+      (Array.isArray(property.units) && property.units[0]?.media?.[0]?.url) ||
+      null,
+  );
+
+  const averageRating = property.average_rating;
+  const distanceKm = property.distance_km;
+
+  const rawPref =
+    (property as { tenant_preference?: string }).tenant_preference ||
+    (property as { structured_fields?: { tenant_preference?: string } }).structured_fields
+      ?.tenant_preference;
+  const tenantLabel =
+    rawPref === "BACHELOR_MALE"
+      ? "Bachelor (M)"
+      : rawPref === "BACHELOR_FEMALE"
+        ? "Women"
+        : rawPref === "FAMILY"
+          ? "Family Only"
+          : rawPref === "WORKING_PROFESSIONAL"
+            ? "Professionals"
+            : null;
 
   const handleOpenDetails = () => {
     router.push(`/stays/${property.slug || property.id}` as never);
   };
 
   // Phone: the website's `sm:hidden` card, value for value (14/16 photo, 13.5/14 title, one
-  // line of place and room, the starting rate and Check Dates on one footer row).
+  // line of place and room, a line of who it suits, distance and rating, then the starting
+  // price and Enquire on one footer row). Only the photo and the title open the stay.
   // The wide row starts at the website's `md`, below the app's own desktop switch.
   if (width < 768) {
     const wide400 = width >= 400;
-    const placeLine = property.location_text
-      ? `${property.location_text}${occupancy ? ` · ${occupancy}` : ""}`
-      : hostName
-        ? `Hosted by ${hostName}`
-        : null;
     return (
-      <Pressable
-        accessibilityLabel={`View ${property.title}`}
-        onPress={handleOpenDetails}
-        className={`gap-2.5 rounded-2xl border bg-white p-3 shadow-2xs active:opacity-95 ${
-          isSelected ? "border-navy-900" : "border-line"
-        }`}
-      >
+      <View className="gap-2.5 rounded-2xl border border-line bg-surface p-3 shadow-2xs">
         <View className="flex-row items-start gap-2.5">
-          <View
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={property.title}
+            onPress={handleOpenDetails}
             className={`${wide400 ? "size-16" : "size-14"} shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-surface-sunken shadow-xs`}
           >
             {imageUrl ? (
-              <Image source={{ uri: imageUrl }} contentFit="cover" style={{ width: "100%", height: "100%" }} />
+              <Image
+                source={{ uri: imageUrl }}
+                contentFit="cover"
+                contentPosition={{ left: "50%", top: "35%" }}
+                style={{ width: "100%", height: "100%" }}
+              />
             ) : (
               <Building2 size={24} color={COLOR_TOKENS.textSecondary} strokeWidth={1.6} />
             )}
-          </View>
+          </Pressable>
 
           <View className="min-w-0 flex-1">
             <View className="flex-row items-start justify-between gap-1.5">
-              <Text
-                numberOfLines={2}
-                className={`min-w-0 flex-1 font-bold leading-snug text-navy-900 ${wide400 ? "text-sm" : "text-[13.5px]"}`}
+              <Pressable
+                accessibilityRole="link"
+                onPress={handleOpenDetails}
+                className="min-w-0 flex-1"
               >
-                {property.title}
-              </Text>
+                <Text
+                  numberOfLines={2}
+                  className={`font-bold leading-snug text-navy-900 ${wide400 ? "text-sm" : "text-[13.5px]"}`}
+                >
+                  {property.title}
+                </Text>
+              </Pressable>
               <Pressable
                 accessibilityLabel={isHearted ? "Remove saved item" : "Save item"}
                 accessibilityState={{ selected: isHearted }}
                 hitSlop={6}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  saved.toggle(property.id);
-                }}
+                onPress={() => saved.toggle(property.id)}
                 className={`size-8 shrink-0 items-center justify-center rounded-full border bg-surface ${
                   isHearted ? "border-action" : "border-line"
                 }`}
@@ -118,14 +122,25 @@ export function StayRowCard({
               </Pressable>
             </View>
 
-            {placeLine ? (
-              <Text
-                numberOfLines={1}
-                className={`mt-1 text-text-secondary ${wide400 ? "text-xs" : "text-[11.5px]"}`}
-              >
-                {placeLine}
+            <Text
+              numberOfLines={1}
+              className={`mt-1 text-text-secondary ${wide400 ? "text-xs" : "text-[11.5px]"}`}
+            >
+              {property.location_text
+                ? `${property.location_text}${occupancy ? ` · ${occupancy}` : ""}`
+                : `Hosted by ${property.host_name}`}
+            </Text>
+            <View className="mt-1 flex-row flex-wrap items-center gap-2">
+              {tenantLabel ? (
+                <Text className="text-xs text-text-secondary">{tenantLabel}</Text>
+              ) : null}
+              {distanceKm != null ? (
+                <Text className="text-xs text-text-secondary">· {distanceKm} km</Text>
+              ) : null}
+              <Text className="text-xs text-text-secondary">
+                {averageRating ? `★ ${averageRating}` : "New"}
               </Text>
-            ) : null}
+            </View>
           </View>
         </View>
 
@@ -133,26 +148,19 @@ export function StayRowCard({
           <View className="min-w-0">
             <Text className="text-[10px] font-medium leading-3 text-text-muted">Starts at</Text>
             <Text numberOfLines={1} className="mt-0.5 text-[13px] font-extrabold text-navy-900">
-              {formatPaise(minRate)}
-              <Text className="text-[11px] font-medium text-text-secondary">
-                /{period === "NIGHT" ? "night" : "mo"}
-              </Text>
+              {startingPriceText(property)}
             </Text>
           </View>
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Check dates for ${property.title}`}
-            onPress={(e) => {
-              e.stopPropagation();
-              onCheckDates(property);
-            }}
-            className="h-8 shrink-0 items-center justify-center rounded-lg bg-navy-900 px-3.5 shadow-xs active:bg-navy-800"
+            onPress={() => onQuickCheck(property)}
+            className="min-h-11 shrink-0 items-center justify-center rounded-lg bg-navy-900 px-3.5 shadow-xs active:scale-95 active:bg-navy-800"
           >
-            <Text className="text-xs font-bold text-white">Check Dates</Text>
+            <Text className="text-xs font-bold text-white">Enquire</Text>
           </Pressable>
         </View>
-      </Pressable>
+      </View>
     );
   }
 
@@ -172,6 +180,7 @@ export function StayRowCard({
           <Image
             source={{ uri: imageUrl }}
             contentFit="cover"
+            contentPosition={{ left: "50%", top: "35%" }}
             style={{ width: "100%", height: "100%" }}
           />
         </View>
@@ -218,12 +227,10 @@ export function StayRowCard({
           </Pressable>
         </View>
 
-        {hostName ? (
-          <Text numberOfLines={1} className="text-xs text-text-secondary">
-            Hosted by{" "}
-            <Text className="font-semibold text-navy-900">{hostName}</Text>
-          </Text>
-        ) : null}
+        <Text numberOfLines={1} className="text-xs text-text-secondary">
+          Hosted by{" "}
+          <Text className="font-semibold text-navy-900">{property.host_name}</Text>
+        </Text>
 
         {property.location_text ? (
           <View className="flex-row items-center gap-1">
@@ -268,14 +275,9 @@ export function StayRowCard({
           <Text className="text-[11px] font-medium text-text-secondary">
             Starts at
           </Text>
-          <View className="flex-row items-baseline gap-1">
-            <Text className="text-lg font-bold text-navy-900">
-              {formatPaise(minRate)}
-            </Text>
-            <Text className="text-xs text-text-secondary">
-              / {period === "NIGHT" ? "night" : "month"}
-            </Text>
-          </View>
+          <Text className="text-[16px] font-extrabold text-navy-900">
+            {startingPriceText(property)}
+          </Text>
         </View>
 
         <View className="flex-row items-center gap-2">
@@ -293,15 +295,14 @@ export function StayRowCard({
             accessibilityRole="button"
             onPress={(e) => {
               e.stopPropagation();
-              onCheckDates(property);
+              onQuickCheck(property);
             }}
             className="rounded-lg bg-navy-900 px-3.5 py-2 active:bg-navy-800"
           >
-            <Text className="text-xs font-bold text-white">Check Dates</Text>
+            <Text className="text-xs font-bold text-white">Enquire</Text>
           </Pressable>
         </View>
       </View>
     </Pressable>
   );
 }
-

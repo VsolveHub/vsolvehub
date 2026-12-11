@@ -1,5 +1,12 @@
-import { Redirect } from "expo-router";
+import { FontScaleCap } from "@vsolve/mobile-ui";
 
+import { StayMineScreen } from "@/features/stays/view/stay-mine-screen";
+
+// Same as the Stays list: the text stays at the website's size on the same phone.
 export default function MyStaysPage() {
-  return <Redirect href="/activity?type=stays" />;
+  return (
+    <FontScaleCap max={1}>
+      <StayMineScreen />
+    </FontScaleCap>
+  );
 }

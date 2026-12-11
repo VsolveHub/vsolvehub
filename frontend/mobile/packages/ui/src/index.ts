@@ -92,8 +92,6 @@ export type { DisclosureProps } from "./disclosure";
 
 export { PageHeader } from "./page-header";
 export type { PageHeaderProps } from "./page-header";
-export { PhotoViewer } from "./photo-viewer";
-export type { ViewerPhoto } from "./photo-viewer";
 export { Drawer } from "./drawer";
 export type { DrawerProps } from "./drawer";
 export { StatusChip } from "./status-chip";
@@ -110,3 +108,6 @@ export {
 } from "./skeleton-cards";
 
 export { COLOR_TOKENS, PALETTE } from "./tokens";
+
+export { PhotoViewer, WholePhoto, useSwipe, swipeDirection, boundedView } from "./photo-viewer";
+export type { ViewerPhoto, ZoomView } from "./photo-viewer";

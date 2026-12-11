@@ -17,12 +17,10 @@ import {
   View,
 } from "react-native";
 
-import { MAX_REVIEW_PHOTOS } from "../model";
+import { MAX_PHOTO_BYTES, MAX_REVIEW_PHOTOS, PHOTO_TOO_LARGE } from "../model";
 import { submitStayReview, uploadStayReviewPhoto } from "../queries";
 import { THEME_COLORS } from "../theme-colors";
 
-const MAX_PHOTO_BYTES = 10 * 1024 * 1024; // 10 MB
-const PHOTO_TOO_LARGE = "Each photo must be under 10 MB.";
 
 export function StayReviewSheet({
   propertyId,
