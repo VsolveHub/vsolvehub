@@ -26,6 +26,14 @@ Customer:
 - **Changed** `GET /rides/{id}/`: `captain.vehicle.registration_number` is the full plate only
   while the ride is live, and its last 4 characters once it has ended.
 
+Operations:
+
+- **Added** `POST /operations/rides/rate-cards/copy/` (`source_area_id`, `target_area_ids`,
+  `confirm`): copies the source area's active rate cards to the target areas. With `confirm`
+  false it only says what would be created and writes nothing. Active cards a target already
+  has are never overwritten; a repeat creates nothing. Each confirmed copy is recorded (who,
+  when, from, to).
+
 ## 1.137.0 - Customer and Partner accounts are deleted separately (10 December 2026)
 
 One phone number can hold a Customer account and a Partner account. A deletion now removes only

@@ -47,6 +47,8 @@ from apps.rides.serializers import (
     CaptainTripSerializer,
     CaptainVehicleSerializer,
     CaptainVehicleWriteSerializer,
+    CopyRateCardsResultSerializer,
+    CopyRateCardsSerializer,
     CurrentOfferSerializer,
     DeliverParcelSerializer,
     DutyStatusSerializer,
@@ -115,6 +117,7 @@ __all__ = [
     "OpsPassPlanDetailView",
     "OpsPassPlansView",
     "OpsRateCardDetailView",
+    "OpsRateCardsCopyView",
     "OpsRateCardsView",
     "OpsRideCancelView",
     "OpsRideDetailView",
@@ -390,6 +393,45 @@ class OpsRateCardDetailView(APIView):
             card=card, updated_by=request.user, rates=data, deactivate=deactivate
         )
         return Response(RideRateCardSerializer(updated).data)
+
+
+class OpsRateCardsCopyView(APIView):
+    """Copy one area's active rate cards to other areas: a preview, then the confirmed copy."""
+
+    permission_classes = (IsOperationsUser,)
+
+    @extend_schema(
+        operation_id="operations_rides_rate_cards_copy",
+        request=CopyRateCardsSerializer,
+        responses=CopyRateCardsResultSerializer,
+    )
+    def post(self, request: Any) -> Response:
+        serializer = CopyRateCardsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        source = get_object_or_404(ServiceArea, id=data["source_area_id"])
+        target_ids = list(dict.fromkeys(data["target_area_ids"]))
+        targets = list(ServiceArea.objects.filter(id__in=target_ids).order_by("name"))
+        if len(targets) != len(target_ids):
+            raise ValidationError({"target_area_ids": "One of these areas does not exist."})
+        confirmed = data["confirm"]
+        items = services.copy_rate_cards(
+            actor=request.user, source_area=source, target_areas=targets, confirm=confirmed
+        )
+        cards = [
+            {
+                "service_area_id": item.service_area.pk,
+                "service_area_name": item.service_area.name,
+                "vehicle_type": item.vehicle_type,
+                "kind": item.kind,
+                "outcome": item.outcome,
+            }
+            for item in items
+        ]
+        made = sum(item.outcome in ("created", "will_create") for item in items)
+        return Response(
+            {"confirmed": confirmed, "created": made, "skipped": len(items) - made, "cards": cards}
+        )
 
 
 class OpsPassPlansView(APIView):

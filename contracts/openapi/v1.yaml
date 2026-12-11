@@ -12555,6 +12555,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/RideRateCard'
           description: ''
+  /api/v1/operations/rides/rate-cards/copy/:
+    post:
+      operationId: operations_rides_rate_cards_copy
+      description: 'Copy one area''s active rate cards to other areas: a preview,
+        then the confirmed copy.'
+      tags:
+      - operations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyRateCardsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CopyRateCardsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CopyRateCardsRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CopyRateCardsResult'
+          description: ''
   /api/v1/operations/rides/sos/:
     get:
       operationId: operations_rides_sos_list
@@ -30946,6 +30974,76 @@ components:
         * `image/jpeg` - image/jpeg
         * `image/png` - image/png
         * `application/pdf` - application/pdf
+    CopiedRateCard:
+      type: object
+      properties:
+        service_area_id:
+          type: string
+          format: uuid
+        service_area_name:
+          type: string
+        vehicle_type:
+          type: string
+        kind:
+          type: string
+        outcome:
+          $ref: '#/components/schemas/CopiedRateCardOutcomeEnum'
+      required:
+      - kind
+      - outcome
+      - service_area_id
+      - service_area_name
+      - vehicle_type
+    CopiedRateCardOutcomeEnum:
+      enum:
+      - will_create
+      - created
+      - exists
+      type: string
+      description: |-
+        * `will_create` - will_create
+        * `created` - created
+        * `exists` - exists
+    CopyRateCardsRequest:
+      type: object
+      properties:
+        source_area_id:
+          type: string
+          format: uuid
+        target_area_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+          minItems: 1
+        confirm:
+          type: boolean
+          default: false
+          description: 'False: only say what would be created. True: create them.'
+      required:
+      - source_area_id
+      - target_area_ids
+    CopyRateCardsResult:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        created:
+          type: integer
+          description: Cards created (or that would be, in a preview).
+        skipped:
+          type: integer
+          description: 'Cards already active in the target: untouched.'
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/CopiedRateCard'
+      required:
+      - cards
+      - confirmed
+      - created
+      - skipped
     CreateAssetRequest:
       type: object
       description: |-

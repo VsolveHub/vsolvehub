@@ -110,6 +110,7 @@ export function useResolveSos() {
 export type RideRateCard = Schemas["RideRateCard"];
 export type RateCardCreate = Schemas["RateCardCreateRequest"];
 export type RateCardUpdate = Schemas["PatchedRateCardUpdateRequest"];
+export type CopyRateCardsResult = Schemas["CopyRateCardsResult"];
 export type PassPlan = Schemas["CaptainPassPlanOps"];
 export type PassPlanWrite = Schemas["CaptainPassPlanOpsRequest"];
 
@@ -136,6 +137,22 @@ export function useSaveRateCard() {
           )
         : request(() => getApiClient().POST("/api/v1/operations/rides/rate-cards/", { body: save.body })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: rateCardsKey }),
+  });
+}
+
+/** Copy one area's active rate cards to others. `confirm: false` only previews and writes nothing. */
+export function useCopyRateCards() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { sourceAreaId: string; targetAreaIds: string[]; confirm: boolean }) =>
+      request(() =>
+        getApiClient().POST("/api/v1/operations/rides/rate-cards/copy/", {
+          body: { source_area_id: body.sourceAreaId, target_area_ids: body.targetAreaIds, confirm: body.confirm },
+        }),
+      ),
+    onSuccess: (result) => {
+      if (result.confirmed) void queryClient.invalidateQueries({ queryKey: rateCardsKey });
+    },
   });
 }
 

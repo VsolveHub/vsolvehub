@@ -62,6 +62,7 @@ from apps.rides.models import (
     CaptainPassPlan,
     CaptainVehicle,
     FareQuote,
+    RateCardCopy,
     Ride,
     RideKind,
     RideRateCard,
@@ -906,6 +907,89 @@ def update_rate_card(
     )
     logger.info("ride_rate_card_versioned", extra=_card_log(new_card, updated_by))
     return new_card
+
+
+@dataclass(frozen=True, slots=True)
+class CardCopyItem:
+    """One card of the source area, as it stands in one target area."""
+
+    service_area: ServiceArea
+    vehicle_type: str
+    kind: str
+    #: `will_create` (preview), `created`, or `exists`: an active card there is never overwritten.
+    outcome: str
+
+
+def copy_rate_cards(
+    *,
+    actor: Any,
+    source_area: ServiceArea,
+    target_areas: list[ServiceArea],
+    confirm: bool,
+) -> list[CardCopyItem]:
+    """Copy the source area's active rate cards to each target area (Rides v2 D9).
+
+    Without `confirm` nothing is written: it answers what would happen. With it, every card the
+    target does not already have an active one for is created (a new card, version continuing
+    that area's own count), and the run is recorded. Safe to repeat: a second run finds every card
+    already there and creates nothing.
+    """
+    if any(area.pk == source_area.pk for area in target_areas):
+        raise ValidationError({"target_area_ids": "Choose areas other than the one you copy from."})
+    sources = list(
+        RideRateCard.objects.filter(service_area=source_area, is_active=True).order_by(
+            "kind", "vehicle_type"
+        )
+    )
+    if not sources:
+        raise ValidationError({"source_area_id": "This area has no active rate cards to copy."})
+    taken = set(
+        RideRateCard.objects.filter(service_area__in=target_areas, is_active=True).values_list(
+            "service_area_id", "vehicle_type", "kind"
+        )
+    )
+    price_fields = (*RATE_FIELDS, *PARCEL_LIMIT_FIELDS, *TAXI_RATE_FIELDS)
+    items: list[CardCopyItem] = []
+    with transaction.atomic():
+        for area in target_areas:
+            for card in sources:
+                if (area.pk, card.vehicle_type, card.kind) in taken:
+                    outcome = "exists"
+                elif not confirm:
+                    outcome = "will_create"
+                else:
+                    try:
+                        create_rate_card(
+                            created_by=actor,
+                            service_area=area,
+                            vehicle_type=card.vehicle_type,
+                            kind=card.kind,
+                            rates={name: getattr(card, name) for name in price_fields},
+                        )
+                        outcome = "created"
+                    except RateCardExistsError:
+                        # Someone else added it a moment ago: theirs stays.
+                        outcome = "exists"
+                items.append(CardCopyItem(area, card.vehicle_type, card.kind, outcome))
+        if confirm:
+            made = sum(item.outcome == "created" for item in items)
+            RateCardCopy.objects.create(
+                actor=actor,
+                source_area=source_area,
+                target_area_ids=[str(area.pk) for area in target_areas],
+                created_count=made,
+                skipped_count=len(items) - made,
+            )
+            logger.info(
+                "ride_rate_cards_copied",
+                extra={
+                    "source_area_id": str(source_area.pk),
+                    "target_area_ids": ",".join(str(area.pk) for area in target_areas),
+                    "cards_created": str(made),
+                    "actor_id": str(getattr(actor, "pk", "")),
+                },
+            )
+    return items
 
 
 def _card_log(card: RideRateCard, user: Any) -> dict[str, str]:

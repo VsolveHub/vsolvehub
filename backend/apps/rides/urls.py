@@ -29,6 +29,7 @@ from apps.rides.views import (
     OpsPassPlanDetailView,
     OpsPassPlansView,
     OpsRateCardDetailView,
+    OpsRateCardsCopyView,
     OpsRateCardsView,
     OpsRideCancelView,
     OpsRideDetailView,
@@ -139,6 +140,11 @@ urlpatterns = [
         name="ops-ride-cancel",
     ),
     path("operations/rides/rate-cards/", OpsRateCardsView.as_view(), name="ops-rate-cards"),
+    path(
+        "operations/rides/rate-cards/copy/",
+        OpsRateCardsCopyView.as_view(),
+        name="ops-rate-cards-copy",
+    ),
     path(
         "operations/rides/rate-cards/<uuid:card_id>/",
         OpsRateCardDetailView.as_view(),

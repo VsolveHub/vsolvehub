@@ -74,6 +74,9 @@ __all__ = [
     "CaptainTripSerializer",
     "CaptainVehicleSerializer",
     "CaptainVehicleWriteSerializer",
+    "CopiedRateCardSerializer",
+    "CopyRateCardsResultSerializer",
+    "CopyRateCardsSerializer",
     "CurrentOfferSerializer",
     "DutyStatusSerializer",
     "EarningsQuerySerializer",
@@ -1509,6 +1512,31 @@ class LocationPingSerializer(serializers.Serializer[Any]):
         attrs["latitude"] = _six_places(attrs["latitude"])
         attrs["longitude"] = _six_places(attrs["longitude"])
         return attrs
+
+
+class CopyRateCardsSerializer(serializers.Serializer[Any]):
+    source_area_id = serializers.UUIDField()
+    target_area_ids = serializers.ListField(
+        child=serializers.UUIDField(), min_length=1, max_length=50, allow_empty=False
+    )
+    confirm = serializers.BooleanField(
+        default=False, help_text="False: only say what would be created. True: create them."
+    )
+
+
+class CopiedRateCardSerializer(serializers.Serializer[Any]):
+    service_area_id = serializers.UUIDField()
+    service_area_name = serializers.CharField()
+    vehicle_type = serializers.CharField()
+    kind = serializers.CharField()
+    outcome = serializers.ChoiceField(choices=["will_create", "created", "exists"])
+
+
+class CopyRateCardsResultSerializer(serializers.Serializer[Any]):
+    confirmed = serializers.BooleanField()
+    created = serializers.IntegerField(help_text="Cards created (or that would be, in a preview).")
+    skipped = serializers.IntegerField(help_text="Cards already active in the target: untouched.")
+    cards = CopiedRateCardSerializer(many=True)
 
 
 class RideRateCardSerializer(serializers.ModelSerializer[RideRateCard]):

@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.138.0)
- * Checksum: bb9f1edb7d346cb1
+ * Checksum: c4776b25d70abd0e
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -5097,6 +5097,23 @@ export interface paths {
         head?: never;
         /** @description Edit the active card (a new version) or switch it off. */
         patch: operations["operations_rides_rate_cards_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/operations/rides/rate-cards/copy/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Copy one area's active rate cards to other areas: a preview, then the confirmed copy. */
+        post: operations["operations_rides_rate_cards_copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/operations/rides/sos/": {
@@ -12871,6 +12888,39 @@ export interface components {
          * @enum {string}
          */
         ContentTypeEnum: "image/jpeg" | "image/png" | "application/pdf";
+        CopiedRateCard: {
+            /** Format: uuid */
+            service_area_id: string;
+            service_area_name: string;
+            vehicle_type: string;
+            kind: string;
+            outcome: components["schemas"]["CopiedRateCardOutcomeEnum"];
+        };
+        /**
+         * @description * `will_create` - will_create
+         *     * `created` - created
+         *     * `exists` - exists
+         * @enum {string}
+         */
+        CopiedRateCardOutcomeEnum: "will_create" | "created" | "exists";
+        CopyRateCardsRequest: {
+            /** Format: uuid */
+            source_area_id: string;
+            target_area_ids: string[];
+            /**
+             * @description False: only say what would be created. True: create them.
+             * @default false
+             */
+            confirm: boolean;
+        };
+        CopyRateCardsResult: {
+            confirmed: boolean;
+            /** @description Cards created (or that would be, in a preview). */
+            created: number;
+            /** @description Cards already active in the target: untouched. */
+            skipped: number;
+            cards: components["schemas"]["CopiedRateCard"][];
+        };
         /**
          * @description The owner's map pin for the pickup address.
          *
@@ -36913,6 +36963,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RideRateCard"];
+                };
+            };
+        };
+    };
+    operations_rides_rate_cards_copy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyRateCardsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CopyRateCardsRequest"];
+                "multipart/form-data": components["schemas"]["CopyRateCardsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyRateCardsResult"];
                 };
             };
         };
