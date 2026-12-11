@@ -5,6 +5,7 @@ local Docker Redis, database 15 (see the `ride_redis` fixture in conftest.py).
 """
 
 import itertools
+import os
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -29,7 +30,8 @@ from apps.rides.models import (
 )
 from tests.rides.helpers import ready_captain
 
-TEST_REDIS = "redis://127.0.0.1:56379/15"
+#: The test Redis. Set RIDES_TEST_REDIS_URL when 56379 is unusable (Windows can reserve it).
+TEST_REDIS = os.environ.get("RIDES_TEST_REDIS_URL", "redis://127.0.0.1:56379/15")
 RIDES = "/api/v1/rides/"
 PICKUP = (Decimal("17.440000"), Decimal("78.350000"))
 #: Degrees of latitude per kilometre, near enough for placing test captains.

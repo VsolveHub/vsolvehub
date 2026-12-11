@@ -1,3 +1,4 @@
+import { COLOR_TOKENS } from "@vsolve/mobile-ui";
 import { useMemo } from "react";
 import { View } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
@@ -5,8 +6,6 @@ import MapView, { Marker, Polyline } from "react-native-maps";
 import { decodePolyline } from "@/features/work/route";
 
 import mapStyle from "../map-style.json";
-
-const ROUTE_BLUE = "#2563EB";
 
 /** A map region that frames the route with some room around it. */
 function regionFor(route: { latitude: number; longitude: number }[]) {
@@ -46,7 +45,7 @@ export function TripThumb({ polyline, height = 88 }: { polyline: string; height?
       >
         <Marker coordinate={start} pinColor="green" />
         <Marker coordinate={end} pinColor="red" />
-        <Polyline coordinates={route} strokeColor={ROUTE_BLUE} strokeWidth={3} />
+        <Polyline coordinates={route} strokeColor={COLOR_TOKENS.actionSecondary} strokeWidth={3} />
       </MapView>
     </View>
   );

@@ -30,11 +30,11 @@ from apps.rides.models import (
 )
 from apps.rides.services import expire_passes, sweep_stale_captains
 from tests.rides.helpers import make_user, ready_captain, set_status
+from tests.rides.ride_world import TEST_REDIS
 
 pytestmark = pytest.mark.django_db
 
 URL = "/api/v1/partner/rides/location/"
-TEST_REDIS = "redis://127.0.0.1:56379/15"
 
 
 @pytest.fixture(autouse=True)
