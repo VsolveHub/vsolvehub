@@ -82,6 +82,19 @@ describe("resolvePartnerPushData (OneSignal)", () => {
     });
   });
 
+  it("opens a ride offer, not the instant job screen the Expo data would name", () => {
+    const push = { dispatch_offer_id: "o-9", target: { kind: "RIDE_OFFER", id: "o-9" } };
+
+    expect(resolvePartnerPushData(push)).toEqual({ type: "route", href: "/rides/offer/o-9" });
+  });
+
+  it("opens the trip on a cancelled ride", () => {
+    expect(resolvePartnerPushData({ target: { kind: "CAPTAIN_TRIP", id: "ride-1" } })).toEqual({
+      type: "route",
+      href: "/rides/trip",
+    });
+  });
+
   it("treats every kind of new-offer push as an offer", () => {
     expect(isOfferPush({ type: "DISPATCH_OFFER", offer_id: "o-1" })).toBe(true);
     expect(isOfferPush({ purpose: "partner.offer" })).toBe(true);
