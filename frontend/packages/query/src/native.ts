@@ -675,6 +675,7 @@ export {
   matchPin,
   MAX_REQUESTED_PINS,
   normalisePin,
+  searchAreas,
 } from "./partner-areas";
 export type {
   AreaWithPostalCodes,

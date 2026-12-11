@@ -7,6 +7,7 @@ import {
   MAX_REQUESTED_PINS,
   normalisePin,
 } from "./partner-areas";
+import { searchAreas } from "./partner-areas";
 
 describe("partner-areas", () => {
   it("normalises PIN by trimming whitespace", () => {
@@ -64,5 +65,24 @@ describe("partner-areas", () => {
     expect(canContinueStep3([], ["509216"])).toBe(true);
     expect(canContinueStep3(["area-1"], ["509216"])).toBe(true);
     expect(canContinueStep3([], [])).toBe(false);
+  });
+});
+
+describe("searchAreas", () => {
+  const areas = [
+    { id: "a", name: "Hyderabad 500032 – Gachibowli", postal_codes: ["500032"] },
+    { id: "b", name: "Jadcherla", postal_codes: ["509301"] },
+  ];
+
+  it("matches part of the name, ignoring case", () => {
+    expect(searchAreas(areas, " gachi ").map((area) => area.id)).toEqual(["a"]);
+  });
+
+  it("matches the start of a PIN the name does not show", () => {
+    expect(searchAreas(areas, "5093").map((area) => area.id)).toEqual(["b"]);
+  });
+
+  it("shows everything for an empty search", () => {
+    expect(searchAreas(areas, "  ")).toHaveLength(2);
   });
 });

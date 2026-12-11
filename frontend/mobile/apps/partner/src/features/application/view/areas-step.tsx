@@ -6,9 +6,12 @@ import {
   matchPin,
   MAX_REQUESTED_PINS,
   normalisePin,
+  searchAreas,
 } from "@vsolve/query/native";
-import { Badge, ErrorState, Spinner, Text, useT, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
-import { useState } from "react";
+import { getCurrentPosition, useReverseGeocode } from "@vsolve/mobile-core";
+import { Badge, COLOR_TOKENS, ErrorState, Spinner, Text, cn, useT, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { LocateFixed, Search, X } from "lucide-react-native";
+import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, TextInput, useWindowDimensions, View } from "react-native";
 
 import { toggle } from "../model/draft";
@@ -24,6 +27,16 @@ export function AreasStep() {
   const [pinError, setPinError] = useState<string | null>(null);
   const [matchedNotice, setMatchedNotice] = useState<string | null>(null);
   const [isExpandOpen, setIsExpandOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationNotice, setLocationNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const reverseGeocode = useReverseGeocode();
+  // Finding the position takes seconds, and the partner can keep ticking areas meanwhile.
+  const latestDraft = useRef(draft);
+  useEffect(() => {
+    latestDraft.current = draft;
+  });
   const { width } = useWindowDimensions();
   const isDesktop = Platform.OS === "web" && width >= 768;
 
@@ -106,6 +119,53 @@ export function AreasStep() {
     });
   }
 
+  async function handleUseMyLocation() {
+    if (locating) return;
+    setLocating(true);
+    setLocationNotice(null);
+    setMatchedNotice(null);
+    setQuery("");
+    try {
+      const { coords } = await getCurrentPosition();
+      const found = await reverseGeocode.mutateAsync({
+        latitude: coords.latitude.toFixed(6),
+        longitude: coords.longitude.toFixed(6),
+      });
+      const pin = normalisePin(found.postal_code);
+      if (!isValidPin(pin)) {
+        setLocationNotice({ ok: false, text: t("apply.areas.locationUnavailable") });
+        return;
+      }
+      const result = matchPin(reference.serviceAreas, pin);
+      const { serviceAreaIds, requestedPostalCodes } = latestDraft.current;
+      if (result.kind === "open") {
+        const toTick = result.areas.map((area) => area.id).filter((id) => !serviceAreaIds.includes(id));
+        if (toTick.length > 0) update({ serviceAreaIds: [...serviceAreaIds, ...toTick] });
+        const area = result.areas.map((match) => match.name).join(", ");
+        setLocationNotice({ ok: true, text: t("apply.areas.pinMatchedNotice", { pin, area }) });
+        return;
+      }
+      // No open area covers it: fill in "My area is not listed" so one tap on Add asks for it.
+      setIsExpandOpen(true);
+      setPinError(null);
+      if (requestedPostalCodes.includes(pin)) {
+        setLocationNotice({ ok: false, text: t("apply.areas.pinNotedNotice", { pin }) });
+        return;
+      }
+      setInputPin(pin);
+      setLocationNotice({ ok: false, text: t("apply.areas.locationNotCovered", { pin }) });
+    } catch (error) {
+      // 1 is PERMISSION_DENIED, in the browser and on the phone.
+      const denied = typeof error === "object" && error !== null && "code" in error && error.code === 1;
+      setLocationNotice({
+        ok: false,
+        text: t(denied ? "apply.areas.locationDenied" : "apply.areas.locationUnavailable"),
+      });
+    } finally {
+      setLocating(false);
+    }
+  }
+
   const pinInput = (
     <View style={{ flexDirection: "column", rowGap: 8 }}>
       <Text style={{ fontSize: 12, color: "#64748b" }}>{t("apply.areas.notListedHint")}</Text>
@@ -126,6 +186,9 @@ export function AreasStep() {
           placeholderTextColor="#94a3b8"
           style={{
             width: 160,
+            // Shrinks so a long "Add" label (Telugu) stays on a 320px screen.
+            flexShrink: 1,
+            minWidth: 0,
             minHeight: 44,
             borderRadius: 12,
             borderWidth: 1,
@@ -268,8 +331,71 @@ export function AreasStep() {
   const allAreaIds = reference.serviceAreas.map((area) => area.id);
   const allSelected = allAreaIds.length > 0 && allAreaIds.every((id) => draft.serviceAreaIds.includes(id));
 
+  const shownAreas = searchAreas(reference.serviceAreas, query);
+
   return (
     <View style={{ flexDirection: "column", rowGap: 16 }}>
+      <View
+        className={cn(
+          "min-h-12 flex-row items-center gap-2 rounded-control border bg-surface pl-3 pr-1",
+          searchFocused ? "border-action" : "border-line",
+        )}
+      >
+        <Search size={18} color={COLOR_TOKENS.textMuted} />
+        <TextInput
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          accessibilityLabel={t("apply.areas.search")}
+          value={query}
+          onChangeText={(value) => {
+            setQuery(value);
+            setLocationNotice(null);
+          }}
+          placeholder={t("apply.areas.search")}
+          placeholderTextColor={COLOR_TOKENS.textMuted}
+          returnKeyType="search"
+          autoCorrect={false}
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
+          // The whole bar shows focus, so the browser's own box inside it is turned off.
+          className="min-h-11 min-w-0 flex-1 text-sm text-text web:outline-none"
+        />
+        {query !== "" ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("apply.areas.clearSearch")}
+            onPress={() => setQuery("")}
+            className="h-11 w-11 items-center justify-center active:opacity-70"
+          >
+            <X size={16} color={COLOR_TOKENS.textMuted} />
+          </Pressable>
+        ) : null}
+        {!isReadOnly ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("apply.areas.useMyLocation")}
+            disabled={locating}
+            onPress={() => void handleUseMyLocation()}
+            className="h-11 w-12 items-center justify-center border-l border-line active:opacity-70"
+          >
+            {locating ? <Spinner size="sm" /> : <LocateFixed size={20} color={COLOR_TOKENS.action} />}
+          </Pressable>
+        ) : null}
+      </View>
+
+      {locationNotice ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          className={cn(
+            "rounded-control border p-3 text-sm font-semibold",
+            locationNotice.ok
+              ? "border-success-line bg-success-surface text-success-text"
+              : "border-warning-line bg-warning-surface text-warning-text",
+          )}
+        >
+          {locationNotice.text}
+        </Text>
+      ) : null}
+
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Text style={{ fontSize: 14, fontWeight: "700", color: "#00112e" }}>
           {t("apply.areas.legend")} <Text style={{ color: "#be123c" }}>*</Text>
@@ -294,7 +420,7 @@ export function AreasStep() {
           gap: 12,
         }}
       >
-        {reference.serviceAreas.map((area) => (
+        {shownAreas.map((area) => (
           <View key={area.id} style={{ width: isDesktop ? "48.5%" : "100%" }}>
             <SelectableRow
               checked={draft.serviceAreaIds.includes(area.id)}
@@ -305,6 +431,12 @@ export function AreasStep() {
           </View>
         ))}
       </View>
+
+      {shownAreas.length === 0 ? (
+        <Text accessibilityLiveRegion="polite" className="text-sm text-text-secondary">
+          {t("apply.areas.noSearchMatch")}
+        </Text>
+      ) : null}
 
       {matchedNotice ? (
         <Text

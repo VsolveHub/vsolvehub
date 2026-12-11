@@ -1,20 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { request } from "@vsolve/api-client";
 import {
   canContinueStep3,
   isValidPin,
   matchPin,
   normalisePin,
   MAX_REQUESTED_PINS,
+  searchAreas,
 } from "@vsolve/query";
 import { Badge, Button, ErrorState, Spinner, useT } from "@vsolve/ui";
-import { Check, Plus, X } from "lucide-react";
+import { Check, LocateFixed, Plus, Search, X } from "lucide-react";
+
+import { getApiClient } from "@/lib/api/browser";
 
 import { toggle } from "../model/draft";
 import { useApplicationReference } from "../reference-queries";
 import { useApplicationEditor, useProceedDisabled } from "./application-editor";
 import { SelectableRow } from "./selectable-row";
+
+/** The PIN code where the browser is now; empty when the map service knows none there. */
+async function currentPin(): Promise<string> {
+  const { coords } = await new Promise<GeolocationPosition>((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error("unsupported"));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(resolve, reject, { maximumAge: 30_000, timeout: 15_000 });
+  });
+  const found = await request(() =>
+    getApiClient().POST("/api/v1/geocoding/reverse/", {
+      body: { latitude: coords.latitude.toFixed(6), longitude: coords.longitude.toFixed(6) },
+    }),
+  );
+  return normalisePin(found.postal_code);
+}
 
 export function AreasStep() {
   const t = useT();
@@ -25,6 +46,14 @@ export function AreasStep() {
   const [pinError, setPinError] = useState<string | null>(null);
   const [matchedNotice, setMatchedNotice] = useState<string | null>(null);
   const [isExpandOpen, setIsExpandOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [locating, setLocating] = useState(false);
+  const [locationNotice, setLocationNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  // Finding the position takes seconds, and the partner can keep ticking areas meanwhile.
+  const latestDraft = useRef(draft);
+  useEffect(() => {
+    latestDraft.current = draft;
+  });
 
   const canContinue = canContinueStep3(draft.serviceAreaIds, draft.requestedPostalCodes);
   useProceedDisabled(!canContinue);
@@ -107,6 +136,47 @@ export function AreasStep() {
     });
   }
 
+  async function handleUseMyLocation() {
+    setLocating(true);
+    setLocationNotice(null);
+    setMatchedNotice(null);
+    setQuery("");
+    try {
+      const pin = await currentPin();
+      if (!isValidPin(pin)) {
+        setLocationNotice({ ok: false, text: t("apply.areas.locationUnavailable") });
+        return;
+      }
+      const result = matchPin(reference.serviceAreas, pin);
+      const { serviceAreaIds, requestedPostalCodes } = latestDraft.current;
+      if (result.kind === "open") {
+        const toTick = result.areas.map((area) => area.id).filter((id) => !serviceAreaIds.includes(id));
+        if (toTick.length > 0) update({ serviceAreaIds: [...serviceAreaIds, ...toTick] });
+        const area = result.areas.map((match) => match.name).join(", ");
+        setLocationNotice({ ok: true, text: t("apply.areas.pinMatchedNotice", { pin, area }) });
+        return;
+      }
+      // No open area covers it: fill in "My area is not listed" so one tap on Add asks for it.
+      setIsExpandOpen(true);
+      setPinError(null);
+      if (requestedPostalCodes.includes(pin)) {
+        setLocationNotice({ ok: false, text: t("apply.areas.pinNotedNotice", { pin }) });
+        return;
+      }
+      setInputPin(pin);
+      setLocationNotice({ ok: false, text: t("apply.areas.locationNotCovered", { pin }) });
+    } catch (error) {
+      // 1 is PERMISSION_DENIED, in the browser and on the phone.
+      const denied = typeof error === "object" && error !== null && "code" in error && error.code === 1;
+      setLocationNotice({
+        ok: false,
+        text: t(denied ? "apply.areas.locationDenied" : "apply.areas.locationUnavailable"),
+      });
+    } finally {
+      setLocating(false);
+    }
+  }
+
   const requestedPinsList = draft.requestedPostalCodes;
   const areaRequests = application?.area_requests ?? [];
 
@@ -138,7 +208,7 @@ export function AreasStep() {
                 setPinError(null);
               }}
               placeholder={t("apply.areas.pinPlaceholder")}
-              className="w-44 rounded-control border border-line bg-surface px-3 py-2 text-sm text-text placeholder:text-text-muted focus:border-action focus:outline-none"
+              className="w-44 min-w-0 rounded-control border border-line bg-surface px-3 py-2 text-sm text-text placeholder:text-text-muted focus:border-action focus:outline-none"
             />
             <Button
               type="button"
@@ -190,8 +260,64 @@ export function AreasStep() {
   const allSelected =
     allAreaIds.length > 0 && allAreaIds.every((id) => draft.serviceAreaIds.includes(id));
 
+  const shownAreas = searchAreas(reference.serviceAreas, query);
+
   return (
-    <fieldset className="border-0 p-0 flex flex-col gap-5">
+    // A fieldset won't shrink below its content without min-w-0, which pushed it off a 320px phone.
+    <fieldset className="min-w-0 border-0 p-0 flex flex-col gap-5">
+      <div className="flex min-h-12 items-center gap-2 rounded-control border border-line bg-surface pl-3 pr-1 focus-within:border-action">
+        <Search size={18} className="shrink-0 text-text-muted" aria-hidden />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setLocationNotice(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault();
+          }}
+          placeholder={t("apply.areas.search")}
+          aria-label={t("apply.areas.search")}
+          className="min-w-0 flex-1 bg-transparent py-2 text-sm text-text placeholder:text-text-muted focus:outline-none"
+        />
+        {query !== "" && (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            aria-label={t("apply.areas.clearSearch")}
+            className="flex size-9 shrink-0 items-center justify-center text-text-muted hover:text-text"
+          >
+            <X size={16} aria-hidden />
+          </button>
+        )}
+        {!isReadOnly && (
+          <button
+            type="button"
+            disabled={locating}
+            onClick={() => void handleUseMyLocation()}
+            aria-label={t("apply.areas.useMyLocation")}
+            title={t("apply.areas.useMyLocation")}
+            className="flex h-10 w-11 shrink-0 items-center justify-center border-l border-line text-action hover:text-action-hover"
+          >
+            {locating ? <Spinner size="sm" /> : <LocateFixed size={20} aria-hidden />}
+          </button>
+        )}
+      </div>
+
+      {locationNotice ? (
+        <p
+          role="status"
+          className={
+            locationNotice.ok
+              ? "rounded-control border border-success-line bg-success-surface p-3 text-xs font-semibold text-success-text"
+              : "rounded-control border border-warning-line bg-warning-surface p-3 text-xs font-semibold text-warning-text"
+          }
+        >
+          {locationNotice.text}
+        </p>
+      ) : null}
+
       <div className="flex items-center justify-between">
         <legend className="text-sm font-bold text-navy-900">
           {t("apply.areas.legend")} <span className="text-danger-text">*</span>
@@ -215,7 +341,7 @@ export function AreasStep() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        {reference.serviceAreas.map((area) => (
+        {shownAreas.map((area) => (
           <SelectableRow
             key={area.id}
             checked={draft.serviceAreaIds.includes(area.id)}
@@ -227,6 +353,12 @@ export function AreasStep() {
           />
         ))}
       </div>
+
+      {shownAreas.length === 0 ? (
+        <p role="status" className="text-sm text-text-secondary">
+          {t("apply.areas.noSearchMatch")}
+        </p>
+      ) : null}
 
       {matchedNotice ? (
         <div
@@ -281,7 +413,7 @@ export function AreasStep() {
                   setPinError(null);
                 }}
                 placeholder={t("apply.areas.pinPlaceholder")}
-                className="w-44 rounded-control border border-line bg-surface px-3 py-2 text-sm text-text placeholder:text-text-muted focus:border-action focus:outline-none"
+                className="w-44 min-w-0 rounded-control border border-line bg-surface px-3 py-2 text-sm text-text placeholder:text-text-muted focus:border-action focus:outline-none"
               />
               <Button
                 type="button"

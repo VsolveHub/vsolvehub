@@ -30,8 +30,9 @@ export function TimelineEvent({ title, timestamp, actor, children, tone = "neutr
       <View className={cn("mt-1.5 h-2.5 w-2.5 rounded-full", markerTones[tone])} />
       <View className="min-w-0 flex-1">
         <View className="flex-row items-baseline justify-between gap-3">
-          <Text className="text-sm font-semibold text-text">{title}</Text>
-          <Text className="text-xs text-text-muted">{timestamp}</Text>
+          {/* The title wraps; the time stays on one line. */}
+          <Text className="min-w-0 flex-1 text-sm font-semibold text-text">{title}</Text>
+          <Text className="shrink-0 text-xs text-text-muted">{timestamp}</Text>
         </View>
         {actor ? <Text className="mt-0.5 text-xs text-text-secondary">{actor}</Text> : null}
         {children ? <View className="mt-1.5">{children}</View> : null}

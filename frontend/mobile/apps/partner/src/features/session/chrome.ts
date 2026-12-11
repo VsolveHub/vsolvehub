@@ -49,7 +49,8 @@ export function getPartnerChromeMode(pathname: string): PartnerChromeMode {
  * `/apply` about a second after Help & support or Delete account opened.
  */
 // A captain saves the vehicle while the application is still a draft, before approval.
-const OPEN_TO_ANY_ACCOUNT = ["/help", "/delete-account", "/rides/vehicle"];
+// Job alerts are set up during registration (step 6 and the status page), also before approval.
+const OPEN_TO_ANY_ACCOUNT = ["/help", "/delete-account", "/rides/vehicle", "/job-alerts"];
 
 /** Portal routes demand an approved Partner. Home, apply and the open pages do not. */
 export function routeRequiresPartnerRole(pathname: string): boolean {

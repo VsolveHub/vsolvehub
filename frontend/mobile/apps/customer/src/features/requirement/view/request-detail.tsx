@@ -14,6 +14,7 @@ import { AppHeader,
   TimelineEvent,
   buttonStyles } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
+import { ChevronDown, ChevronUp } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 
@@ -175,7 +176,7 @@ export function RequestDetail({ requirementId }: { requirementId: string }) {
       subtitle={subtitle}
       facts={facts}
       attachments={
-        draft === null ? null : (
+        draft === null || toServerAttachmentRows(draft.attachments).length === 0 ? null : (
           <View className="gap-2">
             {toServerAttachmentRows(draft.attachments).map((row) => (
               <Text key={row.id} className="text-sm text-text">
@@ -343,7 +344,7 @@ function RequestDetailLayout({
           paddingBottom: Math.max(insets.bottom + 24, 40),
           paddingHorizontal: 16,
         }}
-        contentContainerClassName="gap-6"
+        contentContainerClassName="gap-4"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLOR_TOKENS.action]} tintColor={COLOR_TOKENS.action} />
         }
@@ -358,15 +359,15 @@ function RequestDetailLayout({
           <RequestHeaderError error={requestError} onRetry={onRetryRequest} />
         ) : (
           <>
-            <View className="gap-3">
-              <Text className="text-3xl font-extrabold leading-tight text-text">{request.title}</Text>
+            <View className="gap-1">
+              <Text className="text-2xl font-extrabold leading-tight text-text">{request.title}</Text>
               {subtitle !== null ? <Text className="text-sm font-medium text-text-secondary">{subtitle}</Text> : null}
               {headerAction}
             </View>
             {hideStateSummary ? null : (
-              <View className="min-h-[205px] gap-2 rounded-card border border-line bg-surface p-4">
+              <View className="gap-2 rounded-card border border-line bg-surface p-4">
                 <Badge tone={copy.tone}>{copy.label}</Badge>
-                <Text className="text-lg font-bold text-text">
+                <Text className="text-base font-bold leading-snug text-text">
                   {headlineForRequest(request, state, splitLede(copy.explanation).lede)}
                 </Text>
                 {splitLede(copy.explanation).rest ? (
@@ -383,15 +384,32 @@ function RequestDetailLayout({
         {children}
   
         {!hideInlineFacts && facts.length > 0 ? (
-          <View>
-            <Pressable accessibilityRole="button" onPress={() => setFactsOpen((open) => !open)} className="min-h-14 justify-center rounded-[10px] border border-line bg-surface px-4 py-3 shadow-sm">
-              <Text className="text-sm font-extrabold text-text">Request details</Text>
-              <Text className="text-xs font-medium text-text-secondary">Address, timing and budget</Text>
+          <View className="overflow-hidden rounded-card border border-line bg-surface">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: factsOpen }}
+              onPress={() => setFactsOpen((open) => !open)}
+              className="min-h-14 flex-row items-center gap-3 px-4 py-3 active:bg-surface-sunken"
+            >
+              <View className="min-w-0 flex-1">
+                <Text className="text-sm font-extrabold text-text">Request details</Text>
+                <Text className="text-xs font-medium text-text-secondary">Address, timing and budget</Text>
+              </View>
+              {/* Two icons, not one rotated: lucide passes `style` to the paths too, which
+                  turns them out of view. */}
+              {factsOpen ? (
+                <ChevronUp color={COLOR_TOKENS.textMuted} size={18} />
+              ) : (
+                <ChevronDown color={COLOR_TOKENS.textMuted} size={18} />
+              )}
             </Pressable>
             {factsOpen ? (
-              <View className="mt-2 overflow-hidden rounded-[10px] border border-line bg-surface">
-                {facts.map((fact) => (
-                  <View key={fact.label} className="border-b border-line px-4 py-3">
+              <View className="border-t border-line">
+                {facts.map((fact, index) => (
+                  <View
+                    key={fact.label}
+                    className={index < facts.length - 1 ? "border-b border-line px-4 py-3" : "px-4 py-3"}
+                  >
                     <Text className="text-xs font-bold uppercase text-text-muted">{fact.label}</Text>
                     <Text className="mt-0.5 text-sm font-bold text-text">{fact.value}</Text>
                   </View>
@@ -404,7 +422,7 @@ function RequestDetailLayout({
         {railRecords}
         {attachments}
   
-        <View className="rounded-[10px] border border-line bg-surface px-5 py-4 shadow-sm">
+        <View className="rounded-card border border-line bg-surface px-4 py-4">
           <Text className="text-base font-bold text-text">What has happened</Text>
           <View className="mt-3">
             <RequestTimeline events={shownEvents} isPending={isTimelinePending} error={timelineError} onRetry={onRetryTimeline} />
@@ -559,11 +577,18 @@ function RequestTimeline({
         />
       ) : null}
       <Timeline label="What has happened with this request">
-        {events.map((event) => {
+        {events.map((event, index) => {
           const copy = event.type === null ? { title: "Update", tone: "neutral" as const } : (EVENT_COPY[event.type] ?? { title: "Update", tone: "neutral" as const });
+          const detail = detailLine(event);
           return (
-            <TimelineEvent key={event.id} title={copy.title} tone={copy.tone} timestamp={formatAt(event.at)}>
-              {detailLine(event)}
+            <TimelineEvent
+              key={event.id}
+              title={copy.title}
+              tone={copy.tone}
+              timestamp={formatAt(event.at)}
+              className={index === events.length - 1 ? "pb-0" : undefined}
+            >
+              {detail === null ? null : <Text className="text-sm text-text-secondary">{detail}</Text>}
             </TimelineEvent>
           );
         })}

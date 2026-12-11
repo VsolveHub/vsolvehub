@@ -11,6 +11,7 @@ from apps.catalog.models import (
     Category,
     M2VariantConfiguration,
     Service,
+    ServiceQuestion,
     ServiceVariant,
     Subcategory,
 )
@@ -22,7 +23,7 @@ from apps.locations.models import (
     ServiceAreaOperatingException,
     ServiceAreaOperatingWindow,
 )
-from apps.requirements import services, sla
+from apps.requirements import rate_cards, services, sla
 from apps.requirements.exceptions import (
     LifecycleNotSupportedError,
     RequirementDuplicateError,
@@ -236,6 +237,35 @@ def test_a_draft_discards_an_answer_carried_over_from_another_service() -> None:
 
     requirement.refresh_from_db()
     assert requirement.answers == {"worker_count": 5, "duration_days": 3}
+
+
+def test_catalog_crew_answers_survive_an_empty_imported_m2_schema() -> None:
+    """An imported crew form must retain the size that rate-card booking reads."""
+    variant = _variant(ServiceVariant.BookingArchetype.A3_TIME_BLOCK)
+    configuration = _configuration(variant)
+    configuration.question_schema = {"version": 1, "questions": []}
+    configuration.save(update_fields=("question_schema",))
+    for code in ("worker_count", "duration_days"):
+        ServiceQuestion.objects.create(
+            variant=variant,
+            code=code,
+            prompt=code,
+            kind=ServiceQuestion.Kind.NUMBER,
+            is_required=True,
+            validation_rules={"minimum": 1},
+        )
+
+    requirement = services.create_draft(
+        customer=_customer(), variant=variant, answers={"worker_count": 2, "duration_days": 1}
+    )
+    services.update_draft(
+        requirement=requirement,
+        answers={"worker_count": 3, "duration_days": 2, "old_service_answer": "discard"},
+    )
+
+    requirement.refresh_from_db()
+    assert requirement.answers == {"worker_count": 3, "duration_days": 2}
+    assert rate_cards.preset_size(requirement) == (3, 2)
 
 
 def test_a_variant_without_an_active_configuration_cannot_take_requests() -> None:

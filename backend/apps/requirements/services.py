@@ -11,14 +11,14 @@ drift on what a valid answer set looks like.
 import uuid
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, cast
 
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
 from apps.carts.item_inputs import configured_scope, validate_scope
-from apps.catalog.models import M2VariantConfiguration, ServiceVariant
+from apps.catalog.models import M2VariantConfiguration, ServiceQuestion, ServiceVariant
 from apps.foundation.services import enqueue_outbox_event
 from apps.identity.models import User
 from apps.locations.models import Address, ServiceArea
@@ -59,6 +59,40 @@ def active_configuration(variant: ServiceVariant) -> M2VariantConfiguration:
             "This service is not open for workforce or project requests yet.",
         )
     return configuration
+
+
+def capture_question_schema(
+    *, configuration: M2VariantConfiguration, variant: ServiceVariant
+) -> dict[str, object]:
+    """Use the published requirement schema, or the catalog form when it is empty.
+
+    Imported variants can have a live catalog form and an empty M2 schema. The
+    customer fills that form, but filtering against the empty schema used to
+    discard every answer before an instant crew booking was priced.
+    """
+    schema = cast(dict[str, object], configuration.question_schema)
+    if schema.get("questions"):
+        return schema
+
+    kinds: dict[str, str] = {
+        ServiceQuestion.Kind.SINGLE_CHOICE: "SELECT",
+        ServiceQuestion.Kind.MULTIPLE_CHOICE: "MULTI_SELECT",
+        ServiceQuestion.Kind.BOOLEAN: "BOOLEAN",
+        ServiceQuestion.Kind.NUMBER: "INTEGER",
+        ServiceQuestion.Kind.TEXT: "TEXT",
+    }
+    questions: list[dict[str, object]] = []
+    for question in ServiceQuestion.objects.filter(variant=variant, is_active=True):
+        definition: dict[str, object] = {
+            "code": question.code,
+            "kind": kinds[question.kind],
+            "required": question.is_required,
+        }
+        minimum = question.validation_rules.get("minimum")
+        if question.kind == ServiceQuestion.Kind.NUMBER and type(minimum) is int:
+            definition["minimum"] = minimum
+        questions.append(definition)
+    return {"questions": questions} if questions else schema
 
 
 def infer_archetype(*, variant: ServiceVariant, answers: dict[str, Any]) -> str:
@@ -162,7 +196,10 @@ def create_draft(
     language: str = "en-IN",
 ) -> CustomerRequirement:
     configuration = active_configuration(variant)
-    answers = configured_scope(schema=configuration.question_schema, scope=answers or {})
+    answers = configured_scope(
+        schema=capture_question_schema(configuration=configuration, variant=variant),
+        scope=answers or {},
+    )
     budget_min_paise, budget_max_paise = _budget_band_bounds(answers)
     requirement = CustomerRequirement.objects.create(
         customer=customer,
@@ -253,7 +290,9 @@ def update_draft(
     if answers is not None:
         configuration = requirement.configuration or active_configuration(requirement.variant)
         requirement.answers = configured_scope(
-            schema=configuration.question_schema,
+            schema=capture_question_schema(
+                configuration=configuration, variant=requirement.variant
+            ),
             scope=answers,
         )
         requirement.archetype = infer_archetype(
@@ -406,7 +445,12 @@ def submit_requirement(
     _assert_visit_plan_chosen(requirement)
     configuration = requirement.configuration or active_configuration(requirement.variant)
     try:
-        validate_scope(schema=configuration.question_schema, scope=requirement.answers)
+        validate_scope(
+            schema=capture_question_schema(
+                configuration=configuration, variant=requirement.variant
+            ),
+            scope=requirement.answers,
+        )
         # The role total and its two gendered halves are three numbers describing one crew, and a
         # client that lets them drift apart sends a lead to a wedding for the wrong people. Checked
         # here, at the last moment the Customer can still fix it.

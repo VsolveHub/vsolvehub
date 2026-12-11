@@ -67,6 +67,11 @@ describe("chrome", () => {
     expect(routeRequiresPartnerRole("/me/delete-account")).toBe(true);
     expect(routeRequiresPartnerRole("/helpdesk")).toBe(true);
   });
+
+  it("lets an applicant set up job alerts before approval", () => {
+    // Regression: "Set up job alerts" on registration step 6 sent the applicant straight back.
+    expect(routeRequiresPartnerRole("/job-alerts")).toBe(false);
+  });
 });
 
 describe("PartnerGuardView", () => {

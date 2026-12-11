@@ -325,7 +325,7 @@ export function RequestDetailScreen({ requirementId }: RequestDetailScreenProps)
         facts={facts}
         railRows={railRows}
         attachments={
-          draft === null ? null : (
+          draft === null || toServerAttachmentRows(draft.attachments).length === 0 ? null : (
             <div className="flex flex-col gap-6">
               {/* Read-only since contract 1.44.0. The requirement media-upload
                   and removal operations were retired with the media step, so

@@ -322,7 +322,7 @@ export function CrewDispatchPanel({
   }
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className={phase === "cancelled" ? "flex flex-col gap-2" : "flex flex-col gap-4"}>
       {/* The waiting screen is the one phase with a rail: it is the only moment
           where the Customer is reading a status and a price side by side and
           neither is a control. Every other phase is a single decision — pay,
@@ -385,10 +385,7 @@ export function CrewDispatchPanel({
       {phase === "fell_back" ? <FallbackHandoff booking={booking} /> : null}
 
       {phase === "cancelled" ? (
-        <div className="rounded-card border border-line bg-surface-sunken p-4">
-          <p className="font-semibold text-text">This booking was cancelled</p>
-          <p className="mt-1 text-sm text-text-secondary">No crew is coming.</p>
-        </div>
+        <p className="text-sm text-text-secondary">No crew is coming.</p>
       ) : null}
 
       {fee !== null ? <FeeOutcome phase={feePhase} fee={fee} /> : null}
