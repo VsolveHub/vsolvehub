@@ -74,3 +74,25 @@ export function answersFrom(values: unknown): Record<string, string> {
   if (!values || typeof values !== "object" || Array.isArray(values)) return {};
   return Object.fromEntries(Object.entries(values).map(([key, value]) => [key, String(value)]));
 }
+
+/** Which of the server's facilities a saved property has ticked. */
+export function amenitiesFrom(
+  fields: unknown,
+  options: readonly { key: string }[] | undefined,
+): Record<string, boolean> {
+  const values = fields && typeof fields === "object" ? (fields as Record<string, unknown>) : {};
+  return Object.fromEntries((options ?? []).map(({ key }) => [key, values[key] === true]));
+}
+
+/** The facilities the host typed in. The API sends them; the app's own property type omits them. */
+export function customAmenitiesFrom(property: object): string[] {
+  const list: unknown = "custom_amenities" in property ? property.custom_amenities : [];
+  return Array.isArray(list) ? list.filter((item): item is string => typeof item === "string") : [];
+}
+
+/** A whole number of at least `min`, typed exactly (no "2.5", no "2 nights"); otherwise null. */
+export function wholeNumber(input: string, min = 1): number | null {
+  const value = Number.parseInt(input.trim(), 10);
+  if (!Number.isFinite(value) || value < min || String(value) !== input.trim()) return null;
+  return value;
+}

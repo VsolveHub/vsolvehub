@@ -5,16 +5,22 @@ import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
 
-import { type StayProperty, type StayReservation, type StayReservationAction } from "../model";
+import {
+  stayPropertyTypes,
+  type StayProperty,
+  type StayReservation,
+  type StayReservationAction,
+  type StayTaxonomyVariant,
+} from "../model";
 import {
   fetchPartnerStayProperties,
   fetchPartnerStayReservations,
   fetchPartnerStaySummary,
+  fetchStayTaxonomy,
   partnerStayReservationAction,
 } from "../queries";
 import { PropertyCard } from "./property-card";
 import { StayReservationCard } from "./stay-reservation-card";
-import { PropertySheet } from "./property-sheet";
 import { VisitingHoursSheet } from "./visiting-hours-sheet";
 import { StaySummaryCards } from "./stay-summary-cards";
 import { StayReservationDetailSheet } from "./stay-reservation-detail-sheet";
@@ -32,9 +38,6 @@ export function PartnerStaysScreen({
 
   // Property sub-filters & sheets
   const [showArchived, setShowArchived] = useState(false);
-  const [propertySheetOpen, setPropertySheetOpen] = useState(false);
-  const [editingProperty, setEditingProperty] = useState<StayProperty | null>(null);
-
 
   // Visiting Hours Sheet
   const [visitingHoursSheetOpen, setVisitingHoursSheetOpen] = useState(false);
@@ -57,6 +60,18 @@ export function PartnerStaysScreen({
     queryFn: fetchPartnerStayProperties,
     enabled: !bookings,
   });
+
+  // Each type's questions and facilities, for "Edit details". Same key as the add-property pages.
+  const taxonomyQuery = useQuery({
+    queryKey: ["partner-stays", "taxonomy"],
+    queryFn: fetchStayTaxonomy,
+    enabled: !bookings,
+  });
+  const variantById = useMemo(() => {
+    const map = new Map<string, StayTaxonomyVariant>();
+    for (const type of stayPropertyTypes(taxonomyQuery.data ?? [])) map.set(type.variant.id, type.variant);
+    return map;
+  }, [taxonomyQuery.data]);
 
   // As on the website, a host with nothing listed yet goes straight to adding a property.
   const firstListing = !bookings && propertiesQuery.isSuccess && propertiesQuery.data.length === 0;
@@ -113,18 +128,11 @@ export function PartnerStaysScreen({
     <PropertyCard
       key={property.id}
       property={property}
-      onEditDetails={(p) => {
-        setEditingProperty(p);
-        setPropertySheetOpen(true);
-      }}
+      variant={variantById.get(variantIdOf(property))}
       onManageRooms={(p) => router.push(`/stays/properties/${p.id}/rooms`)}
       onVisitingHours={(p) => {
         setVisitingHoursProperty(p);
         setVisitingHoursSheetOpen(true);
-      }}
-      onManagePhotos={(p) => {
-        setEditingProperty(p);
-        setPropertySheetOpen(true);
       }}
     />
   );
@@ -136,6 +144,8 @@ export function PartnerStaysScreen({
       <ScrollView showsVerticalScrollIndicator={false}
         className="flex-1"
         contentContainerClassName="mx-auto w-full max-w-5xl gap-4 px-4 py-4 pb-24"
+        // "Edit details" opens inside a card: a tap on Save with the keyboard up still saves.
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />}
       >
         {bookings ? (
@@ -257,13 +267,6 @@ export function PartnerStaysScreen({
       </ScrollView>
 
       {/* Sheets & Dialogs */}
-      <PropertySheet
-        open={propertySheetOpen}
-        onOpenChange={setPropertySheetOpen}
-        editingProperty={editingProperty}
-      />
-
-
       <VisitingHoursSheet
         open={visitingHoursSheetOpen}
         onOpenChange={setVisitingHoursSheetOpen}
@@ -288,4 +291,11 @@ export function PartnerStaysScreen({
       />
     </View>
   );
+}
+
+/** The API sends the property type's id; the app's own type calls it a variant object. */
+function variantIdOf(property: StayProperty): string {
+  const variant: unknown = property.variant;
+  if (typeof variant === "string") return variant;
+  return variant && typeof variant === "object" && "id" in variant && typeof variant.id === "string" ? variant.id : "";
 }

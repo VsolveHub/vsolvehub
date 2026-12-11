@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/stays/view/property-card.tsx, laid out as a compact
-// row in the app. The website opens details, photos and visiting hours inside the card; the app
-// keeps its sheets for them.
+// row in the app. "Edit details" and "Building photos" open inside the card, as on the website;
+// visiting hours keep their sheet.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { COLOR_TOKENS, PhotoViewer, Text, WholePhoto, cn, useSwipe, useT } from "@vsolve/mobile-ui";
@@ -22,11 +22,13 @@ import { Modal, Pressable, View, useWindowDimensions, type ViewInstance } from "
 import {
   type StayProperty,
   type StayPropertyAction,
+  type StayTaxonomyVariant,
   formatPaise,
   startingPrice,
   stayListingStatus,
 } from "../model";
 import { partnerStayPropertyAction } from "../queries";
+import { PropertyDetailsPanel, PropertyPhotosPanel } from "./property-card-panels";
 import { firstOpenStep, stepPath } from "./setup-status";
 import { Badge, Button, Card } from "./stays-controls";
 
@@ -48,23 +50,26 @@ function statusNote(property: StayProperty, t: ReturnType<typeof useT>): string 
   }
 }
 
+type Panel = "details" | "photos" | null;
+
 export function PropertyCard({
   property,
-  onEditDetails,
+  variant,
   onManageRooms,
   onVisitingHours,
-  onManagePhotos,
 }: {
   property: StayProperty;
-  onEditDetails: (property: StayProperty) => void;
+  /** The property type's questions and facilities, which "Edit details" asks again. */
+  variant: StayTaxonomyVariant | undefined;
   onManageRooms: (property: StayProperty) => void;
   onVisitingHours: (property: StayProperty) => void;
-  onManagePhotos: (property: StayProperty) => void;
 }) {
   const t = useT();
   const qc = useQueryClient();
   const router = useRouter();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [panel, setPanel] = useState<Panel>(null);
+  const toggle = (next: Exclude<Panel, null>) => setPanel((current) => (current === next ? null : next));
 
   const act = useMutation({
     mutationFn: (action: StayPropertyAction) => partnerStayPropertyAction(property.id, action),
@@ -99,8 +104,8 @@ export function PropertyCard({
   ).filter(Boolean);
 
   const menuItems: MenuEntry[] = [
-    { label: t("stays.card.editDetails"), Icon: Pencil, onPress: () => onEditDetails(property) },
-    { label: t("stays.card.buildingPhotos"), Icon: Images, onPress: () => onManagePhotos(property) },
+    { label: t("stays.card.editDetails"), Icon: Pencil, onPress: () => toggle("details") },
+    { label: t("stays.card.buildingPhotos"), Icon: Images, onPress: () => toggle("photos") },
     { label: t("stays.card.roomTypes"), Icon: BedDouble, onPress: () => router.push(stepPath(property.id, "rooms")) },
     { label: t("stays.visitingHours.heading"), Icon: Clock3, onPress: () => onVisitingHours(property) },
   ];
@@ -162,6 +167,10 @@ export function PropertyCard({
         )}
         {!archived ? <ManageMenu title={property.title} items={menuItems} disabled={act.isPending} /> : null}
       </View>
+      {panel === "details" ? (
+        <PropertyDetailsPanel key={property.id} property={property} variant={variant} onClose={() => setPanel(null)} />
+      ) : null}
+      {panel === "photos" ? <PropertyPhotosPanel property={property} /> : null}
     </Card>
   );
 }

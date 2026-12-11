@@ -21,8 +21,8 @@ jest.mock("../queries", () => ({
     average_rating: null, new_enquiries: 2, pending_visits: 1,
   }),
   fetchPartnerStayReservations: jest.fn().mockResolvedValue([]),
+  fetchStayTaxonomy: jest.fn().mockResolvedValue([]),
 }));
-jest.mock("./property-sheet", () => ({ PropertySheet: () => null }));
 jest.mock("./visiting-hours-sheet", () => ({ VisitingHoursSheet: () => null }));
 jest.mock("./stay-reservation-detail-sheet", () => ({ StayReservationDetailSheet: () => null }));
 
