@@ -23,6 +23,8 @@ const OFFER = {
   expires_at: "2026-11-11T10:00:15Z",
 };
 
+const mockCancelAlert = jest.fn();
+jest.mock("@/features/job-alerts/native", () => ({ cancelJobAlert: (key: string) => mockCancelAlert(key) }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ replace: mockReplace, push: jest.fn() }) }));
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -47,14 +49,14 @@ jest.mock("../queries", () => ({
   useCurrentOffer: () => ({ isPending: false, data: { offer: mockOffer, server_now: "x" } }),
 }));
 
-async function renderOffer() {
+async function renderOffer(action?: string) {
   const { QueryClient, QueryClientProvider } = jest.requireActual("@tanstack/react-query");
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false, gcTime: Infinity }, queries: { gcTime: Infinity } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <RideOfferScreen offerId="offer-1" />
+      <RideOfferScreen offerId="offer-1" action={action} />
     </QueryClientProvider>,
   );
 }
@@ -64,6 +66,7 @@ beforeEach(() => {
   mockAccept.mockReset();
   mockDecline.mockReset().mockResolvedValue(undefined);
   mockRing.mockClear();
+  mockCancelAlert.mockClear();
   mockOffer = OFFER;
   mockRemainingMs = 12_000;
 });
@@ -120,6 +123,35 @@ test("an ended request stops ringing and says it has ended", async () => {
   mockOffer = null;
   mockRemainingMs = 12_000;
   expect((await renderOffer()).getByText("This ride request has ended.")).toBeTruthy();
+});
+
+describe("answered from the notification's buttons", () => {
+  test("Accept sends the same accept once, stops the ring and opens the trip", async () => {
+    mockAccept.mockResolvedValue({ id: "ride-1" });
+
+    await renderOffer("accept");
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/rides/trip"));
+    expect(mockAccept.mock.calls).toEqual([["offer-1"]]);
+    expect(mockCancelAlert).toHaveBeenCalledWith("offer-1");
+  });
+
+  test("Not for me sends the decline", async () => {
+    await renderOffer("decline");
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/rides"));
+    expect(mockDecline.mock.calls).toEqual([["offer-1"]]);
+    expect(mockAccept).not.toHaveBeenCalled();
+  });
+
+  test("an offer that has gone is not answered, and says so", async () => {
+    mockOffer = null;
+
+    const view = await renderOffer("accept");
+
+    expect(view.getByText("This ride request has ended.")).toBeTruthy();
+    expect(mockAccept).not.toHaveBeenCalled();
+  });
 });
 
 describe("a Pick up & Drop request", () => {

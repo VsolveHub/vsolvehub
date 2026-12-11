@@ -14,9 +14,12 @@ export type PushDestination =
   | { readonly type: "route"; readonly href: string }
   | { readonly type: "alerts" };
 
-/** A captain's ride push: the offer itself, or the trip it is about. */
-function rideHref(target: PushTarget | undefined): string | null {
-  if (target?.kind === "RIDE_OFFER" && target.id) return `/rides/offer/${target.id}`;
+/** A captain's ride push: the offer itself (with the button pressed on it), or its trip. */
+function rideHref(target: PushTarget | undefined, actionId: string | null = null): string | null {
+  if (target?.kind === "RIDE_OFFER" && target.id) {
+    const action = actionId === "accept" || actionId === "decline" ? `?action=${actionId}` : "";
+    return `/rides/offer/${target.id}${action}`;
+  }
   return target?.kind === "CAPTAIN_TRIP" ? "/rides/trip" : null;
 }
 
@@ -83,7 +86,7 @@ function offerIdOf(data: PushPayload): string | null {
  */
 export function resolvePartnerPushData(data: PushPayload, actionId: string | null = null): PushDestination {
   // First: the Expo path labels any `offer_id` as an instant job offer, a ride offer's included.
-  const ride = rideHref(data.target as PushTarget | undefined);
+  const ride = rideHref(data.target as PushTarget | undefined, actionId);
   if (ride !== null) return { type: "route", href: ride };
   const offerId = offerIdOf(data);
   if (offerId !== null) return { type: "route", href: `/dispatch/${offerId}` };

@@ -105,7 +105,9 @@ export function RideScreen() {
       : null;
   } else if (stage === "searching") {
     headline = data.searching_again ? "Finding another captain…" : "Finding your captain…";
-    detail = data.searching_again ? "Your captain had to cancel. We're finding you another one." : null;
+    detail = data.searching_again
+      ? "Your captain had to cancel. We're finding you another one."
+      : "We're still looking. You can cancel at any time.";
   } else if (stage === "no_captain") {
     headline = "No captain nearby";
     detail = "Every captain near you is busy right now.";

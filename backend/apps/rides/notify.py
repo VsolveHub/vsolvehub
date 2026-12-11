@@ -77,6 +77,8 @@ def new_offer(offer: RideOffer, ride: Ride) -> None:
             "offer_id": str(offer.id),
             "amount": _rupees(ride.fare_paise),
             "pickup_distance_m": offer.pickup_distance_m,
+            "trip_distance_m": ride.quote.distance_m,
+            "expires_at": offer.expires_at.isoformat(),
         },
     )
 

@@ -88,6 +88,13 @@ describe("resolvePartnerPushData (OneSignal)", () => {
     expect(resolvePartnerPushData(push)).toEqual({ type: "route", href: "/rides/offer/o-9" });
   });
 
+  it("carries the answer pressed on a ride offer's buttons", () => {
+    const push = { target: { kind: "RIDE_OFFER", id: "o-9" } };
+
+    expect(resolvePartnerPushData(push, "accept")).toEqual({ type: "route", href: "/rides/offer/o-9?action=accept" });
+    expect(resolvePartnerPushData(push, "decline")).toEqual({ type: "route", href: "/rides/offer/o-9?action=decline" });
+  });
+
   it("opens the trip on a cancelled ride", () => {
     expect(resolvePartnerPushData({ target: { kind: "CAPTAIN_TRIP", id: "ride-1" } })).toEqual({
       type: "route",

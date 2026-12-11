@@ -6,9 +6,10 @@ const mockPush = jest.fn();
 let mockOnDuty = true;
 let mockOfferId: string | null = null;
 let mockOfferedAt = "2026-11-11T10:00:00Z";
+let mockPathname = "/rides";
 const mockPolling: boolean[] = [];
 
-jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }), usePathname: () => mockPathname }));
 jest.mock("./queries", () => ({
   useCaptainStatus: () => ({ data: { on_duty: mockOnDuty } }),
   useCurrentOffer: (enabled: boolean) => {
@@ -28,6 +29,7 @@ beforeEach(() => {
   mockOnDuty = true;
   mockOfferId = null;
   mockOfferedAt = "2026-11-11T10:00:00Z";
+  mockPathname = "/rides";
 });
 
 test("opens each new request once", async () => {
@@ -54,6 +56,15 @@ test("rings again when the same request comes back after another captain cancels
   await view.rerender(<Watcher />);
 
   expect(mockPush.mock.calls).toEqual([["/rides/offer/offer-1"], ["/rides/offer/offer-1"]]);
+});
+
+test("does not open a second copy of a request a notification already opened", async () => {
+  mockOfferId = "offer-1";
+  mockPathname = "/rides/offer/offer-1";
+
+  await render(<Watcher />);
+
+  expect(mockPush).not.toHaveBeenCalled();
 });
 
 test("does not look for requests while off duty", async () => {

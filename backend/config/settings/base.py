@@ -958,7 +958,7 @@ RIDES_DISPATCH_RADII_M = [
     int(radius) for radius in env.list("RIDES_DISPATCH_RADII_M", default=["2000", "4000", "6000"])
 ]
 RIDES_OFFERS_PER_ROUND = env.int("RIDES_OFFERS_PER_ROUND", default=3)
-RIDES_OFFER_SECONDS = env.int("RIDES_OFFER_SECONDS", default=15)
+RIDES_OFFER_SECONDS = env.int("RIDES_OFFER_SECONDS", default=45)
 # The start OTP is HMAC(secret, ride id). No default on purpose: without it a ride cannot start.
 RIDES_OTP_SECRET = env("RIDES_OTP_SECRET", default="")
 # "Arrived" is accepted only this close to the pickup, from a fresh ping (see below).

@@ -70,7 +70,7 @@ class IncomingJobActivity : Activity() {
   private fun bind(intent: Intent) {
     key = intent.getStringExtra(EXTRA_KEY)
     expiresAt = intent.getLongExtra(EXTRA_EXPIRES_AT, 0L)
-    val isOffer = intent.getStringExtra(EXTRA_KIND) == JobAlert.Kind.OFFER.name
+    val isOffer = intent.getStringExtra(EXTRA_KIND) != JobAlert.Kind.TEST.name
     val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
     val body = intent.getStringExtra(EXTRA_BODY).orEmpty()
     val openLink = intent.getStringExtra(EXTRA_OPEN_LINK)?.let(Uri::parse)

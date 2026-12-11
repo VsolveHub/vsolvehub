@@ -282,7 +282,7 @@ export function parcelCopy(
     case "SEARCHING":
       return ride.searching_again
         ? { headline: "Finding another captain…", detail: "Your captain had to cancel. We're finding you another one." }
-        : { headline: "Finding your captain…", detail: null };
+        : { headline: "Finding your captain…", detail: "We're still looking. You can cancel at any time." };
     case "NO_CAPTAIN_FOUND":
       return { headline: "No captain nearby", detail: "Every captain near you is busy right now." };
     case "CAPTAIN_ASSIGNED":

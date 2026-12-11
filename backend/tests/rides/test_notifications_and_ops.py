@@ -88,6 +88,11 @@ def test_a_new_offer_alerts_the_captain_once(rider: User, area: ServiceArea) -> 
     assert render_notification(template_code=alert.template_code, context=alert.context).title == (
         "New ride request · ₹51"
     )
+    # What the phone's alert needs: the deadline, how far the pickup is and how long the trip is.
+    offer = RideOffer.objects.get(ride=ride)
+    assert alert.context["expires_at"] == offer.expires_at.isoformat()
+    assert alert.context["pickup_distance_m"] == offer.pickup_distance_m
+    assert alert.context["trip_distance_m"] == ride.quote.distance_m
 
 
 def test_the_rider_hears_assigned_then_arrived(rider: User, area: ServiceArea) -> None:

@@ -6,12 +6,14 @@ wording lived only in the in-app registry, so every Rides push was silently drop
 
 import re
 from collections.abc import Iterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
 import pytest
 from django.test import override_settings
+from django.utils import timezone
 
 from apps.identity.models import User
 from apps.mobile.push_templates import registered_push_template_codes, render_push_template
@@ -102,3 +104,32 @@ def test_each_code_is_sent_once(code: str) -> None:
     intent.refresh_from_db()
     assert intent.status == NotificationIntent.Status.SENT
     assert NotificationDelivery.objects.filter(intent=intent).count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("code", ["rides_offer_new", "parcel_offer_new"])
+def test_a_ride_offer_rings_like_a_job_offer(code: str) -> None:
+    user = User.objects.create_user(phone_number="+919800000051")
+    expires_at = (timezone.now() + timedelta(seconds=45)).isoformat()
+    with (
+        override_settings(ONESIGNAL_PARTNER_OFFER_CHANNEL_ID="offers-channel"),
+        patch(SEND, side_effect=_accepted) as send,
+    ):
+        request_notification(
+            recipient_id=user.id,
+            purpose=f"rides.{code}",
+            channel=NotificationIntent.Channel.PUSH,
+            audience=NotificationIntent.Audience.PARTNER,
+            template_code=code,
+            context={**_context(), "expires_at": expires_at},
+            idempotency_key=f"rides:{code}:ring",
+        )
+
+    kwargs = send.call_args.kwargs
+    assert kwargs["android_channel_id"] == "offers-channel"
+    assert 0 < kwargs["ttl"] <= 45
+    assert kwargs["collapse_id"] == f"offer-{OFFER_ID}"
+    assert [button["id"] for button in kwargs["buttons"]] == ["accept", "decline"]
+    assert kwargs["data"]["offer_id"] == OFFER_ID
+    assert kwargs["data"]["expires_at"] == expires_at
+    assert "15 seconds" not in kwargs["body"]

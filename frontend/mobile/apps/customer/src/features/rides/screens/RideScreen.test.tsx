@@ -112,7 +112,9 @@ describe("ride stages", () => {
 });
 
 test("searching, and searching again after a captain cancels", async () => {
-  expect((await renderRide()).getByText("Finding your captain…")).toBeTruthy();
+  const searching = await renderRide();
+  expect(searching.getByText("Finding your captain…")).toBeTruthy();
+  expect(searching.getByText("We're still looking. You can cancel at any time.")).toBeTruthy();
 
   mockRide = ride("SEARCHING", { searching_again: true });
   expect((await renderRide()).getByText("Finding another captain…")).toBeTruthy();

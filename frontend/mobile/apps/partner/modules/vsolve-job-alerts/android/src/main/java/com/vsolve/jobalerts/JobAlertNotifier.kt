@@ -88,7 +88,7 @@ object JobAlertNotifier {
       .setFullScreenIntent(fullScreenIntent(context, alert), true)
 
     when (alert.kind) {
-      JobAlert.Kind.OFFER -> {
+      JobAlert.Kind.OFFER, JobAlert.Kind.RIDE_OFFER -> {
         builder.addAction(0, "Accept", actionIntent(context, alert, alertLink(alert, "accept"), requestCode = 1))
         builder.addAction(0, "Not for me", actionIntent(context, alert, alertLink(alert, "decline"), requestCode = 2))
       }
@@ -113,17 +113,21 @@ object JobAlertNotifier {
     NotificationManagerCompat.from(context).cancel(TAG, key.hashCode())
   }
 
-  /** The app's own deep link for an alert: the offer list on this offer, or the setup screen. */
+  /** The app's own deep link for an alert: this offer (visit or ride), or the setup screen. */
   fun alertLink(alert: JobAlert, action: String?): Uri = when (alert.kind) {
-    JobAlert.Kind.OFFER -> Uri.Builder()
-      .scheme(SCHEME)
-      .authority("work")
-      .appendPath("offers")
-      .appendQueryParameter("offer", alert.key)
-      .apply { if (action != null) appendQueryParameter("action", action) }
-      .build()
+    JobAlert.Kind.OFFER -> offerLink("work", "offers", alert.key, action)
+    JobAlert.Kind.RIDE_OFFER -> offerLink("rides", "offer", alert.key, action)
     JobAlert.Kind.TEST -> Uri.parse("$SCHEME://job-alerts?heard=1")
   }
+
+  private fun offerLink(authority: String, path: String, offerId: String, action: String?): Uri =
+    Uri.Builder()
+      .scheme(SCHEME)
+      .authority(authority)
+      .appendPath(path)
+      .appendQueryParameter("offer", offerId)
+      .apply { if (action != null) appendQueryParameter("action", action) }
+      .build()
 
   /** `scheme` in app.config.ts. */
   private const val SCHEME = "vsolvepartner"

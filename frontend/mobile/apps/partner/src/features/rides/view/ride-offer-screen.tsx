@@ -2,9 +2,11 @@ import { Button, Text, formatMoney } from "@vsolve/mobile-ui";
 import { describeError, useServerCountdown } from "@vsolve/query/native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
+import { useEffect, useRef } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { cancelJobAlert } from "@/features/job-alerts/native";
 import { shouldRing, useOfferRingtone } from "@/features/notifications/use-offer-ringtone";
 
 import { collectAtText, meetText } from "../model/parcel-trip";
@@ -51,10 +53,13 @@ function shareLeft(offer: RideOffer | null, remainingMs: number): number {
 }
 
 /**
- * A ride request, full screen, with the ringtone and the server's 15-second countdown (brief
- * §5.11). The countdown runs on the server clock, so a wrong phone clock cannot stretch it.
+ * A ride request, full screen, with the ringtone and the server's countdown (brief §5.11). The
+ * countdown runs on the server clock, so a wrong phone clock cannot stretch it.
+ *
+ * `action` is the button pressed on the notification (`accept` or `decline`): it is sent once, as
+ * soon as the offer is loaded, exactly as the same button here would send it.
  */
-export function RideOfferScreen({ offerId }: { offerId: string }) {
+export function RideOfferScreen({ offerId, action }: { offerId: string; action?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -74,13 +79,37 @@ export function RideOfferScreen({ offerId }: { offerId: string }) {
     await queryClient.invalidateQueries({ queryKey: currentRideKey });
     router.replace(to);
   };
-  const accept = useMutation({ mutationFn: () => acceptOffer(offerId), onSuccess: () => leave("/rides/trip") });
-  const decline = useMutation({ mutationFn: () => declineOffer(offerId), onSettled: () => leave() });
+  const accept = useMutation({
+    mutationFn: () => acceptOffer(offerId),
+    onSuccess: () => {
+      cancelJobAlert(offerId);
+      return leave("/rides/trip");
+    },
+  });
+  const decline = useMutation({
+    mutationFn: () => declineOffer(offerId),
+    onSettled: () => {
+      cancelJobAlert(offerId);
+      return leave();
+    },
+  });
   const busy = accept.isPending || decline.isPending || accept.isSuccess;
 
-  const ended = !busy && !current.isPending && (offer === null || seconds <= 0);
+  // Opened from a notification, an old "no offer" may be cached: wait for a fresh answer.
+  const loading = current.isPending || (offer === null && current.isFetchedAfterMount === false);
+  const ended = !busy && !loading && (offer === null || seconds <= 0);
 
-  const live = offer !== null && !ended && !current.isPending;
+  const live = offer !== null && !ended && !loading;
+
+  const answered = useRef(false);
+  const { mutate: sendAccept } = accept;
+  const { mutate: sendDecline } = decline;
+  useEffect(() => {
+    if (!live || answered.current || (action !== "accept" && action !== "decline")) return;
+    answered.current = true;
+    if (action === "accept") sendAccept();
+    else sendDecline();
+  }, [live, action, sendAccept, sendDecline]);
 
   return (
     <View className="flex-1 bg-[#00112e]" style={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }}>
@@ -101,7 +130,7 @@ export function RideOfferScreen({ offerId }: { offerId: string }) {
           ) : null}
         </View>
 
-        {current.isPending ? (
+        {loading ? (
           <ActivityIndicator color="#ffffff" />
         ) : ended ? (
           <View className="gap-4">
