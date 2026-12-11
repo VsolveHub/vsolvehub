@@ -42,12 +42,20 @@ const SETUP_DONE = {
 };
 let mockSetup: Record<string, unknown> = { ...SETUP_DONE, disclosureSeen: false };
 jest.mock("../setup-state", () => ({ readSetup: async () => mockSetup }));
+jest.mock("react-native-maps", () => {
+  const { View } = jest.requireActual("react-native");
+  return { __esModule: true, default: View, Marker: View, Polyline: View };
+});
 jest.mock("expo-device", () => ({ manufacturer: "realme" }));
 jest.mock("expo-intent-launcher", () => ({ startActivityAsync: jest.fn(), ActivityAction: {} }));
 jest.mock("../queries", () => ({
   useCaptainStatus: () => mockStatus,
   useSaveVehicle: () => ({ mutate: mockSave, isPending: false, isError: false }),
   useCaptainHistory: () => mockHistory,
+  useEarnings: (period: string) => ({
+    data: period === "today" ? { rides: 2, earned_paise: 10200 } : { rides: 9, earned_paise: 45600 },
+    isError: false,
+  }),
   useCurrentRide: () => ({ data: { ride: mockRide } }),
 }));
 
@@ -273,7 +281,7 @@ describe("CaptainHome", () => {
 
 describe("RideHistory", () => {
   it("shows an empty state, then rides", async () => {
-    expect((await render(<RideHistory />)).getByText("No rides yet")).toBeTruthy();
+    expect((await render(<RideHistory />)).getByText("No trips yet")).toBeTruthy();
 
     mockHistory = {
       isPending: false,
@@ -293,6 +301,10 @@ describe("RideHistory", () => {
             created_at: "2026-11-11T09:00:00+05:30",
             completed_at: "2026-11-11T09:30:00+05:30",
             cancelled_by: "",
+            earned_paise: 5400,
+            rider_first_name: "Priya",
+            rating_received: 5,
+            route_polyline: "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
           },
         ],
       },
@@ -300,6 +312,50 @@ describe("RideHistory", () => {
     const view = await render(<RideHistory />);
     expect(view.getByText("Completed")).toBeTruthy();
     expect(view.getByText("Gachibowli → Hitec City")).toBeTruthy();
+    expect(view.getByText("₹54")).toBeTruthy(); // what this trip earned
+    expect(view.getByText(/Priya · ★ 5/)).toBeTruthy(); // rider's first name and the rating received
+  });
+
+  it("shows today's and this week's totals above the trips", async () => {
+    const view = await render(<RideHistory />);
+    expect(view.getByText("Today")).toBeTruthy();
+    expect(view.getByText("₹102")).toBeTruthy();
+    expect(view.getByText("2 trips")).toBeTruthy();
+    expect(view.getByText("This week")).toBeTruthy();
+    expect(view.getByText("₹456")).toBeTruthy();
+  });
+
+  it("shows no earnings for a cancelled trip", async () => {
+    mockHistory = {
+      isPending: false,
+      isError: false,
+      refetch: jest.fn(),
+      data: {
+        results: [
+          {
+            id: "r2",
+            kind: "RIDE",
+            state: "CANCELLED",
+            vehicle_type: "BIKE",
+            pickup_address: "Gachibowli",
+            drop_address: "Hitec City",
+            fare_paise: 5100,
+            final_fare_paise: null,
+            payment_status: "PENDING",
+            created_at: "2026-11-11T09:00:00+05:30",
+            completed_at: null,
+            cancelled_by: "RIDER",
+            earned_paise: 0,
+            rider_first_name: "Priya",
+            rating_received: null,
+            route_polyline: "",
+          },
+        ],
+      },
+    };
+    const view = await render(<RideHistory />);
+    expect(view.getByText("Cancelled")).toBeTruthy();
+    expect(view.queryByText("₹0")).toBeNull();
   });
 });
 
@@ -317,6 +373,10 @@ describe("RideHistory: parcels", () => {
     created_at: "2026-11-23T09:00:00+05:30",
     completed_at: null,
     cancelled_by: "",
+    earned_paise: 5100,
+    rider_first_name: "",
+    rating_received: null,
+    route_polyline: "",
   });
 
   it("calls a parcel Delivered or Returned, with its kind, and a ride still Completed", async () => {

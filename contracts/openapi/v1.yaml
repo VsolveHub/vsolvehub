@@ -20383,7 +20383,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedCaptainRideHistory'
+                $ref: '#/components/schemas/PaginatedCaptainTrips'
           description: ''
   /api/v1/partner/rides/location/:
     post:
@@ -29039,6 +29039,116 @@ components:
       - server_now
       - takes_parcels
       - vehicle
+    CaptainTrip:
+      type: object
+      description: 'The captain''s Trips row: earnings, route, the rider''s first
+        name and the rating received.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/KindB9cEnum'
+          readOnly: true
+        state:
+          allOf:
+          - $ref: '#/components/schemas/StateEnum'
+          readOnly: true
+        vehicle_type:
+          allOf:
+          - $ref: '#/components/schemas/VehicleTypeEnum'
+          readOnly: true
+        pickup_address:
+          type: string
+        drop_address:
+          type: string
+        fare_paise:
+          type: integer
+          readOnly: true
+        final_fare_paise:
+          type: integer
+          readOnly: true
+          nullable: true
+        payment_status:
+          allOf:
+          - $ref: '#/components/schemas/PaymentStatusEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_by:
+          allOf:
+          - $ref: '#/components/schemas/CancelledByEnum'
+          readOnly: true
+        pickup_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rental_hours:
+          type: integer
+          readOnly: true
+          nullable: true
+        round_trip:
+          type: boolean
+          readOnly: true
+        return_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        search_starts_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+          description: 'A booked trip only: when the search for a captain starts.'
+        earned_paise:
+          type: integer
+          readOnly: true
+          description: What this trip adds to the Earnings totals; 0 until it is completed.
+        rider_first_name:
+          type: string
+          readOnly: true
+          description: First name only; empty when the rider has none.
+        rating_received:
+          type: integer
+          nullable: true
+          readOnly: true
+          description: The stars the rider gave the captain, or null.
+        route_polyline:
+          type: string
+          readOnly: true
+      required:
+      - cancelled_by
+      - completed_at
+      - created_at
+      - drop_address
+      - earned_paise
+      - fare_paise
+      - final_fare_paise
+      - id
+      - kind
+      - payment_status
+      - pickup_address
+      - pickup_at
+      - rating_received
+      - rental_hours
+      - return_at
+      - rider_first_name
+      - round_trip
+      - route_polyline
+      - search_starts_at
+      - state
+      - vehicle_type
     CaptainVehicle:
       type: object
       properties:
@@ -43046,7 +43156,7 @@ components:
       required:
       - outcome
       - work_task_id
-    PaginatedCaptainRideHistory:
+    PaginatedCaptainTrips:
       type: object
       properties:
         next:
@@ -43060,7 +43170,7 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/RideHistory'
+            $ref: '#/components/schemas/CaptainTrip'
       required:
       - next
       - previous
@@ -55767,95 +55877,6 @@ components:
       - address
       - latitude
       - longitude
-    RideHistory:
-      type: object
-      description: One past or current ride in a list, for the rider or the captain.
-      properties:
-        id:
-          type: string
-          format: uuid
-          readOnly: true
-        kind:
-          allOf:
-          - $ref: '#/components/schemas/KindB9cEnum'
-          readOnly: true
-        state:
-          allOf:
-          - $ref: '#/components/schemas/StateEnum'
-          readOnly: true
-        vehicle_type:
-          allOf:
-          - $ref: '#/components/schemas/VehicleTypeEnum'
-          readOnly: true
-        pickup_address:
-          type: string
-        drop_address:
-          type: string
-        fare_paise:
-          type: integer
-          readOnly: true
-        final_fare_paise:
-          type: integer
-          readOnly: true
-          nullable: true
-        payment_status:
-          allOf:
-          - $ref: '#/components/schemas/PaymentStatusEnum'
-          readOnly: true
-        created_at:
-          type: string
-          format: date-time
-          readOnly: true
-        completed_at:
-          type: string
-          format: date-time
-          readOnly: true
-          nullable: true
-        cancelled_by:
-          allOf:
-          - $ref: '#/components/schemas/CancelledByEnum'
-          readOnly: true
-        pickup_at:
-          type: string
-          format: date-time
-          readOnly: true
-          nullable: true
-        rental_hours:
-          type: integer
-          readOnly: true
-          nullable: true
-        round_trip:
-          type: boolean
-          readOnly: true
-        return_at:
-          type: string
-          format: date-time
-          readOnly: true
-          nullable: true
-        search_starts_at:
-          type: string
-          format: date-time
-          nullable: true
-          readOnly: true
-          description: 'A booked trip only: when the search for a captain starts.'
-      required:
-      - cancelled_by
-      - completed_at
-      - created_at
-      - drop_address
-      - fare_paise
-      - final_fare_paise
-      - id
-      - kind
-      - payment_status
-      - pickup_address
-      - pickup_at
-      - rental_hours
-      - return_at
-      - round_trip
-      - search_starts_at
-      - state
-      - vehicle_type
     RideOffer:
       type: object
       description: A ride request on the captain's screen, with the server's deadline.

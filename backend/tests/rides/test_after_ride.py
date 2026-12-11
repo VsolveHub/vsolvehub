@@ -5,6 +5,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from freezegun import freeze_time
 
@@ -255,6 +257,57 @@ def test_captain_history_lists_the_rides_they_did(
     assert [(r["id"], r["state"], r["payment_status"]) for r in rows] == [
         (str(ride.id), "COMPLETED", "COLLECTED")
     ]
+
+
+def test_a_trips_row_has_earnings_route_rider_first_name_and_rating(
+    rider: User, area: ServiceArea, ravi: PartnerProfile
+) -> None:
+    ride = completed_ride(rider, area, ravi, paid=True)
+    RideRating.objects.create(ride=ride, rater_kind="RIDER", stars=5)
+
+    [row] = partner_client(ravi.user).get(f"{CAPTAIN}/history/").json()["results"]
+
+    assert row["earned_paise"] == ride.final_fare_paise
+    assert row["rating_received"] == 5
+    assert row["route_polyline"] == "abc"
+    assert row["rider_first_name"] == "Priya"
+    assert "Priya Rider" not in str(row) and rider.phone_number not in str(row)
+
+
+def test_an_unfinished_or_cancelled_trip_earns_nothing_and_has_no_rating(
+    rider: User, area: ServiceArea, ravi: PartnerProfile
+) -> None:
+    assigned_ride(rider, area, ravi)
+
+    [row] = partner_client(ravi.user).get(f"{CAPTAIN}/history/").json()["results"]
+
+    assert (row["earned_paise"], row["rating_received"]) == (0, None)
+
+
+def test_the_trips_add_up_to_the_earnings_totals(area: ServiceArea, ravi: PartnerProfile) -> None:
+    for name in ("Rider One", "Rider Two", "Rider Three"):
+        completed_ride(make_user(name), area, ravi, paid=name != "Rider Two")
+
+    rows = partner_client(ravi.user).get(f"{CAPTAIN}/history/").json()["results"]
+    day = earnings(ravi, "today").json()
+
+    assert sum(r["earned_paise"] for r in rows) == day["earned_paise"]
+    assert len(rows) == day["rides"] == 3
+
+
+def test_a_page_of_trips_does_not_ask_the_database_per_row(
+    area: ServiceArea, ravi: PartnerProfile
+) -> None:
+    client = partner_client(ravi.user)
+    completed_ride(make_user("Rider One"), area, ravi)
+    with CaptureQueriesContext(connection) as one:
+        client.get(f"{CAPTAIN}/history/")
+    for name in ("Rider Two", "Rider Three", "Rider Four"):
+        completed_ride(make_user(name), area, ravi)
+    with CaptureQueriesContext(connection) as four:
+        client.get(f"{CAPTAIN}/history/")
+
+    assert len(four) == len(one)
 
 
 # --- Earnings ---------------------------------------------------------------------------------

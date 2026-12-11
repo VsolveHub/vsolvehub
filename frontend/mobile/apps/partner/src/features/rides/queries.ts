@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Platform } from "react-native";
 
 export type CaptainVehicleInput = Schemas["CaptainVehicleWriteRequest"];
-export type RideHistoryRow = Schemas["RideHistory"];
+export type RideHistoryRow = Schemas["CaptainTrip"];
 
 export const captainStatusKey = ["rides", "me"] as const;
 

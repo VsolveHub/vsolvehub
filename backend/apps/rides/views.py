@@ -44,6 +44,7 @@ from apps.rides.serializers import (
     CaptainPassSerializer,
     CaptainRideSerializer,
     CaptainStatusSerializer,
+    CaptainTripSerializer,
     CaptainVehicleSerializer,
     CaptainVehicleWriteSerializer,
     CurrentOfferSerializer,
@@ -65,7 +66,6 @@ from apps.rides.serializers import (
     RateCardUpdateSerializer,
     RatingSerializer,
     RideCreateSerializer,
-    RideHistorySerializer,
     RideRateCardSerializer,
     RiderCancelSerializer,
     RiderRideHistorySerializer,
@@ -1083,11 +1083,11 @@ class CaptainHistoryView(APIView):
     @extend_schema(
         operation_id="partner_rides_history_list",
         parameters=[CURSOR_PARAMETER],
-        responses=page_serializer(RideHistorySerializer, "PaginatedCaptainRideHistory"),
+        responses=page_serializer(CaptainTripSerializer, "PaginatedCaptainTrips"),
     )
     def get(self, request: Any) -> Response:
-        rides = Ride.objects.filter(captain=_partner(request.user))
-        return paginated(request, self, rides, RideHistorySerializer)
+        trips = selectors.captain_trips(_partner(request.user))
+        return paginated(request, self, trips, CaptainTripSerializer)
 
 
 class CaptainEarningsView(APIView):

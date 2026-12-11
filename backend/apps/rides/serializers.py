@@ -56,6 +56,7 @@ from apps.rides.selectors import (
     CaptainStatus,
     captain_live,
     captain_rating,
+    trip_earned_paise,
 )
 
 __all__ = [
@@ -70,6 +71,7 @@ __all__ = [
     "CaptainPositionSerializer",
     "CaptainRideSerializer",
     "CaptainStatusSerializer",
+    "CaptainTripSerializer",
     "CaptainVehicleSerializer",
     "CaptainVehicleWriteSerializer",
     "CurrentOfferSerializer",
@@ -1138,6 +1140,41 @@ class RiderRideHistorySerializer(RideHistorySerializer):
         return dict(HistoryCaptainSerializer(obj.captain).data)
 
     def get_my_rating(self, obj: Ride) -> int | None:
+        return _my_rating(obj, ActorKind.RIDER)
+
+
+class CaptainTripSerializer(RideHistorySerializer):
+    """The captain's Trips row: earnings, route, the rider's first name and the rating received."""
+
+    earned_paise = serializers.SerializerMethodField(
+        help_text="What this trip adds to the Earnings totals; 0 until it is completed."
+    )
+    rider_first_name = serializers.SerializerMethodField(
+        help_text="First name only; empty when the rider has none."
+    )
+    rating_received = serializers.SerializerMethodField(
+        help_text="The stars the rider gave the captain, or null."
+    )
+    route_polyline = serializers.CharField(source="quote.route_polyline", read_only=True)
+
+    class Meta(RideHistorySerializer.Meta):
+        fields = (
+            *RideHistorySerializer.Meta.fields,
+            "earned_paise",
+            "rider_first_name",
+            "rating_received",
+            "route_polyline",
+        )
+        read_only_fields = fields
+
+    def get_earned_paise(self, obj: Ride) -> int:
+        return trip_earned_paise(obj)
+
+    def get_rider_first_name(self, obj: Ride) -> str:
+        parts = (obj.rider.full_name or "").split()
+        return parts[0] if parts else ""
+
+    def get_rating_received(self, obj: Ride) -> int | None:
         return _my_rating(obj, ActorKind.RIDER)
 
 

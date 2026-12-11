@@ -296,6 +296,31 @@ def captain_earnings(partner: PartnerProfile, *, period: str) -> Earnings:
     )
 
 
+def captain_trips(partner: PartnerProfile) -> Any:
+    """The captain's trips with everything a Trips row shows, so a page is a handful of queries."""
+    return (
+        Ride.objects.filter(captain=partner)
+        .select_related("quote", "rider", "parcel")
+        .prefetch_related("ratings")
+    )
+
+
+def trip_earned_paise(ride: Ride) -> int:
+    """What one trip adds to the Earnings totals: `captain_earnings`' rules, one ride at a time."""
+    if ride.state not in (RideState.COMPLETED, RideState.RETURNED):
+        return 0
+    if ride.kind in FARE_KINDS:
+        return ride.final_fare_paise or 0
+    collected = Ride.PaymentStatus.COLLECTED
+    total = 0
+    if ride.payment_status == collected:
+        total += ride.fare_paise + ride.waiting_paise
+    parcel = getattr(ride, "parcel", None)
+    if parcel is not None and parcel.return_payment_status == collected:
+        total += parcel.return_fare_paise or 0
+    return total
+
+
 # --- Rider: recent places ---------------------------------------------------------------------
 
 

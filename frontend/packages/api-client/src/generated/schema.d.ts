@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.138.0)
- * Checksum: 66126796391c4f4e
+ * Checksum: bb9f1edb7d346cb1
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -12100,6 +12100,42 @@ export interface components {
             /** @description While off duty: why and when the last duty ended, so the app can explain it. */
             last_duty_end: components["schemas"]["LastDutyEnd"] | null;
         };
+        /** @description The captain's Trips row: earnings, route, the rider's first name and the rating received. */
+        CaptainTrip: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly kind: components["schemas"]["KindB9cEnum"];
+            readonly state: components["schemas"]["StateEnum"];
+            readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
+            pickup_address: string;
+            drop_address: string;
+            readonly fare_paise: number;
+            readonly final_fare_paise: number | null;
+            readonly payment_status: components["schemas"]["PaymentStatusEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly completed_at: string | null;
+            readonly cancelled_by: components["schemas"]["CancelledByEnum"];
+            /** Format: date-time */
+            readonly pickup_at: string | null;
+            readonly rental_hours: number | null;
+            readonly round_trip: boolean;
+            /** Format: date-time */
+            readonly return_at: string | null;
+            /**
+             * Format: date-time
+             * @description A booked trip only: when the search for a captain starts.
+             */
+            readonly search_starts_at: string | null;
+            /** @description What this trip adds to the Earnings totals; 0 until it is completed. */
+            readonly earned_paise: number;
+            /** @description First name only; empty when the rider has none. */
+            readonly rider_first_name: string;
+            /** @description The stars the rider gave the captain, or null. */
+            readonly rating_received: number | null;
+            readonly route_polyline: string;
+        };
         CaptainVehicle: {
             readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
             readonly registration_number: string;
@@ -17595,12 +17631,12 @@ export interface components {
             /** @default  */
             reason: string;
         };
-        PaginatedCaptainRideHistory: {
+        PaginatedCaptainTrips: {
             /** Format: uri */
             next: string | null;
             /** Format: uri */
             previous: string | null;
-            results: components["schemas"]["RideHistory"][];
+            results: components["schemas"]["CaptainTrip"][];
         };
         PaginatedOperationsCaptains: {
             /** Format: uri */
@@ -22639,35 +22675,6 @@ export interface components {
             /** Format: decimal */
             longitude: string | null;
             address: string;
-        };
-        /** @description One past or current ride in a list, for the rider or the captain. */
-        RideHistory: {
-            /** Format: uuid */
-            readonly id: string;
-            readonly kind: components["schemas"]["KindB9cEnum"];
-            readonly state: components["schemas"]["StateEnum"];
-            readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
-            pickup_address: string;
-            drop_address: string;
-            readonly fare_paise: number;
-            readonly final_fare_paise: number | null;
-            readonly payment_status: components["schemas"]["PaymentStatusEnum"];
-            /** Format: date-time */
-            readonly created_at: string;
-            /** Format: date-time */
-            readonly completed_at: string | null;
-            readonly cancelled_by: components["schemas"]["CancelledByEnum"];
-            /** Format: date-time */
-            readonly pickup_at: string | null;
-            readonly rental_hours: number | null;
-            readonly round_trip: boolean;
-            /** Format: date-time */
-            readonly return_at: string | null;
-            /**
-             * Format: date-time
-             * @description A booked trip only: when the search for a captain starts.
-             */
-            readonly search_starts_at: string | null;
         };
         /** @description A ride request on the captain's screen, with the server's deadline. */
         RideOffer: {
@@ -44333,7 +44340,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedCaptainRideHistory"];
+                    "application/json": components["schemas"]["PaginatedCaptainTrips"];
                 };
             };
         };
