@@ -47,6 +47,7 @@ def ravi(area: ServiceArea) -> PartnerProfile:
 
 def at_pickup(partner: PartnerProfile, area: ServiceArea, *, listed: bool = False) -> None:
     """A fresh ping at the pickup; `listed` puts the captain back on the map for new rides."""
+    del area  # the live map is per vehicle type, not per area
     location.record_position(
         partner_id=partner.id,
         latitude=float(PICKUP[0]),
@@ -54,7 +55,7 @@ def at_pickup(partner: PartnerProfile, area: ServiceArea, *, listed: bool = Fals
         accuracy_m=10,
         heading=None,
         captured_at=timezone.now().isoformat(),
-        listed_in=location.geo_key(area.id, "BIKE") if listed else None,
+        listed_in=location.geo_key("BIKE") if listed else None,
     )
 
 

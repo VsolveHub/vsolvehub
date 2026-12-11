@@ -4,7 +4,7 @@ These use the local Docker Redis, database 15, emptied around every test.
 """
 
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any
@@ -15,8 +15,7 @@ from django.utils import timezone
 from pytest_django.fixtures import SettingsWrapper
 
 from apps.identity.models import User
-from apps.locations.geocoding import GeocodedAddress, GeocodingError
-from apps.locations.models import PostalCode, ServiceArea, ServiceAreaPostalCode
+from apps.locations.models import ServiceArea
 from apps.partners.models import PartnerApplication
 from apps.rides import services
 from apps.rides.models import (
@@ -36,7 +35,6 @@ pytestmark = pytest.mark.django_db
 
 URL = "/api/v1/partner/rides/location/"
 TEST_REDIS = "redis://127.0.0.1:56379/15"
-PIN = "500032"
 
 
 @pytest.fixture(autouse=True)
@@ -57,38 +55,7 @@ def area() -> ServiceArea:
     area = ServiceArea.objects.create(
         slug=f"area-{uuid.uuid4().hex[:6]}", name="Gachibowli", timezone="Asia/Kolkata"
     )
-    pin, _ = PostalCode.objects.get_or_create(
-        code=PIN, defaults={"city": "Hyderabad", "state": "Telangana"}
-    )
-    ServiceAreaPostalCode.objects.create(service_area=area, postal_code=pin)
     return area
-
-
-@pytest.fixture
-def geocoder(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], list[int]]:
-    """Point the pincode lookup at a fixed pincode; returns a call counter."""
-    calls: list[int] = []
-
-    def use(postal_code: str) -> list[int]:
-        def reverse(*, latitude: Decimal, longitude: Decimal) -> GeocodedAddress:
-            calls.append(1)
-            return GeocodedAddress(
-                formatted_address="x",
-                line1="",
-                locality="",
-                city="Hyderabad",
-                state="Telangana",
-                postal_code=postal_code,
-                country_code="IN",
-                latitude=latitude,
-                longitude=longitude,
-                provider="test",
-            )
-
-        monkeypatch.setattr(services, "reverse_geocode", reverse)
-        return calls
-
-    return use
 
 
 def on_duty_captain() -> tuple[User, Any]:
@@ -120,8 +87,8 @@ def ping(client: Any, **overrides: Any) -> Any:
     return client.post(URL, body, format="json")
 
 
-def geo_members(r: Any, area: ServiceArea, vehicle: str = "BIKE") -> list[str]:
-    return list(r.zrange(f"rides:geo:{area.id}:{vehicle}", 0, -1))
+def geo_members(r: Any, vehicle: str = "BIKE") -> list[str]:
+    return list(r.zrange(f"rides:geo:{vehicle}", 0, -1))
 
 
 def error_code(response: Any) -> str:
@@ -131,16 +98,13 @@ def error_code(response: Any) -> str:
 # --- a good ping ------------------------------------------------------------------------------
 
 
-def test_an_eligible_captain_is_put_on_the_map(
-    live_redis: Any, area: ServiceArea, geocoder: Callable[[str], list[int]]
-) -> None:
-    geocoder(PIN)
+def test_an_eligible_captain_is_put_on_the_map(live_redis: Any) -> None:
     user, client = on_duty_captain()
     partner_id = str(user.partner_profile.id)
 
     assert ping(client).status_code == 204
 
-    assert geo_members(live_redis, area) == [partner_id]
+    assert geo_members(live_redis) == [partner_id]
     position = live_redis.hgetall(f"rides:pos:{partner_id}")
     assert position["latitude"] == "17.440123"
     assert position["accuracy_m"] == "8"
@@ -148,77 +112,34 @@ def test_an_eligible_captain_is_put_on_the_map(
     assert live_redis.exists(f"rides:lastping:{partner_id}")
 
 
-def test_the_area_is_looked_up_once_not_on_every_ping(
-    area: ServiceArea, geocoder: Callable[[str], list[int]]
+def test_a_ping_never_looks_up_the_captains_pin(
+    live_redis: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    del area
-    calls = geocoder(PIN)
-    _, client = on_duty_captain()
+    def unexpected(**_: Any) -> None:
+        raise AssertionError("a ping must not call the geocoder")
 
-    ping(client)
-    ping(client)
-    ping(client)
-
-    assert len(calls) == 1
-
-
-def test_a_captain_outside_every_area_is_not_listed_but_their_position_is_kept(
-    live_redis: Any, area: ServiceArea, geocoder: Callable[[str], list[int]]
-) -> None:
-    geocoder("560001")
+    monkeypatch.setattr(services, "reverse_geocode", unexpected)
     user, client = on_duty_captain()
 
     assert ping(client).status_code == 204
 
-    assert geo_members(live_redis, area) == []
-    assert live_redis.exists(f"rides:pos:{user.partner_profile.id}")
+    assert geo_members(live_redis) == [str(user.partner_profile.id)]
 
 
-def test_a_geocoder_failure_lists_nobody_and_tries_again_next_ping(
-    live_redis: Any, area: ServiceArea, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def broken(**_: Any) -> GeocodedAddress:
-        raise GeocodingError("down")
-
-    monkeypatch.setattr(services, "reverse_geocode", broken)
+def test_a_captain_listed_under_an_old_area_key_moves_to_the_new_one(live_redis: Any) -> None:
     user, client = on_duty_captain()
-
-    assert ping(client).status_code == 204
-    assert geo_members(live_redis, area) == []
-    assert not live_redis.exists(f"rides:area:{user.partner_profile.id}")
-
-
-def test_a_geocoder_failure_keeps_a_listed_captain_listed(
-    live_redis: Any,
-    area: ServiceArea,
-    geocoder: Callable[[str], list[int]],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    geocoder(PIN)
-    user, client = on_duty_captain()
-    ping(client)
     partner_id = str(user.partner_profile.id)
-    assert geo_members(live_redis, area) == [partner_id]
+    old_key = f"rides:geo:{uuid.uuid4()}:BIKE"
+    live_redis.geoadd(old_key, (78.3489, 17.4401, partner_id))
+    live_redis.set(f"rides:member:{partner_id}", old_key)
 
-    # Ten minutes on, the area is checked again, and Google is down just then.
-    def broken(**_: Any) -> GeocodedAddress:
-        raise GeocodingError("down")
+    ping(client)
 
-    monkeypatch.setattr(services, "reverse_geocode", broken)
-    live_redis.delete(f"rides:area:{partner_id}")
-
-    assert ping(client, latitude=17.4402).status_code == 204
-
-    assert geo_members(live_redis, area) == [partner_id]
-    lat = live_redis.geopos(f"rides:geo:{area.id}:BIKE", partner_id)[0][1]
-    assert lat == pytest.approx(17.4402, abs=1e-4)  # the point moved with the captain
-    assert not live_redis.exists(f"rides:area:{partner_id}")  # and the next ping asks again
+    assert not live_redis.exists(old_key)
+    assert geo_members(live_redis) == [partner_id]
 
 
-def test_a_captain_suspended_mid_duty_drops_off_the_map(
-    live_redis: Any, area: ServiceArea, geocoder: Callable[[str], list[int]]
-) -> None:
-    geocoder(PIN)
+def test_a_captain_suspended_mid_duty_drops_off_the_map(live_redis: Any) -> None:
     user, client = on_duty_captain()
     ping(client)
     set_status(
@@ -227,7 +148,7 @@ def test_a_captain_suspended_mid_duty_drops_off_the_map(
 
     ping(client)
 
-    assert geo_members(live_redis, area) == []
+    assert geo_members(live_redis) == []
 
 
 # --- refused pings ----------------------------------------------------------------------------
@@ -240,11 +161,7 @@ def test_a_captain_off_duty_is_told_so() -> None:
 
 
 @pytest.mark.parametrize(("offset_s", "expected"), [(-31, 422), (6, 422), (-29, 204), (4, 204)])
-def test_ping_age_limits(
-    area: ServiceArea, geocoder: Callable[[str], list[int]], offset_s: int, expected: int
-) -> None:
-    del area
-    geocoder(PIN)
+def test_ping_age_limits(offset_s: int, expected: int) -> None:
     _, client = on_duty_captain()
     captured = timezone.now() + timedelta(seconds=offset_s)
 
@@ -284,11 +201,7 @@ def test_customers_cannot_send_pings() -> None:
     assert ping(customer_client(make_user("A Customer"))).status_code == 403
 
 
-def test_redis_down_is_a_clear_503(
-    settings: SettingsWrapper, area: ServiceArea, geocoder: Callable[[str], list[int]]
-) -> None:
-    del area
-    geocoder(PIN)
+def test_redis_down_is_a_clear_503(settings: SettingsWrapper) -> None:
     _, client = on_duty_captain()
     settings.RIDES_REDIS_URL = "redis://127.0.0.1:1/0"
 
@@ -349,25 +262,23 @@ def give_ride(user: User, area: ServiceArea, state: str = RideState.CAPTAIN_ASSI
 
 
 def test_on_a_ride_the_ping_feeds_the_track_and_leaves_the_map(
-    live_redis: Any, area: ServiceArea, geocoder: Callable[[str], list[int]]
+    live_redis: Any, area: ServiceArea
 ) -> None:
-    geocoder(PIN)
     user, client = on_duty_captain()
     ping(client)
     ride = give_ride(user, area)
 
     assert ping(client).status_code == 204
 
-    assert geo_members(live_redis, area) == []
+    assert geo_members(live_redis) == []
     point = RideTrackPoint.objects.get(ride=ride)
     assert point.latitude == Decimal("17.440123")
     assert point.accuracy_m == 8
 
 
 def test_off_duty_mid_ride_the_pings_still_feed_the_ride(
-    live_redis: Any, area: ServiceArea, geocoder: Callable[[str], list[int]]
+    live_redis: Any, area: ServiceArea
 ) -> None:
-    geocoder(PIN)
     user, client = on_duty_captain()
     ride = give_ride(user, area)
     client.post("/api/v1/partner/rides/duty/stop/")
@@ -377,36 +288,28 @@ def test_off_duty_mid_ride_the_pings_still_feed_the_ride(
     # The pickup check and the rider's map still know where the captain is.
     assert RideTrackPoint.objects.filter(ride=ride).count() == 1
     assert live_redis.exists(f"rides:pos:{user.partner_profile.id}")
-    assert geo_members(live_redis, area) == []
+    assert geo_members(live_redis) == []
 
 
 # --- leaving the map --------------------------------------------------------------------------
 
 
 def test_going_off_duty_clears_the_map(
-    live_redis: Any,
-    area: ServiceArea,
-    geocoder: Callable[[str], list[int]],
-    django_capture_on_commit_callbacks: Any,
+    live_redis: Any, django_capture_on_commit_callbacks: Any
 ) -> None:
-    geocoder(PIN)
     user, client = on_duty_captain()
     ping(client)
 
     with django_capture_on_commit_callbacks(execute=True):
         client.post("/api/v1/partner/rides/duty/stop/")
 
-    assert geo_members(live_redis, area) == []
+    assert geo_members(live_redis) == []
     assert not live_redis.exists(f"rides:pos:{user.partner_profile.id}")
 
 
 def test_an_expired_pass_clears_the_map(
-    live_redis: Any,
-    area: ServiceArea,
-    geocoder: Callable[[str], list[int]],
-    django_capture_on_commit_callbacks: Any,
+    live_redis: Any, django_capture_on_commit_callbacks: Any
 ) -> None:
-    geocoder(PIN)
     user, client = on_duty_captain()
     ping(client)
     CaptainPass.objects.filter(partner__user=user).update(ends_at=timezone.now())
@@ -414,16 +317,12 @@ def test_an_expired_pass_clears_the_map(
     with django_capture_on_commit_callbacks(execute=True):
         expire_passes()
 
-    assert geo_members(live_redis, area) == []
+    assert geo_members(live_redis) == []
 
 
 def test_the_sweeper_ends_duty_after_two_silent_minutes(
-    live_redis: Any,
-    area: ServiceArea,
-    geocoder: Callable[[str], list[int]],
-    django_capture_on_commit_callbacks: Any,
+    live_redis: Any, django_capture_on_commit_callbacks: Any
 ) -> None:
-    geocoder(PIN)
     user, client = on_duty_captain()
     ping(client)
     partner_id = user.partner_profile.id
@@ -436,14 +335,10 @@ def test_the_sweeper_ends_duty_after_two_silent_minutes(
 
     session = CaptainDutySession.objects.get(partner__user=user)
     assert session.end_reason == CaptainDutySession.EndReason.LOCATION_STALE
-    assert geo_members(live_redis, area) == []
+    assert geo_members(live_redis) == []
 
 
-def test_the_sweeper_keeps_a_captain_who_is_pinging(
-    area: ServiceArea, geocoder: Callable[[str], list[int]]
-) -> None:
-    del area
-    geocoder(PIN)
+def test_the_sweeper_keeps_a_captain_who_is_pinging() -> None:
     _, client = on_duty_captain()
     ping(client)
     CaptainDutySession.objects.update(started_at=timezone.now() - timedelta(minutes=3))
@@ -452,10 +347,7 @@ def test_the_sweeper_keeps_a_captain_who_is_pinging(
     assert CaptainDutySession.objects.get().ended_at is None
 
 
-def test_the_sweeper_leaves_a_captain_on_a_ride_on_duty(
-    live_redis: Any, area: ServiceArea, geocoder: Callable[[str], list[int]]
-) -> None:
-    geocoder(PIN)
+def test_the_sweeper_leaves_a_captain_on_a_ride_on_duty(live_redis: Any, area: ServiceArea) -> None:
     user, client = on_duty_captain()
     ping(client)
     give_ride(user, area, state=RideState.IN_TRIP)
@@ -466,11 +358,7 @@ def test_the_sweeper_leaves_a_captain_on_a_ride_on_duty(
     assert CaptainDutySession.objects.get().ended_at is None
 
 
-def test_the_sweeper_judges_many_captains_in_one_pass(
-    live_redis: Any, area: ServiceArea, geocoder: Callable[[str], list[int]]
-) -> None:
-    del area
-    geocoder(PIN)
+def test_the_sweeper_judges_many_captains_in_one_pass(live_redis: Any) -> None:
     quiet, quiet_client = on_duty_captain()
     _, talking_client = on_duty_captain()
     ping(quiet_client)
@@ -482,27 +370,20 @@ def test_the_sweeper_judges_many_captains_in_one_pass(
     assert CaptainDutySession.objects.get(partner__user=quiet).ended_at is not None
 
 
-def test_the_sweeper_gives_a_new_session_two_minutes_before_judging(
-    area: ServiceArea, geocoder: Callable[[str], list[int]]
-) -> None:
-    del area
-    geocoder(PIN)
+def test_the_sweeper_gives_a_new_session_two_minutes_before_judging() -> None:
     on_duty_captain()  # on duty, has not pinged yet
 
     assert sweep_stale_captains() == 0
 
 
-def test_the_sweeper_drops_map_members_whose_position_expired(
-    live_redis: Any, area: ServiceArea, geocoder: Callable[[str], list[int]]
-) -> None:
-    geocoder(PIN)
+def test_the_sweeper_drops_map_members_whose_position_expired(live_redis: Any) -> None:
     user, client = on_duty_captain()
     ping(client)
     live_redis.delete(f"rides:pos:{user.partner_profile.id}")
 
     sweep_stale_captains()
 
-    assert geo_members(live_redis, area) == []
+    assert geo_members(live_redis) == []
 
 
 def test_redis_down_never_takes_anyone_off_duty(settings: SettingsWrapper) -> None:

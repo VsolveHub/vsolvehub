@@ -349,7 +349,7 @@ def _eligible_captains(ride: Ride, *, candidate_ids: list[str], now: datetime) -
 def _offer_round(ride: Ride, *, round_no: int, now: datetime) -> list[RideOffer]:
     """Offer the ride to the nearest eligible captains within this round's radius."""
     nearby = location.nearby(
-        key=location.geo_key(ride.service_area_id, ride.vehicle_type),
+        key=location.geo_key(ride.vehicle_type),
         latitude=float(ride.pickup_latitude),
         longitude=float(ride.pickup_longitude),
         radius_m=settings.RIDES_DISPATCH_RADII_M[round_no - 1],

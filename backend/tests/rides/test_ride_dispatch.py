@@ -6,6 +6,7 @@ Captains are put on the live map in the local Docker Redis, database 15, emptied
 import uuid
 from collections.abc import Callable
 from datetime import timedelta
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -16,7 +17,7 @@ from apps.foundation.models import OutboxEvent
 from apps.identity.models import User
 from apps.locations.models import ServiceArea
 from apps.partners.models import PartnerApplication, PartnerProfile
-from apps.rides import engine
+from apps.rides import engine, services
 from apps.rides.models import (
     CaptainDutySession,
     CaptainPass,
@@ -29,6 +30,8 @@ from apps.rides.models import (
 )
 from tests.rides.helpers import customer_client, make_user, set_status
 from tests.rides.ride_world import (
+    KM,
+    PICKUP,
     RIDES,
     after_offers_expire,
     book,
@@ -358,3 +361,29 @@ def test_a_ride_no_longer_searching_is_left_alone(rider: User, area: ServiceArea
     dispatch(ride)
 
     assert not RideOffer.objects.exists()
+
+
+def test_a_captain_in_a_pin_we_do_not_price_still_gets_the_offer(
+    rider: User, area: ServiceArea, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ride = new_ride(rider, area)
+    partner = captain(area, km=1)
+
+    def unexpected(**_: Any) -> None:
+        raise AssertionError("where the captain stands must not be looked up")
+
+    monkeypatch.setattr(services, "reverse_geocode", unexpected)
+    services.record_location(
+        partner=partner,
+        ping=services.LocationPing(
+            latitude=PICKUP[0] + Decimal(str(KM)),
+            longitude=PICKUP[1],
+            accuracy_m=10,
+            heading=None,
+            captured_at=timezone.now(),
+        ),
+    )
+
+    dispatch(ride)
+
+    assert offered(ride) == [partner.id]

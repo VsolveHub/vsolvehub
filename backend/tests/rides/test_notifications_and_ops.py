@@ -264,7 +264,7 @@ def test_captains_list_shows_duty_pass_rides_rating_and_cancels(
         accuracy_m=10,
         heading=None,
         captured_at=timezone.now().isoformat(),
-        listed_in=location.geo_key(area.id, "BIKE"),
+        listed_in=location.geo_key("BIKE"),
     )
     ride = accepted(rider, area, ravi)
     at_pickup(ravi)

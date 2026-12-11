@@ -101,6 +101,7 @@ def captain(
     area: ServiceArea, *, km: float, accuracy_m: int = 10, vehicle: str = "BIKE"
 ) -> PartnerProfile:
     """A captain on duty with a pass, on the live map `km` north of the pickup."""
+    del area  # the live map is per vehicle type, not per area
     user, _ = ready_captain(f"Captain {next(_captains)}")
     partner = PartnerProfile.objects.get(user=user)
     CaptainVehicle.objects.filter(partner=partner).update(vehicle_type=vehicle)
@@ -124,7 +125,7 @@ def captain(
         accuracy_m=accuracy_m,
         heading=None,
         captured_at=now.isoformat(),
-        listed_in=location.geo_key(area.id, vehicle),
+        listed_in=location.geo_key(vehicle),
     )
     return partner
 

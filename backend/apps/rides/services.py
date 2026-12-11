@@ -751,38 +751,12 @@ class LocationPing:
     captured_at: Any
 
 
-#: Returned when the geocoder fails: keep whatever listing the captain already has.
-AREA_UNKNOWN = "?"
-
-
-def _captain_area_id(partner: PartnerProfile, ping: LocationPing) -> str | None:
-    """The served area the captain is in, re-checked from the pincode every 10 minutes.
-
-    If the geocoder fails, AREA_UNKNOWN says to keep the last known membership rather than
-    guess, and nothing is cached, so the next ping tries again.
-    """
-    known, area_id = location.cached_area(partner.id)
-    if known:
-        return area_id
-    try:
-        address = reverse_geocode(latitude=ping.latitude, longitude=ping.longitude)
-    except GeocodingError:
-        logger.warning("ride_captain_area_unknown", extra={"partner_id": str(partner.id)})
-        return AREA_UNKNOWN
-    decision = (
-        check_serviceability(postal_code=address.postal_code) if address.postal_code else None
-    )
-    area = decision.service_area if decision and decision.is_serviceable else None
-    location.remember_area(partner.id, area.id if area else None)
-    return str(area.id) if area else None
-
-
 def record_location(*, partner: PartnerProfile, ping: LocationPing) -> None:
     """Take one GPS ping from a captain on duty.
 
     The captain is listed for matching only while they could take a ride now: approved, with a
-    vehicle and an active pass, in a served area and not on a ride. During a ride the ping is
-    written to the ride's track instead.
+    vehicle and an active pass, and not on a ride. Where they stand does not matter: matching is
+    by distance from the pickup. During a ride the ping is written to the ride's track instead.
     """
     now = timezone.now()
     if ping.captured_at < now - timedelta(seconds=int(settings.RIDES_PING_MAX_AGE_SECONDS)):
@@ -795,7 +769,6 @@ def record_location(*, partner: PartnerProfile, ping: LocationPing) -> None:
     if ride is None and selectors.open_duty_session(partner) is None:
         raise NotOnDutyError
     listed_in: str | None = None
-    keep_listing = False
     if ride is not None and ride.state in TRACKED_RIDE_STATES:
         RideTrackPoint.objects.create(
             ride=ride,
@@ -804,15 +777,10 @@ def record_location(*, partner: PartnerProfile, ping: LocationPing) -> None:
             accuracy_m=ping.accuracy_m,
             captured_at=ping.captured_at,
         )
-    # Every Redis touch below (the cached area, then the position) fails the same honest way.
     try:
         if ride is None and not selectors.captain_status(partner).blocked_reasons:
             vehicle = CaptainVehicle.objects.get(partner=partner)
-            area_id = _captain_area_id(partner, ping)
-            if area_id == AREA_UNKNOWN:
-                keep_listing = True
-            elif area_id is not None:
-                listed_in = location.geo_key(area_id, vehicle.vehicle_type)
+            listed_in = location.geo_key(vehicle.vehicle_type)
         location.record_position(
             partner_id=partner.id,
             latitude=float(ping.latitude),
@@ -821,7 +789,6 @@ def record_location(*, partner: PartnerProfile, ping: LocationPing) -> None:
             heading=ping.heading,
             captured_at=ping.captured_at.isoformat(),
             listed_in=listed_in,
-            keep_listing=keep_listing,
         )
     except location.LocationStoreError as exc:
         raise LocationUnavailableError from exc

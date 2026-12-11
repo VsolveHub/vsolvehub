@@ -228,7 +228,7 @@ def test_the_captain_is_free_for_the_next_job(rider: User, area: ServiceArea) ->
         accuracy_m=10,
         heading=None,
         captured_at=timezone.now().isoformat(),
-        listed_in=location.geo_key(area.id, "BIKE"),
+        listed_in=location.geo_key("BIKE"),
     )
     second = dispatch(new_ride(make_user("Next Rider"), area))
     assert offered(second) == [driver.id]
