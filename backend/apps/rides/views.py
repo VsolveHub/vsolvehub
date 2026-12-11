@@ -68,6 +68,7 @@ from apps.rides.serializers import (
     RideHistorySerializer,
     RideRateCardSerializer,
     RiderCancelSerializer,
+    RiderRideHistorySerializer,
     RidesAccessSerializer,
     RideSerializer,
     SosRequestSerializer,
@@ -451,11 +452,11 @@ class RidesView(APIView):
     @extend_schema(
         operation_id="rides_list",
         parameters=[CURSOR_PARAMETER],
-        responses=page_serializer(RideHistorySerializer, "PaginatedRiderRideHistory"),
+        responses=page_serializer(RiderRideHistorySerializer, "PaginatedRiderRideHistory"),
     )
     def get(self, request: Any) -> Response:
         return paginated(
-            request, self, Ride.objects.filter(rider=request.user), RideHistorySerializer
+            request, self, selectors.rider_rides(request.user), RiderRideHistorySerializer
         )
 
     @extend_schema(
@@ -505,12 +506,12 @@ class BookedRidesView(APIView):
     @extend_schema(
         operation_id="rides_booked_list",
         parameters=[CURSOR_PARAMETER],
-        responses=page_serializer(RideHistorySerializer, "PaginatedRiderBookedRides"),
+        responses=page_serializer(RiderRideHistorySerializer, "PaginatedRiderBookedRides"),
     )
     def get(self, request: Any) -> Response:
-        rides = Ride.objects.filter(rider=request.user, state=RideState.BOOKED)
+        rides = selectors.rider_rides(request.user).filter(state=RideState.BOOKED)
         return paginated(
-            request, self, rides, RideHistorySerializer, pagination=SoonestFirstPagination
+            request, self, rides, RiderRideHistorySerializer, pagination=SoonestFirstPagination
         )
 
 

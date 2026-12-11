@@ -35751,6 +35751,41 @@ components:
       description: |-
         * `INDIVIDUAL` - For myself or my home
         * `BUSINESS` - For my business
+    HistoryCaptain:
+      type: object
+      description: The captain on a past ride, for the rider's Activity list.
+      properties:
+        name:
+          type: string
+        photo_url:
+          type: string
+          nullable: true
+          readOnly: true
+        vehicle:
+          allOf:
+          - $ref: '#/components/schemas/HistoryVehicle'
+          readOnly: true
+      required:
+      - name
+      - photo_url
+      - vehicle
+    HistoryVehicle:
+      type: object
+      properties:
+        vehicle_type:
+          type: string
+        make_model:
+          type: string
+        colour:
+          type: string
+        plate_last4:
+          type: string
+          description: The last 4 characters of the plate.
+      required:
+      - colour
+      - make_model
+      - plate_last4
+      - vehicle_type
     HostStaySummary:
       type: object
       properties:
@@ -43101,7 +43136,7 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/RideHistory'
+            $ref: '#/components/schemas/RiderRideHistory'
       required:
       - next
       - previous
@@ -43120,7 +43155,7 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/RideHistory'
+            $ref: '#/components/schemas/RiderRideHistory'
       required:
       - next
       - previous
@@ -55672,7 +55707,11 @@ components:
           description: Only while the captain is on the way, at the pickup or in the
             trip.
         vehicle:
-          $ref: '#/components/schemas/CaptainVehicle'
+          allOf:
+          - $ref: '#/components/schemas/CaptainVehicle'
+          readOnly: true
+          description: The full plate while the ride is live; only its last 4 characters
+            after.
         position:
           allOf:
           - $ref: '#/components/schemas/CaptainPosition'
@@ -56049,6 +56088,122 @@ components:
           description: 'One of: CHANGED_MIND, CAPTAIN_DELAYED, WRONG_PICKUP, OTHER.'
       required:
       - reason
+    RiderRideHistory:
+      type: object
+      description: 'The rider''s Activity row: the ride, who drove, how far it went
+        and the route.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/KindB9cEnum'
+          readOnly: true
+        state:
+          allOf:
+          - $ref: '#/components/schemas/StateEnum'
+          readOnly: true
+        vehicle_type:
+          allOf:
+          - $ref: '#/components/schemas/VehicleTypeEnum'
+          readOnly: true
+        pickup_address:
+          type: string
+        drop_address:
+          type: string
+        fare_paise:
+          type: integer
+          readOnly: true
+        final_fare_paise:
+          type: integer
+          readOnly: true
+          nullable: true
+        payment_status:
+          allOf:
+          - $ref: '#/components/schemas/PaymentStatusEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_by:
+          allOf:
+          - $ref: '#/components/schemas/CancelledByEnum'
+          readOnly: true
+        pickup_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rental_hours:
+          type: integer
+          readOnly: true
+          nullable: true
+        round_trip:
+          type: boolean
+          readOnly: true
+        return_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        search_starts_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+          description: 'A booked trip only: when the search for a captain starts.'
+        captain:
+          allOf:
+          - $ref: '#/components/schemas/HistoryCaptain'
+          nullable: true
+          readOnly: true
+          description: Null until a captain accepts, and when the captain's details
+            were erased.
+        my_rating:
+          type: integer
+          nullable: true
+          readOnly: true
+          description: The stars the rider gave, or null.
+        distance_m:
+          type: integer
+          readOnly: true
+        duration_s:
+          type: integer
+          readOnly: true
+        route_polyline:
+          type: string
+          readOnly: true
+      required:
+      - cancelled_by
+      - captain
+      - completed_at
+      - created_at
+      - distance_m
+      - drop_address
+      - duration_s
+      - fare_paise
+      - final_fare_paise
+      - id
+      - kind
+      - my_rating
+      - payment_status
+      - pickup_address
+      - pickup_at
+      - rental_hours
+      - return_at
+      - round_trip
+      - route_polyline
+      - search_starts_at
+      - state
+      - vehicle_type
     RidesAccess:
       type: object
       properties:

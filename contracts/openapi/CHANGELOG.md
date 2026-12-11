@@ -13,6 +13,12 @@ Customer:
   places around it.
 - **Added** `GET /geocoding/places/{place_id}/` (`session`): `{label, latitude, longitude}` of
   the chosen suggestion. `GET /geocoding/search/` is unchanged.
+- **Changed** `GET /rides/` and `GET /rides/booked/` (the rider's Activity): each row adds
+  `captain` (`name`, `photo_url`, `vehicle` with `vehicle_type`, `make_model`, `colour` and
+  `plate_last4`; null until a captain accepts), `my_rating`, `distance_m`, `duration_s` and
+  `route_polyline`. The captain's own history is unchanged.
+- **Changed** `GET /rides/{id}/`: `captain.vehicle.registration_number` is the full plate only
+  while the ride is live, and its last 4 characters once it has ended.
 
 ## 1.137.0 - Customer and Partner accounts are deleted separately (10 December 2026)
 

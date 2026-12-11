@@ -54,6 +54,7 @@ __all__ = [
     "open_duty_session",
     "queued_pass",
     "recent_drop_places",
+    "rider_rides",
 ]
 
 #: What `approval` says when the partner has not started a captain application.
@@ -296,6 +297,15 @@ def captain_earnings(partner: PartnerProfile, *, period: str) -> Earnings:
 
 
 # --- Rider: recent places ---------------------------------------------------------------------
+
+
+def rider_rides(rider: Any) -> Any:
+    """The rider's own rides with everything a list row shows, so a page is a handful of queries."""
+    return (
+        Ride.objects.filter(rider=rider)
+        .select_related("quote", "captain__user", "captain__ride_vehicle")
+        .prefetch_related("ratings")
+    )
 
 
 def recent_drop_places(rider: Any) -> list[dict[str, Any]]:

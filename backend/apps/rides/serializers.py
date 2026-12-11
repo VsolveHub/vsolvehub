@@ -109,6 +109,7 @@ __all__ = [
     "RideRiderSerializer",
     "RideSerializer",
     "RiderCancelSerializer",
+    "RiderRideHistorySerializer",
     "RidesAccessSerializer",
     "SosRequestSerializer",
     "SosResolveSerializer",
@@ -663,6 +664,11 @@ class CaptainPositionSerializer(serializers.Serializer[Any]):
     captured_at = serializers.DateTimeField()
 
 
+def _plate_last4(plate: str) -> str:
+    """What a rider keeps of a plate once the ride is over (D7)."""
+    return plate[-4:]
+
+
 class RideCaptainSerializer(serializers.Serializer[Any]):
     """Who is coming: what the rider sees once a captain accepts."""
 
@@ -674,7 +680,9 @@ class RideCaptainSerializer(serializers.Serializer[Any]):
     phone_number = serializers.SerializerMethodField(
         help_text="Only while the captain is on the way, at the pickup or in the trip."
     )
-    vehicle = CaptainVehicleSerializer(source="ride_vehicle")
+    vehicle = serializers.SerializerMethodField(
+        help_text="The full plate while the ride is live; only its last 4 characters after."
+    )
     position = serializers.SerializerMethodField(
         help_text="The captain's last ping while it is fresh; null when the server doesn't know."
     )
@@ -684,6 +692,14 @@ class RideCaptainSerializer(serializers.Serializer[Any]):
 
     def get_photo_url(self, obj: PartnerProfile) -> str | None:
         return partner_photo_url(obj)
+
+    @extend_schema_field(CaptainVehicleSerializer)
+    def get_vehicle(self, obj: PartnerProfile) -> dict[str, Any]:
+        ride: Ride = self.context["ride"]
+        vehicle = dict(CaptainVehicleSerializer(obj.ride_vehicle).data)
+        if ride.state not in OPEN_RIDE_STATES:
+            vehicle["registration_number"] = _plate_last4(vehicle["registration_number"])
+        return vehicle
 
     def get_rating(self, obj: PartnerProfile) -> float | None:
         return captain_rating(obj.pk)
@@ -1043,7 +1059,7 @@ class RideHistorySerializer(serializers.ModelSerializer[Ride]):
 
     class Meta:
         model = Ride
-        fields = (
+        fields: tuple[str, ...] = (
             "id",
             "kind",
             "state",
@@ -1063,6 +1079,66 @@ class RideHistorySerializer(serializers.ModelSerializer[Ride]):
             "search_starts_at",
         )
         read_only_fields = fields
+
+
+class HistoryVehicleSerializer(serializers.Serializer[Any]):
+    vehicle_type = serializers.CharField()
+    make_model = serializers.CharField()
+    colour = serializers.CharField()
+    plate_last4 = serializers.CharField(help_text="The last 4 characters of the plate.")
+
+
+class HistoryCaptainSerializer(serializers.Serializer[Any]):
+    """The captain on a past ride, for the rider's Activity list."""
+
+    name = serializers.CharField(source="display_name")
+    photo_url = serializers.SerializerMethodField()
+    vehicle = serializers.SerializerMethodField()
+
+    def get_photo_url(self, obj: PartnerProfile) -> str | None:
+        return partner_photo_url(obj)
+
+    @extend_schema_field(HistoryVehicleSerializer)
+    def get_vehicle(self, obj: PartnerProfile) -> dict[str, Any]:
+        vehicle = obj.ride_vehicle
+        return {
+            "vehicle_type": vehicle.vehicle_type,
+            "make_model": vehicle.make_model,
+            "colour": vehicle.colour,
+            "plate_last4": _plate_last4(vehicle.registration_number),
+        }
+
+
+class RiderRideHistorySerializer(RideHistorySerializer):
+    """The rider's Activity row: the ride, who drove, how far it went and the route."""
+
+    captain = serializers.SerializerMethodField(
+        help_text="Null until a captain accepts, and when the captain's details were erased."
+    )
+    my_rating = serializers.SerializerMethodField(help_text="The stars the rider gave, or null.")
+    distance_m = serializers.IntegerField(source="quote.distance_m", read_only=True)
+    duration_s = serializers.IntegerField(source="quote.duration_s", read_only=True)
+    route_polyline = serializers.CharField(source="quote.route_polyline", read_only=True)
+
+    class Meta(RideHistorySerializer.Meta):
+        fields = (
+            *RideHistorySerializer.Meta.fields,
+            "captain",
+            "my_rating",
+            "distance_m",
+            "duration_s",
+            "route_polyline",
+        )
+        read_only_fields = fields
+
+    @extend_schema_field(HistoryCaptainSerializer(allow_null=True))
+    def get_captain(self, obj: Ride) -> dict[str, Any] | None:
+        if obj.captain is None or getattr(obj.captain, "ride_vehicle", None) is None:
+            return None
+        return dict(HistoryCaptainSerializer(obj.captain).data)
+
+    def get_my_rating(self, obj: Ride) -> int | None:
+        return _my_rating(obj, ActorKind.RIDER)
 
 
 class EarningsQuerySerializer(serializers.Serializer[Any]):

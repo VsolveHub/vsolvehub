@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.138.0)
- * Checksum: 2c9c29338b6b435c
+ * Checksum: e292f033fa946599
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -14808,6 +14808,19 @@ export interface components {
          * @enum {string}
          */
         HiringAsEnum: "INDIVIDUAL" | "BUSINESS";
+        /** @description The captain on a past ride, for the rider's Activity list. */
+        HistoryCaptain: {
+            name: string;
+            readonly photo_url: string | null;
+            readonly vehicle: components["schemas"]["HistoryVehicle"];
+        };
+        HistoryVehicle: {
+            vehicle_type: string;
+            make_model: string;
+            colour: string;
+            /** @description The last 4 characters of the plate. */
+            plate_last4: string;
+        };
         HostStaySummary: {
             total_beds: number;
             total_bookings: number;
@@ -17615,14 +17628,14 @@ export interface components {
             next: string | null;
             /** Format: uri */
             previous: string | null;
-            results: components["schemas"]["RideHistory"][];
+            results: components["schemas"]["RiderRideHistory"][];
         };
         PaginatedRiderRideHistory: {
             /** Format: uri */
             next: string | null;
             /** Format: uri */
             previous: string | null;
-            results: components["schemas"]["RideHistory"][];
+            results: components["schemas"]["RiderRideHistory"][];
         };
         /**
          * @description * `BOOKING_GROUP` - Booking group
@@ -22603,7 +22616,8 @@ export interface components {
             readonly rating: number | null;
             /** @description Only while the captain is on the way, at the pickup or in the trip. */
             readonly phone_number: string | null;
-            vehicle: components["schemas"]["CaptainVehicle"];
+            /** @description The full plate while the ride is live; only its last 4 characters after. */
+            readonly vehicle: components["schemas"]["CaptainVehicle"];
             /** @description The captain's last ping while it is fresh; null when the server doesn't know. */
             readonly position: components["schemas"]["CaptainPosition"] | null;
             /** @description Seconds to the pickup, while the captain is on the way; null if unknown. */
@@ -22725,6 +22739,42 @@ export interface components {
         RiderCancelRequest: {
             /** @description One of: CHANGED_MIND, CAPTAIN_DELAYED, WRONG_PICKUP, OTHER. */
             reason: string;
+        };
+        /** @description The rider's Activity row: the ride, who drove, how far it went and the route. */
+        RiderRideHistory: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly kind: components["schemas"]["KindB9cEnum"];
+            readonly state: components["schemas"]["StateEnum"];
+            readonly vehicle_type: components["schemas"]["VehicleTypeEnum"];
+            pickup_address: string;
+            drop_address: string;
+            readonly fare_paise: number;
+            readonly final_fare_paise: number | null;
+            readonly payment_status: components["schemas"]["PaymentStatusEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly completed_at: string | null;
+            readonly cancelled_by: components["schemas"]["CancelledByEnum"];
+            /** Format: date-time */
+            readonly pickup_at: string | null;
+            readonly rental_hours: number | null;
+            readonly round_trip: boolean;
+            /** Format: date-time */
+            readonly return_at: string | null;
+            /**
+             * Format: date-time
+             * @description A booked trip only: when the search for a captain starts.
+             */
+            readonly search_starts_at: string | null;
+            /** @description Null until a captain accepts, and when the captain's details were erased. */
+            readonly captain: components["schemas"]["HistoryCaptain"] | null;
+            /** @description The stars the rider gave, or null. */
+            readonly my_rating: number | null;
+            readonly distance_m: number;
+            readonly duration_s: number;
+            readonly route_polyline: string;
         };
         RidesAccess: {
             /** @description Whether Rides (rides, Pick up & Drop, Rental, Outstation) is open to the caller: false hides every Rides entry. Before launch only listed testers get true. */
