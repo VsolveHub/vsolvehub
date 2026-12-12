@@ -5,6 +5,7 @@ import pytest
 from django.core.management import call_command
 from rest_framework.test import APIClient
 
+from apps.carts.models import Quote
 from apps.catalog.models import ServiceVariant
 from apps.identity.models import ConsentReceipt, Role, User, UserRole
 from apps.locations.models import ServiceArea
@@ -15,6 +16,7 @@ from apps.partners.models import (
     PartnerService,
     PartnerServiceArea,
 )
+from apps.pricing.visit_price import price_visit
 from tests.helpers import force_role_client
 
 pytestmark = pytest.mark.django_db
@@ -166,3 +168,26 @@ def test_assisted_checkout_requires_customer_consent_and_uses_same_quote() -> No
 
     assert denied.status_code == HTTPStatus.FORBIDDEN
     assert created.status_code == HTTPStatus.CREATED
+
+
+def test_a_quote_is_priced_by_the_shared_rule_from_its_own_frozen_policy() -> None:
+    call_command("seed_technician_catalog")
+    seed_available_partner()
+    customer = User.objects.create_user(phone_number="+919876543210")
+    _, quote_id = _customer_quote(customer=customer)
+
+    quote = Quote.objects.get(id=quote_id)
+    price = price_visit(
+        task_subtotal_paise=quote.task_subtotal_paise, policy=quote.pricing_policy_snapshot
+    )
+
+    assert quote.minimum_visit_adjustment_paise == price.minimum_adjustment_paise
+    assert quote.platform_fee_paise == price.platform_fee_paise
+    assert quote.tax_paise == price.tax_paise
+    assert quote.total_paise == price.total_paise
+    # Booked under the policy in force today: GST inside the price, none on the job.
+    assert quote.pricing_policy_snapshot["tax_basis"] == "INCLUSIVE"
+    assert quote.pricing_policy_snapshot["id"] == str(quote.pricing_policy_id)
+    assert all(
+        "partner_share_paise" in band for band in quote.cancellation_policy_snapshot["bands"]
+    )
