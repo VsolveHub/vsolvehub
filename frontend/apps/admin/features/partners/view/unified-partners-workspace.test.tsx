@@ -439,7 +439,7 @@ describe("UnifiedPartnersWorkspace", () => {
     render(<UnifiedPartnersWorkspace />, { wrapper });
 
     fireEvent.click(await screen.findByRole("button", { name: "Ask for changes" }));
-    const send = await screen.findByRole("button", { name: "Send to lead" });
+    const send = await screen.findByRole("button", { name: "Send to partner" });
     // The server refuses a blank note, so the button waits for one instead of failing.
     expect(send).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/What should they change/i), {
