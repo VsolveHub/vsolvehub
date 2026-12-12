@@ -126,7 +126,9 @@ export function WorkGroupPicker({
                     active ? "border-action bg-selected-surface" : "border-line bg-surface",
                   )}
                 >
-                  <Photo url={candidate.imageUrl} className="h-14 w-14 rounded-control" />
+                  <View className="overflow-hidden rounded-control bg-surface-sunken">
+                    <Photo url={candidate.imageUrl} size={56} radius={8} />
+                  </View>
                   <Text className="text-center text-xs font-semibold text-navy-900">{candidate.name}</Text>
                   {count > 0 ? (
                     <View className="rounded-full bg-action px-2">
@@ -200,15 +202,33 @@ export function WorkGroupPicker({
   );
 }
 
-function Photo({ url, className }: { url: string; className?: string }) {
+/**
+ * A tile photo. Sized with `style`, never `className`: expo-image takes no NativeWind classes in
+ * this app, so a class-sized image has no width or height and draws nothing (the 1.138.0 tiles
+ * shipped blank that way). `"fill"` covers its parent; a number is a square that many points wide.
+ */
+function Photo({ url, size, radius = 0 }: { url: string; size: number | "fill"; radius?: number }) {
+  const box =
+    size === "fill"
+      ? { position: "absolute" as const, top: 0, right: 0, bottom: 0, left: 0 }
+      : { width: size, height: size };
   if (!url) {
     return (
-      <View className={cn("items-center justify-center bg-surface-sunken", className)}>
+      <View style={[box, { borderRadius: radius }]} className="items-center justify-center bg-surface-sunken">
         <Wrench size={20} color={COLOR_TOKENS.textMuted} />
       </View>
     );
   }
-  return <Image source={{ uri: url }} contentFit="cover" className={className} style={{ overflow: "hidden" }} />;
+  return (
+    <Image
+      source={{ uri: url }}
+      style={[box, { borderRadius: radius }]}
+      contentFit="cover"
+      transition={150}
+      cachePolicy="memory-disk"
+      accessibilityIgnoresInvertColors
+    />
+  );
 }
 
 function GroupTile({
@@ -250,8 +270,8 @@ function GroupTile({
         disabled={disabled || isLocked}
         onPress={onToggle}
       >
-        <View className="aspect-[4/3] w-full">
-          <Photo url={group.imageUrl} className="h-full w-full" />
+        <View className="bg-surface-sunken" style={{ width: "100%", aspectRatio: 4 / 3 }}>
+          <Photo url={group.imageUrl} size="fill" />
           <View
             className={cn(
               "absolute right-2 top-2 h-7 w-7 items-center justify-center rounded-full border-2",
