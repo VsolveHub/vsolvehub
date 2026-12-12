@@ -238,4 +238,31 @@ describe("AreasStep", () => {
     // PIN input should be directly visible without clicking a toggle button
     expect(screen.getByPlaceholderText(/509216/i)).toBeInTheDocument();
   });
+
+  it("filters the list by area name or PIN", () => {
+    renderStep();
+    const search = screen.getByRole("textbox", { name: /search area or pin code/i });
+
+    fireEvent.change(search, { target: { value: "5093" } });
+    expect(screen.getByText("Jadcherla")).toBeInTheDocument();
+    expect(screen.queryByText("Mahbubnagar Town")).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "zzz" } });
+    expect(screen.getByText(/no area matches your search/i)).toBeInTheDocument();
+  });
+
+  it("says so when location permission is refused", async () => {
+    vi.stubGlobal("navigator", {
+      geolocation: {
+        getCurrentPosition: (_ok: unknown, fail: (error: { code: number }) => void) => fail({ code: 1 }),
+      },
+    });
+    renderStep();
+
+    fireEvent.click(screen.getByRole("button", { name: /use my current location/i }));
+
+    expect(await screen.findByText(/location permission is off/i)).toBeInTheDocument();
+    expect(updateMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
 });

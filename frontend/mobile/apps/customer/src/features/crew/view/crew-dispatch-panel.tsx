@@ -239,7 +239,7 @@ export function CrewDispatchPanel({
   }
 
   return (
-    <View className="gap-4">
+    <View className={phase === "cancelled" ? "gap-2" : "gap-4"}>
       {phase === "matching" ? (
         <View className="gap-4">
           <CascadeHolding
@@ -288,10 +288,7 @@ export function CrewDispatchPanel({
       {phase === "fell_back" ? <FallbackHandoff booking={booking} /> : null}
 
       {phase === "cancelled" ? (
-        <View className="rounded-card border border-line bg-surface-sunken p-4">
-          <Text className="font-semibold text-text">This booking was cancelled</Text>
-          <Text className="mt-1 text-sm text-text-secondary">No crew is coming.</Text>
-        </View>
+        <Text className="text-sm text-text-secondary">No crew is coming.</Text>
       ) : null}
 
       {fee !== null ? <FeeOutcome phase={feePhase} fee={fee} /> : null}

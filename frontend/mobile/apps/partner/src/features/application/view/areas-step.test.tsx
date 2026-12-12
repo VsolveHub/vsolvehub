@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import { I18nProvider } from "@vsolve/mobile-ui";
 
 import { catalogs } from "../../../i18n/catalogs";
@@ -23,6 +23,12 @@ let mockAreas = [
 ];
 let mockApplication: unknown = null;
 
+const mockPosition = jest.fn();
+const mockReverse = jest.fn();
+jest.mock("@vsolve/mobile-core", () => ({
+  getCurrentPosition: () => mockPosition(),
+  useReverseGeocode: () => ({ mutateAsync: mockReverse }),
+}));
 jest.mock("./application-editor", () => ({
   useApplicationEditor: () => ({
     draft: mockDraft,
@@ -131,5 +137,44 @@ describe("Where you work (FLOW.md Step 3)", () => {
     const screen = await show();
     await fireEvent.press(screen.getByText("Tick it"));
     expect(mockUpdate).toHaveBeenCalledWith({ serviceAreaIds: ["a2"], requestedPostalCodes: [] });
+  });
+});
+
+describe("search and current location", () => {
+  const here = (postal_code: string) => {
+    mockPosition.mockResolvedValue({ coords: { latitude: 17.44, longitude: 78.35 } });
+    mockReverse.mockResolvedValue({ postal_code });
+  };
+
+  it("filters the list by name or PIN and keeps 'My area is not listed'", async () => {
+    const screen = await show();
+    await fireEvent.changeText(screen.getByPlaceholderText("Search area or PIN code"), "5000");
+    expect(screen.getByText("Gachibowli")).toBeTruthy();
+    expect(screen.queryByText("Mahbubnagar")).toBeNull();
+    await fireEvent.changeText(screen.getByPlaceholderText("Search area or PIN code"), "zzz");
+    expect(screen.getByText(/No area matches your search/)).toBeTruthy();
+    expect(screen.getByText("+ My area is not listed")).toBeTruthy();
+  });
+
+  it("ticks the area the phone is in", async () => {
+    here("500032");
+    const screen = await show();
+    await fireEvent.press(screen.getByLabelText("Use my current location"));
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ serviceAreaIds: ["a3"] }));
+  });
+
+  it("fills in the PIN box when no area covers the phone, without saving it", async () => {
+    here("600001");
+    const screen = await show();
+    await fireEvent.press(screen.getByLabelText("Use my current location"));
+    await waitFor(() => expect(screen.getByDisplayValue("600001")).toBeTruthy());
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("says so when location permission is refused", async () => {
+    mockPosition.mockRejectedValue({ code: 1, message: "denied" });
+    const screen = await show();
+    await fireEvent.press(screen.getByLabelText("Use my current location"));
+    await waitFor(() => expect(screen.getByText(/Location permission is off/)).toBeTruthy());
   });
 });

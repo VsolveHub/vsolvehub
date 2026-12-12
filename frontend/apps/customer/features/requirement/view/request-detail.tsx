@@ -177,10 +177,10 @@ function RequestBreadcrumb({ current }: { current: string }) {
               Requests
             </Link>
           </li>
-          <li aria-hidden className="text-warm-400">
+          <li aria-hidden className="hidden text-warm-400 sm:list-item">
             ›
           </li>
-          <li className="font-extrabold text-text" aria-current="page">
+          <li className="hidden font-extrabold text-text sm:list-item" aria-current="page">
             {current}
           </li>
         </ol>
@@ -251,10 +251,10 @@ export function RequestDetail({
     : false;
 
   return (
-    <div className="mx-auto w-full max-w-[1170px] px-4 pt-5 pb-28 sm:px-6 sm:pb-12 lg:px-0">
+    <div className="mx-auto w-full max-w-[1170px] px-4 pt-4 pb-28 sm:px-6 sm:pb-12 lg:px-0">
       <RequestBreadcrumb current={request?.title ?? "Request"} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,788px)_348px] lg:items-start">
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-4">
           {isRequestPending || (request === null && requestError === null) ? (
             <div aria-busy="true" aria-live="polite">
               <span className="sr-only">Loading this request</span>
@@ -270,7 +270,7 @@ export function RequestDetail({
             <>
               <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <h1 className="text-[1.75rem] font-extrabold leading-tight text-text sm:text-[1.875rem]">
+                  <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-text sm:text-[1.875rem]">
                     {request.title}
                   </h1>
                   {subtitle !== null ? (
@@ -302,7 +302,7 @@ export function RequestDetail({
                   readout={readout}
                   action={primaryAction}
                   railedAbove="lg"
-                  className="min-h-[205px]"
+                  className="shadow-none [&>div:first-child]:gap-2.5 [&>div:first-child]:p-4"
                 />
               )}
             </>
@@ -324,7 +324,7 @@ export function RequestDetail({
 
           <section
             aria-labelledby="timeline-heading"
-            className="rounded-[10px] border border-line bg-surface px-5 py-4 shadow-card"
+            className="rounded-card border border-line bg-surface px-4 py-4"
           >
             <h2 id="timeline-heading" className="text-base font-bold text-text">
               What has happened
@@ -397,8 +397,8 @@ export function RequestDetail({
 
 function RequestFactsDisclosure({ facts }: { facts: readonly RequestFact[] }) {
   return (
-    <details className="group lg:hidden">
-      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-[10px] border border-line bg-surface px-4 py-3 shadow-card transition-colors duration-fast hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden">
+    <details className="group overflow-hidden rounded-card border border-line bg-surface lg:hidden">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors duration-fast hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden">
         <FactIcon kind="brief" />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-extrabold text-text">Request details</span>
@@ -408,7 +408,7 @@ function RequestFactsDisclosure({ facts }: { facts: readonly RequestFact[] }) {
         </span>
         <ChevronDown />
       </summary>
-      <dl className="mt-2 overflow-hidden rounded-[10px] border border-line bg-surface shadow-card">
+      <dl className="border-t border-line">
         {facts.map((fact, index) => (
           <div
             key={fact.label}

@@ -61,6 +61,16 @@ export function matchPin(
   return { kind: "unknown" };
 }
 
+/** The step's search box: areas whose name contains the text, or with a PIN starting with it. */
+export function searchAreas<T extends AreaWithPostalCodes>(areas: readonly T[], query: string): readonly T[] {
+  const text = query.trim().toLowerCase();
+  if (text === "") return areas;
+  return areas.filter((area) => {
+    const codes = area.postal_codes ?? area.postalCodes ?? [];
+    return area.name.toLowerCase().includes(text) || codes.some((code) => code.startsWith(text));
+  });
+}
+
 export function canContinueStep3(
   tickedAreaIds: readonly string[],
   requestedPins: readonly string[],
