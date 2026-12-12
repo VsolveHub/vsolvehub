@@ -127,8 +127,9 @@ def partner_area_request_rows(application: PartnerApplication) -> list[dict[str,
     return rows
 
 
-#: Catalog categories that are not trades on the "Your work" step. Stays, rentals, hiring and crew
-#: or project work are their own ways to join, chosen on the first screen or added after approval.
+#: Catalog categories that are not trades on the "Work you do" step. Stays, rentals and hiring are
+#: their own ways to join, chosen on the first screen. `workforce-and-projects` is the retired
+#: category whose services were re-filed under the trades.
 WORK_CATALOG_EXCLUDED_CATEGORY_SLUGS: tuple[str, ...] = (
     "rooms-pg-hostel",
     "rooms-pg-hostel-hotels",
@@ -138,13 +139,45 @@ WORK_CATALOG_EXCLUDED_CATEGORY_SLUGS: tuple[str, ...] = (
 )
 
 
+def _work_variant(variant: Any) -> dict[str, object]:
+    """One variant as "Work you do" shows it: how the work comes in and what it will ask."""
+    from apps.partners.capabilities import (  # noqa: PLC0415
+        asks_for,
+        published_registration_questions,
+        work_kind_for,
+    )
+    from apps.partners.capability_options import requires_insurance_for  # noqa: PLC0415
+
+    configurations = getattr(variant, "active_m2_configurations", None) or []
+    schema = configurations[0].registration_question_schema if configurations else None
+    return {
+        "id": variant.id,
+        "code": variant.code,
+        "name": variant.name,
+        "required_skill_code": variant.required_skill_code,
+        "work_kind": work_kind_for(variant.booking_archetype) or "FIXED_PRICE",
+        "asks": list(asks_for(variant.booking_archetype)) if configurations else [],
+        "registration_questions": (
+            published_registration_questions(archetype=variant.booking_archetype, schema=schema)
+            if configurations
+            else []
+        ),
+        "requires_insurance": bool(configurations) and requires_insurance_for(variant),
+    }
+
+
 def partner_work_catalog() -> list[dict[str, object]]:
-    """Trade categories, each with its services and their variants, for the "Your work" step."""
+    """Trade categories, their groups and services, for the "Work you do" step.
+
+    Every kind of work a Partner can do in one list: fixed-price jobs, team work paid per day, and
+    visit-then-quote work. Each service names its group (the photo tile a customer taps), so the
+    step can show the same tiles the customer app does.
+    """
     from apps.catalog.models import Category  # noqa: PLC0415
     from apps.catalog.selectors import work_catalog_services  # noqa: PLC0415
 
-    # Every active trade is listed, including one with nothing to offer yet (Events today): the
-    # step tells the applicant "no job types are open for this category yet" rather than hiding it.
+    # Every active trade is listed, including one with nothing to offer yet: the step tells the
+    # applicant "nothing is open here yet" rather than hiding it.
     categories: dict[object, dict[str, object]] = {
         category.id: {
             "id": category.id,
@@ -164,6 +197,7 @@ def partner_work_catalog() -> list[dict[str, object]]:
         variants = [
             *getattr(service, "public_variants", []),
             *getattr(service, "listing_variants", []),
+            *getattr(service, "work_request_variants", []),
         ]
         if not variants:
             continue
@@ -172,20 +206,21 @@ def partner_work_catalog() -> list[dict[str, object]]:
             continue
         services = entry["services"]
         assert isinstance(services, list)  # noqa: S101 - narrows the type for mypy
+        subcategory = service.subcategory
         services.append(
             {
                 "id": service.id,
                 "slug": service.slug,
                 "name": service.name,
-                "variants": [
-                    {
-                        "id": variant.id,
-                        "code": variant.code,
-                        "name": variant.name,
-                        "required_skill_code": variant.required_skill_code,
-                    }
-                    for variant in variants
-                ],
+                "group": {
+                    "id": subcategory.id,
+                    "slug": subcategory.slug,
+                    "name": subcategory.name,
+                    "icon_key": subcategory.icon_key,
+                    "image_url": subcategory.image_url,
+                    "display_order": subcategory.display_order,
+                },
+                "variants": [_work_variant(variant) for variant in variants],
             },
         )
     return list(categories.values())

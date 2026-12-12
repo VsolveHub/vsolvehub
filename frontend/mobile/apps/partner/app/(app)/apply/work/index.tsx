@@ -7,11 +7,11 @@ import { useWorkCatalog } from "@/features/catalog/queries";
 export default function WorkPage() {
   const t = useT();
   const catalog = useWorkCatalog();
-  if (catalog.isPending) return <Text className="px-4 py-8 text-text-secondary">{t("apply.work.loading")}</Text>;
+  if (catalog.isPending) return <Text className="px-4 py-8 text-text-secondary">{t("work.picker.loading")}</Text>;
   if (catalog.isError || !catalog.data) {
     return (
       <ErrorState
-        title={t("apply.work.loadError.title")}
+        title={t("work.picker.loadError")}
         message={t("apply.common.checkConnectionAndRetry")}
         actionLabel={t("common.tryAgain")}
         onAction={() => void catalog.refetch()}
@@ -19,10 +19,7 @@ export default function WorkPage() {
     );
   }
   return (
-    <ApplicationEditor
-      title={t("home.workHome.title")}
-      description={t("screens.pickYourTradesAndTheJobs")}
-    >
+    <ApplicationEditor title={t("work.picker.title")} description={t("work.picker.description")}>
       <WorkStep mainCategories={catalog.data.mainCategories} services={catalog.data.services} />
     </ApplicationEditor>
   );

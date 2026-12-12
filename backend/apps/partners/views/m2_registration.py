@@ -24,6 +24,7 @@ from apps.foundation.services import execute_idempotent
 from apps.identity.models import User
 from apps.locations.models import ServiceArea
 from apps.partners.capabilities import (
+    application_sends_work,
     declare_insurance,
     gate_states,
     live_insurance_declaration,
@@ -288,6 +289,13 @@ class PartnerCapabilityCollectionView(ThrottledWriteMixin, APIView):
                     service_areas=areas,
                     registration_answers=values.get("registration_answers") or {},
                 )
+                # Once the application has been sent, the request goes straight into review.
+                # Until 1.138.0 it stayed `REQUESTED`, no client sent it on, and Operations never
+                # saw it. A draft's requests go into review with the application instead.
+                if application_sends_work(profile):
+                    capability = submit_capability_for_review(
+                        capability_id=capability.id, actor=actor
+                    )
             except PartnerDomainError as exc:
                 _raise_api_error(exc)
 

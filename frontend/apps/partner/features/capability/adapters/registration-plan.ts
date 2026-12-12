@@ -254,7 +254,7 @@ export function describeRegistrationPlan(
         ? t("me.capability.plan.capability.whyAsked")
         : t("me.capability.plan.capability.whyDefault"),
       askable.length > 0
-        ? { href: "/apply/capabilities", label: t("me.capability.plan.capability.action") }
+        ? { href: "/me/work", label: t("me.capability.plan.capability.action") }
         : null,
     ),
   );
@@ -286,7 +286,7 @@ export function describeRegistrationPlan(
         t("me.capability.plan.capacity.whyTemplate", {
           names: capacityGaps.map((record) => record.variant_name).join(", "),
         }),
-        { href: "/apply/capabilities", label: t("me.capability.plan.capacity.action") },
+        { href: "/me/work", label: t("me.capability.plan.capacity.action") },
       ),
     );
   }

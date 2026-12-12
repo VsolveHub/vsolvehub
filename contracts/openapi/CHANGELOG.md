@@ -1,5 +1,51 @@
 # API Contract Changelog
 
+## 1.138.0 - One application, one review: "Work you do" (12 December 2026)
+
+A Partner picks every kind of work on one screen: fixed-price jobs, team work paid per day (A3)
+and visit-then-quote work (A5). Team and project work used to be a second request on a second
+screen ("Specialist work") that no client ever sent for review, so Operations never saw it. Now it
+is saved with the application, sent for review with it, and decided in the same review.
+
+**Partner application**
+
+- **Added** to `GET /partner/work-catalog/`: each service's `group` (the photo tile a customer
+  taps: `id`, `slug`, `name`, `icon_key`, `image_url`, `display_order`), and on each variant
+  `work_kind` (`FIXED_PRICE`, `TEAM_WORK`, `VISIT_AND_QUOTE`), `asks` (`max_crew_size`,
+  `max_project_value_paise`), `registration_questions` and `requires_insurance`. Team and
+  visit-then-quote services with an active configuration are now listed beside fixed-price ones.
+  A registration question an ask already answers (`crew_capacity`) is not published twice.
+- **Added** `work_requests` to `PATCH /partner/application/`: the whole list of team and project
+  services the draft asks for. Details (`max_crew_size`, `max_project_value_paise`,
+  `registration_answers`) are optional everywhere: no screen asks for them, and whatever is given
+  is checked for its shape only. A service left out is withdrawn. A fixed-price variant here is
+  `400 m2_lifecycle_not_supported`.
+- **Added** `work_requests` to `PartnerApplication` (also read by Operations): one row per
+  service with `status`, details, `review_notes`, names and `work_kind`.
+- **Changed** `POST /partner/application/submit/`: sends every team and project request for
+  review with the application (`UNDER_REVIEW`). An application with team or project work and no
+  fixed-price service may now be sent (a crew lead); one with no work at all may not.
+- **Added** `GET /partner/work-requests/` (My work) and `POST /partner/work-requests/` ("Add work"
+  and "Fix"): after the application is sent, each request goes straight into review. Before it
+  is sent: `409 partner_transition_not_allowed`. An answer of the wrong kind:
+  `400 m2_business_type_invalid`. A service paused by Vsolve:
+  `409 m2_capability_transition_not_allowed`. Sending the same list twice changes nothing.
+- **Changed** `POST /partner/capabilities/`: once the application is sent, the request goes
+  straight into review (`UNDER_REVIEW`) instead of stopping at `REQUESTED`.
+
+**Operations**
+
+- **Changed** `GET /operations/capability-requests/`: `archetype` takes several values
+  (`?archetype=A3_TIME_BLOCK&archetype=A5_CUSTOM_PROJECT`); **added** `partner_id`. Rows **add**
+  `service_name`, `group_name`, `category_name`, `max_project_value_paise` and
+  `application_status`.
+
+**Data**
+
+- Migration `partners.0036` moves team and project requests stuck at `REQUESTED` on an application
+  that was already sent or approved to `UNDER_REVIEW`, with an audit row
+  (`sent_for_review_on_upgrade`).
+
 ## 1.137.0 - Customer and Partner accounts are deleted separately (10 December 2026)
 
 One phone number can hold a Customer account and a Partner account. A deletion now removes only

@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.137.0)
- * Checksum: 34e2a116d29cae51
+ * Source:   contracts/openapi/v1.yaml (version 1.138.0)
+ * Checksum: 65cf092395509227
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -3155,7 +3155,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Capability requests (crew leads are `A3_TIME_BLOCK`), oldest first, narrowed by `status` and `archetype`. At most 200 rows: a longer list is a missing filter. */
+        /** @description Capability requests (team work is `A3_TIME_BLOCK`, visit-then-quote work is `A5_CUSTOM_PROJECT`), oldest first, narrowed by `status`, one or more `archetype` values and `partner_id`. At most 200 rows: a longer list is a missing filter. */
         get: operations["operations_capability_request_list"];
         put?: never;
         post?: never;
@@ -9258,6 +9258,38 @@ export interface paths {
         get: operations["partner_work_catalog"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/work-requests/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The team and project work a Partner has asked for, and "Add work" after the application.
+         *
+         *     `GET` is "My work": every team or project service, one row per service, with where its review
+         *     stands. `POST` asks for more once the application has been sent, or sends back a request
+         *     Operations asked to fix: each one goes straight into review. Before the application is sent,
+         *     the picks are saved with the application (`work_requests` on `PATCH /partner/application/`).
+         */
+        get: operations["partner_work_request_list"];
+        put?: never;
+        /**
+         * @description The team and project work a Partner has asked for, and "Add work" after the application.
+         *
+         *     `GET` is "My work": every team or project service, one row per service, with where its review
+         *     stands. `POST` asks for more once the application has been sent, or sends back a request
+         *     Operations asked to fix: each one goes straight into review. Before the application is sent,
+         *     the picks are saved with the application (`work_requests` on `PATCH /partner/application/`).
+         */
+        post: operations["partner_work_request_send"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16031,11 +16063,16 @@ export interface components {
             /** Format: uuid */
             readonly variant_id: string;
             readonly trade_name: string;
+            readonly service_name: string;
+            readonly group_name: string;
+            readonly category_name: string;
             readonly archetype: components["schemas"]["ArchetypeEnum"];
             readonly status: components["schemas"]["OperationsCapabilityStatusEnum"];
             readonly areas: components["schemas"]["OperationsCapabilityArea"][];
             readonly crew_size: number;
             readonly max_crew_size: number | null;
+            readonly max_project_value_paise: number | null;
+            readonly application_status: string;
             readonly review_notes: string;
             /** Format: date-time */
             readonly requested_at: string;
@@ -16479,6 +16516,7 @@ export interface components {
             readonly area_requests: components["schemas"]["PartnerAreaRequest"][];
             readonly area_details: components["schemas"]["PartnerApplicationAreaDetail"][];
             readonly services_not_offered: string[];
+            readonly work_requests: components["schemas"]["PartnerWorkRequest"][];
             readonly change_request_message: string;
             /** Format: date-time */
             readonly submitted_at: string | null;
@@ -17694,6 +17732,7 @@ export interface components {
             readonly area_requests: components["schemas"]["PartnerAreaRequest"][];
             readonly area_details: components["schemas"]["PartnerApplicationAreaDetail"][];
             readonly services_not_offered: string[];
+            readonly work_requests: components["schemas"]["PartnerWorkRequest"][];
             readonly change_request_message: string;
             /** Format: date-time */
             readonly submitted_at: string | null;
@@ -19054,12 +19093,64 @@ export interface components {
             image_url: string;
             services: components["schemas"]["PartnerWorkService"][];
         };
+        /** @description The group a service sits in: the photo tile a customer taps ("Construction labour"). */
+        PartnerWorkGroup: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            icon_key: string;
+            image_url: string;
+            display_order: number;
+        };
+        /** @description One team or project service the Partner asked for, and where its review stands. */
+        PartnerWorkRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            variant_id: string;
+            service_name: string;
+            group_name: string;
+            category_name: string;
+            work_kind: components["schemas"]["WorkKindEnum"];
+            status: components["schemas"]["OperationsCapabilityStatusEnum"];
+            max_crew_size: number | null;
+            max_project_value_paise: number | null;
+            registration_answers: {
+                [key: string]: unknown;
+            };
+            review_notes: string;
+            requires_insurance: boolean;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PartnerWorkRequestBatchRequest: {
+            requests: components["schemas"]["PartnerWorkRequestInputRequest"][];
+        };
+        /**
+         * @description One team or project service the Partner asks for, with its details.
+         *
+         *     A draft may leave details out; they are required when the application or request is sent.
+         */
+        PartnerWorkRequestInputRequest: {
+            /** Format: uuid */
+            variant_id: string;
+            max_crew_size?: number | null;
+            max_project_value_paise?: number | null;
+            registration_answers?: {
+                [key: string]: unknown;
+            };
+        };
+        PartnerWorkRequestList: {
+            work_requests: components["schemas"]["PartnerWorkRequest"][];
+        };
         /** @description A service a Partner can offer ("Gas Stove Repair") with the variants under it. */
         PartnerWorkService: {
             /** Format: uuid */
             id: string;
             slug: string;
             name: string;
+            group: components["schemas"]["PartnerWorkGroup"];
             variants: components["schemas"]["PartnerWorkVariant"][];
         };
         /** @description One size or kind of a service ("2 burner"). The application stores these ids. */
@@ -19069,6 +19160,10 @@ export interface components {
             code: string;
             name: string;
             required_skill_code: string;
+            work_kind: components["schemas"]["WorkKindEnum"];
+            asks: string[];
+            registration_questions: unknown[];
+            requires_insurance: boolean;
         };
         /**
          * @description A case as one of its two parties may read it.
@@ -19307,6 +19402,7 @@ export interface components {
             service_area_ids?: string[];
             requested_postal_codes?: string[];
             consents?: components["schemas"]["PartnerConsentInputRequest"][];
+            work_requests?: components["schemas"]["PartnerWorkRequestInputRequest"][];
             device_identifier?: string;
         };
         /**
@@ -25018,6 +25114,13 @@ export interface components {
          * @enum {string}
          */
         WorkItemRateStatusEnum: "DRAFT" | "PUBLISHED" | "RETIRED";
+        /**
+         * @description * `FIXED_PRICE` - Fixed price
+         *     * `TEAM_WORK` - Team work, paid per day
+         *     * `VISIT_AND_QUOTE` - Visit, then quote
+         * @enum {string}
+         */
+        WorkKindEnum: "FIXED_PRICE" | "TEAM_WORK" | "VISIT_AND_QUOTE";
         WorkOutcome: {
             /** Format: uuid */
             readonly id: string;
@@ -31843,16 +31946,8 @@ export interface operations {
     operations_capability_request_list: {
         parameters: {
             query?: {
-                /**
-                 * @description * `LEGACY` - Legacy
-                 *     * `A1_TASK_VISIT` - A1 task visit
-                 *     * `A3_TIME_BLOCK` - A3 time block
-                 *     * `A5_CUSTOM_PROJECT` - A5 custom project
-                 *     * `A7_RENTAL` - A7 rental
-                 *     * `A9_STAY` - A9 stay
-                 *     * `A10_LISTING` - A10 listing
-                 */
-                archetype?: "LEGACY" | "A1_TASK_VISIT" | "A3_TIME_BLOCK" | "A5_CUSTOM_PROJECT" | "A7_RENTAL" | "A9_STAY" | "A10_LISTING" | "";
+                archetype?: ("LEGACY" | "A1_TASK_VISIT" | "A3_TIME_BLOCK" | "A5_CUSTOM_PROJECT" | "A7_RENTAL" | "A9_STAY" | "A10_LISTING")[];
+                partner_id?: string;
                 /**
                  * @description * `REQUESTED` - Requested
                  *     * `UNDER_REVIEW` - Under review
@@ -45494,6 +45589,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartnerWorkCategory"][];
+                };
+            };
+        };
+    };
+    partner_work_request_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerWorkRequestList"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_work_request_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerWorkRequestBatchRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PartnerWorkRequestBatchRequest"];
+                "multipart/form-data": components["schemas"]["PartnerWorkRequestBatchRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerWorkRequestList"];
+                };
+            };
+            /** @description `m2_lifecycle_not_supported` when a service is not open for team or project work; `m2_business_type_invalid` when an answer does not fit its question. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `partner_transition_not_allowed` before the application is sent (the picks go with it); `m2_capability_transition_not_allowed` when a service was paused by Vsolve. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };

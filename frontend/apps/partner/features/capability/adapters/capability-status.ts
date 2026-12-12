@@ -103,7 +103,7 @@ export interface CapabilityPresentation {
   readonly decisionReasonCode: string;
 }
 
-const CAPABILITIES_HREF = "/apply/capabilities";
+const CAPABILITIES_HREF = "/me/work";
 const DOCUMENTS_HREF = "/apply/documents";
 
 interface StaticPresentation {

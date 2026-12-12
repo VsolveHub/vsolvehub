@@ -657,6 +657,7 @@ export {
   toggleServiceGroup,
   toggleTradeCategorySelection,
   variantIdsForCategory,
+  readWorkQuestions,
   workCatalogFrom,
 } from "./partner-work";
 export type {
@@ -666,7 +667,11 @@ export type {
   OfferableService,
   ServiceGroup,
   WorkCatalog,
+  WorkKind,
+  WorkQuestion,
 } from "./partner-work";
+// "Work you do": the one picker for every kind of work (contract 1.138.0). Platform-neutral.
+export * from "./partner-work-picker";
 
 export {
   areasWithoutHours,

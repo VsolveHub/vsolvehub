@@ -22,6 +22,7 @@ from rest_framework.views import APIView
 
 from apps.identity.models import User
 from apps.locations.serializers import PartnerServiceAreaOptionSerializer
+from apps.partners.capabilities import send_work_requests, work_requests_for
 from apps.partners.exceptions import EmployerDetailError, PartnerDomainError
 from apps.partners.models import PartnerApplication, PartnerProfile
 from apps.partners.permissions import IsPartnerUser
@@ -57,6 +58,10 @@ from apps.partners.serializers import (
     PartnerScheduleUpdateSerializer,
     PartnerSkillOptionSerializer,
     PartnerWorkCategorySerializer,
+    PartnerWorkRequestBatchSerializer,
+    PartnerWorkRequestListSerializer,
+    work_request_inputs,
+    work_request_payload,
 )
 from apps.partners.services import (
     ScheduleExceptionInput,
@@ -130,6 +135,69 @@ class PartnerWorkCatalogView(APIView):
         )
         patch_cache_control(response, public=True, max_age=300, stale_while_revalidate=600)
         return response
+
+
+class PartnerWorkRequestView(ThrottledWriteMixin, APIView):
+    """The team and project work a Partner has asked for, and "Add work" after the application.
+
+    `GET` is "My work": every team or project service, one row per service, with where its review
+    stands. `POST` asks for more once the application has been sent, or sends back a request
+    Operations asked to fix: each one goes straight into review. Before the application is sent,
+    the picks are saved with the application (`work_requests` on `PATCH /partner/application/`).
+    """
+
+    permission_classes = (IsAuthenticated, IsPartnerUser)
+    throttle_scope = "m2_partner_registration"
+
+    @extend_schema(
+        tags=["Partner application"],
+        operation_id="partner_work_request_list",
+        responses={200: PartnerWorkRequestListSerializer, 403: ApiErrorSerializer},
+    )
+    def get(self, request: Request) -> Response:
+        profile = partner_profile_for_user(cast(User, request.user))
+        rows = work_requests_for(profile) if profile is not None else []
+        return Response({"work_requests": [work_request_payload(row) for row in rows]})
+
+    @extend_schema(
+        tags=["Partner application"],
+        operation_id="partner_work_request_send",
+        request=PartnerWorkRequestBatchSerializer,
+        responses={
+            200: PartnerWorkRequestListSerializer,
+            400: OpenApiResponse(
+                response=ApiErrorSerializer,
+                description="`m2_lifecycle_not_supported` when a service is not open for team or "
+                "project work; `m2_business_type_invalid` when an answer does not fit its "
+                "question.",
+            ),
+            403: ApiErrorSerializer,
+            404: ApiErrorSerializer,
+            409: OpenApiResponse(
+                response=ApiErrorSerializer,
+                description="`partner_transition_not_allowed` before the application is sent "
+                "(the picks go with it); `m2_capability_transition_not_allowed` when a service "
+                "was paused by Vsolve.",
+            ),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        serializer = PartnerWorkRequestBatchSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = cast(User, request.user)
+        profile = partner_profile_for_user(user)
+        if profile is None:
+            raise NotFound("Start your Partner application first.")
+        try:
+            send_work_requests(
+                partner=profile,
+                requests=work_request_inputs(serializer.validated_data["requests"]),
+                actor=user,
+            )
+        except PartnerDomainError as exc:
+            _raise_api_error(exc)
+        rows = work_requests_for(profile)
+        return Response({"work_requests": [work_request_payload(row) for row in rows]})
 
 
 class RequiredPartnerConsentListView(APIView):
@@ -294,6 +362,9 @@ class PartnerApplicationView(APIView):
                 request_ip=_request_ip(request),
                 device_identifier=data.get("device_identifier", ""),
                 track=data.get("track"),
+                work_requests=(
+                    work_request_inputs(data["work_requests"]) if "work_requests" in data else None
+                ),
             )
         except PartnerDomainError as exc:
             _raise_api_error(exc)

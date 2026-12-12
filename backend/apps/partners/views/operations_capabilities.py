@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 
 from apps.identity.models import User
 from apps.partners.exceptions import PartnerDomainError
+from apps.partners.models import PartnerCapability
 from apps.partners.permissions import IsOperationsUser
 from apps.partners.serializers.operations_capabilities import (
     OperationsCapabilityDecisionSerializer,
@@ -27,6 +28,11 @@ from apps.partners.views.base import _raise_api_error
 from common.errors.serializers import ApiErrorSerializer
 
 
+def _application_status(capability: PartnerCapability) -> str:
+    application = getattr(capability.partner, "application", None)
+    return application.status if application is not None else ""
+
+
 def _row_payload(row: CapabilityRequestRow) -> dict[str, object]:
     capability = row.capability
     return {
@@ -35,11 +41,16 @@ def _row_payload(row: CapabilityRequestRow) -> dict[str, object]:
         "partner_name": capability.partner.display_name,
         "variant_id": capability.variant_id,
         "trade_name": capability.variant.name,
+        "service_name": capability.variant.service.name,
+        "group_name": capability.variant.service.subcategory.name,
+        "category_name": capability.variant.service.subcategory.category.name,
         "archetype": capability.archetype,
         "status": capability.status,
         "areas": [{"id": area_id, "name": name} for area_id, name in row.areas],
         "crew_size": row.crew_size,
         "max_crew_size": capability.max_crew_size,
+        "max_project_value_paise": capability.max_project_value_paise,
+        "application_status": _application_status(capability),
         "review_notes": capability.review_notes,
         "requested_at": capability.created_at,
         "reviewed_at": capability.reviewed_at,
@@ -54,8 +65,9 @@ class OperationsCapabilityRequestListView(APIView):
         operation_id="operations_capability_request_list",
         parameters=[OperationsCapabilityListQuerySerializer],
         description=(
-            "Capability requests (crew leads are `A3_TIME_BLOCK`), oldest first, narrowed by "
-            "`status` and `archetype`. At most 200 rows: a longer list is a missing filter."
+            "Capability requests (team work is `A3_TIME_BLOCK`, visit-then-quote work is "
+            "`A5_CUSTOM_PROJECT`), oldest first, narrowed by `status`, one or more `archetype` "
+            "values and `partner_id`. At most 200 rows: a longer list is a missing filter."
         ),
         responses={
             200: OperationsCapabilityRequestListSerializer,
@@ -68,7 +80,8 @@ class OperationsCapabilityRequestListView(APIView):
         query.is_valid(raise_exception=True)
         rows = capability_requests(
             status=cast(str | None, query.validated_data.get("status")),
-            archetype=cast(str | None, query.validated_data.get("archetype")),
+            archetypes=sorted(cast(set[str], query.validated_data.get("archetype") or set())),
+            partner_id=cast(uuid.UUID | None, query.validated_data.get("partner_id")),
         )
         return Response({"results": [_row_payload(row) for row in rows]})
 

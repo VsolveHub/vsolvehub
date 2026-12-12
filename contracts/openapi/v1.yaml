@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.137.0
+  version: 1.138.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -7269,31 +7269,38 @@ paths:
   /api/v1/operations/capability-requests/:
     get:
       operationId: operations_capability_request_list
-      description: 'Capability requests (crew leads are `A3_TIME_BLOCK`), oldest first,
-        narrowed by `status` and `archetype`. At most 200 rows: a longer list is a
+      description: 'Capability requests (team work is `A3_TIME_BLOCK`, visit-then-quote
+        work is `A5_CUSTOM_PROJECT`), oldest first, narrowed by `status`, one or more
+        `archetype` values and `partner_id`. At most 200 rows: a longer list is a
         missing filter.'
       parameters:
       - in: query
         name: archetype
         schema:
-          enum:
-          - LEGACY
-          - A1_TASK_VISIT
-          - A3_TIME_BLOCK
-          - A5_CUSTOM_PROJECT
-          - A7_RENTAL
-          - A9_STAY
-          - A10_LISTING
-          - ''
+          type: array
+          items:
+            enum:
+            - LEGACY
+            - A1_TASK_VISIT
+            - A3_TIME_BLOCK
+            - A5_CUSTOM_PROJECT
+            - A7_RENTAL
+            - A9_STAY
+            - A10_LISTING
+            type: string
+            description: |-
+              * `LEGACY` - Legacy
+              * `A1_TASK_VISIT` - A1 task visit
+              * `A3_TIME_BLOCK` - A3 time block
+              * `A5_CUSTOM_PROJECT` - A5 custom project
+              * `A7_RENTAL` - A7 rental
+              * `A9_STAY` - A9 stay
+              * `A10_LISTING` - A10 listing
+      - in: query
+        name: partner_id
+        schema:
           type: string
-        description: |-
-          * `LEGACY` - Legacy
-          * `A1_TASK_VISIT` - A1 task visit
-          * `A3_TIME_BLOCK` - A3 time block
-          * `A5_CUSTOM_PROJECT` - A5 custom project
-          * `A7_RENTAL` - A7 rental
-          * `A9_STAY` - A9 stay
-          * `A10_LISTING` - A10 listing
+          format: uuid
       - in: query
         name: status
         schema:
@@ -21805,6 +21812,93 @@ paths:
                 items:
                   $ref: '#/components/schemas/PartnerWorkCategory'
           description: ''
+  /api/v1/partner/work-requests/:
+    get:
+      operationId: partner_work_request_list
+      description: |-
+        The team and project work a Partner has asked for, and "Add work" after the application.
+
+        `GET` is "My work": every team or project service, one row per service, with where its review
+        stands. `POST` asks for more once the application has been sent, or sends back a request
+        Operations asked to fix: each one goes straight into review. Before the application is sent,
+        the picks are saved with the application (`work_requests` on `PATCH /partner/application/`).
+      tags:
+      - Partner application
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerWorkRequestList'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+    post:
+      operationId: partner_work_request_send
+      description: |-
+        The team and project work a Partner has asked for, and "Add work" after the application.
+
+        `GET` is "My work": every team or project service, one row per service, with where its review
+        stands. `POST` asks for more once the application has been sent, or sends back a request
+        Operations asked to fix: each one goes straight into review. Before the application is sent,
+        the picks are saved with the application (`work_requests` on `PATCH /partner/application/`).
+      tags:
+      - Partner application
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerWorkRequestBatchRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PartnerWorkRequestBatchRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PartnerWorkRequestBatchRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerWorkRequestList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: '`m2_lifecycle_not_supported` when a service is not open for
+            team or project work; `m2_business_type_invalid` when an answer does not
+            fit its question.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: '`partner_transition_not_allowed` before the application is
+            sent (the picks go with it); `m2_capability_transition_not_allowed` when
+            a service was paused by Vsolve.'
   /api/v1/partner/workspaces/:
     get:
       operationId: m2_partner_workspace_list
@@ -38745,6 +38839,15 @@ components:
         trade_name:
           type: string
           readOnly: true
+        service_name:
+          type: string
+          readOnly: true
+        group_name:
+          type: string
+          readOnly: true
+        category_name:
+          type: string
+          readOnly: true
         archetype:
           allOf:
           - $ref: '#/components/schemas/ArchetypeEnum'
@@ -38765,6 +38868,13 @@ components:
           type: integer
           readOnly: true
           nullable: true
+        max_project_value_paise:
+          type: integer
+          readOnly: true
+          nullable: true
+        application_status:
+          type: string
+          readOnly: true
         review_notes:
           type: string
           readOnly: true
@@ -38778,16 +38888,21 @@ components:
           readOnly: true
           nullable: true
       required:
+      - application_status
       - archetype
       - areas
+      - category_name
       - crew_size
+      - group_name
       - id
       - max_crew_size
+      - max_project_value_paise
       - partner_id
       - partner_name
       - requested_at
       - review_notes
       - reviewed_at
+      - service_name
       - status
       - trade_name
       - variant_id
@@ -39867,6 +39982,11 @@ components:
           items:
             type: string
           readOnly: true
+        work_requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerWorkRequest'
+          readOnly: true
         change_request_message:
           type: string
           readOnly: true
@@ -39981,6 +40101,7 @@ components:
       - transitions
       - updated_at
       - version
+      - work_requests
     OperationsPartnerBalance:
       type: object
       properties:
@@ -43297,6 +43418,11 @@ components:
           items:
             type: string
           readOnly: true
+        work_requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerWorkRequest'
+          readOnly: true
         change_request_message:
           type: string
           readOnly: true
@@ -43399,6 +43525,7 @@ components:
       - transitions
       - updated_at
       - version
+      - work_requests
     PartnerApplicationAreaDetail:
       type: object
       properties:
@@ -46886,6 +47013,124 @@ components:
       - name
       - services
       - slug
+    PartnerWorkGroup:
+      type: object
+      description: 'The group a service sits in: the photo tile a customer taps ("Construction
+        labour").'
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        icon_key:
+          type: string
+        image_url:
+          type: string
+        display_order:
+          type: integer
+      required:
+      - display_order
+      - icon_key
+      - id
+      - image_url
+      - name
+      - slug
+    PartnerWorkRequest:
+      type: object
+      description: One team or project service the Partner asked for, and where its
+        review stands.
+      properties:
+        id:
+          type: string
+          format: uuid
+        variant_id:
+          type: string
+          format: uuid
+        service_name:
+          type: string
+        group_name:
+          type: string
+        category_name:
+          type: string
+        work_kind:
+          $ref: '#/components/schemas/WorkKindEnum'
+        status:
+          $ref: '#/components/schemas/OperationsCapabilityStatusEnum'
+        max_crew_size:
+          type: integer
+          nullable: true
+        max_project_value_paise:
+          type: integer
+          nullable: true
+        registration_answers:
+          type: object
+          additionalProperties: {}
+        review_notes:
+          type: string
+        requires_insurance:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - category_name
+      - group_name
+      - id
+      - max_crew_size
+      - max_project_value_paise
+      - registration_answers
+      - requires_insurance
+      - review_notes
+      - service_name
+      - status
+      - updated_at
+      - variant_id
+      - work_kind
+    PartnerWorkRequestBatchRequest:
+      type: object
+      properties:
+        requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerWorkRequestInputRequest'
+      required:
+      - requests
+    PartnerWorkRequestInputRequest:
+      type: object
+      description: |-
+        One team or project service the Partner asks for, with its details.
+
+        A draft may leave details out; they are required when the application or request is sent.
+      properties:
+        variant_id:
+          type: string
+          format: uuid
+        max_crew_size:
+          type: integer
+          maximum: 10000
+          minimum: 1
+          nullable: true
+        max_project_value_paise:
+          type: integer
+          minimum: 1
+          nullable: true
+        registration_answers:
+          type: object
+          additionalProperties: {}
+      required:
+      - variant_id
+    PartnerWorkRequestList:
+      type: object
+      properties:
+        work_requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerWorkRequest'
+      required:
+      - work_requests
     PartnerWorkService:
       type: object
       description: A service a Partner can offer ("Gas Stove Repair") with the variants
@@ -46898,11 +47143,14 @@ components:
           type: string
         name:
           type: string
+        group:
+          $ref: '#/components/schemas/PartnerWorkGroup'
         variants:
           type: array
           items:
             $ref: '#/components/schemas/PartnerWorkVariant'
       required:
+      - group
       - id
       - name
       - slug
@@ -46921,11 +47169,26 @@ components:
           type: string
         required_skill_code:
           type: string
+        work_kind:
+          $ref: '#/components/schemas/WorkKindEnum'
+        asks:
+          type: array
+          items:
+            type: string
+        registration_questions:
+          type: array
+          items: {}
+        requires_insurance:
+          type: boolean
       required:
+      - asks
       - code
       - id
       - name
+      - registration_questions
       - required_skill_code
+      - requires_insurance
+      - work_kind
     PartyCase:
       type: object
       description: |-
@@ -47521,6 +47784,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PartnerConsentInputRequest'
+        work_requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartnerWorkRequestInputRequest'
         device_identifier:
           type: string
           writeOnly: true
@@ -61396,6 +61663,16 @@ components:
         * `DRAFT` - Draft
         * `PUBLISHED` - Published
         * `RETIRED` - Retired
+    WorkKindEnum:
+      enum:
+      - FIXED_PRICE
+      - TEAM_WORK
+      - VISIT_AND_QUOTE
+      type: string
+      description: |-
+        * `FIXED_PRICE` - Fixed price
+        * `TEAM_WORK` - Team work, paid per day
+        * `VISIT_AND_QUOTE` - Visit, then quote
     WorkOutcome:
       type: object
       properties:

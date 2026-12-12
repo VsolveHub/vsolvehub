@@ -483,7 +483,7 @@ export default function LandingPage() {
                 Register complete work teams for daily workforce dispatch, commercial renovations, and high-volume corporate contracts.
               </p>
             </div>
-            <Link href="/apply/capabilities" className="inline-block shrink-0 rounded-full bg-white px-5 py-2.5 text-xs font-bold text-[#00112e] hover:bg-navy-50 transition-colors shadow-md text-center">
+            <Link href="/apply" className="inline-block shrink-0 rounded-full bg-white px-5 py-2.5 text-xs font-bold text-[#00112e] hover:bg-navy-50 transition-colors shadow-md text-center">
                 Apply for Specialist Work →
               </Link>
           </div>

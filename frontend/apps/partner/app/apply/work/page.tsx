@@ -5,15 +5,18 @@ import { ApplicationEditor } from "@/features/application/view/application-edito
 import { WorkStep } from "@/features/application/view/work-step";
 import { getWorkCatalog } from "@/features/catalog/queries";
 
-export const metadata: Metadata = { title: "Your work" };
+export const metadata: Metadata = { title: "Work you do" };
 
-/** Trades and job types. Where the partner works is the next step, `/apply/areas`. */
+/**
+ * Every kind of work, as the photo tiles a customer taps. Team and project work asks a few
+ * details next (`/apply/work/details`); where the partner works follows (`/apply/areas`).
+ */
 export default async function WorkPage() {
   const { mainCategories, services } = await getWorkCatalog();
 
   return (
     <ListingStepGuard redirectTo="/apply/about">
-      <ApplicationEditor title="apply.work.pageTitle" description="apply.work.pageDescription">
+      <ApplicationEditor title="work.picker.title" description="work.picker.description">
         <WorkStep mainCategories={mainCategories} services={services} />
       </ApplicationEditor>
     </ListingStepGuard>

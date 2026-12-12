@@ -329,7 +329,7 @@ function Standing({ application }: { application: Application }) {
 
       {showCrew ? (
         <Link
-          href="/apply/capabilities"
+          href="/apply/work"
           className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-4 hover:bg-surface-hover"
         >
           <span className="min-w-0">

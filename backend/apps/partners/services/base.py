@@ -158,11 +158,18 @@ def _base_application_is_complete(
         allow_area_requests and application.area_requests.filter(dismissed_at__isnull=True).exists()
     )
 
+    from apps.partners.capabilities import has_work_requests  # noqa: PLC0415
+
+    # Fixed-price jobs need a trade and a service; a Partner who only does team or project work
+    # (a crew lead, an interiors firm) has neither, and their work is the capability they asked for.
+    has_fixed_price_work = (
+        PartnerSkill.objects.filter(partner=partner, is_active=True).exists()
+        and PartnerService.objects.filter(partner=partner, is_active=True).exists()
+    )
     return all(
         (
             bool(partner.display_name.strip()),
-            PartnerSkill.objects.filter(partner=partner, is_active=True).exists(),
-            PartnerService.objects.filter(partner=partner, is_active=True).exists(),
+            has_fixed_price_work or has_work_requests(partner),
             areas_satisfied,
             partner_has_required_consents(partner),
         ),

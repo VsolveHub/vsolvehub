@@ -43,6 +43,7 @@ import {
   EmployerDetailsPanel,
   employerChecklistComplete,
 } from "./employer-review-panel";
+import { WorkRequestsPanel } from "./work-requests-panel";
 
 /**
  * One application, and the decisions a reviewer may take on it.
@@ -466,11 +467,16 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
 
             {/* Services */}
             <div className="rounded-control bg-surface-sunken p-3 border border-line">
-              <span className="font-bold text-text block mb-1">Services Offered</span>
+              <span className="font-bold text-text block mb-1">Fixed-price services</span>
               <span className="text-base font-extrabold text-navy-900">
                 {(application.service_variant_ids ?? []).length}
               </span>
               <span className="text-text-muted text-xs ml-1">services enabled</span>
+              {(application.work_requests ?? []).length > 0 ? (
+                <span className="mt-1 block text-text-muted">
+                  + {(application.work_requests ?? []).length} team or project services below
+                </span>
+              ) : null}
             </div>
 
             {/* Service Areas */}
@@ -698,6 +704,11 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
           </span>
         </div>
       </Card>
+
+      {/* 3b. Team and project work, decided in the same review (contract 1.138.0) */}
+      {application.track === "SERVICES" ? (
+        <WorkRequestsPanel requests={application.work_requests ?? []} />
+      ) : null}
 
       {/* 4. KYC Documents Section */}
       <section aria-labelledby="documents-title">

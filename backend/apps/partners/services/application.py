@@ -17,6 +17,12 @@ from apps.identity.accounts import partner_signup_blocked
 from apps.identity.hashing import keyed_hash
 from apps.identity.models import Role, User, UserRole
 from apps.locations.models import ServiceArea, ServiceAreaService
+from apps.partners.capabilities import (
+    WorkRequestInput,
+    has_work_requests,
+    replace_draft_work_requests,
+    send_draft_work_requests,
+)
 from apps.partners.exceptions import (
     PartnerApplicationIncompleteError,
     PartnerDomainError,
@@ -122,11 +128,17 @@ def _validate_service_configuration(
     service_areas: Sequence[ServiceArea],
     require_complete: bool = False,
     allow_area_requests: bool = False,
+    has_other_work: bool = False,
 ) -> None:
+    """Check the trades, fixed-price services and areas an application carries.
+
+    `has_other_work` is true when the Partner has asked for team or project work: a crew lead or
+    an interiors firm may send an application with no fixed-price service at all.
+    """
     has_areas = bool(service_areas)
     if require_complete and (
-        not skills
-        or not variants
+        (not variants and not has_other_work)
+        or (variants and not skills)
         or (not has_areas and not allow_area_requests)
         or any(not skill.is_active for skill in skills)
         or any(
@@ -136,7 +148,7 @@ def _validate_service_configuration(
         or any(not area.is_active for area in service_areas)
     ):
         raise PartnerApplicationIncompleteError(
-            "Select active skills, services, and service areas before submitting.",
+            "Choose the work you do and the areas you work in before sending.",
         )
 
     skill_codes = {skill.code for skill in skills}
@@ -419,6 +431,7 @@ def update_partner_application(
     request_ip: str,
     device_identifier: str,
     track: str | None = None,
+    work_requests: Sequence[WorkRequestInput] | None = None,
 ) -> PartnerApplication:
     partner, application = _draft_application_for_update(
         user=user,
@@ -457,6 +470,8 @@ def update_partner_application(
         _set_active_services(partner=partner, variants=variants)
     if service_area_ids is not None:
         _set_active_service_areas(partner=partner, service_areas=service_areas)
+    if work_requests is not None:
+        replace_draft_work_requests(partner=partner, requests=work_requests, actor=user)
     if requested_postal_codes is not None:
         _set_requested_postal_codes(
             application=application,
@@ -548,6 +563,7 @@ def submit_partner_application(
             service_areas=service_areas,
             require_complete=True,
             allow_area_requests=has_requests,
+            has_other_work=has_work_requests(partner),
         )
         for area in service_areas:
             if not PartnerAvailabilityRule.objects.filter(
@@ -581,6 +597,9 @@ def submit_partner_application(
 
         if not CaptainVehicle.objects.filter(partner=partner).exists():
             raise PartnerApplicationIncompleteError("Add your vehicle details before submitting.")
+
+    # Team and project work goes into review with the application: one send, one review.
+    send_draft_work_requests(partner=partner, actor=user)
 
     previous_status = application.status
     if (

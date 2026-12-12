@@ -5,8 +5,11 @@ import { Badge, Button, ErrorState, Skeleton, buttonStyles, useT } from "@vsolve
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import type { WorkKind } from "@vsolve/query/partner-work";
+import { workRequestDrafts } from "@vsolve/query/partner-work-picker";
 
 import { PushOptInCard } from "@/features/notifications/view/partner-push-preferences";
+import { WorkKindTag } from "@/features/work-picker/view/work-kind-tag";
 
 import { hiringAsOf } from "../model/employer";
 import { SIZES } from "../model/employer-form";
@@ -176,11 +179,8 @@ function ReviewForm({
             </SummaryRow>
           )}
           {listing ? null : (
-            <SummaryRow label={t("apply.steps.work")} href={editable ? "/apply/work" : null}>
-              {t("apply.review.summary.work", {
-                trades: application.skill_codes.length,
-                jobs: application.service_variant_ids.length,
-              })}
+            <SummaryRow label={t("work.review.title")} href={editable ? "/apply/work" : null}>
+              <WorkSummary application={application} />
             </SummaryRow>
           )}
           {listing ? null : (
@@ -421,6 +421,42 @@ function SummaryRow({
         >
           {t("apply.review.edit")}
         </Link>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * What the Partner chose on "Work you do": fixed-price jobs as a count, and each team or project
+ * group by name with how its work comes in. Read from the application alone.
+ */
+function WorkSummary({ application }: { application: Schemas["PartnerApplication"] }) {
+  const t = useT();
+  const groups = new Map<string, { name: string; kind: WorkKind }>();
+  const live = new Set(workRequestDrafts(application.work_requests).map((row) => row.variantId));
+  for (const row of (application.work_requests ?? []).filter((row) => live.has(row.variant_id))) {
+    const key = `${row.category_name}::${row.group_name}::${row.work_kind}`;
+    if (!groups.has(key)) groups.set(key, { name: row.group_name, kind: row.work_kind });
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      {application.service_variant_ids.length > 0 ? (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <WorkKindTag kind="FIXED_PRICE" />
+          {t("work.review.fixedSummary", {
+            trades: application.skill_codes.length,
+            jobs: application.service_variant_ids.length,
+          })}
+        </span>
+      ) : null}
+      {[...groups.entries()].map(([key, group]) => (
+        <span key={key} className="flex flex-wrap items-center gap-1.5">
+          <WorkKindTag kind={group.kind} />
+          {group.name}
+        </span>
+      ))}
+      {groups.size > 0 ? (
+        <span className="text-xs text-text-muted">{t("work.review.checkedTogether")}</span>
       ) : null}
     </div>
   );

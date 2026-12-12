@@ -1,6 +1,10 @@
 // Ported from frontend/apps/partner/features/application/model/readiness.ts
 import type { Schemas } from "@vsolve/api-client";
-import { isServiceAreaRequirementMet, isWorkingHoursRequirementMet } from "@vsolve/query/native";
+import {
+  hasLiveWorkRequests,
+  isServiceAreaRequirementMet,
+  isWorkingHoursRequirementMet,
+} from "@vsolve/query/native";
 
 import { employerStepFor, hiringAsOf, type EmployerStepHref } from "./employer";
 
@@ -150,17 +154,23 @@ export function requirements(
             href: "/apply/about",
             isMet: application.experience_years > 0,
           },
+          // A crew lead or a project firm may have no fixed-price job and so no trade: their
+          // team or project work is what they do (contract 1.138.0).
           {
             code: "SKILLS",
             label: "Your trades",
             href: "/apply/work",
-            isMet: application.skill_codes.length > 0,
+            isMet:
+              application.skill_codes.length > 0 ||
+              hasLiveWorkRequests(application.work_requests),
           },
           {
             code: "SERVICES",
             label: "Jobs you take",
             href: "/apply/work",
-            isMet: application.service_variant_ids.length > 0,
+            isMet:
+              application.service_variant_ids.length > 0 ||
+              hasLiveWorkRequests(application.work_requests),
           },
           {
             code: "SERVICE_AREAS",
