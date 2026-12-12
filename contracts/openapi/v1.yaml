@@ -21897,9 +21897,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: '`partner_transition_not_allowed` before the application is
-            sent (the picks go with it); `partner_application_incomplete` when a detail
-            is missing; `m2_capability_transition_not_allowed` when a service was
-            paused by Vsolve.'
+            sent (the picks go with it); `m2_capability_transition_not_allowed` when
+            a service was paused by Vsolve.'
   /api/v1/partner/workspaces/:
     get:
       operationId: m2_partner_workspace_list

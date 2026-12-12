@@ -16,17 +16,19 @@ is saved with the application, sent for review with it, and decided in the same 
   visit-then-quote services with an active configuration are now listed beside fixed-price ones.
   A registration question an ask already answers (`crew_capacity`) is not published twice.
 - **Added** `work_requests` to `PATCH /partner/application/`: the whole list of team and project
-  services the draft asks for, each with optional details. A service left out is withdrawn. A
-  fixed-price variant here is `400 m2_lifecycle_not_supported`.
+  services the draft asks for. Details (`max_crew_size`, `max_project_value_paise`,
+  `registration_answers`) are optional everywhere: no screen asks for them, and whatever is given
+  is checked for its shape only. A service left out is withdrawn. A fixed-price variant here is
+  `400 m2_lifecycle_not_supported`.
 - **Added** `work_requests` to `PartnerApplication` (also read by Operations): one row per
   service with `status`, details, `review_notes`, names and `work_kind`.
 - **Changed** `POST /partner/application/submit/`: sends every team and project request for
-  review with the application (`UNDER_REVIEW`). A missing detail refuses the whole send with
-  `409 partner_application_incomplete` naming the service. An application with team or project
-  work and no fixed-price service may now be sent (a crew lead); one with no work at all may not.
+  review with the application (`UNDER_REVIEW`). An application with team or project work and no
+  fixed-price service may now be sent (a crew lead); one with no work at all may not.
 - **Added** `GET /partner/work-requests/` (My work) and `POST /partner/work-requests/` ("Add work"
   and "Fix"): after the application is sent, each request goes straight into review. Before it
-  is sent: `409 partner_transition_not_allowed`. A service paused by Vsolve:
+  is sent: `409 partner_transition_not_allowed`. An answer of the wrong kind:
+  `400 m2_business_type_invalid`. A service paused by Vsolve:
   `409 m2_capability_transition_not_allowed`. Sending the same list twice changes nothing.
 - **Changed** `POST /partner/capabilities/`: once the application is sent, the request goes
   straight into review (`UNDER_REVIEW`) instead of stopping at `REQUESTED`.

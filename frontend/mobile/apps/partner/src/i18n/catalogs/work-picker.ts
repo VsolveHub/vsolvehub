@@ -1,8 +1,8 @@
 import type { Catalog, Locale } from "@vsolve/mobile-ui";
 
 /**
- * "Work you do": the one picker for every kind of work (contract 1.138.0), its details step,
- * the work summary on review, and Me › My work / Add work.
+ * "Work you do": the one picker for every kind of work (contract 1.138.0), the work summary on
+ * review, and Me › My work / Add work.
  *
  * Key convention: `work.<screen>.<element>`; `work.kind.*` names how the work comes in.
  * The website holds the same keys in `apps/partner/i18n/catalogs/work-picker.ts`.
@@ -40,20 +40,6 @@ const en: Catalog = {
   "work.picker.jobsSheet.title": "Jobs in {group}",
   "work.picker.jobsSheet.description": "Untick the jobs you don't do.",
   "work.picker.jobsSheet.done": "Done",
-
-  "work.details.title": "A few details",
-  "work.details.description":
-    "Only for team work and visit-then-quote. One answer covers the whole group.",
-  "work.details.services": "Covers: {names}",
-  "work.details.crewSize.label": "Biggest team you can send in a day",
-  "work.details.crewSize.help": "Count yourself and your workers.",
-  "work.details.projectValue.label": "Biggest job you take (₹)",
-  "work.details.projectValue.help": "The largest bill you can handle, roughly.",
-  "work.details.insurance": "Worker insurance is checked later. Have it already?",
-  "work.details.insuranceLink": "Add it now",
-  "work.details.incomplete": "Fill the details for each group to continue.",
-  "work.details.none": "Nothing to fill here. All your work is fixed price.",
-  "work.details.chooseOne": "Choose one",
 
   "work.review.title": "Your work",
   "work.review.fixedSummary": "{trades} trades · {jobs} job types",
@@ -123,20 +109,6 @@ const te: Catalog = {
   "work.picker.jobsSheet.description": "మీరు చేయని పనుల టిక్ తీసేయండి.",
   "work.picker.jobsSheet.done": "అయిపోయింది",
 
-  "work.details.title": "కొన్ని వివరాలు",
-  "work.details.description":
-    "టీమ్ పని, చూసి ధర చెప్పే పనికి మాత్రమే. ఒక జవాబు మొత్తం గ్రూప్‌కి సరిపోతుంది.",
-  "work.details.services": "వీటికి: {names}",
-  "work.details.crewSize.label": "ఒక రోజులో మీరు పంపగల పెద్ద టీమ్",
-  "work.details.crewSize.help": "మిమ్మల్ని, మీ పనివాళ్లను కలిపి లెక్కపెట్టండి.",
-  "work.details.projectValue.label": "మీరు తీసుకునే పెద్ద పని (₹)",
-  "work.details.projectValue.help": "మీరు చేయగల అతిపెద్ద బిల్లు, సుమారుగా.",
-  "work.details.insurance": "పనివాళ్ల ఇన్సూరెన్స్ తర్వాత చెక్ చేస్తాం. ఇప్పటికే ఉందా?",
-  "work.details.insuranceLink": "ఇప్పుడే జోడించండి",
-  "work.details.incomplete": "కొనసాగడానికి ప్రతి గ్రూప్ వివరాలు నింపండి.",
-  "work.details.none": "ఇక్కడ నింపాల్సింది ఏమీ లేదు. మీ పని అంతా ఫిక్స్‌డ్ ధర.",
-  "work.details.chooseOne": "ఒకటి ఎంచుకోండి",
-
   "work.review.title": "మీ పని",
   "work.review.fixedSummary": "{trades} ట్రేడ్‌లు · {jobs} పని రకాలు",
   "work.review.checkedTogether": "మీ డాక్యుమెంట్లు, మీ పని రెండూ ఒకే రివ్యూలో చెక్ చేస్తాం.",
@@ -203,20 +175,6 @@ const hi: Catalog = {
   "work.picker.jobsSheet.title": "{group} के काम",
   "work.picker.jobsSheet.description": "जो काम आप नहीं करते, उनका टिक हटाएँ।",
   "work.picker.jobsSheet.done": "हो गया",
-
-  "work.details.title": "कुछ जानकारी",
-  "work.details.description":
-    "सिर्फ़ टीम के काम और देखकर दाम बताने वाले काम के लिए। एक जवाब पूरे ग्रुप के लिए काफ़ी है।",
-  "work.details.services": "इनके लिए: {names}",
-  "work.details.crewSize.label": "एक दिन में आप सबसे बड़ी कितनी टीम भेज सकते हैं",
-  "work.details.crewSize.help": "खुद को और अपने कामगारों को गिनें।",
-  "work.details.projectValue.label": "आप सबसे बड़ा कितना काम लेते हैं (₹)",
-  "work.details.projectValue.help": "सबसे बड़ा बिल जो आप संभाल सकते हैं, अंदाज़े से।",
-  "work.details.insurance": "कामगारों का बीमा बाद में जाँचा जाता है। पहले से है?",
-  "work.details.insuranceLink": "अभी जोड़ें",
-  "work.details.incomplete": "आगे बढ़ने के लिए हर ग्रुप की जानकारी भरें।",
-  "work.details.none": "यहाँ भरने को कुछ नहीं है। आपका सारा काम तय दाम वाला है।",
-  "work.details.chooseOne": "एक चुनें",
 
   "work.review.title": "आपका काम",
   "work.review.fixedSummary": "{trades} ट्रेड · {jobs} काम के प्रकार",

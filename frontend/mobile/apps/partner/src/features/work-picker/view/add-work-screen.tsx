@@ -1,7 +1,6 @@
 // Ported from frontend/apps/partner/features/work-picker/view/add-work-screen.tsx
 import { Button, ErrorState, Spinner, Text, useT, useToast } from "@vsolve/mobile-ui";
 import {
-  allDetailsComplete,
   describeError,
   applyPicks,
   unavailableForAddWork,
@@ -20,15 +19,14 @@ import { usePartnerApplication } from "@/features/application/queries";
 import { useWorkCatalog } from "@/features/catalog/queries";
 
 import { useSendWorkRequests, useWorkRequests } from "../queries";
-import { WorkDetailsForm } from "./work-details-form";
 import { WorkGroupPicker } from "./work-group-picker";
 
 /** "Add work" offers the work that needs a check; fixed-price jobs are changed through support. */
 const ADD_WORK_KINDS: readonly WorkKind[] = ["TEAM_WORK", "VISIT_AND_QUOTE"];
 
 /**
- * Me › My work › Add work: the same picker as signup, team and project work only, with its
- * details below and one "Send for review". `?fix=<group>` opens a group Operations sent back.
+ * Me › My work › Add work: the same picker as signup, team and project work only, and one
+ * "Send for review". `?fix=<group>` opens a group Operations sent back, already picked.
  */
 export function AddWorkScreen() {
   const t = useT();
@@ -115,7 +113,6 @@ function AddWorkForm({
   const send = useSendWorkRequests();
   const [drafts, setDrafts] = useState<WorkRequestDraft[]>(() => [...initial]);
   const picked = useMemo(() => drafts.map((row) => row.variantId), [drafts]);
-  const complete = drafts.length > 0 && allDetailsComplete(drafts, services);
 
   function change(next: string[]) {
     setDrafts(applyPicks({ picked: next, services, previous: drafts, categories: [], skills: [] }).workRequests);
@@ -141,20 +138,6 @@ function AddWorkForm({
           disabled={send.isPending}
         />
 
-        {drafts.length > 0 ? (
-          <View className="gap-2">
-            <Text className="text-base font-bold text-navy-900">{t("work.details.title")}</Text>
-            <Text className="text-sm text-text-secondary">{t("work.details.description")}</Text>
-            <WorkDetailsForm
-              workRequests={drafts}
-              services={services}
-              onChange={setDrafts}
-              disabled={send.isPending}
-              insuranceHref="/apply/insurance"
-            />
-          </View>
-        ) : null}
-
         {send.isError ? (
           <ErrorState inline title={t("work.add.sendFailed")} message={describeError(send.error, "mutation").message} />
         ) : null}
@@ -164,7 +147,7 @@ function AddWorkForm({
         <Button
           block
           size="lg"
-          disabled={!complete}
+          disabled={drafts.length === 0}
           loading={send.isPending}
           loadingLabel={t("work.add.sending")}
           onPress={() =>

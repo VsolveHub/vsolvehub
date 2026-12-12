@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.138.0)
- * Checksum: c86e3313905ba3ce
+ * Checksum: 65cf092395509227
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -45668,7 +45668,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description `partner_transition_not_allowed` before the application is sent (the picks go with it); `partner_application_incomplete` when a detail is missing; `m2_capability_transition_not_allowed` when a service was paused by Vsolve. */
+            /** @description `partner_transition_not_allowed` before the application is sent (the picks go with it); `m2_capability_transition_not_allowed` when a service was paused by Vsolve. */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -223,18 +223,18 @@ def test_sending_the_application_sends_its_team_work_for_review(
     assert [row["status"] for row in response.json()["work_requests"]] == ["UNDER_REVIEW"]
 
 
-def test_a_missing_detail_stops_the_whole_send(partner_setup: PartnerSetup) -> None:
+def test_work_is_sent_without_details(partner_setup: PartnerSetup) -> None:
+    """The details step was dropped (12 December 2026): picking the work is enough to send it."""
     mason = _mason(partner_setup)
     body = _draft(partner_setup, work_requests=[{"variant_id": str(mason.id)}])
     version = _ready_to_send(partner_setup, body["version"])
 
     response = partner_setup.client.post(SUBMIT_URL, {"expected_version": version}, format="json")
 
-    assert response.status_code == HTTPStatus.CONFLICT
-    assert response.json()["error"]["code"] == "partner_application_incomplete"
-    assert "Mason" in response.json()["error"]["message"]
-    assert PartnerApplication.objects.get(partner__user=partner_setup.user).status == "DRAFT"
-    assert PartnerCapability.objects.get(variant=mason).status == "REQUESTED"
+    assert response.status_code == HTTPStatus.OK, response.json()
+    [row] = response.json()["work_requests"]
+    assert row["status"] == "UNDER_REVIEW"
+    assert row["max_crew_size"] is None
 
 
 def test_a_crew_lead_can_send_an_application_with_no_fixed_price_work(
@@ -305,7 +305,7 @@ def test_add_work_before_the_application_is_sent_is_refused(partner_setup: Partn
     assert response.json()["error"]["code"] == "partner_transition_not_allowed"
 
 
-def test_add_work_needs_its_details(partner_setup: PartnerSetup) -> None:
+def test_add_work_without_details_goes_into_review(partner_setup: PartnerSetup) -> None:
     _draft(partner_setup)
     _approve(partner_setup)
     mason = _mason(partner_setup)
@@ -314,8 +314,27 @@ def test_add_work_needs_its_details(partner_setup: PartnerSetup) -> None:
         WORK_URL, {"requests": [{"variant_id": str(mason.id)}]}, format="json"
     )
 
-    assert response.status_code in (HTTPStatus.BAD_REQUEST, HTTPStatus.CONFLICT)
-    assert not PartnerCapability.objects.filter(variant=mason, status="UNDER_REVIEW").exists()
+    assert response.status_code == HTTPStatus.OK, response.json()
+    assert PartnerCapability.objects.get(variant=mason).status == "UNDER_REVIEW"
+
+
+def test_an_answer_of_the_wrong_kind_is_still_refused(partner_setup: PartnerSetup) -> None:
+    _draft(partner_setup)
+    _approve(partner_setup)
+    mason = _mason(partner_setup)
+
+    response = _partner_client(partner_setup).post(
+        WORK_URL,
+        {
+            "requests": [
+                {"variant_id": str(mason.id), "registration_answers": {"crew_capacity": "many"}}
+            ]
+        },
+        format="json",
+    )
+
+    assert response.status_code == HTTPStatus.BAD_REQUEST
+    assert response.json()["error"]["code"] == "m2_business_type_invalid"
 
 
 def test_a_fix_sends_a_sent_back_request_into_review_again(partner_setup: PartnerSetup) -> None:

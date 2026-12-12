@@ -23,7 +23,7 @@ import {
 } from "../model/draft";
 import { previousStep } from "../model/progress";
 import { isEditable } from "../model/readiness";
-import { WORK_DETAILS_HREF, nextStep } from "../model/steps";
+import { nextStep } from "../model/steps";
 import { ApplyDock } from "./apply-shell";
 import { isVersionConflict, usePartnerApplication, useUpdateApplication } from "../queries";
 import { useApplicationReference } from "../reference-queries";
@@ -271,13 +271,9 @@ function Editor({
 
   // Resolved from the shared sequence rather than passed in per page, so the
   // navigation and this button cannot disagree about what comes next.
-  // Team and project work asks a few details on its own screen, between Work and Areas.
-  const onWork = pathname.replace(/\/$/, "") === "/apply/work";
-  const following = !continueOnSave
-    ? null
-    : onWork && draft.workRequests.length > 0
-      ? { href: WORK_DETAILS_HREF, labelKey: "work.details.title" }
-      : nextStep(pathname, application?.track, application?.employer?.hiring_as);
+  const following = continueOnSave
+    ? nextStep(pathname, application?.track, application?.employer?.hiring_as)
+    : null;
 
   const isReadOnly = application !== null && !isEditable(application);
   const dirty = isDirty(draft, application);
@@ -370,8 +366,7 @@ function Editor({
   }
 
   const previous = previousStep(pathname, application?.track, application?.employer?.hiring_as);
-  const onDetails = pathname.replace(/\/$/, "") === WORK_DETAILS_HREF;
-  const backHref = onDetails ? "/apply/work" : previous ? previous.href : "/apply";
+  const backHref = previous ? previous.href : "/apply";
 
   return (
     <>

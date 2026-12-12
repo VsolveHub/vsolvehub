@@ -4,7 +4,6 @@ import { describeError } from "@vsolve/query";
 import { Button, ErrorState, Spinner, buttonStyles, useT, useToast } from "@vsolve/ui";
 import type { MainCategory, OfferableService, WorkKind } from "@vsolve/query/partner-work";
 import {
-  allDetailsComplete,
   applyPicks,
   unavailableForAddWork,
   workGroupKey,
@@ -18,16 +17,14 @@ import { useMemo, useState } from "react";
 import { usePartnerApplication } from "@/features/application/queries";
 
 import { useSendWorkRequests, useWorkRequests } from "../queries";
-import { WorkDetailsForm } from "./work-details-form";
 import { WorkGroupPicker } from "./work-group-picker";
 
 /** "Add work" offers the work that needs a check; fixed-price jobs are changed through support. */
 const ADD_WORK_KINDS: readonly WorkKind[] = ["TEAM_WORK", "VISIT_AND_QUOTE"];
 
 /**
- * Me › My work › Add work: the same picker as signup, team and project work only, with its
- * details below and one "Send for review". `?fix=<group>` opens a group Operations sent back,
- * already filled in.
+ * Me › My work › Add work: the same picker as signup, team and project work only, and one
+ * "Send for review". `?fix=<group>` opens a group Operations sent back, already picked.
  */
 export function AddWorkScreen({
   mainCategories,
@@ -120,7 +117,6 @@ function AddWorkForm({
   const send = useSendWorkRequests();
   const [drafts, setDrafts] = useState<WorkRequestDraft[]>(() => [...initial]);
   const picked = useMemo(() => drafts.map((row) => row.variantId), [drafts]);
-  const complete = drafts.length > 0 && allDetailsComplete(drafts, services);
 
   function change(next: string[]) {
     setDrafts(
@@ -148,20 +144,6 @@ function AddWorkForm({
         disabled={send.isPending}
       />
 
-      {drafts.length > 0 ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-base font-bold text-navy-900">{t("work.details.title")}</h2>
-          <p className="text-sm text-text-secondary">{t("work.details.description")}</p>
-          <WorkDetailsForm
-            workRequests={drafts}
-            services={services}
-            onChange={setDrafts}
-            disabled={send.isPending}
-            insuranceHref="/apply/insurance"
-          />
-        </section>
-      ) : null}
-
       {send.isError ? (
         <ErrorState
           inline
@@ -174,7 +156,7 @@ function AddWorkForm({
         <Button
           block
           size="lg"
-          disabled={!complete}
+          disabled={drafts.length === 0}
           loading={send.isPending}
           loadingLabel={t("work.add.sending")}
           onClick={() =>

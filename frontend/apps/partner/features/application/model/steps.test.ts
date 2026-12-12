@@ -247,10 +247,3 @@ describe("the employer path", () => {
     }
   });
 });
-
-describe("team and project work's details step", () => {
-  it("counts as the Work step, so Next goes on to where you work", () => {
-    expect(stepIndexOf("/apply/work/details", "SERVICES")).toBe(stepIndexOf("/apply/work", "SERVICES"));
-    expect(nextStep("/apply/work/details", "SERVICES")?.href).toBe("/apply/areas");
-  });
-});

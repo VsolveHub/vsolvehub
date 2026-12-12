@@ -1,4 +1,4 @@
-import { hasLiveWorkRequests, workRequestsMissingDetails } from "@vsolve/query/partner-work-picker";
+import { hasLiveWorkRequests } from "@vsolve/query/partner-work-picker";
 import type { Schemas } from "@vsolve/api-client";
 import {
   isServiceAreaRequirementMet,
@@ -37,7 +37,6 @@ export type RequirementCode =
   | "SKILLS"
   | "SERVICE_AREAS"
   | "SERVICES"
-  | "WORK_DETAILS"
   | "WORKING_HOURS"
   | "GOVERNMENT_ID"
   | "ADDRESS_PROOF"
@@ -192,16 +191,6 @@ export function requirements(
         (application?.service_variant_ids.length ?? 0) > 0 ||
         hasLiveWorkRequests(application?.work_requests),
     },
-    ...(hasLiveWorkRequests(application?.work_requests)
-      ? [
-          {
-            code: "WORK_DETAILS" as const,
-            labelKey: "work.details.title",
-            href: "/apply/work/details",
-            isMet: !workRequestsMissingDetails(application?.work_requests),
-          },
-        ]
-      : []),
     {
       code: "SERVICE_AREAS",
       labelKey: "apply.requirements.serviceAreas",
@@ -250,7 +239,6 @@ const SERVICE_ONLY_REQUIREMENTS: ReadonlySet<RequirementCode> = new Set([
   "EXPERIENCE_YEARS",
   "SKILLS",
   "SERVICES",
-  "WORK_DETAILS",
   "SERVICE_AREAS",
   "WORKING_HOURS",
 ]);

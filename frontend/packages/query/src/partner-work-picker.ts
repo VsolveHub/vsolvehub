@@ -10,8 +10,8 @@
  *
  * Fixed-price jobs are stored on the application as before (`service_variant_ids`). Team and
  * project work is stored as `work_requests`, which Operations approves one service at a time, in
- * the same review as the application. Their details (team size, biggest job, any extra question)
- * are asked **once per group** and copied to every service in it.
+ * the same review as the application. No details are asked: the owner dropped the details step on
+ * 12 December 2026, so picking the work is enough.
  *
  * Platform-neutral on purpose (no React, no browser or native APIs): both apps import these
  * functions so they cannot disagree.
@@ -26,7 +26,6 @@ import {
   type OfferableService,
   type ServiceGroup,
   type WorkKind,
-  type WorkQuestion,
 } from "./partner-work";
 
 type PartnerSkill = Schemas["PartnerSkillOption"];
@@ -192,7 +191,7 @@ export function pickedGroupsByField(
    Turning picks into the application
    ------------------------------------------------------------------------- */
 
-/** One team or project service on the draft, with its details (null until the details step). */
+/** One team or project service on the draft. Details are optional and stay empty from the picker. */
 export interface WorkRequestDraft {
   variantId: string;
   maxCrewSize: number | null;
@@ -237,7 +236,7 @@ export function allPickedIds(
  * What the draft should hold after a pick changed.
  *
  * Fixed-price ids go to `serviceVariantIds`. Team and project ids become work requests, keeping
- * the details already entered for ones still picked. Skills follow the fixed-price picks: the
+ * anything already on file for ones still picked. Skills follow the fixed-price picks: the
  * field's own trade (as ticking a category did) and any trade a picked job needs.
  */
 export function applyPicks({
@@ -307,149 +306,8 @@ export function groupsNotOpenYet(
 }
 
 /* -------------------------------------------------------------------------
-   Details, once per group
+   Sending picks
    ------------------------------------------------------------------------- */
-
-export type WorkAsk = "max_crew_size" | "max_project_value_paise";
-
-function readAsk(name: string): WorkAsk | null {
-  return name === "max_crew_size" || name === "max_project_value_paise" ? name : null;
-}
-
-/** One card on the details step: a group's team or project services, asked about together. */
-export interface WorkDetailGroup {
-  key: string;
-  name: string;
-  categoryName: string;
-  kind: WorkKind;
-  variantIds: string[];
-  serviceNames: string[];
-  asks: WorkAsk[];
-  questions: WorkQuestion[];
-  requiresInsurance: boolean;
-}
-
-/** The details cards for the picked team and project services, one per group and kind. */
-export function workDetailGroups(
-  workRequests: readonly WorkRequestDraft[],
-  services: readonly OfferableService[],
-): WorkDetailGroup[] {
-  const byId = new Map(services.map((row) => [row.variantId, row]));
-  const cards = new Map<string, WorkDetailGroup & { order: number }>();
-  for (const request of workRequests) {
-    const row = byId.get(request.variantId);
-    if (row === undefined) continue;
-    const key = `${workGroupKey(row.categoryName, row.groupName)}::${row.workKind}`;
-    let card = cards.get(key);
-    if (card === undefined) {
-      card = {
-        key,
-        name: row.groupName,
-        categoryName: row.categoryName,
-        kind: row.workKind,
-        variantIds: [],
-        serviceNames: [],
-        asks: [],
-        questions: [],
-        requiresInsurance: false,
-        order: row.groupDisplayOrder,
-      };
-      cards.set(key, card);
-    }
-    card.variantIds.push(row.variantId);
-    if (!card.serviceNames.includes(row.serviceName)) card.serviceNames.push(row.serviceName);
-    for (const name of row.asks) {
-      const ask = readAsk(name);
-      if (ask !== null && !card.asks.includes(ask)) card.asks.push(ask);
-    }
-    for (const question of row.questions) {
-      if (!card.questions.some((held) => held.code === question.code)) card.questions.push(question);
-    }
-    card.requiresInsurance = card.requiresInsurance || row.requiresInsurance;
-  }
-  return [...cards.values()]
-    .sort(
-      (a, b) =>
-        a.categoryName.localeCompare(b.categoryName, "en-IN") ||
-        a.order - b.order ||
-        a.name.localeCompare(b.name, "en-IN"),
-    )
-    .map(({ order: _order, ...card }) => card);
-}
-
-export interface WorkDetailValues {
-  maxCrewSize: number | null;
-  maxProjectValuePaise: number | null;
-  answers: Readonly<Record<string, string | number | boolean>>;
-}
-
-/** What a card shows: the first value entered for any service in it. */
-export function detailValuesFor(
-  card: WorkDetailGroup,
-  workRequests: readonly WorkRequestDraft[],
-): WorkDetailValues {
-  const rows = workRequests.filter((row) => card.variantIds.includes(row.variantId));
-  const answers: Record<string, string | number | boolean> = {};
-  for (const question of card.questions) {
-    const value = rows.find((row) => row.answers[question.code] !== undefined)?.answers[
-      question.code
-    ];
-    if (value !== undefined) answers[question.code] = value;
-  }
-  return {
-    maxCrewSize: rows.find((row) => row.maxCrewSize !== null)?.maxCrewSize ?? null,
-    maxProjectValuePaise:
-      rows.find((row) => row.maxProjectValuePaise !== null)?.maxProjectValuePaise ?? null,
-    answers,
-  };
-}
-
-/** Copies a card's values to every service in it, each taking only what it asks. */
-export function applyDetailValues(
-  workRequests: readonly WorkRequestDraft[],
-  card: WorkDetailGroup,
-  values: WorkDetailValues,
-  services: readonly OfferableService[],
-): WorkRequestDraft[] {
-  const byId = new Map(services.map((row) => [row.variantId, row]));
-  return workRequests.map((request) => {
-    if (!card.variantIds.includes(request.variantId)) return request;
-    const row = byId.get(request.variantId);
-    const asks = new Set(row?.asks ?? []);
-    const codes = new Set((row?.questions ?? []).map((question) => question.code));
-    const answers: Record<string, string | number | boolean> = {};
-    for (const [code, value] of Object.entries(values.answers)) {
-      if (codes.has(code)) answers[code] = value;
-    }
-    return {
-      variantId: request.variantId,
-      maxCrewSize: asks.has("max_crew_size") ? values.maxCrewSize : null,
-      maxProjectValuePaise: asks.has("max_project_value_paise") ? values.maxProjectValuePaise : null,
-      answers,
-    };
-  });
-}
-
-/** Whether a card has everything the server will check when it is sent. */
-export function isDetailComplete(card: WorkDetailGroup, values: WorkDetailValues): boolean {
-  const asksDone = card.asks.every((ask) => {
-    const value = ask === "max_crew_size" ? values.maxCrewSize : values.maxProjectValuePaise;
-    return value !== null && value > 0;
-  });
-  const questionsDone = card.questions.every(
-    (question) => !question.required || values.answers[question.code] !== undefined,
-  );
-  return asksDone && questionsDone;
-}
-
-export function allDetailsComplete(
-  workRequests: readonly WorkRequestDraft[],
-  services: readonly OfferableService[],
-): boolean {
-  return workDetailGroups(workRequests, services).every((card) =>
-    isDetailComplete(card, detailValuesFor(card, workRequests)),
-  );
-}
 
 /** The wire shape for `work_requests` and `POST /partner/work-requests/`. */
 export function workRequestPayload(
@@ -617,20 +475,6 @@ export function myWorkGroups({
 /** Whether the application holds any team or project work the Partner still means to do. */
 export function hasLiveWorkRequests(rows: readonly WorkRequestRow[] | undefined): boolean {
   return (rows ?? []).some((row) => LIVE_STATUSES.has(row.status));
-}
-
-/**
- * Whether a team or project pick still with the Partner is missing the one number its kind asks
- * for. Readiness reads it from the application alone; the server also checks any extra question
- * when the application is sent.
- */
-export function workRequestsMissingDetails(rows: readonly WorkRequestRow[] | undefined): boolean {
-  return (rows ?? []).some(
-    (row) =>
-      (row.status === "REQUESTED" || row.status === "CHANGES_REQUIRED") &&
-      ((row.work_kind === "TEAM_WORK" && row.max_crew_size === null) ||
-        (row.work_kind === "VISIT_AND_QUOTE" && row.max_project_value_paise === null)),
-  );
 }
 
 /** Variants a Partner can no longer pick in "Add work": already asked for, held or paused. */

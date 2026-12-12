@@ -134,14 +134,15 @@ export function WorkRequestsPanel({ requests }: { requests: readonly WorkRequest
                   >
                     <div className="min-w-0 text-xs">
                       <p className="font-semibold text-text">{row.service_name}</p>
-                      <p className="text-text-secondary">
-                        {row.work_kind === "TEAM_WORK"
-                          ? `Team of up to ${row.max_crew_size ?? "?"}`
-                          : row.max_project_value_paise === null
-                            ? "Biggest job not given"
-                            : `Biggest job ${formatMoney(row.max_project_value_paise)}`}
-                        {row.requires_insurance ? " · insurance checked later" : ""}
-                      </p>
+                      {/* Optional since the details step was dropped: shown only when given. */}
+                      {row.max_crew_size !== null ? (
+                        <p className="text-text-secondary">Team of up to {row.max_crew_size}</p>
+                      ) : null}
+                      {row.max_project_value_paise !== null ? (
+                        <p className="text-text-secondary">
+                          Biggest job {formatMoney(row.max_project_value_paise)}
+                        </p>
+                      ) : null}
                       {row.review_notes ? (
                         <p className="text-text-muted">Last note: {row.review_notes}</p>
                       ) : null}

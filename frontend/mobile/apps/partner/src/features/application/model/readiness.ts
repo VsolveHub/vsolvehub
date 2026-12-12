@@ -4,7 +4,6 @@ import {
   hasLiveWorkRequests,
   isServiceAreaRequirementMet,
   isWorkingHoursRequirementMet,
-  workRequestsMissingDetails,
 } from "@vsolve/query/native";
 
 import { employerStepFor, hiringAsOf, type EmployerStepHref } from "./employer";
@@ -29,7 +28,6 @@ export type RequirementCode =
   | "EXPERIENCE_YEARS"
   | "SKILLS"
   | "SERVICES"
-  | "WORK_DETAILS"
   | "SERVICE_AREAS"
   | "WORKING_HOURS"
   | "GOVERNMENT_ID"
@@ -174,16 +172,6 @@ export function requirements(
               application.service_variant_ids.length > 0 ||
               hasLiveWorkRequests(application.work_requests),
           },
-          ...(hasLiveWorkRequests(application.work_requests)
-            ? [
-                {
-                  code: "WORK_DETAILS" as const,
-                  label: "A few details",
-                  href: "/apply/work/details",
-                  isMet: !workRequestsMissingDetails(application.work_requests),
-                },
-              ]
-            : []),
           {
             code: "SERVICE_AREAS",
             label: "Where you work",

@@ -2,16 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { OfferableService } from "./partner-work";
 import {
-  allDetailsComplete,
-  applyDetailValues,
   applyPicks,
-  detailValuesFor,
   isGroupPicked,
   myWorkGroups,
   pickSummary,
   searchWorkGroups,
   toggleGroup,
-  workDetailGroups,
   workGroups,
   workRequestDrafts,
 } from "./partner-work-picker";
@@ -138,39 +134,6 @@ describe("picking a tile", () => {
 
     expect(result.serviceVariantIds).toEqual([]);
     expect(result.skillCodes).toEqual([]);
-  });
-});
-
-describe("details, once per group", () => {
-  const picks = [
-    { variantId: "mason", maxCrewSize: null, maxProjectValuePaise: null, answers: {} },
-    { variantId: "helper", maxCrewSize: null, maxProjectValuePaise: null, answers: {} },
-    { variantId: "planning", maxCrewSize: null, maxProjectValuePaise: null, answers: {} },
-  ];
-
-  it("asks one team size for the whole group and copies it to every job", () => {
-    const cards = workDetailGroups(picks, CATALOG);
-    const team = cards.find((card) => card.kind === "TEAM_WORK");
-    if (team === undefined) throw new Error("missing card");
-
-    expect(cards).toHaveLength(2);
-    expect(team.asks).toEqual(["max_crew_size"]);
-    expect(team.requiresInsurance).toBe(true);
-    expect(allDetailsComplete(picks, CATALOG)).toBe(false);
-
-    const filled = applyDetailValues(
-      picks,
-      team,
-      { maxCrewSize: 12, maxProjectValuePaise: 999, answers: {} },
-      CATALOG,
-    );
-    expect(filled.filter((pick) => pick.maxCrewSize === 12).map((pick) => pick.variantId)).toEqual([
-      "mason",
-      "helper",
-    ]);
-    // A team job does not take a project value it never asks for.
-    expect(filled[0]?.maxProjectValuePaise).toBeNull();
-    expect(detailValuesFor(team, filled).maxCrewSize).toBe(12);
   });
 });
 

@@ -19,12 +19,6 @@ export interface ApplicationStep {
   labelKey: string;
 }
 
-/**
- * Team and project work's details: part of the Work step, shown only when such work is picked.
- * Not a step of its own in the sequence, so progress and Back treat it as Work.
- */
-export const WORK_DETAILS_HREF = "/apply/work/details";
-
 export const APPLICATION_STEPS: readonly ApplicationStep[] = [
   { href: "/apply", labelKey: "apply.steps.overview" },
   { href: "/apply/about", labelKey: "apply.steps.about" },
@@ -167,9 +161,7 @@ export function stepIndexOf(
 }
 
 function normalise(pathname: string): string {
-  const trimmed =
-    pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
-  return trimmed === WORK_DETAILS_HREF ? "/apply/work" : trimmed;
+  return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
 }
 
 /** The step after `pathname`, or null at the end of the sequence or off it. */

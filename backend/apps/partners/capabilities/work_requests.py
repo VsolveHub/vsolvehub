@@ -11,13 +11,14 @@ travel with the application:
 * **While the application is a draft or sent back**, `replace_draft_work_requests` keeps the
   Partner's picks as `REQUESTED` capabilities. Every draft save sends the whole list, so a pick
   that is taken away is withdrawn.
-* **When the application is sent**, `send_draft_work_requests` checks each pick is complete and
-  moves it to `UNDER_REVIEW`. Operations decides them in the same review as the application.
+* **When the application is sent**, `send_draft_work_requests` moves each pick to
+  `UNDER_REVIEW`. Operations decides them in the same review as the application.
 * **Once the application is sent or approved**, `send_work_requests` ("Add work", or fixing a
   request Operations sent back) puts new picks straight into review.
 
-Answers are checked for their shape on every save and for completeness only when sent: a draft is
-saved before its details step is filled in.
+Details (team size, biggest job, the service's extra questions) are optional: the owner dropped
+the details step on 12 December 2026, so a partner picks their work and moves on. Whatever is
+given is still checked for its shape, and a required question is never enforced here.
 """
 
 import uuid
@@ -34,7 +35,6 @@ from apps.partners.exceptions import (
     BusinessTypeInvalidError,
     CapabilityTransitionError,
     LifecycleNotSupportedError,
-    PartnerApplicationIncompleteError,
     PartnerTransitionError,
 )
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
@@ -175,13 +175,12 @@ def _answers_for(*, variant: ServiceVariant, item: WorkRequestInput) -> dict[str
     return answers
 
 
-def _check_answers(
-    *, variant: ServiceVariant, answers: dict[str, object], complete: bool
-) -> dict[str, object]:
-    """Validate answers against the variant's published schema.
+def _check_answers(*, variant: ServiceVariant, answers: dict[str, object]) -> dict[str, object]:
+    """Check the answers given against the variant's published schema.
 
-    `complete=False` checks only what was given (a draft saved before its details step), so a
-    required question may still be missing. `complete=True` is the check a request is sent under.
+    Only what was given is checked, so a required question may be left out: details are optional
+    since the details step was dropped (12 December 2026). A wrong type or an unknown question is
+    still refused.
     """
     from apps.carts.item_inputs import validate_scope  # noqa: PLC0415
 
@@ -193,40 +192,15 @@ def _check_answers(
                 field="registration_answers",
             )
         return {}
-    if not complete:
-        schema = {
-            **schema,
-            "questions": [
-                {**question, "required": False} for question in _schema_questions(schema)
-            ],
-        }
+    schema = {
+        **schema,
+        "questions": [{**question, "required": False} for question in _schema_questions(schema)],
+    }
     try:
         validate_scope(schema=schema, scope=answers)
     except ValueError as exc:
         raise BusinessTypeInvalidError(str(exc), field="registration_answers") from exc
     return answers
-
-
-def _assert_complete(capability: PartnerCapability) -> None:
-    """Refuse to send a request that is missing a detail its kind of work needs."""
-    variant = capability.variant
-    missing_ask = any(
-        getattr(capability, ask, None) is None for ask in asks_for(variant.booking_archetype)
-    )
-    if missing_ask:
-        raise PartnerApplicationIncompleteError(
-            f"Add the details for {variant.service.name} before sending.",
-        )
-    try:
-        _check_answers(
-            variant=variant,
-            answers=dict(capability.registration_answers or {}),
-            complete=True,
-        )
-    except BusinessTypeInvalidError as exc:
-        raise PartnerApplicationIncompleteError(
-            f"Add the details for {variant.service.name} before sending.",
-        ) from exc
 
 
 def _live_work(partner: PartnerProfile) -> dict[uuid.UUID, PartnerCapability]:
@@ -305,7 +279,6 @@ def replace_draft_work_requests(
         answers = _check_answers(
             variant=variant,
             answers=_answers_for(variant=variant, item=item),
-            complete=False,
         )
         existing = live.get(variant.id)
         if existing is None:
@@ -336,11 +309,7 @@ def has_work_requests(partner: PartnerProfile) -> bool:
 
 @transaction.atomic
 def send_draft_work_requests(*, partner: PartnerProfile, actor: User | None) -> None:
-    """Send every pick still with the Partner for review, with the application.
-
-    Checked first, all of them, so a missing detail refuses the whole send rather than sending
-    half the picks.
-    """
+    """Send every pick still with the Partner for review, with the application."""
     pending = list(
         PartnerCapability.objects.select_for_update()
         .select_related("variant__service")
@@ -351,8 +320,6 @@ def send_draft_work_requests(*, partner: PartnerProfile, actor: User | None) -> 
         )
         .order_by("created_at", "id")
     )
-    for capability in pending:
-        _assert_complete(capability)
     for capability in pending:
         submit_capability_for_review(capability_id=capability.id, actor=actor)
 
@@ -402,7 +369,6 @@ def send_work_requests(
         answers = _check_answers(
             variant=variant,
             answers=_answers_for(variant=variant, item=item),
-            complete=True,
         )
         existing = live.get(variant.id)
         if existing is None:
@@ -414,7 +380,6 @@ def send_work_requests(
             capability = existing
         else:
             continue
-        _assert_complete(capability)
         to_send.append(capability)
     for capability in to_send:
         submit_capability_for_review(capability_id=capability.id, actor=actor)

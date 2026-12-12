@@ -404,16 +404,12 @@ function LeadCard({
               {row.max_crew_size === null ? "" : ` · says up to ${row.max_crew_size}`}
             </dd>
           </>
-        ) : (
+        ) : row.max_project_value_paise !== null ? (
           <>
             <dt>Biggest job</dt>
-            <dd className="m-0 font-medium text-text">
-              {row.max_project_value_paise === null
-                ? "Not given"
-                : formatMoney(row.max_project_value_paise)}
-            </dd>
+            <dd className="m-0 font-medium text-text">{formatMoney(row.max_project_value_paise)}</dd>
           </>
-        )}
+        ) : null}
         <dt>Asked</dt>
         <dd className="m-0 font-medium text-text">
           <time dateTime={row.requested_at}>{REQUESTED_AT.format(new Date(row.requested_at))}</time>

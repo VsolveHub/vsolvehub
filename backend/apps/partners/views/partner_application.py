@@ -176,9 +176,8 @@ class PartnerWorkRequestView(ThrottledWriteMixin, APIView):
             409: OpenApiResponse(
                 response=ApiErrorSerializer,
                 description="`partner_transition_not_allowed` before the application is sent "
-                "(the picks go with it); `partner_application_incomplete` when a detail is "
-                "missing; `m2_capability_transition_not_allowed` when a service was paused by "
-                "Vsolve.",
+                "(the picks go with it); `m2_capability_transition_not_allowed` when a service "
+                "was paused by Vsolve.",
             ),
         },
     )
