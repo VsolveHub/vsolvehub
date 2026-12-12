@@ -28,6 +28,7 @@ from apps.carts.models import FulfilmentPlan
 from apps.locations.models import ServiceArea
 from apps.locations.services import check_serviceability
 from apps.pricing.models import CancellationPolicy, PricingPolicy
+from apps.pricing.snapshots import cancellation_policy_snapshot, pricing_policy_snapshot
 from apps.pricing.visit_price import price_visit
 
 from .base import PricedUnit, ProposedAlternative, UnitInput, _eligible_partner_ids
@@ -192,29 +193,6 @@ def _policy_snapshot(
     cancellation: CancellationPolicy,
 ) -> dict[str, object]:
     return {
-        "pricing": {
-            "id": str(pricing.id),
-            "code": pricing.code,
-            "version": pricing.version,
-            "minimum_service_subtotal_paise": pricing.minimum_service_subtotal_paise,
-            "gst_rate_basis_points": pricing.gst_rate_basis_points,
-            "platform_fee_mode": pricing.platform_fee_mode,
-            "platform_fee_value": pricing.platform_fee_value,
-            "commission_basis_points": pricing.commission_basis_points,
-            "commission_floor_paise": pricing.commission_floor_paise,
-            "commission_cap_paise": pricing.commission_cap_paise,
-        },
-        "cancellation": {
-            "id": str(cancellation.id),
-            "code": cancellation.code,
-            "version": cancellation.version,
-            "bands": [
-                {
-                    "code": band.code,
-                    "condition_text": band.condition_text,
-                    "fee_paise": band.fee_paise,
-                }
-                for band in cancellation.bands.all()
-            ],
-        },
+        "pricing": pricing_policy_snapshot(pricing),
+        "cancellation": cancellation_policy_snapshot(cancellation),
     }

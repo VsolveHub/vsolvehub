@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from apps.pricing.models import PricingPolicy
+from apps.pricing.snapshots import pricing_policy_snapshot
 from apps.pricing.visit_price import price_visit
 
 FEE_PAISE = 2_900
@@ -47,21 +48,9 @@ def _old_policy() -> PricingPolicy:
 
 
 def _snapshot(policy: PricingPolicy, *, drop: tuple[str, ...] = ()) -> dict[str, Any]:
-    """A policy as `carts.planning.pricing._policy_snapshot` froze it."""
+    """A policy as a quote froze it, less any fields an older snapshot did not have."""
 
-    names = (
-        "minimum_service_subtotal_paise",
-        "gst_rate_basis_points",
-        "platform_fee_mode",
-        "platform_fee_value",
-        "commission_basis_points",
-        "commission_floor_paise",
-        "commission_cap_paise",
-        "tax_basis",
-        "service_gst_basis_points",
-        "service_gst_base",
-    )
-    return {name: getattr(policy, name) for name in names if name not in drop}
+    return {k: v for k, v in pricing_policy_snapshot(policy).items() if k not in drop}
 
 
 # (job price, commission, partner gets, 5% line, 18% line, total taxes, customer pays)

@@ -37,7 +37,7 @@ from typing import Any
 from apps.pricing.models import PricingPolicy
 from apps.pricing.tax import exclusive_gst_paise, inclusive_gst_paise, pre_gst_paise
 
-__all__ = ["VisitPrice", "platform_fee_per_visit_paise", "price_visit"]
+__all__ = ["VisitPrice", "platform_fee_per_visit_paise", "policy_rule", "price_visit"]
 
 _BASIS_POINTS = 10_000
 
@@ -83,7 +83,7 @@ def price_visit(
 
     if task_subtotal_paise < 0:
         raise ValueError("A visit's work cannot be worth less than nothing.")
-    rule = _rule_of(policy)
+    rule = policy_rule(policy)
     minimum_adjustment = max(0, int(rule["minimum_service_subtotal_paise"]) - task_subtotal_paise)
     job_paise = task_subtotal_paise + minimum_adjustment
     fee_value = int(rule["platform_fee_value"])
@@ -132,7 +132,7 @@ def price_visit(
     )
 
 
-def _rule_of(policy: PricingPolicy | Mapping[str, Any]) -> dict[str, Any]:
+def policy_rule(policy: PricingPolicy | Mapping[str, Any]) -> dict[str, Any]:
     """The fields the rule reads, from a live policy or a frozen snapshot.
 
     A snapshot taken before the GST-on-top fields existed has no `tax_basis`: that is an old
