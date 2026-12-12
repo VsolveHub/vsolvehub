@@ -21,7 +21,7 @@ const FOOTER_COLS = [
       { href: "/solutions", label: "High-Demand Trades" },
       { href: "/pricing", label: "Payout Rates & Schedule" },
       { href: "/#how-it-works", label: "How Onboarding Works" },
-      { href: "/apply/capabilities", label: "Contractors & Crew Supply" },
+      { href: "/apply", label: "Contractors & Crew Supply" },
     ],
   },
   {

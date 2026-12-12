@@ -1,5 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { I18nProvider } from "@vsolve/mobile-ui";
+import type { OfferableService, WorkRequestDraft } from "@vsolve/query/native";
 
 import { catalogs } from "../../../i18n/catalogs";
 import { WorkStep } from "./work-step";
@@ -9,10 +10,12 @@ let mockDraft = {
   displayName: "",
   biography: "",
   experienceYears: 0,
-  skillCodes: ["carpenter"] as string[],
+  skillCodes: [] as string[],
   serviceVariantIds: [] as string[],
   serviceAreaIds: [] as string[],
+  requestedPostalCodes: [] as string[],
   consents: [],
+  workRequests: [] as WorkRequestDraft[],
 };
 
 jest.mock("./application-editor", () => ({
@@ -25,27 +28,52 @@ jest.mock("../reference-queries", () => ({
     isError: false,
     refetch: jest.fn(),
     skills: [
-      { code: "carpenter", name: "Carpenter" },
-      { code: "gas-technician", name: "Gas technician" },
+      { id: "s1", code: "carpenter", name: "Carpenter", description: "" },
+      { id: "s2", code: "gas-technician", name: "Gas technician", description: "" },
     ],
   }),
 }));
 
 const categories = [{ id: "c1", slug: "technician", name: "Technician", iconKey: "", imageUrl: "" }];
-const row = (serviceId: string, serviceName: string, variantId: string, variantName: string, skill = "") => ({
-  serviceId,
-  serviceName,
-  variantId,
-  variantCode: variantId,
-  variantName,
-  categoryName: "Technician",
-  requiredSkillCode: skill,
-});
+
+function row(
+  serviceId: string,
+  serviceName: string,
+  variantId: string,
+  overrides: Partial<OfferableService> = {},
+): OfferableService {
+  return {
+    serviceId,
+    serviceName,
+    variantId,
+    variantCode: variantId,
+    variantName: "Standard",
+    categoryName: "Technician",
+    requiredSkillCode: "",
+    groupId: "g-appliances",
+    groupName: "Appliances",
+    groupImageUrl: "",
+    groupIconKey: "",
+    groupDisplayOrder: 1,
+    workKind: "FIXED_PRICE",
+    asks: [],
+    questions: [],
+    requiresInsurance: false,
+    ...overrides,
+  };
+}
+
 const services = [
-  row("stove", "Gas Stove Repair", "v-2", "2 burner", "gas-technician"),
-  row("stove", "Gas Stove Repair", "v-3", "3 burner", "gas-technician"),
-  row("stove", "Gas Stove Repair", "v-4", "4 burner and above", "gas-technician"),
-  row("door", "Door Repair", "v-door", "Standard service"),
+  row("stove", "Gas Stove Repair", "v-2", { requiredSkillCode: "gas-technician", variantName: "2 burner" }),
+  row("stove", "Gas Stove Repair", "v-3", { requiredSkillCode: "gas-technician", variantName: "3 burner" }),
+  row("mason", "Mason", "v-mason", {
+    groupId: "g-labour",
+    groupName: "Construction labour",
+    groupDisplayOrder: 2,
+    workKind: "TEAM_WORK",
+    asks: ["max_crew_size"],
+    requiresInsurance: true,
+  }),
 ];
 
 async function show() {
@@ -58,36 +86,53 @@ async function show() {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockDraft = { ...mockDraft, skillCodes: ["carpenter"], serviceVariantIds: [] };
+  mockDraft = { ...mockDraft, skillCodes: [], serviceVariantIds: [], workRequests: [] };
 });
 
-describe("Your work", () => {
-  it("lists the services, not every variant under them", async () => {
-    const { getByText, queryByText } = await show();
-    expect(getByText("Gas Stove Repair")).toBeTruthy();
-    expect(getByText("Door Repair")).toBeTruthy();
+describe("Work you do", () => {
+  it("shows the photo tiles with how each one's work comes in, not a list of variants", async () => {
+    const { getAllByText, getByText, queryByText } = await show();
+    expect(getByText("Appliances")).toBeTruthy();
+    expect(getByText("Construction labour")).toBeTruthy();
+    // Once in the legend, once on the tile.
+    expect(getAllByText("Team work · paid per day")).toHaveLength(2);
     expect(queryByText("2 burner")).toBeNull();
-    expect(queryByText("3 burner")).toBeNull();
-    expect(queryByText("4 burner and above")).toBeNull();
-    // "Standard service" was the whole label of hundreds of rows; it must not stand in for a name.
-    expect(queryByText("Standard service")).toBeNull();
   });
 
-  it("ticking a service saves all its variants and the trade they need", async () => {
-    const { getByText } = await show();
-    await fireEvent.press(getByText("Gas Stove Repair"));
-    expect(mockUpdate).toHaveBeenCalledTimes(1);
-    const patch = mockUpdate.mock.calls[0][0] as { serviceVariantIds: string[]; skillCodes: string[] };
-    expect([...patch.serviceVariantIds].sort()).toEqual(["v-2", "v-3", "v-4"]);
-    expect([...patch.skillCodes].sort()).toEqual(["carpenter", "gas-technician"]);
+  it("tapping a fixed-price tile saves every job in it and the trades they need", async () => {
+    const { getByLabelText } = await show();
+    await fireEvent.press(getByLabelText("Appliances"));
+    const patch = mockUpdate.mock.calls[0][0] as {
+      serviceVariantIds: string[];
+      skillCodes: string[];
+      workRequests: WorkRequestDraft[];
+    };
+    expect([...patch.serviceVariantIds].sort()).toEqual(["v-2", "v-3"]);
+    expect(patch.skillCodes).toEqual(["carpenter", "gas-technician"]);
+    expect(patch.workRequests).toEqual([]);
   });
 
-  it("unticking a service drops all its variants and the trade only they needed", async () => {
-    mockDraft = { ...mockDraft, skillCodes: ["carpenter", "gas-technician"], serviceVariantIds: ["v-2", "v-3", "v-4"] };
-    const { getByText } = await show();
-    await fireEvent.press(getByText("Gas Stove Repair"));
+  it("tapping a team-work tile asks for it as work, with no trade", async () => {
+    const { getByLabelText } = await show();
+    await fireEvent.press(getByLabelText("Construction labour"));
+    const patch = mockUpdate.mock.calls[0][0] as {
+      serviceVariantIds: string[];
+      skillCodes: string[];
+      workRequests: WorkRequestDraft[];
+    };
+    expect(patch.serviceVariantIds).toEqual([]);
+    expect(patch.skillCodes).toEqual([]);
+    expect(patch.workRequests).toEqual([
+      { variantId: "v-mason", maxCrewSize: null, maxProjectValuePaise: null, answers: {} },
+    ]);
+  });
+
+  it("tapping a picked tile again takes it off", async () => {
+    mockDraft = { ...mockDraft, skillCodes: ["carpenter", "gas-technician"], serviceVariantIds: ["v-2", "v-3"] };
+    const { getByLabelText } = await show();
+    await fireEvent.press(getByLabelText("Appliances"));
     const patch = mockUpdate.mock.calls[0][0] as { serviceVariantIds: string[]; skillCodes: string[] };
     expect(patch.serviceVariantIds).toEqual([]);
-    expect(patch.skillCodes).toEqual(["carpenter"]);
+    expect(patch.skillCodes).toEqual([]);
   });
 });

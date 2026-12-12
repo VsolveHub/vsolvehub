@@ -2,7 +2,7 @@
 
 import { hasWorkspaceAction, useLogout } from "@vsolve/query";
 import { Button, useT, useTranslator, type Locale } from "@vsolve/ui";
-import { ChevronRight, FileText, Globe, IndianRupee, Phone, Power, ShieldCheck, User, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Briefcase, ChevronRight, FileText, Globe, IndianRupee, Phone, Power, ShieldCheck, User, Users, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import { PartnerPresence } from "@/features/presence/view/partner-presence";
@@ -101,12 +101,23 @@ export function MeHome() {
         </section>
 
         {/* Work & Financials Section */}
-        {showMoney || canManageCrew ? (
+        {showMoney || canManageCrew || showPresence ? (
         <section className="flex flex-col gap-1.5">
           <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">
             {t("me.home.sectionWorkFinancials")}
           </p>
           <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xs divide-y divide-line/60">
+            {/* Services partners (the ones who take live offers): every kind of work they do. */}
+            {showPresence ? (
+              <SettingsRow
+                href="/me/work"
+                icon={Briefcase}
+                title={t("work.mine.title")}
+                subtitle={t("work.mine.rowSubtitle")}
+                colorClass="bg-blue-50 border-blue-100/80"
+                iconClass="text-blue-600"
+              />
+            ) : null}
             {showMoney ? (
               <SettingsRow
                 href="/money"

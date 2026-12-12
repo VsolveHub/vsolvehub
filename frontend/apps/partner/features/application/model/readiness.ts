@@ -1,3 +1,4 @@
+import { hasLiveWorkRequests, workRequestsMissingDetails } from "@vsolve/query/partner-work-picker";
 import type { Schemas } from "@vsolve/api-client";
 import {
   isServiceAreaRequirementMet,
@@ -36,6 +37,7 @@ export type RequirementCode =
   | "SKILLS"
   | "SERVICE_AREAS"
   | "SERVICES"
+  | "WORK_DETAILS"
   | "WORKING_HOURS"
   | "GOVERNMENT_ID"
   | "ADDRESS_PROOF"
@@ -172,18 +174,34 @@ export function requirements(
       href: "/apply/about",
       isMet: (application?.experience_years ?? 0) > 0,
     },
+    // A crew lead or a project firm may have no fixed-price job and so no trade: their team or
+    // project work is what they do (contract 1.138.0).
     {
       code: "SKILLS",
       labelKey: "apply.requirements.skills",
       href: "/apply/work",
-      isMet: (application?.skill_codes.length ?? 0) > 0,
+      isMet:
+        (application?.skill_codes.length ?? 0) > 0 ||
+        hasLiveWorkRequests(application?.work_requests),
     },
     {
       code: "SERVICES",
       labelKey: "apply.requirements.services",
       href: "/apply/work",
-      isMet: (application?.service_variant_ids.length ?? 0) > 0,
+      isMet:
+        (application?.service_variant_ids.length ?? 0) > 0 ||
+        hasLiveWorkRequests(application?.work_requests),
     },
+    ...(hasLiveWorkRequests(application?.work_requests)
+      ? [
+          {
+            code: "WORK_DETAILS" as const,
+            labelKey: "work.details.title",
+            href: "/apply/work/details",
+            isMet: !workRequestsMissingDetails(application?.work_requests),
+          },
+        ]
+      : []),
     {
       code: "SERVICE_AREAS",
       labelKey: "apply.requirements.serviceAreas",
@@ -232,6 +250,7 @@ const SERVICE_ONLY_REQUIREMENTS: ReadonlySet<RequirementCode> = new Set([
   "EXPERIENCE_YEARS",
   "SKILLS",
   "SERVICES",
+  "WORK_DETAILS",
   "SERVICE_AREAS",
   "WORKING_HOURS",
 ]);

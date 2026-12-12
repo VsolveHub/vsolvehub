@@ -160,8 +160,16 @@ export function stepIndexOf(
   return applicationSteps(track, hiringAs).findIndex((step) => step.href === normalise(pathname));
 }
 
+/**
+ * Team and project work's details: part of the Work step, shown only when such work is picked.
+ * Not a step of its own in the sequence, so progress and Back treat it as Work (as on the website).
+ */
+export const WORK_DETAILS_HREF = "/apply/work/details";
+
 function normalise(pathname: string): string {
-  return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  const trimmed =
+    pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  return trimmed === WORK_DETAILS_HREF ? "/apply/work" : trimmed;
 }
 
 /** Which specialist step a path is on, or -1. */

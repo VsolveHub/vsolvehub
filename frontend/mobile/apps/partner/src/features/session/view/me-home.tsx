@@ -3,7 +3,7 @@ import { hasWorkspaceAction } from "@vsolve/query/native";
 import { COLOR_TOKENS, FontScaleCap, Text, cn, useT, useTranslator } from "@vsolve/mobile-ui";
 import { useMobileLogout } from "@vsolve/mobile-core";
 import { useRouter } from "expo-router";
-import { ChevronRight, FileText, Globe, IndianRupee, Phone, Power, ShieldCheck, User, Users, Wallet, type LucideIcon } from "lucide-react-native";
+import { Briefcase, ChevronRight, FileText, Globe, IndianRupee, Phone, Power, ShieldCheck, User, Users, Wallet, type LucideIcon } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { Linking, Platform, Pressable, ScrollView, View } from "react-native";
 import { usePartnerProfile } from "@/features/profile/queries";
@@ -38,7 +38,9 @@ export function MeHome() {
         <SettingsRow icon={Globe} title={t("me.home.appLanguageTitle")} subtitle={LANGUAGE_NAMES[locale]} tone="language" onPress={() => router.push("/me/language")} last />
       </Section>
       <View className="gap-1.5"><Text className="px-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">{t("me.home.sectionNotifications")}</Text><PartnerPushPreferencesScreen embedded /></View>
-      {(showMoney || canManageCrew) && <Section title={t("me.home.sectionWorkFinancials")}>
+      {(showMoney || canManageCrew || (showPresence && !isCaptain)) && <Section title={t("me.home.sectionWorkFinancials")}>
+        {/* Services partners: every kind of work they do (contract 1.138.0). */}
+        {showPresence && !isCaptain && <SettingsRow icon={Briefcase} title={t("work.mine.title")} subtitle={t("work.mine.rowSubtitle")} tone="profile" onPress={() => router.push("/me/work" as never)} last={!showMoney && !canManageCrew} />}
         {showMoney && <SettingsRow icon={Wallet} title={t("me.home.moneyTitle")} subtitle={t("me.home.moneySubtitle")} tone="documents" onPress={() => router.push("/money")} last={!canManageCrew} />}
         {canManageCrew && <SettingsRow icon={Users} title={t("me.home.crewTitle")} subtitle={t("me.home.crewSubtitle")} tone="crew" onPress={() => router.push("/me/crew")} />}
         {canManageCrew && <SettingsRow icon={IndianRupee} title={t("me.home.dayRatesTitle")} subtitle={t("me.home.dayRatesSubtitle")} tone="documents" onPress={() => router.push("/me/day-rates" as never)} last />}

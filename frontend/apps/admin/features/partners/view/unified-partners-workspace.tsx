@@ -388,7 +388,7 @@ export function UnifiedPartnersWorkspace() {
             ].join(" ")}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-text-secondary">Crew leads</span>
+              <span className="text-xs font-semibold text-text-secondary">Work requests</span>
               <Badge tone={crewLeadsWaiting > 0 ? "warning" : "neutral"} className="tabular-nums">
                 {crewLeadsQuery.isPending ? "…" : crewLeadsWaiting}
               </Badge>

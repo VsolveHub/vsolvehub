@@ -33,6 +33,7 @@ const mockApplication: { data: Schemas["PartnerApplication"] } = {
     area_requests: [],
     area_details: [],
     services_not_offered: [],
+    work_requests: [],
     consents: [
       {
         id: "c-1",

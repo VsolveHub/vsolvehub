@@ -476,7 +476,7 @@ M1_CANCELLATION_BAND_VERIFIED_ARRIVAL = "verified-arrival"
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.137.0",
+    "VERSION": "1.138.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -497,6 +497,10 @@ SPECTACULAR_SETTINGS = {
             "apps.requirements.models.CommercialPolicy.SupplierOfRecord"
         ),
         "PartnerApplicationStatusEnum": "apps.partners.models.PartnerApplication.Status",
+        # Shared by the Operations queue row and the Partner's own work requests (1.138.0); pinned
+        # so the second use does not rename it to a positional `Status…Enum`.
+        "OperationsCapabilityStatusEnum": "apps.partners.models.PartnerCapability.Status",
+        "WorkKindEnum": "apps.partners.capabilities.WORK_KIND_CHOICES",
         "PartnerImportModeEnum": "apps.partners.serializers.directory.PARTNER_IMPORT_MODES",
         "PartnerImportRowStatusEnum": (
             "apps.partners.serializers.directory.PARTNER_IMPORT_ROW_STATUSES"

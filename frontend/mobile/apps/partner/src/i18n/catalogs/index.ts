@@ -20,6 +20,7 @@ import { catalogsByLocale as stays } from "./stays";
 import { catalogsByLocale as staysRooms } from "./stays-rooms";
 import { catalogsByLocale as staysSetup } from "./stays-setup";
 import { catalogsByLocale as rentals } from "./rentals";
+import { catalogsByLocale as workPicker } from "./work-picker";
 import { catalogsByLocale as screens } from "./screens";
 import { catalogsByLocale as jobAlerts } from "./job-alerts";
 import { catalogsByLocale as appUpdate } from "./app-update";
@@ -50,6 +51,7 @@ const MODULES: readonly Record<Locale, Catalog>[] = [
   staysRooms,
   staysSetup,
   rentals,
+  workPicker,
   screens,
   jobAlerts,
   appUpdate,

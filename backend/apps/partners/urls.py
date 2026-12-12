@@ -58,6 +58,7 @@ from apps.partners.views import (
     PartnerScheduleView,
     PartnerSkillListView,
     PartnerWorkCatalogView,
+    PartnerWorkRequestView,
     RequiredPartnerConsentListView,
 )
 from apps.partners.views.operations import PartnerImportView
@@ -71,6 +72,7 @@ urlpatterns = [
     path("partner/me/", PartnerMeView.as_view(), name="partner-me"),
     path("partner/skills/", PartnerSkillListView.as_view(), name="partner-skills"),
     path("partner/work-catalog/", PartnerWorkCatalogView.as_view(), name="partner-work-catalog"),
+    path("partner/work-requests/", PartnerWorkRequestView.as_view(), name="partner-work-requests"),
     path(
         "partner/required-consents/",
         RequiredPartnerConsentListView.as_view(),

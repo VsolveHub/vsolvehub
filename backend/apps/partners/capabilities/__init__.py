@@ -15,6 +15,7 @@ The commands are split across this package by what they act on:
 * `eligibility` — the guards and read models that answer whether an approved capability may act.
 * `crew` — global person identity, per-Partner roster membership, day availability.
 * `vendor_records` — languages, identity clusters and the statutory wage floor.
+* `work_requests` — team and project work asked for with the application, one review for both.
 """
 
 from .base import M2_ARCHETYPES, WORKSPACE_ACTIONS, WorkspaceGrant
@@ -80,20 +81,39 @@ from .vendor_records import (
     partner_language_subtags,
     set_partner_languages,
 )
+from .work_requests import (
+    WORK_ARCHETYPES,
+    WORK_KIND_CHOICES,
+    WorkRequestInput,
+    application_sends_work,
+    asks_for,
+    has_work_requests,
+    published_registration_questions,
+    replace_draft_work_requests,
+    send_draft_work_requests,
+    send_work_requests,
+    work_kind_for,
+    work_requests_for,
+)
 
 __all__ = [
     "M2_ARCHETYPES",
     "WORKSPACE_ACTIONS",
+    "WORK_ARCHETYPES",
+    "WORK_KIND_CHOICES",
     "_ALLOWED_TRANSITIONS",
     "CrewRosterChange",
     "CrewRosterEntry",
     "WageFloorCheck",
+    "WorkRequestInput",
     "WorkspaceGrant",
     "_record_transition",
     "_validate_registration_answers",
     "add_crew_member",
     "add_crew_to_roster",
+    "application_sends_work",
     "archive_crew_member",
+    "asks_for",
     "assert_capability_active",
     "assert_crew_available",
     "assert_crew_roster_present",
@@ -112,6 +132,7 @@ __all__ = [
     "gate_refusal_detail",
     "gate_states",
     "has_approved_application",
+    "has_work_requests",
     "is_approved_employer",
     "is_approved_rental_owner",
     "is_approved_stay_host",
@@ -123,9 +144,13 @@ __all__ = [
     "masked_crew_phone",
     "partner_language_subtags",
     "partner_unavailable_on",
+    "published_registration_questions",
     "registration_question_schema",
+    "replace_draft_work_requests",
     "request_capability",
     "restore_crew_member",
+    "send_draft_work_requests",
+    "send_work_requests",
     "set_crew_availability",
     "set_crew_gender",
     "set_partner_languages",
@@ -136,5 +161,7 @@ __all__ = [
     "update_crew_member",
     "upsert_business_profile",
     "verify_business_tax_profile",
+    "work_kind_for",
+    "work_requests_for",
     "workspace_grants",
 ]

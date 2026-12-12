@@ -1,6 +1,7 @@
 // Ported from frontend/apps/partner/features/application/view/review-step.tsx
 import { ApiRequestError, type Schemas } from "@vsolve/api-client";
 import { ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
+import { workRequestDrafts, type WorkKind } from "@vsolve/query/native";
 import { useRouter } from "expo-router";
 import { AlertCircle, Bell, Check, X } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
@@ -14,6 +15,7 @@ import {
 } from "react-native";
 
 import { JobAlertsCard } from "@/features/job-alerts/view/job-alerts-card";
+import { WorkKindTag } from "@/features/work-picker/view/work-kind-tag";
 import { NotificationPermissionSheet } from "@/features/onboarding/components/notification-permission-sheet";
 import { vehicleTypeName } from "@/features/rides/model/shell";
 import { useCaptainStatus } from "@/features/rides/queries";
@@ -335,10 +337,8 @@ export function ReviewStep() {
             <>
               <View style={styles.summaryRow}>
                 <View style={styles.summaryLeftCol}>
-                  <Text style={styles.summaryLabel}>{t("home.workHome.title")}</Text>
-                  <Text style={styles.summaryValue}>
-                    {`${application.skill_codes.length} trades · ${application.service_variant_ids.length} job types`}
-                  </Text>
+                  <Text style={styles.summaryLabel}>{t("work.review.title")}</Text>
+                  <WorkSummary application={application} valueStyle={styles.summaryValue} />
                 </View>
                 <Pressable
                   accessibilityRole="button"
@@ -1077,3 +1077,45 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 });
+
+/**
+ * What the Partner chose on "Work you do": fixed-price jobs as a count, and each team or project
+ * group by name with how its work comes in. The same summary as the website's review step.
+ */
+function WorkSummary({
+  application,
+  valueStyle,
+}: {
+  application: Schemas["PartnerApplication"];
+  valueStyle: object;
+}) {
+  const t = useT();
+  const live = new Set(workRequestDrafts(application.work_requests).map((row) => row.variantId));
+  const groups = new Map<string, { name: string; kind: WorkKind }>();
+  for (const row of (application.work_requests ?? []).filter((row) => live.has(row.variant_id))) {
+    const key = `${row.category_name}::${row.group_name}::${row.work_kind}`;
+    if (!groups.has(key)) groups.set(key, { name: row.group_name, kind: row.work_kind });
+  }
+  return (
+    <View style={{ gap: 6 }}>
+      {application.service_variant_ids.length > 0 ? (
+        <View style={{ gap: 4 }}>
+          <WorkKindTag kind="FIXED_PRICE" />
+          <Text style={valueStyle}>
+            {t("work.review.fixedSummary", {
+              trades: application.skill_codes.length,
+              jobs: application.service_variant_ids.length,
+            })}
+          </Text>
+        </View>
+      ) : null}
+      {[...groups.entries()].map(([key, group]) => (
+        <View key={key} style={{ gap: 4 }}>
+          <WorkKindTag kind={group.kind} />
+          <Text style={valueStyle}>{group.name}</Text>
+        </View>
+      ))}
+      {groups.size > 0 ? <Text style={valueStyle}>{t("work.review.checkedTogether")}</Text> : null}
+    </View>
+  );
+}

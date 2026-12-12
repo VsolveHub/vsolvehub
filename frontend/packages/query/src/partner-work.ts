@@ -60,6 +60,22 @@ export interface MainCategory {
   imageUrl: string;
 }
 
+/**
+ * How the work comes in (contract 1.138.0). `FIXED_PRICE` is a service on the application;
+ * `TEAM_WORK` (crews paid per day) and `VISIT_AND_QUOTE` (priced on site) are asked for and
+ * approved one service at a time.
+ */
+export type WorkKind = "FIXED_PRICE" | "TEAM_WORK" | "VISIT_AND_QUOTE";
+
+/** One extra question a team or project service asks, as the details step can draw it. */
+export interface WorkQuestion {
+  code: string;
+  kind: "INTEGER" | "TEXT" | "BOOLEAN";
+  label: string;
+  minimum: number | null;
+  required: boolean;
+}
+
 /** One variant of a service, flattened with the names the screen needs. */
 export interface OfferableService {
   /** The service these variants belong to ("Gas Stove Repair"). */
@@ -70,6 +86,17 @@ export interface OfferableService {
   serviceName: string;
   categoryName: string;
   requiredSkillCode: string;
+  /** The group the service sits in: the photo tile a customer taps ("Construction labour"). */
+  groupId: string;
+  groupName: string;
+  groupImageUrl: string;
+  groupIconKey: string;
+  groupDisplayOrder: number;
+  workKind: WorkKind;
+  /** Request fields this work needs, named by the server. Empty for fixed-price work. */
+  asks: readonly string[];
+  questions: readonly WorkQuestion[];
+  requiresInsurance: boolean;
 }
 
 export interface WorkCatalog {
@@ -104,10 +131,43 @@ export function workCatalogFrom(categories: readonly WorkCategoryPayload[]): Wor
           serviceName: service.name,
           categoryName: category.name,
           requiredSkillCode: variant.required_skill_code,
+          groupId: service.group.id,
+          groupName: service.group.name,
+          groupImageUrl: service.group.image_url,
+          groupIconKey: service.group.icon_key,
+          groupDisplayOrder: service.group.display_order,
+          workKind: variant.work_kind,
+          asks: [...variant.asks],
+          questions: readWorkQuestions(variant.registration_questions),
+          requiresInsurance: variant.requires_insurance,
         })),
       ),
     ),
   };
+}
+
+/**
+ * The questions this build can draw. A kind it cannot draw is dropped rather than shown as a box
+ * whose answer the server would refuse; the server still checks every required one when the
+ * request is sent, so nothing is skipped silently.
+ */
+export function readWorkQuestions(raw: readonly unknown[]): WorkQuestion[] {
+  return raw.flatMap((entry): WorkQuestion[] => {
+    if (typeof entry !== "object" || entry === null) return [];
+    const question = entry as Record<string, unknown>;
+    const { code, kind, label } = question;
+    if (typeof code !== "string" || typeof label !== "string") return [];
+    if (kind !== "INTEGER" && kind !== "TEXT" && kind !== "BOOLEAN") return [];
+    return [
+      {
+        code,
+        kind,
+        label,
+        minimum: typeof question.minimum === "number" ? question.minimum : null,
+        required: question.required === true,
+      },
+    ];
+  });
 }
 
 /** One request, however many services there are. It used to be one per category and per service. */

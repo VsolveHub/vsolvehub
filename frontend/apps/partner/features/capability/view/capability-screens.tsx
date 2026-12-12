@@ -389,7 +389,7 @@ export function BusinessProfileScreen() {
             <Button type="submit" loading={save.isPending} loadingLabel={t("common.saving")}>
               {t("common.save")}
             </Button>
-            <Link href="/apply/capabilities" className={buttonStyles({ variant: "ghost" })}>
+            <Link href="/me/work" className={buttonStyles({ variant: "ghost" })}>
               {t("me.capability.backToSpecialistWork")}
             </Link>
           </div>
@@ -465,7 +465,7 @@ export function InsuranceScreen() {
         />
       )}
 
-      <Link href="/apply/capabilities" className={buttonStyles({ variant: "ghost" })}>
+      <Link href="/me/work" className={buttonStyles({ variant: "ghost" })}>
         {t("me.capability.backToSpecialistWork")}
       </Link>
     </section>

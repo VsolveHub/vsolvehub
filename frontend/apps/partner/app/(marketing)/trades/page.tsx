@@ -215,7 +215,7 @@ export default function TradesPage() {
             </p>
           </div>
 
-          <Link href="/apply/capabilities" className="inline-block shrink-0 rounded-full bg-white px-6 py-3.5 text-sm font-extrabold text-[#00112e] hover:bg-navy-50 transition-colors shadow-lg text-center">
+          <Link href="/apply" className="inline-block shrink-0 rounded-full bg-white px-6 py-3.5 text-sm font-extrabold text-[#00112e] hover:bg-navy-50 transition-colors shadow-lg text-center">
               <span>Register Contractor Crew →</span>
             </Link>
         </div>

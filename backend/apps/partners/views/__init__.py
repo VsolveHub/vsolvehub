@@ -95,6 +95,7 @@ from .partner_application import (
     PartnerScheduleView,
     PartnerSkillListView,
     PartnerWorkCatalogView,
+    PartnerWorkRequestView,
     RequiredPartnerConsentListView,
 )
 
@@ -159,6 +160,7 @@ __all__ = [
     "PartnerScheduleView",
     "PartnerSkillListView",
     "PartnerWorkCatalogView",
+    "PartnerWorkRequestView",
     "RequiredPartnerConsentListView",
     "_application_response",
     "_audit_self_review_denial",

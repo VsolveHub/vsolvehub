@@ -10,6 +10,7 @@ own beyond naming the five decisions and making each one idempotent by state.
 """
 
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Final
 
@@ -73,12 +74,15 @@ class CapabilityRequestRow:
 def capability_requests(
     *,
     status: str | None = None,
-    archetype: str | None = None,
+    archetypes: Collection[str] = (),
+    partner_id: uuid.UUID | None = None,
     capability_id: uuid.UUID | None = None,
 ) -> list[CapabilityRequestRow]:
-    """Capability requests, oldest waiting first, optionally narrowed by status and archetype."""
+    """Capability requests, oldest waiting first, narrowed by status, archetypes and partner."""
     queryset: QuerySet[PartnerCapability] = (
-        PartnerCapability.objects.select_related("partner", "variant")
+        PartnerCapability.objects.select_related(
+            "partner__application", "variant__service__subcategory__category"
+        )
         .prefetch_related("service_areas")
         .annotate(
             crew_size=Count(
@@ -90,8 +94,10 @@ def capability_requests(
     )
     if status:
         queryset = queryset.filter(status=status)
-    if archetype:
-        queryset = queryset.filter(archetype=archetype)
+    if archetypes:
+        queryset = queryset.filter(archetype__in=tuple(archetypes))
+    if partner_id is not None:
+        queryset = queryset.filter(partner_id=partner_id)
     if capability_id is not None:
         queryset = queryset.filter(pk=capability_id)
     rows: list[CapabilityRequestRow] = []

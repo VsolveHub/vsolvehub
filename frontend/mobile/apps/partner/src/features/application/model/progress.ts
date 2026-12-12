@@ -2,7 +2,7 @@
 import type { Schemas } from "@vsolve/api-client";
 
 import { requirements, type Requirement } from "./readiness";
-import { applicationSteps, type ApplicationStep } from "./steps";
+import { WORK_DETAILS_HREF, applicationSteps, type ApplicationStep } from "./steps";
 
 /**
  * How far through the application somebody actually is.
@@ -86,7 +86,11 @@ export function stepProgress(
   const met = requirements(application, availability);
 
   return applicationSteps(application?.track, application?.employer?.hiring_as).map((step) => {
-    const mine = met.filter((requirement) => requirement.href === step.href);
+    // Team and project work's details live on a sub-step of Work, and count as Work.
+    const mine = met.filter(
+      (requirement) =>
+        (requirement.href === WORK_DETAILS_HREF ? "/apply/work" : requirement.href) === step.href,
+    );
     const outstanding = mine.filter((requirement) => !requirement.isMet).length;
 
     const state: StepState = WAYPOINTS.includes(step.href)

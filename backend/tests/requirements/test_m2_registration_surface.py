@@ -132,7 +132,7 @@ def test_the_options_read_authors_all_of_its_own_copy(world: M2World) -> None:
     that decides whether somebody picks it — and it is the sentence that becomes wrong if the
     commercial mode changes and a client-side table does not.
     """
-    world.vendor.capabilities.all().delete()
+    world.vendor.capabilities.update(status=PartnerCapability.Status.WITHDRAWN)
 
     response = world.vendor_client.get("/api/v1/partner/capability-options/")
 
@@ -153,7 +153,7 @@ def test_the_options_read_names_the_fields_each_archetype_needs(world: M2World) 
     A client-side `if archetype === "A3"` is the per-archetype branch `SIM-09` rejects, and this
     field exists so it is unnecessary.
     """
-    world.vendor.capabilities.all().delete()
+    world.vendor.capabilities.update(status=PartnerCapability.Status.WITHDRAWN)
 
     body = world.vendor_client.get("/api/v1/partner/capability-options/").json()
 
@@ -168,7 +168,7 @@ def test_requires_insurance_is_published_by_the_server_never_inferred(world: M2W
     `request_capability` sets the flag today, and that is a server-side policy which can change per
     variant tomorrow — so the value on the wire is the one the command will apply.
     """
-    world.vendor.capabilities.all().delete()
+    world.vendor.capabilities.update(status=PartnerCapability.Status.WITHDRAWN)
 
     body = world.vendor_client.get("/api/v1/partner/capability-options/").json()
 
@@ -185,8 +185,11 @@ def test_already_requested_mirrors_the_database_constraint(world: M2World) -> No
     assert by_key[str(world.variant.id)]["already_requested"] is True
 
 
-def test_a_capability_can_be_requested_and_lands_at_requested(world: M2World) -> None:
-    world.vendor.capabilities.all().delete()
+def test_a_request_after_the_application_is_sent_goes_straight_into_review(
+    world: M2World,
+) -> None:
+    """Regression (1.138.0): the request stayed `REQUESTED`, which Operations never sees."""
+    world.vendor.capabilities.update(status=PartnerCapability.Status.WITHDRAWN)
 
     response = world.vendor_client.post(
         "/api/v1/partner/capabilities/",
@@ -197,9 +200,25 @@ def test_a_capability_can_be_requested_and_lands_at_requested(world: M2World) ->
 
     assert response.status_code == HTTPStatus.CREATED
     body = response.json()
-    assert body["status"] == "REQUESTED"
+    assert body["status"] == "UNDER_REVIEW"
     assert body["max_crew_size"] == MAX_CREW
     assert body["commercial_mode"] == "LEAD_ONLY"
+
+
+def test_a_request_on_a_draft_application_waits_for_the_application(world: M2World) -> None:
+    world.vendor.capabilities.update(status=PartnerCapability.Status.WITHDRAWN)
+    world.vendor.application.status = world.vendor.application.Status.DRAFT
+    world.vendor.application.save(update_fields=("status",))
+
+    response = world.vendor_client.post(
+        "/api/v1/partner/capabilities/",
+        {"variant_id": str(world.variant.id), "max_crew_size": MAX_CREW},
+        format="json",
+        **_key(),
+    )
+
+    assert response.status_code == HTTPStatus.CREATED
+    assert response.json()["status"] == "REQUESTED"
 
 
 def test_a_duplicate_request_answers_the_distinct_code(world: M2World) -> None:
@@ -225,7 +244,7 @@ def test_requesting_a_capability_on_a_non_m2_variant_is_a_lifecycle_refusal(
     ServiceVariant.objects.filter(id=world.variant.id).update(
         booking_archetype=ServiceVariant.BookingArchetype.A1_TASK_VISIT,
     )
-    world.vendor.capabilities.all().delete()
+    world.vendor.capabilities.update(status=PartnerCapability.Status.WITHDRAWN)
 
     response = world.vendor_client.post(
         "/api/v1/partner/capabilities/",
@@ -239,7 +258,7 @@ def test_requesting_a_capability_on_a_non_m2_variant_is_a_lifecycle_refusal(
 
 
 def test_a_replayed_capability_request_returns_the_original_response(world: M2World) -> None:
-    world.vendor.capabilities.all().delete()
+    world.vendor.capabilities.update(status=PartnerCapability.Status.WITHDRAWN)
     key = _key()
 
     first = world.vendor_client.post(
@@ -257,7 +276,12 @@ def test_a_replayed_capability_request_returns_the_original_response(world: M2Wo
 
     assert first.status_code == HTTPStatus.CREATED
     assert replayed.json() == first.json()
-    assert PartnerCapability.objects.filter(partner=world.vendor).count() == 1
+    assert (
+        PartnerCapability.objects.filter(
+            partner=world.vendor, status__in=PartnerCapability.ACTIVE_STATUSES
+        ).count()
+        == 1
+    )
 
 
 def test_the_capability_list_distinguishes_a_rejection_from_a_withdrawal(world: M2World) -> None:
@@ -648,7 +672,7 @@ def test_a_business_profile_is_never_created_by_requesting_a_capability(world: M
     `business_type` carries tax, liability and payout consequences. Deriving it from a capability
     request would be the platform deciding who owes the tax.
     """
-    world.vendor.capabilities.all().delete()
+    world.vendor.capabilities.update(status=PartnerCapability.Status.WITHDRAWN)
 
     world.vendor_client.post(
         "/api/v1/partner/capabilities/",

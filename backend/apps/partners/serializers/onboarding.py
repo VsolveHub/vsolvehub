@@ -17,6 +17,12 @@ from typing import Any
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.partners.capabilities import (
+    WORK_KIND_CHOICES,
+    WorkRequestInput,
+    work_kind_for,
+    work_requests_for,
+)
 from apps.partners.gstin import GstinInvalidError
 from apps.partners.gstin import validate_gstin as parse_gstin
 from apps.partners.models import (
@@ -25,6 +31,7 @@ from apps.partners.models import (
     PartnerApplication,
     PartnerApplicationTransition,
     PartnerBusinessProfile,
+    PartnerCapability,
     PartnerConsent,
     PartnerConsentDocument,
     PartnerDocument,
@@ -51,6 +58,20 @@ class PartnerConsentInputSerializer(serializers.Serializer[dict[str, object]]):
     document_version = serializers.CharField(max_length=80)
 
 
+class PartnerWorkRequestInputSerializer(serializers.Serializer[dict[str, object]]):
+    """One team or project service the Partner asks for, with its details.
+
+    A draft may leave details out; they are required when the application or request is sent.
+    """
+
+    variant_id = serializers.UUIDField()
+    max_crew_size = serializers.IntegerField(
+        required=False, allow_null=True, min_value=1, max_value=10000
+    )
+    max_project_value_paise = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    registration_answers = serializers.DictField(required=False, default=dict)
+
+
 class PartnerApplicationUpdateSerializer(serializers.Serializer[dict[str, object]]):
     expected_version = serializers.IntegerField(required=False, min_value=1)
     #: ``STAY_HOST`` for partners who list their own property; they skip trades, areas and hours.
@@ -75,6 +96,12 @@ class PartnerApplicationUpdateSerializer(serializers.Serializer[dict[str, object
         required=False,
     )
     consents = PartnerConsentInputSerializer(many=True, required=False)
+    #: The team and project services the Partner asks for, as a whole list: a service left out is
+    #: taken off the application. Fixed-price services stay in `service_variant_ids`.
+    work_requests = serializers.ListField(
+        child=PartnerWorkRequestInputSerializer(),
+        required=False,
+    )
     device_identifier = serializers.CharField(
         required=False,
         allow_blank=True,
@@ -87,6 +114,13 @@ class PartnerApplicationUpdateSerializer(serializers.Serializer[dict[str, object
             values = attrs.get(field)
             if isinstance(values, list) and len(values) != len(set(values)):
                 raise serializers.ValidationError({field: "Duplicate values are not allowed."})
+        work_requests = attrs.get("work_requests")
+        if isinstance(work_requests, list):
+            ids = [item["variant_id"] for item in work_requests]
+            if len(ids) != len(set(ids)):
+                raise serializers.ValidationError(
+                    {"work_requests": "Each service may be asked for once."},
+                )
         consents = attrs.get("consents")
         if isinstance(consents, list):
             purposes = [consent["purpose"] for consent in consents]
@@ -273,6 +307,26 @@ class PartnerWorkVariantSerializer(serializers.Serializer[dict[str, object]]):
     code = serializers.CharField()
     name = serializers.CharField()
     required_skill_code = serializers.CharField(allow_blank=True)
+    #: How the work comes in. `FIXED_PRICE` is stored on the application as a service;
+    #: `TEAM_WORK` and `VISIT_AND_QUOTE` are asked for as `work_requests` and approved one by one.
+    work_kind = serializers.ChoiceField(choices=WORK_KIND_CHOICES)
+    #: The request fields this work needs (`max_crew_size`, `max_project_value_paise`). Empty for
+    #: fixed-price work.
+    asks = serializers.ListField(child=serializers.CharField())
+    #: Extra questions this service asks, from its published schema. Empty is the ordinary state.
+    registration_questions = serializers.ListField(child=serializers.JSONField())
+    requires_insurance = serializers.BooleanField()
+
+
+class PartnerWorkGroupSerializer(serializers.Serializer[dict[str, object]]):
+    """The group a service sits in: the photo tile a customer taps ("Construction labour")."""
+
+    id = serializers.UUIDField()
+    slug = serializers.CharField()
+    name = serializers.CharField()
+    icon_key = serializers.CharField(allow_blank=True)
+    image_url = serializers.CharField(allow_blank=True)
+    display_order = serializers.IntegerField()
 
 
 class PartnerWorkServiceSerializer(serializers.Serializer[dict[str, object]]):
@@ -281,7 +335,73 @@ class PartnerWorkServiceSerializer(serializers.Serializer[dict[str, object]]):
     id = serializers.UUIDField()
     slug = serializers.CharField()
     name = serializers.CharField()
+    group = PartnerWorkGroupSerializer()
     variants = PartnerWorkVariantSerializer(many=True)
+
+
+class PartnerWorkRequestSerializer(serializers.Serializer[dict[str, object]]):
+    """One team or project service the Partner asked for, and where its review stands."""
+
+    id = serializers.UUIDField()
+    variant_id = serializers.UUIDField()
+    service_name = serializers.CharField()
+    group_name = serializers.CharField()
+    category_name = serializers.CharField()
+    work_kind = serializers.ChoiceField(choices=WORK_KIND_CHOICES)
+    status = serializers.ChoiceField(choices=PartnerCapability.Status.choices)
+    max_crew_size = serializers.IntegerField(allow_null=True)
+    max_project_value_paise = serializers.IntegerField(allow_null=True)
+    registration_answers = serializers.DictField()
+    #: Operations' note when they asked for a fix, refused or paused it. Empty otherwise.
+    review_notes = serializers.CharField(allow_blank=True)
+    requires_insurance = serializers.BooleanField()
+    updated_at = serializers.DateTimeField()
+
+
+class PartnerWorkRequestBatchSerializer(serializers.Serializer[dict[str, object]]):
+    requests = PartnerWorkRequestInputSerializer(many=True, allow_empty=False)
+
+    def validate_requests(self, value: list[dict[str, object]]) -> list[dict[str, object]]:
+        ids = [item["variant_id"] for item in value]
+        if len(ids) != len(set(ids)):
+            raise serializers.ValidationError("Each service may be asked for once.")
+        return value
+
+
+class PartnerWorkRequestListSerializer(serializers.Serializer[dict[str, object]]):
+    work_requests = PartnerWorkRequestSerializer(many=True)
+
+
+def work_request_payload(capability: PartnerCapability) -> dict[str, object]:
+    """One capability as a work request: the shape both the Partner and Operations read."""
+    service = capability.variant.service
+    return {
+        "id": capability.id,
+        "variant_id": capability.variant_id,
+        "service_name": service.name,
+        "group_name": service.subcategory.name,
+        "category_name": service.subcategory.category.name,
+        "work_kind": work_kind_for(capability.archetype) or "FIXED_PRICE",
+        "status": capability.status,
+        "max_crew_size": capability.max_crew_size,
+        "max_project_value_paise": capability.max_project_value_paise,
+        "registration_answers": capability.registration_answers or {},
+        "review_notes": capability.review_notes,
+        "requires_insurance": capability.requires_insurance,
+        "updated_at": capability.updated_at,
+    }
+
+
+def work_request_inputs(items: list[dict[str, Any]]) -> list[WorkRequestInput]:
+    return [
+        WorkRequestInput(
+            variant_id=item["variant_id"],
+            max_crew_size=item.get("max_crew_size"),
+            max_project_value_paise=item.get("max_project_value_paise"),
+            registration_answers=dict(item.get("registration_answers") or {}),
+        )
+        for item in items
+    ]
 
 
 class PartnerWorkCategorySerializer(serializers.Serializer[dict[str, object]]):
@@ -736,6 +856,7 @@ class PartnerApplicationSerializer(serializers.ModelSerializer[PartnerApplicatio
     area_requests = serializers.SerializerMethodField()
     area_details = serializers.SerializerMethodField()
     services_not_offered = serializers.SerializerMethodField()
+    work_requests = serializers.SerializerMethodField()
     consents = PartnerConsentSerializer(source="partner.consents", many=True, read_only=True)
     documents = PartnerDocumentSerializer(many=True, read_only=True)
     transitions = PartnerApplicationTransitionSerializer(many=True, read_only=True)
@@ -764,6 +885,7 @@ class PartnerApplicationSerializer(serializers.ModelSerializer[PartnerApplicatio
             "area_requests",
             "area_details",
             "services_not_offered",
+            "work_requests",
             "change_request_message",
             "submitted_at",
             "review_assigned_to_id",
@@ -924,6 +1046,14 @@ class PartnerApplicationSerializer(serializers.ModelSerializer[PartnerApplicatio
             if transition["reason_code"] != "application_review_released"
         ]
         return data
+
+    @staticmethod
+    @extend_schema_field(PartnerWorkRequestSerializer(many=True))
+    def get_work_requests(application: PartnerApplication) -> list[dict[str, object]]:
+        return [
+            work_request_payload(capability)
+            for capability in work_requests_for(application.partner)
+        ]
 
     def get_skill_codes(self, application: PartnerApplication) -> list[str]:
         return [link.skill.code for link in application.partner.skill_links.all() if link.is_active]

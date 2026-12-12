@@ -185,14 +185,44 @@ def _offerable_services() -> QuerySet[Service]:
     )
 
 
+def _work_request_variants() -> QuerySet[ServiceVariant]:
+    """Team work (A3) and visit-then-quote (A5) variants a Partner can ask to take on.
+
+    The same rule as `_requirement_variants` (an active configuration), narrowed to the two kinds
+    a Partner asks for on "Work you do". The configuration rides along: its registration questions
+    are what the details step asks.
+    """
+    return (
+        ServiceVariant.objects.filter(
+            is_active=True,
+            booking_archetype__in=(
+                ServiceVariant.BookingArchetype.A3_TIME_BLOCK,
+                ServiceVariant.BookingArchetype.A5_CUSTOM_PROJECT,
+            ),
+            m2_configurations__status=M2VariantConfiguration.Status.ACTIVE,
+        )
+        .prefetch_related(
+            Prefetch(
+                "m2_configurations",
+                queryset=M2VariantConfiguration.objects.filter(
+                    status=M2VariantConfiguration.Status.ACTIVE,
+                ),
+                to_attr="active_m2_configurations",
+            ),
+        )
+        .order_by("display_order", "name")
+        .distinct()
+    )
+
+
 def work_catalog_services(*, excluded_category_slugs: Iterable[str]) -> list[Service]:
     """Offerable services with just the variants a Partner may choose, in two extra queries.
 
     Partner onboarding's "Your work" step used to walk the public catalog: one request per
     category and one per service, hundreds in all. This is the same rows in one read. A service's
-    variants are exactly what `ServiceDetailSerializer.variants` publishes: the priced variants
-    plus the A10 hiring-partner apply row. Questions, rates and media are not loaded, since the
-    step shows a name and ticks an id.
+    variants are the priced (fixed-price) variants, the A10 hiring-partner apply row, and the team
+    and project variants a Partner asks to take on. Questions, rates and media are not loaded,
+    since the step shows a name and ticks an id.
     """
     return list(
         _offerable_service_base()
@@ -207,6 +237,11 @@ def work_catalog_services(*, excluded_category_slugs: Iterable[str]) -> list[Ser
                 "variants",
                 queryset=_listing_apply_variants(),
                 to_attr="listing_variants",
+            ),
+            Prefetch(
+                "variants",
+                queryset=_work_request_variants(),
+                to_attr="work_request_variants",
             ),
         )
         .order_by(

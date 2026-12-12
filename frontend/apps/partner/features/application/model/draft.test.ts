@@ -153,3 +153,51 @@ describe("selection", () => {
     expect(toggle(["a", "b"], "a")).toEqual(["b"]);
   });
 });
+
+describe("team and project work on the draft (contract 1.138.0)", () => {
+  const mason = {
+    id: "cap-1",
+    variant_id: "55555555-5555-4555-8555-555555555555",
+    service_name: "Mason",
+    group_name: "Construction labour",
+    category_name: "Construction",
+    work_kind: "TEAM_WORK",
+    status: "REQUESTED",
+    max_crew_size: null,
+    max_project_value_paise: null,
+    registration_answers: {},
+    review_notes: "",
+    requires_insurance: true,
+    updated_at: "2026-12-12T10:00:00Z",
+  };
+
+  it("reads live picks back and sends the whole list when a detail changes", () => {
+    const withWork = { ...application, work_requests: [mason] } as unknown as Schemas["PartnerApplication"];
+    const draft = draftFromApplication(withWork);
+    expect(draft.workRequests).toEqual([
+      { variantId: mason.variant_id, maxCrewSize: null, maxProjectValuePaise: null, answers: {} },
+    ]);
+    expect(changedFields(draft, withWork)).toEqual({});
+
+    const edited: ApplicationDraft = {
+      ...draft,
+      workRequests: [{ ...draft.workRequests[0]!, maxCrewSize: 12 }],
+    };
+    expect(changedFields(edited, withWork).work_requests).toEqual([
+      {
+        variant_id: mason.variant_id,
+        max_crew_size: 12,
+        max_project_value_paise: null,
+        registration_answers: {},
+      },
+    ]);
+  });
+
+  it("does not read a refused request back as a pick", () => {
+    const refused = {
+      ...application,
+      work_requests: [{ ...mason, status: "REJECTED", review_notes: "No" }],
+    } as unknown as Schemas["PartnerApplication"];
+    expect(draftFromApplication(refused).workRequests).toEqual([]);
+  });
+});

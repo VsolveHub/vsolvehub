@@ -75,6 +75,8 @@ export function focusedHeaderTitle(pathname: string, titleOverride: string | nul
   else if (pathname === "/me/crew") title = "Contractor Crew";
   else if (pathname === "/me/rate-card") title = "Rate Card";
   else if (pathname === "/me/hours") title = "Working hours";
+  else if (pathname === "/me/work") title = "My work";
+  else if (pathname === "/me/work/add") title = "Add work";
   else if (pathname === "/me/delete-account") title = "Delete Account";
   else if (pathname === "/money/bank-account") title = "Bank account";
   else if (pathname.startsWith("/account") || pathname.startsWith("/me")) title = "Account";

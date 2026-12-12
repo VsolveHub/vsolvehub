@@ -2,7 +2,8 @@
 
 The step used to walk the public catalog, one request per category and one per service. This
 returns the same rows in one cacheable read, and leaves out the categories that are their own
-way to join (stays, rentals, hiring, crew and project work).
+way to join (stays, rentals, hiring). Team and project work is listed beside fixed-price work
+since 1.138.0 (see `test_work_you_do.py`).
 """
 
 from http import HTTPStatus
@@ -103,7 +104,7 @@ def test_lists_each_service_with_the_variants_under_it_in_one_public_read(
 
     # An unauthenticated client: the catalogue is public data, like the catalog it reads.
     # A fixed handful of queries however many services there are (it was one per service).
-    with django_assert_max_num_queries(8):
+    with django_assert_max_num_queries(10):
         response = APIClient().get(URL)
 
     assert response.status_code == HTTPStatus.OK
@@ -123,7 +124,20 @@ def test_lists_each_service_with_the_variants_under_it_in_one_public_read(
     assert {variant["required_skill_code"] for variant in stove["variants"]} == {
         "gas-stove-technician"
     }
-    assert set(stove["variants"][0]) == {"id", "code", "name", "required_skill_code"}
+    assert set(stove["variants"][0]) == {
+        "id",
+        "code",
+        "name",
+        "required_skill_code",
+        "work_kind",
+        "asks",
+        "registration_questions",
+        "requires_insurance",
+    }
+    assert stove["variants"][0]["work_kind"] == "FIXED_PRICE"
+    assert stove["variants"][0]["asks"] == []
+    # The group is the photo tile a customer taps.
+    assert stove["group"]["name"] == "Technician"
 
 
 def test_leaves_out_the_categories_that_are_their_own_way_to_join() -> None:

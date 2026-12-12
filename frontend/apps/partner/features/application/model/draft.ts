@@ -1,4 +1,10 @@
 import type { Schemas } from "@vsolve/api-client";
+import {
+  sameWorkRequests,
+  workRequestDrafts,
+  workRequestPayload,
+  type WorkRequestDraft,
+} from "@vsolve/query/partner-work-picker";
 
 /**
  * The application as one editable record, saved one step at a time.
@@ -36,6 +42,11 @@ export interface ApplicationDraft {
   serviceAreaIds: readonly string[];
   requestedPostalCodes: readonly string[];
   consents: readonly ConsentDraft[];
+  /**
+   * Team and project work picked on "Work you do" (contract 1.138.0), with the details asked
+   * once per group. Sent as the whole list: a pick left out is taken off the application.
+   */
+  workRequests: readonly WorkRequestDraft[];
 }
 
 export const EMPTY_DRAFT: ApplicationDraft = {
@@ -47,6 +58,7 @@ export const EMPTY_DRAFT: ApplicationDraft = {
   serviceAreaIds: [],
   requestedPostalCodes: [],
   consents: [],
+  workRequests: [],
 };
 
 /**
@@ -66,6 +78,7 @@ export function draftFromApplication(application: Application | null): Applicati
     serviceVariantIds: [...application.service_variant_ids],
     serviceAreaIds: [...application.service_area_ids],
     requestedPostalCodes: [...(application.requested_postal_codes ?? [])],
+    workRequests: workRequestDrafts(application.work_requests),
     consents: application.consents
       .filter((consent) => consent.withdrawn_at === null)
       .map((consent) => ({
@@ -131,6 +144,9 @@ export function changedFields(
   }
   if (!sameSet(draft.requestedPostalCodes, saved.requestedPostalCodes)) {
     patch.requested_postal_codes = [...draft.requestedPostalCodes];
+  }
+  if (!sameWorkRequests(draft.workRequests, saved.workRequests)) {
+    patch.work_requests = workRequestPayload(draft.workRequests);
   }
 
   // Consents are append-only receipts. Only ones not already on file are sent;
