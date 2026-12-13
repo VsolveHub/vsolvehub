@@ -12,6 +12,7 @@ from django.core.management import call_command
 from django.db import transaction
 from django.db.models import Sum
 
+from apps.commerce.documents.sources import order_invoice_spec
 from apps.commerce.models import Booking, TaxDocument, TaxDocumentLine
 from apps.commerce.services.refunds import request_unit_refund, submit_refund
 from apps.fulfilment.refunds import create_partial_refunds
@@ -107,3 +108,47 @@ def test_a_refund_after_a_kept_fee_leaves_the_gst_inside_the_fee(
     credit = _document(booked, TaxDocument.Kind.CREDIT_NOTE)
     assert credit.total_paise == TOTAL_PAISE - KEPT_FEE_PAISE
     assert credit.tax_snapshot["tax_paise"] == TOTAL_TAX_PAISE - KEPT_FEE_GST_PAISE
+
+
+def test_two_partial_refunds_reverse_the_invoice_tax_once_between_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    booked = _booked("gst-doc-two", monkeypatch)
+    booking = Booking.objects.get(order=booked.order)
+    unit = booked.group.units.get()
+
+    for key, amount in (
+        ("gst-doc-two-a", TOTAL_PAISE - KEPT_FEE_PAISE),
+        ("gst-doc-two-b", KEPT_FEE_PAISE),
+    ):
+        with transaction.atomic():
+            refunds = create_partial_refunds(
+                booking=booking,
+                unit=unit,
+                refund_amount_paise=amount,
+                reason_code="ops_partial_refund",
+                requested_by_id=booked.customer.id,
+                idempotency_key=key,
+            )
+        for refund in refunds:
+            submit_refund(refund_id=refund.id)
+
+    credit_notes = TaxDocument.objects.filter(order=booked.order, kind=TaxDocument.Kind.CREDIT_NOTE)
+    assert sorted(doc.total_paise for doc in credit_notes) == sorted(
+        [TOTAL_PAISE - KEPT_FEE_PAISE, KEPT_FEE_PAISE]
+    )
+    assert sum(doc.tax_snapshot["tax_paise"] for doc in credit_notes) == TOTAL_TAX_PAISE
+
+
+def test_the_invoice_prints_cgst_and_sgst_and_records_both_rates(
+    monkeypatch: pytest.MonkeyPatch, settings: Any
+) -> None:
+    settings.DOCUMENT_ISSUER_GSTIN = "36AAAAA0000A1Z5"
+    booked = _booked("gst-doc-print", monkeypatch)
+
+    invoice = _document(booked, TaxDocument.Kind.INVOICE)
+    notes = [line.note for line in order_invoice_spec(invoice).lines if line.note]
+
+    assert notes == ["CGST ₹12.47 · SGST ₹12.48", "CGST ₹11.59 · SGST ₹11.59"]
+    assert invoice.tax_snapshot["gst_rate_basis_points"] == 1_800
+    assert invoice.tax_snapshot["service_gst_basis_points"] == 500

@@ -12,7 +12,7 @@ from datetime import date
 from uuid import UUID
 
 from django.conf import settings
-from django.db.models import Max
+from django.db.models import Max, Sum
 from django.utils import timezone
 
 from apps.carts.models import FulfilmentUnit
@@ -113,6 +113,8 @@ def _document_sequence(*, kind: str, issued_on: date) -> tuple[str, str, int]:
 
 def _tax_on_top_allocations(
     *,
+    order: Order,
+    attempt: PaymentAttempt,
     kind: str,
     allocation_list: list[PaymentAllocation],
     line_amounts: list[int],
@@ -125,31 +127,67 @@ def _tax_on_top_allocations(
 
     A credit note reverses the tax in proportion to what the customer gets back, except that
     a cancellation fee the customer keeps stays a taxable sale with its GST inside the fee.
-    So the tax reversed is the invoice tax minus the GST inside the amount still kept.
+    So the tax reversed so far is the invoice tax minus the GST inside the amount still kept,
+    and this credit note carries only what earlier credit notes have not reversed yet.
     """
 
-    is_tax_line = [allocation.line_snapshot.get("kind") == "TAX" for allocation in allocation_list]
     if kind == TaxDocument.Kind.INVOICE:
         return [
-            amount if tax_line else 0
-            for amount, tax_line in zip(line_amounts, is_tax_line, strict=True)
+            amount if allocation.line_snapshot.get("kind") == "TAX" else 0
+            for allocation, amount in zip(allocation_list, line_amounts, strict=True)
         ]
-    kept_paise = sum(
-        allocation.amount_paise - allocation.refunded_paise for allocation in allocation_list
+    # Every line of the unit(s) being refunded, not only the lines this refund touches: what is
+    # kept and what is taxed are facts about the whole visit.
+    unit_allocations = list(
+        PaymentAllocation.objects.filter(
+            payment_attempt=attempt,
+            fulfilment_unit_id__in={
+                allocation.fulfilment_unit_id for allocation in allocation_list
+            },
+        )
     )
-    tax_lines_total = sum(
+    tax_allocation_ids = {
+        allocation.id
+        for allocation in unit_allocations
+        if allocation.line_snapshot.get("kind") == "TAX"
+    }
+    tax_total = sum(
         allocation.amount_paise
-        for allocation, tax_line in zip(allocation_list, is_tax_line, strict=True)
-        if tax_line
+        for allocation in unit_allocations
+        if allocation.id in tax_allocation_ids
     )
-    reversed_tax = max(0, tax_lines_total - inclusive_gst_paise(kept_paise, tax_rate))
-    weights = [
-        amount if tax_line else 0
-        for amount, tax_line in zip(line_amounts, is_tax_line, strict=True)
+    kept_paise = sum(
+        allocation.amount_paise - allocation.refunded_paise for allocation in unit_allocations
+    )
+    already_reversed = (
+        TaxDocumentLine.objects.filter(
+            document__order=order,
+            document__kind=TaxDocument.Kind.CREDIT_NOTE,
+            payment_allocation_id__in=tax_allocation_ids,
+        ).aggregate(total=Sum("tax_paise"))["total"]
+        or 0
+    )
+    to_reverse = max(0, tax_total - inclusive_gst_paise(kept_paise, tax_rate) - already_reversed)
+    # The tax goes on this refund's TAX lines first. A line cannot carry more tax than its own
+    # amount, so a small refund (which gets only a sliver of each TAX line) puts what is left on
+    # its other lines. Either way the credit notes together reverse the tax exactly once.
+    tax_weights = [
+        amount if allocation.id in tax_allocation_ids else 0
+        for allocation, amount in zip(allocation_list, line_amounts, strict=True)
     ]
-    if reversed_tax == 0 or sum(weights) == 0:
-        return [0 for _ in allocation_list]
-    return _allocate_exact(min(reversed_tax, sum(weights)), weights)
+    other_weights = [
+        0 if allocation.id in tax_allocation_ids else amount
+        for allocation, amount in zip(allocation_list, line_amounts, strict=True)
+    ]
+    result = [0 for _ in allocation_list]
+    on_tax_lines = min(to_reverse, sum(tax_weights))
+    if on_tax_lines > 0:
+        result = _allocate_exact(on_tax_lines, tax_weights)
+    left = min(to_reverse - on_tax_lines, sum(other_weights))
+    if left > 0:
+        spill = _allocate_exact(left, other_weights)
+        result = [first + second for first, second in zip(result, spill, strict=True)]
+    return result
 
 
 def _issue_document(
@@ -180,6 +218,8 @@ def _issue_document(
         raise ValueError("Financial document lines do not reconcile to the document total.")
     if not quote.tax_inclusive:
         tax_allocations = _tax_on_top_allocations(
+            order=order,
+            attempt=attempt,
             kind=kind,
             allocation_list=allocation_list,
             line_amounts=line_amounts,
@@ -209,6 +249,16 @@ def _issue_document(
         total_paise=total_paise,
         tax_snapshot={
             "gst_rate_basis_points": tax_rate,
+            # The rate on the job itself (5%), only when GST is added on top of the price.
+            **(
+                {}
+                if quote.tax_inclusive
+                else {
+                    "service_gst_basis_points": int(
+                        quote.pricing_policy_snapshot.get("service_gst_basis_points", 0)
+                    )
+                }
+            ),
             "tax_paise": tax_total,
             "currency": order.currency,
             "legal_review_approved": settings.PAYMENT_LIVE_COLLECTIONS_APPROVED,
