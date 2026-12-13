@@ -118,6 +118,7 @@ def create_quote(
         task_subtotal_paise=price.task_subtotal_paise,
         minimum_visit_adjustment_paise=price.minimum_adjustment_paise,
         platform_fee_paise=price.platform_fee_paise,
+        tax_inclusive=price.tax_inclusive,
         tax_paise=price.tax_paise,
         total_paise=price.total_paise,
         currency=task_rate.currency,

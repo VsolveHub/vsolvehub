@@ -14,6 +14,22 @@ def default_quote_expiry() -> datetime:
     return timezone.now() + timedelta(minutes=15)
 
 
+def _total_matches_lines(fee_field: str) -> models.Q:
+    """total = work + minimum top-up + platform fee, plus the tax when it is charged on top.
+
+    A price made the old way has its GST inside (`tax_inclusive`), so the tax is not added again.
+    """
+
+    lines = (
+        models.F("task_subtotal_paise")
+        + models.F("minimum_visit_adjustment_paise")
+        + models.F(fee_field)
+    )
+    return models.Q(tax_inclusive=True, total_paise=lines) | models.Q(
+        tax_inclusive=False, total_paise=lines + models.F("tax_paise")
+    )
+
+
 class Cart(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     customer = models.ForeignKey(
@@ -251,6 +267,7 @@ class FulfilmentPlan(models.Model):
     minimum_visit_adjustment_paise = models.PositiveBigIntegerField()
     platform_fee_paise = models.PositiveBigIntegerField()
     tax_paise = models.PositiveBigIntegerField(default=0)
+    tax_inclusive = models.BooleanField(default=True)
     total_paise = models.PositiveBigIntegerField()
     currency = models.CharField(max_length=3, default="INR")
     decisive_reasons = models.JSONField(default=list)
@@ -269,11 +286,7 @@ class FulfilmentPlan(models.Model):
                 name="carts_one_recommended_plan",
             ),
             models.CheckConstraint(
-                condition=models.Q(
-                    total_paise=models.F("task_subtotal_paise")
-                    + models.F("minimum_visit_adjustment_paise")
-                    + models.F("platform_fee_paise"),
-                ),
+                condition=_total_matches_lines("platform_fee_paise"),
                 name="carts_plan_total_matches_lines",
             ),
         ]
@@ -294,6 +307,7 @@ class PlanUnit(models.Model):
     minimum_visit_adjustment_paise = models.PositiveBigIntegerField()
     platform_fee_allocation_paise = models.PositiveBigIntegerField(default=0)
     tax_paise = models.PositiveBigIntegerField(default=0)
+    tax_inclusive = models.BooleanField(default=True)
     total_paise = models.PositiveBigIntegerField()
     currency = models.CharField(max_length=3, default="INR")
     reason_codes = models.JSONField(default=list)
@@ -308,11 +322,7 @@ class PlanUnit(models.Model):
                 name="carts_unique_plan_unit_position",
             ),
             models.CheckConstraint(
-                condition=models.Q(
-                    total_paise=models.F("task_subtotal_paise")
-                    + models.F("minimum_visit_adjustment_paise")
-                    + models.F("platform_fee_allocation_paise"),
-                ),
+                condition=_total_matches_lines("platform_fee_allocation_paise"),
                 name="carts_plan_unit_total_matches_lines",
             ),
         ]
@@ -377,6 +387,7 @@ class Quote(models.Model):
     minimum_visit_adjustment_paise = models.PositiveBigIntegerField()
     platform_fee_paise = models.PositiveBigIntegerField()
     tax_paise = models.PositiveBigIntegerField(default=0)
+    tax_inclusive = models.BooleanField(default=True)
     total_paise = models.PositiveBigIntegerField()
     currency = models.CharField(max_length=3, default="INR")
     estimated_duration_minutes = models.PositiveIntegerField()
@@ -400,11 +411,7 @@ class Quote(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(
-                    total_paise=models.F("task_subtotal_paise")
-                    + models.F("minimum_visit_adjustment_paise")
-                    + models.F("platform_fee_paise"),
-                ),
+                condition=_total_matches_lines("platform_fee_paise"),
                 name="carts_quote_total_matches_lines",
             ),
             models.CheckConstraint(
@@ -429,6 +436,7 @@ class QuoteUnit(models.Model):
     minimum_visit_adjustment_paise = models.PositiveBigIntegerField()
     platform_fee_allocation_paise = models.PositiveBigIntegerField(default=0)
     tax_paise = models.PositiveBigIntegerField(default=0)
+    tax_inclusive = models.BooleanField(default=True)
     total_paise = models.PositiveBigIntegerField()
     currency = models.CharField(max_length=3, default="INR")
     cancellation_policy_snapshot = models.JSONField(default=dict)
@@ -441,11 +449,7 @@ class QuoteUnit(models.Model):
                 name="carts_unique_quote_unit_position",
             ),
             models.CheckConstraint(
-                condition=models.Q(
-                    total_paise=models.F("task_subtotal_paise")
-                    + models.F("minimum_visit_adjustment_paise")
-                    + models.F("platform_fee_allocation_paise"),
-                ),
+                condition=_total_matches_lines("platform_fee_allocation_paise"),
                 name="carts_quote_unit_total_matches_lines",
             ),
         ]
@@ -459,6 +463,7 @@ class QuoteLine(models.Model):
         SERVICE = "SERVICE", "Service"
         MINIMUM_VISIT_ADJUSTMENT = "MINIMUM_VISIT_ADJUSTMENT", "Minimum visit adjustment"
         PLATFORM_FEE_ALLOCATION = "PLATFORM_FEE_ALLOCATION", "Platform fee allocation"
+        TAX = "TAX", "Tax"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     quote_unit = models.ForeignKey(QuoteUnit, on_delete=models.PROTECT, related_name="lines")

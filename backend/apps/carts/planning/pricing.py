@@ -166,6 +166,7 @@ def _price_alternative(
                 task_subtotal_paise=task_subtotal,
                 minimum_adjustment_paise=price.minimum_adjustment_paise,
                 platform_fee_allocation_paise=price.platform_fee_paise,
+                tax_inclusive=price.tax_inclusive,
                 tax_paise=price.tax_paise,
                 total_paise=price.total_paise,
                 eligible_partner_ids=eligible,

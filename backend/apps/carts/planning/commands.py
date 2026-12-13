@@ -52,6 +52,8 @@ from apps.locations.models import Address, ServiceArea
 from apps.locations.services import check_serviceability
 from apps.pricing.models import CancellationPolicy, PricingPolicy
 from apps.pricing.selectors import current_cancellation_policy, current_pricing_policy
+from apps.pricing.tax import split_cgst_sgst
+from apps.pricing.visit_price import price_visit
 
 from .base import PlanningItem, _current_rules, _fingerprint, _planning_items
 from .grouping import _candidate_alternatives, scheduling_groups
@@ -299,6 +301,8 @@ def create_fulfilment_plan_set(  # noqa: PLR0912, PLR0915
             task_subtotal_paise=sum(unit.task_subtotal_paise for unit in units),
             minimum_visit_adjustment_paise=sum(unit.minimum_adjustment_paise for unit in units),
             platform_fee_paise=sum(unit.platform_fee_allocation_paise for unit in units),
+            # Every visit of a plan is priced under the one policy, so they share the flag.
+            tax_inclusive=all(unit.tax_inclusive for unit in units),
             tax_paise=sum(unit.tax_paise for unit in units),
             total_paise=sum(unit.total_paise for unit in units),
             currency=items[0].rate.currency,
@@ -319,6 +323,7 @@ def create_fulfilment_plan_set(  # noqa: PLR0912, PLR0915
                 task_subtotal_paise=unit_input.task_subtotal_paise,
                 minimum_visit_adjustment_paise=unit_input.minimum_adjustment_paise,
                 platform_fee_allocation_paise=unit_input.platform_fee_allocation_paise,
+                tax_inclusive=unit_input.tax_inclusive,
                 tax_paise=unit_input.tax_paise,
                 total_paise=unit_input.total_paise,
                 currency=unit_input.items[0].rate.currency,
@@ -461,6 +466,7 @@ def create_plan_quote(*, customer: User, plan: FulfilmentPlan) -> Quote:
         task_subtotal_paise=locked_plan.task_subtotal_paise,
         minimum_visit_adjustment_paise=locked_plan.minimum_visit_adjustment_paise,
         platform_fee_paise=locked_plan.platform_fee_paise,
+        tax_inclusive=locked_plan.tax_inclusive,
         tax_paise=locked_plan.tax_paise,
         total_paise=locked_plan.total_paise,
         currency=locked_plan.currency,
@@ -491,12 +497,13 @@ def create_plan_quote(*, customer: User, plan: FulfilmentPlan) -> Quote:
             task_subtotal_paise=unit.task_subtotal_paise,
             minimum_visit_adjustment_paise=unit.minimum_visit_adjustment_paise,
             platform_fee_allocation_paise=unit.platform_fee_allocation_paise,
+            tax_inclusive=unit.tax_inclusive,
             tax_paise=unit.tax_paise,
             total_paise=unit.total_paise,
             currency=unit.currency,
             cancellation_policy_snapshot=cancellation_data,
         )
-        _create_quote_lines(quote_unit, unit)
+        _create_quote_lines(quote_unit, unit, pricing_data)
     plan_set.status = FulfilmentPlanSet.Status.SELECTED
     plan_set.save(update_fields=("status",))
     FulfilmentPlanSet.objects.filter(
@@ -506,7 +513,9 @@ def create_plan_quote(*, customer: User, plan: FulfilmentPlan) -> Quote:
     return quote
 
 
-def _create_quote_lines(quote_unit: QuoteUnit, unit: PlanUnit) -> None:
+def _create_quote_lines(
+    quote_unit: QuoteUnit, unit: PlanUnit, pricing_snapshot: dict[str, Any]
+) -> None:
     """The billed rows of one visit: each service, then the charges that apply to it.
 
     A charge row is written only when it charges something. A ₹0 row used to be written on every
@@ -561,5 +570,46 @@ def _create_quote_lines(quote_unit: QuoteUnit, unit: PlanUnit) -> None:
             label=label,
             amount_paise=amount_paise,
             currency=unit.currency,
+        )
+        line_position += 1
+    if unit.tax_inclusive:
+        return
+    # GST on top: two lines for every visit, worked out by the same rule that priced the plan, so
+    # the visit's lines add up to its total exactly. The CGST / SGST halves are kept for the
+    # invoice.
+    price = price_visit(task_subtotal_paise=unit.task_subtotal_paise, policy=pricing_snapshot)
+    if price.tax_paise != unit.tax_paise:
+        raise AssertionError("A visit's tax lines must add up to its tax.")
+    tax_lines = (
+        (
+            "tax.service_gst",
+            "GST on the service",
+            price.service_tax_paise,
+            "service_gst_basis_points",
+        ),
+        (
+            "tax.platform_gst",
+            "GST on platform services",
+            price.platform_tax_paise,
+            "gst_rate_basis_points",
+        ),
+    )
+    for code, label, amount_paise, rate_field in tax_lines:
+        if amount_paise == 0:
+            continue
+        cgst_paise, sgst_paise = split_cgst_sgst(amount_paise)
+        QuoteLine.objects.create(
+            quote_unit=quote_unit,
+            position=line_position,
+            kind=QuoteLine.Kind.TAX,
+            code=code,
+            label=label,
+            amount_paise=amount_paise,
+            currency=unit.currency,
+            snapshot={
+                "rate_basis_points": int(pricing_snapshot[rate_field]),
+                "cgst_paise": cgst_paise,
+                "sgst_paise": sgst_paise,
+            },
         )
         line_position += 1

@@ -73,6 +73,7 @@ class PricedUnit:
     task_subtotal_paise: int
     minimum_adjustment_paise: int
     platform_fee_allocation_paise: int
+    tax_inclusive: bool
     tax_paise: int
     total_paise: int
     eligible_partner_ids: tuple[UUID, ...]
