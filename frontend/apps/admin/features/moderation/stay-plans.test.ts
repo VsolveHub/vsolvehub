@@ -8,6 +8,7 @@ const draft: Draft = {
   price: "499",
   durationDays: "30",
   maxProperties: "0",
+  featuredSlots: "2",
   details: "",
   isActive: true,
 };
@@ -22,6 +23,7 @@ describe("host plan form", () => {
         price_paise: 49900,
         duration_days: 30,
         max_properties: 0,
+        included_featured_slots: 2,
         details: "",
         is_active: true,
       },
@@ -38,5 +40,9 @@ describe("host plan form", () => {
       error: "Type the price in rupees, for example 499.",
     });
     expect("error" in validatePlanDraft({ ...draft, durationDays: "0" }, false)).toBe(true);
+  });
+
+  it("refuses a missing featured slot count", () => {
+    expect("error" in validatePlanDraft({ ...draft, featuredSlots: "" }, false)).toBe(true);
   });
 });

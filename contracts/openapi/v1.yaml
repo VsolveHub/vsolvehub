@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.138.0
+  version: 1.139.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -6067,6 +6067,50 @@ paths:
                 items:
                   $ref: '#/components/schemas/ListingSummary'
           description: ''
+  /api/v1/me/stay-contact-balance:
+    get:
+      operationId: me_stay_contact_balance
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayContactBalance'
+          description: ''
+  /api/v1/me/stay-contact-plans:
+    post:
+      operationId: me_stay_contact_plans_purchase
+      description: |-
+        Pay for a plan from a property page. The property unlocks when the payment is captured.
+
+        Open Razorpay with ``payment_attempt_id`` (``GET /payment-attempts/{id}/``).
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartContactPlanPurchaseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StartContactPlanPurchaseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StartContactPlanPurchaseRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayContactPass'
+          description: ''
   /api/v1/me/stay-enquiries:
     get:
       operationId: me_stay_enquiries_retrieve
@@ -6172,6 +6216,61 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StayReservation'
+          description: ''
+  /api/v1/me/stay-unlocks:
+    get:
+      operationId: me_stay_unlocks_list
+      description: Every property this customer unlocked, with the owner's details.
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyStayUnlockPage'
+          description: ''
+  /api/v1/me/stay-unlocks/{unlock_id}/flag:
+    post:
+      operationId: me_stay_unlocks_flag
+      description: Report a wrong or unreachable number. Operations checks it and
+        may replace the credit.
+      parameters:
+      - in: path
+        name: unlock_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlagUnlockRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FlagUnlockRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FlagUnlockRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyStayUnlock'
           description: ''
   /api/v1/me/stay-visits:
     get:
@@ -14798,7 +14897,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PropertyPage'
+                $ref: '#/components/schemas/OpsPropertyPage'
           description: ''
   /api/v1/ops/stays/{property_id}/moderate:
     post:
@@ -14831,7 +14930,82 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Property'
+                $ref: '#/components/schemas/OpsProperty'
+          description: ''
+  /api/v1/ops/stays/contact-plans:
+    get:
+      operationId: ops_stay_contact_plans_list
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OpsStayContactPlan'
+          description: ''
+    post:
+      operationId: ops_stay_contact_plans_create
+      tags:
+      - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsStayContactPlanRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpsStayContactPlanRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpsStayContactPlanRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayContactPlan'
+          description: ''
+  /api/v1/ops/stays/contact-plans/{plan_id}:
+    patch:
+      operationId: ops_stay_contact_plans_update
+      description: Price changes apply to new purchases only; passes already bought
+        keep what they got.
+      parameters:
+      - in: path
+        name: plan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedOpsStayContactPlanRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedOpsStayContactPlanRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedOpsStayContactPlanRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayContactPlan'
           description: ''
   /api/v1/ops/stays/enquiries:
     get:
@@ -14852,6 +15026,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OpsStayEnquiryPage'
+          description: ''
+  /api/v1/ops/stays/monetization-settings:
+    get:
+      operationId: ops_stay_monetization_settings_retrieve
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayMonetizationSettings'
+          description: ''
+    patch:
+      operationId: ops_stay_monetization_settings_update
+      tags:
+      - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStayMonetizationSettingsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedStayMonetizationSettingsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedStayMonetizationSettingsRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayMonetizationSettings'
           description: ''
   /api/v1/ops/stays/money:
     get:
@@ -14973,6 +15185,72 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StayReservation'
+          description: ''
+  /api/v1/ops/stays/subscriptions:
+    get:
+      operationId: ops_stay_subscriptions_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStaySubscriptionPage'
+          description: ''
+  /api/v1/ops/stays/unlocks:
+    get:
+      operationId: ops_stay_unlocks_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: query
+        name: flagged
+        schema:
+          type: boolean
+        description: 'true: only contacts a customer reported as wrong.'
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayUnlockPage'
+          description: ''
+  /api/v1/ops/stays/unlocks/{unlock_id}/replace-credit:
+    post:
+      operationId: ops_stay_unlocks_replace_credit
+      parameters:
+      - in: path
+        name: unlock_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayUnlock'
           description: ''
   /api/v1/ops/stories/:
     get:
@@ -20700,6 +20978,68 @@ paths:
               schema:
                 $ref: '#/components/schemas/PartnerStayEnquiry'
           description: ''
+  /api/v1/partner/stays/featured-slots:
+    get:
+      operationId: partner_stays_featured_slots_list
+      tags:
+      - partner
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StayFeaturedSlot'
+          description: ''
+    post:
+      operationId: partner_stays_featured_slots_purchase
+      tags:
+      - partner
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayFeaturedSlot'
+          description: ''
+  /api/v1/partner/stays/featured-slots/{slot_id}/assign:
+    post:
+      operationId: partner_stays_featured_slots_assign
+      parameters:
+      - in: path
+        name: slot_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - partner
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignFeaturedSlotRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssignFeaturedSlotRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssignFeaturedSlotRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayFeaturedSlot'
+          description: ''
   /api/v1/partner/stays/looks/{look_id}:
     patch:
       operationId: partner_stays_looks_partial_update
@@ -26014,6 +26354,55 @@ paths:
               schema:
                 $ref: '#/components/schemas/Property'
           description: ''
+  /api/v1/stays/{property_id}/contact:
+    get:
+      operationId: stays_contact_retrieve
+      description: What the Contact Owner button should do, and the owner's details
+        once unlocked.
+      parameters:
+      - in: path
+        name: property_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stays
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayContact'
+          description: ''
+  /api/v1/stays/{property_id}/unlock:
+    post:
+      operationId: stays_contact_unlock
+      description: |-
+        Spend a free contact or a plan credit on this property. Repeating it costs nothing.
+
+        ``contact_plan_required`` means the customer has nothing left: show the plans.
+      parameters:
+      - in: path
+        name: property_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stays
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayContact'
+          description: ''
   /api/v1/stays/{property_id}/visit-slots:
     get:
       operationId: stays_visit_slots_list
@@ -26096,6 +26485,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StayBookingQuote'
+          description: ''
+  /api/v1/stays/contact-plans:
+    get:
+      operationId: stays_contact_plans_list
+      tags:
+      - stays
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StayContactPlan'
           description: ''
   /api/v1/stays/enquire:
     post:
@@ -26807,7 +27213,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
         source:
-          $ref: '#/components/schemas/SourceEnum'
+          $ref: '#/components/schemas/AddressSourceEnum'
         confirmed_at:
           type: string
           format: date-time
@@ -26881,7 +27287,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
         source:
-          $ref: '#/components/schemas/SourceEnum'
+          $ref: '#/components/schemas/AddressSourceEnum'
         is_default:
           type: boolean
       required:
@@ -26893,6 +27299,14 @@ components:
       - longitude
       - postal_code
       - state
+    AddressSourceEnum:
+      enum:
+      - MANUAL
+      - REVERSE_GEOCODED
+      type: string
+      description: |-
+        * `MANUAL` - Manual
+        * `REVERSE_GEOCODED` - Reverse geocoded
     AllowedActionsEnum:
       enum:
       - MARK_EN_ROUTE
@@ -27258,6 +27672,16 @@ components:
         * `A7_RENTAL` - A7 rental
         * `A9_STAY` - A9 stay
         * `A10_LISTING` - A10 listing
+    AssignFeaturedSlotRequest:
+      type: object
+      properties:
+        property_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Null empties the slot.
+      required:
+      - property_id
     AssignedProfessional:
       type: object
       description: |-
@@ -31043,6 +31467,11 @@ components:
         cancellation_policy_text:
           type: string
           default: ''
+        address:
+          type: string
+          default: ''
+          description: Full address. Shown to a guest only after they unlock the contact.
+          maxLength: 300
         house_rules:
           type: string
           default: ''
@@ -35077,6 +35506,13 @@ components:
           description: Book for later. Empty means now. Not for Pick up & Drop.
       required:
       - pickup
+    FlagUnlockRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 240
     FulfilmentPlan:
       type: object
       properties:
@@ -35714,6 +36150,24 @@ components:
       description: |-
         * `INDIVIDUAL` - For myself or my home
         * `BUSINESS` - For my business
+    HostPlanUsage:
+      type: object
+      properties:
+        active_properties:
+          type: integer
+        property_limit:
+          type: integer
+          nullable: true
+          description: Null means no limit.
+        featured_slots:
+          type: integer
+        featured_slots_assigned:
+          type: integer
+      required:
+      - active_properties
+      - featured_slots
+      - featured_slots_assigned
+      - property_limit
     HostStaySummary:
       type: object
       properties:
@@ -35774,11 +36228,23 @@ components:
           type: integer
         max_properties:
           type: integer
+        usage:
+          $ref: '#/components/schemas/HostPlanUsage'
+        free_property_limit:
+          type: integer
+        featured_slot_price_paise:
+          type: integer
+        featured_slot_days:
+          type: integer
       required:
       - available_plans
+      - featured_slot_days
+      - featured_slot_price_paise
+      - free_property_limit
       - live_properties_count
       - max_properties
       - subscription
+      - usage
     IconKeyEnum:
       enum:
       - service
@@ -37737,6 +38203,71 @@ components:
         * `DECLINED` - Customer cancelled or moved the visit
         * `EXPIRED` - Customer did not answer in time
         * `WITHDRAWN` - No longer needed
+    MyStayUnlock:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        property:
+          type: string
+          format: uuid
+        property_slug:
+          type: string
+          readOnly: true
+        public_title:
+          type: string
+          readOnly: true
+        still_listed:
+          type: boolean
+          readOnly: true
+        contact:
+          allOf:
+          - $ref: '#/components/schemas/StayOwnerContact'
+          readOnly: true
+        source:
+          $ref: '#/components/schemas/Source1a6Enum'
+        flagged_at:
+          type: string
+          format: date-time
+          nullable: true
+        credit_replaced_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - contact
+      - created_at
+      - id
+      - property
+      - property_slug
+      - public_title
+      - source
+      - still_listed
+    MyStayUnlockPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyStayUnlock'
+      required:
+      - next
+      - previous
+      - results
     Notification:
       type: object
       description: |-
@@ -41471,6 +42002,10 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+        included_featured_slots:
+          type: integer
+          maximum: 32767
+          minimum: 0
         capabilities: {}
         details:
           type: string
@@ -41731,6 +42266,198 @@ components:
       required:
       - name
       - phone_number
+    OpsProperty:
+      type: object
+      description: The real identity, for Operations and the property's own host.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        slug:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        title:
+          type: string
+          readOnly: true
+        description:
+          type: string
+        location_text:
+          type: string
+          maxLength: 180
+        moderation_status:
+          $ref: '#/components/schemas/ModerationStatusEnum'
+        public_state:
+          type: string
+          readOnly: true
+        host_id:
+          type: string
+          format: uuid
+          readOnly: true
+        partner_id:
+          type: string
+          format: uuid
+          readOnly: true
+        host_name:
+          type: string
+          readOnly: true
+        host_phone:
+          type: string
+          readOnly: true
+        is_featured:
+          type: boolean
+          readOnly: true
+        variant:
+          type: string
+          format: uuid
+        structured_fields: {}
+        cancellation_policy_text:
+          type: string
+        house_rules:
+          type: string
+        min_stay_nights:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/PropertyMedia'
+          readOnly: true
+        reviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayReview'
+          readOnly: true
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/Unit'
+          readOnly: true
+        booking_mode:
+          type: string
+          readOnly: true
+        price_period:
+          type: string
+          readOnly: true
+        starting_price:
+          allOf:
+          - $ref: '#/components/schemas/StayPrice'
+          nullable: true
+          readOnly: true
+        booking_enabled:
+          type: boolean
+          readOnly: true
+        custom_amenities:
+          type: array
+          items:
+            type: string
+            maxLength: 30
+            minLength: 2
+          readOnly: true
+          maxItems: 15
+        visit_slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayVisitSlot'
+          readOnly: true
+        room_style:
+          type: string
+          readOnly: true
+        amenities:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayAmenity'
+          readOnly: true
+        highlights:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayHighlight'
+          readOnly: true
+        can_review:
+          type: boolean
+          readOnly: true
+        visits_offered:
+          type: boolean
+          readOnly: true
+        area_latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+          readOnly: true
+        area_longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        address:
+          type: string
+          maxLength: 300
+        public_title:
+          type: string
+          readOnly: true
+          description: What guests see as the title.
+        unlocks_30d:
+          type: integer
+          readOnly: true
+          description: Guests who unlocked this property's contact in the last 30
+            days.
+      required:
+      - amenities
+      - area_latitude
+      - area_longitude
+      - booking_enabled
+      - booking_mode
+      - can_review
+      - created_at
+      - custom_amenities
+      - highlights
+      - host_id
+      - host_name
+      - host_phone
+      - id
+      - is_featured
+      - media
+      - partner_id
+      - price_period
+      - public_state
+      - public_title
+      - reviews
+      - room_style
+      - slug
+      - starting_price
+      - title
+      - units
+      - unlocks_30d
+      - variant
+      - visit_slots
+      - visits_offered
+    OpsPropertyPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsProperty'
+      required:
+      - next
+      - previous
+      - results
     OpsReferralAttribution:
       type: object
       description: 'Operations view: full phone numbers, program version, terms and
@@ -42661,6 +43388,81 @@ components:
       - ride_id
       - ride_state
       - status
+    OpsStayContactPlan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 80
+        price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        credits:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        validity_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - code
+      - credits
+      - id
+      - name
+      - price_paise
+      - validity_days
+    OpsStayContactPlanRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        credits:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        validity_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - code
+      - credits
+      - name
+      - price_paise
+      - validity_days
     OpsStayEnquiryPage:
       type: object
       properties:
@@ -42695,6 +43497,139 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StayReservation'
+      required:
+      - next
+      - previous
+      - results
+    OpsStaySubscription:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        plan:
+          allOf:
+          - $ref: '#/components/schemas/StaySubscriptionPlan'
+          readOnly: true
+        payment_attempt_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          $ref: '#/components/schemas/Status638Enum'
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        grace_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        host_name:
+          type: string
+          readOnly: true
+        host_phone:
+          type: string
+          readOnly: true
+      required:
+      - created_at
+      - host_name
+      - host_phone
+      - id
+      - payment_attempt_id
+      - plan
+    OpsStaySubscriptionPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsStaySubscription'
+      required:
+      - next
+      - previous
+      - results
+    OpsStayUnlock:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+        customer_name:
+          type: string
+          readOnly: true
+        customer_phone:
+          type: string
+          readOnly: true
+        property:
+          type: string
+          format: uuid
+        property_title:
+          type: string
+          readOnly: true
+        source:
+          $ref: '#/components/schemas/Source1a6Enum'
+        flagged_at:
+          type: string
+          format: date-time
+          nullable: true
+        flag_reason:
+          type: string
+          maxLength: 240
+        credit_replaced_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - customer
+      - customer_name
+      - customer_phone
+      - id
+      - property
+      - property_title
+      - source
+    OpsStayUnlockPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsStayUnlock'
       required:
       - next
       - previous
@@ -43134,6 +44069,8 @@ components:
       - A7_RENTAL_BOOKING
       - A9_STAY_SUBSCRIPTION
       - RIDE_CAPTAIN_PASS
+      - A9_STAY_CONTACT_PLAN
+      - A9_STAY_FEATURED_SLOT
       type: string
       description: |-
         * `BOOKING_GROUP` - Booking group
@@ -43153,6 +44090,8 @@ components:
         * `A7_RENTAL_BOOKING` - A7 rental booking
         * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
         * `RIDE_CAPTAIN_PASS` - Ride captain pass
+        * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
+        * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
     Parcel:
       type: object
       description: The parcel block on a ride, as the booker sees it.
@@ -45873,7 +46812,7 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
         title:
           type: string
-          maxLength: 180
+          readOnly: true
         description:
           type: string
         location_text:
@@ -45897,6 +46836,9 @@ components:
           readOnly: true
         host_phone:
           type: string
+          readOnly: true
+        is_featured:
+          type: boolean
           readOnly: true
         variant:
           type: string
@@ -45987,6 +46929,18 @@ components:
           type: string
           format: date-time
           readOnly: true
+        address:
+          type: string
+          maxLength: 300
+        public_title:
+          type: string
+          readOnly: true
+          description: What guests see as the title.
+        unlocks_30d:
+          type: integer
+          readOnly: true
+          description: Guests who unlocked this property's contact in the last 30
+            days.
         managed_floors:
           type: array
           items:
@@ -46033,11 +46987,13 @@ components:
       - host_name
       - host_phone
       - id
+      - is_featured
       - managed_floors
       - media
       - partner_id
       - price_period
       - public_state
+      - public_title
       - review_on_publish
       - reviews
       - room_style
@@ -46045,6 +47001,7 @@ components:
       - starting_price
       - title
       - units
+      - unlocks_30d
       - variant
       - visit_blocked_dates
       - visit_slots
@@ -47304,7 +48261,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
         source:
-          $ref: '#/components/schemas/SourceEnum'
+          $ref: '#/components/schemas/AddressSourceEnum'
         is_default:
           type: boolean
     PatchedCaptainPassPlanOpsRequest:
@@ -47674,6 +48631,36 @@ components:
           minimum: 0
         is_published:
           type: boolean
+    PatchedOpsStayContactPlanRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        credits:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        validity_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          maximum: 32767
+          minimum: 0
     PatchedOpsUpdateStaySubscriptionPlanRequest:
       type: object
       properties:
@@ -47691,6 +48678,10 @@ components:
           maximum: 32767
           minimum: 0
         max_properties:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        included_featured_slots:
           type: integer
           maximum: 32767
           minimum: 0
@@ -47920,6 +48911,33 @@ components:
           writeOnly: true
           minLength: 1
           maxLength: 16
+    PatchedStayMonetizationSettingsRequest:
+      type: object
+      properties:
+        free_contacts:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        daily_unlock_limit:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        free_property_limit:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        grace_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        featured_slot_price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        featured_slot_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
     PatchedUpdateAssetRequest:
       type: object
       description: Fields the owner can edit on an existing ad. All optional — only
@@ -48019,6 +49037,9 @@ components:
         min_stay_nights:
           type: integer
           minimum: 1
+        address:
+          type: string
+          maxLength: 300
     PatchedUpdateRoomRequest:
       type: object
       properties:
@@ -50235,6 +51256,8 @@ components:
       - title
     Property:
       type: object
+      description: A property as guests see it. See :class:`_PublicIdentityMixin`
+        for what is hidden.
       properties:
         id:
           type: string
@@ -50246,7 +51269,8 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
         title:
           type: string
-          maxLength: 180
+          readOnly: true
+          description: Public title; the real name is private.
         description:
           type: string
         location_text:
@@ -50268,8 +51292,13 @@ components:
         host_name:
           type: string
           readOnly: true
+          description: Always 'Verified owner'.
         host_phone:
           type: string
+          readOnly: true
+          description: Always empty; see /contact.
+        is_featured:
+          type: boolean
           readOnly: true
         variant:
           type: string
@@ -50374,6 +51403,7 @@ components:
       - host_name
       - host_phone
       - id
+      - is_featured
       - media
       - partner_id
       - price_period
@@ -50425,27 +51455,14 @@ components:
       - created_at
       - id
       - url
-    PropertyPage:
-      type: object
-      properties:
-        next:
-          type: string
-          format: uri
-          nullable: true
-        previous:
-          type: string
-          format: uri
-          nullable: true
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/Property'
-      required:
-      - next
-      - previous
-      - results
     PropertySummary:
       type: object
+      description: |-
+        The real title, owner name and number stay hidden from guests.
+
+        ``title`` is the public title ("Boys PG in Gachibowli"), ``host_name`` is
+        :data:`OWNER_LABEL` and ``host_phone`` is empty. The real values come from
+        ``GET /stays/{id}/contact`` once the guest unlocks the property.
       properties:
         id:
           type: string
@@ -50457,7 +51474,8 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
         title:
           type: string
-          maxLength: 180
+          readOnly: true
+          description: Public title; the real name is private.
         description:
           type: string
         location_text:
@@ -50470,6 +51488,10 @@ components:
           readOnly: true
         host_name:
           type: string
+          readOnly: true
+          description: Always 'Verified owner'.
+        is_featured:
+          type: boolean
           readOnly: true
         variant:
           type: string
@@ -50546,6 +51568,7 @@ components:
       - distance_km
       - host_name
       - id
+      - is_featured
       - media
       - price_period
       - public_state
@@ -52004,6 +53027,8 @@ components:
       - A7_RENTAL_BOOKING
       - A9_STAY_SUBSCRIPTION
       - RIDE_CAPTAIN_PASS
+      - A9_STAY_CONTACT_PLAN
+      - A9_STAY_FEATURED_SLOT
       type: string
       description: |-
         * `BOOKING_GROUP` - Booking group
@@ -52023,6 +53048,8 @@ components:
         * `A7_RENTAL_BOOKING` - A7 rental booking
         * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
         * `RIDE_CAPTAIN_PASS` - Ride captain pass
+        * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
+        * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
     PushDevice:
       type: object
       properties:
@@ -53667,6 +54694,8 @@ components:
             * `A7_RENTAL_BOOKING` - A7 rental booking
             * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
             * `RIDE_CAPTAIN_PASS` - Ride captain pass
+            * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
+            * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
           readOnly: true
           oneOf:
           - $ref: '#/components/schemas/PaidForEnum'
@@ -57952,14 +58981,14 @@ components:
           maxLength: 2000
       required:
       - resolution_note
-    SourceEnum:
+    Source1a6Enum:
       enum:
-      - MANUAL
-      - REVERSE_GEOCODED
+      - FREE
+      - PLAN
       type: string
       description: |-
-        * `MANUAL` - Manual
-        * `REVERSE_GEOCODED` - Reverse geocoded
+        * `FREE` - Free contact
+        * `PLAN` - Plan credit
     StageCorrectionRequest:
       type: object
       properties:
@@ -58243,6 +59272,19 @@ components:
       - kind
       - sha256
       - size_bytes
+    StartContactPlanPurchaseRequest:
+      type: object
+      properties:
+        plan_id:
+          type: string
+          format: uuid
+        property_id:
+          type: string
+          format: uuid
+          description: Unlocked as soon as the payment is captured.
+      required:
+      - plan_id
+      - property_id
     StartOtp:
       type: object
       description: |-
@@ -58389,6 +59431,20 @@ components:
         * `RESERVED` - Reserved
         * `CAPTURED` - Captured
         * `RELEASED` - Released
+    Status638Enum:
+      enum:
+      - PENDING_ACTIVATION
+      - ACTIVE
+      - GRACE
+      - EXPIRED
+      - CANCELLED
+      type: string
+      description: |-
+        * `PENDING_ACTIVATION` - Pending activation
+        * `ACTIVE` - Active
+        * `GRACE` - Grace period
+        * `EXPIRED` - Expired
+        * `CANCELLED` - Cancelled
     Status8ebEnum:
       enum:
       - SUBMITTED
@@ -58453,6 +59509,16 @@ components:
       description: |-
         * `OPEN` - Open
         * `RESOLVED` - Resolved
+    StatusF44Enum:
+      enum:
+      - PENDING
+      - ACTIVE
+      - EXPIRED
+      type: string
+      description: |-
+        * `PENDING` - Awaiting payment
+        * `ACTIVE` - Active
+        * `EXPIRED` - Expired
     StayAmenity:
       type: object
       properties:
@@ -58575,6 +59641,114 @@ components:
       - property_id
       - space_id
       - starts_at
+    StayContact:
+      type: object
+      properties:
+        unlock_state:
+          $ref: '#/components/schemas/StayUnlockState'
+        contact:
+          allOf:
+          - $ref: '#/components/schemas/StayOwnerContact'
+          nullable: true
+      required:
+      - contact
+      - unlock_state
+    StayContactBalance:
+      type: object
+      properties:
+        free_remaining:
+          type: integer
+        plan_credits_remaining:
+          type: integer
+        plan_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        plan_name:
+          type: string
+        unlocked_count:
+          type: integer
+      required:
+      - free_remaining
+      - plan_credits_remaining
+      - plan_ends_at
+      - plan_name
+      - unlocked_count
+    StayContactPass:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        plan_name:
+          type: string
+          readOnly: true
+        payment_attempt_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          $ref: '#/components/schemas/StatusF44Enum'
+        credits_total:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        credits_used:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        credits_remaining:
+          type: integer
+          readOnly: true
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - credits_remaining
+      - credits_total
+      - id
+      - payment_attempt_id
+      - plan_name
+    StayContactPlan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 80
+        price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        credits:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        validity_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - code
+      - credits
+      - id
+      - name
+      - price_paise
+      - validity_days
     StayEnquiry:
       type: object
       properties:
@@ -58713,6 +59887,61 @@ components:
         * `EXPIRED` - Expired
         * `CONFIRMED` - Confirmed
         * `CANCELLED` - Cancelled
+    StayFeaturedSlot:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        source:
+          $ref: '#/components/schemas/StayFeaturedSlotSourceEnum'
+        status:
+          $ref: '#/components/schemas/StatusF44Enum'
+        property:
+          type: string
+          format: uuid
+          nullable: true
+        property_title:
+          type: string
+          readOnly: true
+          default: ''
+        assigned_at:
+          type: string
+          format: date-time
+          nullable: true
+        reassign_available_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        payment_attempt_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - payment_attempt_id
+      - property_title
+      - reassign_available_at
+      - source
+    StayFeaturedSlotSourceEnum:
+      enum:
+      - INCLUDED
+      - PAID
+      type: string
+      description: |-
+        * `INCLUDED` - Included in plan
+        * `PAID` - Purchased
     StayHighlight:
       type: object
       properties:
@@ -58794,6 +60023,70 @@ components:
       required:
       - action
       - reason
+    StayMonetizationSettings:
+      type: object
+      properties:
+        free_contacts:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        daily_unlock_limit:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        free_property_limit:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        grace_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        featured_slot_price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        featured_slot_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - updated_at
+    StayOwnerContact:
+      type: object
+      properties:
+        property_name:
+          type: string
+        owner_name:
+          type: string
+        phone:
+          type: string
+        whatsapp:
+          type: string
+        address:
+          type: string
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+      required:
+      - address
+      - latitude
+      - longitude
+      - owner_name
+      - phone
+      - property_name
+      - whatsapp
     StayPhotoUpload:
       type: object
       properties:
@@ -59219,8 +60512,13 @@ components:
           allOf:
           - $ref: '#/components/schemas/StaySubscriptionPlan'
           readOnly: true
+        payment_attempt_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         status:
-          $ref: '#/components/schemas/StaySubscriptionStatusEnum'
+          $ref: '#/components/schemas/Status638Enum'
         starts_at:
           type: string
           format: date-time
@@ -59240,6 +60538,7 @@ components:
       required:
       - created_at
       - id
+      - payment_attempt_id
       - plan
     StaySubscriptionPlan:
       type: object
@@ -59268,6 +60567,10 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+        included_featured_slots:
+          type: integer
+          maximum: 32767
+          minimum: 0
         capabilities: {}
         details:
           type: string
@@ -59288,20 +60591,6 @@ components:
       - name
       - price_paise
       - updated_at
-    StaySubscriptionStatusEnum:
-      enum:
-      - PENDING_ACTIVATION
-      - ACTIVE
-      - GRACE
-      - EXPIRED
-      - CANCELLED
-      type: string
-      description: |-
-        * `PENDING_ACTIVATION` - Pending activation
-        * `ACTIVE` - Active
-        * `GRACE` - Grace period
-        * `EXPIRED` - Expired
-        * `CANCELLED` - Cancelled
     StayTaxonomyService:
       type: object
       properties:
@@ -59377,6 +60666,56 @@ components:
       - room_name_suggestions
       - room_schema
       - room_style
+    StayUnlockState:
+      type: object
+      properties:
+        is_unlocked:
+          type: boolean
+        next_action:
+          allOf:
+          - $ref: '#/components/schemas/StayUnlockStateNextActionEnum'
+          description: |-
+            What the Contact Owner button does next.
+
+            * `UNLOCKED` - UNLOCKED
+            * `UNAVAILABLE` - UNAVAILABLE
+            * `SIGN_IN` - SIGN_IN
+            * `USE_FREE` - USE_FREE
+            * `USE_PLAN` - USE_PLAN
+            * `BUY_PLAN` - BUY_PLAN
+        free_remaining:
+          type: integer
+        plan_credits_remaining:
+          type: integer
+        plan_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        plan_name:
+          type: string
+      required:
+      - free_remaining
+      - is_unlocked
+      - next_action
+      - plan_credits_remaining
+      - plan_ends_at
+      - plan_name
+    StayUnlockStateNextActionEnum:
+      enum:
+      - UNLOCKED
+      - UNAVAILABLE
+      - SIGN_IN
+      - USE_FREE
+      - USE_PLAN
+      - BUY_PLAN
+      type: string
+      description: |-
+        * `UNLOCKED` - UNLOCKED
+        * `UNAVAILABLE` - UNAVAILABLE
+        * `SIGN_IN` - SIGN_IN
+        * `USE_FREE` - USE_FREE
+        * `USE_PLAN` - USE_PLAN
+        * `BUY_PLAN` - BUY_PLAN
     StayVisit:
       type: object
       description: |-

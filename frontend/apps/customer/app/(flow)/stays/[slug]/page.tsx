@@ -221,7 +221,7 @@ export default function StayDetailPage() {
             </h1>
 
             <p className="mt-1 text-xs text-text-secondary font-medium">
-              Hosted by <strong className="text-text font-bold">{property.host_name}</strong>
+              Listed by a <strong className="text-text font-bold">verified owner</strong>
             </p>
 
             {property.location_text && (
@@ -451,10 +451,10 @@ export default function StayDetailPage() {
 
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
         <p className="min-w-0 flex-1 text-sm font-bold text-text">{startingPriceText(property)}</p>
-        <Button className="min-h-11" onClick={() => { setActionMode("enquire"); setActionOpen(true); }}>Enquire</Button>
+        <Button className="min-h-11" onClick={() => { setActionMode("enquire"); setActionOpen(true); }}>Contact Owner</Button>
         <Button variant="secondary" className="min-h-11" disabled={!property.visits_offered} onClick={() => { setActionMode("visit"); setActionOpen(true); }}>Visit</Button>
       </div>
-      <Sheet open={actionOpen} onOpenChange={setActionOpen} title={actionMode === "visit" ? "Book a visit" : "Enquire"}>
+      <Sheet open={actionOpen} onOpenChange={setActionOpen} title={actionMode === "visit" ? "Book a visit" : "Contact the owner"}>
         <StayActionPanel key={`${actionMode}-${selectedUnitId}`} property={property} initialUnitId={selectedUnitId} initialLookId={selectedLookId} initialMode={actionMode} embedded />
       </Sheet>
 

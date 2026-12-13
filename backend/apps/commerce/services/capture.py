@@ -358,7 +358,7 @@ def _validate_payment_amount(*, attempt: PaymentAttempt, payment: ProviderPaymen
 
 
 @transaction.atomic
-def apply_provider_payment(  # noqa: PLR0911, PLR0912
+def apply_provider_payment(  # noqa: PLR0911, PLR0912, PLR0915
     *, payment: ProviderPayment, provider_code: str | None = None
 ) -> Order | None:
     attempts = PaymentAttempt.objects.filter(provider_order_id=payment.provider_order_id)
@@ -418,6 +418,16 @@ def apply_provider_payment(  # noqa: PLR0911, PLR0912
             from apps.stay.services import complete_stay_subscription_payment  # noqa: PLC0415
 
             complete_stay_subscription_payment(payment_attempt_id=attempt.id)
+            return None
+        if attempt.purpose == PaymentAttempt.Purpose.A9_STAY_CONTACT_PLAN:
+            from apps.stay.monetisation import complete_contact_plan_payment  # noqa: PLC0415
+
+            complete_contact_plan_payment(payment_attempt_id=attempt.id)
+            return None
+        if attempt.purpose == PaymentAttempt.Purpose.A9_STAY_FEATURED_SLOT:
+            from apps.stay.monetisation import complete_featured_slot_payment  # noqa: PLC0415
+
+            complete_featured_slot_payment(payment_attempt_id=attempt.id)
             return None
         if attempt.purpose == PaymentAttempt.Purpose.RIDE_CAPTAIN_PASS:
             from apps.rides.services import complete_pass_payment  # noqa: PLC0415

@@ -84,6 +84,7 @@ addopts = [
 ]
 markers = [
   "integration: requires PostgreSQL and Redis",
+  "contact_gate: keep the Stays unlock-before-enquiry rule on (tests/conftest.py)",
 ]
 
 [tool.coverage.run]

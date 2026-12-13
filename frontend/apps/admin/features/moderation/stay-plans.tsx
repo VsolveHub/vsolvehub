@@ -20,6 +20,7 @@ export type Draft = {
   price: string;
   durationDays: string;
   maxProperties: string;
+  featuredSlots: string;
   details: string;
   isActive: boolean;
 };
@@ -29,7 +30,8 @@ const EMPTY: Draft = {
   name: "",
   price: "",
   durationDays: "30",
-  maxProperties: "2",
+  maxProperties: "0",
+  featuredSlots: "0",
   details: "",
   isActive: true,
 };
@@ -41,6 +43,7 @@ function toDraft(plan: OpsStaySubscriptionPlan): Draft {
     price: String((plan.price_paise ?? 0) / 100),
     durationDays: String(plan.duration_days ?? 30),
     maxProperties: String(plan.max_properties ?? 0),
+    featuredSlots: String(plan.included_featured_slots ?? 0),
     details: plan.details ?? "",
     isActive: plan.is_active ?? true,
   };
@@ -58,6 +61,7 @@ export function validatePlanDraft(
   const price = rupeesToPaise(draft.price);
   const duration = wholeNumber(draft.durationDays);
   const maxProperties = wholeNumber(draft.maxProperties);
+  const featuredSlots = wholeNumber(draft.featuredSlots);
   if (isNew && !/^[a-z0-9_-]+$/i.test(draft.code.trim())) {
     return { error: "The code is letters, numbers, dashes or underscores, for example pro-monthly." };
   }
@@ -65,6 +69,7 @@ export function validatePlanDraft(
   if (price === null) return { error: "Type the price in rupees, for example 499." };
   if (!duration) return { error: "Type how many days the plan lasts, for example 30." };
   if (maxProperties === null) return { error: "Type how many properties it allows. 0 means no limit." };
+  if (featuredSlots === null) return { error: "Type how many featured slots it includes, or 0." };
   return {
     body: {
       code: draft.code.trim(),
@@ -72,6 +77,7 @@ export function validatePlanDraft(
       price_paise: price,
       duration_days: duration,
       max_properties: maxProperties,
+      included_featured_slots: featuredSlots,
       details: draft.details.trim(),
       is_active: draft.isActive,
     },
@@ -101,6 +107,7 @@ export function StayPlans() {
             price_paise: body.price_paise,
             duration_days: body.duration_days,
             max_properties: body.max_properties,
+            included_featured_slots: body.included_featured_slots,
             details: body.details,
             is_active: body.is_active,
           }),
@@ -125,8 +132,9 @@ export function StayPlans() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-text-secondary">
-          Hosts pick one of the active plans in their portal. Turning a plan off hides it from new
-          hosts; current subscribers keep it until it runs out.
+          Every host lists their first properties free (see Contacts &amp; rules). The active plan here
+          is what they upgrade to. Turning a plan off hides it from new hosts; current subscribers
+          keep it until it runs out.
         </p>
         <Button onClick={() => open("new")}>New plan</Button>
       </div>
@@ -156,6 +164,7 @@ export function StayPlans() {
               </p>
               <p className="text-sm text-text-secondary">
                 {plan.max_properties ? `Up to ${plan.max_properties} properties` : "Unlimited properties"}
+                {plan.included_featured_slots ? ` · ${plan.included_featured_slots} featured slots` : ""}
               </p>
               {plan.details ? <p className="text-sm">{plan.details}</p> : null}
               <div className="mt-auto pt-2">
@@ -194,7 +203,7 @@ export function StayPlans() {
           <Field label="Name" required>
             <Input value={draft.name} maxLength={80} placeholder="Pro" onChange={(e) => set({ name: e.target.value })} />
           </Field>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <Field label="Price (₹)" required>
               <Input inputMode="decimal" value={draft.price} onChange={(e) => set({ price: e.target.value })} />
             </Field>
@@ -203,6 +212,9 @@ export function StayPlans() {
             </Field>
             <Field label="Properties" required description="0 = no limit">
               <Input inputMode="numeric" value={draft.maxProperties} onChange={(e) => set({ maxProperties: e.target.value })} />
+            </Field>
+            <Field label="Featured slots" required description="Included">
+              <Input inputMode="numeric" value={draft.featuredSlots} onChange={(e) => set({ featuredSlots: e.target.value })} />
             </Field>
           </div>
           <Field label="Details">

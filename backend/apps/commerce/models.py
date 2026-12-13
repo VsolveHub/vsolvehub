@@ -153,6 +153,8 @@ CHECKOUT_FREE_PURPOSES = (
     "A7_RENTAL_BOOKING",
     "A9_STAY_SUBSCRIPTION",
     "RIDE_CAPTAIN_PASS",
+    "A9_STAY_CONTACT_PLAN",
+    "A9_STAY_FEATURED_SLOT",
 )
 
 
@@ -206,6 +208,10 @@ class PaymentAttempt(models.Model):
         A9_STAY_SUBSCRIPTION = "A9_STAY_SUBSCRIPTION", "A9 stay subscription"
         #: A ride captain's daily pass (VSolve Rides).
         RIDE_CAPTAIN_PASS = "RIDE_CAPTAIN_PASS", "Ride captain pass"
+        #: A9: a customer's contact plan. Capture activates the pass and unlocks one property.
+        A9_STAY_CONTACT_PLAN = "A9_STAY_CONTACT_PLAN", "A9 stay contact plan"
+        #: A9: one paid featured slot for a host, valid on its own end date.
+        A9_STAY_FEATURED_SLOT = "A9_STAY_FEATURED_SLOT", "A9 stay featured slot"
 
     #: Purposes that are charged outside a cart and therefore carry no `CheckoutSession`. Bound
     #: from the module-level tuple, which the check constraint below reads from the same name, so

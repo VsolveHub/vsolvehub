@@ -340,6 +340,22 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
         "Your booking is complete",
         "Your booking #{booking_id} is completed. Thank you for choosing V Solve Hub.",
     ),
+    "stay_contact_unlocked": (
+        "A guest unlocked your contact",
+        "Someone looking at {property_title} has your number and may call you soon.",
+    ),
+    "stay_subscription_expiring": (
+        "Your {plan_name} plan ends in {days} days",
+        "Renew to keep unlimited properties and your featured slots.",
+    ),
+    "stay_subscription_grace": (
+        "Your {plan_name} plan has ended",
+        "Everything stays as it is for a few more days. Renew now to keep your benefits.",
+    ),
+    "stay_subscription_expired": (
+        "You're back on the free plan",
+        "Properties above the free limit were paused. Renew {plan_name} to put them back live.",
+    ),
     "stay_enquiry_responded": (
         "Host responded to your enquiry for {property_title}",
         "{host_name} replied: {response_text}",

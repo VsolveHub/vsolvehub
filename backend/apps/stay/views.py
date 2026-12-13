@@ -47,6 +47,7 @@ from apps.stay.serializers import (
     MarkRoomBookedSerializer,
     OpsCancelStayReservationSerializer,
     OpsCreateStaySubscriptionPlanSerializer,
+    OpsPropertySerializer,
     OpsUpdateStaySubscriptionPlanSerializer,
     PartnerPropertySerializer,
     PartnerReservationActionSerializer,
@@ -719,7 +720,7 @@ class OpsStayCollectionView(APIView):
             ),
             CURSOR_PARAMETER,
         ],
-        responses=page_serializer(PropertySerializer, "PropertyPage"),
+        responses=page_serializer(OpsPropertySerializer, "OpsPropertyPage"),
     )
     def get(self, request: Any) -> Response:
         rows = (
@@ -740,14 +741,14 @@ class OpsStayCollectionView(APIView):
                 raise ValidationError({"moderation_status": ["That is not a listing status."]})
             rows = rows.filter(moderation_status=wanted)
         return paginated(
-            request, self, rows, PropertySerializer, pagination=OperationsNewestFirstPagination
+            request, self, rows, OpsPropertySerializer, pagination=OperationsNewestFirstPagination
         )
 
 
 class OpsStayModerateView(APIView):
     permission_classes = (IsOperationsUser,)
 
-    @extend_schema(request=StayModerationSerializer, responses=PropertySerializer)
+    @extend_schema(request=StayModerationSerializer, responses=OpsPropertySerializer)
     def post(self, request: Any, property_id: UUID) -> Response:
         ser = StayModerationSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
@@ -761,7 +762,7 @@ class OpsStayModerateView(APIView):
             )
         except StayStateError as exc:
             return _error(exc)
-        return Response(PropertySerializer(prop).data)
+        return Response(OpsPropertySerializer(prop).data)
 
 
 class StayReserveView(APIView):
@@ -1387,20 +1388,22 @@ class PartnerStaySubscriptionView(APIView):
         responses=HostSubscriptionStatusSerializer,
     )
     def get(self, request: Any) -> Response:
+        from apps.stay.monetisation import get_settings, plan_usage  # noqa: PLC0415
+
         partner = _partner(request.user)
         sub = _active_stay_subscription(partner)
-        plans = StaySubscriptionPlan.objects.none()
-        live_count = Property.objects.filter(
-            host=partner,
-            moderation_status=Property.ModerationStatus.APPROVED,
-            listing_status=Property.ListingStatus.LIVE,
-        ).count()
-        max_props = sub.plan.max_properties if sub else 0
+        plans = StaySubscriptionPlan.objects.filter(is_active=True).order_by("price_paise")
+        usage = plan_usage(partner)
+        settings_row = get_settings()
         data = {
             "subscription": StaySubscriptionSerializer(sub).data if sub else None,
             "available_plans": StaySubscriptionPlanSerializer(plans, many=True).data,
-            "live_properties_count": live_count,
-            "max_properties": max_props,
+            "live_properties_count": usage["active_properties"],
+            "max_properties": usage["property_limit"] or 0,
+            "usage": usage,
+            "free_property_limit": settings_row.free_property_limit,
+            "featured_slot_price_paise": settings_row.featured_slot_price_paise,
+            "featured_slot_days": settings_row.featured_slot_days,
         }
         return Response(HostSubscriptionStatusSerializer(data).data)
 
@@ -1416,9 +1419,8 @@ class PartnerStaySubscriptionView(APIView):
         plan = get_object_or_404(
             StaySubscriptionPlan, id=ser.validated_data["plan_id"], is_active=True
         )
-        idempotency_key = (
-            request.headers.get("Idempotency-Key")
-            or f"stay-sub:{partner.id}:{plan.id}:{timezone.now().timestamp()}"
+        idempotency_key = request.headers.get("Idempotency-Key") or (
+            f"{plan.id}:{timezone.now().timestamp()}"
         )
         try:
             sub = start_stay_subscription_purchase(

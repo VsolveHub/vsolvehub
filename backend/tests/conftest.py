@@ -1,6 +1,7 @@
 """Fixtures shared across app test packages."""
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 from pytest_django.fixtures import SettingsWrapper
 
 #: Wider than the furthest bookable visit (`M1_SCHEDULED_MAX_DAYS`) plus slack.
@@ -24,3 +25,22 @@ def partner_gates_open(settings: SettingsWrapper) -> None:
 
     settings.M1_EN_ROUTE_OPENS_MINUTES = _WIDE_OPEN_MINUTES
     settings.M1_ARRIVAL_OPENS_MINUTES = _WIDE_OPEN_MINUTES
+
+
+@pytest.fixture(autouse=True)
+def _stay_contact_gate_off(request: pytest.FixtureRequest, monkeypatch: MonkeyPatch) -> None:
+    """Let Stays tests about enquiries, visits and bookings skip the unlock step.
+
+    Since 0033 a guest unlocks the owner's contact before they can enquire, visit or reserve.
+    Most flow tests are about what happens after that, so the check is off for them. Tests of
+    the gate itself are marked ``@pytest.mark.contact_gate`` and keep it on
+    (`tests/stay/test_contact_unlock.py`).
+    """
+    if request.node.get_closest_marker("contact_gate"):
+        return
+
+    def _allow(_customer: object, _prop: object) -> None:
+        return None
+
+    for module in ("apps.stay.services", "apps.stay.visits", "apps.stay.platform"):
+        monkeypatch.setattr(f"{module}.require_unlocked", _allow)

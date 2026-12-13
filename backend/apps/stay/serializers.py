@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -14,7 +14,12 @@ from apps.stay.models import (
     PropertyMedia,
     Room,
     RoomLook,
+    StayContactPass,
+    StayContactPlan,
+    StayContactUnlock,
     StayEnquiry,
+    StayFeaturedSlot,
+    StayMonetizationSettings,
     StayReservation,
     StayReview,
     StaySubscription,
@@ -23,6 +28,7 @@ from apps.stay.models import (
     Unit,
     UnitMedia,
     VisitSlot,
+    public_title,
 )
 
 
@@ -283,12 +289,44 @@ def _extract_room_style(obj: Property) -> str:
     return room_style_for_property(obj)
 
 
-class PropertySummarySerializer(serializers.ModelSerializer[Property]):
+#: What guests see in place of the owner's name until they unlock the contact.
+OWNER_LABEL = "Verified owner"
+
+
+class _PublicIdentityMixin:
+    """The real title, owner name and number stay hidden from guests.
+
+    ``title`` is the public title ("Boys PG in Gachibowli"), ``host_name`` is
+    :data:`OWNER_LABEL` and ``host_phone`` is empty. The real values come from
+    ``GET /stays/{id}/contact`` once the guest unlocks the property.
+    """
+
+    def get_title(self, obj: Property) -> str:
+        return public_title(obj)
+
+    def get_host_name(self, _obj: Property) -> str:
+        return OWNER_LABEL
+
+    def get_host_phone(self, _obj: Property) -> str:
+        return ""
+
+    def get_is_featured(self, obj: Property) -> bool:
+        annotated = getattr(obj, "is_featured", None)
+        if annotated is not None:
+            return bool(annotated)
+        from apps.stay.monetisation import featured_property_ids  # noqa: PLC0415
+
+        return featured_property_ids().filter(property=obj).exists()
+
+
+class PropertySummarySerializer(_PublicIdentityMixin, serializers.ModelSerializer[Property]):
+    title = serializers.SerializerMethodField(help_text="Public title; the real name is private.")
+    is_featured = serializers.SerializerMethodField()
     starting_price = serializers.SerializerMethodField()
     booking_enabled = serializers.SerializerMethodField()
     custom_amenities = CustomAmenitiesField(read_only=True)
     public_state = serializers.CharField(read_only=True)
-    host_name = serializers.CharField(source="host.display_name", read_only=True)
+    host_name = serializers.SerializerMethodField(help_text="Always 'Verified owner'.")
     media = PropertyMediaSerializer(many=True, read_only=True)
     units = UnitSerializer(many=True, read_only=True)
     booking_mode = serializers.SerializerMethodField()
@@ -310,6 +348,7 @@ class PropertySummarySerializer(serializers.ModelSerializer[Property]):
             "moderation_status",
             "public_state",
             "host_name",
+            "is_featured",
             "variant",
             "structured_fields",
             "min_stay_nights",
@@ -386,16 +425,20 @@ class StayVisitSlotSerializer(serializers.ModelSerializer[VisitSlot]):
         fields = ("id", "weekday", "start_time", "end_time")
 
 
-class PropertySerializer(serializers.ModelSerializer[Property]):
+class PropertySerializer(_PublicIdentityMixin, serializers.ModelSerializer[Property]):
+    """A property as guests see it. See :class:`_PublicIdentityMixin` for what is hidden."""
+
+    title = serializers.SerializerMethodField(help_text="Public title; the real name is private.")
+    is_featured = serializers.SerializerMethodField()
     starting_price = serializers.SerializerMethodField()
     booking_enabled = serializers.SerializerMethodField()
     custom_amenities = CustomAmenitiesField(read_only=True)
     visit_slots = serializers.SerializerMethodField()
     public_state = serializers.CharField(read_only=True)
-    host_name = serializers.CharField(source="host.display_name", read_only=True)
+    host_name = serializers.SerializerMethodField(help_text="Always 'Verified owner'.")
     host_id = serializers.UUIDField(source="host.id", read_only=True)
     partner_id = serializers.UUIDField(source="host.id", read_only=True)
-    host_phone = serializers.CharField(source="host.user.phone_number", read_only=True)
+    host_phone = serializers.SerializerMethodField(help_text="Always empty; see /contact.")
     media = PropertyMediaSerializer(many=True, read_only=True)
     reviews = StayReviewSerializer(many=True, read_only=True)
     units = UnitSerializer(many=True, read_only=True)
@@ -427,6 +470,7 @@ class PropertySerializer(serializers.ModelSerializer[Property]):
             "partner_id",
             "host_name",
             "host_phone",
+            "is_featured",
             "variant",
             "structured_fields",
             "cancellation_policy_text",
@@ -527,7 +571,34 @@ class PropertyPinFields(serializers.Serializer[dict[str, Any]]):
         return attrs
 
 
-class PartnerPropertySerializer(PropertySerializer):
+class OpsPropertySerializer(PropertySerializer):
+    """The real identity, for Operations and the property's own host."""
+
+    # The guest serializer computes these; Operations and the host read the real values.
+    title = serializers.CharField(read_only=True)  # type: ignore[assignment]
+    host_name = serializers.CharField(  # type: ignore[assignment]
+        source="host.display_name", read_only=True
+    )
+    host_phone = serializers.CharField(  # type: ignore[assignment]
+        source="host.user.phone_number", read_only=True
+    )
+    public_title = serializers.SerializerMethodField(help_text="What guests see as the title.")
+    unlocks_30d = serializers.SerializerMethodField(
+        help_text="Guests who unlocked this property's contact in the last 30 days."
+    )
+
+    class Meta(PropertySerializer.Meta):
+        fields = (*PropertySerializer.Meta.fields, "address", "public_title", "unlocks_30d")
+
+    def get_public_title(self, obj: Property) -> str:
+        return public_title(obj)
+
+    def get_unlocks_30d(self, obj: Property) -> int:
+        since = timezone.now() - timedelta(days=30)
+        return obj.contact_unlocks.filter(created_at__gte=since).count()
+
+
+class PartnerPropertySerializer(OpsPropertySerializer):
     """The host's own view: every room (inactive too), the Operations note and the listing switch.
 
     Guests never see the note, inactive rooms or a paused/archived property.
@@ -545,9 +616,9 @@ class PartnerPropertySerializer(PropertySerializer):
     visit_slots = serializers.SerializerMethodField()
     visit_blocked_dates = serializers.SerializerMethodField()
 
-    class Meta(PropertySerializer.Meta):
+    class Meta(OpsPropertySerializer.Meta):
         fields = (
-            *PropertySerializer.Meta.fields,
+            *OpsPropertySerializer.Meta.fields,
             "managed_floors",
             "review_on_publish",
             # The exact pin, for the host only. Guests get `area_latitude`/`area_longitude`.
@@ -629,6 +700,13 @@ class CreatePropertySerializer(PropertyPinFields):
     sharing_count = serializers.IntegerField(min_value=1, required=False, default=1)
     structured_fields = serializers.JSONField(required=False, default=dict)
     cancellation_policy_text = serializers.CharField(required=False, allow_blank=True, default="")
+    address = serializers.CharField(
+        max_length=300,
+        required=False,
+        allow_blank=True,
+        default="",
+        help_text="Full address. Shown to a guest only after they unlock the contact.",
+    )
     house_rules = serializers.CharField(required=False, allow_blank=True, default="")
     min_stay_nights = serializers.IntegerField(min_value=1, required=False, default=1)
     #: Building and common-area photos. Optional: guests choose by the room photos.
@@ -655,6 +733,7 @@ class UpdatePropertySerializer(PropertyPinFields):
     cancellation_policy_text = serializers.CharField(required=False, allow_blank=True)
     house_rules = serializers.CharField(required=False, allow_blank=True)
     min_stay_nights = serializers.IntegerField(min_value=1, required=False)
+    address = serializers.CharField(max_length=300, required=False, allow_blank=True)
 
 
 class CreateUnitSerializer(serializers.Serializer[dict[str, Any]]):
@@ -1137,6 +1216,7 @@ class StaySubscriptionPlanSerializer(serializers.ModelSerializer[StaySubscriptio
             "price_paise",
             "duration_days",
             "max_properties",
+            "included_featured_slots",
             "capabilities",
             "details",
             "is_active",
@@ -1154,6 +1234,7 @@ class OpsCreateStaySubscriptionPlanSerializer(serializers.ModelSerializer[StaySu
             "price_paise",
             "duration_days",
             "max_properties",
+            "included_featured_slots",
             "capabilities",
             "details",
             "is_active",
@@ -1168,6 +1249,7 @@ class OpsUpdateStaySubscriptionPlanSerializer(serializers.ModelSerializer[StaySu
             "price_paise",
             "duration_days",
             "max_properties",
+            "included_featured_slots",
             "capabilities",
             "details",
             "is_active",
@@ -1176,12 +1258,14 @@ class OpsUpdateStaySubscriptionPlanSerializer(serializers.ModelSerializer[StaySu
 
 class StaySubscriptionSerializer(serializers.ModelSerializer[StaySubscription]):
     plan = StaySubscriptionPlanSerializer(read_only=True)
+    payment_attempt_id = serializers.UUIDField(read_only=True, allow_null=True)
 
     class Meta:
         model = StaySubscription
-        fields = (
+        fields: tuple[str, ...] = (
             "id",
             "plan",
+            "payment_attempt_id",
             "status",
             "starts_at",
             "ends_at",
@@ -1190,12 +1274,243 @@ class StaySubscriptionSerializer(serializers.ModelSerializer[StaySubscription]):
         )
 
 
+class HostPlanUsageSerializer(serializers.Serializer[dict[str, Any]]):
+    active_properties = serializers.IntegerField()
+    property_limit = serializers.IntegerField(allow_null=True, help_text="Null means no limit.")
+    featured_slots = serializers.IntegerField()
+    featured_slots_assigned = serializers.IntegerField()
+
+
 class HostSubscriptionStatusSerializer(serializers.Serializer[dict[str, Any]]):
     subscription = StaySubscriptionSerializer(allow_null=True)
     available_plans = StaySubscriptionPlanSerializer(many=True)
     live_properties_count = serializers.IntegerField()
     max_properties = serializers.IntegerField()
+    usage = HostPlanUsageSerializer()
+    free_property_limit = serializers.IntegerField()
+    featured_slot_price_paise = serializers.IntegerField()
+    featured_slot_days = serializers.IntegerField()
 
 
 class StartStaySubscriptionPurchaseSerializer(serializers.Serializer[dict[str, Any]]):
     plan_id = serializers.UUIDField()
+
+
+# ---------------------------------------------------------------------------------------------
+# Monetisation
+# ---------------------------------------------------------------------------------------------
+
+UNLOCK_ACTIONS = ("UNLOCKED", "UNAVAILABLE", "SIGN_IN", "USE_FREE", "USE_PLAN", "BUY_PLAN")
+
+
+class StayUnlockStateSerializer(serializers.Serializer[dict[str, Any]]):
+    is_unlocked = serializers.BooleanField()
+    next_action = serializers.ChoiceField(
+        choices=UNLOCK_ACTIONS, help_text="What the Contact Owner button does next."
+    )
+    free_remaining = serializers.IntegerField()
+    plan_credits_remaining = serializers.IntegerField()
+    plan_ends_at = serializers.DateTimeField(allow_null=True)
+    plan_name = serializers.CharField(allow_blank=True)
+
+
+class StayOwnerContactSerializer(serializers.Serializer[dict[str, Any]]):
+    property_name = serializers.CharField()
+    owner_name = serializers.CharField(allow_blank=True)
+    phone = serializers.CharField(allow_blank=True)
+    whatsapp = serializers.CharField(allow_blank=True)
+    address = serializers.CharField(allow_blank=True)
+    latitude = serializers.DecimalField(max_digits=9, decimal_places=6, allow_null=True)
+    longitude = serializers.DecimalField(max_digits=9, decimal_places=6, allow_null=True)
+
+
+class StayContactSerializer(serializers.Serializer[dict[str, Any]]):
+    unlock_state = StayUnlockStateSerializer()
+    contact = StayOwnerContactSerializer(allow_null=True)
+
+
+class StayContactPlanSerializer(serializers.ModelSerializer[StayContactPlan]):
+    class Meta:
+        model = StayContactPlan
+        fields = ("id", "code", "name", "price_paise", "credits", "validity_days")
+
+
+class OpsStayContactPlanSerializer(serializers.ModelSerializer[StayContactPlan]):
+    class Meta:
+        model = StayContactPlan
+        fields = (
+            "id",
+            "code",
+            "name",
+            "price_paise",
+            "credits",
+            "validity_days",
+            "is_active",
+            "sort_order",
+        )
+        read_only_fields = ("id",)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        for field in ("price_paise", "credits", "validity_days"):
+            if field in attrs and attrs[field] <= 0:
+                raise serializers.ValidationError({field: ["Must be more than zero."]})
+        return attrs
+
+
+class StartContactPlanPurchaseSerializer(serializers.Serializer[dict[str, Any]]):
+    plan_id = serializers.UUIDField()
+    property_id = serializers.UUIDField(help_text="Unlocked as soon as the payment is captured.")
+
+
+class StayContactPassSerializer(serializers.ModelSerializer[StayContactPass]):
+    plan_name = serializers.SerializerMethodField()
+    payment_attempt_id = serializers.UUIDField(read_only=True, allow_null=True)
+    credits_remaining = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = StayContactPass
+        fields = (
+            "id",
+            "plan_name",
+            "payment_attempt_id",
+            "status",
+            "credits_total",
+            "credits_used",
+            "credits_remaining",
+            "starts_at",
+            "ends_at",
+        )
+
+    def get_plan_name(self, obj: StayContactPass) -> str:
+        return obj.plan.name if obj.plan else "Replacement credit"
+
+
+class StayContactBalanceSerializer(serializers.Serializer[dict[str, Any]]):
+    free_remaining = serializers.IntegerField()
+    plan_credits_remaining = serializers.IntegerField()
+    plan_ends_at = serializers.DateTimeField(allow_null=True)
+    plan_name = serializers.CharField(allow_blank=True)
+    unlocked_count = serializers.IntegerField()
+
+
+class MyStayUnlockSerializer(serializers.ModelSerializer[StayContactUnlock]):
+    property_slug = serializers.CharField(source="property.slug", read_only=True)
+    public_title = serializers.SerializerMethodField()
+    still_listed = serializers.SerializerMethodField()
+    contact = serializers.SerializerMethodField()
+
+    class Meta:
+        model = StayContactUnlock
+        fields = (
+            "id",
+            "property",
+            "property_slug",
+            "public_title",
+            "still_listed",
+            "contact",
+            "source",
+            "flagged_at",
+            "credit_replaced_at",
+            "created_at",
+        )
+
+    def get_public_title(self, obj: StayContactUnlock) -> str:
+        return public_title(obj.property)
+
+    def get_still_listed(self, obj: StayContactUnlock) -> bool:
+        return obj.property.public_state == "PUBLISHED"
+
+    @extend_schema_field(StayOwnerContactSerializer)
+    def get_contact(self, obj: StayContactUnlock) -> dict[str, Any]:
+        from apps.stay.monetisation import contact_details  # noqa: PLC0415
+
+        return dict(StayOwnerContactSerializer(contact_details(obj.property)).data)
+
+
+class FlagUnlockSerializer(serializers.Serializer[dict[str, Any]]):
+    reason = serializers.CharField(max_length=240, allow_blank=True, required=False, default="")
+
+
+class OpsStayUnlockSerializer(serializers.ModelSerializer[StayContactUnlock]):
+    customer_name = serializers.CharField(source="customer.full_name", read_only=True)
+    customer_phone = serializers.CharField(source="customer.phone_number", read_only=True)
+    property_title = serializers.CharField(source="property.title", read_only=True)
+
+    class Meta:
+        model = StayContactUnlock
+        fields = (
+            "id",
+            "customer",
+            "customer_name",
+            "customer_phone",
+            "property",
+            "property_title",
+            "source",
+            "flagged_at",
+            "flag_reason",
+            "credit_replaced_at",
+            "created_at",
+        )
+
+
+class StayMonetizationSettingsSerializer(serializers.ModelSerializer[StayMonetizationSettings]):
+    class Meta:
+        model = StayMonetizationSettings
+        fields = (
+            "free_contacts",
+            "daily_unlock_limit",
+            "free_property_limit",
+            "grace_days",
+            "featured_slot_price_paise",
+            "featured_slot_days",
+            "updated_at",
+        )
+        read_only_fields = ("updated_at",)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        for field in ("featured_slot_price_paise", "featured_slot_days", "daily_unlock_limit"):
+            if field in attrs and attrs[field] <= 0:
+                raise serializers.ValidationError({field: ["Must be more than zero."]})
+        return attrs
+
+
+class StayFeaturedSlotSerializer(serializers.ModelSerializer[StayFeaturedSlot]):
+    property_title = serializers.CharField(source="property.title", read_only=True, default="")
+    payment_attempt_id = serializers.UUIDField(read_only=True, allow_null=True)
+    reassign_available_at = serializers.SerializerMethodField()
+
+    class Meta:
+        model = StayFeaturedSlot
+        fields = (
+            "id",
+            "source",
+            "status",
+            "property",
+            "property_title",
+            "assigned_at",
+            "reassign_available_at",
+            "payment_attempt_id",
+            "starts_at",
+            "ends_at",
+        )
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_reassign_available_at(self, obj: StayFeaturedSlot) -> Any:
+        from apps.stay.monetisation import FEATURED_REASSIGN_COOLDOWN  # noqa: PLC0415
+
+        if obj.assigned_at is None:
+            return None
+        available = obj.assigned_at + FEATURED_REASSIGN_COOLDOWN
+        return available if available > timezone.now() else None
+
+
+class AssignFeaturedSlotSerializer(serializers.Serializer[dict[str, Any]]):
+    property_id = serializers.UUIDField(allow_null=True, help_text="Null empties the slot.")
+
+
+class OpsStaySubscriptionSerializer(StaySubscriptionSerializer):
+    host_name = serializers.CharField(source="host.display_name", read_only=True)
+    host_phone = serializers.CharField(source="host.user.phone_number", read_only=True)
+
+    class Meta(StaySubscriptionSerializer.Meta):
+        fields = (*StaySubscriptionSerializer.Meta.fields, "host_name", "host_phone")

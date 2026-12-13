@@ -31,6 +31,7 @@ from apps.stay.models import (
     Room,
     RoomLook,
     StayEnquiry,
+    StayFeaturedSlot,
     StayModerationEvent,
     StayPhotoUpload,
     StayReservation,
@@ -43,6 +44,12 @@ from apps.stay.models import (
     Unit,
     UnitMedia,
     UnitReservation,
+)
+from apps.stay.monetisation import (
+    assert_no_contact_details,
+    assert_property_capacity,
+    require_unlocked,
+    with_featured,
 )
 from apps.stay.payment_policy import stay_payments_enabled
 from apps.stay.room_management import clean_features, clean_prices, sync_spaces, with_starting_price
@@ -619,6 +626,7 @@ def create_property(
     structured_fields: dict[str, Any] | None = None,
     cancellation_policy_text: str = "",
     house_rules: str = "",
+    address: str = "",
     min_stay_nights: int = 1,
     media: list[dict[str, Any]] | None = None,
     image_urls: list[str] | None = None,
@@ -628,6 +636,11 @@ def create_property(
 ) -> Property:
     """Create a property. Units are optional — pass ``nightly_rate_paise`` to seed one."""
     _require_stay_capability(host)
+    assert_no_contact_details(
+        description=description,
+        house_rules=house_rules,
+        cancellation_policy_text=cancellation_policy_text,
+    )
     config = _require_active_a9(variant_id)
     if min_stay_nights < 1:
         raise StayStateError("Minimum stay must be at least 1 night.")
@@ -651,6 +664,7 @@ def create_property(
         host=host,
         variant_id=_as_uuid(variant_id),
         title=title.strip(),
+        address=address.strip(),
         description=description,
         location_text=resolved_location,
         latitude=pin[0] if pin else None,
@@ -969,9 +983,15 @@ def update_property_ad(  # noqa: PLR0912
     min_stay_nights: int | None = None,
     pin: Pin = KeepPin.KEEP,
     custom_amenities: list[str] | None = None,
+    address: str | None = None,
 ) -> Property:
     """Partner updates the published/draft Ad in place (no live event sync)."""
     _require_stay_capability(host)
+    assert_no_contact_details(
+        description=description or "",
+        house_rules=house_rules or "",
+        cancellation_policy_text=cancellation_policy_text or "",
+    )
     if prop.host_id != host.id:
         raise PermissionError("Not your property.")
     config = _require_active_a9(prop.variant_id)
@@ -987,6 +1007,9 @@ def update_property_ad(  # noqa: PLR0912
     if description is not None:
         prop.description = description
         updates.append("description")
+    if address is not None:
+        prop.address = address.strip()
+        updates.append("address")
     if location_text is not None:
         if not location_text.strip():
             raise StayStateError("Property location is required.", code="location_required")
@@ -1088,6 +1111,8 @@ def set_property_listing(*, prop: Property, host: Any, action: str) -> Property:
         prop.listing_status = status.PAUSED if approved else status.LIVE
     else:
         raise StayStateError("Unknown action.")
+    if prop.listing_status != status.LIVE:
+        prop.featured_slots.filter(status="ACTIVE").update(property=None)
     prop.save(update_fields=("listing_status", "updated_at"))
     return prop
 
@@ -1325,6 +1350,7 @@ def create_stay_review(
 ) -> Any:
     if rating < 1 or rating > _MAX_STAY_REVIEW_RATING:
         raise StayStateError("Rating must be between 1 and 5.")
+    assert_no_contact_details(body=body)
     photos = _checked_review_photos(customer=customer, image_urls=image_urls)
     prop = Property.objects.get(id=_as_uuid(property_id))
     enquiry = None
@@ -1445,6 +1471,8 @@ def submit_property(*, prop: Property, host: Any) -> Property:
     if prop.listing_status == Property.ListingStatus.ARCHIVED:
         raise StayStateError("Restore this property before publishing it.")
     _assert_publishable(prop)
+    if prop.listing_status == Property.ListingStatus.LIVE:
+        assert_stay_subscription_capacity(prop)
     trusted_at = (
         PartnerProfile.objects.filter(id=host.id)
         .values_list("paid_stays_trusted_at", flat=True)
@@ -1489,6 +1517,8 @@ def moderate_property(*, prop: Property, actor: Any, action: str, reason: str) -
     prop.moderation_reason = reason
     prop.save(update_fields=("moderation_status", "moderation_reason", "updated_at"))
     StayModerationEvent.objects.create(property=prop, actor=actor, action=event, reason=reason)
+    if action in ("REJECT", "REMOVE"):
+        prop.featured_slots.filter(status="ACTIVE").update(property=None)
 
     if action == "APPROVE":
         # First paid property passed review: later paid properties from this host skip review.
@@ -1574,6 +1604,7 @@ def create_enquiry(
     _require_active_a9(prop.variant_id)
     if prop.public_state != "PUBLISHED" or not has_approved_application(prop.host):
         raise StayStateError("Property is not open for enquiries.")
+    require_unlocked(customer, prop)
     unit = _resolve_bookable_unit(prop=prop, unit_id=unit_id)
     price_period, length, check_out, amount = _enquiry_price(
         prop=prop,
@@ -1801,11 +1832,12 @@ def public_properties(  # noqa: PLR0912
 
     if query:
         q = query.strip()
+        # Never the real title or the owner's name: a guest could find a property by name
+        # and skip unlocking it.
         qs = qs.filter(
-            models.Q(title__icontains=q)
-            | models.Q(description__icontains=q)
+            models.Q(description__icontains=q)
             | models.Q(location_text__icontains=q)
-            | models.Q(host__display_name__icontains=q)
+            | models.Q(variant__service__name__icontains=q)
         )
     if near is not None:
         # A searched place: nearest first. `location` is then the place's name, used only to keep
@@ -1850,7 +1882,7 @@ def public_properties(  # noqa: PLR0912
             | models.Q(structured_fields__tenant_preference__isnull=True)
             | ~models.Q(structured_fields__has_key="tenant_preference")
         )
-    qs = with_starting_price(qs)
+    qs = with_featured(with_starting_price(qs))
     price_filters: dict[str, Any] = {}
     if min_price_paise is not None:
         price_filters["starting_amount__gte"] = min_price_paise
@@ -1879,8 +1911,18 @@ def public_properties(  # noqa: PLR0912
             models.F("sort_rating").desc(nulls_last=True), "-created_at", "-id"
         )
     elif near is None:
-        qs = qs.order_by("-created_at", "-id")
-    # With a searched place and no price or rating sort, `nearest_first` already ordered it.
+        # Default sort: featured first (rotating daily among themselves), then newest.
+        qs = qs.order_by(
+            models.F("is_featured").desc(),
+            models.F("featured_rank").asc(nulls_last=True),
+            "-created_at",
+            "-id",
+        )
+    else:
+        # A searched place: featured first, each group nearest first.
+        qs = qs.order_by(
+            models.F("is_featured").desc(), models.F("distance_km").asc(nulls_last=True), "-id"
+        )
     # Every sort ends in `id`: browse pages by offset, and rows created in the same instant (a
     # bulk import) would otherwise swap places between requests and repeat or vanish.
 
@@ -1914,6 +1956,7 @@ def create_reservation(
         )
     if prop.public_state != "PUBLISHED" or not has_approved_application(prop.host):
         raise StayStateError("Property is not published.")
+    require_unlocked(customer, prop)
     nights = _enforce_stay_dates(prop=prop, check_in=check_in, check_out=check_out)
 
     unit = _resolve_bookable_unit(prop=prop, unit_id=unit_id)
@@ -3074,34 +3117,8 @@ _active_stay_subscription = active_stay_subscription
 
 
 def assert_stay_subscription_capacity(prop: Property) -> None:
-    """Enforce plan limits on live properties if subscription plans are defined."""
-    if settings.STAY_ENQUIRY_ONLY_LAUNCH:
-        return
-    if not StaySubscriptionPlan.objects.filter(is_active=True).exists():
-        return
-    sub = _active_stay_subscription(prop.host)
-    if sub is None:
-        raise StayPlanCapError(
-            "An active subscription plan is required to publish a property.",
-            code="subscription_required",
-        )
-    max_props = sub.plan.max_properties
-    if max_props > 0:
-        live_count = (
-            Property.objects.filter(
-                host=prop.host,
-                moderation_status=Property.ModerationStatus.APPROVED,
-                listing_status=Property.ListingStatus.LIVE,
-            )
-            .exclude(id=prop.id)
-            .count()
-        )
-        if live_count >= max_props:
-            raise StayPlanCapError(
-                f"Your {sub.plan.name} allows at most {max_props} live properties. "
-                "Upgrade your plan to publish more.",
-                code="plan_property_limit_reached",
-            )
+    """Free hosts may have a few active properties; Growth Host lifts the limit."""
+    assert_property_capacity(prop)
 
 
 @transaction.atomic
@@ -3109,10 +3126,8 @@ def start_stay_subscription_purchase(
     *, host: PartnerProfile, plan: StaySubscriptionPlan, idempotency_key: str
 ) -> StaySubscription:
     _require_stay_capability(host)
-    if settings.STAY_ENQUIRY_ONLY_LAUNCH:
-        raise StayStateError(
-            "Host plans are closed for this launch.", code="stay_subscriptions_closed"
-        )
+    if not plan.is_active:
+        raise StayStateError("This plan is no longer available.", code="plan_unavailable")
     existing = StaySubscription.objects.filter(
         host=host,
         plan=plan,
@@ -3128,13 +3143,24 @@ def start_stay_subscription_purchase(
     attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.A9_STAY_SUBSCRIPTION,
         amount_paise=plan.price_paise,
-        idempotency_key=idempotency_key,
+        idempotency_key=f"stay-sub:{host.pk}:{idempotency_key}",
     )
     return StaySubscription.objects.create(host=host, plan=plan, payment_attempt=attempt)
 
 
 @transaction.atomic
 def complete_stay_subscription_payment(*, payment_attempt_id: UUID | str) -> None:
+    """Activate a paid plan. Paying again while a plan runs (or is in grace) extends it.
+
+    The days still left on the running plan carry over to the new one, so renewing early or in
+    grace loses nothing, and the host's featured slots and their properties stay as they were.
+    """
+    from apps.stay.monetisation import (  # noqa: PLC0415
+        _issue_included_slots,
+        get_settings,
+        move_included_slots,
+    )
+
     sub = (
         StaySubscription.objects.select_for_update()
         .select_related("plan")
@@ -3144,51 +3170,77 @@ def complete_stay_subscription_payment(*, payment_attempt_id: UUID | str) -> Non
     if sub is None or sub.status != StaySubscription.Status.PENDING_ACTIVATION:
         return
     now = timezone.now()
-    StaySubscription.objects.filter(
-        host_id=sub.host_id,
-        status__in=(StaySubscription.Status.ACTIVE, StaySubscription.Status.GRACE),
-    ).exclude(id=sub.id).update(
-        status=StaySubscription.Status.EXPIRED,
-        updated_at=now,
+    running = list(
+        StaySubscription.objects.select_for_update()
+        .filter(
+            host_id=sub.host_id,
+            status__in=(StaySubscription.Status.ACTIVE, StaySubscription.Status.GRACE),
+        )
+        .exclude(id=sub.id)
     )
+    carried_from = max((r.ends_at for r in running if r.ends_at and r.ends_at > now), default=now)
     sub.status = StaySubscription.Status.ACTIVE
     sub.starts_at = now
-    sub.ends_at = now + timedelta(days=sub.plan.duration_days)
-    sub.grace_ends_at = sub.ends_at + timedelta(days=3)
+    sub.ends_at = carried_from + timedelta(days=sub.plan.duration_days)
+    sub.grace_ends_at = sub.ends_at + timedelta(days=get_settings().grace_days)
     sub.save(update_fields=("status", "starts_at", "ends_at", "grace_ends_at", "updated_at"))
+    for old in running:
+        move_included_slots(old=old, new=sub)
+        old.status = StaySubscription.Status.EXPIRED
+        old.save(update_fields=("status", "updated_at"))
+    _issue_included_slots(sub)
+
+
+def _notify_subscription(sub: StaySubscription, *, template_code: str) -> None:
+    try:
+        request_notification(
+            recipient_id=sub.host.user_id,
+            purpose=f"stay.subscription.{template_code}",
+            channel=NotificationIntent.Channel.IN_APP,
+            audience=NotificationIntent.Audience.PARTNER,
+            template_code=template_code,
+            context={"plan_name": sub.plan.name},
+            idempotency_key=f"{template_code}:{sub.id}",
+        )
+    except Exception:
+        logger.exception("Failed to queue stay plan notice %s", template_code)
 
 
 @transaction.atomic
 def expire_stay_subscriptions() -> int:
+    """ACTIVE -> GRACE at the end date; GRACE -> EXPIRED when grace ends.
+
+    Expiry ends the plan's included featured slots and pauses the properties above the free
+    limit, keeping the oldest ones live. Nothing is deleted; upgrading again lets the host
+    resume them. Purchased slots keep their own end dates.
+    """
+    from apps.stay.monetisation import get_settings, pause_properties_over_limit  # noqa: PLC0415
+
     now = timezone.now()
-    # 1. ACTIVE -> GRACE when ends_at passes
+    grace_days = get_settings().grace_days
     grace_subs = list(
-        StaySubscription.objects.select_for_update().filter(
-            status=StaySubscription.Status.ACTIVE,
-            ends_at__lte=now,
-        )
+        StaySubscription.objects.select_for_update()
+        .select_related("host", "plan")
+        .filter(status=StaySubscription.Status.ACTIVE, ends_at__lte=now)
     )
     for sub in grace_subs:
         sub.status = StaySubscription.Status.GRACE
         if not sub.grace_ends_at:
-            sub.grace_ends_at = (sub.ends_at or now) + timedelta(days=3)
+            sub.grace_ends_at = (sub.ends_at or now) + timedelta(days=grace_days)
         sub.save(update_fields=("status", "grace_ends_at", "updated_at"))
+        _notify_subscription(sub, template_code="stay_subscription_grace")
 
-    # 2. GRACE -> EXPIRED when grace_ends_at passes
     expired_subs = list(
-        StaySubscription.objects.select_for_update().filter(
-            status=StaySubscription.Status.GRACE,
-            grace_ends_at__lte=now,
-        )
+        StaySubscription.objects.select_for_update()
+        .select_related("host", "plan")
+        .filter(status=StaySubscription.Status.GRACE, grace_ends_at__lte=now)
     )
     for sub in expired_subs:
         sub.status = StaySubscription.Status.EXPIRED
         sub.save(update_fields=("status", "updated_at"))
-        Property.objects.filter(
-            host_id=sub.host_id,
-            listing_status=Property.ListingStatus.LIVE,
-        ).update(
-            listing_status=Property.ListingStatus.PAUSED,
-            updated_at=now,
+        sub.featured_slots.filter(status=StayFeaturedSlot.Status.ACTIVE).update(
+            status=StayFeaturedSlot.Status.EXPIRED, property=None, updated_at=now
         )
+        pause_properties_over_limit(sub.host)
+        _notify_subscription(sub, template_code="stay_subscription_expired")
     return len(grace_subs) + len(expired_subs)

@@ -476,7 +476,7 @@ M1_CANCELLATION_BAND_VERIFIED_ARRIVAL = "verified-arrival"
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.138.0",
+    "VERSION": "1.139.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -1220,6 +1220,10 @@ CELERY_BEAT_SCHEDULE = {
     "reconcile-booking-group-dispatch": {
         "task": "apps.assignments.tasks.reconcile_booking_group_dispatch",
         "schedule": 10.0,
+    },
+    "stays-process-monetisation": {
+        "task": "apps.stay.tasks.process_stay_monetisation",
+        "schedule": 3600.0,
     },
     "rides-expire-captain-passes": {
         "task": "apps.rides.tasks.expire_captain_passes",

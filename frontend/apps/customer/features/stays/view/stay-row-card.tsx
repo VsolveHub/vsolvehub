@@ -1,5 +1,6 @@
 "use client";
 
+import { FEATURED_CARD_CLASS, FeaturedTag } from "./featured-tag";
 import Link from "next/link";
 import { Building2, MapPin, Users } from "lucide-react";
 
@@ -53,7 +54,7 @@ export function StayRowCard({ property, onQuickCheck }: StayRowCardProps) {
             : null;
 
   return (
-    <article className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 rounded-2xl sm:rounded-[1.25rem] border border-line bg-surface p-3 sm:p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-xs">
+    <article className={`flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 rounded-2xl sm:rounded-[1.25rem] border ${property.is_featured ? FEATURED_CARD_CLASS : "border-line"} bg-surface p-3 sm:p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-xs`}>
       {/* Mobile Clean Layout (full-width footer row so price & CTA never collide below 400px) */}
       <div className="flex flex-col gap-2.5 sm:hidden">
         <div className="flex items-start gap-2.5">
@@ -73,7 +74,9 @@ export function StayRowCard({ property, onQuickCheck }: StayRowCardProps) {
             <div className="flex items-start justify-between gap-1.5">
               <Link href={detailHref} className="min-w-0 flex-1">
                 <h3 className="line-clamp-2 text-[13.5px] min-[400px]:text-sm font-bold leading-snug text-navy-900">
-                  {property.title}
+                  {property.is_featured ? <FeaturedTag /> : null}
+                  {property.is_featured ? <FeaturedTag /> : null}
+              {property.title}
                 </h3>
               </Link>
               <SaveHeart
@@ -85,7 +88,7 @@ export function StayRowCard({ property, onQuickCheck }: StayRowCardProps) {
             <p className="mt-1 truncate text-[11.5px] min-[400px]:text-xs text-text-secondary">
               {property.location_text
                 ? `${property.location_text}${occupancy ? ` · ${occupancy}` : ""}`
-                : `Hosted by ${property.host_name}`}
+                : "Listed by a verified owner"}
             </p>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
               {tenantLabel ? <span>{tenantLabel}</span> : null}
@@ -148,7 +151,7 @@ export function StayRowCard({ property, onQuickCheck }: StayRowCardProps) {
         </div>
 
         <p className="mt-0.5 text-[12px] font-medium text-text-secondary">
-          Hosted by <span className="font-semibold text-navy-900">{property.host_name}</span>
+          Listed by a <span className="font-semibold text-navy-900">verified owner</span>
         </p>
 
         {property.location_text ? (

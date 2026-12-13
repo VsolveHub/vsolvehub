@@ -1,8 +1,31 @@
 from django.urls import path
 
+from apps.stay import monetisation_views as mv
 from apps.stay import money, platform_views, views
 
 urlpatterns = [
+    # Monetisation (before the `stays/<key>` catch-all).
+    path("stays/contact-plans", mv.StayContactPlanListView.as_view()),
+    path("stays/<uuid:property_id>/contact", mv.StayContactView.as_view()),
+    path("stays/<uuid:property_id>/unlock", mv.StayUnlockView.as_view()),
+    path("me/stay-contact-plans", mv.MyStayContactPlanPurchaseView.as_view()),
+    path("me/stay-contact-balance", mv.MyStayContactBalanceView.as_view()),
+    path("me/stay-unlocks", mv.MyStayUnlocksView.as_view()),
+    path("me/stay-unlocks/<uuid:unlock_id>/flag", mv.MyStayUnlockFlagView.as_view()),
+    path("partner/stays/featured-slots", mv.PartnerFeaturedSlotCollectionView.as_view()),
+    path(
+        "partner/stays/featured-slots/<uuid:slot_id>/assign",
+        mv.PartnerFeaturedSlotAssignView.as_view(),
+    ),
+    path("ops/stays/contact-plans", mv.OpsStayContactPlanCollectionView.as_view()),
+    path("ops/stays/contact-plans/<uuid:plan_id>", mv.OpsStayContactPlanDetailView.as_view()),
+    path("ops/stays/monetization-settings", mv.OpsStayMonetizationSettingsView.as_view()),
+    path("ops/stays/unlocks", mv.OpsStayUnlockCollectionView.as_view()),
+    path(
+        "ops/stays/unlocks/<uuid:unlock_id>/replace-credit",
+        mv.OpsStayUnlockReplaceCreditView.as_view(),
+    ),
+    path("ops/stays/subscriptions", mv.OpsStaySubscriptionCollectionView.as_view()),
     path("partner/stays/spaces/<uuid:space_id>", platform_views.PartnerStaySpaceView.as_view()),
     path(
         "me/stay-reservations/<uuid:reservation_id>", platform_views.StayBookingDetailView.as_view()

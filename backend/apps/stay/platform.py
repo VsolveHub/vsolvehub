@@ -16,6 +16,7 @@ from apps.stay.models import (
     Unit,
     UnitReservation,
 )
+from apps.stay.monetisation import require_unlocked
 from apps.stay.payment_policy import stay_payments_enabled
 from apps.stay.services import (
     StayStateError,
@@ -214,7 +215,8 @@ def reserve(
     *, customer: Any, prop: Property, space: StaySpace, data: dict[str, Any]
 ) -> StayReservation:
     # One property lock also serializes different beds and legacy inventory changes.
-    prop = Property.objects.select_for_update().get(id=prop.id)
+    prop = Property.objects.select_for_update().select_related("host").get(id=prop.id)
+    require_unlocked(customer, prop)
     stale = StayReservation.objects.filter(
         property=prop,
         status="AWAITING_APPROVAL",

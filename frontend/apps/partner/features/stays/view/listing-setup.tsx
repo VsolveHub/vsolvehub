@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isApiRequestError } from "@vsolve/api-client";
 import { friendlyErrorMessage } from "@vsolve/query";
 import { Badge, Button, Card, ChoiceChips, Dialog, WholePhoto, buttonStyles, formatMoney, useT } from "@vsolve/ui";
 import { CheckCircle2, Clock3, Eye, Pencil, Plus } from "lucide-react";
@@ -23,6 +24,8 @@ import {
   type StayTaxonomyVariant,
   type StayUnit,
 } from "../queries";
+import { PROPERTY_LIMIT_REACHED } from "../plan-queries";
+
 import { GuestPreview } from "./guest-preview";
 import { PropertyDetailsEditor } from "./property-create-form";
 import { configName, roomGroups } from "./room-management-model";
@@ -404,7 +407,13 @@ function ReviewStep({
 
       <StayStepDock
         onBack={onBack}
-        error={publish.isError ? friendlyErrorMessage(publish.error) : null}
+        error={
+          publish.isError
+            ? isApiRequestError(publish.error) && publish.error.code === PROPERTY_LIMIT_REACHED
+              ? t("stays.plans.limitReached")
+              : friendlyErrorMessage(publish.error)
+            : null
+        }
         primary={
           canPublish
             ? {

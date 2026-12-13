@@ -1,4 +1,4 @@
-"""Tests for Stays subscription tiers, publishing capacity gating, payment, and expiry."""
+"""Host plans (0033): two free properties, Growth Host, grace, expiry and featured slots."""
 
 import uuid
 from datetime import timedelta
@@ -7,22 +7,31 @@ import pytest
 from django.utils import timezone
 from rest_framework import status
 
-from apps.catalog.models import (
-    A9VariantConfiguration,
-    Category,
-    Service,
-    ServiceVariant,
-    Subcategory,
-)
 from apps.commerce.models import PaymentAttempt
 from apps.identity.models import Role, User, UserRole
-from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
-from apps.stay.models import Property, StaySubscription, StaySubscriptionPlan
+from apps.stay.models import (
+    Property,
+    StayFeaturedSlot,
+    StayMonetizationSettings,
+    StaySubscription,
+    StaySubscriptionPlan,
+)
+from apps.stay.monetisation import (
+    FEATURED_REASSIGN_COOLDOWN,
+    assign_featured_slot,
+    complete_featured_slot_payment,
+    expire_monetisation,
+    plan_usage,
+    property_limit,
+    start_featured_slot_purchase,
+)
 from apps.stay.services import (
     StayPlanCapError,
+    StayStateError,
     complete_stay_subscription_payment,
     create_property,
     expire_stay_subscriptions,
+    public_properties,
     set_property_listing,
     start_stay_subscription_purchase,
     submit_property,
@@ -31,315 +40,394 @@ from tests.helpers import force_role_client
 
 pytestmark = pytest.mark.django_db
 
-BASIC_PRICE_PAISE = 99900
-PRO_PRICE_PAISE = 249900
-BUSINESS_PRICE_PAISE = 499900
-PATCHED_PRICE_PAISE = 549900
-TWO_PROPERTIES = 2
-FIVE_PROPERTIES = 5
-MAX_PROPERTIES_CAP = 2
+COVER = "https://cdn.example.com/stay-cover.jpg"
+FREE_LIMIT = 2
+GROWTH_PRICE = 49900
+GROWTH_SLOTS = 2
+GRACE_DAYS = 7
+SLOT_PRICE = 19900
 
 
-@pytest.fixture
-def stays_sub_setup():
-    cat = Category.objects.create(slug=f"stay-cat-{uuid.uuid4().hex[:6]}", name="Stays")
-    sub = Subcategory.objects.create(
-        category=cat, slug=f"coliving-{uuid.uuid4().hex[:6]}", name="Coliving"
-    )
-    svc = Service.objects.create(
-        subcategory=sub,
-        slug=f"stay-svc-{uuid.uuid4().hex[:6]}",
-        name="Coliving PG",
-        status=Service.Status.ACTIVE,
-    )
-    variant = ServiceVariant.objects.create(
-        service=svc,
-        code=f"coliving-var-{uuid.uuid4().hex[:6]}",
-        name="Coliving Stay",
-        pricing_strategy=ServiceVariant.PricingStrategy.FIXED,
-        booking_archetype=ServiceVariant.BookingArchetype.A9_STAY,
-        required_skill_code="stay",
-        tax_category_code="stay",
-    )
-    A9VariantConfiguration.objects.create(
-        variant=variant,
-        version=1,
-        status=A9VariantConfiguration.Status.ACTIVE,
-        price_period=A9VariantConfiguration.PricePeriod.MONTH,
-    )
-
-    host_user = User.objects.create_user(phone_number=f"+9198{uuid.uuid4().int % 10**8:08d}")
-    host = PartnerProfile.objects.create(
-        user=host_user, display_name="Stay Host Co", default_location_text="Gachibowli"
-    )
-    PartnerApplication.objects.create(partner=host, status=PartnerApplication.Status.APPROVED)
-    PartnerCapability.objects.create(
-        partner=host,
-        variant=variant,
-        archetype=ServiceVariant.BookingArchetype.A9_STAY,
-        status=PartnerCapability.Status.APPROVED,
-    )
-
-    ops_user = User.objects.create_user(
-        phone_number=f"+9196{uuid.uuid4().int % 10**8:08d}", is_staff=True
-    )
-
-    basic_plan = StaySubscriptionPlan.objects.create(
-        code="basic",
-        name="Basic Host",
-        price_paise=BASIC_PRICE_PAISE,
-        duration_days=30,
-        max_properties=TWO_PROPERTIES,
-        capabilities=["STANDARD_SUPPORT"],
-        is_active=True,
-    )
-
-    pro_plan = StaySubscriptionPlan.objects.create(
-        code="pro",
-        name="Pro Host",
-        price_paise=PRO_PRICE_PAISE,
-        duration_days=30,
-        max_properties=FIVE_PROPERTIES,
-        capabilities=["PRIORITY_SUPPORT", "FEATURED_PLACEMENT"],
-        is_active=True,
-    )
-
-    return {
-        "variant": variant,
-        "host": host,
-        "host_user": host_user,
-        "ops_user": ops_user,
-        "basic_plan": basic_plan,
-        "pro_plan": pro_plan,
-    }
+def _growth() -> StaySubscriptionPlan:
+    return StaySubscriptionPlan.objects.get(code="growth-host")
 
 
-def _auth_client(user: User, role_code: str):
+def _draft(world, title: str) -> Property:
+    return create_property(
+        host=world["host"],
+        variant_id=world["enquiry"].id,
+        title=title,
+        location_text="Madhapur, Hyderabad",
+        nightly_rate_paise=150000,
+        image_urls=[COVER],
+    )
+
+
+def _live(world, title: str) -> Property:
+    return submit_property(prop=_draft(world, title), host=world["host"])
+
+
+def _subscribe(world, *, days_left: int = 30, plan: StaySubscriptionPlan | None = None):
+    now = timezone.now()
+    sub = StaySubscription.objects.create(
+        host=world["host"],
+        plan=plan or _growth(),
+        status=StaySubscription.Status.ACTIVE,
+        starts_at=now - timedelta(days=30 - days_left),
+        ends_at=now + timedelta(days=days_left),
+        grace_ends_at=now + timedelta(days=days_left + GRACE_DAYS),
+    )
+    return sub
+
+
+def _client(user: User, role_code: str):
     role, _ = Role.objects.get_or_create(code=role_code, defaults={"name": role_code.title()})
     UserRole.objects.get_or_create(user=user, role=role, revoked_at=None)
     return force_role_client(user=user, role_code=role_code)
 
 
-def test_ops_stay_subscription_plan_crud(stays_sub_setup):
-    ops_user = stays_sub_setup["ops_user"]
-    client = _auth_client(ops_user, "operations")
-
-    # List
-    list_resp = client.get("/api/v1/ops/stay-subscription-plans")
-    assert list_resp.status_code == status.HTTP_200_OK
-    assert len(list_resp.data) >= TWO_PROPERTIES
-
-    # Create
-    create_payload = {
-        "code": f"business-{uuid.uuid4().hex[:4]}",
-        "name": "Business Tier",
-        "price_paise": BUSINESS_PRICE_PAISE,
-        "duration_days": 30,
-        "max_properties": 99,
-        "capabilities": ["UNLIMITED"],
-        "is_active": True,
-    }
-    create_resp = client.post("/api/v1/ops/stay-subscription-plans", create_payload, format="json")
-    assert create_resp.status_code == status.HTTP_201_CREATED
-    plan_id = create_resp.data["id"]
-
-    # Patch
-    patch_resp = client.patch(
-        f"/api/v1/ops/stay-subscription-plans/{plan_id}",
-        {"price_paise": PATCHED_PRICE_PAISE},
-        format="json",
-    )
-    assert patch_resp.status_code == status.HTTP_200_OK
-    assert patch_resp.data["price_paise"] == PATCHED_PRICE_PAISE
-
-    # Delete (soft-delete)
-    del_resp = client.delete(f"/api/v1/ops/stay-subscription-plans/{plan_id}")
-    assert del_resp.status_code == status.HTTP_204_NO_CONTENT
-    plan = StaySubscriptionPlan.objects.get(id=plan_id)
-    assert plan.is_active is False
-
-
-def test_stay_property_capacity_gating(stays_sub_setup):
-    host = stays_sub_setup["host"]
-    variant = stays_sub_setup["variant"]
-    basic_plan = stays_sub_setup["basic_plan"]
-
-    # 1. Host has NO active subscription: submitting property fails closed
-    p1 = create_property(
-        host=host,
-        variant_id=variant.id,
-        title="Host Property 1",
-        image_urls=["https://cdn.example.com/cover.jpg"],
-        nightly_rate_paise=1500000,
-    )
-    with pytest.raises(StayPlanCapError, match="active subscription plan is required"):
-        submit_property(prop=p1, host=host)
-
-    # 2. Host purchases Basic plan (limit: 2)
-    now = timezone.now()
-    StaySubscription.objects.create(
-        host=host,
-        plan=basic_plan,
-        status=StaySubscription.Status.ACTIVE,
-        starts_at=now,
-        ends_at=now + timedelta(days=30),
-        grace_ends_at=now + timedelta(days=33),
-    )
-
-    # Now p1 submit succeeds
-    submit_property(prop=p1, host=host)
-    p1.moderation_status = Property.ModerationStatus.APPROVED
-    p1.listing_status = Property.ListingStatus.LIVE
-    p1.save(update_fields=("moderation_status", "listing_status"))
-
-    # Property 2 submit succeeds
-    p2 = create_property(
-        host=host,
-        variant_id=variant.id,
-        title="Host Property 2",
-        image_urls=["https://cdn.example.com/cover.jpg"],
-        nightly_rate_paise=1800000,
-    )
-    submit_property(prop=p2, host=host)
-    p2.moderation_status = Property.ModerationStatus.APPROVED
-    p2.listing_status = Property.ListingStatus.LIVE
-    p2.save(update_fields=("moderation_status", "listing_status"))
-
-    # Property 3 submit reaches cap (2 properties)
-    p3 = create_property(
-        host=host,
-        variant_id=variant.id,
-        title="Host Property 3",
-        image_urls=["https://cdn.example.com/cover.jpg"],
-        nightly_rate_paise=2200000,
-    )
-    with pytest.raises(StayPlanCapError, match="allows at most 2 live properties"):
-        submit_property(prop=p3, host=host)
-
-
-def test_resuming_paused_property_respects_capacity(stays_sub_setup):
-    host = stays_sub_setup["host"]
-    variant = stays_sub_setup["variant"]
-    basic_plan = stays_sub_setup["basic_plan"]
-
-    now = timezone.now()
-    StaySubscription.objects.create(
-        host=host,
-        plan=basic_plan,
-        status=StaySubscription.Status.ACTIVE,
-        starts_at=now,
-        ends_at=now + timedelta(days=30),
-        grace_ends_at=now + timedelta(days=33),
-    )
-
-    # p1 is LIVE
-    p1 = create_property(host=host, variant_id=variant.id, title="Prop 1")
-    p1.moderation_status = Property.ModerationStatus.APPROVED
-    p1.listing_status = Property.ListingStatus.LIVE
-    p1.save(update_fields=("moderation_status", "listing_status"))
-
-    # p2 is LIVE
-    p2 = create_property(host=host, variant_id=variant.id, title="Prop 2")
-    p2.moderation_status = Property.ModerationStatus.APPROVED
-    p2.listing_status = Property.ListingStatus.LIVE
-    p2.save(update_fields=("moderation_status", "listing_status"))
-
-    # p3 was previously PAUSED
-    p3 = create_property(
-        host=host,
-        variant_id=variant.id,
-        title="Prop 3",
-        nightly_rate_paise=1500000,
-        image_urls=["https://cdn.example.com/cover.jpg"],
-    )
-    p3.moderation_status = Property.ModerationStatus.APPROVED
-    p3.listing_status = Property.ListingStatus.PAUSED
-    p3.save(update_fields=("moderation_status", "listing_status"))
-
-    # Resuming p3 must fail because host already has 2 LIVE properties
-    with pytest.raises(StayPlanCapError, match="allows at most 2 live properties"):
-        set_property_listing(prop=p3, host=host, action="resume")
-
-
-def test_stay_subscription_purchase_and_capture(stays_sub_setup):
-    host = stays_sub_setup["host"]
-    basic_plan = stays_sub_setup["basic_plan"]
-
+def _pay_growth(world) -> StaySubscription:
     sub = start_stay_subscription_purchase(
-        host=host, plan=basic_plan, idempotency_key=f"stay-sub-test:{uuid.uuid4().hex}"
+        host=world["host"], plan=_growth(), idempotency_key=uuid.uuid4().hex
     )
-    assert sub.status == StaySubscription.Status.PENDING_ACTIVATION
-    assert sub.payment_attempt is not None
+    complete_stay_subscription_payment(payment_attempt_id=sub.payment_attempt_id)
+    sub.refresh_from_db()
+    return sub
+
+
+# --- free hosts -----------------------------------------------------------------------------
+
+
+def test_seeded_growth_plan_matches_the_agreed_terms():
+    plan = _growth()
+
+    assert plan.is_active
+    assert plan.price_paise == GROWTH_PRICE
+    assert plan.duration_days == 30
+    assert plan.max_properties == 0
+    assert plan.included_featured_slots == GROWTH_SLOTS
+    assert not StaySubscriptionPlan.objects.filter(is_active=True).exclude(code="growth-host")
+
+
+def test_free_host_lists_two_properties_then_must_upgrade(world):
+    _live(world, "One")
+    _live(world, "Two")
+    third = _draft(world, "Three")
+
+    with pytest.raises(StayPlanCapError) as exc:
+        submit_property(prop=third, host=world["host"])
+
+    assert exc.value.code == "plan_property_limit_reached"
+    assert property_limit(world["host"]) == FREE_LIMIT
+
+
+def test_drafts_and_paused_properties_do_not_count(world):
+    _draft(world, "Draft one")
+    _draft(world, "Draft two")
+    first = _live(world, "One")
+    set_property_listing(prop=first, host=world["host"], action="pause")
+
+    _live(world, "Two")
+    _live(world, "Three")
+
+    assert plan_usage(world["host"])["active_properties"] == FREE_LIMIT
+
+
+def test_resuming_a_paused_property_respects_the_limit(world):
+    paused = _live(world, "One")
+    set_property_listing(prop=paused, host=world["host"], action="pause")
+    _live(world, "Two")
+    _live(world, "Three")
+
+    with pytest.raises(StayPlanCapError):
+        set_property_listing(prop=paused, host=world["host"], action="resume")
+
+
+def test_free_limit_follows_the_ops_setting(world):
+    StayMonetizationSettings.objects.filter(pk=1).update(free_property_limit=1)
+    _live(world, "One")
+
+    with pytest.raises(StayPlanCapError):
+        submit_property(prop=_draft(world, "Two"), host=world["host"])
+
+
+# --- Growth Host ----------------------------------------------------------------------------
+
+
+def test_growth_purchase_lifts_the_limit_and_issues_slots(world):
+    sub = start_stay_subscription_purchase(host=world["host"], plan=_growth(), idempotency_key="g1")
     assert sub.payment_attempt.purpose == PaymentAttempt.Purpose.A9_STAY_SUBSCRIPTION
-    assert sub.payment_attempt.amount_paise == basic_plan.price_paise
+    assert sub.payment_attempt.amount_paise == GROWTH_PRICE
 
-    # Complete payment
-    complete_stay_subscription_payment(payment_attempt_id=sub.payment_attempt.id)
-    activated = StaySubscription.objects.get(id=sub.id)
-    assert activated.status == StaySubscription.Status.ACTIVE
-    assert activated.starts_at is not None
-    assert activated.ends_at is not None
-    assert activated.grace_ends_at == activated.ends_at + timedelta(days=3)
+    complete_stay_subscription_payment(payment_attempt_id=sub.payment_attempt_id)
+    complete_stay_subscription_payment(payment_attempt_id=sub.payment_attempt_id)
+
+    sub.refresh_from_db()
+    assert sub.status == StaySubscription.Status.ACTIVE
+    assert sub.grace_ends_at == sub.ends_at + timedelta(days=GRACE_DAYS)
+    assert property_limit(world["host"]) is None
+    for n in range(4):
+        _live(world, f"Stay {n}")
+    included = StayFeaturedSlot.objects.filter(
+        host=world["host"], source=StayFeaturedSlot.Source.INCLUDED
+    )
+    assert included.count() == GROWTH_SLOTS
+    assert {slot.ends_at for slot in included} == {sub.grace_ends_at}
 
 
-def test_stay_subscription_expiry_and_grace_transitions(stays_sub_setup):
-    host = stays_sub_setup["host"]
-    variant = stays_sub_setup["variant"]
-    basic_plan = stays_sub_setup["basic_plan"]
+def test_renewing_early_keeps_the_days_left_and_the_slots(world):
+    first = _pay_growth(world)
+    prop = _live(world, "Featured")
+    slot = StayFeaturedSlot.objects.filter(host=world["host"]).first()
+    assign_featured_slot(host=world["host"], slot=slot, prop=prop)
 
-    p1 = create_property(host=host, variant_id=variant.id, title="Prop 1")
-    p1.moderation_status = Property.ModerationStatus.APPROVED
-    p1.listing_status = Property.ListingStatus.LIVE
-    p1.save(update_fields=("moderation_status", "listing_status"))
+    second = _pay_growth(world)
 
-    now = timezone.now()
-    # Subscription whose ends_at is in the past, but grace_ends_at is in future
-    sub = StaySubscription.objects.create(
-        host=host,
-        plan=basic_plan,
-        status=StaySubscription.Status.ACTIVE,
-        starts_at=now - timedelta(days=32),
-        ends_at=now - timedelta(days=2),
-        grace_ends_at=now + timedelta(days=1),
+    first.refresh_from_db()
+    assert first.status == StaySubscription.Status.EXPIRED
+    assert second.ends_at >= first.ends_at + timedelta(days=29)
+    slots = StayFeaturedSlot.objects.filter(
+        host=world["host"], status=StayFeaturedSlot.Status.ACTIVE
+    )
+    assert slots.count() == GROWTH_SLOTS
+    assert slots.filter(property=prop, subscription=second).exists()
+
+
+def test_inactive_plan_cannot_be_bought(world):
+    plan = StaySubscriptionPlan.objects.exclude(code="growth-host").first() or (
+        StaySubscriptionPlan.objects.create(
+            code="old", name="Old", price_paise=1, duration_days=30, is_active=False
+        )
     )
 
-    # 1. Processing expiries moves ACTIVE -> GRACE; property remains LIVE
+    with pytest.raises(StayStateError) as exc:
+        start_stay_subscription_purchase(host=world["host"], plan=plan, idempotency_key="x")
+    assert exc.value.code == "plan_unavailable"
+
+
+# --- grace and expiry -----------------------------------------------------------------------
+
+
+def test_expiry_goes_through_grace_then_pauses_the_newest_properties(world):
+    sub = _subscribe(world)
+    oldest = _live(world, "Oldest")
+    second = _live(world, "Second")
+    newest = _live(world, "Newest")
+
+    StaySubscription.objects.filter(id=sub.id).update(ends_at=timezone.now() - timedelta(hours=1))
     expire_stay_subscriptions()
     sub.refresh_from_db()
     assert sub.status == StaySubscription.Status.GRACE
-    p1.refresh_from_db()
-    assert p1.listing_status == Property.ListingStatus.LIVE
+    newest.refresh_from_db()
+    assert newest.listing_status == Property.ListingStatus.LIVE
 
-    # 2. When grace_ends_at is now also in the past: moves GRACE -> EXPIRED and pauses property
-    sub.grace_ends_at = now - timedelta(hours=1)
-    sub.save(update_fields=("grace_ends_at",))
-
+    StaySubscription.objects.filter(id=sub.id).update(
+        grace_ends_at=timezone.now() - timedelta(minutes=1)
+    )
     expire_stay_subscriptions()
+
     sub.refresh_from_db()
     assert sub.status == StaySubscription.Status.EXPIRED
-    p1.refresh_from_db()
-    assert p1.listing_status == Property.ListingStatus.PAUSED
+    for prop, expected in (
+        (oldest, Property.ListingStatus.LIVE),
+        (second, Property.ListingStatus.LIVE),
+        (newest, Property.ListingStatus.PAUSED),
+    ):
+        prop.refresh_from_db()
+        assert prop.listing_status == expected
 
 
-def test_partner_stay_subscription_dashboard_view(stays_sub_setup):
-    host_user = stays_sub_setup["host_user"]
-    basic_plan = stays_sub_setup["basic_plan"]
+def test_expiry_ends_included_slots_but_not_bought_ones(world):
+    sub = _pay_growth(world)
+    bought = StayFeaturedSlot.objects.create(
+        host=world["host"],
+        source=StayFeaturedSlot.Source.PAID,
+        status=StayFeaturedSlot.Status.ACTIVE,
+        starts_at=timezone.now(),
+        ends_at=timezone.now() + timedelta(days=20),
+    )
+    StaySubscription.objects.filter(id=sub.id).update(
+        status=StaySubscription.Status.GRACE,
+        grace_ends_at=timezone.now() - timedelta(minutes=1),
+    )
 
-    client = _auth_client(host_user, "partner")
+    expire_stay_subscriptions()
 
-    # Before subscribing
-    resp = client.get("/api/v1/partner/stays/subscription")
-    assert resp.status_code == status.HTTP_200_OK
-    assert resp.data["subscription"] is None
-    assert resp.data["live_properties_count"] == 0
-    assert resp.data["max_properties"] == 0
-    assert len(resp.data["available_plans"]) >= TWO_PROPERTIES
+    included = StayFeaturedSlot.objects.filter(subscription=sub)
+    assert all(slot.status == StayFeaturedSlot.Status.EXPIRED for slot in included)
+    bought.refresh_from_db()
+    assert bought.status == StayFeaturedSlot.Status.ACTIVE
 
-    # Purchase via endpoint
-    buy_resp = client.post(
+
+# --- featured slots -------------------------------------------------------------------------
+
+
+def _active_slot(world) -> StayFeaturedSlot:
+    slot = start_featured_slot_purchase(host=world["host"], idempotency_key=uuid.uuid4().hex)
+    complete_featured_slot_payment(payment_attempt_id=slot.payment_attempt_id)
+    slot.refresh_from_db()
+    return slot
+
+
+def test_free_host_can_buy_one_slot_per_live_property(world):
+    prop = _live(world, "One")
+    assert prop.units.filter(is_active=True).exists()
+
+    slot = start_featured_slot_purchase(host=world["host"], idempotency_key="s1")
+    assert slot.payment_attempt.amount_paise == SLOT_PRICE
+    assert slot.payment_attempt.purpose == PaymentAttempt.Purpose.A9_STAY_FEATURED_SLOT
+    complete_featured_slot_payment(payment_attempt_id=slot.payment_attempt_id)
+
+    with pytest.raises(StayStateError) as exc:
+        start_featured_slot_purchase(host=world["host"], idempotency_key="s2")
+    assert exc.value.code == "featured_slot_limit_reached"
+
+
+def test_featured_property_sorts_first_and_is_marked(world):
+    plain = _live(world, "Plain")
+    featured = _live(world, "Featured")
+    Property.objects.filter(id=featured.id).update(created_at=plain.created_at - timedelta(days=1))
+    assign_featured_slot(host=world["host"], slot=_active_slot(world), prop=featured)
+
+    rows = list(public_properties())
+
+    assert rows[0].id == featured.id
+    assert rows[0].is_featured is True
+    assert next(row for row in rows if row.id == plain.id).is_featured is False
+
+
+def test_slot_property_changes_once_a_day(world):
+    first = _live(world, "One")
+    second = _live(world, "Two")
+    slot = _active_slot(world)
+    assign_featured_slot(host=world["host"], slot=slot, prop=first)
+
+    with pytest.raises(StayStateError) as exc:
+        assign_featured_slot(host=world["host"], slot=slot, prop=second)
+    assert exc.value.code == "featured_slot_cooldown"
+
+    StayFeaturedSlot.objects.filter(id=slot.id).update(
+        assigned_at=timezone.now() - FEATURED_REASSIGN_COOLDOWN - timedelta(minutes=1)
+    )
+    assert assign_featured_slot(host=world["host"], slot=slot, prop=second).property_id == second.id
+
+
+def test_a_property_holds_one_slot_at_a_time(world):
+    prop = _live(world, "One")
+    _live(world, "Two")
+    assign_featured_slot(host=world["host"], slot=_active_slot(world), prop=prop)
+
+    with pytest.raises(StayStateError) as exc:
+        assign_featured_slot(host=world["host"], slot=_active_slot(world), prop=prop)
+    assert exc.value.code == "property_already_featured"
+
+
+def test_pausing_a_featured_property_frees_its_slot(world):
+    prop = _live(world, "One")
+    slot = _active_slot(world)
+    assign_featured_slot(host=world["host"], slot=slot, prop=prop)
+
+    set_property_listing(prop=prop, host=world["host"], action="pause")
+
+    slot.refresh_from_db()
+    assert slot.property_id is None
+
+
+def test_slots_end_on_their_date(world):
+    prop = _live(world, "One")
+    slot = _active_slot(world)
+    assign_featured_slot(host=world["host"], slot=slot, prop=prop)
+    StayFeaturedSlot.objects.filter(id=slot.id).update(
+        ends_at=timezone.now() - timedelta(seconds=1)
+    )
+
+    expire_monetisation()
+
+    slot.refresh_from_db()
+    assert slot.status == StayFeaturedSlot.Status.EXPIRED
+    assert slot.property_id is None
+
+
+# --- endpoints ------------------------------------------------------------------------------
+
+
+def test_partner_plan_view_reports_usage_and_prices(world):
+    _live(world, "One")
+    client = _client(world["host_user"], "partner")
+
+    body = client.get("/api/v1/partner/stays/subscription").data
+
+    assert body["subscription"] is None
+    assert body["usage"]["active_properties"] == 1
+    assert body["usage"]["property_limit"] == FREE_LIMIT
+    assert body["free_property_limit"] == FREE_LIMIT
+    assert body["featured_slot_price_paise"] == SLOT_PRICE
+    assert [plan["code"] for plan in body["available_plans"]] == ["growth-host"]
+
+    bought = client.post(
         "/api/v1/partner/stays/subscription",
-        {"plan_id": str(basic_plan.id)},
+        {"plan_id": str(_growth().id)},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="p1",
+    )
+    assert bought.status_code == status.HTTP_201_CREATED
+    assert bought.data["payment_attempt_id"]
+
+
+def test_publish_endpoint_returns_the_limit_code(world):
+    _live(world, "One")
+    _live(world, "Two")
+    third = _draft(world, "Three")
+    client = _client(world["host_user"], "partner")
+
+    response = client.post(f"/api/v1/partner/stays/properties/{third.id}/publish", format="json")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.data["error"]["code"] == "plan_property_limit_reached"
+
+
+def test_ops_can_change_settings_and_list_subscriptions(world):
+    _subscribe(world)
+    client = _client(world["ops"], "operations")
+
+    patched = client.patch(
+        "/api/v1/ops/stays/monetization-settings", {"free_contacts": 5}, format="json"
+    )
+    refused = client.patch(
+        "/api/v1/ops/stays/monetization-settings", {"grace_days": 0}, format="json"
+    )
+    subs = client.get("/api/v1/ops/stays/subscriptions").data["results"]
+
+    assert patched.status_code == status.HTTP_200_OK
+    assert StayMonetizationSettings.objects.get(pk=1).free_contacts == 5
+    assert refused.status_code == status.HTTP_400_BAD_REQUEST
+    assert subs[0]["host_name"] == "Publish Host Stays"
+
+
+def test_ops_host_plan_crud_carries_featured_slots(world):
+    client = _client(world["ops"], "operations")
+
+    created = client.post(
+        "/api/v1/ops/stay-subscription-plans",
+        {
+            "code": "growth-yearly",
+            "name": "Growth Yearly",
+            "price_paise": 499900,
+            "duration_days": 365,
+            "max_properties": 0,
+            "included_featured_slots": 3,
+            "is_active": True,
+        },
         format="json",
     )
-    assert buy_resp.status_code == status.HTTP_201_CREATED
-    assert buy_resp.data["status"] == StaySubscription.Status.PENDING_ACTIVATION
+
+    assert created.status_code == status.HTTP_201_CREATED
+    assert created.data["included_featured_slots"] == 3
+
+
+def test_customer_cannot_use_partner_or_ops_endpoints():
+    guest = User.objects.create(phone_number="+919955550001")
+    client = _client(guest, "customer")
+
+    assert client.get("/api/v1/partner/stays/featured-slots").status_code in {401, 403}
+    assert client.get("/api/v1/ops/stays/unlocks").status_code in {401, 403}

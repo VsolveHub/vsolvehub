@@ -49,13 +49,17 @@ const MoneyTab = dynamic(() => import("@/features/money/money-tab").then((m) => 
   loading: TabLoading,
 });
 const StayPlans = dynamic(() => import("./stay-plans").then((m) => m.StayPlans), { loading: TabLoading });
+const StayMonetisation = dynamic(() => import("./stay-monetisation").then((m) => m.StayMonetisation), {
+  loading: TabLoading,
+});
 
 const TABS = [
   { key: "properties", label: "Properties" },
   { key: "enquiries", label: "Enquiries" },
   { key: "reservations", label: "Reservations" },
   { key: "money", label: "Money" },
-  { key: "plans", label: "Plans" },
+  { key: "plans", label: "Host plans" },
+  { key: "contacts", label: "Contacts & rules" },
 ] as const;
 type StatusFilter = "ALL" | "ACTIVE" | "REMOVED" | "PENDING";
 
@@ -273,6 +277,7 @@ export function StaysOperationsWorkspace() {
 
       {activeTab === "money" ? <MoneyTab service="stays" /> : null}
       {activeTab === "plans" ? <StayPlans /> : null}
+      {activeTab === "contacts" ? <StayMonetisation /> : null}
 
       {/* Count cards belong to the property list, so they show on that tab only. */}
       {activeTab === "properties" ? (

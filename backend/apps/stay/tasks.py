@@ -16,6 +16,18 @@ def expire_stale_stay_visits() -> int:
 
 
 @shared_task
+def process_stay_monetisation() -> int:
+    """Hourly: plans into grace and expiry, passes and featured slots past their date, and the
+    7/3/1-day plan reminders (each sent once)."""
+    from apps.stay.monetisation import (  # noqa: PLC0415
+        expire_monetisation,
+        notify_expiring_subscriptions,
+    )
+
+    return expire_stay_subscriptions() + expire_monetisation() + notify_expiring_subscriptions()
+
+
+@shared_task
 def process_stay_subscription_expiries() -> int:
     """Move ACTIVE -> GRACE, and GRACE -> EXPIRED (pausing live properties)."""
     return expire_stay_subscriptions()

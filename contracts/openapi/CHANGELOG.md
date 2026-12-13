@@ -1,5 +1,56 @@
 # API Contract Changelog
 
+## 1.139.0 - Stays monetisation: owner-contact unlock, host plans, featured slots (13 December 2026)
+
+Guests see every property but not who owns it or exactly where it is until they unlock the
+owner's contact: a few free unlocks, then a contact plan. Hosts list a few properties free;
+Growth Host lifts the limit and includes featured slots; extra slots are sold one at a time.
+Plan proposal: `contracts/proposals/0033-stays-contact-unlock-and-host-plans.md`.
+
+**Guests**
+
+- **Changed** `GET /stays`, `GET /stays/{key}`, `POST /stays/search`: `title` is now the public
+  title ("Boys PG in Gachibowli"), `host_name` is always "Verified owner" and `host_phone` is
+  always empty. Text search no longer matches the real title or the owner's name. Slugs are built
+  from the public title. **Added** `is_featured`; the default sort lists featured properties
+  first (rotating daily), price and rating sorts are unchanged.
+- **Added** `GET /stays/{id}/contact` (`no-store`): `unlock_state` (`next_action`: `UNLOCKED`,
+  `UNAVAILABLE`, `SIGN_IN`, `USE_FREE`, `USE_PLAN`, `BUY_PLAN`) and, once unlocked, `contact`
+  (real name, owner, phone, WhatsApp, address, exact pin).
+- **Added** `POST /stays/{id}/unlock`: spends a free contact or a plan credit; repeating it is
+  free. `400 contact_plan_required`, `400 daily_unlock_limit`, `400 property_unavailable`.
+- **Added** `GET /stays/contact-plans`, `POST /me/stay-contact-plans` (`plan_id`, `property_id`;
+  pay with `payment_attempt_id`, the property unlocks on capture), `GET /me/stay-contact-balance`,
+  `GET /me/stay-unlocks`, `POST /me/stay-unlocks/{id}/flag`.
+- **Changed** `POST /stays/enquire`, `POST /stays/visits`, `POST /stays/reserve`, `POST /stays/book`:
+  `400 contact_locked` until the guest has unlocked the property.
+
+**Partners**
+
+- **Changed** `GET /partner/stays/subscription`: lists active plans and adds `usage`
+  (`active_properties`, `property_limit`, `featured_slots`, `featured_slots_assigned`),
+  `free_property_limit`, `featured_slot_price_paise`, `featured_slot_days`. `StaySubscription`
+  adds `payment_attempt_id`; plans add `included_featured_slots`.
+- **Changed** `POST /partner/stays/subscription`: open again. Paying while a plan runs or is in
+  grace carries the remaining days over.
+- **Changed** property submit and resume: `400 plan_property_limit_reached` beyond the free
+  limit (submitted and live properties count; paused, drafts and archived do not).
+- **Changed** property create/update: optional private `address`;
+  `400 contact_details_not_allowed` for phone numbers, emails or links in the description, house
+  rules or cancellation text. Partner and Operations property responses add `address`,
+  `public_title` and `unlocks_30d`.
+- **Added** `GET/POST /partner/stays/featured-slots` and
+  `POST /partner/stays/featured-slots/{id}/assign` (`property_id`, null to empty;
+  `400 featured_slot_cooldown` within 24 hours).
+
+**Operations**
+
+- **Changed** Operations stays list and moderation return `OpsProperty` (real identity).
+- **Added** `GET/POST /ops/stays/contact-plans`, `PATCH /ops/stays/contact-plans/{id}`,
+  `GET/PATCH /ops/stays/monetization-settings`, `GET /ops/stays/unlocks` (`flagged=true`),
+  `POST /ops/stays/unlocks/{id}/replace-credit`, `GET /ops/stays/subscriptions`.
+- **Added** payment purposes `A9_STAY_CONTACT_PLAN` and `A9_STAY_FEATURED_SLOT`.
+
 ## 1.138.0 - One application, one review: "Work you do" (12 December 2026)
 
 A Partner picks every kind of work on one screen: fixed-price jobs, team work paid per day (A3)

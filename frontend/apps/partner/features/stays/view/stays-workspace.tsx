@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Badge, EmptyState, buttonStyles, useT } from "@vsolve/ui";
+import { EmptyState, buttonStyles, useT } from "@vsolve/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -16,6 +16,7 @@ import {
 import { useStaySections } from "@/features/stays/view/stay-sections";
 import { SectionNav } from "@/features/workspace/view/section-nav";
 
+import { PlanPanel } from "./plan-panel";
 import { PropertyCard } from "./property-card";
 import { StaySummaryCards } from "./stay-summary-cards";
 
@@ -64,8 +65,6 @@ export function PartnerStaysWorkspace() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-extrabold text-navy-900">{t("stays.workspace.heading")}</h1>
-          {/* No plans are sold at launch (owner, 8 December 2026): every host is on the free plan. */}
-          <Badge tone="success">{t("stays.plan.free")}</Badge>
         </div>
         <Link href="/stays/new" className={buttonStyles({})}>
           {t("stays.workspace.addProperty")}
@@ -79,6 +78,8 @@ export function PartnerStaysWorkspace() {
       <SectionNav label={t("stays.sections.ariaLabel")} items={sections} />
 
       {properties.isSuccess && all.length > 0 ? <StaySummaryCards /> : null}
+
+      {properties.isSuccess && all.length > 0 ? <PlanPanel properties={current} /> : null}
 
       {properties.isLoading ? <p className="text-sm text-text-secondary">{t("common.loading")}</p> : null}
       {properties.error ? (
