@@ -10,6 +10,7 @@ they came from two different companies.
 import uuid
 from typing import Any, cast
 
+from django.conf import settings
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -23,6 +24,7 @@ from apps.commerce.documents.money import format_money
 from apps.commerce.documents.sources import issuer_address, issuer_contact, issuer_name
 from apps.commerce.views import _pdf_response
 from apps.identity.models import User
+from apps.pricing.tax import inclusive_gst_paise
 from apps.requirements import access
 from apps.requirements.exceptions import RequirementDomainError
 from apps.requirements.models import Proposal, RateCardBooking, VisitPlan
@@ -96,18 +98,26 @@ class EngagementReceiptDownloadView(APIView):
             buyer_name=_buyer(engagement),
             context_heading=heading,
             context_lines=context,
-            tax_note=_visit_plan_tax_note(engagement.requirement_id, receipt),
+            tax_note=_receipt_tax_note(engagement.requirement_id, receipt),
         )
         return _pdf_response(render_pdf(spec), filename=f"receipt-{receipt['number']}.pdf")
 
 
-def _visit_plan_tax_note(requirement_id: uuid.UUID, receipt: dict[str, Any]) -> str:
-    """The GST inside a charged visit plan, or nothing for any other receipt.
+def _receipt_tax_note(requirement_id: uuid.UUID, receipt: dict[str, Any]) -> str:
+    """The GST inside a charged visit plan or a crew booking fee, or nothing for any other receipt.
 
     Summed over the plan's shares, each worked out on its own (the shares differ by a paisa when
     the price does not divide evenly). A plan part-covered by an unlock credit is left without a
     figure: the credit is not tied to any one share, so a split of the price would overstate it.
     """
+    if receipt["kind"] == "A3_BOOKING_FEE":
+        fee_gst = inclusive_gst_paise(
+            int(receipt["amount_paise"]), settings.BOOKING_FEE_GST_BASIS_POINTS
+        )
+        return (
+            f"includes GST {format_money(fee_gst)} "
+            f"(taxable value {format_money(int(receipt['amount_paise']) - fee_gst)})"
+        )
     if receipt["kind"] != "A5_VISIT_PLAN":
         return ""
     plan = VisitPlan.objects.filter(requirement_id=requirement_id).first()
