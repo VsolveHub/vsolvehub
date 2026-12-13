@@ -75,7 +75,8 @@ from apps.payouts.selectors import (
     payable_entries,
     with_hold_flags,
 )
-from apps.pricing.tax import pre_gst_paise
+from apps.pricing.visit_price import commission_paise as visit_commission_paise
+from apps.pricing.visit_price import earning_base_paise
 from apps.rental.models import RentalBooking
 
 logger = logging.getLogger(__name__)
@@ -111,13 +112,14 @@ RESERVABLE_STATUSES = (PartnerLedgerEntry.Status.AVAILABLE, PartnerLedgerEntry.S
 
 
 def visit_work_value_paise(*, gross_paise: int, pricing: dict[str, Any]) -> int:
-    """The GST-inclusive visit amount with its GST taken out: what the work itself is worth.
+    """A visit amount with any GST inside it taken out: what the work itself is worth.
 
     Both the Partner's earning and the commission are shares of this, never of the GST, which is
-    owed to the government. The rate is the one frozen into the quote at checkout.
+    owed to the government. The rate and the tax basis are the ones frozen into the quote at
+    checkout; when the GST was added on top, there is none inside the amount to take out.
     """
 
-    return pre_gst_paise(gross_paise, int(pricing["gst_rate_basis_points"]))
+    return earning_base_paise(work_paise=gross_paise, policy=pricing)
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,20 +138,13 @@ class BookingEarningEstimate:
 
 
 def _commission_for(*, gross_paise: int, pricing: dict[str, Any]) -> int:
-    """The same clamp `group_services` used to quote the Partner their net at offer time.
+    """The same commission `group_services` quoted the Partner at offer time.
 
-    Deliberately identical arithmetic rather than a shared helper import: the offer's number was
-    computed from a snapshot taken then, and this one from the snapshot stored on the quote. If
-    the two ever have to differ, that difference should be visible here rather than hidden
-    behind a function both call.
+    Both read the quote's frozen snapshot through the one shared rule
+    (`apps.pricing.visit_price`), so an offer and its settlement cannot drift apart.
     """
 
-    calculated = gross_paise * int(pricing["commission_basis_points"]) // 10_000
-    return min(
-        int(pricing["commission_cap_paise"]),
-        max(int(pricing["commission_floor_paise"]), calculated),
-        gross_paise,
-    )
+    return visit_commission_paise(base_paise=gross_paise, policy=pricing)
 
 
 def estimated_booking_earning(booking: Booking) -> BookingEarningEstimate | None:
@@ -263,6 +258,7 @@ def settle_booking_earning(
         currency=unit.currency,
         calculation_snapshot={
             "booking_status": booking.status,
+            "tax_basis": pricing.get("tax_basis", "INCLUSIVE"),
             "delivered_including_gst_paise": delivered,
             "gst_rate_basis_points": int(pricing["gst_rate_basis_points"]),
             "gst_paise": delivered - gross,

@@ -11,7 +11,7 @@ import pytest
 
 from apps.pricing.models import PricingPolicy
 from apps.pricing.snapshots import pricing_policy_snapshot
-from apps.pricing.visit_price import price_visit
+from apps.pricing.visit_price import commission_paise, earning_base_paise, price_visit
 
 FEE_PAISE = 2_900
 MINIMUM_PAISE = 4_900
@@ -152,3 +152,50 @@ def test_a_snapshot_missing_a_price_input_is_refused_not_guessed() -> None:
 def test_work_worth_less_than_nothing_is_refused() -> None:
     with pytest.raises(ValueError, match="less than nothing"):
         price_visit(task_subtotal_paise=-1, policy=_policy())
+
+
+# --- What a Partner earns: the base and the commission the offer and the settlement share -------
+
+
+@pytest.mark.parametrize("row", BRIEF_ROWS)
+def test_the_partner_is_paid_the_whole_job_less_one_commission_when_gst_is_on_top(
+    row: tuple[int, ...],
+) -> None:
+    job, commission, partner, *_ = row
+    rule = _snapshot(_policy())
+
+    base = earning_base_paise(work_paise=job, policy=rule)
+
+    assert base == job  # no GST comes out of the Partner's money
+    assert commission_paise(base_paise=base, policy=rule) == commission
+    assert base - commission == partner
+
+
+def test_the_gst_inside_an_old_price_is_still_taken_out_before_the_partner_is_paid() -> None:
+    rule = _snapshot(_old_policy())
+
+    base = earning_base_paise(work_paise=49_900, policy=rule)
+
+    assert base == 42_288  # ₹499 less the 18% GST inside it
+    assert base - commission_paise(base_paise=base, policy=rule) == 34_677  # ₹346.77
+
+
+def test_a_snapshot_with_no_tax_basis_is_an_old_booking() -> None:
+    old = _snapshot(
+        _old_policy(), drop=("tax_basis", "service_gst_basis_points", "service_gst_base")
+    )
+
+    assert earning_base_paise(work_paise=49_900, policy=old) == 42_288
+
+
+def test_an_old_style_snapshot_without_a_gst_rate_is_refused_not_guessed() -> None:
+    with pytest.raises(KeyError):
+        earning_base_paise(work_paise=49_900, policy={"commission_basis_points": 1_800})
+
+
+def test_the_commission_is_held_to_the_floor_the_cap_and_the_base() -> None:
+    rule = _snapshot(_policy())
+
+    assert commission_paise(base_paise=4_900, policy=rule) == 2_000  # ₹20 floor
+    assert commission_paise(base_paise=399_900, policy=rule) == 50_000  # ₹500 cap
+    assert commission_paise(base_paise=1_500, policy=rule) == 1_500  # never more than the base

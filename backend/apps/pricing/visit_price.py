@@ -37,7 +37,14 @@ from typing import Any
 from apps.pricing.models import PricingPolicy
 from apps.pricing.tax import exclusive_gst_paise, inclusive_gst_paise, pre_gst_paise
 
-__all__ = ["VisitPrice", "platform_fee_per_visit_paise", "policy_rule", "price_visit"]
+__all__ = [
+    "VisitPrice",
+    "commission_paise",
+    "earning_base_paise",
+    "platform_fee_per_visit_paise",
+    "policy_rule",
+    "price_visit",
+]
 
 _BASIS_POINTS = 10_000
 
@@ -94,18 +101,8 @@ def price_visit(
 
     exclusive = rule["tax_basis"] == PricingPolicy.TaxBasis.EXCLUSIVE
     gst_basis_points = int(rule["gst_rate_basis_points"])
-    # Inside the price, the Partner and the commission are worked out on the job without its
-    # GST, exactly as `assignments.group_services` and `payouts.services` do for old bookings.
-    # On top of the price there is no GST in the job to take out.
-    commission_base = job_paise if exclusive else pre_gst_paise(job_paise, gst_basis_points)
-    commission = min(
-        int(rule["commission_cap_paise"]),
-        max(
-            int(rule["commission_floor_paise"]),
-            commission_base * int(rule["commission_basis_points"]) // _BASIS_POINTS,
-        ),
-        commission_base,
-    )
+    commission_base = earning_base_paise(work_paise=job_paise, policy=rule)
+    commission = commission_paise(base_paise=commission_base, policy=rule)
     partner_share = commission_base - commission
 
     if exclusive:
@@ -129,6 +126,41 @@ def price_visit(
         platform_tax_paise=platform_tax,
         tax_paise=tax,
         total_paise=total,
+    )
+
+
+def earning_base_paise(*, work_paise: int, policy: Mapping[str, Any]) -> int:
+    """The value a Partner's earning and VSolveHub's commission are worked out on.
+
+    Visit prices made the old way have their GST inside, and GST is owed to the government, not
+    earned by anybody, so it is taken out first. When GST is added on top, the price has none in
+    it and the base is the price itself: GST never comes out of the Partner's money.
+
+    `policy` is a live policy's rule or a quote's frozen snapshot. A snapshot with no `tax_basis`
+    is an old booking and works the old way; one that needs the GST rate and lacks it is refused.
+    """
+
+    if (
+        policy.get("tax_basis", PricingPolicy.TaxBasis.INCLUSIVE)
+        == PricingPolicy.TaxBasis.EXCLUSIVE
+    ):
+        return work_paise
+    return pre_gst_paise(work_paise, int(policy["gst_rate_basis_points"]))
+
+
+def commission_paise(*, base_paise: int, policy: Mapping[str, Any]) -> int:
+    """VSolveHub's commission on `base_paise`: a share of it, within the floor and the cap.
+
+    Never more than the base itself, so a Partner is never paid a negative amount.
+    """
+
+    return min(
+        int(policy["commission_cap_paise"]),
+        max(
+            int(policy["commission_floor_paise"]),
+            base_paise * int(policy["commission_basis_points"]) // _BASIS_POINTS,
+        ),
+        base_paise,
     )
 
 
