@@ -165,7 +165,7 @@ describe("PartnerPushPreferencesCard", () => {
       </QueryClientProvider>
     );
 
-    expect(await screen.findByText("Push Notification Settings")).toBeDefined();
+    expect(await screen.findByText("Browser delivery")).toBeDefined();
     expect(screen.getByText("Job & Dispatch Alerts")).toBeDefined();
     expect(screen.getByText("Account Security")).toBeDefined();
     expect(screen.getByText("Required")).toBeDefined();

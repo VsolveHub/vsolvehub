@@ -123,24 +123,36 @@ export function workCatalogFrom(categories: readonly WorkCategoryPayload[]): Wor
     })),
     services: categories.flatMap((category) =>
       category.services.flatMap((service) =>
-        service.variants.map((variant) => ({
-          serviceId: service.id,
-          variantId: variant.id,
-          variantCode: variant.code,
-          variantName: variant.name,
-          serviceName: service.name,
-          categoryName: category.name,
-          requiredSkillCode: variant.required_skill_code,
-          groupId: service.group.id,
-          groupName: service.group.name,
-          groupImageUrl: service.group.image_url,
-          groupIconKey: service.group.icon_key,
-          groupDisplayOrder: service.group.display_order,
-          workKind: variant.work_kind,
-          asks: [...variant.asks],
-          questions: readWorkQuestions(variant.registration_questions),
-          requiresInsurance: variant.requires_insurance,
-        })),
+        service.variants.map((variant) => {
+          // Older or stale catalog responses can omit `group` even though the current API
+          // contract requires it. Keep the service visible and group it on its own in that case.
+          const group = service.group ?? {
+            id: service.id,
+            name: service.name,
+            image_url: "",
+            icon_key: "",
+            display_order: 0,
+          };
+
+          return {
+            serviceId: service.id,
+            variantId: variant.id,
+            variantCode: variant.code,
+            variantName: variant.name,
+            serviceName: service.name,
+            categoryName: category.name,
+            requiredSkillCode: variant.required_skill_code,
+            groupId: group.id,
+            groupName: group.name,
+            groupImageUrl: group.image_url,
+            groupIconKey: group.icon_key,
+            groupDisplayOrder: group.display_order,
+            workKind: variant.work_kind,
+            asks: [...variant.asks],
+            questions: readWorkQuestions(variant.registration_questions),
+            requiresInsurance: variant.requires_insurance,
+          };
+        }),
       ),
     ),
   };

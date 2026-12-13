@@ -149,10 +149,10 @@ export function PartnerPushPreferencesCard() {
       <div className="border-b border-line p-4">
         <div className="flex items-center gap-2">
           <Bell className="h-5 w-5 text-action" />
-          <h2 className="text-sm font-bold text-navy-900">Push Notification Settings</h2>
+          <h2 className="text-sm font-bold text-navy-900">Browser delivery</h2>
         </div>
         <p className="mt-1 text-xs text-text-secondary">
-          Configure real-time alerts for incoming dispatch offers, reminders, and product notices.
+          Check browser permission and manage the alerts sent here.
         </p>
       </div>
 
@@ -164,7 +164,6 @@ export function PartnerPushPreferencesCard() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-bold text-navy-900">Live alerts active</span>
-                <Badge tone="success">Live alerts active</Badge>
               </div>
               <p className="mt-1 text-xs text-text-secondary leading-relaxed">
                 Your browser is registered to receive background dispatch offers.
@@ -230,18 +229,6 @@ export function PartnerPushPreferencesCard() {
         )}
       </div>
 
-      {/* Warning banner when browser permission is not active */}
-      {permissionState !== "granted" && (
-        <div className="px-4 py-2.5 bg-amber-50/70 border-b border-line text-[11px] text-amber-900 flex items-center gap-2">
-          <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-          <span>
-            {permissionState === "denied"
-              ? "Browser notifications are blocked. Unblock notifications in browser settings to receive alerts."
-              : "Browser notifications are not enabled yet. These preferences will take effect once alerts are allowed."}
-          </span>
-        </div>
-      )}
-
       {/* Category Preference Switches */}
       <ul className="divide-y divide-line/60">
         {prefs.map((p) => {
@@ -254,32 +241,29 @@ export function PartnerPushPreferencesCard() {
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-bold text-navy-900">{p.label}</span>
                   {isLocked ? (
-                    <Badge tone="action">Required</Badge>
+                    <Badge tone="neutral">Required</Badge>
                   ) : (
                     <Badge tone="neutral">Push</Badge>
                   )}
                 </div>
                 <p className="mt-1 text-xs text-text-secondary leading-relaxed">
                   {p.description}
+                  {isLocked ? " These alerts are always on for account protection." : null}
                 </p>
               </div>
 
-              <label
-                className={`flex shrink-0 items-center gap-2 text-sm ${
-                  isLocked ? "cursor-not-allowed opacity-60" : "cursor-pointer"
-                }`}
-              >
-                <span className="text-xs font-semibold text-text-secondary">
-                  {p.is_enabled ? "On" : "Off"}
-                </span>
+              <label className={`relative mt-0.5 inline-flex h-7 w-12 shrink-0 items-center ${isLocked ? "cursor-not-allowed opacity-55" : "cursor-pointer"}`}>
                 <input
                   type="checkbox"
+                  role="switch"
                   checked={p.is_enabled}
                   disabled={isLocked || isSaving}
                   onChange={() => handleToggle(p.category, p.is_enabled)}
                   aria-label={`${p.label} push notifications`}
-                  className="h-5 w-5 rounded border-line-strong accent-action disabled:cursor-not-allowed"
+                  className="peer sr-only"
                 />
+                <span aria-hidden className="absolute inset-0 rounded-full bg-line-strong transition-colors peer-checked:bg-action peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-action peer-disabled:cursor-not-allowed" />
+                <span aria-hidden className="pointer-events-none absolute left-1 h-5 w-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5" />
               </label>
             </li>
           );

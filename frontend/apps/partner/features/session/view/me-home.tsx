@@ -2,12 +2,10 @@
 
 import { hasWorkspaceAction, useLogout } from "@vsolve/query";
 import { Button, useT, useTranslator, type Locale } from "@vsolve/ui";
-import { Briefcase, ChevronRight, FileText, Globe, IndianRupee, Phone, Power, ShieldCheck, User, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Bell, Briefcase, ChevronRight, FileText, Globe, IndianRupee, Phone, Power, ShieldCheck, User, Users, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import { PartnerPresence } from "@/features/presence/view/partner-presence";
-import { PartnerPushPreferencesCard } from "@/features/notifications/view/partner-push-preferences";
-import { PartnerWhatsAppUpdatesCard } from "@/features/notifications/view/partner-whatsapp-updates";
 import {
   PARTNER_SUPPORT_HOURS_KEY,
   PARTNER_SUPPORT_PHONE,
@@ -91,13 +89,21 @@ export function MeHome() {
           </div>
         </section>
 
-        {/* Push Notification Preferences Section */}
+        {/* Notification settings live on their own page. */}
         <section className="flex flex-col gap-1.5">
           <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">
             Notifications
           </p>
-          <PartnerPushPreferencesCard />
-          <PartnerWhatsAppUpdatesCard />
+          <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xs">
+            <SettingsRow
+              href="/me/notifications"
+              icon={Bell}
+              title="Notification settings"
+              subtitle="Dispatch alerts, reminders and account updates"
+              colorClass="bg-orange-50 border-orange-100/80"
+              iconClass="text-orange-600"
+            />
+          </div>
         </section>
 
         {/* Work & Financials Section */}

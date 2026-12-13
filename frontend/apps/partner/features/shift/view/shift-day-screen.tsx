@@ -177,11 +177,11 @@ function ShiftDayPanels({
   const showEvening = !showCrew && (phase === "on_site" || closing);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex min-h-[calc(100dvh-1rem)] flex-col pb-[max(1rem,env(safe-area-inset-bottom))]">
       {back}
 
-      <header className="flex flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
+      <header className="mt-3 rounded-2xl border border-line bg-surface p-4 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="text-xl font-semibold text-text">
             {shift.scheduled_on === null
               ? shift.day_label.trim() === ""
@@ -199,48 +199,51 @@ function ShiftDayPanels({
         </div>
       </header>
 
-      {showCrew ? (
-        crewPanel
-      ) : showEvening ? (
-        <EveningClose
-          day={shift}
-          scope={scope}
-          canConfirm={allows("attendance.confirm")}
-          canPropose={allows("amendment.propose")}
-          customerFirstName={firstName}
-          onBusy={setClosing}
-        />
-      ) : phase === "crew_named" ? (
-        <MorningPhase
-          day={shift}
-          scope={scope}
-          canConfirm={allows("attendance.confirm")}
-          engagement={engagement}
-        />
-      ) : (
-        <SettlementPhase
-          day={shift}
-          scope={scope}
-          canConfirm={allows("attendance.confirm")}
-          canPropose={allows("amendment.propose")}
-          customerFirstName={firstName}
-          engagementId={engagementId}
-        />
-      )}
+      <div className="mt-4 flex flex-col gap-4">
+        {showCrew ? (
+          crewPanel
+        ) : showEvening ? (
+          <EveningClose
+            day={shift}
+            scope={scope}
+            canConfirm={allows("attendance.confirm")}
+            canPropose={allows("amendment.propose")}
+            customerFirstName={firstName}
+            onBusy={setClosing}
+          />
+        ) : phase === "crew_named" ? (
+          <MorningPhase
+            day={shift}
+            scope={scope}
+            canConfirm={allows("attendance.confirm")}
+            engagement={engagement}
+          />
+        ) : (
+          <SettlementPhase
+            day={shift}
+            scope={scope}
+            canConfirm={allows("attendance.confirm")}
+            canPropose={allows("amendment.propose")}
+            customerFirstName={firstName}
+            engagementId={engagementId}
+          />
+        )}
 
-      {!showCrew && !isShiftDayClosed(shift) && allows("crew.assign") && phase !== "settled" ? (
-        <Disclosure
-          summary={t("work.shiftDay.changeCrew")}
-          hint={t("work.shiftDay.namedCount", { count: shift.crew.length })}
-        >
-          <div className="py-2">{crewPanel}</div>
-        </Disclosure>
-      ) : null}
+        {!showCrew && !isShiftDayClosed(shift) && allows("crew.assign") && phase !== "settled" ? (
+          <Disclosure
+            summary={t("work.shiftDay.changeCrew")}
+            hint={t("work.shiftDay.namedCount", { count: shift.crew.length })}
+          >
+            <div className="py-2">{crewPanel}</div>
+          </Disclosure>
+        ) : null}
+      </div>
 
       <Button
         type="button"
         variant="outline"
         block
+        className="mt-auto"
         onClick={() => setProblemOpen(true)}
         icon={<Pictogram name="held" size="sm" className="text-warning-text" />}
       >

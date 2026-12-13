@@ -35,7 +35,15 @@ export interface MorningPhaseProps {
 
 export function addressLine(address: Engagement["site_address"]): string {
   if (address === null) return "";
-  return [address.line1, address.line2, address.landmark, address.locality, address.city]
+  return [
+    address.line1,
+    address.line2,
+    address.landmark,
+    address.locality,
+    address.city,
+    address.state,
+    address.postal_code,
+  ]
     .map((part) => part.trim())
     .filter((part) => part !== "")
     .join(", ");
@@ -44,7 +52,7 @@ export function addressLine(address: Engagement["site_address"]): string {
 /** The server's route to the Customer's pin; a search for the text only if it sent none. */
 export function mapsHref(address: Engagement["site_address"]): string {
   if (address?.directions_url) return address.directions_url;
-  const query = [addressLine(address), address?.postal_code ?? ""].filter((part) => part !== "").join(" ");
+  const query = addressLine(address);
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
@@ -54,26 +62,34 @@ export function SiteRow({ engagement }: { readonly engagement: Engagement | null
   const contact = engagement?.customer_contact ?? null;
   const line = addressLine(address);
 
-  if (line === "" && contact === null) {
-    return <p className="text-sm text-text-secondary">{t("work.morning.addressLocked")}</p>;
-  }
-
   return (
-    <div className="flex items-center gap-2">
-      <Pictogram name="site" size="sm" className="shrink-0 text-text-muted" />
-      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-text">{line === "" ? t("work.morning.addressPending") : line}</p>
-      {line === "" ? null : (
-        <a href={mapsHref(address)} target="_blank" rel="noreferrer" className={buttonStyles({ variant: "outline", size: "sm" })}>
-          {t("work.engagementJob.map")}
-        </a>
-      )}
-      {contact === null || contact.phone.trim() === "" ? null : (
-        <a href={`tel:${contact.phone}`} className={buttonStyles({ variant: "outline", size: "sm" })}>
-          <Pictogram name="call" size="xs" />
-          {t("work.engagementJob.call")}
-        </a>
-      )}
-    </div>
+    <section className="rounded-2xl border border-line bg-surface p-4 shadow-xs" aria-label={t("work.visitJob.location.aria")}>
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-info-surface text-info-text">
+          <Pictogram name="site" size="sm" />
+        </span>
+        <p className="min-w-0 flex-1 break-words text-sm font-semibold leading-6 text-text">
+          {line === ""
+            ? t(contact === null ? "work.morning.addressLocked" : "work.morning.addressPending")
+            : line}
+        </p>
+      </div>
+      {line !== "" || (contact !== null && contact.phone.trim() !== "") ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {line === "" ? null : (
+            <a href={mapsHref(address)} target="_blank" rel="noreferrer" className={`${buttonStyles({ variant: "outline", size: "sm" })} flex-1`}>
+              {t("work.engagementJob.map")}
+            </a>
+          )}
+          {contact === null || contact.phone.trim() === "" ? null : (
+            <a href={`tel:${contact.phone}`} className={`${buttonStyles({ variant: "outline", size: "sm" })} flex-1`}>
+              <Pictogram name="call" size="xs" />
+              {t("work.engagementJob.call")}
+            </a>
+          )}
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -89,23 +105,39 @@ export function MorningPhase({ day, scope, canConfirm, engagement }: MorningPhas
   const startsOn = dateLabel(shiftDayStartsOn(confirm.error) ?? day.scheduled_on);
 
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="morning-heading">
+    <section className="flex flex-col gap-3" aria-labelledby="morning-heading">
       <h2 id="morning-heading" className="sr-only">
         {t("work.morning.srHeading")}
       </h2>
 
       <SiteRow engagement={engagement} />
 
-      <p className="text-sm text-text-secondary">
-        <span className="font-semibold text-text">{t("work.morning.crewLabel")}</span> {names}
-      </p>
+      <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-xs">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-sunken text-text-secondary">
+          <Pictogram name="crew" size="sm" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold text-text-muted">{t("work.morning.crewLabel")}</p>
+          <p className="mt-0.5 break-words text-sm font-semibold leading-5 text-text">{names}</p>
+        </div>
+        <span className="shrink-0 rounded-full border border-line bg-canvas px-2.5 py-1 text-xs font-semibold text-text-secondary">
+          {t("work.shiftDay.namedCount", { count: day.crew.length })}
+        </span>
+      </div>
 
       {upcoming ? (
-        <div role="status" className="flex flex-col gap-1 rounded-card border border-info-line bg-info-surface p-4">
-          {startsOn === null ? null : (
-            <p className="text-base font-semibold text-info-text">{t("work.morning.upcoming.title", { date: startsOn })}</p>
-          )}
-          <p className="text-sm leading-6 text-text-secondary">{t("work.morning.upcoming.message")}</p>
+        <div role="status" className="flex flex-col gap-3 rounded-card border border-info-line bg-info-surface p-4">
+          <div className="flex flex-col gap-1">
+            {startsOn === null ? null : (
+              <p className="text-base font-semibold text-info-text">{t("work.morning.upcoming.title", { date: startsOn })}</p>
+            )}
+            <p className="text-sm leading-6 text-text-secondary">{t("work.morning.upcoming.message")}</p>
+          </div>
+          {canConfirm ? (
+            <Button type="button" block size="lg" disabled icon={<Pictogram name="go" size="sm" />}>
+              {t("work.morning.reached")}
+            </Button>
+          ) : null}
         </div>
       ) : canConfirm ? (
         <Button
