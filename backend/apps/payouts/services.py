@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -299,6 +299,7 @@ def partner_has_pan(partner: PartnerProfile) -> bool:
     ).exists()
 
 
+@transaction.atomic
 def withhold_tds_194o(*, earning: PartnerLedgerEntry) -> PartnerLedgerEntry | None:
     """Hold back TDS from an earning, once the Partner's year has passed the 194-O threshold.
 
@@ -316,6 +317,12 @@ def withhold_tds_194o(*, earning: PartnerLedgerEntry) -> PartnerLedgerEntry | No
     existing = PartnerLedgerEntry.objects.filter(idempotency_key=key).first()
     if existing is not None:
         return existing
+    # One earning of this Partner at a time: two that settle together would each add up the year
+    # without the other and both stay under the line.
+    PartnerProfile.objects.select_for_update().get(pk=earning.partner_id)
+    existing = PartnerLedgerEntry.objects.filter(idempotency_key=key).first()
+    if existing is not None:
+        return existing
     year_start = _financial_year_start(timezone.localtime(earning.created_at).date())
     start = timezone.make_aware(datetime.combine(year_start, time.min))
     end = timezone.make_aware(datetime.combine(date(year_start.year + 1, 4, 1), time.min))
@@ -325,7 +332,15 @@ def withhold_tds_194o(*, earning: PartnerLedgerEntry) -> PartnerLedgerEntry | No
             kind=PartnerLedgerEntry.Kind.EARNING,
             created_at__gte=start,
             created_at__lt=end,
-        ).aggregate(total=Sum("gross_paise"))["total"]
+        )
+        # A cancellation fee share is the Customer's fee, not the Partner's sale: its "gross" is
+        # the whole fee, so it must not count towards the year or carry TDS. `isnull` is spelled
+        # out because a plain `exclude` on a JSON key drops every row that lacks the key.
+        .filter(
+            ~Q(calculation_snapshot__source="cancellation_fee_share")
+            | Q(calculation_snapshot__source__isnull=True)
+        )
+        .aggregate(total=Sum("gross_paise"))["total"]
         or 0
     )
     if year_gross <= settings.PAYOUT_TDS_194O_THRESHOLD_PAISE:
@@ -342,7 +357,13 @@ def withhold_tds_194o(*, earning: PartnerLedgerEntry) -> PartnerLedgerEntry | No
         partner=earning.partner,
         booking=None,
         kind=PartnerLedgerEntry.Kind.REVERSAL,
-        status=PartnerLedgerEntry.Status.AVAILABLE,
+        # Held with the earning it corrects, so it is not taken from other money while that
+        # earning is frozen; `release_payout_hold` frees them together.
+        status=(
+            PartnerLedgerEntry.Status.PENDING
+            if earning.status == PartnerLedgerEntry.Status.PENDING
+            else PartnerLedgerEntry.Status.AVAILABLE
+        ),
         gross_paise=-tds,
         commission_paise=0,
         net_paise=-tds,
@@ -410,7 +431,6 @@ def record_cancellation_fee_share(
         idempotency_key=key,
         clears_at=clearing_deadline(),
     )
-    withhold_tds_194o(earning=entry)
     return entry
 
 
@@ -598,6 +618,25 @@ def _freeze_unpaid_earning(*, booking_id: UUID | None, rental_booking_id: UUID |
     for entry in entries:
         entry.status = PartnerLedgerEntry.Status.PENDING
         entry.save(update_fields=("status", "updated_at"))
+    _move_tds_lines(
+        earnings=entries,
+        from_status=PartnerLedgerEntry.Status.AVAILABLE,
+        to_status=PartnerLedgerEntry.Status.PENDING,
+    )
+
+
+def _move_tds_lines(
+    *, earnings: Iterable[PartnerLedgerEntry], from_status: str, to_status: str
+) -> None:
+    """Move the TDS line of each earning the way the earning itself moved."""
+
+    for line in PartnerLedgerEntry.objects.select_for_update().filter(
+        corrects__in=[earning.id for earning in earnings],
+        reason=TDS_194O_REASON,
+        status=from_status,
+    ):
+        line.status = to_status
+        line.save(update_fields=("status", "updated_at"))
 
 
 @transaction.atomic
@@ -678,6 +717,11 @@ def release_payout_hold(
         return entry
     entry.status = PartnerLedgerEntry.Status.AVAILABLE
     entry.save(update_fields=("status", "updated_at"))
+    _move_tds_lines(
+        earnings=[entry],
+        from_status=PartnerLedgerEntry.Status.PENDING,
+        to_status=PartnerLedgerEntry.Status.AVAILABLE,
+    )
     return entry
 
 

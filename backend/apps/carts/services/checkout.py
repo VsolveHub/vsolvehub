@@ -110,6 +110,10 @@ def create_quote(
     price = price_visit(
         task_subtotal_paise=task_rate.unit_price_paise * item.quantity, policy=policy
     )
+    if not price.tax_inclusive:
+        # This one-item quote writes no tax lines, so an invoice made from it would show no tax
+        # for GST the customer was charged. A visit priced with GST on top goes through a plan.
+        raise ValueError("This price is not available here. Plan the visit again to book it.")
     return Quote.objects.create(
         version=1,
         cart_item=item,

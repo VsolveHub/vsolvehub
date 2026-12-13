@@ -16,7 +16,8 @@ slice is private to the two commands.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import logging
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any, cast
 from uuid import UUID
@@ -55,9 +56,11 @@ from apps.pricing.selectors import current_cancellation_policy, current_pricing_
 from apps.pricing.tax import split_cgst_sgst
 from apps.pricing.visit_price import price_visit
 
-from .base import PlanningItem, _current_rules, _fingerprint, _planning_items
+from .base import PlanningItem, PricedUnit, _current_rules, _fingerprint, _planning_items
 from .grouping import _candidate_alternatives, scheduling_groups
 from .pricing import _policy_snapshot, _price_alternative, _structure_for
+
+logger = logging.getLogger(__name__)
 
 
 def resolve_cart_service_area(
@@ -301,8 +304,7 @@ def create_fulfilment_plan_set(  # noqa: PLR0912, PLR0915
             task_subtotal_paise=sum(unit.task_subtotal_paise for unit in units),
             minimum_visit_adjustment_paise=sum(unit.minimum_adjustment_paise for unit in units),
             platform_fee_paise=sum(unit.platform_fee_allocation_paise for unit in units),
-            # Every visit of a plan is priced under the one policy, so they share the flag.
-            tax_inclusive=all(unit.tax_inclusive for unit in units),
+            tax_inclusive=_shared_tax_basis(units),
             tax_paise=sum(unit.tax_paise for unit in units),
             total_paise=sum(unit.total_paise for unit in units),
             currency=items[0].rate.currency,
@@ -513,6 +515,20 @@ def create_plan_quote(*, customer: User, plan: FulfilmentPlan) -> Quote:
     return quote
 
 
+def _shared_tax_basis(units: Sequence[PricedUnit]) -> bool:
+    """Whether the plan's visits all have their GST inside; they are priced under one policy.
+
+    A plan whose visits disagree is never saved: a total that is right for one visit is wrong for
+    the other, and the database check would refuse it with no explanation.
+    """
+
+    flags = {unit.tax_inclusive for unit in units}
+    if len(flags) > 1:
+        logger.error("plan visits were priced under different tax bases")
+        raise FulfilmentPlanUnavailableApiError(reasons=[{"code": "mixed_tax_basis"}])
+    return flags.pop() if flags else True
+
+
 def _create_quote_lines(
     quote_unit: QuoteUnit, unit: PlanUnit, pricing_snapshot: dict[str, Any]
 ) -> None:
@@ -579,7 +595,12 @@ def _create_quote_lines(
     # invoice.
     price = price_visit(task_subtotal_paise=unit.task_subtotal_paise, policy=pricing_snapshot)
     if price.tax_paise != unit.tax_paise:
-        raise AssertionError("A visit's tax lines must add up to its tax.")
+        # The policy changed between planning and quoting, so the plan's price is out of date.
+        logger.warning(
+            "plan unit tax no longer matches the frozen policy",
+            extra={"quote_unit_id": str(quote_unit.id)},
+        )
+        raise FulfilmentPlanStaleApiError()
     tax_lines = (
         (
             "tax.service_gst",

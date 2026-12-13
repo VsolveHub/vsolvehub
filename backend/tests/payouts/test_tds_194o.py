@@ -10,6 +10,7 @@ import uuid
 from datetime import datetime
 
 import pytest
+from django.db import transaction
 from django.utils import timezone
 
 from apps.identity.models import User
@@ -17,9 +18,13 @@ from apps.partners.models import PartnerProfile
 from apps.payouts import services
 from apps.payouts.ledger_sources import TDS, describe_ledger_sources
 from apps.payouts.models import PartnerLedgerEntry
-from apps.payouts.services import withhold_tds_194o
+from apps.payouts.services import release_payout_hold, withhold_tds_194o
+from tests.payouts.test_payout_api import _earning as _earning_of_a_booking
 
-pytestmark = pytest.mark.django_db
+pytestmark = [
+    pytest.mark.django_db(transaction=True),
+    pytest.mark.usefixtures("partner_gates_open"),
+]
 
 THRESHOLD_PAISE = 50_000_000  # Rs 5,00,000
 _keys = itertools.count(1)
@@ -143,3 +148,48 @@ def test_the_statement_names_the_line_tds() -> None:
     assert tds is not None
 
     assert describe_ledger_sources([tds])[tds.id].type == TDS
+
+
+def test_a_cancellation_fee_share_neither_counts_towards_the_year_nor_carries_tds() -> None:
+    partner = _partner()
+    share = _earning(partner, THRESHOLD_PAISE * 2)  # a huge fee "gross", for the test
+    PartnerLedgerEntry.objects.filter(id=share.id).update(
+        calculation_snapshot={"source": "cancellation_fee_share"}
+    )
+    earning = _earning(partner, 100_000)
+
+    assert withhold_tds_194o(earning=earning) is None
+
+
+@pytest.mark.usefixtures("pan_on_file")
+def test_the_tds_of_a_held_earning_is_held_with_it_and_freed_with_it() -> None:
+    _booked, earning = _earning_of_a_booking("tds-held")
+    _earning(earning.partner, THRESHOLD_PAISE)
+    tds = withhold_tds_194o(earning=earning)
+    assert tds is not None
+    assert tds.status == PartnerLedgerEntry.Status.AVAILABLE
+
+    with transaction.atomic():
+        services._freeze_unpaid_earning(booking_id=earning.booking_id, rental_booking_id=None)
+    tds.refresh_from_db()
+    assert tds.status == PartnerLedgerEntry.Status.PENDING
+
+    release_payout_hold(booking_id=earning.booking_id)
+    tds.refresh_from_db()
+    assert tds.status == PartnerLedgerEntry.Status.AVAILABLE
+
+
+@pytest.mark.usefixtures("pan_on_file")
+def test_an_earning_written_held_gets_its_tds_held() -> None:
+    partner = _partner()
+    _earning(partner, THRESHOLD_PAISE)
+    earning = _earning(partner, 100_000)
+    PartnerLedgerEntry.objects.filter(id=earning.id).update(
+        status=PartnerLedgerEntry.Status.PENDING
+    )
+    earning.refresh_from_db()
+
+    tds = withhold_tds_194o(earning=earning)
+
+    assert tds is not None
+    assert tds.status == PartnerLedgerEntry.Status.PENDING
