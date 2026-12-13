@@ -1,0 +1,145 @@
+"""TDS under Income Tax section 194-O (docs/pricing-gst-revamp/README.md, section 2).
+
+A Partner's gross through us is added up per financial year (April to March). From the earning that
+takes it past Rs 5 lakh, 0.1% of that earning's whole gross is held back on it and on every later
+earning that year, as its own ledger line; 5% when there is no PAN on file.
+"""
+
+import itertools
+import uuid
+from datetime import datetime
+
+import pytest
+from django.utils import timezone
+
+from apps.identity.models import User
+from apps.partners.models import PartnerProfile
+from apps.payouts import services
+from apps.payouts.ledger_sources import TDS, describe_ledger_sources
+from apps.payouts.models import PartnerLedgerEntry
+from apps.payouts.services import withhold_tds_194o
+
+pytestmark = pytest.mark.django_db
+
+THRESHOLD_PAISE = 50_000_000  # Rs 5,00,000
+_keys = itertools.count(1)
+
+
+def _partner() -> PartnerProfile:
+    user = User.objects.create_user(phone_number=f"+919{uuid.uuid4().int % 10**9:09d}")
+    return PartnerProfile.objects.create(user=user, display_name="Ravi Kumar")
+
+
+def _earning(
+    partner: PartnerProfile, gross_paise: int, *, on: datetime | None = None
+) -> PartnerLedgerEntry:
+    entry = PartnerLedgerEntry.objects.create(
+        partner=partner,
+        kind=PartnerLedgerEntry.Kind.EARNING,
+        status=PartnerLedgerEntry.Status.AVAILABLE,
+        gross_paise=gross_paise,
+        commission_paise=gross_paise // 5,
+        net_paise=gross_paise - gross_paise // 5,
+        idempotency_key=f"tds-test-earning:{next(_keys)}",
+    )
+    if on is not None:
+        PartnerLedgerEntry.objects.filter(id=entry.id).update(created_at=on)
+        entry.refresh_from_db()
+    return entry
+
+
+@pytest.fixture
+def pan_on_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every Partner in the test has a PAN, so the rate is the ordinary 0.1%."""
+
+    monkeypatch.setattr(services, "partner_has_pan", lambda _partner: True)
+
+
+def test_nothing_is_held_back_until_the_year_passes_five_lakh() -> None:
+    partner = _partner()
+    _earning(partner, THRESHOLD_PAISE - 10_000)
+
+    earning = _earning(partner, 10_000)  # takes the year to exactly Rs 5 lakh: not past it
+
+    assert withhold_tds_194o(earning=earning) is None
+
+
+@pytest.mark.usefixtures("pan_on_file")
+def test_the_earning_that_passes_five_lakh_is_held_back_on_its_whole_gross() -> None:
+    partner = _partner()
+    _earning(partner, THRESHOLD_PAISE - 10_000)
+
+    earning = _earning(partner, 100_000)  # Rs 1,000 takes the year to Rs 5,00,990
+    tds = withhold_tds_194o(earning=earning)
+
+    assert tds is not None
+    # 0.1% of Rs 1,000 is Rs 1.00: of the whole earning, not of the Rs 990 above the line.
+    assert (tds.gross_paise, tds.net_paise, tds.commission_paise) == (-100, -100, 0)
+    assert tds.kind == PartnerLedgerEntry.Kind.REVERSAL
+    assert tds.status == PartnerLedgerEntry.Status.AVAILABLE
+    assert tds.corrects_id == earning.id
+    assert tds.calculation_snapshot["rate_basis_points"] == 10
+    assert tds.calculation_snapshot["financial_year_gross_paise"] == THRESHOLD_PAISE + 90_000
+
+
+@pytest.mark.usefixtures("pan_on_file")
+def test_every_later_earning_that_year_is_held_back_too() -> None:
+    partner = _partner()
+    _earning(partner, THRESHOLD_PAISE)
+
+    first = withhold_tds_194o(earning=_earning(partner, 49_900))
+    second = withhold_tds_194o(earning=_earning(partner, 129_980))
+
+    assert first is not None
+    assert second is not None
+    assert (first.net_paise, second.net_paise) == (-50, -130)  # 0.1% half-up of 499.00, 1,299.80
+
+
+def test_with_no_pan_on_file_the_rate_is_five_percent(monkeypatch: pytest.MonkeyPatch) -> None:
+    partner = _partner()
+    _earning(partner, THRESHOLD_PAISE)
+    assert services.partner_has_pan(partner) is False
+
+    without = withhold_tds_194o(earning=_earning(partner, 100_000))
+    monkeypatch.setattr(services, "partner_has_pan", lambda _partner: True)
+    with_pan = withhold_tds_194o(earning=_earning(partner, 100_000))
+
+    assert without is not None
+    assert with_pan is not None
+    assert (without.net_paise, with_pan.net_paise) == (-5_000, -100)
+    assert without.calculation_snapshot["pan_on_file"] is False
+    assert with_pan.calculation_snapshot["pan_on_file"] is True
+
+
+def test_a_new_financial_year_starts_the_count_again() -> None:
+    partner = _partner()
+    last_march = timezone.make_aware(datetime(2026, 3, 31, 12, 0))
+    _earning(partner, THRESHOLD_PAISE * 2, on=last_march)  # the 2025-26 year
+
+    earning = _earning(partner, 100_000, on=timezone.make_aware(datetime(2026, 4, 2, 12, 0)))
+
+    assert withhold_tds_194o(earning=earning) is None
+
+
+def test_asking_twice_writes_one_line() -> None:
+    partner = _partner()
+    _earning(partner, THRESHOLD_PAISE)
+    earning = _earning(partner, 100_000)
+
+    first = withhold_tds_194o(earning=earning)
+    second = withhold_tds_194o(earning=earning)
+
+    assert first is not None
+    assert second is not None
+    assert first.id == second.id
+    assert PartnerLedgerEntry.objects.filter(corrects=earning).count() == 1
+
+
+@pytest.mark.usefixtures("pan_on_file")
+def test_the_statement_names_the_line_tds() -> None:
+    partner = _partner()
+    _earning(partner, THRESHOLD_PAISE)
+    tds = withhold_tds_194o(earning=_earning(partner, 100_000))
+    assert tds is not None
+
+    assert describe_ledger_sources([tds])[tds.id].type == TDS

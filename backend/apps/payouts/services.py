@@ -9,13 +9,14 @@ detecting one.
 import logging
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID, uuid4, uuid5
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Sum
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -27,7 +28,7 @@ from apps.identity.hashing import keyed_hash
 from apps.identity.models import User
 from apps.notifications.models import KillSwitch
 from apps.notifications.services import is_engaged
-from apps.partners.models import PartnerApplication, PartnerProfile
+from apps.partners.models import PartnerApplication, PartnerDocument, PartnerProfile
 from apps.payouts.exceptions import (
     LedgerEntryNotPayableApiError,
     PayoutAccountBankCheckUnavailableApiError,
@@ -248,7 +249,7 @@ def settle_booking_earning(
     # A dispute or an open safety case holds the money back until somebody decides. The entry is
     # still written — the Partner earned it — it simply is not yet payable.
     held = booking.payout_hold or booking.status == Booking.Status.DISPUTED
-    return PartnerLedgerEntry.objects.create(
+    earning = PartnerLedgerEntry.objects.create(
         partner=booking.partner,
         booking=booking,
         kind=PartnerLedgerEntry.Kind.EARNING,
@@ -272,6 +273,91 @@ def settle_booking_earning(
         created_by=actor,
         idempotency_key=f"earning:{booking.id}",
         clears_at=clearing_deadline(),
+    )
+    withhold_tds_194o(earning=earning)
+    return earning
+
+
+#: The ledger `reason` of a TDS line, and what the Partner's statement keys its label on.
+TDS_194O_REASON = "tds_194o"
+
+
+_FINANCIAL_YEAR_START_MONTH = 4
+
+
+def _financial_year_start(day: date) -> date:
+    return date(day.year if day.month >= _FINANCIAL_YEAR_START_MONTH else day.year - 1, 4, 1)
+
+
+def partner_has_pan(partner: PartnerProfile) -> bool:
+    """Whether Operations has approved a tax document (the PAN) for this Partner."""
+
+    return PartnerDocument.objects.filter(
+        application__partner=partner,
+        kind=PartnerDocument.Kind.TAX,
+        status=PartnerDocument.Status.APPROVED,
+    ).exists()
+
+
+def withhold_tds_194o(*, earning: PartnerLedgerEntry) -> PartnerLedgerEntry | None:
+    """Hold back TDS from an earning, once the Partner's year has passed the 194-O threshold.
+
+    The gross is summed over the Partner's `EARNING` lines of the financial year, this one
+    included. From the earning that takes the total past the threshold, and on every later one that
+    year, the TDS is a share of **that earning's whole gross** (not of the part above the line).
+    It is its own negative ledger line that corrects the earning, so it comes off the Partner's
+    next transfer like any other deduction, and the earning itself is never edited. The CA files
+    the deposits and returns; this only keeps the money back and says why.
+
+    Idempotent on `tds-194o:{earning}`.
+    """
+
+    key = f"tds-194o:{earning.id}"
+    existing = PartnerLedgerEntry.objects.filter(idempotency_key=key).first()
+    if existing is not None:
+        return existing
+    year_start = _financial_year_start(timezone.localtime(earning.created_at).date())
+    start = timezone.make_aware(datetime.combine(year_start, time.min))
+    end = timezone.make_aware(datetime.combine(date(year_start.year + 1, 4, 1), time.min))
+    year_gross = (
+        PartnerLedgerEntry.objects.filter(
+            partner_id=earning.partner_id,
+            kind=PartnerLedgerEntry.Kind.EARNING,
+            created_at__gte=start,
+            created_at__lt=end,
+        ).aggregate(total=Sum("gross_paise"))["total"]
+        or 0
+    )
+    if year_gross <= settings.PAYOUT_TDS_194O_THRESHOLD_PAISE:
+        return None
+    rate = (
+        settings.PAYOUT_TDS_194O_RATE_BASIS_POINTS
+        if partner_has_pan(earning.partner)
+        else settings.PAYOUT_TDS_194O_NO_PAN_RATE_BASIS_POINTS
+    )
+    tds = (earning.gross_paise * rate + 5_000) // 10_000
+    if tds <= 0:
+        return None
+    return PartnerLedgerEntry.objects.create(
+        partner=earning.partner,
+        booking=None,
+        kind=PartnerLedgerEntry.Kind.REVERSAL,
+        status=PartnerLedgerEntry.Status.AVAILABLE,
+        gross_paise=-tds,
+        commission_paise=0,
+        net_paise=-tds,
+        currency=earning.currency,
+        corrects=earning,
+        calculation_snapshot={
+            "source": TDS_194O_REASON,
+            "rate_basis_points": rate,
+            "earning_gross_paise": earning.gross_paise,
+            "financial_year_gross_paise": year_gross,
+            "threshold_paise": settings.PAYOUT_TDS_194O_THRESHOLD_PAISE,
+            "pan_on_file": rate == settings.PAYOUT_TDS_194O_RATE_BASIS_POINTS,
+        },
+        reason=TDS_194O_REASON,
+        idempotency_key=key,
     )
 
 
@@ -305,7 +391,7 @@ def record_cancellation_fee_share(
     if existing is not None:
         return existing
     held = booking.payout_hold or booking.status == Booking.Status.DISPUTED
-    return PartnerLedgerEntry.objects.create(
+    entry = PartnerLedgerEntry.objects.create(
         partner=booking.partner,
         booking=booking,
         kind=PartnerLedgerEntry.Kind.EARNING,
@@ -324,6 +410,8 @@ def record_cancellation_fee_share(
         idempotency_key=key,
         clears_at=clearing_deadline(),
     )
+    withhold_tds_194o(earning=entry)
+    return entry
 
 
 @transaction.atomic

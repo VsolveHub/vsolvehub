@@ -34,6 +34,8 @@ SITE_VISIT: Final = "SITE_VISIT"
 ADJUSTMENT: Final = "ADJUSTMENT"
 WITHDRAWAL_FEE: Final = "WITHDRAWAL_FEE"
 WITHDRAWAL_FEE_REFUND: Final = "WITHDRAWAL_FEE_REFUND"
+CANCELLATION_FEE_SHARE: Final = "CANCELLATION_FEE_SHARE"
+TDS: Final = "TDS"
 OTHER: Final = "OTHER"
 
 SOURCE_TYPES: Final = (
@@ -46,6 +48,8 @@ SOURCE_TYPES: Final = (
     (ADJUSTMENT, "Correction by Vsolve"),
     (WITHDRAWAL_FEE, "Withdrawal fee"),
     (WITHDRAWAL_FEE_REFUND, "Withdrawal fee refunded"),
+    (CANCELLATION_FEE_SHARE, "Share of a cancellation fee"),
+    (TDS, "Income tax held back (TDS)"),
     (OTHER, "Other"),
 )
 
@@ -148,7 +152,29 @@ class _Lookups:
             )
         }
 
-    def describe(self, entry: PartnerLedgerEntry) -> LedgerSource:  # noqa: PLR0911
+    def _written_by_service(self, entry: PartnerLedgerEntry) -> LedgerSource | None:
+        """The two lines told apart by what the service wrote on them, not by their booking.
+
+        They are checked first because the booking lookup would call them a home visit: the share
+        sits on the cancelled booking, and the TDS line corrects an earning.
+        """
+        source_code = (entry.calculation_snapshot or {}).get("source")
+        if source_code == "tds_194o":
+            return LedgerSource(type=TDS)
+        if source_code == "cancellation_fee_share" and entry.booking_id in self.bookings:
+            booking = self.bookings[entry.booking_id]
+            return LedgerSource(
+                type=CANCELLATION_FEE_SHARE,
+                title=_booking_title(booking),
+                starts_on=booking.scheduled_start.date(),
+                booking_id=booking.id,
+            )
+        return None
+
+    def describe(self, entry: PartnerLedgerEntry) -> LedgerSource:  # noqa: PLR0911, PLR0912
+        written_by_service = self._written_by_service(entry)
+        if written_by_service is not None:
+            return written_by_service
         if entry.kind == PartnerLedgerEntry.Kind.FEE:
             return LedgerSource(type=WITHDRAWAL_FEE)
         if entry.kind == PartnerLedgerEntry.Kind.ADJUSTMENT and entry.reason.startswith(
