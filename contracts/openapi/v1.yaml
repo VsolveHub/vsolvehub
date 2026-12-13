@@ -45241,6 +45241,8 @@ components:
       - ADJUSTMENT
       - WITHDRAWAL_FEE
       - WITHDRAWAL_FEE_REFUND
+      - CANCELLATION_FEE_SHARE
+      - TDS
       - OTHER
       type: string
       description: |-
@@ -45253,6 +45255,8 @@ components:
         * `ADJUSTMENT` - Correction by Vsolve
         * `WITHDRAWAL_FEE` - Withdrawal fee
         * `WITHDRAWAL_FEE_REFUND` - Withdrawal fee refunded
+        * `CANCELLATION_FEE_SHARE` - Share of a cancellation fee
+        * `TDS` - Income tax held back (TDS)
         * `OTHER` - Other
     PartnerListing:
       type: object

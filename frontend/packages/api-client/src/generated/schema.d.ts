@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.139.0)
- * Checksum: 55c2d1363cdf1f39
+ * Checksum: 500996c33f88eb63
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -18424,10 +18424,12 @@ export interface components {
          *     * `ADJUSTMENT` - Correction by Vsolve
          *     * `WITHDRAWAL_FEE` - Withdrawal fee
          *     * `WITHDRAWAL_FEE_REFUND` - Withdrawal fee refunded
+         *     * `CANCELLATION_FEE_SHARE` - Share of a cancellation fee
+         *     * `TDS` - Income tax held back (TDS)
          *     * `OTHER` - Other
          * @enum {string}
          */
-        PartnerLedgerSourceTypeEnum: "HOME_VISIT" | "RENTAL" | "PROJECT_STAGE" | "PROJECT_RETENTION" | "BOOKING_FEE" | "SITE_VISIT" | "ADJUSTMENT" | "WITHDRAWAL_FEE" | "WITHDRAWAL_FEE_REFUND" | "OTHER";
+        PartnerLedgerSourceTypeEnum: "HOME_VISIT" | "RENTAL" | "PROJECT_STAGE" | "PROJECT_RETENTION" | "BOOKING_FEE" | "SITE_VISIT" | "ADJUSTMENT" | "WITHDRAWAL_FEE" | "WITHDRAWAL_FEE_REFUND" | "CANCELLATION_FEE_SHARE" | "TDS" | "OTHER";
         PartnerListing: {
             description: string;
             /** Format: uuid */

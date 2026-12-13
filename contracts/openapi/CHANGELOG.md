@@ -17,6 +17,13 @@ switch stay `tax_included: true` and are never re-priced.
 - **Added** the `TAX` kind to quote lines. A visit priced with GST on top has two `TAX` lines, one
   for the GST on the job and one for the GST on the platform's part.
 
+**Partner earnings statement**
+
+- **Added** two values to a statement line's `source.type`: `CANCELLATION_FEE_SHARE` (the Partner's
+  share of a cancellation fee the Customer keeps) and `TDS` (income tax held back under section
+  194-O once a Partner's year passes 5 lakh). A client that does not know them should show the
+  line's amount with a plain label, as it does for `OTHER`.
+
 ## 1.138.0 - One application, one review: "Work you do" (12 December 2026)
 
 A Partner picks every kind of work on one screen: fixed-price jobs, team work paid per day (A3)
