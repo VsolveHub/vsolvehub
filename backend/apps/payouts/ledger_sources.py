@@ -113,6 +113,11 @@ class _Lookups:
         lines: list[PartnerLedgerEntry] = list(entries)
         lines += [entry.corrects for entry in entries if entry.corrects is not None]
         booking_ids = {line.booking_id for line in lines if line.booking_id}
+        # A cancellation fee share has no booking of its own (see `record_cancellation_fee_share`);
+        # the booking it was paid for is named in its snapshot.
+        booking_ids |= {
+            b for b in (_snapshot_id(line, "booking_id") for line in lines) if b is not None
+        }
         rental_ids = {line.rental_booking_id for line in lines if line.rental_booking_id}
         stage_ids = {_snapshot_id(line, "engagement_stage_id") for line in lines} - {None}
         engagement_ids = {_snapshot_id(line, "engagement_id") for line in lines} - {None}
@@ -161,8 +166,9 @@ class _Lookups:
         source_code = (entry.calculation_snapshot or {}).get("source")
         if source_code == "tds_194o":
             return LedgerSource(type=TDS)
-        if source_code == "cancellation_fee_share" and entry.booking_id in self.bookings:
-            booking = self.bookings[entry.booking_id]
+        shared_booking_id = _snapshot_id(entry, "booking_id")
+        if source_code == "cancellation_fee_share" and shared_booking_id in self.bookings:
+            booking = self.bookings[shared_booking_id]
             return LedgerSource(
                 type=CANCELLATION_FEE_SHARE,
                 title=_booking_title(booking),

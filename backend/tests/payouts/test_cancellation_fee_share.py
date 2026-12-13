@@ -47,7 +47,9 @@ def _booked(key: str, monkeypatch: pytest.MonkeyPatch, *, minutes_ahead: int) ->
 
 
 def _shares(booking: Booking) -> list[PartnerLedgerEntry]:
-    return list(PartnerLedgerEntry.objects.filter(booking=booking))
+    return list(
+        PartnerLedgerEntry.objects.filter(idempotency_key=f"cancellation-share:{booking.id}")
+    )
 
 
 def _cancel(booked: BookedGroup, key: str) -> None:
@@ -141,3 +143,13 @@ def test_operations_cancelling_pays_the_share_only_when_the_fee_is_kept(
         assert entries == []
     else:
         assert [entry.net_paise for entry in entries] == [expected_net]
+
+
+def test_the_share_is_not_a_booking_earning(monkeypatch: pytest.MonkeyPatch) -> None:
+    booked = _booked("share-nolink", monkeypatch, minutes_ahead=30)
+
+    _cancel(booked, "share-nolink-key")
+
+    [entry] = _shares(booked.booking)
+    assert entry.booking_id is None
+    assert entry.calculation_snapshot["booking_id"] == str(booked.booking.id)

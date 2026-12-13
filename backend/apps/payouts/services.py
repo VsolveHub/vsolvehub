@@ -414,7 +414,9 @@ def record_cancellation_fee_share(
     held = booking.payout_hold or booking.status == Booking.Status.DISPUTED
     entry = PartnerLedgerEntry.objects.create(
         partner=booking.partner,
-        booking=booking,
+        # No booking link: the booking already has its one visit earning, and the
+        # database allows only one EARNING per booking. The id sits in the snapshot.
+        booking=None,
         kind=PartnerLedgerEntry.Kind.EARNING,
         status=(PartnerLedgerEntry.Status.PENDING if held else PartnerLedgerEntry.Status.AVAILABLE),
         gross_paise=fee_paise,
@@ -423,6 +425,7 @@ def record_cancellation_fee_share(
         currency=unit.currency,
         calculation_snapshot={
             "source": "cancellation_fee_share",
+            "booking_id": str(booking.id),
             "band_code": band_code,
             "fee_paise": fee_paise,
             "partner_share_paise": share,

@@ -157,7 +157,11 @@ def _apply_fee_and_refund(
     parts = refundable_unit_allocations(unit=unit)
     total_refundable = sum(amount for _allocation, amount in parts)
     record_cancellation_fee_share(
-        booking=booking, unit=unit, band_code=band_code, fee_paise=fee_paise
+        booking=booking,
+        unit=unit,
+        band_code=band_code,
+        # Only what is actually kept can be shared.
+        fee_paise=min(fee_paise, total_refundable),
     )
     return create_partial_refunds(
         booking=booking,
