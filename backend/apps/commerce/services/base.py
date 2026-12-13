@@ -27,6 +27,7 @@ from apps.commerce.models import (
     TaxDocument,
     TaxDocumentLine,
 )
+from apps.pricing.tax import inclusive_gst_paise
 
 PAYMENT_START_SAFETY_SECONDS = 30
 FINANCIAL_YEAR_START_MONTH = 4
@@ -110,6 +111,47 @@ def _document_sequence(*, kind: str, issued_on: date) -> tuple[str, str, int]:
     return financial_year, series, sequence.last_sequence
 
 
+def _tax_on_top_allocations(
+    *,
+    kind: str,
+    allocation_list: list[PaymentAllocation],
+    line_amounts: list[int],
+    tax_rate: int,
+) -> list[int]:
+    """The tax shown on each document line when the quote adds GST on top of the price.
+
+    The quote already has its TAX lines, so an invoice does not spread tax over the other
+    lines: a TAX line is all tax, every other line has none.
+
+    A credit note reverses the tax in proportion to what the customer gets back, except that
+    a cancellation fee the customer keeps stays a taxable sale with its GST inside the fee.
+    So the tax reversed is the invoice tax minus the GST inside the amount still kept.
+    """
+
+    is_tax_line = [allocation.line_snapshot.get("kind") == "TAX" for allocation in allocation_list]
+    if kind == TaxDocument.Kind.INVOICE:
+        return [
+            amount if tax_line else 0
+            for amount, tax_line in zip(line_amounts, is_tax_line, strict=True)
+        ]
+    kept_paise = sum(
+        allocation.amount_paise - allocation.refunded_paise for allocation in allocation_list
+    )
+    tax_lines_total = sum(
+        allocation.amount_paise
+        for allocation, tax_line in zip(allocation_list, is_tax_line, strict=True)
+        if tax_line
+    )
+    reversed_tax = max(0, tax_lines_total - inclusive_gst_paise(kept_paise, tax_rate))
+    weights = [
+        amount if tax_line else 0
+        for amount, tax_line in zip(line_amounts, is_tax_line, strict=True)
+    ]
+    if reversed_tax == 0 or sum(weights) == 0:
+        return [0 for _ in allocation_list]
+    return _allocate_exact(min(reversed_tax, sum(weights)), weights)
+
+
 def _issue_document(
     *,
     order: Order,
@@ -121,7 +163,14 @@ def _issue_document(
 ) -> TaxDocument:
     now = timezone.now()
     financial_year, series, sequence = _document_sequence(kind=kind, issued_on=now.date())
-    tax_rate = int(order.quote.pricing_policy.gst_rate_basis_points)
+    quote = order.quote
+    # The rate frozen on the quote, not the live policy: a later policy change must not
+    # change the tax printed on an invoice that was priced earlier.
+    tax_rate = int(
+        quote.pricing_policy_snapshot.get(
+            "gst_rate_basis_points", quote.pricing_policy.gst_rate_basis_points
+        )
+    )
     allocation_list = list(allocations)
     line_amounts = [
         allocation.amount_paise if allocation_amounts is None else allocation_amounts[allocation.id]
@@ -129,8 +178,15 @@ def _issue_document(
     ]
     if sum(line_amounts) != total_paise:
         raise ValueError("Financial document lines do not reconcile to the document total.")
-    if kind == TaxDocument.Kind.INVOICE:
-        tax_allocations = _allocate_exact(order.quote.tax_paise, line_amounts)
+    if not quote.tax_inclusive:
+        tax_allocations = _tax_on_top_allocations(
+            kind=kind,
+            allocation_list=allocation_list,
+            line_amounts=line_amounts,
+            tax_rate=tax_rate,
+        )
+    elif kind == TaxDocument.Kind.INVOICE:
+        tax_allocations = _allocate_exact(quote.tax_paise, line_amounts)
     else:
         invoice_taxes = dict(
             TaxDocumentLine.objects.filter(
