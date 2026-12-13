@@ -82,7 +82,9 @@ export function CartSummary({
             </span>
           </div>
           <div className="mt-1 flex items-baseline justify-between gap-3">
-            <span className="text-xs font-medium text-text-muted">Includes GST</span>
+            <span className="text-xs font-medium text-text-muted">
+              {estimate.tax_included ? "Includes GST" : "Taxes"}
+            </span>
             <span data-numeric className="text-xs font-medium text-text-muted">
               {formatMoney(estimate.tax.amount_paise)}
             </span>
@@ -169,7 +171,7 @@ function VisitRow({ visit, items }: { visit: CartVisit; items: CartLine[] }) {
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-text-muted">Includes GST</dt>
+          <dt className="text-text-muted">{visit.tax_included ? "Includes GST" : "Taxes"}</dt>
           <dd data-numeric className="text-text-muted">{formatMoney(visit.tax.amount_paise)}</dd>
         </div>
       </dl>
