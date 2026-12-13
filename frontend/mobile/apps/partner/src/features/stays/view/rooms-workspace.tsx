@@ -2,7 +2,15 @@ import { Card , Badge , Breadcrumb , Button, Input, Select } from "./stays-contr
 import { ArrowRight, Building2, CheckCircle2, Eye, Layers3, LockKeyhole, MapPin, Plus, Search } from "lucide-react-native";
 import { ink , roomError as friendlyErrorMessage , ErrorNote, Help, PreviewCard } from "./room-management-ui";
 // Ported from frontend/apps/partner/features/stays/view/rooms-workspace.tsx
-import { COLOR_TOKENS, useT, Dialog, Skeleton, Text } from "@vsolve/mobile-ui";
+import {
+  COLOR_TOKENS,
+  useT,
+  Dialog,
+  Skeleton,
+  Text,
+  ErrorScrollScope,
+  type ErrorScroll,
+} from "@vsolve/mobile-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
@@ -15,8 +23,8 @@ import { configurationFacilities, configName, roomGroups } from "./room-manageme
 import { stayListingStatus, stayPropertyTypes, unitDeposit, unitPriceBasis, unitPrices } from "../model";
 import { fetchStayTaxonomy } from "../queries";
 
-export function RoomPage({ children, footer, refreshing = false, onRefresh }: { children: ReactNode; footer?: ReactNode; refreshing?: boolean; onRefresh?: () => void }) {
-  return <KeyboardAvoidingView className="flex-1 bg-canvas" behavior={Platform.OS === "ios" ? "padding" : undefined}><ScrollView showsVerticalScrollIndicator={false} className="flex-1" keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }} refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}><View className="mx-auto w-full max-w-6xl gap-6 px-4 py-5 sm:px-6 sm:py-8">{children}{footer && <View style={{ height: 96 }} />}</View></ScrollView>{footer && <View pointerEvents="box-none" className="absolute inset-x-4 bottom-3 sm:inset-x-6"><View className="mx-auto w-full max-w-6xl">{footer}</View></View>}</KeyboardAvoidingView>;
+export function RoomPage({ children, footer, refreshing = false, onRefresh, errorScroll }: { children: ReactNode; footer?: ReactNode; refreshing?: boolean; onRefresh?: () => void; errorScroll?: ErrorScroll }) {
+  return <KeyboardAvoidingView className="flex-1 bg-canvas" behavior={Platform.OS === "ios" ? "padding" : undefined}><ScrollView ref={errorScroll?.scrollRef} showsVerticalScrollIndicator={false} className="flex-1" keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }} refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}><View className="mx-auto w-full max-w-6xl gap-6 px-4 py-5 sm:px-6 sm:py-8"><ErrorScrollScope scroll={errorScroll ?? null}>{children}</ErrorScrollScope>{footer && <View style={{ height: 96 }} />}</View></ScrollView>{footer && <View pointerEvents="box-none" className="absolute inset-x-4 bottom-3 sm:inset-x-6"><View className="mx-auto w-full max-w-6xl">{footer}</View></View>}</KeyboardAvoidingView>;
 }
 export function RoomsWorkspace({ editor = false }: { editor?: boolean }) {
   const t = useT();

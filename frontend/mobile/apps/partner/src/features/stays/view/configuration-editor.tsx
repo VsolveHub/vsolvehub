@@ -1,9 +1,9 @@
 // Ported from frontend/apps/partner/features/stays/view/configuration-editor.tsx
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Card, ChoiceChips, Dialog, Text, useT } from "@vsolve/mobile-ui";
+import { Card, ChoiceChips, Dialog, Text, useT, ErrorAnchor, useScrollToError } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ArrowLeft, Building2, Check, Eye, Plus, X } from "lucide-react-native";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
 import {
@@ -117,6 +117,8 @@ function Divided({ children }: { children: ReactNode }) {
   return <View className="gap-5 border-t border-line pt-5">{children}</View>;
 }
 
+type Spot = "type" | "capacity" | "size" | "price" | "deposit" | "name" | "photos" | "rooms";
+
 export function ConfigurationEditor({ property, variant }: { property: StayProperty; variant?: StayTaxonomyVariant }) {
   const t = useT();
   const { width } = useWindowDimensions();
@@ -167,6 +169,18 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
   const [floorsOpen, setFloorsOpen] = useState(false);
   const [addInitial, setAddInitial] = useState(!configuration || !!search.get("number"));
   const [error, setError] = useState("");
+  // Which part of this long form Save refused, so the page can go to it.
+  const [failedAt, setFailedAt] = useState<Spot | null>(null);
+  const failed = (spot: Spot) => Boolean(error) && failedAt === spot;
+  const refuse = (spot: Spot, message: string) => {
+    setFailedAt(spot);
+    return new Error(message);
+  };
+  const errorScroll = useScrollToError();
+  const { showFirstError } = errorScroll;
+  useEffect(() => {
+    if (error) showFirstError();
+  }, [error, showFirstError]);
   // The room type made by an earlier save whose rooms then failed: a retry adds only the rooms.
   const [created, setCreated] = useState<StayUnit | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -197,22 +211,23 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
 
   const save = useMutation({
     mutationFn: async () => {
-      if (!roomName) throw new Error("Select a room type, or choose Other and enter a name.");
-      if (duplicate && !created) throw new Error("This room type already exists. Add rooms or configurations under it.");
-      if (!Number.isInteger(Number(capacity)) || Number(capacity) < 1 || Number(capacity) > 50) throw new Error("Enter a guest capacity between 1 and 50.");
+      setFailedAt(null);
+      if (!roomName) throw refuse("type", "Select a room type, or choose Other and enter a name.");
+      if (duplicate && !created) throw refuse("type", "This room type already exists. Add rooms or configurations under it.");
+      if (!Number.isInteger(Number(capacity)) || Number(capacity) < 1 || Number(capacity) > 50) throw refuse("capacity", "Enter a guest capacity between 1 and 50.");
       const sharing = property.room_style === "SHARED" ? Number(capacity) : 1;
       if (editingType && editing) return updateRoomConfiguration(editing.id, { name: roomName, max_guests: Number(capacity), sharing_count: sharing });
-      if (!displayName || displayName.length > 60) throw new Error("Select a configuration name of 1–60 characters.");
-      if (nameChoice === "__custom__" && !confirmName) throw new Error("Confirm that the custom name matches the selected facilities.");
-      if (!pricing || !rate) throw new Error(t("stays.price.invalid"));
-      if (depositPaise === null) throw new Error(t("stays.price.depositInvalid"));
-      if (size && (!Number.isInteger(Number(size)) || Number(size) < 1)) throw new Error("Room size must be a positive whole number.");
+      if (!displayName || displayName.length > 60) throw refuse("name", "Select a configuration name of 1–60 characters.");
+      if (nameChoice === "__custom__" && !confirmName) throw refuse("name", "Confirm that the custom name matches the selected facilities.");
+      if (!pricing || !rate) throw refuse("price", t("stays.price.invalid"));
+      if (depositPaise === null) throw refuse("deposit", t("stays.price.depositInvalid"));
+      if (size && (!Number.isInteger(Number(size)) || Number(size) < 1)) throw refuse("size", "Room size must be a positive whole number.");
       if (editing) return updateRoomConfiguration(editing.id, { configuration_name: displayName, nightly_rate_paise: rate, attributes: attrs, ...pricing });
-      if (!photos.length) throw new Error("Add a room photo before saving the configuration.");
+      if (!photos.length) throw refuse("photos", "Add a room photo before saving the configuration.");
       // On a retry, the rooms this room type already saved are not clashes.
       const otherRooms = units.filter((u) => u.id !== created?.id).flatMap((u) => u.rooms ?? []);
       const inventory = addInitial ? buildRoomInventory(groups, otherRooms) : { quantity: 0, room_numbers: [], room_floors: [] };
-      if (inventory.room_floors.some((floor) => !floor)) throw new Error(t("stays.roomsAdd.floorMissing"));
+      if (inventory.room_floors.some((floor) => !floor)) throw refuse("rooms", t("stays.roomsAdd.floorMissing"));
       // The room type is made empty, then its rooms go in floor by floor (proposal 0032).
       const unit = created ?? (await createRoomConfiguration(property.id, {
         name: roomName,
@@ -291,7 +306,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
   );
 
   return (
-    <RoomPage footer={footer}>
+    <RoomPage footer={footer} errorScroll={errorScroll}>
       <View className="flex-row items-center gap-3 border-b border-line pb-3">
         <Pressable accessibilityRole="link" onPress={() => router.replace(cancelHref)} className="min-h-11 flex-row items-center gap-2">
           <ArrowLeft size={16} color={ink} />
@@ -315,15 +330,17 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
         <View className="w-full min-w-0 flex-1 gap-5">
           {!configuration && (
             <Section number={1} title={t("stays.rooms.roomTypeDetails5")} description={t("stays.rooms.startWithAClearRoomTypeAndTheNumberOfGuestsItAccommodates6")}>
-              <FormField label={t("stays.rooms.roomType7")} required>
-                <ChoiceChips
-                  name="room-type"
-                  label={t("stays.rooms.roomType7")}
-                  options={[...[...new Set(suggestions)].map((s) => ({ value: s, label: s })), { value: "__other__", label: t("stays.editor.other") }]}
-                  value={type || null}
-                  onChange={setType}
-                />
-              </FormField>
+              <ErrorAnchor active={failed("type")}>
+                <FormField label={t("stays.rooms.roomType7")} required>
+                  <ChoiceChips
+                    name="room-type"
+                    label={t("stays.rooms.roomType7")}
+                    options={[...[...new Set(suggestions)].map((s) => ({ value: s, label: s })), { value: "__other__", label: t("stays.editor.other") }]}
+                    value={type || null}
+                    onChange={setType}
+                  />
+                </FormField>
+              </ErrorAnchor>
               {type === "__other__" && (
                 <FormField label={t("stays.rooms.customRoomType9")} required>
                   <Input accessibilityLabel={t("stays.rooms.customRoomType9")} value={customType} maxLength={120} onChangeText={setCustomType} />
@@ -335,9 +352,11 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                   <Button variant="ghost" onPress={() => router.push(`${roomsPath(property.id)}/new?roomType=${duplicate.id}`)}>{t("stays.rooms.createAConfigurationInstead11")}</Button>
                 </Card>
               )}
-              <FormField label={property.room_style === "SHARED" ? "People sharing this room" : "Maximum guests per room"} required description={t("stays.rooms.sharedByAllConfigurationsInThisRoomType12")}>
-                <Input accessibilityLabel={t("stays.rooms.maximumGuestsPerRoom13")} keyboardType="number-pad" value={capacity} onChangeText={setCapacity} />
-              </FormField>
+              <ErrorAnchor active={failed("capacity")}>
+                <FormField label={property.room_style === "SHARED" ? "People sharing this room" : "Maximum guests per room"} required description={t("stays.rooms.sharedByAllConfigurationsInThisRoomType12")}>
+                  <Input accessibilityLabel={t("stays.rooms.maximumGuestsPerRoom13")} keyboardType="number-pad" value={capacity} onChangeText={setCapacity} />
+                </FormField>
+              </ErrorAnchor>
             </Section>
           )}
 
@@ -360,9 +379,11 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                   <CustomChips label={t("stays.custom.addYourOwn")} placeholder={t("stays.custom.featurePlaceholder")} values={customFeatures} onChange={setCustomFeatures} max={MAX_CUSTOM_FEATURES} />
                 </Divided>
                 <Divided>
-                  <FormField label={t("stays.rooms.roomSizeSqFt17")} showOptional>
-                    <Input accessibilityLabel={t("stays.rooms.roomSizeSqFt17")} keyboardType="number-pad" value={size} placeholder={t("stays.rooms.eg18018")} onChangeText={setSize} />
-                  </FormField>
+                  <ErrorAnchor active={failed("size")}>
+                    <FormField label={t("stays.rooms.roomSizeSqFt17")} showOptional>
+                      <Input accessibilityLabel={t("stays.rooms.roomSizeSqFt17")} keyboardType="number-pad" value={size} placeholder={t("stays.rooms.eg18018")} onChangeText={setSize} />
+                    </FormField>
+                  </ErrorAnchor>
                   <FormField label={t("stays.rooms.view19")} showOptional>
                     <ChoiceChips
                       name="room-view"
@@ -379,48 +400,54 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                 </View>
               </Section>
 
-              <Section number={configuration ? 2 : 3} title={t("stays.price.heading")} description={t("stays.price.hint")}>
-                {configuration && root && (
-                  <View accessibilityRole="radiogroup" className="gap-3">
-                    {[true, false].map((same) => (
-                      <Pressable key={String(same)} accessibilityRole="radio" accessibilityState={{ checked: samePrice === same }} onPress={() => setSamePrice(same)} className={`rounded-control border p-4 ${samePrice === same ? "border-selected bg-selected-surface" : "border-line bg-surface"}`}>
-                        <Text className="text-sm font-semibold text-navy-900">{same ? t("stays.price.useStandard") : t("stays.price.setDifferent")}</Text>
-                        <Text className="mt-1 text-xs text-text-secondary">
-                          {same
-                            ? unitPrices(root, property.price_period).map((price) => `${formatPaise(price.amount_paise)} ${t(`stays.price.per.${price.period}`)}`).join(" · ")
-                            : t("stays.price.thisConfigurationOnly")}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                )}
-                {!samePrice && <PriceRows rows={priceRows} onChange={setPriceRows} />}
-                {shared && (
-                  <Choices
-                    label={t("stays.price.basisLabel")}
-                    value={basis === "PER_BED" ? t("stays.price.perBed") : t("stays.price.perRoom")}
-                    choices={[t("stays.price.perBed"), t("stays.price.perRoom")]}
-                    onChange={(value) => setBasis(value === t("stays.price.perBed") ? "PER_BED" : "PER_ROOM")}
-                  />
-                )}
-                <FormField label={t("stays.price.deposit")} showOptional>
-                  <RupeeInput label={t("stays.price.deposit")} value={deposit} onChange={setDeposit} />
-                </FormField>
-              </Section>
+              <ErrorAnchor active={failed("price")}>
+                <Section number={configuration ? 2 : 3} title={t("stays.price.heading")} description={t("stays.price.hint")}>
+                  {configuration && root && (
+                    <View accessibilityRole="radiogroup" className="gap-3">
+                      {[true, false].map((same) => (
+                        <Pressable key={String(same)} accessibilityRole="radio" accessibilityState={{ checked: samePrice === same }} onPress={() => setSamePrice(same)} className={`rounded-control border p-4 ${samePrice === same ? "border-selected bg-selected-surface" : "border-line bg-surface"}`}>
+                          <Text className="text-sm font-semibold text-navy-900">{same ? t("stays.price.useStandard") : t("stays.price.setDifferent")}</Text>
+                          <Text className="mt-1 text-xs text-text-secondary">
+                            {same
+                              ? unitPrices(root, property.price_period).map((price) => `${formatPaise(price.amount_paise)} ${t(`stays.price.per.${price.period}`)}`).join(" · ")
+                              : t("stays.price.thisConfigurationOnly")}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  )}
+                  {!samePrice && <PriceRows rows={priceRows} onChange={setPriceRows} />}
+                  {shared && (
+                    <Choices
+                      label={t("stays.price.basisLabel")}
+                      value={basis === "PER_BED" ? t("stays.price.perBed") : t("stays.price.perRoom")}
+                      choices={[t("stays.price.perBed"), t("stays.price.perRoom")]}
+                      onChange={(value) => setBasis(value === t("stays.price.perBed") ? "PER_BED" : "PER_ROOM")}
+                    />
+                  )}
+                  <ErrorAnchor active={failed("deposit")}>
+                    <FormField label={t("stays.price.deposit")} showOptional>
+                      <RupeeInput label={t("stays.price.deposit")} value={deposit} onChange={setDeposit} />
+                    </FormField>
+                  </ErrorAnchor>
+                </Section>
+              </ErrorAnchor>
 
               <Section number={configuration ? 3 : 4} title={t("stays.rooms.displayNamePhotos25")} description={t("stays.rooms.giveGuestsAClearNameAndAUsefulFirstLookAtTheRoom26")}>
-                <FormField label={t("stays.rooms.configurationDisplayName27")} required description={t("stays.rooms.suggestedNamesAreBasedOnTheFacilitiesSelectedAbove28")}>
-                  <ChoiceChips
-                    name="display-name"
-                    label={t("stays.rooms.configurationDisplayName27")}
-                    options={[
-                      ...names.map((name, index) => ({ value: name, label: name, description: index === 0 ? t("stays.editor.recommended") : null })),
-                      { value: "__custom__", label: t("stays.editor.other") },
-                    ]}
-                    value={nameChoice === "__custom__" ? "__custom__" : displayName}
-                    onChange={(value) => { setNameChoice(value); setConfirmName(false); }}
-                  />
-                </FormField>
+                <ErrorAnchor active={failed("name")}>
+                  <FormField label={t("stays.rooms.configurationDisplayName27")} required description={t("stays.rooms.suggestedNamesAreBasedOnTheFacilitiesSelectedAbove28")}>
+                    <ChoiceChips
+                      name="display-name"
+                      label={t("stays.rooms.configurationDisplayName27")}
+                      options={[
+                        ...names.map((name, index) => ({ value: name, label: name, description: index === 0 ? t("stays.editor.recommended") : null })),
+                        { value: "__custom__", label: t("stays.editor.other") },
+                      ]}
+                      value={nameChoice === "__custom__" ? "__custom__" : displayName}
+                      onChange={(value) => { setNameChoice(value); setConfirmName(false); }}
+                    />
+                  </FormField>
+                </ErrorAnchor>
                 {nameChoice === "__custom__" && (
                   <>
                     <FormField label={t("stays.rooms.customConfigurationName29")} required>
@@ -431,7 +458,9 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                 )}
                 <Divided>
                   {editing && <Help>{t("stays.rooms.photoChangesSaveImmediatelyOtherDetailsSaveWithTheButtonBelow31")}</Help>}
-                  <RoomPhotos unit={editing} urls={photos} onChange={setPhotos} onBusyChange={setUploading} />
+                  <ErrorAnchor active={failed("photos")}>
+                    <RoomPhotos unit={editing} urls={photos} onChange={setPhotos} onBusyChange={setUploading} />
+                  </ErrorAnchor>
                   {root && !editing && (
                     <Button variant="outline" onPress={() => setPhotos((root.looks?.[0]?.media ?? root.media ?? []).map((m) => m.url).filter(Boolean))}>
                       {t("stays.rooms.useStandardConfigurationPhotos32")}
@@ -443,54 +472,56 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
           )}
 
           {!editing && (
-            <Section number={configuration ? 4 : 5} title={t("stays.rooms.roomInventory33")} description={t("stays.rooms.addTheRoomsThatShareThisConfigurationOrganisedByFloor34")}>
-              {configuration && <Toggle label={t("stays.rooms.addRoomsNow35")} checked={addInitial} onChange={() => setAddInitial(!addInitial)} />}
-              {addInitial ? (
-                <>
-                  <View className="gap-4">
-                    {groups.map((group, index) => (
-                      <Card key={group.id} padding="md" style={{ borderRadius: 8 }} className="gap-5 bg-canvas sm:p-5">
-                        <View className="flex-row items-center justify-between gap-2">
-                          <Text className="text-xs font-semibold uppercase tracking-wide text-text-muted">{t("stays.rooms.roomGroup36")} {index + 1}</Text>
-                          {groups.length > 1 && (
-                            <Button variant="ghost" accessibilityLabel={`Remove room group ${index + 1}`} onPress={() => setGroups(groups.filter((g) => g.id !== group.id))}>×</Button>
-                          )}
-                        </View>
-                        <FormField label={t("stays.rooms.floor37")}>
-                          <View className="gap-2">
-                            <ChoiceChips
-                              name={`floor-${group.id}`}
-                              label={t("stays.rooms.floor37")}
-                              options={(property.managed_floors ?? []).map((floor) => ({ value: floor, label: floor }))}
-                              value={group.floor || null}
-                              onChange={(floor) => updateGroup(group.id, { floor })}
-                            />
-                            {!group.floor ? <Help>{t("stays.roomsAdd.floorMissing")}</Help> : null}
-                            <Button variant="ghost" size="sm" className="self-start" icon={<Plus size={16} color={ink} />} onPress={() => setFloorsOpen(true)}>{t("stays.rooms.manageFloors53")}</Button>
+            <ErrorAnchor active={failed("rooms")}>
+              <Section number={configuration ? 4 : 5} title={t("stays.rooms.roomInventory33")} description={t("stays.rooms.addTheRoomsThatShareThisConfigurationOrganisedByFloor34")}>
+                {configuration && <Toggle label={t("stays.rooms.addRoomsNow35")} checked={addInitial} onChange={() => setAddInitial(!addInitial)} />}
+                {addInitial ? (
+                  <>
+                    <View className="gap-4">
+                      {groups.map((group, index) => (
+                        <Card key={group.id} padding="md" style={{ borderRadius: 8 }} className="gap-5 bg-canvas sm:p-5">
+                          <View className="flex-row items-center justify-between gap-2">
+                            <Text className="text-xs font-semibold uppercase tracking-wide text-text-muted">{t("stays.rooms.roomGroup36")} {index + 1}</Text>
+                            {groups.length > 1 && (
+                              <Button variant="ghost" accessibilityLabel={`Remove room group ${index + 1}`} onPress={() => setGroups(groups.filter((g) => g.id !== group.id))}>×</Button>
+                            )}
                           </View>
-                        </FormField>
-                        <Choices label={t("stays.rooms.roomEntryMethod38")} value={group.mode === "numbers" ? "Numbers" : "Quantity"} choices={["Numbers", "Quantity"]} onChange={(v) => updateGroup(group.id, { mode: v === "Numbers" ? "numbers" : "quantity" })} />
-                        {group.mode === "numbers" ? (
-                          <FormField label={t("stays.rooms.roomNumbers39")} required description={t("stays.rooms.separateNumbersWithCommasEachNumberCreatesOneRoom40")}>
-                            <Input accessibilityLabel={`Room numbers group ${index + 1}`} value={group.numbers} placeholder={t("stays.rooms.eg10110210341")} onChangeText={(v) => updateGroup(group.id, { numbers: v })} />
+                          <FormField label={t("stays.rooms.floor37")}>
+                            <View className="gap-2">
+                              <ChoiceChips
+                                name={`floor-${group.id}`}
+                                label={t("stays.rooms.floor37")}
+                                options={(property.managed_floors ?? []).map((floor) => ({ value: floor, label: floor }))}
+                                value={group.floor || null}
+                                onChange={(floor) => updateGroup(group.id, { floor })}
+                              />
+                              {!group.floor ? <Help>{t("stays.roomsAdd.floorMissing")}</Help> : null}
+                              <Button variant="ghost" size="sm" className="self-start" icon={<Plus size={16} color={ink} />} onPress={() => setFloorsOpen(true)}>{t("stays.rooms.manageFloors53")}</Button>
+                            </View>
                           </FormField>
-                        ) : (
-                          <FormField label={t("stays.rooms.numberOfRooms42")} required description={t("stays.rooms.createsEditableRoomLabelsYouCanRenameRoomsLater43")}>
-                            <Input accessibilityLabel={`Number of rooms group ${index + 1}`} keyboardType="number-pad" value={group.quantity} onChangeText={(v) => updateGroup(group.id, { quantity: v })} />
-                          </FormField>
-                        )}
-                      </Card>
-                    ))}
-                  </View>
-                  <Button variant="outline" icon={<Plus size={16} color={ink} />} onPress={() => setGroups([...groups, { id: Math.max(...groups.map((g) => g.id)) + 1, floor: "", mode: "numbers", numbers: "", quantity: "1" }])}>
-                    {t("stays.rooms.addAnotherFloorGroup44").replace(/^\+\s*/, "")}
-                  </Button>
-                  <Help>{roomCount} {roomCount === 1 ? "room" : "rooms"} {t("stays.rooms.readyToCreate45")}</Help>
-                </>
-              ) : (
-                <Help>{t("stays.rooms.saveTheConfigurationNowAndAddRoomsFromTheInventoryPageWhenYoureReady46")}</Help>
-              )}
-            </Section>
+                          <Choices label={t("stays.rooms.roomEntryMethod38")} value={group.mode === "numbers" ? "Numbers" : "Quantity"} choices={["Numbers", "Quantity"]} onChange={(v) => updateGroup(group.id, { mode: v === "Numbers" ? "numbers" : "quantity" })} />
+                          {group.mode === "numbers" ? (
+                            <FormField label={t("stays.rooms.roomNumbers39")} required description={t("stays.rooms.separateNumbersWithCommasEachNumberCreatesOneRoom40")}>
+                              <Input accessibilityLabel={`Room numbers group ${index + 1}`} value={group.numbers} placeholder={t("stays.rooms.eg10110210341")} onChangeText={(v) => updateGroup(group.id, { numbers: v })} />
+                            </FormField>
+                          ) : (
+                            <FormField label={t("stays.rooms.numberOfRooms42")} required description={t("stays.rooms.createsEditableRoomLabelsYouCanRenameRoomsLater43")}>
+                              <Input accessibilityLabel={`Number of rooms group ${index + 1}`} keyboardType="number-pad" value={group.quantity} onChangeText={(v) => updateGroup(group.id, { quantity: v })} />
+                            </FormField>
+                          )}
+                        </Card>
+                      ))}
+                    </View>
+                    <Button variant="outline" icon={<Plus size={16} color={ink} />} onPress={() => setGroups([...groups, { id: Math.max(...groups.map((g) => g.id)) + 1, floor: "", mode: "numbers", numbers: "", quantity: "1" }])}>
+                      {t("stays.rooms.addAnotherFloorGroup44").replace(/^\+\s*/, "")}
+                    </Button>
+                    <Help>{roomCount} {roomCount === 1 ? "room" : "rooms"} {t("stays.rooms.readyToCreate45")}</Help>
+                  </>
+                ) : (
+                  <Help>{t("stays.rooms.saveTheConfigurationNowAndAddRoomsFromTheInventoryPageWhenYoureReady46")}</Help>
+                )}
+              </Section>
+            </ErrorAnchor>
           )}
           <ErrorNote message={error} />
         </View>

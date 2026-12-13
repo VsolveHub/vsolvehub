@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button, Dialog, Text, useMaxFontScale } from "@vsolve/mobile-ui";
+import { Button, Dialog, Text, useMaxFontScale, ErrorAnchor, useScrollToError } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import {
@@ -8,7 +8,7 @@ import {
   Star,
   X,
 } from "lucide-react-native";
-import { useState } from "react";
+import { useState, useEffect, useRef, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -40,6 +40,13 @@ export function StayReviewSheet({
   const [photos, setPhotos] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const errorScroll = useScrollToError(scrollRef);
+  const { showFirstError } = errorScroll;
+  // The banner is at the top of the sheet; Submit and the photo button are further down.
+  useEffect(() => {
+    if (error) showFirstError();
+  }, [error, showFirstError]);
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -125,6 +132,8 @@ export function StayReviewSheet({
 
   const handleSubmit = () => {
     setError(null);
+    // Also when the same message as before comes back.
+    showFirstError();
     if (!comment.trim()) {
       setError("Please write a brief comment describing your stay.");
       return;
@@ -139,15 +148,15 @@ export function StayReviewSheet({
       title="Review This Stay"
       description="Tell other guests how your stay went."
     >
-      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
         className="max-h-[80vh] gap-4 py-2"
         showsVerticalScrollIndicator={false}
       >
         {error ? (
-          <View className="flex-row items-center gap-2 rounded-xl bg-danger/10 p-3">
+          <ErrorAnchor scroll={errorScroll} className="flex-row items-center gap-2 rounded-xl bg-danger/10 p-3">
             <AlertCircle size={16} color={THEME_COLORS.red600} />
             <Text className="flex-1 text-xs font-medium text-danger">{error}</Text>
-          </View>
+          </ErrorAnchor>
         ) : null}
 
         {/* Rating Stars */}

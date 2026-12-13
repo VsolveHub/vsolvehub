@@ -1,7 +1,16 @@
 // Ported from frontend/apps/partner/features/crew/view/crew-member-form.tsx
 import { crewPhoneE164, crewPhoneProblem } from "@vsolve/query/native";
-import { Button, Card, ErrorState, Sheet, Text, useT } from "@vsolve/mobile-ui";
-import { useState } from "react";
+import {
+  Button,
+  Card,
+  ErrorState,
+  Sheet,
+  Text,
+  useT,
+  ErrorAnchor,
+  useScrollToError,
+} from "@vsolve/mobile-ui";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 
 import { crewProblems, type CrewRow } from "../adapters/roster";
@@ -48,12 +57,17 @@ export function CrewMemberForm({
   // Blank by default and never guessed from the name.
   const [gender, setGender] = useState<CrewGender>("");
   const [attempted, setAttempted] = useState(false);
+  const errorScroll = useScrollToError();
+  const { showFirstError } = errorScroll;
+  useEffect(() => {
+    if (submitError) showFirstError();
+  }, [submitError, showFirstError]);
 
   const problems = crewProblems({ display_name: displayName, phone_e164: digits }, t);
   const nameProblem = problems.find((problem) => problem.field === "display_name")?.message ?? null;
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={t("crew.form.title")}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={t("crew.form.title")} errorScroll={errorScroll}>
       <View className="gap-4">
         <CrewMemberFields
           name={displayName}
@@ -81,7 +95,9 @@ export function CrewMemberForm({
           </Card>
         ) : null}
         {submitError ? (
-          <ErrorState inline title={t("crew.form.errorTitle")} message={submitError} />
+          <ErrorAnchor>
+            <ErrorState inline title={t("crew.form.errorTitle")} message={submitError} />
+          </ErrorAnchor>
         ) : null}
         <View className="flex-row gap-3">
           <Button
@@ -89,6 +105,7 @@ export function CrewMemberForm({
             loadingLabel={t("crew.form.adding")}
             onPress={() => {
               setAttempted(true);
+              showFirstError();
               if (problems.length > 0) return;
               onSubmit({
                 displayName: displayName.trim(),

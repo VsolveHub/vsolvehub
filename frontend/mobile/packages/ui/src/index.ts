@@ -22,6 +22,8 @@ export { Spinner } from "./spinner";
 
 export { Field, useFieldContext, controlChrome } from "./field";
 export type { FieldProps } from "./field";
+export { useScrollToError, useShowFirstError, useErrorAnchor, ErrorScrollScope, ErrorAnchor } from "./scroll-to-error";
+export type { ErrorScroll } from "./scroll-to-error";
 export { Input, Textarea } from "./input";
 export type { InputProps, TextareaProps } from "./input";
 export { Select } from "./select";

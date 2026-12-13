@@ -1,8 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { COLOR_TOKENS, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import {
+  COLOR_TOKENS,
+  ErrorState,
+  Skeleton,
+  Text,
+  ErrorScrollScope,
+  useScrollToError,
+} from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { MapPin, ShieldCheck, X } from "lucide-react-native";
-import { useState } from "react";
+import { useState, useRef, type ComponentRef } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { startingPriceText, type StayPropertySummary } from "../model";
@@ -19,6 +26,8 @@ export interface StayDetailDrawerProps {
 export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
   const router = useRouter();
   const [mode, setMode] = useState<StayActionMode>("enquire");
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const errorScroll = useScrollToError(scrollRef);
   const slug = property.slug || property.id;
 
   const detailQuery = useQuery({
@@ -63,7 +72,7 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
         </Pressable>
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerClassName="gap-4 px-5 py-4">
+      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerClassName="gap-4 px-5 py-4">
         {media.length > 0 ? <StayImageGallery media={media} title={property.title} /> : null}
 
         {property.location_text ? (
@@ -88,12 +97,14 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
             <Skeleton className="h-40 w-full" />
           </View>
         ) : (
-          <StayActionPanel
-            property={resolved}
-            mode={mode}
-            onModeChange={setMode}
-            onViewProperty={openFullPage}
-          />
+          <ErrorScrollScope scroll={errorScroll}>
+            <StayActionPanel
+              property={resolved}
+              mode={mode}
+              onModeChange={setMode}
+              onViewProperty={openFullPage}
+            />
+          </ErrorScrollScope>
         )}
       </ScrollView>
 

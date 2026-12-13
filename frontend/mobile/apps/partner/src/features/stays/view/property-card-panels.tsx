@@ -2,7 +2,7 @@
 // website (frontend/apps/partner/features/stays/view/property-card.tsx): the same fields, words,
 // checks and saved fields.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Field, Text, Textarea, useT } from "@vsolve/mobile-ui";
+import { Field, Text, Textarea, useT, ErrorAnchor, useShowFirstError } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -64,15 +64,22 @@ export function PropertyDetailsPanel({
     onError: (reason) => setError(roomError(reason)),
   });
 
+  const showFirstError = useShowFirstError();
+
   function onSave() {
-    if (!details.title.trim()) return setError(t("stays.card.nameMissing"));
-    if (!details.location.trim()) return setError(t("stays.card.locationMissing"));
     const minStay = wholeNumber(details.minStay);
+    // The message sits beside Save; the field it is about may be far above.
+    const refuse = (message: string) => {
+      showFirstError();
+      setError(message);
+    };
+    if (!details.title.trim()) return refuse(t("stays.card.nameMissing"));
+    if (!details.location.trim()) return refuse(t("stays.card.locationMissing"));
     if (minStay === null) {
-      return setError(perNight ? t("stays.card.minStayInvalidNight") : t("stays.card.minStayInvalidMonth"));
+      return refuse(perNight ? t("stays.card.minStayInvalidNight") : t("stays.card.minStayInvalidMonth"));
     }
     const collected = collectSchemaAnswers(variant?.property_schema, details.answers, t);
-    if ("missing" in collected) return setError(t("stays.property.chooseMissing", { field: collected.missing }));
+    if ("missing" in collected) return refuse(t("stays.property.chooseMissing", { field: collected.missing }));
     setError(null);
     // The server replaces these answers whole, and this panel does not ask "Who can stay here?",
     // so the saved answer is carried over rather than wiped.
@@ -91,12 +98,16 @@ export function PropertyDetailsPanel({
 
   return (
     <View className="gap-4 border-t border-line pt-4">
-      <Field label={t("stays.property.nameLabel")} required>
-        <Input accessibilityLabel={t("stays.property.nameLabel")} value={details.title} maxLength={180} onChangeText={(title) => patch({ title })} />
-      </Field>
-      <Field label={t("stays.property.locationLabel")} required>
-        <Input accessibilityLabel={t("stays.property.locationLabel")} value={details.location} maxLength={180} onChangeText={(location) => patch({ location })} />
-      </Field>
+      <ErrorAnchor active={!details.title.trim()}>
+        <Field label={t("stays.property.nameLabel")} required>
+          <Input accessibilityLabel={t("stays.property.nameLabel")} value={details.title} maxLength={180} onChangeText={(title) => patch({ title })} />
+        </Field>
+      </ErrorAnchor>
+      <ErrorAnchor active={!details.location.trim()}>
+        <Field label={t("stays.property.locationLabel")} required>
+          <Input accessibilityLabel={t("stays.property.locationLabel")} value={details.location} maxLength={180} onChangeText={(location) => patch({ location })} />
+        </Field>
+      </ErrorAnchor>
       <SchemaQuestions
         idPrefix={`details-${property.id}`}
         schema={variant?.property_schema}
@@ -116,15 +127,17 @@ export function PropertyDetailsPanel({
       <Field label={t("stays.card.houseRules")} showOptional>
         <Textarea accessibilityLabel={t("stays.card.houseRules")} rows={3} value={details.houseRules} placeholder={t("stays.card.houseRulesPlaceholder")} onChangeText={(houseRules) => patch({ houseRules })} />
       </Field>
-      <Field label={perNight ? t("stays.card.minStayNights") : t("stays.card.minStayMonths")} required>
-        <Input
-          accessibilityLabel={perNight ? t("stays.card.minStayNights") : t("stays.card.minStayMonths")}
-          keyboardType="number-pad"
-          value={details.minStay}
-          onChangeText={(minStay) => patch({ minStay })}
-          className="max-w-40"
-        />
-      </Field>
+      <ErrorAnchor active={wholeNumber(details.minStay) === null}>
+        <Field label={perNight ? t("stays.card.minStayNights") : t("stays.card.minStayMonths")} required>
+          <Input
+            accessibilityLabel={perNight ? t("stays.card.minStayNights") : t("stays.card.minStayMonths")}
+            keyboardType="number-pad"
+            value={details.minStay}
+            onChangeText={(minStay) => patch({ minStay })}
+            className="max-w-40"
+          />
+        </Field>
+      </ErrorAnchor>
       <Text className="text-xs text-text-secondary">{t("stays.card.cancellationPolicy")}</Text>
       {error ? <Text accessibilityRole="alert" className="text-sm text-danger-text">{error}</Text> : null}
       <View className="flex-row flex-wrap gap-2">

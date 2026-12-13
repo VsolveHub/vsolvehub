@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/stays/view/stay-action-panel.tsx
-import { Sheet, Text } from "@vsolve/mobile-ui";
+import { Sheet, Text, useScrollToError } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -106,9 +106,10 @@ export function StayActionSheet({
     if (open) setMode(initialMode);
   }
 
+  const errorScroll = useScrollToError();
   // As on the website, the title says how the sheet was opened; the tabs inside do not change it.
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={initialMode === "visit" ? "Book a visit" : "Enquire"}>
+    <Sheet errorScroll={errorScroll} open={open} onOpenChange={onOpenChange} title={initialMode === "visit" ? "Book a visit" : "Enquire"}>
       <StayActionPanel {...panel} mode={mode} onModeChange={setMode} />
     </Sheet>
   );

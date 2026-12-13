@@ -1,7 +1,16 @@
 // Ported from frontend/apps/customer/features/requirement/view/requirement-flow.tsx (its phone-width
 // branch) and frontend/apps/customer/app/(flow)/requests/new/[service]/page.tsx.
 import { ApiRequestError } from "@vsolve/api-client";
-import { COLOR_TOKENS, EmptyState, ErrorState, Skeleton, Text, buttonStyles } from "@vsolve/mobile-ui";
+import {
+  COLOR_TOKENS,
+  EmptyState,
+  ErrorState,
+  Skeleton,
+  Text,
+  buttonStyles,
+  ErrorAnchor,
+  useShowFirstError,
+} from "@vsolve/mobile-ui";
 import { describeError, isLifecycleUnsupported } from "@vsolve/query/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -219,8 +228,15 @@ function FlowNotices({
   chooseVisitSlotsError?: unknown;
   submitError?: string | null;
 }) {
+  // These sit at the top of the step; the button that brought them on is docked below it.
+  const failure = writeError ?? choosePlanError ?? chooseVisitSlotsError ?? submitError ?? null;
+  const showFirstError = useShowFirstError();
+  useEffect(() => {
+    if (failure) showFirstError();
+  }, [failure, showFirstError]);
+
   return (
-    <View className="gap-3">
+    <ErrorAnchor active={Boolean(failure)} className="gap-3">
       {writeError !== null && writeError !== undefined ? (
         <ErrorState
           title="We could not save that"
@@ -252,7 +268,7 @@ function FlowNotices({
       {submitError !== null && submitError !== undefined ? (
         <ErrorState title="We could not send that" message={submitError} severity="error" inline />
       ) : null}
-    </View>
+    </ErrorAnchor>
   );
 }
 
