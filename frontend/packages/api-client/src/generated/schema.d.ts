@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.138.0)
- * Checksum: 65cf092395509227
+ * Source:   contracts/openapi/v1.yaml (version 1.139.0)
+ * Checksum: 55c2d1363cdf1f39
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -12196,6 +12196,7 @@ export interface components {
             minimum_visit_topup: components["schemas"]["CartMoney"];
             platform_fee: components["schemas"]["CartMoney"];
             platform_fee_per_visit: components["schemas"]["CartMoney"] | null;
+            tax_included: boolean;
             tax: components["schemas"]["CartMoney"];
             total: components["schemas"]["CartMoney"];
         };
@@ -12224,6 +12225,7 @@ export interface components {
             subtotal: components["schemas"]["CartMoney"];
             minimum_visit_topup: components["schemas"]["CartMoney"];
             platform_fee: components["schemas"]["CartMoney"];
+            tax_included: boolean;
             tax: components["schemas"]["CartMoney"];
             total: components["schemas"]["CartMoney"];
         };
@@ -14553,6 +14555,7 @@ export interface components {
             readonly units: components["schemas"]["PlanUnit"][];
             readonly subtotal: components["schemas"]["Money"];
             readonly platform_fee: components["schemas"]["Money"];
+            readonly tax_included: boolean;
             readonly tax: components["schemas"]["Money"];
             readonly total: components["schemas"]["Money"];
         };
@@ -14726,6 +14729,7 @@ export interface components {
             /** Format: date-time */
             readonly expires_at: string;
             readonly units: components["schemas"]["GroupQuoteUnit"][];
+            readonly tax_included: boolean;
             readonly total: components["schemas"]["Money"];
             /** Format: date-time */
             readonly created_at: string;
@@ -14761,6 +14765,7 @@ export interface components {
             readonly arrival_window_minutes: number;
             readonly estimated_duration_minutes: number;
             readonly lines: components["schemas"]["GroupQuoteLine"][];
+            readonly tax_included: boolean;
             readonly total: components["schemas"]["Money"];
             readonly cancellation_policy_snapshot: unknown;
         };
@@ -19943,6 +19948,7 @@ export interface components {
             readonly subtotal: components["schemas"]["Money"];
             readonly minimum_visit_adjustment: components["schemas"]["Money"];
             readonly platform_fee_allocation: components["schemas"]["Money"];
+            readonly tax_included: boolean;
             readonly tax: components["schemas"]["Money"];
             readonly total: components["schemas"]["Money"];
         };
@@ -21225,6 +21231,7 @@ export interface components {
             readonly lines: components["schemas"]["QuoteLine"][];
             readonly subtotal: components["schemas"]["Money"];
             readonly platform_fee: components["schemas"]["QuoteLine"];
+            readonly tax_included: boolean;
             readonly tax: components["schemas"]["QuoteTax"];
             readonly total: components["schemas"]["Money"];
             readonly cancellation_policy: components["schemas"]["CancellationPolicy"];
@@ -21287,9 +21294,10 @@ export interface components {
          * @description * `SERVICE` - Service
          *     * `MINIMUM_VISIT_ADJUSTMENT` - Minimum visit adjustment
          *     * `PLATFORM_FEE_ALLOCATION` - Platform fee allocation
+         *     * `TAX` - Tax
          * @enum {string}
          */
-        QuoteLineKindEnum: "SERVICE" | "MINIMUM_VISIT_ADJUSTMENT" | "PLATFORM_FEE_ALLOCATION";
+        QuoteLineKindEnum: "SERVICE" | "MINIMUM_VISIT_ADJUSTMENT" | "PLATFORM_FEE_ALLOCATION" | "TAX";
         QuoteTax: {
             readonly code: string;
             readonly label: string;

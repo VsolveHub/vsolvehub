@@ -1,5 +1,22 @@
 # API Contract Changelog
 
+## 1.139.0 - Pricing and GST: tax on top of the price (13 December 2026)
+
+Fixed-price home visits can now charge GST on top of the price, instead of inside it. A client
+reads one flag to know which: `tax_included` is true while the GST is already inside `total`,
+and false when it is added on top (`tax` is then part of `total`). Bookings made before the
+switch stay `tax_included: true` and are never re-priced.
+
+**Cart, plans and quotes**
+
+- **Added** `tax_included` to the cart `estimate` and to each of its `visits`.
+- **Added** `tax_included` to each fulfilment plan and plan unit, and to the group quote and each
+  of its units.
+- **Added** `tax_included` to the single-visit quote. Its `tax.included_in_total` is now real: it
+  used to be always `true`, and follows `tax_included` now.
+- **Added** the `TAX` kind to quote lines. A visit priced with GST on top has two `TAX` lines, one
+  for the GST on the job and one for the GST on the platform's part.
+
 ## 1.138.0 - One application, one review: "Work you do" (12 December 2026)
 
 A Partner picks every kind of work on one screen: fixed-price jobs, team work paid per day (A3)

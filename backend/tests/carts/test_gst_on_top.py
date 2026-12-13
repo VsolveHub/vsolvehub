@@ -17,6 +17,7 @@ from django.db.models import F
 from rest_framework.test import APIClient
 
 from apps.carts.models import FulfilmentPlan, PlanUnit, Quote, QuoteLine, QuoteUnit
+from apps.carts.serializers import QuoteSerializer
 from apps.pricing.models import PricingPolicy, TaskRate
 from tests.carts.test_fulfilment_planning import _add_item, _customer_context, _partner, _plan
 
@@ -130,6 +131,74 @@ def test_a_price_made_the_old_way_has_its_gst_inside_and_no_tax_lines() -> None:
     assert quote.total_paise == quote.task_subtotal_paise + quote.platform_fee_paise
     assert quote.tax_paise > 0
     assert not lines.filter(kind=QuoteLine.Kind.TAX).exists()
+
+
+# --- What the API says about the tax ------------------------------------------------------------
+
+
+def test_the_cart_estimate_says_the_tax_is_on_top_and_adds_it_to_the_total() -> None:
+    client, _customer, _address_id, version = _customer_context()
+    _switch_to_gst_on_top()
+    _add_item(client, slug="switch-socket-repair", cart_version=version)
+
+    estimate = client.get("/api/v1/cart/").json()["estimate"]
+
+    assert estimate["tax_included"] is False
+    assert estimate["visits"][0]["tax_included"] is False
+    assert estimate["tax"]["amount_paise"] == SERVICE_TAX_PAISE + PLATFORM_TAX_PAISE
+    assert estimate["total"]["amount_paise"] == TOTAL_PAISE
+
+
+def test_the_cart_estimate_of_a_price_made_the_old_way_says_the_tax_is_inside() -> None:
+    client, _customer, _address_id, version = _customer_context()
+    _add_item(client, slug="switch-socket-repair", cart_version=version)
+
+    estimate = client.get("/api/v1/cart/").json()["estimate"]
+
+    assert estimate["tax_included"] is True
+    assert estimate["visits"][0]["tax_included"] is True
+
+
+def test_the_plan_and_the_quote_say_the_tax_is_on_top() -> None:
+    plan, quote = _gst_on_top_quote()
+
+    assert plan["tax_included"] is False
+    assert [unit["tax_included"] for unit in plan["units"]] == [False]
+    assert quote["tax_included"] is False
+    assert [unit["tax_included"] for unit in quote["units"]] == [False]
+    assert plan["total"]["amount_paise"] == quote["total"]["amount_paise"] == TOTAL_PAISE
+
+
+def test_the_quote_lists_its_two_tax_lines() -> None:
+    _plan_data, quote = _gst_on_top_quote()
+
+    lines = quote["units"][0]["lines"]
+
+    assert [line["amount"]["amount_paise"] for line in lines if line["kind"] == "TAX"] == [
+        SERVICE_TAX_PAISE,
+        PLATFORM_TAX_PAISE,
+    ]
+
+
+def test_the_plan_and_the_quote_of_a_price_made_the_old_way_say_the_tax_is_inside() -> None:
+    _client, plan, quote = _planned_quote()
+
+    assert plan["tax_included"] is True
+    assert quote["tax_included"] is True
+    assert all(line["kind"] != "TAX" for line in quote["units"][0]["lines"])
+
+
+def test_a_single_visit_quote_reports_whether_its_tax_is_in_the_total() -> None:
+    _plan_data, quote_data = _gst_on_top_quote()
+    quote = Quote.objects.get(id=quote_data["id"])
+    serializer = QuoteSerializer()
+
+    assert serializer.get_tax(quote)["included_in_total"] is False
+    Quote.objects.filter(id=quote.id).update(
+        tax_inclusive=True, total_paise=F("total_paise") - F("tax_paise")
+    )
+    quote.refresh_from_db()
+    assert serializer.get_tax(quote)["included_in_total"] is True
 
 
 # --- The database refuses a total that does not add up -----------------------------------------

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.138.0
+  version: 1.139.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -29286,6 +29286,8 @@ components:
           allOf:
           - $ref: '#/components/schemas/CartMoney'
           nullable: true
+        tax_included:
+          type: boolean
         tax:
           $ref: '#/components/schemas/CartMoney'
         total:
@@ -29296,6 +29298,7 @@ components:
       - platform_fee_per_visit
       - subtotal
       - tax
+      - tax_included
       - total
       - visits
     CartSuggestions:
@@ -29340,6 +29343,8 @@ components:
           $ref: '#/components/schemas/CartMoney'
         platform_fee:
           $ref: '#/components/schemas/CartMoney'
+        tax_included:
+          type: boolean
         tax:
           $ref: '#/components/schemas/CartMoney'
         total:
@@ -29352,6 +29357,7 @@ components:
       - platform_fee
       - subtotal
       - tax
+      - tax_included
       - total
     CascadeProgress:
       type: object
@@ -35119,6 +35125,9 @@ components:
           allOf:
           - $ref: '#/components/schemas/Money'
           readOnly: true
+        tax_included:
+          type: boolean
+          readOnly: true
         tax:
           allOf:
           - $ref: '#/components/schemas/Money'
@@ -35138,6 +35147,7 @@ components:
       - structure
       - subtotal
       - tax
+      - tax_included
       - total
       - units
       - visit_count
@@ -35539,6 +35549,9 @@ components:
           items:
             $ref: '#/components/schemas/GroupQuoteUnit'
           readOnly: true
+        tax_included:
+          type: boolean
+          readOnly: true
         total:
           allOf:
           - $ref: '#/components/schemas/Money'
@@ -35558,6 +35571,7 @@ components:
       - server_now
       - status
       - structure
+      - tax_included
       - total
       - units
       - version
@@ -35642,6 +35656,9 @@ components:
           items:
             $ref: '#/components/schemas/GroupQuoteLine'
           readOnly: true
+        tax_included:
+          type: boolean
+          readOnly: true
         total:
           allOf:
           - $ref: '#/components/schemas/Money'
@@ -35657,6 +35674,7 @@ components:
       - lines
       - position
       - starts_at
+      - tax_included
       - total
     GroupRescheduleRequestRequest:
       type: object
@@ -49058,6 +49076,9 @@ components:
           allOf:
           - $ref: '#/components/schemas/Money'
           readOnly: true
+        tax_included:
+          type: boolean
+          readOnly: true
         tax:
           allOf:
           - $ref: '#/components/schemas/Money'
@@ -49079,6 +49100,7 @@ components:
       - starts_at
       - subtotal
       - tax
+      - tax_included
       - total
     PlanUnitItem:
       type: object
@@ -52232,6 +52254,9 @@ components:
           allOf:
           - $ref: '#/components/schemas/QuoteLine'
           readOnly: true
+        tax_included:
+          type: boolean
+          readOnly: true
         tax:
           allOf:
           - $ref: '#/components/schemas/QuoteTax'
@@ -52260,6 +52285,7 @@ components:
       - server_now
       - subtotal
       - tax
+      - tax_included
       - total
       - version
     QuoteArrivalWindow:
@@ -52426,11 +52452,13 @@ components:
       - SERVICE
       - MINIMUM_VISIT_ADJUSTMENT
       - PLATFORM_FEE_ALLOCATION
+      - TAX
       type: string
       description: |-
         * `SERVICE` - Service
         * `MINIMUM_VISIT_ADJUSTMENT` - Minimum visit adjustment
         * `PLATFORM_FEE_ALLOCATION` - Platform fee allocation
+        * `TAX` - Tax
     QuoteTax:
       type: object
       properties:
