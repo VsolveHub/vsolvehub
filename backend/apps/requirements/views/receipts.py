@@ -8,7 +8,7 @@ they came from two different companies.
 """
 
 import uuid
-from typing import cast
+from typing import Any, cast
 
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
@@ -25,7 +25,8 @@ from apps.commerce.views import _pdf_response
 from apps.identity.models import User
 from apps.requirements import access
 from apps.requirements.exceptions import RequirementDomainError
-from apps.requirements.models import Proposal, RateCardBooking
+from apps.requirements.models import Proposal, RateCardBooking, VisitPlan
+from apps.requirements.pricing import visit_share_tax
 from apps.requirements.selectors import (
     access_receipt_for,
     engagement_for_participant,
@@ -95,8 +96,35 @@ class EngagementReceiptDownloadView(APIView):
             buyer_name=_buyer(engagement),
             context_heading=heading,
             context_lines=context,
+            tax_note=_visit_plan_tax_note(engagement.requirement_id, receipt),
         )
         return _pdf_response(render_pdf(spec), filename=f"receipt-{receipt['number']}.pdf")
+
+
+def _visit_plan_tax_note(requirement_id: uuid.UUID, receipt: dict[str, Any]) -> str:
+    """The GST inside a charged visit plan, or nothing for any other receipt.
+
+    Summed over the plan's shares, each worked out on its own (the shares differ by a paisa when
+    the price does not divide evenly). A plan part-covered by an unlock credit is left without a
+    figure: the credit is not tied to any one share, so a split of the price would overstate it.
+    """
+    if receipt["kind"] != "A5_VISIT_PLAN":
+        return ""
+    plan = VisitPlan.objects.filter(requirement_id=requirement_id).first()
+    if plan is None or plan.credit_paise:
+        return ""
+    splits = [
+        visit_share_tax(
+            share_paise=share.amount_paise, vendor_payout_paise=share.vendor_payout_paise
+        )
+        for share in plan.shares.all()
+    ]
+    gst_5 = sum(split.gst_5_paise for split in splits)
+    gst_18 = sum(split.gst_18_paise for split in splits)
+    return (
+        f"includes GST {format_money(gst_5 + gst_18)} "
+        f"(5% {format_money(gst_5)} · 18% {format_money(gst_18)})"
+    )
 
 
 def _crew_money(requirement_id: uuid.UUID) -> tuple[str, tuple[DocumentLine, ...]]:

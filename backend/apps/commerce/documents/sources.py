@@ -161,6 +161,7 @@ def access_receipt_spec(
     buyer_name: str,
     context_heading: str = "",
     context_lines: tuple[DocumentLine, ...] = (),
+    tax_note: str = "",
 ) -> DocumentSpec:
     """An M2 access-fee receipt: the booking fee, the A3 unlock or the A5 visit plan.
 
@@ -168,6 +169,9 @@ def access_receipt_spec(
     `QuoteUnlock`, `VisitPlan` — and `requirements.selectors.access_receipt_for` has already done
     the work of deciding which one applies. A second resolver here would be a second answer to the
     same question.
+
+    `tax_note` is the GST inside the fee (a visit plan has it). Like every tax statement here it is
+    printed only by a registered issuer; without a GSTIN it would be a claim nobody can make.
     """
     return DocumentSpec(
         title="Payment receipt",
@@ -175,7 +179,13 @@ def access_receipt_spec(
         issued_on=paid_at,  # type: ignore[arg-type]
         issuer_name=issuer_name(),
         buyer_name=buyer_name,
-        lines=(DocumentLine(label=purpose, amount=format_money(amount_paise)),),
+        lines=(
+            DocumentLine(
+                label=purpose,
+                amount=format_money(amount_paise),
+                note=tax_note if _issuer_gstin() else "",
+            ),
+        ),
         total_label="Paid to V Solve Hub",
         total_amount=format_money(amount_paise),
         issuer_address=issuer_address(),
