@@ -19,6 +19,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.text import slugify
 
+from apps.carts.models import FulfilmentUnit
 from apps.commerce.models import Booking
 from apps.foundation.services import enqueue_outbox_event
 from apps.fulfilment.models import WorkOutcome, WorkTask
@@ -270,6 +271,57 @@ def settle_booking_earning(
         },
         created_by=actor,
         idempotency_key=f"earning:{booking.id}",
+        clears_at=clearing_deadline(),
+    )
+
+
+@transaction.atomic
+def record_cancellation_fee_share(
+    *, booking: Booking, unit: FulfilmentUnit, band_code: str, fee_paise: int
+) -> PartnerLedgerEntry | None:
+    """Pay the Partner their share of a cancellation fee the Customer is keeping.
+
+    The share is frozen on the quote's cancellation snapshot (`partner_share_paise` on each band),
+    so a later policy change never moves it. The entry is `gross = fee`, `commission = fee - share`
+    and `net = share`, the same shape as the crew booking-fee forfeit. Nothing is written when no
+    fee is kept, when the band gives the Partner nothing, or for a snapshot from before the share
+    existed (it reads as 0).
+
+    Idempotent on `cancellation-share:{booking}`: a retried cancellation finds the entry it
+    already wrote. Both cancel paths (the Customer's and Operations') reach this one function.
+    """
+
+    if fee_paise <= 0 or booking.partner is None:
+        return None
+    bands = {
+        band["code"]: band for band in unit.quote_unit.cancellation_policy_snapshot.get("bands", [])
+    }
+    # Never more than the fee actually kept: a waived or reduced fee shrinks the share with it.
+    share = min(int(bands.get(band_code, {}).get("partner_share_paise", 0)), fee_paise)
+    if share <= 0:
+        return None
+    key = f"cancellation-share:{booking.id}"
+    existing = PartnerLedgerEntry.objects.filter(idempotency_key=key).first()
+    if existing is not None:
+        return existing
+    held = booking.payout_hold or booking.status == Booking.Status.DISPUTED
+    return PartnerLedgerEntry.objects.create(
+        partner=booking.partner,
+        booking=booking,
+        kind=PartnerLedgerEntry.Kind.EARNING,
+        status=(PartnerLedgerEntry.Status.PENDING if held else PartnerLedgerEntry.Status.AVAILABLE),
+        gross_paise=fee_paise,
+        commission_paise=fee_paise - share,
+        net_paise=share,
+        currency=unit.currency,
+        calculation_snapshot={
+            "source": "cancellation_fee_share",
+            "band_code": band_code,
+            "fee_paise": fee_paise,
+            "partner_share_paise": share,
+            "payout_hold": booking.payout_hold,
+        },
+        idempotency_key=key,
         clears_at=clearing_deadline(),
     )
 

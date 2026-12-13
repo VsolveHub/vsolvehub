@@ -44,6 +44,7 @@ from apps.fulfilment.services import (
 )
 from apps.fulfilment.visit_notices import notify_customer_booking_cancelled
 from apps.identity.models import User
+from apps.payouts.services import record_cancellation_fee_share
 
 from .base import (
     _by_unit_id,
@@ -141,13 +142,23 @@ def _apply_fee_and_refund(
     *,
     booking: Booking,
     unit: FulfilmentUnit,
+    band_code: str,
     fee_paise: int,
     reason_code: str,
     requested_by_id: UUID,
     idempotency_key: str,
 ) -> list[Refund]:
+    """Refund everything but the fee, and pay the Partner their share of the fee that is kept.
+
+    The one place both cancel paths (the Customer's and Operations') settle a fee, so the
+    Partner's share cannot be paid by one path and forgotten by the other.
+    """
+
     parts = refundable_unit_allocations(unit=unit)
     total_refundable = sum(amount for _allocation, amount in parts)
+    record_cancellation_fee_share(
+        booking=booking, unit=unit, band_code=band_code, fee_paise=fee_paise
+    )
     return create_partial_refunds(
         booking=booking,
         unit=unit,
@@ -287,6 +298,7 @@ def _cancel_locked_unit(
     refunds = _apply_fee_and_refund(
         booking=booking,
         unit=unit,
+        band_code=band["code"],
         fee_paise=fee_paise,
         reason_code=REFUND_REASON_CUSTOMER_CANCELLATION,
         requested_by_id=customer_id,
@@ -407,6 +419,7 @@ def operations_cancel_booking(
     refunds = _apply_fee_and_refund(
         booking=booking,
         unit=unit,
+        band_code=band["code"],
         fee_paise=fee_paise,
         reason_code=REFUND_REASON_OPERATIONS_CANCELLATION,
         requested_by_id=operator.id,
