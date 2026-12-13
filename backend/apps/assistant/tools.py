@@ -646,7 +646,10 @@ def _prepare_booking(ctx: ToolContext, args: JsonObject) -> JsonObject:
     if quote.platform_fee_paise:
         lines.append(f"Platform fee: {format_inr(quote.platform_fee_paise)}")
     if quote.tax_paise:
-        lines.append(f"Includes GST: {format_inr(quote.tax_paise)}")
+        # GST on top is added to the lines above, so it is "Taxes" and part of the total shown;
+        # an older price has its GST inside the lines, which is what "Includes GST" says.
+        label = "Includes GST" if quote.tax_inclusive else "Taxes"
+        lines.append(f"{label}: {format_inr(quote.tax_paise)}")
     visits = [
         {
             "when": format_window(

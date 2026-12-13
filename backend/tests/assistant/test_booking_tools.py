@@ -17,6 +17,7 @@ from apps.catalog.models import Service, ServiceVariant
 from apps.identity.models import User
 from tests.carts.test_checkout import seed_available_partner
 from tests.carts.test_fulfilment_planning import _customer_context
+from tests.carts.test_gst_on_top import _switch_to_gst_on_top
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -88,6 +89,31 @@ def test_an_unknown_reference_is_refused_not_guessed() -> None:
 
     assert result["ok"] is False
     assert result["error"] == "unknown_reference"
+
+
+def test_a_price_with_gst_on_top_says_taxes_and_shows_the_full_total() -> None:
+    _client, customer, _address_id, _version = _customer_context()
+    seed_available_partner()
+    _switch_to_gst_on_top()
+    ctx = _context(customer)
+
+    quote = _quoted(ctx)
+
+    # The brief's Rs 499 visit: Rs 29 platform fee and Rs 48.13 of GST added on top.
+    assert quote["total"] == "₹576.13"
+    assert "Taxes: ₹48.13" in quote["lines"]
+    assert not any(line.startswith("Includes GST") for line in quote["lines"])
+
+
+def test_a_price_with_its_gst_inside_still_says_includes_gst() -> None:
+    _client, customer, _address_id, _version = _customer_context()
+    seed_available_partner()
+    ctx = _context(customer)
+
+    quote = _quoted(ctx)
+
+    assert any(line.startswith("Includes GST: ") for line in quote["lines"])
+    assert not any(line.startswith("Taxes: ") for line in quote["lines"])
 
 
 def test_the_price_must_be_seen_before_the_booking_is_confirmed() -> None:
