@@ -205,8 +205,11 @@ export default function ContactPage() {
               </p>
             </div>
             <p className="text-xs font-medium text-text-secondary [&_a]:font-semibold [&_a]:text-action">
-              Read our <Link href="/terms">Terms</Link>, <Link href="/privacy">Privacy Policy</Link>{" "}
-              and <Link href="/refund-policy">Refund &amp; Cancellation Policy</Link>.
+              Read our <Link href="/terms">Terms &amp; Conditions</Link>,{" "}
+              <Link href="/privacy">Privacy Policy</Link>,{" "}
+              <Link href="/refund-policy">Cancellation &amp; Refund Policy</Link> and{" "}
+              <Link href="/legal/grievance-redressal-policy">Grievance Redressal Policy</Link>, or{" "}
+              <Link href="/legal">every term and policy</Link>.
             </p>
           </section>
         </div>

@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react";
 import type { WorkKind } from "@vsolve/query/partner-work";
 import { workRequestDrafts } from "@vsolve/query/partner-work-picker";
 
+import { recordPartnerApplicationAcceptance } from "@/features/legal/acceptance";
 import { PushOptInCard } from "@/features/notifications/view/partner-push-preferences";
 import { WorkKindTag } from "@/features/work-picker/view/work-kind-tag";
 
@@ -155,6 +156,7 @@ function ReviewForm({
         });
       }
       await submit.mutateAsync();
+      recordPartnerApplicationAcceptance();
       router.push("/apply");
     } catch {
       // Shown from the mutation state below.

@@ -3,7 +3,7 @@ import { webBaseUrl } from "@vsolve/mobile-core";
 import { COLOR_TOKENS, ErrorState, Spinner, Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
-import { FileText, LifeBuoy, Pencil, RotateCcw, Shield, ShieldCheck, User } from "lucide-react-native";
+import { FileText, LifeBuoy, Pencil, RotateCcw, Scale, Shield, ShieldCheck, User } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
@@ -213,7 +213,7 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
                     />
                     <MenuItemRow
                       icon={<FileText size={20} color={COLOR_TOKENS.actionStrong} />}
-                      title="Terms of Service"
+                      title="Terms & Conditions"
                       subtitle="The terms for using V Solve Hub"
                       onPress={() => openWebPage("/terms")}
                       showDivider
@@ -227,9 +227,16 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
                     />
                     <MenuItemRow
                       icon={<RotateCcw size={20} color={COLOR_TOKENS.actionStrong} />}
-                      title="Refund policy"
+                      title="Cancellation & Refund Policy"
                       subtitle="Cancellations and refunds"
                       onPress={() => openWebPage("/refund-policy")}
+                      showDivider
+                    />
+                    <MenuItemRow
+                      icon={<Scale size={20} color={COLOR_TOKENS.actionStrong} />}
+                      title="Legal & Policies"
+                      subtitle="Every term and policy, and how to complain"
+                      onPress={() => openWebPage("/legal")}
                       showDivider={false}
                     />
                   </View>

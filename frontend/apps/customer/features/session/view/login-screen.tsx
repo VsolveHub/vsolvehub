@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 
+import { recordLegalAcceptance, SIGN_IN_DOCUMENTS } from "@/features/legal/acceptance";
 import { clearPendingReferral, readPendingReferral } from "@/features/referral/pending-referral";
 import { readSignInWhatsAppChoice } from "@/features/session/whatsapp-sign-in";
 import { getApiClient } from "@/lib/api/browser";
@@ -42,7 +43,12 @@ export function LoginScreen() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const guard = useAuthGuard(getApiClient());
-  const flow = useOtpFlow(getApiClient(), { getReferralCode: readPendingReferral, getWhatsAppUpdates: readSignInWhatsAppChoice });
+  const flow = useOtpFlow(getApiClient(), {
+    getReferralCode: readPendingReferral,
+    getWhatsAppUpdates: readSignInWhatsAppChoice,
+    // Pressing "Send code" under the Terms notice, then verifying, is the acceptance.
+    onAuthenticated: () => recordLegalAcceptance(SIGN_IN_DOCUMENTS, "sign_in"),
+  });
 
   const isAuthenticated = guard.status === "authenticated";
   const next = safeNextPath(searchParams.get("next"));

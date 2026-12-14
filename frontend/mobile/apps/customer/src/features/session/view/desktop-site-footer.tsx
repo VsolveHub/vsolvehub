@@ -1,7 +1,14 @@
+import { webBaseUrl } from "@vsolve/mobile-core";
 import { Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { Pressable, View } from "react-native";
+
+/** The legal and help pages live on the website, as the account screen opens them. */
+function openWebPage(path: string) {
+  void WebBrowser.openBrowserAsync(`${webBaseUrl()}${path}`);
+}
 
 export function DesktopSiteFooter() {
   const router = useRouter();
@@ -27,11 +34,17 @@ export function DesktopSiteFooter() {
           <View className="w-1/5 gap-4">
             <Text className="text-sm font-bold text-navy-900">Company</Text>
             <View className="gap-3">
-              <Pressable accessibilityRole="button" onPress={() => router.push("/catalog")}>
+              <Pressable accessibilityRole="link" onPress={() => openWebPage("/privacy")}>
                 <Text className="text-xs font-medium text-navy-800 hover:text-action">Privacy Policy</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => router.push("/catalog")}>
-                <Text className="text-xs font-medium text-navy-800 hover:text-action">Terms of Service</Text>
+              <Pressable accessibilityRole="link" onPress={() => openWebPage("/terms")}>
+                <Text className="text-xs font-medium text-navy-800 hover:text-action">Terms &amp; Conditions</Text>
+              </Pressable>
+              <Pressable accessibilityRole="link" onPress={() => openWebPage("/refund-policy")}>
+                <Text className="text-xs font-medium text-navy-800 hover:text-action">Cancellation &amp; Refund Policy</Text>
+              </Pressable>
+              <Pressable accessibilityRole="link" onPress={() => openWebPage("/legal")}>
+                <Text className="text-xs font-medium text-navy-800 hover:text-action">Legal &amp; Policies</Text>
               </Pressable>
             </View>
           </View>
@@ -40,10 +53,10 @@ export function DesktopSiteFooter() {
           <View className="w-1/5 gap-4">
             <Text className="text-sm font-bold text-navy-900">Support</Text>
             <View className="gap-3">
-              <Pressable accessibilityRole="button" onPress={() => router.push("/catalog")}>
+              <Pressable accessibilityRole="link" onPress={() => openWebPage("/contact#faq-heading")}>
                 <Text className="text-xs font-medium text-navy-800 hover:text-action">Help Center</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => router.push("/catalog")}>
+              <Pressable accessibilityRole="link" onPress={() => openWebPage("/contact")}>
                 <Text className="text-xs font-medium text-navy-800 hover:text-action">Contact Us</Text>
               </Pressable>
             </View>
@@ -62,7 +75,7 @@ export function DesktopSiteFooter() {
 
         <View className="mt-12 flex-row items-center justify-between border-t border-navy-900/10 pt-8">
           <Text className="text-xs font-medium text-navy-800/80">
-            © {new Date().getFullYear()} V Solve Hub. All rights reserved.
+            © {new Date().getFullYear()} V SOLVE HUB PRIVATE LIMITED. All rights reserved.
           </Text>
         </View>
       </View>

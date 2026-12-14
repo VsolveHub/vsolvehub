@@ -152,4 +152,42 @@ describe("useMobileOtpFlow", () => {
       }),
     );
   });
+
+  it("calls onAuthenticated once the code is verified, and not before", async () => {
+    mockPost.mockImplementation(async (path: string) => {
+      if (path === "/api/v1/auth/otp/request/") {
+        return {
+          data: {
+            challenge_id: "ch-789",
+            code_length: 6,
+            development_code: "112233",
+            resend_after_seconds: 60,
+            expires_in_seconds: 300,
+          },
+          response: new Response(),
+        };
+      }
+      if (path === "/api/v1/auth/mobile/otp/verify/") {
+        return { data: { session_token: "token-ghi" }, response: new Response() };
+      }
+      return { data: {}, response: new Response() };
+    });
+    const onAuthenticated = jest.fn();
+
+    const { result } = await renderHook(() => useMobileOtpFlow({ onAuthenticated }));
+
+    await act(async () => {
+      result.current.onPhoneChange("9876543212");
+    });
+    await act(async () => {
+      result.current.onRequestCode();
+    });
+    expect(onAuthenticated).not.toHaveBeenCalled();
+
+    await act(async () => {
+      result.current.onVerifyCode("112233");
+    });
+
+    expect(onAuthenticated).toHaveBeenCalledTimes(1);
+  });
 });

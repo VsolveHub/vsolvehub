@@ -33,9 +33,10 @@ import type { ConsentReceipt } from "../queries";
  *
  * ## What is left, and why it is worth a screen
  *
- * Where consent actually gets recorded today (accepting terms at checkout; an
- * agent booking on your behalf, which `carts/services.py` refuses without a live
- * receipt), and the one route that does reach the record: an access request,
+ * Where consent actually gets recorded today (signing in and confirming or paying
+ * for a booking, through `POST /api/v1/legal/acceptances/` since contract 1.139.0;
+ * an agent booking on your behalf, which `carts/services.py` refuses without a
+ * live receipt), and the one route that does reach the record: an access request,
  * which is published, works, and is one section down this same page.
  *
  * Delete all of this and render the real list the moment the contract gains
@@ -70,8 +71,12 @@ export function ConsentReceiptCard({ receipt }: { receipt: ConsentReceipt }) {
 
 const RECORDED_WHEN = [
   {
-    title: "When you agree to the terms at checkout",
-    body: "Paying for a booking records that you accepted the terms in force that day.",
+    title: "When you sign in",
+    body: "Signing in records that you accepted the Terms & Conditions and the Privacy Policy in force that day.",
+  },
+  {
+    title: "When you confirm or pay for a booking",
+    body: "Confirming a booking, or paying for visits or a crew, records that you accepted the terms named beside the button, including the terms for that kind of service.",
   },
   {
     title: "When an agent books for you",

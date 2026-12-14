@@ -1,7 +1,7 @@
 import { Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 
-import { openSupportCall, openSupportEmail } from "@/features/support/contact";
+import { openSupportCall, openSupportEmail, openSupportWhatsApp } from "@/features/support/contact";
 import {
   ChevronRight,
   HelpCircle,
@@ -39,7 +39,7 @@ export function HelpSupportScreen() {
           <Pressable cssInterop={false}
             accessibilityRole="button"
             accessibilityLabel={t("screens.chatOnWhatsapp")}
-            onPress={() => handleOpenUrl("https://wa.me/918008765832")}
+            onPress={() => openSupportWhatsApp("Hi VsolveHub Partner Support, I need help.")}
             style={({ pressed }) => [styles.rowCard, pressed ? styles.rowCardPressed : null]}
           >
             <View style={styles.rowLeft}>

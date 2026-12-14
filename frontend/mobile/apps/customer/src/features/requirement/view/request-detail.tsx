@@ -210,6 +210,7 @@ export function RequestDetail({ requirementId }: { requirementId: string }) {
           supportAction={support}
           requestFacts={requestFacts}
           serviceName={draft.service_name}
+          categorySlug={draft.category_slug}
         />
       ) : null}
       {/* Project requests only: a crew booking is cancelled from its own panel. Once a

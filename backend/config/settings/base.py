@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "rest_framework",
     "apps.health",
+    "apps.legal",
     "apps.foundation",
     "apps.identity",
     "apps.carts",
@@ -476,7 +477,7 @@ M1_CANCELLATION_BAND_VERIFIED_ARRIVAL = "verified-arrival"
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.138.0",
+    "VERSION": "1.139.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -810,8 +811,10 @@ PAYMENT_LIVE_COLLECTIONS_APPROVED = env.bool("PAYMENT_LIVE_COLLECTIONS_APPROVED"
 # placeholder: an unset address is left off the page, and without a GSTIN a booking document is a
 # **payment receipt** that claims no tax. Setting DOCUMENT_ISSUER_GSTIN after GST registration turns
 # the same document into a tax invoice carrying the number. Set the legal name and registered
-# address exactly as on the registration certificate.
-DOCUMENT_ISSUER_NAME = env("DOCUMENT_ISSUER_NAME", default="V Solve Hub")
+# address exactly as on the registration certificate. The registered address is set only here, in
+# the server environment: the website and the published legal documents print the area, not the
+# building number (owner, 2026-12-14).
+DOCUMENT_ISSUER_NAME = env("DOCUMENT_ISSUER_NAME", default="V SOLVE HUB PRIVATE LIMITED")
 DOCUMENT_ISSUER_ADDRESS = env("DOCUMENT_ISSUER_ADDRESS", default="")
 DOCUMENT_ISSUER_GSTIN = env("DOCUMENT_ISSUER_GSTIN", default="")
 # The support line the website and apps publish (`frontend/apps/customer/lib/support.ts`); the PDF

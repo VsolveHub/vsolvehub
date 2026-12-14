@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.138.0)
- * Checksum: 65cf092395509227
+ * Source:   contracts/openapi/v1.yaml (version 1.139.0)
+ * Checksum: 1565f5bd6fc27c5c
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -2275,6 +2275,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/legal/acceptances/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Record that the signed-in user accepted the documents the screen showed them. */
+        post: operations["legal_acceptances_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/legal/booking-terms/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The documents to name beside the pay or confirm button of a booking. */
+        get: operations["legal_booking_terms_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/legal/cancellation-policy/": {
         parameters: {
             query?: never;
@@ -2289,6 +2323,40 @@ export interface paths {
          *     never disagree about what a cancellation costs.
          */
         get: operations["legal_cancellation_policy_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/legal/documents/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every document anyone can read today: the terms, each service's terms and the policies. */
+        get: operations["legal_documents_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/legal/documents/{slug}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One document in full, as blocks every client renders the same way. */
+        get: operations["legal_document_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11532,6 +11600,13 @@ export interface components {
          * @enum {string}
          */
         AttendanceResponseEnum: "CONFIRM" | "DISPUTE";
+        /**
+         * @description * `all` - all
+         *     * `customer` - customer
+         *     * `partner` - partner
+         * @enum {string}
+         */
+        AudienceEnum: "all" | "customer" | "partner";
         AuthenticatedSession: {
             readonly user: components["schemas"]["User"];
             readonly active_role: string;
@@ -11719,6 +11794,9 @@ export interface components {
             readonly reason: string;
             /** Format: date-time */
             readonly created_at: string;
+        };
+        BookingTerms: {
+            documents: components["schemas"]["LegalDocumentSummary"][];
         };
         BookingWindow: {
             readonly id: string;
@@ -14709,6 +14787,13 @@ export interface components {
             /** Format: date-time */
             server_now: string;
         };
+        /**
+         * @description * `platform` - platform
+         *     * `service` - service
+         *     * `policy` - policy
+         * @enum {string}
+         */
+        GroupEnum: "platform" | "service" | "policy";
         GroupQuote: {
             /** Format: uuid */
             readonly id: string;
@@ -15189,6 +15274,87 @@ export interface components {
          * @enum {string}
          */
         LedgerEntryStatusEnum: "PENDING" | "AVAILABLE" | "RESERVED" | "PAID" | "RELEASED";
+        LegalAcceptance: {
+            accepted: components["schemas"]["LegalAcceptanceItem"][];
+        };
+        LegalAcceptanceCreateRequest: {
+            documents: string[];
+            /**
+             * @description Where the screen showed the documents.
+             *
+             *     * `sign_in` - sign_in
+             *     * `checkout` - checkout
+             *     * `booking` - booking
+             *     * `enquiry` - enquiry
+             *     * `application` - application
+             */
+            shown_at: components["schemas"]["ShownAtEnum"];
+        };
+        LegalAcceptanceItem: {
+            slug: string;
+            version: string;
+            /** Format: date-time */
+            accepted_at: string;
+        };
+        LegalBlock: {
+            type: components["schemas"]["LegalBlockTypeEnum"];
+            /** @description Heading and paragraph text. */
+            text: string;
+            /** @description 2 for a numbered clause, 3 below it; else 0. */
+            level: number;
+            /** @description Link target for a heading. */
+            anchor: string;
+            /** @description List items. */
+            items: string[];
+            /** @description Table rows; the first row is the header. */
+            rows: string[][];
+        };
+        /**
+         * @description * `heading` - heading
+         *     * `paragraph` - paragraph
+         *     * `list` - list
+         *     * `table` - table
+         * @enum {string}
+         */
+        LegalBlockTypeEnum: "heading" | "paragraph" | "list" | "table";
+        LegalCompany: {
+            company_name: string;
+            registered_office: string;
+            /** Format: email */
+            support_email: string;
+            /** @description As printed, e.g. `+91 879 056 4634`. */
+            support_phone: string;
+            support_phone_e164: string;
+            support_hours: string;
+            grievance_officer: string;
+        };
+        LegalDocument: {
+            slug: string;
+            title: string;
+            group: components["schemas"]["GroupEnum"];
+            audience: components["schemas"]["AudienceEnum"];
+            version: string;
+            /** Format: date */
+            effective_date: string;
+            /** @description The 'In short' points; may be empty. */
+            summary: string[];
+            blocks: components["schemas"]["LegalBlock"][];
+            company: components["schemas"]["LegalCompany"];
+        };
+        LegalDocumentList: {
+            /** Format: date */
+            effective_date: string;
+            version: string;
+            company: components["schemas"]["LegalCompany"];
+            documents: components["schemas"]["LegalDocumentSummary"][];
+        };
+        LegalDocumentSummary: {
+            slug: string;
+            title: string;
+            group: components["schemas"]["GroupEnum"];
+            audience: components["schemas"]["AudienceEnum"];
+            version: string;
+        };
         /**
          * @description * `PROPRIETORSHIP` - Proprietorship
          *     * `PARTNERSHIP_LLP` - Partnership / LLP
@@ -23383,6 +23549,15 @@ export interface components {
          */
         ShortfallChoiceEnum: "CONTINUE_SHORT" | "ADD_DAY" | "CANCEL_SHORTFALL";
         /**
+         * @description * `sign_in` - sign_in
+         *     * `checkout` - checkout
+         *     * `booking` - booking
+         *     * `enquiry` - enquiry
+         *     * `application` - application
+         * @enum {string}
+         */
+        ShownAtEnum: "sign_in" | "checkout" | "booking" | "enquiry" | "application";
+        /**
          * @description One visit, in both its shapes.
          *
          *     `is_plan_visit` is the field that decides how the whole record reads. A plan visit is paid for
@@ -30328,6 +30503,63 @@ export interface operations {
             };
         };
     };
+    legal_acceptances_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalAcceptanceCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["LegalAcceptanceCreateRequest"];
+                "multipart/form-data": components["schemas"]["LegalAcceptanceCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAcceptance"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    legal_booking_terms_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Category slug of each service in the booking. Repeat for several. */
+                category?: string[];
+                /** @description Subcategory slug of each service in the booking. Repeat for several. */
+                subcategory?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingTerms"];
+                };
+            };
+        };
+    };
     legal_cancellation_policy_retrieve: {
         parameters: {
             query?: never;
@@ -30343,6 +30575,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublishedCancellationPolicy"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    legal_documents_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDocumentList"];
+                };
+            };
+        };
+    };
+    legal_document_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDocument"];
                 };
             };
             404: {

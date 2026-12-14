@@ -1,5 +1,6 @@
 // Ported from frontend/apps/customer/features/access/view/visit-payment-dialog.tsx
 import { Button, Dialog, Disclosure, RailHeadline, Text } from "@vsolve/mobile-ui";
+import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 
 import { formatVisitSlot, type VisitSlotRow } from "../adapters";
@@ -12,6 +13,8 @@ export interface VisitPaymentDialogProps {
   chargeableLabel: string;
   creditLabel: string | null;
   rows: readonly VisitSlotRow[];
+  /** "By paying, you agree to …", shown last, just above the Pay button. */
+  termsNotice?: ReactNode;
   onConfirm: () => void;
   isPending: boolean;
 }
@@ -23,6 +26,7 @@ export function VisitPaymentDialog({
   chargeableLabel,
   creditLabel,
   rows,
+  termsNotice,
   onConfirm,
   isPending,
 }: VisitPaymentDialogProps) {
@@ -102,6 +106,8 @@ export function VisitPaymentDialog({
               or not you hire them. It is not part of the project price.
             </Text>
           </Disclosure>
+
+          {termsNotice}
         </View>
       </ScrollView>
     </Dialog>

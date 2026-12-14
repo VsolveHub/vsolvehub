@@ -15,6 +15,7 @@ import {
 } from "react-native";
 
 import { JobAlertsCard } from "@/features/job-alerts/view/job-alerts-card";
+import { recordPartnerApplicationAcceptance } from "@/features/legal/acceptance";
 import { WorkKindTag } from "@/features/work-picker/view/work-kind-tag";
 import { NotificationPermissionSheet } from "@/features/onboarding/components/notification-permission-sheet";
 import { vehicleTypeName } from "@/features/rides/model/shell";
@@ -166,6 +167,7 @@ export function ReviewStep() {
       }
       submitMutateRef.current(undefined, {
         onSuccess: () => {
+          recordPartnerApplicationAcceptance();
           void refetchRef.current();
           // A sent application has just become SUBMITTED; the screen for that is `/apply`.
           router.replace(statusRouteFor("SUBMITTED") as any);

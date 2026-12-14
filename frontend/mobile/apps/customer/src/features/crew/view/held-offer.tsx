@@ -1,6 +1,7 @@
 // Ported from frontend/apps/customer/features/crew/view/held-offer.tsx
 import { Badge, Button, Text } from "@vsolve/mobile-ui";
 import { useServerCountdown } from "@vsolve/query/native";
+import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import type { BookingView } from "../adapters";
@@ -95,6 +96,7 @@ export function HeldOfferPanel({
   isPaymentPending,
   onPay,
   onResumePending,
+  termsNotice,
 }: {
   booking: BookingView;
   crewName: string | null;
@@ -103,6 +105,8 @@ export function HeldOfferPanel({
   isPaymentPending: boolean;
   onPay: () => void;
   onResumePending: () => void;
+  /** "By paying, you agree to …", under the Pay button. */
+  termsNotice?: ReactNode;
 }) {
   if (moment === "ended") return <HoldEndedNotice />;
 
@@ -119,6 +123,7 @@ export function HeldOfferPanel({
             </Button>
           </View>
           <Text className="mt-2 text-xs leading-5 text-text-secondary">Not now — hold lapses, ₹0 charged</Text>
+          {termsNotice ? <View className="mt-2">{termsNotice}</View> : null}
         </View>
       )}
     </View>

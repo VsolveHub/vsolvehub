@@ -4,6 +4,9 @@ import { visitPlanPhase } from "@vsolve/query";
 import { useState, type ReactNode } from "react";
 
 import { useProfileCompletionGate } from "@/features/account/view/profile-completion-dialog";
+import { recordLegalAcceptance } from "@/features/legal/acceptance";
+import { AcceptanceNotice } from "@/features/legal/acceptance-notice";
+import { useBookingTerms } from "@/features/legal/booking-terms";
 import { completeOrOpenCheckout } from "@/features/payment/standalone-handoff";
 
 import { toPlanCheckoutView, toVisitTrackerView } from "../adapters";
@@ -22,6 +25,8 @@ export interface VisitPlanCheckoutControls {
 
 export interface VisitPlanCheckoutProps {
   requirementId: string;
+  /** The request's category: the payment dialog names its service terms. */
+  categorySlug?: string;
   state: VisitPlanState | null;
   children: (controls: VisitPlanCheckoutControls) => ReactNode;
 }
@@ -37,10 +42,12 @@ export interface VisitPlanCheckoutProps {
  */
 export function VisitPlanCheckout({
   requirementId,
+  categorySlug,
   state,
   children,
 }: VisitPlanCheckoutProps) {
   const profileGate = useProfileCompletionGate("payment");
+  const termsDocuments = useBookingTerms(categorySlug ? [categorySlug] : []).data ?? [];
   const checkout = useStartVisitPlanCheckout();
   const [paying, setPaying] = useState(false);
   const [isHandingOff, setIsHandingOff] = useState(false);
@@ -77,6 +84,11 @@ export function VisitPlanCheckout({
       },
       {
         onSuccess: (started) => {
+          // Paying under the terms notice is the acceptance; record exactly what it named.
+          recordLegalAcceptance(
+            termsDocuments.map((document) => document.slug),
+            "booking",
+          );
           void handOffAttempt(started.payment_attempt_id);
         },
         onSettled: () => setPaying(false),
@@ -110,6 +122,7 @@ export function VisitPlanCheckout({
           chargeableLabel={view.chargeableLabel}
           creditLabel={view.creditLabel}
           rows={tracker?.rows ?? []}
+          termsNotice={<AcceptanceNotice action="paying" documents={termsDocuments} />}
           isPending={isPending}
           onConfirm={() => {
             setPaying(false);

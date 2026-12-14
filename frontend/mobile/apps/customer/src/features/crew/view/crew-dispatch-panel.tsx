@@ -16,6 +16,8 @@ import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
+import { recordLegalAcceptance } from "@/features/legal/acceptance";
+import { AcceptanceNotice } from "@/features/legal/acceptance-notice";
 import { TalkToUs } from "@/features/support/view/talk-to-us";
 import { engagementHref, engagementListHref } from "@/lib/routes";
 
@@ -44,6 +46,7 @@ import { MatchingScreen } from "./matching-screen";
 import { NoCrewScreen } from "./no-crew-screen";
 import { OfferHeldScreen } from "./offer-held-screen";
 import { RateTermsLink } from "./rate-terms-sheet";
+import { useCrewBookingTerms } from "./use-crew-booking-terms";
 
 /**
  * The A3 instant booking on `/requests/[id]`: the cascade holding state, the held offer (the
@@ -82,6 +85,7 @@ export function CrewDispatchPanel({
   const cancelUnmatched = useCancelUnmatchedRequest();
   const feeCheckout = useStartBookingFeeCheckout();
   const completeOrOpenCheckout = useCompleteOrOpenCheckout();
+  const termsDocuments = useCrewBookingTerms(requirementId);
 
   const [confirming, setConfirming] = useState<"cancel" | null>(null);
   const [handoffError, setHandoffError] = useState<unknown>(null);
@@ -149,7 +153,14 @@ export function CrewDispatchPanel({
     feeCheckout.mutate(
       { requirementId, bookingId: state.booking.id, isRetryAfterFailure: feePhase === "failed" },
       {
-        onSuccess: (checkout) => void handOffFee(String(checkout.payment_attempt_id)),
+        onSuccess: (checkout) => {
+          // Paying under the terms notice is the acceptance; record exactly what it named.
+          recordLegalAcceptance(
+            termsDocuments.map((document) => document.slug),
+            "booking",
+          );
+          void handOffFee(String(checkout.payment_attempt_id));
+        },
         // A refusal usually means the hold moved on under the button; the re-read shows where to.
         onError: () => void rateQuery.refetch(),
       },
@@ -209,6 +220,7 @@ export function CrewDispatchPanel({
           onBack={() => router.push("/requests" as never)}
           onCancel={canCancelBooking(state) ? () => setConfirming("cancel") : undefined}
           isCancelling={cancel.isPending}
+          termsNotice={<AcceptanceNotice action="paying" documents={termsDocuments} />}
           notice={
             <PaymentRefusal error={feeCheckout.error ?? handoffError ?? cancel.error} supportAction={supportAction} />
           }
@@ -267,6 +279,7 @@ export function CrewDispatchPanel({
           onResumePending={() => {
             if (feeAttemptId !== null) void handOffFee(feeAttemptId);
           }}
+          termsNotice={<AcceptanceNotice action="paying" documents={termsDocuments} />}
         />
       ) : null}
 

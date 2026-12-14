@@ -32,7 +32,12 @@ function supportPhone(raw: string | undefined): SupportPhone | null {
   };
 }
 
-const grievanceOfficerName = (process.env.NEXT_PUBLIC_GRIEVANCE_OFFICER_NAME ?? "").trim();
+/** The Grievance Officer the owner named (2026-12-14), also named in the published policies. */
+const DEFAULT_GRIEVANCE_OFFICER = "Hanumakonda Ramya";
+
+const grievanceOfficerName = (
+  process.env.NEXT_PUBLIC_GRIEVANCE_OFFICER_NAME ?? DEFAULT_GRIEVANCE_OFFICER
+).trim();
 
 export const SUPPORT = {
   /** Support, privacy requests and grievances all go here until more mailboxes exist. */
@@ -45,8 +50,8 @@ export const SUPPORT = {
   replyTime: "within one business day",
   /**
    * The Grievance Officer the Consumer Protection (E-Commerce) Rules, 2020 require an e-commerce
-   * platform to name. `name` is `null` until `NEXT_PUBLIC_GRIEVANCE_OFFICER_NAME` is set; the role
-   * and the address to write to are published either way.
+   * platform to name. `NEXT_PUBLIC_GRIEVANCE_OFFICER_NAME` replaces the name; set it empty and only
+   * the role is shown. The role and the address to write to are published either way.
    */
   grievanceOfficer: {
     name: grievanceOfficerName || null,

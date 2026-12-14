@@ -45,7 +45,8 @@ describe("the screen shows no consent history", () => {
   it("says where consent is actually recorded", () => {
     render(<ConsentReceipts />);
 
-    expect(screen.getByText(/agree to the terms at checkout/i)).toBeInTheDocument();
+    expect(screen.getByText(/when you sign in/i)).toBeInTheDocument();
+    expect(screen.getByText(/when you confirm or pay for a booking/i)).toBeInTheDocument();
     expect(screen.getByText(/when an agent books for you/i)).toBeInTheDocument();
   });
 

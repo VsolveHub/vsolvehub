@@ -45,7 +45,7 @@ it("shows the website's sections, wording and dd/mm/yyyy dates", async () => {
   expect(screen.getByText("Verified on Record")).toBeTruthy();
   expect(screen.getByText("Review Note:")).toBeTruthy();
   expect(screen.getByText("Signed Agreements & Legal Consents (1)")).toBeTruthy();
-  expect(screen.getByText("V Solve Hub Partner Terms of Service")).toBeTruthy();
+  expect(screen.getByText("V Solve Hub Partner Terms")).toBeTruthy();
   expect(screen.getByText("Call Support Desk")).toBeTruthy();
 });
 

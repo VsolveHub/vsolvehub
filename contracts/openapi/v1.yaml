@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.138.0
+  version: 1.139.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -5526,6 +5526,70 @@ paths:
               schema:
                 $ref: '#/components/schemas/JobOptions'
           description: ''
+  /api/v1/legal/acceptances/:
+    post:
+      operationId: legal_acceptances_create
+      description: Record that the signed-in user accepted the documents the screen
+        showed them.
+      tags:
+      - Legal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LegalAcceptanceCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LegalAcceptanceCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LegalAcceptanceCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalAcceptance'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/legal/booking-terms/:
+    get:
+      operationId: legal_booking_terms_retrieve
+      description: The documents to name beside the pay or confirm button of a booking.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: array
+          items:
+            type: string
+        description: Category slug of each service in the booking. Repeat for several.
+      - in: query
+        name: subcategory
+        schema:
+          type: array
+          items:
+            type: string
+        description: Subcategory slug of each service in the booking. Repeat for several.
+      tags:
+      - Legal
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingTerms'
+          description: ''
   /api/v1/legal/cancellation-policy/:
     get:
       operationId: legal_cancellation_policy_retrieve
@@ -5544,6 +5608,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PublishedCancellationPolicy'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/legal/documents/:
+    get:
+      operationId: legal_documents_list
+      description: 'Every document anyone can read today: the terms, each service''s
+        terms and the policies.'
+      tags:
+      - Legal
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalDocumentList'
+          description: ''
+  /api/v1/legal/documents/{slug}/:
+    get:
+      operationId: legal_document_retrieve
+      description: One document in full, as blocks every client renders the same way.
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - Legal
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalDocument'
           description: ''
         '404':
           content:
@@ -27575,6 +27682,16 @@ components:
       description: |-
         * `CONFIRM` - The count is right
         * `DISPUTE` - That is not who was here
+    AudienceEnum:
+      enum:
+      - all
+      - customer
+      - partner
+      type: string
+      description: |-
+        * `all` - all
+        * `customer` - customer
+        * `partner` - partner
     AuthenticatedSession:
       type: object
       properties:
@@ -28029,6 +28146,15 @@ components:
       - id
       - reason
       - to_status
+    BookingTerms:
+      type: object
+      properties:
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/LegalDocumentSummary'
+      required:
+      - documents
     BookingWindow:
       type: object
       properties:
@@ -35495,6 +35621,16 @@ components:
       - group_version
       - server_now
       - units
+    GroupEnum:
+      enum:
+      - platform
+      - service
+      - policy
+      type: string
+      description: |-
+        * `platform` - platform
+        * `service` - service
+        * `policy` - policy
     GroupQuote:
       type: object
       properties:
@@ -36682,6 +36818,205 @@ components:
         * `RESERVED` - Reserved in a batch
         * `PAID` - Paid
         * `RELEASED` - Released
+    LegalAcceptance:
+      type: object
+      properties:
+        accepted:
+          type: array
+          items:
+            $ref: '#/components/schemas/LegalAcceptanceItem'
+      required:
+      - accepted
+    LegalAcceptanceCreateRequest:
+      type: object
+      properties:
+        documents:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
+            pattern: ^[-a-zA-Z0-9_]+$
+          maxItems: 12
+          minItems: 1
+        shown_at:
+          allOf:
+          - $ref: '#/components/schemas/ShownAtEnum'
+          description: |-
+            Where the screen showed the documents.
+
+            * `sign_in` - sign_in
+            * `checkout` - checkout
+            * `booking` - booking
+            * `enquiry` - enquiry
+            * `application` - application
+      required:
+      - documents
+      - shown_at
+    LegalAcceptanceItem:
+      type: object
+      properties:
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        version:
+          type: string
+        accepted_at:
+          type: string
+          format: date-time
+      required:
+      - accepted_at
+      - slug
+      - version
+    LegalBlock:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/LegalBlockTypeEnum'
+        text:
+          type: string
+          description: Heading and paragraph text.
+        level:
+          type: integer
+          description: 2 for a numbered clause, 3 below it; else 0.
+        anchor:
+          type: string
+          description: Link target for a heading.
+        items:
+          type: array
+          items:
+            type: string
+          description: List items.
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+          description: Table rows; the first row is the header.
+      required:
+      - anchor
+      - items
+      - level
+      - rows
+      - text
+      - type
+    LegalBlockTypeEnum:
+      enum:
+      - heading
+      - paragraph
+      - list
+      - table
+      type: string
+      description: |-
+        * `heading` - heading
+        * `paragraph` - paragraph
+        * `list` - list
+        * `table` - table
+    LegalCompany:
+      type: object
+      properties:
+        company_name:
+          type: string
+        registered_office:
+          type: string
+        support_email:
+          type: string
+          format: email
+        support_phone:
+          type: string
+          description: As printed, e.g. `+91 879 056 4634`.
+        support_phone_e164:
+          type: string
+        support_hours:
+          type: string
+        grievance_officer:
+          type: string
+      required:
+      - company_name
+      - grievance_officer
+      - registered_office
+      - support_email
+      - support_hours
+      - support_phone
+      - support_phone_e164
+    LegalDocument:
+      type: object
+      properties:
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        title:
+          type: string
+        group:
+          $ref: '#/components/schemas/GroupEnum'
+        audience:
+          $ref: '#/components/schemas/AudienceEnum'
+        version:
+          type: string
+        effective_date:
+          type: string
+          format: date
+        summary:
+          type: array
+          items:
+            type: string
+          description: The 'In short' points; may be empty.
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/LegalBlock'
+        company:
+          $ref: '#/components/schemas/LegalCompany'
+      required:
+      - audience
+      - blocks
+      - company
+      - effective_date
+      - group
+      - slug
+      - summary
+      - title
+      - version
+    LegalDocumentList:
+      type: object
+      properties:
+        effective_date:
+          type: string
+          format: date
+        version:
+          type: string
+        company:
+          $ref: '#/components/schemas/LegalCompany'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/LegalDocumentSummary'
+      required:
+      - company
+      - documents
+      - effective_date
+      - version
+    LegalDocumentSummary:
+      type: object
+      properties:
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        title:
+          type: string
+        group:
+          $ref: '#/components/schemas/GroupEnum'
+        audience:
+          $ref: '#/components/schemas/AudienceEnum'
+        version:
+          type: string
+      required:
+      - audience
+      - group
+      - slug
+      - title
+      - version
     LegalStructureEnum:
       enum:
       - PROPRIETORSHIP
@@ -57742,6 +58077,20 @@ components:
         * `CONTINUE_SHORT` - Carry on with the crew that came
         * `ADD_DAY` - Ask the lead for an extra day to make it up
         * `CANCEL_SHORTFALL` - Cancel the missing workers, free
+    ShownAtEnum:
+      enum:
+      - sign_in
+      - checkout
+      - booking
+      - enquiry
+      - application
+      type: string
+      description: |-
+        * `sign_in` - sign_in
+        * `checkout` - checkout
+        * `booking` - booking
+        * `enquiry` - enquiry
+        * `application` - application
     SiteVisit:
       type: object
       description: |-

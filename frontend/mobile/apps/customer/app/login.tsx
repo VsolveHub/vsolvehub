@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
+import { recordLegalAcceptance, SIGN_IN_DOCUMENTS } from "@/features/legal/acceptance";
 import { CustomerLoginExperience } from "@/features/session/view/customer-login-experience";
 import { readPendingReferral } from "@/features/referral/pending-referral";
 
@@ -29,7 +30,11 @@ export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ next?: string }>();
   const status = useAuthStore((state) => state.status);
-  const flow = useMobileOtpFlow({ getReferralCode: readPendingReferral, offerWhatsAppUpdates: true });
+  const flow = useMobileOtpFlow({
+    getReferralCode: readPendingReferral,
+    offerWhatsAppUpdates: true,
+    onAuthenticated: () => recordLegalAcceptance(SIGN_IN_DOCUMENTS, "sign_in"),
+  });
   const next = safeNextPath(typeof params.next === "string" ? params.next : null);
   useEffect(() => {
     if (status !== "signedIn") return;

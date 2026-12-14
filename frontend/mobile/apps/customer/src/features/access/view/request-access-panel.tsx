@@ -46,6 +46,8 @@ export interface RequestAccessPanelProps {
   requestFacts?: { addressLine: string | null; startsOn: string | null };
   /** The service being booked. */
   serviceName?: string;
+  /** The request's category, so the payment step can name that category's service terms. */
+  categorySlug?: string;
 }
 
 /**
@@ -320,7 +322,12 @@ function UnlockAction({
    `A5Access`: the checkout owner around the tracker, with the estimates that have arrived.
    ------------------------------------------------------------------------------------------ */
 
-function A5Access({ requirementId, supportAction, isClosed = false }: RequestAccessPanelProps) {
+function A5Access({
+  requirementId,
+  categorySlug,
+  supportAction,
+  isClosed = false,
+}: RequestAccessPanelProps) {
   const planQuery = useVisitPlan(requirementId);
   const state = planQuery.data ?? null;
 
@@ -346,6 +353,7 @@ function A5Access({ requirementId, supportAction, isClosed = false }: RequestAcc
   return (
     <VisitPlanCheckout
       requirementId={requirementId}
+      categorySlug={categorySlug}
       state={state}
       onSettled={() => void planQuery.refetch()}
     >

@@ -36,6 +36,8 @@ export interface OfferHeldScreenProps {
   isCancelling?: boolean;
   /** Refusals, rendered above the offer by the caller. */
   notice?: ReactNode;
+  /** "By paying, you agree to …", shown while Pay can be pressed. */
+  termsNotice?: ReactNode;
 }
 
 export function OfferHeldScreen({
@@ -53,6 +55,7 @@ export function OfferHeldScreen({
   onCancel,
   isCancelling = false,
   notice,
+  termsNotice,
 }: OfferHeldScreenProps) {
   const canPay = moment === "payable" || moment === "retry";
 
@@ -95,6 +98,8 @@ export function OfferHeldScreen({
       <View className="mt-1 items-center">
         <RateTermsLink terms={terms} />
       </View>
+
+      {canPay ? termsNotice : null}
 
       {onCancel !== undefined ? (
         <Button block variant="ghost" onPress={onCancel} disabled={isCancelling}>

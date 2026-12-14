@@ -106,7 +106,7 @@ function documentKindMeta(kind: string): {
 function purposeLabel(purpose: string): string {
   switch (purpose) {
     case "partner_terms":
-      return "V Solve Hub Partner Terms of Service";
+      return "V Solve Hub Partner Terms";
     case "privacy_notice":
       return "Partner Privacy Policy & Data Processing Agreement";
     default:

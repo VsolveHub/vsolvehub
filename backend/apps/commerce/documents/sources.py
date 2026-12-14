@@ -196,7 +196,7 @@ def display_phone(e164: str) -> str:
 
 
 def issuer_name() -> str:
-    return str(settings.DOCUMENT_ISSUER_NAME).strip() or "V Solve Hub"
+    return str(settings.DOCUMENT_ISSUER_NAME).strip() or "V SOLVE HUB PRIVATE LIMITED"
 
 
 def issuer_address() -> str:

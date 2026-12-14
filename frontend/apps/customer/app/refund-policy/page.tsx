@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { formatMoney } from "@vsolve/ui";
 
-import { LegalDocument, type LegalSection } from "@/features/legal/legal-document";
+import type { LegalSection } from "@/features/legal/legal-document";
+import { LegalDocumentFromApi } from "@/features/legal/legal-document-page";
 import { getPublishedCancellationPolicy } from "@/features/legal/queries";
 import { PUBLIC_API_BASE_URL } from "@/lib/api/config";
 import { SUPPORT } from "@/lib/support";
 
 export const metadata: Metadata = {
-  title: "Refund & Cancellation Policy",
+  title: "Cancellation & Refund Policy",
   description:
     "When you are charged, what cancelling costs, and how refunds reach you — for home visits, projects, crews, rentals and stays booked on V Solve Hub.",
   alternates: { canonical: "/refund-policy" },
@@ -16,8 +17,6 @@ export const metadata: Metadata = {
 
 // The fee table is read live, so the page refreshes with it.
 export const revalidate = 300;
-
-const UPDATED = "26 October 2026";
 
 /**
  * Refund & Cancellation Policy.
@@ -264,24 +263,22 @@ export default async function RefundPolicyPage() {
   ];
 
   return (
-    <LegalDocument
-      title="Refund & Cancellation Policy"
-      updated={UPDATED}
-      intro={
-        <>
-          <p>
-            This policy explains when you pay, what cancelling costs, and how refunds reach you
-            for every kind of booking on V Solve Hub. It forms part of our{" "}
-            <Link href="/terms">Terms of Service</Link>.
-          </p>
-          <p>
-            In short: you are only charged once a professional commits, problems on our side cost
-            you nothing, and the app always shows the exact fee and refund before you confirm a
-            cancellation.
-          </p>
-        </>
+    <LegalDocumentFromApi
+      slug="cancellation-refund-policy"
+      fallbackTitle="Cancellation & Refund Policy"
+      leadIntro={
+        <p className="mb-4">
+          This policy explains when you pay, what cancelling costs, and how refunds reach you for
+          every kind of booking on V Solve Hub. It forms part of our{" "}
+          <Link href="/terms">Terms &amp; Conditions</Link>. Sections A to{" "}
+          {String.fromCharCode(64 + sections.length)} below say exactly how it works for each kind
+          of booking today; the numbered sections after them are the full policy.
+        </p>
       }
-      sections={sections}
+      leadSections={sections.map((section, index) => ({
+        ...section,
+        number: String.fromCharCode(65 + index),
+      }))}
     />
   );
 }

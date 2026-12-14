@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 
 import { getCategories, getCategoryServices } from "@/features/catalog/queries";
+import { getLegalDocuments } from "@/features/legal/queries";
+import { hasCanonicalRoute, LEGAL_HUB_HREF, legalDocumentHref } from "@/features/legal/routes";
 import { catalogCategoryHref, isCareerJobsCategory, LISTINGS_HREF, RENTALS_HREF, STAYS_HREF } from "@/lib/routes";
 import { SITE_URL } from "@/lib/site";
 
@@ -35,7 +37,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/delete-account`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
     { url: `${SITE_URL}/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${SITE_URL}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${SITE_URL}${LEGAL_HUB_HREF}`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
   ];
+
+  // Every other published document. `getLegalDocuments` is null when the API is down; the three
+  // short addresses above are listed either way.
+  const legal = await getLegalDocuments();
+  const legalRoutes: MetadataRoute.Sitemap = (legal?.documents ?? [])
+    .filter((document) => !hasCanonicalRoute(document.slug))
+    .map((document) => ({
+      url: `${SITE_URL}${legalDocumentHref(document.slug)}`,
+      lastModified: now,
+      changeFrequency: "yearly" as const,
+      priority: 0.2,
+    }));
 
   try {
     const categories = await getCategories();
@@ -61,8 +76,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
     );
 
-    return [...staticRoutes, ...categoryRoutes, ...serviceLists.flat()];
+    return [...staticRoutes, ...legalRoutes, ...categoryRoutes, ...serviceLists.flat()];
   } catch {
-    return staticRoutes;
+    return [...staticRoutes, ...legalRoutes];
   }
 }

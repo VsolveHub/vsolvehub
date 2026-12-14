@@ -70,6 +70,8 @@ export interface RequestAccessPanelProps {
   supportAction?: ReactNode;
   /** Forwarded to the A3 phone screens. See `CrewDispatchPanel`. */
   serviceName?: string;
+  /** The request's category, so the payment step can name that category's service terms. */
+  categorySlug?: string;
   /** Forwarded to the A3 waiting screen's rail. See `CrewDispatchPanel`. */
   requestFacts?: { addressLine: string | null; startsOn: string | null };
   /**
@@ -295,6 +297,7 @@ function A3QuoteAccess({
 
 function A5Access({
   requirementId,
+  categorySlug,
   quotesHref,
   supportAction,
   slot = "both",
@@ -346,7 +349,7 @@ function A5Access({
         }));
 
   return (
-    <VisitPlanCheckout requirementId={requirementId} state={state}>
+    <VisitPlanCheckout requirementId={requirementId} categorySlug={categorySlug} state={state}>
       {(checkoutFlow) => (
         <VisitTracker
           isClosed={isClosed}

@@ -7,6 +7,8 @@ export interface LegalSection {
   /** Anchor id, so a section can be linked to directly (`/refund-policy#crew`). */
   id: string;
   title: string;
+  /** The badge beside the title: the clause number ("12"), a letter, or by default the position. */
+  number?: string;
   body: ReactNode;
 }
 
@@ -20,49 +22,25 @@ export interface LegalSection {
 export function LegalDocument({
   title,
   updated,
+  dateLabel = "Last updated",
   intro,
   sections,
 }: {
   title: string;
-  /** Human-readable date the text last changed, e.g. "26 October 2026". */
+  /** Human-readable date, e.g. "1 December 2026". */
   updated: string;
+  /** What the date is: "Last updated" or "Effective from". */
+  dateLabel?: string;
   intro: ReactNode;
   sections: LegalSection[];
 }) {
   return (
     <main className="min-h-screen bg-[#FAF9F7] pb-16">
-      <div className="relative overflow-hidden bg-[#041227] px-4 py-16 text-white sm:px-6">
-        <div className="absolute inset-0 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:24px_24px] opacity-15" />
-        <div className="relative z-10 mx-auto flex max-w-[1216px] flex-col items-center text-center">
-          <Link
-            href="/"
-            className="group mb-6 inline-flex items-center gap-1.5 text-xs font-bold tracking-widest text-[#8EA2C6] uppercase transition-colors hover:text-white"
-          >
-            <svg
-              viewBox="0 0 20 20"
-              fill="none"
-              className="size-3.5 rotate-180 transition-transform group-hover:-translate-x-0.5"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-            >
-              <path d="M4 10h11m-4-4 4 4-4 4" />
-            </svg>
-            Back to Home
-          </Link>
-          <span className="mb-3 rounded-full border border-[#EA580C]/20 bg-[#EA580C]/10 px-3 py-1 text-[10px] font-extrabold tracking-[0.2em] text-[#EA580C] uppercase">
-            Legal & Policies
-          </span>
-          <h1 className="mb-3 text-3xl font-black tracking-tight text-white sm:text-4xl">{title}</h1>
-          <p className="text-xs font-medium text-[#A9B9D1]">Last updated: {updated}</p>
-        </div>
-      </div>
+      <LegalHero title={title} subtitle={`${dateLabel}: ${updated}`} />
 
       <div className="mx-auto max-w-[1216px] px-4 py-12 sm:px-6 lg:px-8">
         <div className="flex flex-col items-start gap-10 lg:flex-row">
-          <aside className="flex w-full flex-col gap-4 rounded-2xl border border-[#e7e2da] bg-white p-5 shadow-2xs lg:sticky lg:top-24 lg:w-3/12">
+          <aside className="flex w-full flex-col gap-4 rounded-2xl border border-[#e7e2da] bg-white p-5 shadow-2xs max-lg:max-h-80 max-lg:overflow-y-auto lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:w-3/12 lg:overflow-y-auto">
             <h2 className="border-b border-navy-900/10 pb-2.5 text-xs font-bold tracking-wider text-navy-900 uppercase">
               Sections
             </h2>
@@ -75,7 +53,7 @@ export function LegalDocument({
                 >
                   <span>{section.title}</span>
                   <span className="font-mono text-[10px] font-bold text-text-secondary/50">
-                    {String(index + 1).padStart(2, "0")}
+                    {badge(section, index)}
                   </span>
                 </a>
               ))}
@@ -95,7 +73,7 @@ export function LegalDocument({
               >
                 <div className="flex items-center gap-4 border-b border-navy-900/5 pb-4">
                   <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#EBF0FE] font-mono text-xs font-bold text-[#2563EB] shadow-2xs">
-                    {String(index + 1).padStart(2, "0")}
+                    {badge(section, index)}
                   </span>
                   <h2 className="text-lg leading-tight font-extrabold text-[#00112e]">
                     {section.title}
@@ -135,4 +113,43 @@ export function LegalDocument({
       </div>
     </main>
   );
+}
+
+/** The dark header every legal page opens with: the hub and each document. */
+export function LegalHero({ title, subtitle }: { title: string; subtitle: ReactNode }) {
+  return (
+    <div className="relative overflow-hidden bg-[#041227] px-4 py-16 text-white sm:px-6">
+      <div className="absolute inset-0 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:24px_24px] opacity-15" />
+      <div className="relative z-10 mx-auto flex max-w-[1216px] flex-col items-center text-center">
+        <Link
+          href="/"
+          className="group mb-6 inline-flex items-center gap-1.5 text-xs font-bold tracking-widest text-[#8EA2C6] uppercase transition-colors hover:text-white"
+        >
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            className="size-3.5 rotate-180 transition-transform group-hover:-translate-x-0.5"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M4 10h11m-4-4 4 4-4 4" />
+          </svg>
+          Back to Home
+        </Link>
+        <span className="mb-3 rounded-full border border-[#EA580C]/20 bg-[#EA580C]/10 px-3 py-1 text-[10px] font-extrabold tracking-[0.2em] text-[#EA580C] uppercase">
+          Legal & Policies
+        </span>
+        <h1 className="mb-3 text-3xl font-black tracking-tight text-white sm:text-4xl">{title}</h1>
+        <p className="max-w-xl text-xs font-medium text-[#A9B9D1]">{subtitle}</p>
+      </div>
+    </div>
+  );
+}
+
+function badge(section: LegalSection, index: number): string {
+  const value = section.number ?? String(index + 1);
+  return /^\d+$/.test(value) ? value.padStart(2, "0") : value;
 }

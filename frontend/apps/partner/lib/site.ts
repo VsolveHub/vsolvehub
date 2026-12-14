@@ -11,3 +11,9 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://partner.vs
 );
 
 export const SITE_NAME = "V Solve Hub Partners";
+
+/** The customer site, where the Terms & Conditions every user accepts are published. */
+export const CUSTOMER_SITE_URL = (process.env.NEXT_PUBLIC_CUSTOMER_SITE_URL ?? "https://www.vsolvehub.com").replace(
+  /\/$/,
+  "",
+);

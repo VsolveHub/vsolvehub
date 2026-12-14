@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Dialog, Disclosure, RailHeadline } from "@vsolve/ui";
+import type { ReactNode } from "react";
 
 import type { VisitSlotRow } from "../adapters";
 import { formatVisitSlot } from "../adapters";
@@ -39,6 +40,8 @@ export interface VisitPaymentDialogProps {
   creditLabel: string | null;
   /** One row per slot, with the share's own amount. */
   rows: readonly VisitSlotRow[];
+  /** "By paying, you agree to …", shown last, just above the Pay button. */
+  termsNotice?: ReactNode;
   onConfirm: () => void;
   isPending: boolean;
 }
@@ -50,6 +53,7 @@ export function VisitPaymentDialog({
   chargeableLabel,
   creditLabel,
   rows,
+  termsNotice,
   onConfirm,
   isPending,
 }: VisitPaymentDialogProps) {
@@ -130,6 +134,8 @@ export function VisitPaymentDialog({
             project price.
           </p>
         </Disclosure>
+
+        {termsNotice}
       </div>
     </Dialog>
   );

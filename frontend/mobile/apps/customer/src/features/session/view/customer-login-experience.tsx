@@ -1,10 +1,10 @@
 // Ported from frontend/apps/customer/features/session/view/customer-login-experience.tsx
 // Redesigned to 100% exact parity with the V Solve Hub mobile login popup reference image
-import { webBaseUrl, type MobileOtpFlow } from "@vsolve/mobile-core";
+import type { MobileOtpFlow } from "@vsolve/mobile-core";
+import { AcceptanceNotice, SIGN_IN_NOTICE_DOCUMENTS } from "@/features/legal/acceptance-notice";
 import { LoginReferralInput } from "./login-referral-input";
 import { COLOR_TOKENS, ErrorState, Logo, Text, WhatsAppUpdatesSwitch, cn, formatDuration, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { ChevronDown, ChevronRight, LayoutGrid, X } from "lucide-react-native";
 import { useEffect, useRef, type ReactNode } from "react";
 import {
@@ -366,22 +366,12 @@ export function CustomerLoginForm({
   );
 }
 
-/** Store review needs the terms and privacy policy reachable before sign-in. */
+/**
+ * Store review needs the terms and privacy policy reachable before sign-in, and verifying the code
+ * under this line is the acceptance the sign-in screens record.
+ */
 function LegalConsentLine() {
-  const open = (path: string) => void WebBrowser.openBrowserAsync(`${webBaseUrl()}${path}`);
-  return (
-    <Text className="mt-4 text-center text-xs leading-5 text-text-muted">
-      By continuing you agree to our{" "}
-      <Text accessibilityRole="link" className="font-semibold text-action-strong" onPress={() => open("/terms")}>
-        Terms of Service
-      </Text>{" "}
-      and{" "}
-      <Text accessibilityRole="link" className="font-semibold text-action-strong" onPress={() => open("/privacy")}>
-        Privacy Policy
-      </Text>
-      .
-    </Text>
-  );
+  return <AcceptanceNotice documents={SIGN_IN_NOTICE_DOCUMENTS} className="mt-4" />;
 }
 
 export function CustomerLoginExperience({

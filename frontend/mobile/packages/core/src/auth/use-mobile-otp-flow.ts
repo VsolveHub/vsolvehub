@@ -24,6 +24,8 @@ export interface MobileOtpFlowOptions {
    * ever undoing someone's earlier "off" (`identity.services.verify_login_otp`).
    */
   offerWhatsAppUpdates?: boolean;
+  /** Called once the code is verified and the session is stored, as the web hook's option is. */
+  onAuthenticated?: () => void;
 }
 
 export interface MobileOtpFlow {
@@ -180,6 +182,7 @@ export function useMobileOtpFlow(options?: MobileOtpFlowOptions): MobileOtpFlow 
           setCode("");
           setChallengeId(null);
           setDevelopmentCode(null);
+          options?.onAuthenticated?.();
         } catch (error) {
           logAuthFailure("otp verify", error);
           const codeFieldError =

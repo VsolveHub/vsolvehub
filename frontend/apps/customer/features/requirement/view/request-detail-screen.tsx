@@ -284,6 +284,7 @@ export function RequestDetailScreen({ requirementId }: RequestDetailScreenProps)
         supportAction={supportAction}
         requestFacts={requestFacts}
         serviceName={draft.service_name}
+        categorySlug={draft.category_slug}
       />
     );
   }
@@ -306,6 +307,7 @@ export function RequestDetailScreen({ requirementId }: RequestDetailScreenProps)
             supportAction={supportAction}
             requestFacts={requestFacts}
             serviceName={draft.service_name}
+            categorySlug={draft.category_slug}
           />
           )
         }
@@ -368,6 +370,7 @@ export function RequestDetailScreen({ requirementId }: RequestDetailScreenProps)
           supportAction={supportAction}
           requestFacts={requestFacts}
           serviceName={draft.service_name}
+          categorySlug={draft.category_slug}
         />
       ) : null}
       {/* Project requests only: a crew booking is cancelled from its own panel. Once a

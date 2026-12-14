@@ -14,6 +14,8 @@ import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MobileScreen } from "@/features/booking/view/mobile-screen";
+import { recordLegalAcceptance } from "@/features/legal/acceptance";
+import { AcceptanceNotice } from "@/features/legal/acceptance-notice";
 import { engagementHref, engagementListHref, requestHref } from "@/lib/routes";
 
 import { confirmedCrewName, toBookingView, toRateTermsView } from "../adapters";
@@ -23,6 +25,7 @@ import { AccessRefusal } from "./access-refusal";
 import { crewLineOf } from "./crew-dispatch-panel";
 import { OfferHeldScreen } from "./offer-held-screen";
 import { RateTermsLink } from "./rate-terms-sheet";
+import { useCrewBookingTerms } from "./use-crew-booking-terms";
 
 /**
  * A3 · 3 — the booking-fee checkout, as an addressable screen for the held offer.
@@ -45,6 +48,7 @@ export function BookCrewFeeScreen({ requirementId, requestHref: requestHrefProp 
   const rateQuery = useRateCardState(requirementId);
   const checkout = useStartBookingFeeCheckout();
   const completeOrOpenCheckout = useCompleteOrOpenCheckout();
+  const termsDocuments = useCrewBookingTerms(requirementId);
   const [isHandingOff, setIsHandingOff] = useState(false);
   const [handoffError, setHandoffError] = useState<unknown>(null);
 
@@ -77,7 +81,14 @@ export function BookCrewFeeScreen({ requirementId, requestHref: requestHrefProp 
     checkout.mutate(
       { requirementId, bookingId: booking.id, isRetryAfterFailure: bookingFeePhase(state) === "failed" },
       {
-        onSuccess: (started) => void handOff(String(started.payment_attempt_id)),
+        onSuccess: (started) => {
+          // Paying under the terms notice is the acceptance; record exactly what it named.
+          recordLegalAcceptance(
+            termsDocuments.map((document) => document.slug),
+            "booking",
+          );
+          void handOff(String(started.payment_attempt_id));
+        },
         onError: () => void rateQuery.refetch(),
       },
     );
@@ -174,6 +185,7 @@ export function BookCrewFeeScreen({ requirementId, requestHref: requestHrefProp 
         if (feeAttemptId !== null) void handOff(String(feeAttemptId));
       }}
       onBack={goBack}
+      termsNotice={<AcceptanceNotice action="paying" documents={termsDocuments} />}
       notice={
         // A refused checkout almost always means the hold moved on; the re-read already says so.
         isBookingFeeNotChargeable(refusalError) ? null : (

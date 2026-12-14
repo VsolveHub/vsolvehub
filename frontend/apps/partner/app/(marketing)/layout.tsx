@@ -156,11 +156,11 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
 
           {/* Bottom Copyright and Legal Row */}
           <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 text-center sm:text-left">
-            <p>© {new Date().getFullYear()} V Solve Hub Technologies Pvt. Ltd. All rights reserved.</p>
+            <p>© {new Date().getFullYear()} V SOLVE HUB PRIVATE LIMITED. All rights reserved.</p>
             <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
               <Link href="/privacy" className="hover:text-slate-200 transition-colors">Privacy Policy</Link>
               <span>•</span>
-              <Link href="/terms" className="hover:text-slate-200 transition-colors">Terms of Service</Link>
+              <Link href="/terms" className="hover:text-slate-200 transition-colors">Partner Terms</Link>
               <span>•</span>
               <Link href="/pricing" className="hover:text-slate-200 transition-colors">Payout Policy</Link>
             </div>

@@ -2,6 +2,7 @@
 
 import { useServerCountdown } from "@vsolve/query";
 import { Badge, Button } from "@vsolve/ui";
+import type { ReactNode } from "react";
 
 import type { BookingView } from "../adapters";
 import { payLabel, type HeldOfferMoment } from "../model/held-offer";
@@ -108,6 +109,7 @@ export function HeldOfferPanel({
   isPaymentPending,
   onPay,
   onResumePending,
+  termsNotice,
 }: {
   booking: BookingView;
   crewName: string | null;
@@ -116,6 +118,8 @@ export function HeldOfferPanel({
   isPaymentPending: boolean;
   onPay: () => void;
   onResumePending: () => void;
+  /** "By paying, you agree to …", under the Pay button. */
+  termsNotice?: ReactNode;
 }) {
   if (moment === "ended") return <HoldEndedNotice />;
 
@@ -136,6 +140,7 @@ export function HeldOfferPanel({
           <p className="mt-2 text-xs leading-5 text-text-secondary">
             Not now — hold lapses, ₹0 charged
           </p>
+          {termsNotice ? <div className="mt-2">{termsNotice}</div> : null}
         </div>
       )}
     </div>

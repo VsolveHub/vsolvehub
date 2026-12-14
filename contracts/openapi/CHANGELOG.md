@@ -1,5 +1,30 @@
 # API Contract Changelog
 
+## 1.139.0 - Terms & Conditions and policies, published once (14 December 2026)
+
+V Solve Hub's legal documents are now served by the API, so the website and both apps show the
+same text: the Terms & Conditions, the terms for each kind of service and the policies (privacy,
+cancellation and refund, payment, partner, KYC, reviews, V Coins, safety, AI, prohibited
+activities, intellectual property and grievance redressal). All take effect on 1 December 2026.
+
+**Legal**
+
+- **Added** `GET /legal/documents/` (public): the effective date, the version every document
+  carries, the company's contact details (name, registered office area, support email and phone,
+  Grievance Officer) and the list of documents anyone can read today, each with `group`
+  (`platform`, `service`, `policy`) and `audience` (`all`, `customer`, `partner`). The Ride &
+  Mobility and Courier & Delivery terms are listed only once Rides is open to everyone.
+- **Added** `GET /legal/documents/{slug}/` (public): one document in full, as `blocks`
+  (`heading` with `level` and `anchor`, `paragraph`, `list` with `items`, `table` with `rows`)
+  plus its "In short" `summary`. `404` for a document that is not published.
+- **Added** `GET /legal/booking-terms/?category=…&subcategory=…` (public): the documents to name
+  beside a booking's pay or confirm button: the Terms & Conditions, the Privacy Policy, the
+  Cancellation & Refund Policy and the terms of each service in the booking.
+- **Added** `POST /legal/acceptances/` (signed in): `{documents: [slug…], shown_at}` with
+  `shown_at` one of `sign_in`, `checkout`, `booking`, `enquiry`, `application` records a consent receipt per
+  document at its current version. Repeating it is a no-op. `400` names a slug that is not a
+  published document.
+
 ## 1.138.0 - One application, one review: "Work you do" (12 December 2026)
 
 A Partner picks every kind of work on one screen: fixed-price jobs, team work paid per day (A3)

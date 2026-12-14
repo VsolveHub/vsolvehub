@@ -13,6 +13,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
+import { recordLegalAcceptance } from "@/features/legal/acceptance";
+import { AcceptanceNotice } from "@/features/legal/acceptance-notice";
 import { MobileScreen } from "@/features/booking/view/mobile-screen";
 import { completeOrOpenCheckout } from "@/features/payment/standalone-handoff";
 import { engagementHref, engagementListHref } from "@/lib/routes";
@@ -23,6 +25,7 @@ import { crewLineOf } from "./crew-dispatch-panel";
 import { HeldOfferPanel } from "./held-offer";
 import { OfferHeldScreen } from "./mobile/offer-held-screen";
 import { RateTermsLink } from "./rate-terms-sheet";
+import { useCrewBookingTerms } from "./use-crew-booking-terms";
 
 /**
  * A3 · 3 — the booking-fee checkout — `M2-FE-428`.
@@ -60,6 +63,7 @@ export function BookCrewFeeScreen({ requirementId, requestHref }: BookCrewFeeScr
   const isWide = useIsWideScreen();
   const rateQuery = useRateCardState(requirementId);
   const checkout = useStartBookingFeeCheckout();
+  const termsDocuments = useCrewBookingTerms(requirementId);
   const [isHandingOff, setIsHandingOff] = useState(false);
   const [handoffError, setHandoffError] = useState<unknown>(null);
 
@@ -97,7 +101,14 @@ export function BookCrewFeeScreen({ requirementId, requestHref }: BookCrewFeeScr
         isRetryAfterFailure: bookingFeePhase(state) === "failed",
       },
       {
-        onSuccess: (started) => void handOff(String(started.payment_attempt_id)),
+        onSuccess: (started) => {
+          // Paying under the terms notice is the acceptance; record exactly what it named.
+          recordLegalAcceptance(
+            termsDocuments.map((document) => document.slug),
+            "booking",
+          );
+          void handOff(String(started.payment_attempt_id));
+        },
         onError: () => void rateQuery.refetch(),
       },
     );
@@ -211,6 +222,7 @@ export function BookCrewFeeScreen({ requirementId, requestHref }: BookCrewFeeScr
         onResumePending={resume}
         onBack={() => router.push(requestHref)}
         notice={refusal}
+        termsNotice={<AcceptanceNotice action="paying" documents={termsDocuments} />}
       />
     );
   }
@@ -226,6 +238,7 @@ export function BookCrewFeeScreen({ requirementId, requestHref }: BookCrewFeeScr
           isPaymentPending={isPaymentPending}
           onPay={payBookingFee}
           onResumePending={resume}
+          termsNotice={<AcceptanceNotice action="paying" documents={termsDocuments} />}
         />
         {refusal}
         <RateTermsLink terms={terms} />

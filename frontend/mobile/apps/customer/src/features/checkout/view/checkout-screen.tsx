@@ -24,6 +24,9 @@ import {
 } from "@/features/checkout/queries";
 import { BookingModeToggle, type BookingMode } from "./booking-mode-toggle";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
+import { recordLegalAcceptance } from "@/features/legal/acceptance";
+import { AcceptanceNotice } from "@/features/legal/acceptance-notice";
+import { useBookingTerms } from "@/features/legal/booking-terms";
 
 import { Image } from "expo-image";
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
@@ -117,6 +120,16 @@ export function CheckoutScreen() {
   const [quoteId, setQuoteId] = useState<string | null>(null);
 
   const cart = cartQuery.data;
+  // The terms named under Confirm booking: the platform terms plus each category's service terms.
+  const termsDocuments = useBookingTerms(cart?.items.map((item) => item.category_slug) ?? []).data ?? [];
+  const termsNotice =
+    termsDocuments.length > 0 ? <AcceptanceNotice action="confirming" documents={termsDocuments} /> : undefined;
+  // Confirming under the terms notice is the acceptance; record exactly what it named.
+  const recordBookingTerms = () =>
+    recordLegalAcceptance(
+      termsDocuments.map((document) => document.slug),
+      "checkout",
+    );
 
   // Logging in from the cart lands here. When Django could not fold the cart kept from before
   // logging in into the account's own on its own (`cart_merge_conflict`), the choice of what to
@@ -301,6 +314,7 @@ export function CheckoutScreen() {
     if (quote) {
       createCheckout.mutate(quote.id, {
         onSuccess: (result) => {
+          recordBookingTerms();
           const groupId = result.booking_group?.id;
           if (groupId) {
             router.replace(`/bookings/${groupId}` as never);
@@ -334,6 +348,7 @@ export function CheckoutScreen() {
             onSuccess: (priced) => {
               createCheckout.mutate(priced.id, {
                 onSuccess: (created) => {
+                  recordBookingTerms();
                   const groupId = created.booking_group?.id;
                   if (groupId) {
                     router.replace(`/bookings/${groupId}` as never);
@@ -741,6 +756,7 @@ export function CheckoutScreen() {
                   <Text className="mt-3 text-center text-xs text-text-secondary">
                     You will pay after we have assigned your professionals.
                   </Text>
+                  {termsNotice ? <View className="mt-2">{termsNotice}</View> : null}
 
                   {quote === null && !isPricing ? (
                     <Text className="mt-1 text-center text-xs text-text-secondary">
@@ -826,7 +842,7 @@ export function CheckoutScreen() {
             hasActiveQuote && quote
               ? needsUpdatesOk
                 ? "Tap OK under Booking updates to continue."
-                : undefined
+                : termsNotice
               : isPricing
                 ? "Working out your price…"
                 : needsUpdatesOk && isScheduled

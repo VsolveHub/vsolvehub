@@ -23,6 +23,9 @@ import {
 import { AddressStage } from "@/features/booking/view/address-stage";
 import { CheckoutAddressPreview } from "./checkout-address-preview";
 import { useProfileCompletionGate } from "@/features/account/view/profile-completion-dialog";
+import { recordLegalAcceptance } from "@/features/legal/acceptance";
+import { AcceptanceNotice } from "@/features/legal/acceptance-notice";
+import { useBookingTerms, type BookingTermsDocument } from "@/features/legal/booking-terms";
 import { useCustomerSession } from "@/features/session/queries";
 
 import {
@@ -166,6 +169,9 @@ export function CheckoutWorkspace() {
 
   const cartQuery = useCart();
   const cart = cartQuery.data;
+  // The terms named under Confirm booking: the platform terms plus each category's service terms.
+  const bookingTerms = useBookingTerms(cart?.items.map((item) => item.category_slug) ?? []);
+  const termsDocuments = bookingTerms.data ?? [];
 
   const addressesQuery = useAddresses(session.isAuthenticated);
   const addresses = addressesQuery.data ?? [];
@@ -463,6 +469,11 @@ export function CheckoutWorkspace() {
     if (quote === null || needsUpdatesOk) return;
     createCheckout.mutate(quote.id, {
       onSuccess: (result) => {
+        // Confirming under the terms notice is the acceptance; record exactly what it named.
+        recordLegalAcceptance(
+          termsDocuments.map((document) => document.slug),
+          "checkout",
+        );
         // The Booking Group is where the assignment wait and, later, payment
         // live. Nothing has been charged.
         //
@@ -741,6 +752,7 @@ export function CheckoutWorkspace() {
                   onConfirm={() => profileGate.run(handleConfirm)}
                   onReschedule={rescheduleFromScratch}
                   needsUpdatesOk={needsUpdatesOk}
+                  termsDocuments={termsDocuments}
                 />
                 <ConfirmBookingIllustration />
               </CheckoutCard>
@@ -772,6 +784,7 @@ export function CheckoutWorkspace() {
                 onConfirm={() => profileGate.run(handleConfirm)}
                 onReschedule={rescheduleFromScratch}
                 needsUpdatesOk={needsUpdatesOk}
+                termsDocuments={termsDocuments}
               />
             </div>
           </aside>
@@ -850,6 +863,7 @@ function ConfirmBookingActions({
   onConfirm,
   onReschedule,
   needsUpdatesOk,
+  termsDocuments,
 }: {
   quote: GroupQuote | null;
   isPlanSetUsable: boolean;
@@ -859,6 +873,7 @@ function ConfirmBookingActions({
   onConfirm: () => void;
   onReschedule: () => void;
   needsUpdatesOk: boolean;
+  termsDocuments: readonly BookingTermsDocument[];
 }) {
   if (quote !== null && !isPlanSetUsable) {
     return (
@@ -897,6 +912,12 @@ function ConfirmBookingActions({
       <p className="mt-3 text-center text-sm text-text-secondary lg:text-left">
         You will pay after we have assigned your professionals.
       </p>
+
+      <AcceptanceNotice
+        action="confirming"
+        documents={termsDocuments}
+        className="mt-3 text-center text-xs leading-relaxed text-text-secondary lg:text-left [&_a]:font-semibold [&_a]:text-action [&_a]:underline-offset-2 hover:[&_a]:underline"
+      />
 
       {quote === null && !isPricing ? (
         <p

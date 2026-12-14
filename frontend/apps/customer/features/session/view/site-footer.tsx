@@ -7,10 +7,14 @@ import { SUPPORT } from "@/lib/support";
 /** Every policy a customer (or a payment reviewer) may need to reach, on any screen size. */
 const LEGAL_LINKS = [
   { href: "/contact", label: "Contact Us" },
-  { href: "/terms", label: "Terms" },
+  { href: "/terms", label: "Terms & Conditions" },
   { href: "/privacy", label: "Privacy" },
-  { href: "/refund-policy", label: "Refunds & Cancellation" },
+  { href: "/refund-policy", label: "Cancellation & Refunds" },
+  { href: "/legal", label: "Legal & Policies" },
 ] as const;
+
+/** The registered company name, as the published terms and the GST invoices print it. */
+const COMPANY_NAME = "V SOLVE HUB PRIVATE LIMITED";
 
 export function SiteFooter() {
   return (
@@ -57,7 +61,7 @@ function MobileFooter() {
         ) : null}
       </p>
       <p className="mt-2 text-[11px] font-medium text-navy-800/70">
-        © {new Date().getFullYear()} V Solve Hub. All rights reserved.
+        © {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.
       </p>
     </footer>
   );
@@ -90,12 +94,17 @@ function DesktopFooter() {
               </li>
               <li>
                 <Link href="/terms" className="text-sm font-medium text-navy-800 hover:text-action transition-colors">
-                  Terms of Service
+                  Terms &amp; Conditions
                 </Link>
               </li>
               <li>
                 <Link href="/refund-policy" className="text-sm font-medium text-navy-800 hover:text-action transition-colors">
-                  Refund &amp; Cancellation Policy
+                  Cancellation &amp; Refund Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/legal" className="text-sm font-medium text-navy-800 hover:text-action transition-colors">
+                  Legal &amp; Policies
                 </Link>
               </li>
               <li>
@@ -155,7 +164,7 @@ function DesktopFooter() {
 
         <div className="flex mt-12 md:mt-16 flex-col md:flex-row items-center justify-between gap-4 border-t border-navy-900/10 pt-8">
           <p className="text-xs font-medium text-navy-800/80">
-            © {new Date().getFullYear()} V Solve Hub. All rights reserved.
+            © {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.
           </p>
         </div>
       </div>

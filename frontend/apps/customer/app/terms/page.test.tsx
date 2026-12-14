@@ -13,6 +13,27 @@ vi.mock("@/features/legal/rides-terms", () => ({
   ridesTermsPublished: async () => mockRidesTermsPublished,
 }));
 
+vi.mock("@/features/legal/queries", () => ({
+  getLegalDocument: async () => ({
+    kind: "ok",
+    document: {
+      slug: "terms",
+      title: "Terms & Conditions",
+      group: "platform",
+      audience: "all",
+      version: "2026-12-01",
+      effective_date: "2026-12-01",
+      summary: ["You must be at least 18 years old."],
+      company: {},
+      blocks: [
+        { type: "paragraph", text: "Welcome to V Solve Hub.", level: 0, anchor: "", items: [], rows: [] },
+        { type: "heading", text: "1. Definitions", level: 2, anchor: "1-definitions", items: [], rows: [] },
+        { type: "paragraph", text: "1.1 Words mean what they say.", level: 0, anchor: "", items: [], rows: [] },
+      ],
+    },
+  }),
+}));
+
 const { default: TermsPage } = await import("./page");
 
 beforeEach(() => {
@@ -43,6 +64,17 @@ async function section() {
   return within(container as HTMLElement);
 }
 
+describe("the Terms & Conditions page", () => {
+  it("shows the published Terms & Conditions with its In short summary and effective date", async () => {
+    await renderTerms();
+
+    expect(screen.getByRole("heading", { level: 1, name: "Terms & Conditions" })).toBeInTheDocument();
+    expect(screen.getByText("You must be at least 18 years old.")).toBeInTheDocument();
+    expect(screen.getByText(/Effective from: 1 December 2026/)).toBeInTheDocument();
+    expect(screen.getByText("1.1 Words mean what they say.")).toBeInTheDocument();
+  });
+});
+
 describe("the Pick up & Drop section of the terms (D22, D23)", () => {
   it("is on the page once Rides is open to everyone", async () => {
     await renderTerms();
@@ -56,7 +88,7 @@ describe("the Pick up & Drop section of the terms (D22, D23)", () => {
     await renderTerms();
 
     expect(screen.queryByRole("heading", { name: "Pick up & Drop" })).toBeNull();
-    expect(screen.getAllByRole("heading", { name: "Our responsibility to you" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("heading", { name: "Definitions" }).length).toBeGreaterThan(0);
   });
 
   it("says items are not insured and gives the ₹5,000 value cap", async () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import type { OtpFlow } from "@vsolve/query";
+import { AcceptanceNotice, SIGN_IN_NOTICE_DOCUMENTS } from "@/features/legal/acceptance-notice";
 import { SignInWhatsAppSwitch } from "@/features/session/whatsapp-sign-in";
 import { Button, ErrorState, Field, Input, Logo, cn, formatDuration } from "@vsolve/ui";
 import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
@@ -240,6 +241,8 @@ function CustomerLoginForm({
             <ShieldIcon className="size-3.5 shrink-0 text-text-muted" />
             Your number is safe with us. We never share it with anyone.
           </p>
+
+          <AcceptanceNotice documents={SIGN_IN_NOTICE_DOCUMENTS} />
         </form>
       ) : null}
 

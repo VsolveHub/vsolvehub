@@ -17,6 +17,8 @@ import {
   useAssistantLauncherState,
 } from "@/features/assistant/launcher-bridge";
 import { HelperBot } from "@/features/assistant/view/welcome-hero";
+import { recordLegalAcceptance, SIGN_IN_DOCUMENTS } from "@/features/legal/acceptance";
+import { AcceptanceNotice, SIGN_IN_NOTICE_DOCUMENTS } from "@/features/legal/acceptance-notice";
 import { NotificationBell } from "@/features/notifications/view/notification-bell";
 import { readPendingReferral } from "@/features/referral/pending-referral";
 import { SignInWhatsAppSwitch, readSignInWhatsAppChoice } from "@/features/session/whatsapp-sign-in";
@@ -52,6 +54,7 @@ export function SiteHeader() {
     getReferralCode: readPendingReferral,
     getWhatsAppUpdates: readSignInWhatsAppChoice,
     onAuthenticated: () => {
+      recordLegalAcceptance(SIGN_IN_DOCUMENTS, "sign_in");
       setIsLoginOpen(false);
       void queryClient.invalidateQueries({ queryKey: queryKeys.booking.cart() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.session.all });
@@ -283,6 +286,7 @@ export function SiteHeader() {
             headingLevel={2}
             verifyLabel="Verify and continue"
             className="max-w-none"
+            footer={<AcceptanceNotice documents={SIGN_IN_NOTICE_DOCUMENTS} />}
           />
         </div>
       </Dialog>

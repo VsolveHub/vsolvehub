@@ -26,6 +26,8 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
+import { recordLegalAcceptance } from "@/features/legal/acceptance";
+import { AcceptanceNotice } from "@/features/legal/acceptance-notice";
 import { completeOrOpenCheckout } from "@/features/payment/standalone-handoff";
 // Imported rather than taken as a prop: this
 // destination is not a function of any record — every A3 engagement lands in the
@@ -58,6 +60,7 @@ import { MatchingScreen } from "./mobile/matching-screen";
 import { NoCrewScreen } from "./mobile/no-crew-screen";
 import { OfferHeldScreen } from "./mobile/offer-held-screen";
 import { RateTermsLink } from "./rate-terms-sheet";
+import { useCrewBookingTerms } from "./use-crew-booking-terms";
 
 /**
  * The A3 instant booking on `/requests/[id]` — `M2-FE-427` and `M2-FE-429`.
@@ -126,6 +129,7 @@ export function CrewDispatchPanel({
   const retrySearch = useRetryCrewSearch();
   const cancelUnmatched = useCancelUnmatchedRequest();
   const feeCheckout = useStartBookingFeeCheckout();
+  const termsDocuments = useCrewBookingTerms(requirementId);
 
   const [confirming, setConfirming] = useState<"cancel" | null>(null);
   const [handoffError, setHandoffError] = useState<unknown>(null);
@@ -205,6 +209,11 @@ export function CrewDispatchPanel({
       },
       {
         onSuccess: (checkout) => {
+          // Paying under the terms notice is the acceptance; record exactly what it named.
+          recordLegalAcceptance(
+            termsDocuments.map((document) => document.slug),
+            "booking",
+          );
           void handOffFee(String(checkout.payment_attempt_id));
         },
         // A refusal usually means the hold moved on under the button; the re-read shows where to.
@@ -280,6 +289,7 @@ export function CrewDispatchPanel({
           onBack={() => router.push("/requests")}
           onCancel={canCancelBooking(state) ? () => setConfirming("cancel") : undefined}
           isCancelling={cancel.isPending}
+          termsNotice={<AcceptanceNotice action="paying" documents={termsDocuments} />}
           notice={
             <PaymentRefusal
               error={feeCheckout.error ?? handoffError ?? cancel.error}
@@ -360,6 +370,7 @@ export function CrewDispatchPanel({
           onResumePending={() => {
             if (feeAttemptId !== null) void handOffFee(feeAttemptId);
           }}
+          termsNotice={<AcceptanceNotice action="paying" documents={termsDocuments} />}
         />
       ) : null}
 

@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { recordLegalAcceptance, SIGN_IN_DOCUMENTS } from "../legal/acceptance";
 import { CustomerLoginExperience } from "./view/customer-login-experience";
 import { readPendingReferral } from "../referral/pending-referral";
 
@@ -28,7 +29,11 @@ export function CustomerLoginSheet({
   onSuccess?: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const flow = useMobileOtpFlow({ getReferralCode: readPendingReferral, offerWhatsAppUpdates: true });
+  const flow = useMobileOtpFlow({
+    getReferralCode: readPendingReferral,
+    offerWhatsAppUpdates: true,
+    onAuthenticated: () => recordLegalAcceptance(SIGN_IN_DOCUMENTS, "sign_in"),
+  });
   const router = useRouter();
   const status = useAuthStore((state) => state.status);
   const wasOpenRef = useRef(open);
