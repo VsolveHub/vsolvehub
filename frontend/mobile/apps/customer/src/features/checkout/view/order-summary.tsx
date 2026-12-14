@@ -169,7 +169,9 @@ function PricedSummary({ quote }: { quote: GroupQuote }) {
             {formatMoney(quote.total.amount_paise)}
           </Text>
         </View>
-        <Text className="mt-0.5 text-xs text-text-muted">Includes taxes and charges.</Text>
+        <Text className="mt-0.5 text-xs text-text-muted">
+          {quote.tax_included ? "Includes taxes and charges." : "Taxes are added on top of the price."}
+        </Text>
       </View>
 
       <View className="mt-3 rounded-xl bg-surface-sunken px-3 py-2.5">
