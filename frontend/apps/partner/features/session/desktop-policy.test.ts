@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { isPhoneOnlyTrack } from "./desktop-policy";
+import { isPhoneOnlyTrack, jobDesktopRoutes } from "./desktop-policy";
+
+describe("desktop job review", () => {
+  it("limits field access to the job overview and the exact day record", () => {
+    const job = "/work/jobs/job-1";
+    const day = job + "/days/day-2";
+    expect(jobDesktopRoutes(job).overview).toBe(true);
+    expect(jobDesktopRoutes(day + "/").day).toBe(true);
+    expect(jobDesktopRoutes(day + "/crew")).toEqual({
+      overview: false, day: false, crewDayHref: day,
+    });
+    for (const path of [day + "/edit", job + "/stages/stage-1", "/work/jobs", "/payouts"]) {
+      expect(jobDesktopRoutes(path)).toMatchObject({ overview: false, day: false });
+    }
+  });
+});
 
 describe("which partners get the workspace on a computer", () => {
   it("lets stay hosts, rental owners and employers work from a desk", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { hasRole, useAuthGuard, useCurrentSession, useLogout, useSwitchRole } from "@vsolve/query";
-import { Button, Card, ErrorState, Logo, Spinner, cn, useT } from "@vsolve/ui";
+import { Button, Card, ErrorState, Logo, Spinner, cn, useIsWideScreen, useT } from "@vsolve/ui";
 import { ArrowLeft, UserCircle2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -23,7 +23,7 @@ import {
 import { usePartnerWorkspaceGrants } from "@/features/workspace/queries";
 
 import { PartnerHeaderTitleProvider } from "./partner-header-title";
-import { isPhoneOnlyTrack } from "./desktop-policy";
+import { DayReviewContext, isPhoneOnlyTrack, jobDesktopRoutes } from "./desktop-policy";
 import { DesktopMobileHandoff } from "./view/desktop-mobile-handoff";
 import { translateNavLabel } from "@/features/workspace/nav-labels";
 
@@ -230,6 +230,7 @@ export interface PartnerShellProps {
 }
 
 export function PartnerShell({ children, requirePartnerRole = false }: PartnerShellProps) {
+  const wide = useIsWideScreen();
   const hydrated = useSyncExternalStore(subscribeHydration, browserHydrated, serverHydrated);
   const t = useT();
   const pathname = usePathname();
@@ -428,6 +429,8 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
     // Account deletion must remain accessible on desktop for phone-only partners too.
     pathname === "/me/delete-account";
   const isStaysRoute = pathname === "/stays" || pathname.startsWith("/stays/");
+  const job = jobDesktopRoutes(pathname);
+  const showHandoff = phoneOnly && !isRegistrationDocumentsRoute && !job.overview && !job.day;
 
   return (
     <PartnerHeaderTitleProvider>
@@ -439,11 +442,13 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
             navigation and payouts are phone-only, so on a wide screen they see the "continue on
             your phone" screen, with registration and documents still open. Stay hosts, rental
             owners and employers manage listings and bookings at a desk, so they get the full
-            workspace on a computer too (owner decision, Nov 2026).
+            workspace on a computer too (owner decision, Nov 2026). Job overviews and
+            read-only day records are available on desktop for field partners.
           */}
-            {phoneOnly && !isRegistrationDocumentsRoute ? (
+            {showHandoff ? (
               <div className="hidden lg:flex w-full min-h-screen flex-col">
                 <DesktopMobileHandoff
+                  dayHref={job.crewDayHref}
                   application={application.data}
                   name={application.data?.display_name || guard.user?.full_name || guard.user?.display_name}
                   phone={guard.user?.phone_number}
@@ -451,11 +456,11 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
               </div>
             ) : null}
 
-            {/* MOBILE (< lg) AND REGISTRATION/DOCUMENTS ON DESKTOP */}
+            {/* MOBILE (< lg), REGISTRATION/DOCUMENTS, AND JOB RECORDS */}
             <div
               className={cn(
                 "flex min-h-screen w-full flex-col items-center bg-canvas overflow-x-clip",
-                phoneOnly && !isRegistrationDocumentsRoute && "lg:hidden",
+                showHandoff && "lg:hidden",
               )}
             >
               <div
@@ -463,6 +468,8 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
                   "relative flex min-h-screen w-full max-w-md flex-col border-x border-line/50 shadow-sm",
                   // Stay forms and inventory use the available tablet width too.
                   isStaysRoute && "sm:max-w-none sm:border-x-0 sm:shadow-none",
+                  job.overview && "sm:max-w-3xl sm:border-x-0 sm:shadow-none lg:max-w-5xl",
+                  job.day && phoneOnly && "lg:max-w-3xl lg:border-x-0 lg:shadow-none",
                   pathname === "/me/delete-account" && "max-w-none border-x-0 shadow-none",
                   isStaySetupRoute(pathname) && "pt-[env(safe-area-inset-top)]",
                   // Wide on a computer for registration and documents, and for desk partners'
@@ -530,7 +537,9 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
                         : "pb-0 lg:pb-0"
                   }
                 >
-                  {children}
+                  <DayReviewContext.Provider value={phoneOnly && wide && job.day}>
+                    {children}
+                  </DayReviewContext.Provider>
                 </ShellContent>
 
                 {chromeMode === "full" &&

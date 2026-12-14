@@ -102,7 +102,7 @@ export function JobDetailScreen({ id }: { id: string }) {
     return (
       <>
         <EngagementJobView key={engagement.data.id} engagement={engagement.data} />
-        <div className="bg-canvas px-4 pb-6">
+        <div className="mx-auto w-full max-w-5xl bg-canvas px-4 pb-6 sm:px-6 lg:px-8">
           <BookingSupport reference={engagement.data.id} />
         </div>
       </>
@@ -118,7 +118,7 @@ export function JobDetailScreen({ id }: { id: string }) {
     return (
       <>
         <VisitJobView key={visit.data.id} visit={visit.data} />
-        <div className="bg-canvas px-4 pb-6">
+        <div className="mx-auto w-full max-w-5xl bg-canvas px-4 pb-6 sm:px-6 lg:px-8">
           <BookingSupport reference={visit.data.id} />
         </div>
       </>

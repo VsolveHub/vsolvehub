@@ -10,7 +10,6 @@ import {
   type StageDisputeReason,
 } from "@vsolve/query";
 import {
-  Badge,
   Button,
   ConfirmAction,
   ErrorState,
@@ -21,10 +20,11 @@ import {
   buttonStyles,
 } from "@vsolve/ui";
 import Link from "next/link";
+import { ArrowLeft, CalendarDays } from "lucide-react";
 import { useState } from "react";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
-import { toShiftDayView, type ShiftCrewMemberView, type ShiftDayView } from "@/features/shift-day/adapters";
+import { toShiftDayView } from "@/features/shift-day/adapters";
 import { useShiftDay } from "@/features/shift-day/queries";
 import { NotRightSheet } from "@/features/shift-day/view/not-right-sheet";
 import { toAmendmentsView, toEngagementView, toStandaloneStageView, type StageView } from "../adapters";
@@ -44,6 +44,9 @@ import {
 } from "../queries";
 import { StageEvidenceList } from "./stage-evidence";
 import { TodayCard } from "./today-card";
+import { BookingAmendmentRequest } from "./booking-amendment-request";
+import { DayCrewRoster } from "./day-crew-roster";
+import { BookingSupport } from "@/features/support/view/booking-support";
 import {
   StageKindBadge,
   StageStatusBadge,
@@ -204,29 +207,46 @@ export function StageReviewScreen({
     const shift = shiftDayQuery.data === undefined ? null : toShiftDayView(shiftDayQuery.data);
 
     return (
-      <Wrapper engagementHref={engagementHref} nouns={nouns}>
-        <header>
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <h1 className="text-xl font-semibold text-text">{stage.label}</h1>
-            <StageStatusBadge status={stage.status} />
+      <div className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-6 pt-2 sm:px-6 sm:pb-10 sm:pt-7 lg:px-8">
+        <Link href={engagementHref} className="mb-3 inline-flex min-h-11 items-center gap-2 rounded text-xs font-medium text-text-secondary hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring sm:mb-5">
+          <ArrowLeft className="size-4" aria-hidden /> Back to your booking
+        </Link>
+        <header className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 sm:mb-6 sm:border-b sm:border-line sm:pb-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-surface text-text-secondary sm:hidden"><CalendarDays className="size-5" aria-hidden /></span>
+            <div className="min-w-0">
+              <h1 className="break-words text-2xl font-semibold leading-tight tracking-tight text-text sm:text-3xl">{stage.label}</h1>
+              {stage.scheduledOn !== null ? <p className="mt-1 text-xs text-text-secondary">{stage.scheduledOn}</p> : null}
+            </div>
           </div>
-          {stage.scheduledOn !== null ? (
-            <p className="mt-1 text-sm text-text-secondary">{stage.scheduledOn}</p>
-          ) : null}
+          <span className="flex min-h-10 items-center"><StageStatusBadge status={stage.status} /></span>
+          {engagement.serviceName !== null ? <p className="col-span-2 mt-1 break-words text-sm text-text-secondary">{engagement.serviceName}</p> : null}
         </header>
 
-        <div className="mt-4">
-          <TodayCard
-            engagementId={engagementId}
-            requirementId={engagement.requirementId}
-            day={stage}
-            pendingAmendment={pendingAmendment}
-            onDone={refresh}
-            onNotRight={() => setNotRightOpen(true)}
-          />
+        <div className="grid min-w-0 items-start gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(19rem,1fr)]">
+          <div className="min-w-0 space-y-4 sm:space-y-5">
+            {pendingAmendment?.isDecidable === true ? <BookingAmendmentRequest engagementId={engagementId} amendment={pendingAmendment} rates={engagement.crewTerms?.addOnRates} onDone={refresh} /> : null}
+            <section aria-label="Day update" className="min-w-0 rounded-xl border border-[#edddc8] bg-[#fffaf3] p-4 sm:border-line sm:bg-surface sm:p-5 has-[[data-arrival-update]]:border-success-line has-[[data-arrival-update]]:bg-[#f6faf7] [&>[data-slot=today-card]]:border-0 [&>[data-slot=today-card]]:bg-transparent [&>[data-slot=today-card]]:p-0">
+              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-text-secondary sm:mb-4">Day update</p>
+              <TodayCard
+                engagementId={engagementId}
+                requirementId={engagement.requirementId}
+                day={stage}
+                pendingAmendment={null}
+                onDone={refresh}
+                onNotRight={() => setNotRightOpen(true)}
+              />
+            </section>
+          </div>
+          <aside aria-label="Crew and booking support" className="min-w-0 space-y-4 sm:space-y-5">
+            {shift !== null ? <DayCrewRoster crew={shift.crew} expectedCount={shift.expectedCount} /> : shiftDayQuery.isPending ? (
+              <div className="rounded-xl border border-line bg-surface p-5" aria-busy="true"><span className="sr-only">Loading crew details</span><Skeleton className="h-44 w-full" /></div>
+            ) : (
+              <div className="rounded-xl border border-line bg-surface p-5"><AccessRefusal error={shiftDayQuery.error ?? new Error("Crew details unavailable")} attempting="read the crew details" onRetry={() => void shiftDayQuery.refetch()} inline /></div>
+            )}
+            <BookingSupport reference={engagementId} variant="booking" />
+          </aside>
         </div>
-
-        {shift !== null ? <WhoCameList shift={shift} /> : null}
 
         {shift !== null ? (
           <NotRightSheet
@@ -238,7 +258,7 @@ export function StageReviewScreen({
             onDone={refresh}
           />
         ) : null}
-      </Wrapper>
+      </div>
     );
   }
 
@@ -509,53 +529,6 @@ function DisputedPanel({ stage, nouns }: { stage: StageView; nouns: ModeNouns })
         <p className="mt-2 text-sm text-text-secondary">Raised {stage.disputedAt}.</p>
       ) : null}
     </section>
-  );
-}
-
-/**
- * "Who came" — the crew, at the disclosure a Customer is entitled to. Screen
- * 10's day detail, below `TodayCard`. An empty crew is a real state: the
- * supervisor names the crew before they arrive.
- */
-function WhoCameList({ shift }: { shift: ShiftDayView }) {
-  return (
-    <section aria-labelledby="who-came-heading" className="mt-6">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 id="who-came-heading" className="text-lg font-semibold text-text">
-          Who came
-        </h2>
-        {shift.expectedCount !== null ? <Badge tone="neutral">{shift.expectedCount} booked</Badge> : null}
-      </div>
-
-      {!shift.hasCrew ? (
-        <p className="mt-2 text-sm leading-6 text-text-secondary">
-          The supervisor names the crew before they arrive.
-        </p>
-      ) : (
-        <ul className="mt-3 flex list-none flex-col gap-2 p-0">
-          {shift.crew.map((member) => (
-            <WhoCameRow key={member.rowKey} member={member} />
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function WhoCameRow({ member }: { member: ShiftCrewMemberView }) {
-  return (
-    <li className="flex items-start justify-between gap-3 rounded-card border border-line p-3">
-      <div className="min-w-0">
-        <p className="font-medium text-text">{member.displayName}</p>
-        {member.phoneMasked !== null ? (
-          <p className="mt-0.5 text-sm text-text-secondary">{member.phoneMasked}</p>
-        ) : null}
-      </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        {member.isSupervisor ? <Badge tone="info">Supervisor</Badge> : null}
-        {member.isVerified ? <Badge tone="success">Documents checked</Badge> : null}
-      </div>
-    </li>
   );
 }
 

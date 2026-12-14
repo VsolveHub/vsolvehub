@@ -1,7 +1,7 @@
 "use client";
 
-import { Card, buttonStyles } from "@vsolve/ui";
-import { Calendar, ChevronDown, CircleHelp, FileText, Headset, Receipt, UserRound } from "lucide-react";
+import { Card, buttonStyles, cn } from "@vsolve/ui";
+import { Calendar, ChevronDown, ChevronRight, MessageCircle, CircleHelp, FileText, Headset, Receipt, UserRound } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { SUPPORT } from "@/lib/support";
@@ -59,9 +59,11 @@ const BOOKING_FAQS: readonly {
 export function BookingSupport({
   reference,
   variant = "compact",
+  embedded = false,
 }: {
   readonly reference: string;
-  readonly variant?: "compact" | "faq";
+  readonly embedded?: boolean;
+  readonly variant?: "compact" | "faq" | "booking";
 }) {
   const message = encodeURIComponent(`Hi VsolveHub, I need help with booking ${reference}.`);
   const subject = encodeURIComponent(`Booking support · ${reference}`);
@@ -75,12 +77,14 @@ export function BookingSupport({
   }, [variant]);
 
   return (
-    <section aria-labelledby={`support-${reference}`} className={variant === "faq" ? undefined : "mt-6"}>
-      <Card padding="none">
+    <section aria-labelledby={`support-${reference}`} className={variant === "compact" ? "mt-6" : undefined}>
+      <Card padding="none" className={embedded ? "border-0 bg-transparent shadow-none" : variant === "booking" ? "rounded-xl border-line bg-[#f0f2ef] shadow-none" : undefined}>
         <details id="booking-help" ref={helpRef} className="group">
-          <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden">
-            <span className="grid size-10 place-items-center rounded-full bg-action-soft text-action">
-              {variant === "faq" ? (
+          <summary className={embedded ? "flex min-h-12 cursor-pointer list-none items-center gap-3 focus-visible:outline-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden" : "flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden"}>
+            <span className={cn("grid shrink-0 place-items-center rounded-full", embedded ? "size-4 text-text" : variant === "booking" ? "size-8 border border-line bg-surface text-text-secondary" : "size-10 bg-action-soft text-action")}>
+              {variant === "booking" ? (
+                <MessageCircle className="size-4" aria-hidden />
+              ) : variant === "faq" ? (
                 <CircleHelp className="size-5" aria-hidden />
               ) : (
                 <span className="text-lg" aria-hidden>
@@ -89,19 +93,18 @@ export function BookingSupport({
               )}
             </span>
             <span className="min-w-0 flex-1">
-              <span id={`support-${reference}`} className="block font-semibold text-text">
-                Need help with this booking?
+              <span id={`support-${reference}`} className={cn("block font-semibold text-text", variant === "booking" ? "text-sm" : null)}>
+                {embedded ? "Booking help" : variant === "booking" ? <><span className="sm:hidden">Booking help</span><span className="hidden sm:inline">Need a hand with your booking?</span></> : "Need help with this booking?"}
               </span>
-              <span className="block text-xs text-text-secondary">
-                Schedule, professional, payment, invoice or safety
+              <span className={cn("text-xs text-text-secondary", embedded ? "hidden" : variant === "booking" ? "hidden sm:block" : "block")}>
+                {variant === "booking" ? "Schedule, crew or payments. We are here to help." : "Schedule, professional, payment, invoice or safety"}
               </span>
             </span>
-            <span
-              className="text-xl text-text-muted transition-transform group-open:rotate-45"
-              aria-hidden
-            >
-              +
-            </span>
+            {variant === "booking" ? (
+              <ChevronRight className="size-4 shrink-0 text-text-muted transition-transform group-open:rotate-90" aria-hidden />
+            ) : (
+              <span className="text-xl text-text-muted transition-transform group-open:rotate-45" aria-hidden>+</span>
+            )}
           </summary>
           <div className="border-t border-line px-4 py-4">
             {variant === "faq" ? (

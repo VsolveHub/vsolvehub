@@ -1,5 +1,62 @@
 # Wave A3 smoke script — the stage spine, from the Customer's side
 
+## Compact workforce booking layout — December 2026
+
+Owner verification pending. Open a real `LEAD_ONLY` booking at desktop and
+390px mobile widths, then check:
+
+1. The supervisor strip uses the released name and phone; Call supervisor opens
+   the published telephone link. An unreleased contact never shows sample data.
+2. Schedule rows open the correct day. Check multiple days, long addresses and
+   long supervisor names for wrapping without horizontal page scrolling.
+3. On an eligible first day, Yes, arrived records arrival and refreshes the day.
+   Nobody came still asks for confirmation of the refund/replacement action.
+   An upcoming day has neither action.
+4. With a received booking fee and unsettled crew payment, only the fee says
+   Paid. Crew charges say Pay directly to crew until both sides confirm. Open
+   the payment record and check its receipt download still works.
+5. Open Booking history, Rates & terms, booking support and Report a problem;
+   check keyboard focus, sheet dismissal and the existing support links.
+6. Check COMPLETING and COMPLETED bookings: completion acceptance, ratings and
+   booking the crew again remain available in their appropriate states.
+   The workforce completion panel uses one card and shows work approval and
+   crew-payment confirmation separately. A pending payment must never be described
+   as settled. Review payment status opens the relevant day; Something is still
+   outstanding opens the existing problem sheet without submitting completion.
+   Confirm work is complete still requires the final confirmation dialog.
+7. In the arrived state, support sits directly below the schedule in the left
+   column. Check the arrival timestamp matches the server record. An older day
+   must not promise an attendance update "this evening". The receipt number is
+   available inside the payment record, rather than in the compact summary.
+8. Propose an add-on from the partner app. The customer sees a separate approval
+   card above arrival with readable work names, published quantity/rate and an
+   amount-specific approval button. Its pending charge is separate from the
+   booking total. Approve and decline on separate bookings; the request must
+   disappear after the server records either decision. Simulate a failed request
+   and check that an error appears without showing success. Also check overtime
+   is described as extra hours rather than additional floor/lift work.
+9. Open a workforce day detail at 320px, 390px, 768px, 1024px and 1440px widths.
+   Requests and day updates are separate cards; desktop shows crew in the right
+   column, and smaller screens stack the content. Check long crew names and
+   request descriptions wrap without page overflow. Approval and decline remain
+   usable touch targets. Only server-verified members show Documents checked.
+   Crew-read loading and failure remain distinct from an empty crew list.
+
+10. On the booking hub below 640px, check that the supervisor call icon retains
+    its accessible name and original telephone link. Expand contact details to
+    read the phone and full name. Expand View full address and View payment
+    details to check the exact address and receipt. Payment status and pending
+    extras remain visible while details are closed. Help follows payments.
+    History & terms exposes the existing sheets. At desktop widths, contact,
+    address and payment details are expanded as before. Check the bottom action
+    remains reachable above the fixed navigation.
+
+Payment copy regression checks (run from `frontend`):
+
+```powershell
+pnpm exec vitest run apps/customer/features/engagement/view/receipt.test.tsx
+```
+
 **Owner-run. No test runner is involved and none is required.** This is the
 exact sequence of clicks that proves the shared engagement spine works against a
 real backend: the two lists, the stage review, amendments, the agreement history

@@ -7,6 +7,8 @@ import {
   isStageTransitionNotAllowed,
   shiftDayStartsOn,
 } from "@vsolve/query";
+import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 
 import { Pictogram } from "@/components/pictogram";
 import type { Engagement } from "@/features/engagement/queries";
@@ -31,6 +33,7 @@ export interface MorningPhaseProps {
   readonly scope: ShiftCommandScope;
   readonly canConfirm: boolean;
   readonly engagement: Engagement | null;
+  readonly crewHref?: string;
 }
 
 export function addressLine(address: Engagement["site_address"]): string {
@@ -93,7 +96,7 @@ export function SiteRow({ engagement }: { readonly engagement: Engagement | null
   );
 }
 
-export function MorningPhase({ day, scope, canConfirm, engagement }: MorningPhaseProps) {
+export function MorningPhase({ day, scope, canConfirm, engagement, crewHref }: MorningPhaseProps) {
   const t = useT();
   const confirm = useConfirmShiftArrival(scope);
   const names = day.crew.map((member) => member.display_name).join(", ");
@@ -112,17 +115,25 @@ export function MorningPhase({ day, scope, canConfirm, engagement }: MorningPhas
 
       <SiteRow engagement={engagement} />
 
-      <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-xs">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-sunken text-text-secondary">
-          <Pictogram name="crew" size="sm" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold text-text-muted">{t("work.morning.crewLabel")}</p>
-          <p className="mt-0.5 break-words text-sm font-semibold leading-5 text-text">{names}</p>
+      <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xs">
+        <div className="flex items-center gap-3 p-4">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-sunken text-text-secondary">
+            <Pictogram name="crew" size="sm" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-text-muted">{t("work.morning.crewLabel")}</p>
+            <p className="mt-0.5 break-words text-sm font-semibold leading-5 text-text">{names}</p>
+          </div>
+          <span className="shrink-0 rounded-full border border-line bg-canvas px-2.5 py-1 text-xs font-semibold text-text-secondary">
+            {t("work.shiftDay.namedCount", { count: day.crew.length })}
+          </span>
         </div>
-        <span className="shrink-0 rounded-full border border-line bg-canvas px-2.5 py-1 text-xs font-semibold text-text-secondary">
-          {t("work.shiftDay.namedCount", { count: day.crew.length })}
-        </span>
+        {crewHref ? (
+          <Link href={crewHref} className="flex min-h-11 items-center justify-between border-t border-line px-4 text-sm font-semibold text-action transition-colors hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
+            {t("work.shiftDay.changeCrew")}
+            <ChevronRight size={18} aria-hidden />
+          </Link>
+        ) : null}
       </div>
 
       {upcoming ? (

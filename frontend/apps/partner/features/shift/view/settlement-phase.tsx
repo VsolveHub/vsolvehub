@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, ErrorState, Readout, formatMoney, useT, useToast } from "@vsolve/ui";
+import { Badge, Button, ErrorState, Skeleton, formatMoney, useT, useToast } from "@vsolve/ui";
 import {
   attendanceIsDisputed,
   describeError,
@@ -10,13 +10,16 @@ import {
   shiftSettlementClaim,
 } from "@vsolve/query";
 
+import { Check, Clock, Share2 } from "lucide-react";
+
 import { Pictogram } from "@/components/pictogram";
 import { usePartnerEngagementAmendments } from "@/features/engagement/queries";
 import { BookingSupport } from "@/features/support/view/booking-support";
 
 import { useConfirmDaySettled, type ShiftCommandScope, type ShiftDay } from "../queries";
-import { SETTLEMENT_STAYS_OPEN, settlementLabel } from "../model/shift-copy";
+import { settlementLabel } from "../model/shift-copy";
 import { ExtrasDisclosure } from "./evening-close";
+import { settlementExtraTitle } from "../model/settlement-extras";
 
 /**
  * After the count is sent — what the customer said, what to collect, one tap
@@ -41,6 +44,7 @@ const TONE = {
 } as const;
 
 export interface SettlementPhaseProps {
+  readonly readOnly?: boolean;
   readonly day: ShiftDay;
   readonly scope: ShiftCommandScope;
   readonly canConfirm: boolean;
@@ -49,7 +53,7 @@ export interface SettlementPhaseProps {
   readonly engagementId: string;
 }
 
-export function SettlementPhase({ day, scope, canConfirm, canPropose, customerFirstName, engagementId }: SettlementPhaseProps) {
+export function SettlementPhase({ day, scope, canConfirm, canPropose, customerFirstName, engagementId, readOnly = false }: SettlementPhaseProps) {
   const t = useT();
   const confirm = useConfirmDaySettled(scope);
   const toast = useToast();
@@ -71,12 +75,9 @@ export function SettlementPhase({ day, scope, canConfirm, canPropose, customerFi
           present: attendance.present_count,
           expected: attendance.expected_count,
         });
-  const extras = settlement !== null && settlement.extras_paise > 0 ? ` + ${t("work.settlement.extras", { amount: formatMoney(settlement.extras_paise) })}`
-      : "";
-
   const share = async () => {
-    if (link === null) return;
-    const text = t("work.settlement.shareText", { amount: formatMoney(amountPaise ?? 0), link });
+    if (link === null || amountPaise === null) return;
+    const text = t("work.settlement.shareText", { amount: formatMoney(amountPaise), link });
     try {
       if (typeof navigator.share === "function") {
         await navigator.share({ text });
@@ -90,81 +91,61 @@ export function SettlementPhase({ day, scope, canConfirm, canPropose, customerFi
   };
 
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="settle-heading">
-      <div className="flex flex-col gap-1">
-        <h2 id="settle-heading" className="flex items-center gap-2 text-lg font-semibold text-text">
-          {claim === "settled" ? (
-            <Pictogram name="done" size="sm" className="text-success-text" />
-          ) : confirmed ? (
-            <Pictogram name="yes" size="sm" className="text-success-text" />
-          ) : null}
-          {disputed
-            ? t("work.settlement.heading.disputed", { name: customerFirstName })
-            : confirmed
-              ? t("work.settlement.heading.confirmed", { name: customerFirstName, count, extras })
-              : t("work.settlement.heading.sent", { name: customerFirstName, count })}
-        </h2>
-        <Badge tone={TONE[wording.tone]} dot>
-          {wording.label}
-        </Badge>
+    <section className="flex min-w-0 flex-col gap-4" aria-labelledby="settle-heading">
+      <div className={`flex items-start gap-3 rounded-xl border p-4 ${disputed ? "border-warning-line bg-warning-surface" : confirmed ? "border-success-line bg-success-surface" : "border-line bg-surface"}`}>
+        <span className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-surface ${confirmed && !disputed ? "text-success-text" : "text-text-secondary"}`}>
+          {confirmed && !disputed ? <Check className="size-4" aria-hidden /> : <Clock className="size-4" aria-hidden />}
+        </span>
+        <div className="min-w-0">
+          <h2 id="settle-heading" className="break-words text-base font-semibold leading-6 text-text">
+            {disputed ? t("work.settlement.heading.disputed", { name: customerFirstName }) : confirmed ? t("work.settlement.attendanceConfirmed") : t("work.settlement.heading.sent", { name: customerFirstName, count })}
+          </h2>
+          {confirmed && !disputed ? <p className="mt-1 text-xs leading-5 text-text-secondary">{t("work.settlement.attendanceDetail", { count, name: customerFirstName })}</p> : null}
+        </div>
       </div>
 
       {disputed ? (
-        <>
-          {attendance !== null && attendance.dispute_note.trim() !== "" ? (
-            <p className="whitespace-pre-wrap text-sm text-warning-text">
-              {t("work.settlement.customerSaid", { name: customerFirstName })} {attendance.dispute_note}
-            </p>
-          ) : null}
+        <div className="space-y-2 rounded-xl border border-warning-line bg-surface p-4">
+          {attendance !== null && attendance.dispute_note.trim() !== "" ? <p className="whitespace-pre-wrap break-words text-sm text-warning-text">{t("work.settlement.customerSaid", { name: customerFirstName })} {attendance.dispute_note}</p> : null}
           <p className="text-sm text-text-secondary">{t("work.settlement.vsolveLooking")}</p>
           <BookingSupport reference={engagementId} />
-        </>
+        </div>
       ) : null}
 
-      {amountPaise === null ? null : (
-        <Readout
-          label={claim === "settled" ? t("work.settlement.readout.paid") : t("work.settlement.readout.collect")}
-          value={formatMoney(amountPaise)}
-          tone={claim === "settled" ? "success" : "active"}
-        />
-      )}
-
-      <PendingExtras engagementId={scope.engagementId} stageId={scope.stageId} customerFirstName={customerFirstName} />
-
-      {claim === "settled" || amountPaise === null ? null : (
-        <div className="flex flex-col gap-2">
-          {link === null ? null : (
-            <Button type="button" variant="secondary" block onClick={() => void share()}>
-              {t("work.settlement.shareUpi")}
-            </Button>
-          )}
-          {alreadyTapped ? (
-            <p className="text-sm text-text-secondary">{t("work.settlement.youTapped", { name: customerFirstName })}</p>
-          ) : canConfirm ? (
-            <Button
-              type="button"
-              block
-              size="lg"
-              onClick={() => confirm.mutate()}
-              loading={confirm.isPending}
-              loadingLabel={t("work.settlement.recording")}
-              disabled={confirm.isPending}
-              icon={<Pictogram name="money" size="sm" />}
-            >
-              {t("work.settlement.gotPaid", { amount: formatMoney(amountPaise) })}
-            </Button>
-          ) : (
-            <p className="text-sm text-text-secondary">{t("work.settlement.cannotConfirm")}</p>
-          )}
-          <p className="text-xs text-text-muted">{t(SETTLEMENT_STAYS_OPEN)}</p>
+      <div className="min-w-0 rounded-xl border border-line bg-surface p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">{claim === "settled" ? t("work.settlement.readout.paid") : t(claim === "awaiting_both" ? "work.settlement.amountToCollect" : "work.settlement.paymentAmount")}</h3>
+          <span className="inline-flex"><Badge tone={claim === "awaiting_both" ? "warning" : TONE[wording.tone]} dot>{claim === "awaiting_both" ? t("work.settlement.paymentPending") : wording.label}</Badge></span>
         </div>
-      )}
+        {amountPaise !== null ? <p data-numeric className="mt-3 break-words text-4xl font-semibold tracking-tight text-text">{formatMoney(amountPaise)}</p> : null}
+        {settlement !== null && amountPaise !== null ? (
+          <dl className="mt-5 space-y-3 border-t border-line pt-4 text-sm">
+            <div className="flex items-start justify-between gap-3">
+              <dt className="text-text-secondary">{t("work.settlement.dayWages")}<span className="mt-1 block text-xs text-text-muted">{t("work.settlement.wageRate", { count: settlement.workers_present, rate: formatMoney(settlement.per_worker_paise) })}</span></dt>
+              {/* Split the recorded total by its recorded extras, without repricing attendance. */}
+              <dd className="shrink-0 text-right font-medium tabular-nums text-text">{formatMoney(amountPaise - settlement.extras_paise)}</dd>
+            </div>
+            {settlement.extras_paise !== 0 ? <div className="flex items-start justify-between gap-3"><dt className="text-text-secondary">{t("work.settlement.approvedExtras")}</dt><dd className="shrink-0 font-medium tabular-nums text-text">{formatMoney(settlement.extras_paise)}</dd></div> : null}
+          </dl>
+        ) : null}
 
-      {confirm.isError ? <SettlementFailure error={confirm.error} /> : null}
+        <PendingExtras engagementId={scope.engagementId} stageId={scope.stageId} customerFirstName={customerFirstName} />
 
-      {claim === "settled" ? null : (
-        <ExtrasDisclosure day={day} scope={scope} canPropose={canPropose} customerFirstName={customerFirstName} />
-      )}
+        {readOnly || claim === "settled" || amountPaise === null ? null : (
+          <div className="mt-5 space-y-3 border-t border-line pt-4">
+            {link === null ? null : <Button type="button" variant="outline" block className="min-h-11 whitespace-normal" onClick={() => void share()} icon={<Share2 className="size-4" aria-hidden />}>{t("work.settlement.sharePaymentLink")}</Button>}
+            {alreadyTapped ? (
+              <p className="rounded-lg bg-warning-surface px-3 py-2 text-sm leading-6 text-warning-text">{t("work.settlement.youTapped", { name: customerFirstName })}</p>
+            ) : canConfirm ? (
+              <Button type="button" block size="lg" className="min-h-12 whitespace-normal text-center" onClick={() => confirm.mutate()} loading={confirm.isPending} loadingLabel={t("work.settlement.recording")} disabled={confirm.isPending} icon={<Pictogram name="money" size="sm" />}>{t("work.settlement.confirmReceived", { amount: formatMoney(amountPaise) })}</Button>
+            ) : <p className="text-sm text-text-secondary">{t("work.settlement.cannotConfirm")}</p>}
+            {!alreadyTapped && canConfirm ? <p className="text-xs leading-5 text-text-muted">{t("work.settlement.receiptNote")}</p> : null}
+          </div>
+        )}
+        {confirm.isError ? <div className="mt-3"><SettlementFailure error={confirm.error} /></div> : null}
+      </div>
+
+      {readOnly || claim === "settled" ? null : <ExtrasDisclosure day={day} scope={scope} canPropose={canPropose} customerFirstName={customerFirstName} />}
     </section>
   );
 }
@@ -179,32 +160,35 @@ function PendingExtras({
   readonly stageId: string;
   readonly customerFirstName: string;
 }) {
+  const t = useT();
   const query = usePartnerEngagementAmendments(engagementId);
-  if (query.isPending || query.isError) return null;
+  if (query.isPending) return <div className="mt-4" aria-busy="true"><span className="sr-only">{t("work.settlement.loadingExtras")}</span><Skeleton className="h-12 w-full" /></div>;
+  if (query.isError || query.data === undefined) return <div className="mt-4 rounded-lg border border-line px-3 py-2"><p className="text-xs text-text-secondary">{t("work.settlement.extrasUnavailable")}</p><button type="button" onClick={() => void query.refetch()} className="min-h-11 rounded text-xs font-semibold text-text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">{t("common.tryAgain")}</button></div>;
 
   const mine = query.data.amendments.filter((amendment) => amendment.stage_id === stageId);
   if (mine.length === 0) return null;
 
+  const approved = mine.filter((amendment) => amendment.applied_at !== null);
+  const other = mine.filter((amendment) => amendment.applied_at === null);
   return (
-    <ul className="flex flex-col gap-1 text-sm">
-      {mine.map((amendment) => (
-        <li key={amendment.id} className="flex items-center justify-between gap-2">
-          <span className="min-w-0 truncate text-text-secondary">
-            {amendment.lines.map((line) => line.title).join(", ") || amendment.reason}
-          </span>
-          <span className="flex shrink-0 items-center gap-2 tabular-nums text-text">
-            {formatMoney(amendment.delta_paise)}
-            <ExtraBadge status={amendment.status} customerFirstName={customerFirstName} />
-          </span>
-        </li>
-      ))}
-    </ul>
+    <div className="mt-4 space-y-4">
+      {approved.length > 0 ? <ul className="list-none space-y-2 rounded-lg bg-surface-sunken p-3 text-xs">
+        {approved.map((amendment) => <li key={amendment.id} className="flex items-start justify-between gap-3"><span className="min-w-0 break-words leading-5 text-text-secondary">{amendment.lines.map((line) => settlementExtraTitle(line.title, t)).join(", ") || amendment.reason}</span><span className="shrink-0 tabular-nums leading-5 text-text">{formatMoney(amendment.delta_paise)}</span></li>)}
+      </ul> : null}
+      {other.length > 0 ? <div className="border-t border-line pt-3"><p className="mb-2 text-[11px] font-semibold text-text-secondary">{t("work.settlement.otherRequests")}</p><ul className="list-none space-y-3 p-0">
+        {other.map((amendment) => <li key={amendment.id} className="space-y-1"><div className="flex items-start justify-between gap-3 text-xs"><span className="min-w-0 break-words leading-5 text-text-secondary">{amendment.lines.map((line) => settlementExtraTitle(line.title, t)).join(", ") || amendment.reason}</span><span className="shrink-0 tabular-nums leading-5 text-text">{formatMoney(amendment.delta_paise)}</span></div><span className="inline-flex"><ExtraBadge status={amendment.status} customerFirstName={customerFirstName} /></span></li>)}
+      </ul></div> : null}
+    </div>
   );
 }
 
 function ExtraBadge({ status, customerFirstName }: { readonly status: string; readonly customerFirstName: string }) {
   const t = useT();
   switch (status) {
+    case "AUTHORIZED":
+      return <Badge tone="info">{t("work.settlement.extra.awaitingApplication")}</Badge>;
+    case "DECLINED":
+      return <Badge tone="neutral">{t("work.settlement.extra.rejected")}</Badge>;
     case "ACCEPTED":
     case "APPLIED":
       return <Badge tone="success">{t("work.settlement.extra.accepted")}</Badge>;

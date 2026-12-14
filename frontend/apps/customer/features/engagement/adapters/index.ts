@@ -157,6 +157,8 @@ export interface StageView {
   amountLabel: string;
   /** The calendar day this stage is for, when the agreement named one. */
   scheduledOn: string | null;
+  /** Raw calendar date for the schedule tile; never parsed from display copy. */
+  scheduledDate?: string | null;
   status: EngagementStage["status"];
   fundingState: EngagementStage["funding_state"];
   /** True for the one stage the Customer is being asked to fund now. */
@@ -309,6 +311,7 @@ function toStageView(stage: EngagementStage, nextFundableStageId: string | null)
     amountPaise: stage.amount_paise,
     amountLabel: formatMoney(stage.amount_paise),
     scheduledOn: formatDay(stage.scheduled_on),
+    scheduledDate: stage.scheduled_on,
     status: stage.status,
     fundingState: stage.funding_state,
     isNextToFund: nextFundableStageId === stage.id,

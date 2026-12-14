@@ -1,3 +1,15 @@
+import { createContext } from "react";
+
+export const DayReviewContext = createContext(false);
+
+/** Match only the record routes. Crew selection and other actions stay phone-only. */
+export function jobDesktopRoutes(pathname: string) {
+  const overview = /^\/work\/jobs\/[^/]+\/?$/.test(pathname);
+  const day = /^\/work\/jobs\/[^/]+\/days\/[^/]+\/?$/.test(pathname);
+  const crew = /^(\/work\/jobs\/[^/]+\/days\/[^/]+)\/crew\/?$/.exec(pathname);
+  return { overview, day, crewDayHref: crew?.[1] };
+}
+
 /**
  * Which approved partners get the workspace on a computer.
  *

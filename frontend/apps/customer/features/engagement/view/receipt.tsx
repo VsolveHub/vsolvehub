@@ -2,6 +2,7 @@
 
 import { Button, Logo, Skeleton, buttonStyles } from "@vsolve/ui";
 import Link from "next/link";
+import { ChevronDown, ReceiptText, Wallet } from "lucide-react";
 import { useState } from "react";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
@@ -11,9 +12,11 @@ import { PUBLIC_API_BASE_URL } from "@/lib/api/config";
 import { engagementHref, receiptHref } from "@/lib/routes";
 import { SUPPORT } from "@/lib/support";
 
-import { toEngagementView, type EngagementView } from "../adapters";
+import { toEngagementView, type AmendmentView, type EngagementView } from "../adapters";
 import { toCrewPaymentRecord } from "../model/booking-record";
 import { useEngagement } from "../queries";
+import { PendingExtraSummary } from "./pending-extra-summary";
+import { BookingDetails } from "./booking-details";
 
 /**
  * One payment record for the booking, with the legal boundary kept visible.
@@ -25,9 +28,10 @@ import { useEngagement } from "../queries";
 export interface ReceiptProps {
   engagementId: string;
   variant: "inline" | "document";
+  pendingAmendment?: AmendmentView | null;
 }
 
-export function Receipt({ engagementId, variant }: ReceiptProps) {
+export function Receipt({ engagementId, variant, pendingAmendment = null }: ReceiptProps) {
   const engagementQuery = useEngagement(engagementId);
   const view = engagementQuery.data === undefined ? null : toEngagementView(engagementQuery.data);
 
@@ -73,47 +77,52 @@ export function Receipt({ engagementId, variant }: ReceiptProps) {
 
   if (variant === "inline") {
     const crewPayment = toCrewPaymentRecord(view);
+    const hasChanges = Boolean(view.amendmentDeltaPaise);
 
     return (
       <Wrapper variant={variant}>
-        <div className="rounded-card border border-line bg-surface p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <p className="text-sm font-semibold text-text">
-                {crewPayment === null ? "Payment receipt" : "Booking payments"}
-              </p>
-              {crewPayment !== null ? (
-                <p className="mt-0.5 text-xs text-text-secondary">
-                  Total booking price {crewPayment.totalLabel}
-                </p>
+        <div className="min-w-0">
+          {crewPayment !== null ? <div data-slot="booking-payment-summary">
+            <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold text-text">{hasChanges ? "Original booking total" : "Booking total"}</h2><p data-numeric className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">{crewPayment.totalLabel}</p></div>
+            <dl className="mt-4 space-y-3 text-sm">
+              <div className="flex items-start justify-between gap-3"><dt className="text-text-secondary">Booking fee <span className="ml-1 text-success-text">Paid</span></dt><dd className="shrink-0 font-semibold text-text">{receipt.amountLabel}</dd></div>
+              <div className="flex items-start justify-between gap-3"><dt className="text-text-secondary">{hasChanges ? "Base crew charges" : crewPayment.allDaysConfirmed ? "Paid directly to crew" : "Crew payment"}<span className={`mt-1 block text-[11px] ${crewPayment.allDaysConfirmed ? "text-success-text" : "text-text-muted"}`}>{crewPayment.statusLabel}</span></dt><dd className="shrink-0 font-semibold text-text">{crewPayment.directAmountLabel}</dd></div>
+              {hasChanges ? (
+                <>
+                  <div className="flex justify-between gap-3">
+                    <dt>Approved changes</dt>
+                    <dd className="font-medium">{view.amendmentDeltaPaise > 0 ? "+" : "\u2212"}{view.amendmentDeltaLabel}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3 border-t border-line pt-3 font-semibold">
+                    <dt>Updated crew charges</dt><dd>{view.stagedTotalLabel}</dd>
+                  </div>
+                </>
               ) : null}
-            </div>
-            <span className="rounded-full bg-success-surface px-2.5 py-1 text-xs font-bold text-success-text ring-1 ring-inset ring-success-line">
-              Vsolve payment received
-            </span>
-          </div>
-
-          <dl className="mt-3 divide-y divide-line rounded-control border border-line">
-            <PaymentRow
-              label={crewPayment === null ? receipt.purpose : "V Solve Hub booking fee"}
-              amount={receipt.amountLabel}
-              detail={`Receipt ${receipt.number}${receipt.paidOn === null ? "" : ` · ${receipt.paidOn}`}`}
-            />
-            {crewPayment !== null ? (
-              <PaymentRow
-                label="Paid directly to crew"
-                amount={crewPayment.directAmountLabel}
-                detail={crewPayment.statusLabel}
-              />
-            ) : null}
-          </dl>
-
-          <div className="mt-3">
-            <Link href={receiptHref(engagementId)} className={buttonStyles({ variant: "outline", size: "sm" })}>
-              {crewPayment === null ? "View receipt" : "View payment record"}
+            </dl>
+            <PendingExtraSummary amendment={pendingAmendment} />
+            <Link href={receiptHref(engagementId)} className={buttonStyles({ variant: "outline", size: "sm", className: "my-4 min-h-11 w-full gap-2" })}>
+              <ReceiptText className="size-4" aria-hidden />View payment record
             </Link>
-          </div>
-          {crewPayment !== null ? <WageLine className="mt-3" /> : null}
+            <BookingDetails className="group border-t border-line">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded text-sm font-medium text-text focus-visible:outline-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden">
+                <Wallet className="size-4" aria-hidden />Payment details
+                <ChevronDown className="ml-auto size-4 transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <p className="mb-3 break-words text-xs leading-5 text-text-secondary">Receipt {receipt.number}{receipt.paidOn !== null ? <> &middot; Paid {receipt.paidOn}</> : null}</p>
+              <WageLine className="mb-3 text-xs" />
+            </BookingDetails>
+          </div> : (
+            <div className="pb-4">
+              <h2 className="text-sm font-semibold text-text">Payment receipt</h2>
+              <p className="text-xs text-success-text">Vsolve payment received</p>
+              <dl className="my-4 border-y border-line">
+                <PaymentRow label={receipt.purpose} amount={receipt.amountLabel}
+                  detail={receipt.paidOn ? `Paid \u00b7 ${receipt.paidOn}` : "Paid"} confirmed />
+              </dl>
+              <PendingExtraSummary amendment={pendingAmendment} />
+              <Link href={receiptHref(engagementId)} className={buttonStyles({ variant: "outline", className: "w-full" })}>View receipt</Link>
+            </div>
+          )}
         </div>
       </Wrapper>
     );
@@ -197,10 +206,10 @@ function DocumentReceipt({
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line p-5">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.09em] text-text-secondary">
-                Entire booking
+                {view.amendmentDeltaPaise ? "Original booking total" : "Entire booking"}
               </p>
               <p className="mt-1 text-sm leading-6 text-text-secondary">
-                One record, split by who received each payment.
+                Booking fee and original crew charges.
               </p>
             </div>
             <p data-numeric className="text-3xl font-extrabold leading-none tracking-tight text-text">
@@ -233,12 +242,12 @@ function DocumentReceipt({
         {crewPayment !== null ? (
           <div className="border-t border-line p-5">
             <h2 className="text-xs font-extrabold uppercase tracking-[0.09em] text-text-secondary">
-              Paid directly to crew
+              {crewPayment.allDaysConfirmed ? "Paid directly to crew" : "Crew payment"}
             </h2>
             <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
               <p className="text-sm font-semibold text-text">{crewPayment.statusLabel}</p>
               <p data-numeric className="text-xl font-extrabold text-text">
-                {crewPayment.directAmountLabel}
+                {view.amendmentDeltaPaise ? view.stagedTotalLabel : crewPayment.directAmountLabel}
               </p>
             </div>
             {crewPayment.days.length > 0 ? (
@@ -310,14 +319,14 @@ function BackLink({ engagementId }: { engagementId: string }) {
   );
 }
 
-function PaymentRow({ label, amount, detail }: { label: string; amount: string; detail: string }) {
+function PaymentRow({ label, amount, detail, confirmed = false }: { label: string; amount: string; detail: string; confirmed?: boolean }) {
   return (
-    <div className="flex items-start justify-between gap-3 px-3 py-2.5">
+    <div className="flex items-start justify-between gap-4 py-4">
       <div className="min-w-0">
         <dt className="text-sm font-semibold text-text">{label}</dt>
-        <dd className="mt-0.5 text-xs leading-5 text-text-secondary">{detail}</dd>
+        <dd className={`mt-1 break-words text-xs leading-5 ${confirmed ? "text-success-text" : "text-text-secondary"}`}>{detail}</dd>
       </div>
-      <dd data-numeric className="shrink-0 text-sm font-bold text-text">
+      <dd data-numeric className="shrink-0 text-sm font-semibold tabular-nums text-text">
         {amount}
       </dd>
     </div>

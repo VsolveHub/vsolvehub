@@ -41,7 +41,7 @@ export function toCrewPaymentRecord(view: CrewPaymentRecordSource): CrewPaymentR
   if (view.crewTerms === null) return null;
 
   const days = view.stages
-    .filter((stage) => stage.status !== "CANCELLED" && stage.shiftSummary !== null)
+    .filter((stage) => stage.status !== "CANCELLED")
     .map((stage): CrewPaymentDay => ({
       stageId: stage.stageId,
       label: stage.label,

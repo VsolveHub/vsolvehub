@@ -1,16 +1,21 @@
 "use client";
 
+import { BookingActionHeading } from "./booking-action-heading";
+
 import { canRecordCrewDay, crewComesLine, describeError, isNotAShiftDay, type ShortfallChoice } from "@vsolve/query";
 import { Button, ConfirmAction, Skeleton, buttonStyles, formatMoney } from "@vsolve/ui";
 import { useState } from "react";
+import { Banknote, Check, Smartphone, CalendarCheck, MapPin, Users, Clock, Wallet } from "lucide-react";
 
 import { useConfirmCrewArrival, useRateCardState, useReportCrewNoShow } from "@/features/crew/queries";
 import { toShiftDayView, type ShiftDayView } from "@/features/shift-day/adapters";
 import { useConfirmDaySettled, useRespondToAttendance, useShiftDay } from "@/features/shift-day/queries";
 import { WageLine } from "@/features/crew/view/wage-line";
 
+import { BookingArrivalUpdate } from "./booking-arrival-update";
+
 import type { AmendmentView, StageView } from "../adapters";
-import { useAcceptAmendment, useDeclineAmendment } from "../queries";
+import { BookingAmendmentRequest as AmendmentRow } from "./booking-amendment-request";
 
 /**
  * The one live card for today's day — screens 6/9/10 of the A3 post-booking
@@ -110,6 +115,7 @@ function TodayCardBody({
   onDone: () => void;
   onNotRight: (shift: ShiftDayView) => void;
 }) {
+  const cardState = `${shift.attendance}-${shift.settlement?.phase ?? ""}`;
   const rateQuery = useRateCardState(requirementId, day.position === 1);
   const arrival = useConfirmCrewArrival();
   const noShow = useReportCrewNoShow();
@@ -147,16 +153,18 @@ function TodayCardBody({
   if (shift.attendance === "not_started" || shift.attendance === "awaiting_arrival") {
     if (isUpcoming) {
       return (
-        <Card>
+        <Card key={cardState}>
           {amendmentRow}
-          <p className="text-base text-text">{crewLine}</p>
-          <p className="mt-1 text-sm text-text-secondary">{crewComesLine(shift.scheduledOn)}</p>
+          <BookingActionHeading icon={CalendarCheck} title="Work scheduled" tone="success">
+            {crewComesLine(shift.scheduledOn)}
+          </BookingActionHeading>
+          {shift.hasCrew ? <p className="mt-3 text-sm text-text-secondary">{crewLine}</p> : null}
         </Card>
       );
     }
     if (!canRecordArrival) {
       return (
-        <Card>
+        <Card key={cardState}>
           {amendmentRow}
           <p className="text-base text-text">{crewLine}</p>
           <p className="mt-1 text-sm text-text-secondary">Not arrived yet.</p>
@@ -164,18 +172,20 @@ function TodayCardBody({
       );
     }
     return (
-      <Card>
+      <Card key={cardState}>
         {amendmentRow}
-        <p className="text-base text-text">{crewLine}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <BookingActionHeading icon={MapPin} title="Has the supervisor arrived?" />
+        {shift.hasCrew ? <p className="mt-1 text-xs text-text-secondary">{crewLine}</p> : null}
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Button
-            onClick={() => arrival.mutate({ requirementId })}
+            className="min-h-11 min-w-0 whitespace-normal px-3 sm:px-5"
+            onClick={() => arrival.mutate({ requirementId }, { onSuccess: onDone })}
             loading={arrival.isPending}
             loadingLabel="Recording"
           >
-            They came
+            Yes, arrived
           </Button>
-          <Button variant="outline" onClick={() => setConfirmingNoShow(true)} disabled={arrival.isPending || noShow.isPending}>
+          <Button className="min-h-11 min-w-0 whitespace-normal px-3 sm:px-5" variant="outline" onClick={() => setConfirmingNoShow(true)} disabled={arrival.isPending || noShow.isPending}>
             Nobody came
           </Button>
         </div>
@@ -199,13 +209,9 @@ function TodayCardBody({
 
   if (shift.attendance === "awaiting_supervisor") {
     return (
-      <Card>
+      <Card key={cardState}>
         {amendmentRow}
-        <p className="text-base text-text">
-          {shift.arrivalConfirmedAt === null
-            ? "Arrived · Supervisor sends the count this evening."
-            : `Arrived ${shift.arrivalConfirmedAt} · Supervisor sends the count this evening.`}
-        </p>
+        <BookingArrivalUpdate arrivedAt={shift.arrivalConfirmedAt} isToday={shift.dayState === "today"} />
       </Card>
     );
   }
@@ -217,7 +223,7 @@ function TodayCardBody({
 
     if (shift.mustChooseShortfall) {
       return (
-        <Card>
+        <Card key={cardState}>
           {amendmentRow}
           <p className="text-base text-text">
             {countLine}
@@ -277,14 +283,20 @@ function TodayCardBody({
     }
 
     return (
-      <Card>
+      <Card key={cardState}>
         {amendmentRow}
-        <p className="text-base text-text">
-          {countLine}
-        </p>
-        <p className="mt-1 text-sm text-text-secondary">Today&apos;s amount {day.amountLabel}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
+        <BookingActionHeading icon={Users} title="Confirm attendance">
+          Your supervisor reported {present} of {expected} workers present.
+        </BookingActionHeading>
+        <dl className="mt-4 rounded-xl bg-[#f7f7f6] px-4 py-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-sm text-text-secondary">Day amount</dt>
+            <dd data-numeric className="shrink-0 text-lg font-semibold tabular-nums text-text">{day.amountLabel}</dd>
+          </div>
+        </dl>
+        <div className="mt-4 grid grid-cols-1 gap-2 min-[380px]:grid-cols-2 sm:flex sm:flex-wrap">
           <Button
+            className="min-h-11 min-w-0 whitespace-normal px-3 text-sm sm:px-5"
             loading={respond.isPending}
             loadingLabel="Confirming"
             onClick={() =>
@@ -301,15 +313,17 @@ function TodayCardBody({
               )
             }
           >
-            Yes, that&apos;s right
+            Confirm attendance
           </Button>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            disabled={respond.isPending}
             onClick={() => onNotRight(shift)}
-            className="text-sm font-semibold text-text-link underline underline-offset-2"
+            className="min-h-11 min-w-0 whitespace-normal px-3 text-sm sm:px-5"
           >
-            Not right?
-          </button>
+            Report a mismatch
+          </Button>
         </div>
       </Card>
     );
@@ -319,78 +333,91 @@ function TodayCardBody({
     const settlement = shift.settlement;
     if (settlement === null) {
       return (
-        <Card>
+        <Card key={cardState}>
           {amendmentRow}
-          <p className="text-base text-text">Confirmed. Today&apos;s amount is being worked out.</p>
+          <p className="text-base text-text">Confirmed. Day amount is being worked out.</p>
         </Card>
       );
     }
 
     if (settlement.phase === "both_agreed") {
       return (
-        <Card>
-          <p className="text-base font-semibold text-text">
-            ✓ {day.label} · {settlement.amountLabel} paid
-          </p>
+        <Card key={cardState}>
+          <BookingActionHeading icon={Check} title="Payment confirmed" tone="success">
+            {day.label} &middot; {settlement.amountLabel} paid
+          </BookingActionHeading>
         </Card>
       );
     }
 
     if (settlement.phase === "you_said_settled") {
       return (
-        <Card>
-          <p className="text-base text-text">You said paid · waiting for {supervisorName.split(" ")[0]}</p>
+        <Card key={cardState}>
+          <BookingActionHeading icon={Clock} title="Waiting for crew confirmation" tone="info">
+            You marked {settlement.amountLabel} as paid. The crew still needs to confirm receipt.
+          </BookingActionHeading>
         </Card>
       );
     }
 
     // `nobody_yet` or the supervisor claimed first — either way, this is the
     // customer's turn to pay. The UPI hand-off moves no money by itself — it
-    // only opens the customer's own app — so "Yes, paid" is the one tap that
+    // only opens the customer's own app — so the confirmation is the one tap that
     // actually calls `useConfirmDaySettled`, and it stands beside both routes
     // to it rather than behind either one.
     return (
-      <Card>
+      <Card key={cardState}>
         {amendmentRow}
-        <p className="text-base font-semibold text-text">{settlement.amountLabel} to pay</p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <BookingActionHeading icon={Wallet} title="Pay your crew" tone="info" />
+            <p data-numeric className="mt-3 text-3xl font-semibold leading-tight tracking-tight tabular-nums text-text sm:text-4xl">{settlement.amountLabel}</p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-success-line bg-success-surface px-2.5 py-1 text-[11px] font-medium text-success-text"><Check className="size-3" aria-hidden />Attendance confirmed</span>
+        </div>
+        {settlement.hasExtras ? <p className="mt-2 text-xs leading-5 text-text-secondary">Includes {settlement.extrasLabel} in approved extras</p> : null}
+        <div className={`mt-4 grid grid-cols-1 gap-2 ${settlement.paymentLink ? "min-[380px]:grid-cols-2" : ""}`}>
           {settlement.paymentLink !== null ? (
-            <a href={settlement.paymentLink} className={buttonStyles({ variant: "primary" })}>
-              Pay on UPI {settlement.amountLabel}
+            <a href={settlement.paymentLink} className={buttonStyles({ variant: "outline", className: "min-h-11 gap-2 whitespace-normal px-3 text-sm" })}>
+              <Smartphone className="size-4 shrink-0" aria-hidden />Pay via UPI
             </a>
           ) : null}
-          <Button variant={settlement.paymentLink === null ? "primary" : "outline"} onClick={() => setPaidCash(true)}>
+          <Button variant="outline" className="min-h-11 gap-2 whitespace-normal px-3 text-sm" disabled={settle.isPending} aria-pressed={paidCash} onClick={() => setPaidCash(true)}>
+            <Banknote className="size-4 shrink-0" aria-hidden />
             Paid cash
           </Button>
         </div>
         {paidCash || settlement.paymentLink !== null ? (
-          <div className="mt-3">
+          <div className="mt-4 border-t border-line pt-4">
+            <p className="mb-3 text-xs leading-5 text-text-secondary">Already paid? Confirm below after the payment is complete.</p>
             <Button
+              className="min-h-11 w-full gap-2 whitespace-normal text-sm"
+              icon={<Check className="size-4 shrink-0" aria-hidden />}
               loading={settle.isPending}
               loadingLabel="Recording"
               onClick={() =>
                 settle.mutate({ engagementId, stageId: day.stageId }, { onSuccess: onDone })
               }
             >
-              Yes, paid
+              Confirm payment made
             </Button>
           </div>
         ) : null}
-        <WageLine className="mt-3" />
+        <WageLine className="mt-3 text-[11px]" />
       </Card>
     );
   }
 
   if (shift.attendance === "you_disputed") {
     return (
-      <Card>
+      <Card key={cardState}>
         <p className="text-base font-semibold text-text">Count disputed · support will call</p>
       </Card>
     );
   }
 
   return (
-    <Card>
+    <Card key={cardState}>
       <p className="text-sm leading-6 text-text-secondary">
         This app cannot describe where today has got to — contact support before you act on it.
       </p>
@@ -398,44 +425,6 @@ function TodayCardBody({
   );
 }
 
-function AmendmentRow({ engagementId, amendment }: { engagementId: string; amendment: AmendmentView }) {
-  const accept = useAcceptAmendment();
-  const decline = useDeclineAmendment();
-  const busy = accept.isPending || decline.isPending;
-
-  return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-control border border-warning-line bg-warning-surface px-3 py-2">
-      <p className="text-sm font-medium text-text">
-        {/* The server's own line ("Overtime: 4 workers x 2 hours"), never a count this
-            screen made up. */}
-        Asks {amendment.kind === "TIME_EXTENSION" ? "extra time" : "a change"}
-        {amendment.lines[0] === undefined ? "" : ` · ${amendment.lines[0].title}`} · {amendment.deltaLabel}
-      </p>
-      <div className="flex shrink-0 gap-2">
-        <Button
-          size="sm"
-          loading={accept.isPending}
-          loadingLabel="Approving"
-          disabled={busy}
-          onClick={() => accept.mutate({ engagementId, amendmentId: amendment.amendmentId })}
-        >
-          Approve
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          loading={decline.isPending}
-          loadingLabel="Declining"
-          disabled={busy}
-          onClick={() => decline.mutate({ engagementId, amendmentId: amendment.amendmentId })}
-        >
-          Decline
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 function Card({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-card border border-line bg-surface p-4">{children}</div>;
+  return <div data-slot="today-card" className="motion-safe:animate-[crew-stage-enter_200ms_ease-out] rounded-xl border border-line bg-surface p-5">{children}</div>;
 }
