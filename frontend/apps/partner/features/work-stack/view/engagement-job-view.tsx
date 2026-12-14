@@ -2,6 +2,7 @@
 
 import { isMaterialAdvance, orderedStages, realDays } from "@vsolve/query";
 import { Badge, buttonStyles, cn, formatMoney, useT } from "@vsolve/ui";
+import { ChevronRight, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -30,7 +31,9 @@ import {
   nextCrewAction,
   type DayChipTone,
 } from "../model/day-chip";
+import { CompletedCrewDay } from "./completed-crew-day";
 import { JobTermsChips } from "./job-terms";
+import { WorkLocationText } from "./work-location-text";
 
 /**
  * The M2 engagement job screen.
@@ -103,13 +106,6 @@ function mapHref(address: NonNullable<Engagement["site_address"]>): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressText(address))}`;
 }
 
-function shortAddress(address: NonNullable<Engagement["site_address"]>): string {
-  return [address.line1, address.line2, address.locality]
-    .map((part) => part.trim())
-    .filter((part) => part !== "")
-    .join(", ");
-}
-
 function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
   const t = useT();
   const [problemOpen, setProblemOpen] = useState(false);
@@ -134,46 +130,67 @@ function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
           ) : null}
         </HubHeader>
 
-        <div className="flex flex-1 flex-col gap-2.5 px-4 pt-4 pb-5">
+        <div className="mx-auto grid w-full max-w-5xl flex-1 content-start grid-cols-1 items-start gap-4 px-4 pt-4 pb-6 sm:px-6 md:grid-cols-2 md:gap-5 lg:px-8">
+          <div className="flex min-w-0 flex-col gap-4">
           {customer ? (
-            <p className="text-xl font-bold leading-tight text-text">{customer.name}</p>
+            <div className="px-0.5">
+              <p className="text-xs font-bold uppercase tracking-wide text-text-muted">{t("work.engagementJob.customerLabel")}</p>
+              <p className="mt-0.5 break-words text-xl font-bold leading-tight text-text">{customer.name}</p>
+            </div>
           ) : null}
 
-          {address ? (
-            <ContactRow icon="distance" text={shortAddress(address)}>
-              <a
-                href={mapHref(address)}
-                target="_blank"
-                rel="noreferrer"
-                className={buttonStyles({ variant: "outline", size: "sm" })}
-              >
-                {t("work.engagementJob.map")}
-              </a>
-            </ContactRow>
-          ) : (
-            <p className="text-sm leading-5 text-text-secondary">
-              {t("work.engagementJob.addressLocked")}
-            </p>
-          )}
+          <div className="rounded-card border border-line bg-surface p-4 shadow-xs">
+            {address ? (
+              <div>
+                <div className="flex items-start gap-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-selected-surface text-action-secondary">
+                    <Pictogram name="distance" size="sm" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-text-muted">{t("work.engagementJob.siteLabel")}</p>
+                    <WorkLocationText address={addressText(address)} />
+                  </div>
+                </div>
+                <a
+                  href={mapHref(address)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={buttonStyles({ variant: "outline", size: "sm", block: true, className: "mt-3" })}
+                >
+                  {t("work.engagementJob.map")}
+                </a>
+              </div>
+            ) : (
+              <p className="text-sm leading-5 text-text-secondary">{t("work.engagementJob.addressLocked")}</p>
+            )}
 
-          {customer && customer.phone.trim() !== "" ? (
-            <ContactRow icon="call" text={customer.name}>
-              <a href={`tel:${customer.phone}`} className={buttonStyles({ variant: "outline", size: "sm" })}>
-                {t("work.engagementJob.call")}
-              </a>
-            </ContactRow>
-          ) : null}
+            {customer && customer.phone.trim() !== "" ? (
+              <div className="mt-4 flex items-center gap-3 border-t border-line pt-4">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-selected-surface text-action-secondary">
+                  <Pictogram name="call" size="sm" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-text-muted">{t("work.engagementJob.contactLabel")}</p>
+                  <p className="truncate text-sm font-semibold text-text">{customer.name}</p>
+                </div>
+                <a href={`tel:${customer.phone}`} className={buttonStyles({ variant: "outline", size: "sm" })}>
+                  {t("work.engagementJob.call")}
+                </a>
+              </div>
+            ) : null}
+          </div>
 
-          <div className="rounded-card border border-line bg-surface px-3.5 py-3">
+          <div className="rounded-card border border-line bg-surface p-4 shadow-xs">
             {terms ? (
               <>
-                <p className="text-lg font-extrabold leading-tight tabular-nums text-text">
-                  {t("work.engagementJob.toYouPerHead", {
-                    total: formatMoney(terms.lead_receipt_paise),
-                    perHead: formatMoney(terms.per_worker_day_paise),
-                  })}
+                <p className="text-xs font-bold uppercase tracking-wide text-text-muted">{t("work.engagementJob.earningsLabel")}</p>
+                <p className="mt-1 text-2xl font-extrabold leading-tight tabular-nums text-text">
+                  {t("work.engagementJob.toYou", { total: formatMoney(terms.lead_receipt_paise) })}
                 </p>
-                <p className="mt-0.5 text-sm leading-5 text-text-secondary">
+                <p className="mt-1 text-sm font-semibold text-text-secondary">
+                  {t("work.engagementJob.perHeadDay", { perHead: formatMoney(terms.per_worker_day_paise) })}
+                </p>
+                <p className="mt-3 border-t border-line pt-3 text-sm leading-5 text-text-secondary">
                   {t("work.engagementJob.customerPaysEvening")}
                 </p>
               </>
@@ -183,25 +200,39 @@ function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
               </p>
             )}
           </div>
+          </div>
 
-          <DayChips stages={stages} hrefFor={dayHref} />
+          <div className="flex min-w-0 flex-col gap-4">
 
-          {terms ? <JobTermsChips terms={terms} /> : null}
+          {stages.length > 0 || terms ? (
+            <div className="rounded-card border border-line bg-surface p-4 shadow-xs">
+              <DayChips stages={stages} hrefFor={dayHref} />
+              {terms ? (
+                <div className={stages.length > 0 ? "mt-3 border-t border-line pt-3" : ""}>
+                  <JobTermsChips terms={terms} />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           {next ? (
             <Link
               href={dayHref(next.stageId)}
-              className="mt-2 flex h-16 items-center justify-center gap-2 rounded-2xl bg-action text-base font-bold text-action-text shadow-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+              className="mt-1 flex min-h-18 items-center justify-between gap-3 rounded-2xl bg-action px-5 py-3 text-action-text shadow-raised transition-colors hover:bg-action-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
             >
-              {next.label}
-              <Pictogram name="go" size="md" />
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold opacity-90">{t("work.engagementJob.nextStep")}</span>
+                <span className="mt-0.5 block text-base font-bold leading-snug">{next.label}</span>
+                <span className="mt-0.5 block text-xs font-semibold opacity-90">{t("work.engagementJob.openDayDetails")}</span>
+              </span>
+              <Pictogram name="go" size="md" className="shrink-0" />
             </Link>
           ) : null}
 
-          <div className="mt-1 flex items-center justify-between gap-3">
+          <div className="mt-1 flex flex-col gap-2">
             <Link
               href={HOW_DAY_HIRE_WORKS_HREF}
-              className="flex items-center gap-1.5 py-1 text-sm font-semibold text-action-secondary underline-offset-2 hover:underline"
+              className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-semibold text-action-secondary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
             >
               <span aria-hidden className="grid h-5 w-5 place-items-center rounded-full border border-current text-xs">
                 i
@@ -211,10 +242,18 @@ function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
             <button
               type="button"
               onClick={() => setProblemOpen(true)}
-              className="flex min-h-11 items-center gap-1.5 rounded-control px-2 text-sm font-bold text-warning-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+              className="flex min-h-16 w-full items-center gap-3 rounded-card border border-warning-line bg-surface p-3.5 text-left shadow-xs transition-colors hover:bg-warning-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
             >
-              <span aria-hidden>⚠</span> {t("work.engagementJob.problem")}
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-warning-surface text-warning-text">
+                <TriangleAlert size={19} aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-text">{t("work.engagementJob.issueHelp")}</span>
+                <span className="mt-0.5 block text-xs leading-5 text-text-secondary">{t("work.engagementJob.issueHint")}</span>
+              </span>
+              <ChevronRight size={18} className="shrink-0 text-text-muted" aria-hidden />
             </button>
+          </div>
           </div>
         </div>
       </main>
@@ -230,7 +269,7 @@ function CrewJobHub({ engagement }: { readonly engagement: Engagement }) {
   );
 }
 
-/** The chips, one per shift-day, scrolling sideways. */
+/** One aligned navigation row per shift-day. */
 function DayChips({
   stages,
   hrefFor,
@@ -245,7 +284,7 @@ function DayChips({
       <h2 className="text-[0.6875rem] font-bold uppercase tracking-[0.06em] text-text-muted">
         {t("work.engagementJob.days")}
       </h2>
-      <div className="-mx-4 mt-1.5 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div className="mt-2 grid gap-2">
         {stages.map((stage) => {
           const chip = describeShiftDay(stage.shift_summary!, t);
           const date =
@@ -258,14 +297,15 @@ function DayChips({
               href={hrefFor(stage.id)}
               aria-label={`${date}, ${cancelled ? t("work.engagementJob.cancelledLower") : chip.label}`}
               className={cn(
-                "flex min-h-14 shrink-0 flex-col justify-center gap-0.5 rounded-2xl border px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+                "flex min-h-14 min-w-0 items-center justify-between gap-3 rounded-xl border px-3 py-3 transition-colors hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
                 cancelled ? "border-line bg-surface-sunken opacity-60" : DAY_CHIP_TONE[chip.tone],
               )}
             >
-              <span className="text-sm font-bold text-text">{date}</span>
-              <span className="max-w-[14ch] truncate text-xs font-semibold">
+              <span className="min-w-0 flex-1 break-words text-sm font-semibold text-text">{date}</span>
+              <span className="max-w-[50%] break-words text-right text-xs font-medium">
                 {cancelled ? t("work.engagementJob.cancelled") : chip.label}
               </span>
+              <ChevronRight className="size-4 shrink-0" aria-hidden />
             </Link>
           );
         })}
@@ -283,39 +323,21 @@ const DAY_CHIP_TONE: Record<DayChipTone, string> = {
   success: "border-success-line bg-success-surface text-success-text",
 };
 
-function ContactRow({
-  icon,
-  text,
-  children,
-}: {
-  readonly icon: PictogramName;
-  readonly text: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div className="flex items-center gap-3 rounded-card border border-line bg-surface px-3.5 py-2.5">
-      <Pictogram name={icon} size="md" className="shrink-0 text-action-secondary" />
-      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text">{text}</span>
-      {children}
-    </div>
-  );
-}
-
-function HubHeader({ title, children }: { readonly title: string; readonly children?: ReactNode }) {
+function HubHeader({ title, subtitle, children }: { readonly title: string; readonly subtitle?: string; readonly children?: ReactNode }) {
   const t = useT();
-  const router = useRouter();
   return (
-    <div className="flex items-center gap-3 bg-[linear-gradient(160deg,var(--color-navy-700)_0%,var(--color-navy-900)_100%)] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4">
-      <button
-        type="button"
-        onClick={() => router.back()}
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-surface/13 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring-inverse"
-      >
-        <Pictogram name="back" size="md" className="text-surface" />
-        <span className="sr-only">{t("common.back")}</span>
-      </button>
-      <h1 className="min-w-0 flex-1 truncate text-lg font-bold leading-tight text-surface">{title}</h1>
-      {children}
+    <div className="bg-[linear-gradient(160deg,var(--color-navy-700)_0%,var(--color-navy-900)_100%)] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-3">
+        <Link
+          href="/home"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-surface/13 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring-inverse"
+        >
+          <Pictogram name="back" size="md" className="text-surface" aria-hidden />
+          <span className="sr-only">{t("common.notFound.backHome")}</span>
+        </Link>
+        <div className="min-w-0 flex-1"><h1 className="break-words text-lg font-bold leading-tight text-surface sm:text-xl">{title}</h1>{subtitle ? <p className="mt-1 break-words text-xs leading-5 text-navy-200">{subtitle}</p> : null}</div>
+        {children ? <div className="ml-auto shrink-0">{children}</div> : null}
+      </div>
     </div>
   );
 }
@@ -336,61 +358,21 @@ function CrewJobSummary({ engagement }: { readonly engagement: Engagement }) {
   const stages = orderedStages(engagement).filter((stage) => stage.shift_summary !== null);
   const collected = collectedDirectlyPaise(stages);
   const customer = engagement.customer_contact;
-  const title = [engagement.service_name || t("work.engagementJob.crewBooking"), customer?.name ?? null]
-    .filter((part): part is string => part !== null)
-    .join(" · ");
-
   return (
     <>
-      <main className="flex min-h-[calc(100dvh-9rem)] flex-col bg-canvas">
-        <HubHeader title={title}>
+      <main className="flex flex-col bg-canvas">
+        <HubHeader title={engagement.service_name || t("work.engagementJob.crewBooking")} subtitle={customer ? `${t("work.engagementJob.customerLabel")}: ${customer.name}` : undefined}>
           <Badge tone="success" dot>
             {t("work.engagementJob.jobComplete")}
           </Badge>
         </HubHeader>
 
-        <div className="flex flex-1 flex-col gap-2.5 px-4 pt-4 pb-5">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pb-4 pt-4 sm:px-6 lg:px-8">
           {stages.length === 0 ? (
             <p className="text-sm leading-5 text-text-secondary">{t("work.engagementJob.noDays")}</p>
           ) : (
-            <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
-              {stages.map((stage) => {
-                const summary = stage.shift_summary!;
-                const settled = summary.settlement_status === "SETTLED";
-                const count =
-                  summary.present_count === null
-                    ? "—"
-                    : t("work.engagementJob.presentOfExpected", {
-                        present: summary.present_count,
-                        expected: summary.expected_count,
-                      });
-                return (
-                  <li key={stage.id} className="flex items-center gap-3 px-3.5 py-2.5 text-sm">
-                    <span className="w-12 shrink-0 font-bold text-text">
-                      {dayChipDate(stage.scheduled_on) ??
-                        t("work.engagementJob.dayPosition", { position: stage.position })}
-                    </span>
-                    <span className="min-w-0 flex-1 text-text-secondary">{count}</span>
-                    <span className="shrink-0 font-bold tabular-nums text-text">
-                      {summary.settlement_amount_paise === null
-                        ? ""
-                        : formatMoney(summary.settlement_amount_paise)}
-                    </span>
-                    <span
-                      className={cn(
-                        "w-14 shrink-0 text-right text-xs font-bold",
-                        settled ? "text-success-text" : "text-text-muted",
-                      )}
-                    >
-                      {settled
-                        ? t("work.engagementJob.paid")
-                        : stage.status === "CANCELLED"
-                          ? t("work.engagementJob.cancelled")
-                          : t("work.engagementJob.open")}
-                    </span>
-                  </li>
-                );
-              })}
+            <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
+              {stages.map((stage) => <li key={stage.id} className="min-w-0"><CompletedCrewDay stage={stage} engagementId={engagement.id} /></li>)}
             </ul>
           )}
 
@@ -402,7 +384,7 @@ function CrewJobSummary({ engagement }: { readonly engagement: Engagement }) {
           )}
         </div>
       </main>
-      <div className="bg-canvas px-4 pb-5">
+      <div className="mx-auto w-full max-w-5xl bg-canvas px-4 pb-4 sm:px-6 lg:px-8">
         <CompletionRating
           subject="engagement"
           id={engagement.id}

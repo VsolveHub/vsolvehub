@@ -250,6 +250,22 @@ export function RequestDetail({
     ? readout !== null || primaryAction !== undefined
     : false;
 
+  // A failed request with no usable history gets one recovery surface. Keep
+  // independently loaded history visible when it contains a real record.
+  if (!isRequestPending && request === null && requestError != null && events.length === 0) {
+    return (
+      <div className="mx-auto w-full max-w-[1170px] px-4 pb-16 pt-4 sm:px-6 lg:px-0">
+        <RequestBreadcrumb current="Request" />
+        <div className="mx-auto mt-10 max-w-xl sm:mt-16">
+          <RequestHeaderError error={requestError} onRetry={onRetryRequest} />
+          <Link href="/requests" className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-text-link hover:underline">
+            <ChevronLeft className="size-4" aria-hidden /> Back to requests
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto w-full max-w-[1170px] px-4 pt-4 pb-28 sm:px-6 sm:pb-12 lg:px-0">
       <RequestBreadcrumb current={request?.title ?? "Request"} />
@@ -530,17 +546,20 @@ function buildReadout(
 }
 
 function RequestHeaderError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const router = useRouter();
   const presentation = describeError(error, "read");
   const retryable = categorizeError(error) !== "forbidden";
+  const contactSupport = presentation.action?.intent === "contact_support";
 
   return (
     <ErrorState
       title={presentation.title}
       message={presentation.message}
       severity={presentation.severity}
-      actionLabel={retryable ? (presentation.action?.label ?? "Try again") : undefined}
-      onAction={retryable ? onRetry : undefined}
+      actionLabel={contactSupport ? "Contact support" : retryable ? "Try again" : undefined}
+      onAction={contactSupport ? () => router.push("/contact") : retryable ? onRetry : undefined}
       reference={presentation.reference}
+      className="shadow-[0_8px_32px_rgba(17,34,57,0.04)]"
     />
   );
 }

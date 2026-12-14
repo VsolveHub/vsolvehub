@@ -1,12 +1,18 @@
 "use client";
 
+import { BookingActionHeading } from "./booking-action-heading";
+
 import { isStageDisputed, isStageTransitionNotAllowed } from "@vsolve/query";
 import { Button, ConfirmAction, ErrorState } from "@vsolve/ui";
 import { useState } from "react";
+import Link from "next/link";
+import { ClipboardCheck, ArrowRight } from "lucide-react";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
 import type { ProjectView } from "@/features/project/adapters";
 import type { EngagementView } from "../adapters";
+import { stageHref } from "@/lib/routes";
+import { toCrewPaymentRecord } from "../model/booking-record";
 import { useAcceptCompletion } from "../queries";
 import type { ModeNouns } from "./engagement-status";
 
@@ -61,6 +67,7 @@ export interface CompletionPanelProps {
   onDone: () => void;
   /** Render the live question as a booking-hub card instead of a page section. */
   embedded?: boolean;
+  onReportProblem?: () => void;
 }
 
 export function CompletionPanel({
@@ -69,6 +76,7 @@ export function CompletionPanel({
   nouns,
   onDone,
   embedded = false,
+  onReportProblem,
 }: CompletionPanelProps) {
   const accept = useAcceptCompletion();
   const [confirming, setConfirming] = useState(false);
@@ -102,19 +110,25 @@ export function CompletionPanel({
 
   const handoverBlocks = project?.handover.blocksCompletion ?? false;
   const blocker = engagement.completionBlocker;
+  const isWorkforce = engagement.mode === "lead_only";
+  const payment = isWorkforce ? toCrewPaymentRecord(engagement) : null;
+  const paymentDay = payment?.days.find((day) => !day.confirmed);
 
   return (
     <section
       aria-labelledby="completion-heading"
       className={
         embedded
-          ? "rounded-card border border-warning-line bg-warning-surface p-4"
+          ? "motion-safe:animate-[crew-stage-enter_200ms_ease-out] min-w-0 rounded-2xl border border-[#f1d7bc] bg-linear-to-br from-[#fffbf5] to-surface p-4 sm:p-6"
           : "mt-8"
       }
     >
-      <h2 id="completion-heading" className="text-lg font-semibold text-text">
-        Is this finished?
-      </h2>
+      {isWorkforce ? (
+        <BookingActionHeading icon={ClipboardCheck} id="completion-heading" title="Is all work complete?">
+          {blocker !== "open_stage" && blocker !== "disputed_stage" && !handoverBlocks
+            ? "Confirm to close this booking. Payment confirmation is separate." : null}
+        </BookingActionHeading>
+      ) : <h2 id="completion-heading" className="text-lg font-semibold tracking-tight text-text">Is this finished?</h2>}
 
       {blocker === "disputed_stage" ? (
         <p className="mt-1 max-w-prose text-sm leading-6 text-text-secondary">
@@ -137,29 +151,34 @@ export function CompletionPanel({
         </p>
       ) : (
         <>
-          <p className="mt-1 max-w-prose text-sm leading-6 text-text-secondary">
-            Every {nouns.stage} on this {nouns.engagement} has been approved and
-            settled. Confirming closes the job and the request it came from. If
-            something is still outstanding, do not confirm — raise a problem on
-            the {nouns.stage} it is about instead, which stops that{" "}
-            {nouns.stage}&apos;s money while we look.
-          </p>
+          {isWorkforce ? (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-[#f7f7f6] px-3 py-2 text-xs">
+              <span className="py-2 font-medium text-text">Crew payment</span>
+              <span className={payment === null ? "text-text-secondary" : payment.allDaysConfirmed ? "rounded-full bg-success-surface px-2 py-1 text-success-text" : "rounded-full bg-warning-surface px-2 py-1 text-warning-text"}>
+                {payment === null ? "Status unavailable" : payment.allDaysConfirmed ? "Confirmed paid" : "Pending"}
+              </span>
+              {paymentDay !== undefined ? (
+                <Link href={stageHref(engagement.engagementId, paymentDay.stageId)} className="inline-flex min-h-11 items-center gap-1 rounded font-semibold text-text-link hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring">
+                  Review<span className="sr-only"> payment status</span><ArrowRight className="size-4" aria-hidden />
+                </Link>
+              ) : null}
+            </div>
+          ) : (
+            <p className="mt-1 max-w-prose text-sm leading-6 text-text-secondary">Every {nouns.stage} on this {nouns.engagement} has been approved and settled. Confirming closes the job and the request it came from. If something is still outstanding, do not confirm ? raise a problem on the {nouns.stage} it is about instead, which stops that {nouns.stage}&apos;s money while we look.</p>
+          )}
 
-          <div className="mt-3">
-            <Button
-              className="w-full sm:w-auto"
-              onClick={() => setConfirming(true)}
-              disabled={accept.isPending}
-            >
-              Confirm it is finished
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <Button className="min-h-11 w-full whitespace-normal sm:w-auto" onClick={() => setConfirming(true)} disabled={accept.isPending}>
+              {isWorkforce ? "Confirm completion" : "Confirm it is finished"}
             </Button>
+            {onReportProblem !== undefined ? <Button variant="ghost" className="min-h-11 w-full whitespace-normal text-sm text-text-secondary sm:w-auto" onClick={onReportProblem} disabled={accept.isPending}>Report unfinished work</Button> : null}
           </div>
 
           <ConfirmAction
             open={confirming}
             onOpenChange={setConfirming}
             title="Confirm this job is finished?"
-            consequence={`This closes the ${nouns.engagement} and the request it came from. You can still read everything that happened, and this does not give up any legal right you have — but the platform stops asking either of you for anything further.${
+            consequence={isWorkforce ? "This closes the booking and its original request. It confirms work completion only; it does not confirm crew payment. Your booking and payment records remain available." : `This closes the ${nouns.engagement} and the request it came from. You can still read everything that happened, and this does not give up any legal right you have — but the platform stops asking either of you for anything further.${
               project === null || project.retention.phase === "none"
                 ? ""
                 : ` Final milestone is approved, and ${project.retention.withheldLabel} of the milestone payout is held pending final release.`
@@ -200,11 +219,11 @@ export function CompletionPanel({
             inline
           />
         </div>
-      ) : (
+      ) : accept.error != null ? (
         <div className="mt-3">
           <AccessRefusal error={accept.error} attempting="close this job" />
         </div>
-      )}
+      ) : null}
     </section>
   );
 }

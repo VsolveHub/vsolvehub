@@ -16,6 +16,16 @@ describe("crew booking payment record", () => {
     leadReceiptLabel: "₹5,100",
   };
 
+  it("does not claim all days are paid when another live day's summary is missing", () => {
+    const record = toCrewPaymentRecord({ crewTerms, stages: [
+      { stageId: "day-1", label: "Day 1", status: "RELEASED", shiftSummary: { settlementStatus: "SETTLED", chip: { label: "Paid" } } },
+      { stageId: "day-2", label: "Day 2", status: "RELEASED", shiftSummary: null },
+    ] });
+    expect(record?.allDaysConfirmed).toBe(false);
+    expect(record?.statusLabel).toBe("1 of 2 days confirmed");
+    expect(record?.days[1]?.statusLabel).toBe("Not confirmed");
+  });
+
   it("shows the whole booking split and does not claim unsettled days are paid", () => {
     const record = toCrewPaymentRecord({
       crewTerms,

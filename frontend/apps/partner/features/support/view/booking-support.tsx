@@ -12,7 +12,7 @@ export function BookingSupport({ reference }: { readonly reference: string }) {
   const subject = encodeURIComponent(`Partner job support · ${reference}`);
 
   return (
-    <Card className="p-0">
+    <Card padding="none">
       <details className="group">
         <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
           <span className="grid size-10 place-items-center rounded-full bg-action-soft text-action">

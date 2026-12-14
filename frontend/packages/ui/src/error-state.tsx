@@ -118,19 +118,18 @@ export function ErrorState({
       role={severity === "info" ? "status" : "alert"}
       aria-live={severity === "info" ? "polite" : "assertive"}
       className={cn(
-        "flex gap-3 rounded-card border",
-        inline ? "p-3 text-sm" : "flex-col items-start p-5 sm:flex-row sm:items-start",
-        styles.container,
+        "flex gap-3 rounded-xl border",
+        inline ? cn("p-3 text-sm", styles.container) : "items-start gap-4 border-line bg-surface p-5 text-text sm:p-7",
         className,
       )}
     >
-      <div className={cn("flex", inline ? "pt-0.5" : "pt-1")}>
+      <div className={cn("flex shrink-0", inline ? "pt-0.5" : cn("rounded-full p-2.5", styles.container))}>
         {icon ?? <SeverityIcon severity={severity} className={styles.icon} />}
       </div>
 
       <div className="min-w-0 flex-1">
         <p className={cn("font-semibold", inline ? "text-sm" : "text-base")}>{title}</p>
-        <p className={cn("mt-1 text-balance opacity-90", inline ? "text-sm" : "text-sm")}>
+        <p className={cn("mt-1 text-sm leading-6", inline ? "opacity-90" : "text-text-secondary")}>
           {message}
         </p>
 
@@ -144,7 +143,7 @@ export function ErrorState({
                 className={cn(
                   "inline-flex min-h-11 items-center justify-center rounded-lg px-4",
                   "text-sm font-semibold",
-                  "bg-white/80 ring-1 ring-current/20",
+                  "border border-line bg-surface text-text",
                   "hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2",
                   "focus-visible:outline-current",
                 )}
@@ -172,10 +171,13 @@ export function ErrorState({
         {reference ? (
           // `break-all`: a Next error digest is 64 unbroken hex characters, which
           // is wider than a 375px viewport and pushes the whole page sideways.
-          <p className="mt-3 font-mono text-xs opacity-70">
-            {tf("ui.errorState.reference", "Reference:")}{" "}
-            <span className="select-all break-all">{reference}</span>
-          </p>
+          <details className="mt-4 text-xs text-text-secondary">
+            <summary className="min-h-8 cursor-pointer py-2 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus-ring">Support details</summary>
+            <p className="mt-1 font-mono leading-5">
+              {tf("ui.errorState.reference", "Reference:")}{" "}
+              <span className="select-all break-all">{reference}</span>
+            </p>
+          </details>
         ) : null}
       </div>
     </div>

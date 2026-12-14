@@ -69,4 +69,19 @@ describe("the work catalogue", () => {
     const [group] = groupByService(services);
     expect(group).toMatchObject({ serviceName: "Gas Stove Repair", variantIds: ["v1", "v2"] });
   });
+
+  it("keeps a service visible when an older catalog response omits its group", () => {
+    const legacyPayload = structuredClone(payload);
+    delete (legacyPayload[0]!.services[0] as { group?: unknown }).group;
+
+    const { services } = workCatalogFrom(legacyPayload);
+    expect(services[0]).toMatchObject({
+      serviceId: "s1",
+      groupId: "s1",
+      groupName: "Gas Stove Repair",
+      groupImageUrl: "",
+      groupIconKey: "",
+      groupDisplayOrder: 0,
+    });
+  });
 });

@@ -2789,8 +2789,8 @@ class Command(BaseCommand):
                     partner=partner,
                     service_area=area,
                     weekday=weekday,
+                    starts_at=SHIFT_START,
                     defaults={
-                        "starts_at": SHIFT_START,
                         "ends_at": SHIFT_END,
                         "is_active": True,
                     },

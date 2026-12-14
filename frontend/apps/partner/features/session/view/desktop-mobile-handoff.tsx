@@ -16,12 +16,14 @@ import { getApiClient } from "@/lib/api/browser";
 import { SITE_URL } from "@/lib/site";
 
 interface DesktopMobileHandoffProps {
+  dayHref?: string;
   application?: Schemas["PartnerApplication"] | null;
   phone?: string | null;
   name?: string | null;
 }
 
 export function DesktopMobileHandoff({
+  dayHref,
   application,
   phone,
   name,
@@ -100,8 +102,7 @@ export function DesktopMobileHandoff({
                 </span>
               </h1>
               <p className="max-w-xl text-base leading-relaxed text-text-secondary sm:text-lg">
-                Jobs, navigation and payouts run on your phone. On a computer you can see your
-                profile and documents.
+                {dayHref ? t("work.shiftDay.desktopReview") : "Use your phone for field work, navigation and payouts. On a computer you can review job records, your profile and documents."}
               </p>
             </div>
 
@@ -147,6 +148,12 @@ export function DesktopMobileHandoff({
                 </div>
               </div>
 
+              {dayHref ? (
+                <Link href={dayHref} className="inline-flex min-h-11 items-center gap-2 font-semibold text-action-secondary underline">
+                  {t("work.engagementJob.viewDayDetails")}
+                  <ArrowRight className="size-4" aria-hidden />
+                </Link>
+              ) : null}
               {/* Bottom Document Review Link */}
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-xs pt-4 border-t border-line">
                 <Link
@@ -159,7 +166,7 @@ export function DesktopMobileHandoff({
                 </Link>
 
                 <span className="text-[11px] text-text-secondary">
-                  Desktop view is restricted to registration, profile & documents.
+                  Crew changes, attendance updates and payouts require your phone.
                 </span>
               </div>
             </div>

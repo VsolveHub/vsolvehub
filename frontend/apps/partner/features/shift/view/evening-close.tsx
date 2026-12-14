@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, ChoiceChips, Disclosure, ErrorState, QuantityStepper, cn, formatMoney, useT } from "@vsolve/ui";
+import { Button, ErrorState, QuantityStepper, cn, formatMoney, useT } from "@vsolve/ui";
 import {
   attendanceCeiling,
   describeError,
@@ -10,7 +10,8 @@ import {
   shiftAddOns,
   shiftOvertime,
 } from "@vsolve/query";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { Check, ChevronDown, Plus } from "lucide-react";
 
 import { Pictogram } from "@/components/pictogram";
 
@@ -35,7 +36,7 @@ import { ExtraHoursPicker } from "./extra-hours-picker";
  * multiply it by the count in front of the supervisor, and the settled figure
  * is still the server's `amount_paise` once the customer answers. Overtime is
  * a proposal at the published hourly rate — unapproved overtime is not paid,
- * which is why its line says "pending" and the collect line is a range.
+ * which is why the base amount and extras needing approval are shown separately.
  *
  * `shift_ended_at` is never captured here: the server settles at the standard
  * shift and flags the day for review, which is a note and not a dispute.
@@ -161,7 +162,7 @@ export function EveningClose({ day, scope, canConfirm, canPropose, customerFirst
         {t("work.eveningClose.heading", { day: dayName })}
       </h2>
 
-      <div id={WHO_CAME_ID} className="flex flex-col gap-2 scroll-mt-4">
+      <div id={WHO_CAME_ID} className="flex scroll-mt-4 flex-col gap-3 rounded-xl border border-line bg-surface p-4">
         <div className="flex items-center justify-between">
           <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{t("work.eveningClose.whoCame")}</p>
           <p className="text-sm font-semibold tabular-nums text-text">
@@ -171,7 +172,7 @@ export function EveningClose({ day, scope, canConfirm, canPropose, customerFirst
           </p>
         </div>
         {crew.length > 0 ? (
-          <div className="flex flex-wrap gap-2">
+          <div className="grid gap-2">
             {crew.map((member, index) => {
               const key = crewKey(member, index);
               const came = !absent.includes(key);
@@ -185,11 +186,11 @@ export function EveningClose({ day, scope, canConfirm, canPropose, customerFirst
                   className={cn(
                     CHIP,
                     came
-                      ? "border-selected bg-selected-surface font-semibold text-text"
+                      ? "border-selected/30 bg-selected-surface font-semibold text-text"
                       : "border-line-strong bg-surface text-text-secondary line-through",
                   )}
                 >
-                  {member.display_name}
+                  <span className="min-w-0 flex-1 break-words text-left">{member.display_name}</span>
                   <Pictogram name={came ? "yes" : "no"} size="xs" className={came ? "text-action" : "text-text-muted"} />
                 </button>
               );
@@ -210,7 +211,7 @@ export function EveningClose({ day, scope, canConfirm, canPropose, customerFirst
       </div>
 
       {overtime.hourlyPaise === null ? null : (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{t("work.eveningClose.extraHoursQ")}</p>
           <ExtraHoursPicker
             label={t("work.eveningClose.extraHoursLabel")}
@@ -220,43 +221,41 @@ export function EveningClose({ day, scope, canConfirm, canPropose, customerFirst
             disabled={record.isPending || propose.isPending || !canPropose}
           />
           {overtimeHours > 0 ? (
-            <p className="text-sm text-text-secondary">
-              {t("work.eveningClose.overtimeMaths", {
-                hours: overtimeHours,
-                present,
-                rate: formatMoney(overtime.hourlyPaise ?? 0),
-                amount: formatMoney(overtimePaise),
-              })}
-            </p>
+            <div className="rounded-lg border border-line bg-surface-sunken px-3 py-3">
+              <p className="text-xs leading-5 text-text-secondary">
+                {t("work.eveningClose.overtimeBreakdown", {
+                  hours: overtimeHours,
+                  present,
+                  rate: formatMoney(overtime.hourlyPaise ?? 0),
+                })}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold tabular-nums text-text">{formatMoney(overtimePaise)}</p>
+                <span className="rounded-full border border-warning-line bg-warning-surface px-2 py-1 text-[11px] font-medium text-warning-text">{t("work.eveningClose.approvalRequired")}</span>
+              </div>
+            </div>
           ) : null}
         </div>
       )}
 
-      <dl className="flex flex-col gap-1 rounded-control border border-line bg-surface-sunken px-3 py-2 text-sm">
-        <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{t("work.eveningClose.todaysAmount")}</p>
-        <div className="flex justify-between gap-2">
-          <dt className="text-text-secondary">
-            {present} × {formatMoney(day.per_worker_paise)}
-          </dt>
-          <dd className="font-semibold tabular-nums text-text">{formatMoney(basePaise)}</dd>
-        </div>
-        {overtimeHours > 0 ? (
-          <div className="flex justify-between gap-2">
-            <dt className="text-text-secondary">{t("work.eveningClose.overtimeLine", { hours: overtimeHours })}</dt>
-            <dd className="tabular-nums text-text-secondary">
-              {formatMoney(overtimePaise)} <span className="text-xs">{t("work.eveningClose.pending")}</span>
-            </dd>
+      <ExtrasDisclosure day={day} scope={scope} canPropose={canPropose && !record.isPending && !propose.isPending} customerFirstName={customerFirstName} addOnsOnly />
+
+      <section aria-labelledby="day-amount-heading" className="rounded-xl border border-line bg-surface p-4">
+        <h3 id="day-amount-heading" className="mb-3 text-xs font-semibold uppercase tracking-wide text-text-muted">{t("work.eveningClose.todaysAmount")}</h3>
+        <dl className="space-y-3 text-sm">
+          <div className="flex items-start justify-between gap-3">
+            <dt className="text-text-secondary">{t("work.eveningClose.baseDayAmount")}<span className="mt-1 block text-xs text-text-muted">{present} &times; {formatMoney(day.per_worker_paise)}</span></dt>
+            <dd className="shrink-0 font-semibold tabular-nums text-text">{formatMoney(basePaise)}</dd>
           </div>
-        ) : null}
-        <div className="flex justify-between gap-2 border-t border-line pt-1">
-          <dt className="font-semibold text-text">{t("work.eveningClose.collectFrom", { name: customerFirstName })}</dt>
-          <dd className="font-semibold tabular-nums text-text">
-            {overtimePaise > 0
-              ? `${formatMoney(basePaise)}–${formatMoney(basePaise + overtimePaise)}`
-              : formatMoney(basePaise)}
-          </dd>
-        </div>
-      </dl>
+          {overtimeHours > 0 ? (
+            <div className="flex items-start justify-between gap-3 border-t border-line pt-3">
+              <dt className="text-text-secondary">{t("work.eveningClose.overtimeLine", { hours: overtimeHours })}<span className="mt-1 block text-xs text-warning-text">{t("work.eveningClose.approvalRequired")}</span></dt>
+              <dd className="shrink-0 font-medium tabular-nums text-text-secondary">{formatMoney(overtimePaise)}</dd>
+            </div>
+          ) : null}
+        </dl>
+        <p className="mt-3 border-t border-line pt-3 text-xs leading-5 text-text-secondary">{t("work.eveningClose.reviewNote", { name: customerFirstName })}</p>
+      </section>
 
       {canConfirm ? (
         <Button
@@ -268,7 +267,7 @@ export function EveningClose({ day, scope, canConfirm, canPropose, customerFirst
           loadingLabel={t("work.eveningClose.sending")}
           disabled={record.isPending || propose.isPending}
         >
-          {t("work.eveningClose.sendTo", { name: customerFirstName })}
+          {t("work.eveningClose.sendSummary")}
         </Button>
       ) : (
         <p className="text-sm text-text-secondary">{t("work.eveningClose.cannotConfirm")}</p>
@@ -276,7 +275,6 @@ export function EveningClose({ day, scope, canConfirm, canPropose, customerFirst
 
       {record.isError ? <AttendanceFailure error={record.error} /> : null}
 
-      <ExtrasDisclosure day={day} scope={scope} canPropose={canPropose} customerFirstName={customerFirstName} addOnsOnly />
     </section>
   );
 }
@@ -301,6 +299,7 @@ export function ExtrasDisclosure({
   readonly addOnsOnly?: boolean;
 }) {
   const t = useT();
+  const addOnGroup = useId();
   const propose = useProposeShiftExtra(scope);
   const addOns = shiftAddOns(day);
   const overtime = shiftOvertime(day);
@@ -319,12 +318,15 @@ export function ExtrasDisclosure({
   const chosen = addOns.find((addOn) => addOn.code === code) ?? null;
 
   return (
-    <Disclosure summary={
-        offersOvertime
-          ? t("work.eveningClose.extras.summaryWithOvertime")
-          : t("work.eveningClose.extras.summary")
-      }>
-      <div className="flex flex-col gap-4 py-2">
+    <details className="group rounded-xl border border-line bg-surface">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-sunken text-text-secondary"><Plus className="size-4" aria-hidden /></span>
+        <span className="min-w-0 flex-1">{offersOvertime ? t("work.eveningClose.extras.summaryWithOvertime") : t("work.eveningClose.extras.sectionTitle")}</span>
+        {chosen !== null ? <span className="size-2 shrink-0 rounded-full bg-action" aria-hidden /> : null}
+        <ChevronDown className="size-4 shrink-0 text-text-muted transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="flex flex-col gap-4 border-t border-line p-4">
+        <p className="text-xs leading-5 text-text-secondary">{t("work.eveningClose.extras.description", { name: customerFirstName })}</p>
         {offersOvertime ? (
           <div className="flex flex-col gap-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{t("work.eveningClose.extras.extraHours")}</p>
@@ -362,23 +364,30 @@ export function ExtrasDisclosure({
 
         {addOns.length === 0 ? null : (
           <div className="flex flex-col gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{t("work.eveningClose.extras.addOn")}</p>
-            <ChoiceChips
-              label={t("work.eveningClose.extras.whichAddOn")}
-              name="add-on-code"
-              options={addOns.map((addOn) => ({
-                value: addOn.code,
-                label: addOn.code.replace(/[_-]+/g, " "),
-                description: t("work.eveningClose.extras.perWorkerDay", {
-                  amount: formatMoney(addOn.ratePaise),
-                }),
-              }))}
-              value={code}
-              onChange={setCode}
-              disabled={propose.isPending}
-            />
+            <fieldset className="min-w-0 space-y-2">
+              <legend className="sr-only">{t("work.eveningClose.extras.whichAddOn")}</legend>
+              {addOns.map((addOn) => (
+                <label key={addOn.code} className={cn(
+                  "flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60",
+                  code === addOn.code ? "border-action/40 bg-action-soft" : "border-line bg-surface hover:bg-surface-hover",
+                )}>
+                  <input type="radio" name={addOnGroup} value={addOn.code} checked={code === addOn.code} onChange={() => setCode(addOn.code)} disabled={propose.isPending} className="peer sr-only" />
+                  <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-full border", code === addOn.code ? "border-action bg-action text-white" : "border-line-strong bg-surface")}>
+                    {code === addOn.code ? <Check className="size-3" strokeWidth={2.5} /> : null}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words text-sm font-medium leading-5 text-text">{addOnTitle(addOn.code)}</span>
+                    <span className="mt-1 block text-xs leading-5 text-text-secondary">{t("work.eveningClose.extras.perWorkerDay", { amount: formatMoney(addOn.ratePaise) })}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
             {chosen === null ? null : (
-              <>
+              <div className="mt-2 space-y-3 rounded-lg border border-line bg-surface-sunken p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="min-w-0 break-words text-sm font-semibold text-text">{addOnTitle(chosen.code)}</p>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums text-text">{formatMoney(chosen.ratePaise * workerDays)}</span>
+                </div>
                 <QuantityStepper
                   label={t("work.eveningClose.extras.workerDays")}
                   value={workerDays}
@@ -391,6 +400,8 @@ export function ExtrasDisclosure({
                 <Button
                   type="button"
                   variant="secondary"
+                  block
+                  className="min-h-11 whitespace-normal text-center"
                   onClick={() =>
                     propose.mutate(
                       {
@@ -410,12 +421,12 @@ export function ExtrasDisclosure({
                   loading={propose.isPending}
                   loadingLabel={t("work.eveningClose.sending")}
                 >
-                  {t("work.eveningClose.extras.askAmount", {
+                  {t("work.eveningClose.extras.requestApproval", {
                     name: customerFirstName,
                     amount: formatMoney(chosen.ratePaise * workerDays),
                   })}
                 </Button>
-              </>
+              </div>
             )}
           </div>
         )}
@@ -423,8 +434,13 @@ export function ExtrasDisclosure({
         {propose.isSuccess ? <p className="text-sm text-text-secondary">{t("work.eveningClose.extras.sent", { name: customerFirstName })}</p> : null}
         {propose.isError ? <ExtraFailure error={propose.error} /> : null}
       </div>
-    </Disclosure>
+    </details>
   );
+}
+
+function addOnTitle(code: string): string {
+  const label = code.replace(/[_-]+/g, " ").replace(/ per worker day$/i, "").trim();
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 function AttendanceFailure({ error }: { readonly error: unknown }) {

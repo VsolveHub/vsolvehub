@@ -63,6 +63,21 @@ function renderDetail(props: Partial<Parameters<typeof RequestDetail>[0]> = {}) 
 }
 
 describe("the two reads fail independently", () => {
+  it("shows one recovery panel when both reads fail without a usable record", () => {
+    renderDetail({
+      request: null,
+      requestError: new ApiNetworkError("offline", null),
+      events: [],
+      timelineError: new ApiNetworkError("offline", null),
+    });
+
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.queryByText("What has happened")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nobody sees your phone number/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /back to requests/i })).toHaveAttribute("href", "/requests");
+    expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
+  });
+
   it("still states the closure when the timeline will not load", () => {
     renderDetail({ events: [], timelineError: new ApiNetworkError("offline", null) });
 
