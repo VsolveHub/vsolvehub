@@ -60,3 +60,11 @@ export function assignFeaturedSlot(slotId: string, propertyId: string | null) {
     ),
   );
 }
+
+export type HostPayment = Schemas["HostPayment"];
+export const HOST_PAYMENTS_KEY = ["partner-stays", "payments"] as const;
+
+/** What the host has paid: plans and featured slots, newest first. */
+export function fetchHostPayments() {
+  return request(() => getApiClient().GET("/api/v1/partner/stays/payments"));
+}

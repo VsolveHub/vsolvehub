@@ -254,12 +254,12 @@ describe("the specialty nav is specialised per workspace", () => {
   });
 
   it("gives each host their own Bookings, never the other's", () => {
-    // Rentals have a paid Bookings list; stays are enquiry-only and have none. A stay
-    // host must never be offered the rental one.
+    // Each host's Bookings is their own: a stay host must never be offered the rental one.
     const stayHrefs = STAY_TAP_FIRST_NAV.map((item) => item.href);
     const rentalHrefs = RENTAL_TAP_FIRST_NAV.map((item) => item.href);
 
-    expect(stayHrefs).not.toContain("/stays/bookings");
+    expect(stayHrefs).toContain("/stays/bookings");
+    expect(stayHrefs).not.toContain("/money");
     expect(stayHrefs).not.toContain("/rentals/bookings");
     expect(rentalHrefs).toContain("/rentals/bookings");
     expect(rentalHrefs).not.toContain("/stays/bookings");
@@ -272,7 +272,7 @@ describe("the specialty nav is specialised per workspace", () => {
     const stayDock = dockNavFor(STAY_TAP_FIRST_NAV).map((item) => item.href);
     const rentalDock = dockNavFor(RENTAL_TAP_FIRST_NAV).map((item) => item.href);
 
-    expect(stayDock).toEqual(["/home", "/stays", "/money", "#notifications", "/me"]);
+    expect(stayDock).toEqual(["/home", "/stays", "/stays/bookings", "#notifications", "/me"]);
     expect(rentalDock).toEqual(["/home", "/rentals", "/money", "#notifications", "/me"]);
   });
 
@@ -283,7 +283,7 @@ describe("the specialty nav is specialised per workspace", () => {
       "/stays",
       "/stays/enquiries",
       "/stays/visits",
-      "/money",
+      "/stays/bookings",
       "#notifications",
       "/me",
     ]);

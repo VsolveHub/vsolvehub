@@ -99,6 +99,15 @@ payouts end to end, **including** `backend/**`, `contracts/openapi/**` and their
 `PAYOUT_PROVIDER=cashfree` adapter beside RazorpayX, its webhook, settings and guards. It is that
 scope only, not a general transfer of backend ownership; the owner-run test rule still applies.
 
+#### Stays booking and availability — owner directive, 14 December 2026
+
+The owner directed Claude to build proposal 0034 (Stays booking and availability v1) end to end,
+**including** `backend/**`, `contracts/openapi/**` and their tests: shared room and bed holds for
+every booking source, booking lifecycle, manual bookings, Ops booking controls, review
+eligibility and moderation, the partner Home plan strip and the web screens. It is that scope
+only, not a general transfer of backend ownership; the owner-run test rule still applies.
+Mobile screens stay with the Mobile developer.
+
 ### Mobile apps (Customer + Partner) — owner directive, 30 September 2026
 
 The owner assigned the native mobile apps, **including the backend work they need**, to the

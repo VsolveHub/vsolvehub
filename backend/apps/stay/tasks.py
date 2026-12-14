@@ -28,6 +28,24 @@ def process_stay_monetisation() -> int:
 
 
 @shared_task
+def process_stay_bookings() -> int:
+    """Hourly: complete stays whose move-out has come, remind hosts 3 days before a move-out,
+    ask guests for a review once per stay, and refresh the rooms-free-today counts."""
+    from apps.stay.bookings import (  # noqa: PLC0415
+        complete_past_bookings,
+        remind_ending_bookings,
+        request_reviews,
+    )
+    from apps.stay.models import Unit  # noqa: PLC0415
+    from apps.stay.services import sync_unit_rooms  # noqa: PLC0415
+
+    done = complete_past_bookings() + remind_ending_bookings() + request_reviews()
+    for unit in Unit.objects.filter(rooms__isnull=False).distinct():
+        sync_unit_rooms(unit)
+    return done
+
+
+@shared_task
 def process_stay_subscription_expiries() -> int:
     """Move ACTIVE -> GRACE, and GRACE -> EXPIRED (pausing live properties)."""
     return expire_stay_subscriptions()

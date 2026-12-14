@@ -255,8 +255,9 @@ def test_partner_listing_actions_over_http(world):
 
 
 @pytest.mark.django_db
-def test_booked_enquiries_do_not_block_new_ones(world):
-    """Stays are arranged by phone: the host decides, the calendar does not refuse guests."""
+def test_a_booked_room_refuses_a_second_enquiry_for_the_same_dates(world):
+    """Proposal 0034: booking an enquiry holds the room for its dates, so the only room of the
+    type cannot be enquired for or booked twice over them."""
     prop = _live(world, quantity=1)
     check_in, check_out = _dates()
     first = create_enquiry(
@@ -265,13 +266,9 @@ def test_booked_enquiries_do_not_block_new_ones(world):
     confirm_enquiry(enquiry=first, host=world["host"])
     other = User.objects.create(phone_number="+919955550003", full_name="Guest Two")
 
-    second = create_enquiry(
-        customer=other, property_id=prop.id, check_in=check_in, check_out=check_out
-    )
-    confirm_enquiry(enquiry=second, host=world["host"])
-
-    second.refresh_from_db()
-    assert second.status == StayEnquiry.Status.CONFIRMED
+    with pytest.raises(StayStateError) as exc:
+        create_enquiry(customer=other, property_id=prop.id, check_in=check_in, check_out=check_out)
+    assert exc.value.code == "dates_unavailable"
 
 
 @pytest.mark.django_db

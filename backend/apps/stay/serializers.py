@@ -61,12 +61,33 @@ def _unit_and_look_name(unit: Unit | None, look: RoomLook | None, *, fallback: s
     return look_display_name(unit=unit, look=look)
 
 
+def _rooms_full_today(unit: Unit) -> set[Any]:
+    """Rooms of the type with no room or bed free today (one query per type)."""
+    from apps.stay import inventory  # noqa: PLC0415
+
+    today = timezone.localdate()
+    holds = inventory.overlapping(
+        inventory.active_holds(unit=unit), today, today + timedelta(days=1)
+    ).values_list("room_id", "bed")
+    sharing = max(int(unit.sharing_count or 1), 1)
+    beds: dict[Any, set[Any]] = {}
+    full: set[Any] = set()
+    for room_id, bed in holds:
+        if bed is None:
+            full.add(room_id)
+        else:
+            beds.setdefault(room_id, set()).add(bed)
+    full.update(room_id for room_id, taken in beds.items() if len(taken) >= sharing)
+    return full
+
+
 def unit_looks(unit: Unit) -> list[dict[str, Any]]:
     """The type's looks with per-look room counts. Reads prefetched ``looks``/``rooms`` when the
     caller loaded them, so a list of properties costs no query per room type."""
     from apps.stay.services import look_display_name  # noqa: PLC0415
 
     rooms = list(unit.rooms.all())
+    taken = _rooms_full_today(unit)
     out = []
     for look in sorted(unit.looks.all(), key=lambda lk: (lk.display_order, lk.created_at)):
         mine = [r for r in rooms if r.look_id == look.id]
@@ -77,7 +98,9 @@ def unit_looks(unit: Unit) -> list[dict[str, Any]]:
                 "display_name": look_display_name(unit=unit, look=look),
                 "display_order": look.display_order,
                 "media": sorted(look.media.all(), key=lambda m: (m.display_order, m.created_at)),
-                "available_count": sum(1 for r in mine if r.status == Room.Status.AVAILABLE),
+                "available_count": sum(
+                    1 for r in mine if r.status == Room.Status.AVAILABLE and r.id not in taken
+                ),
                 "room_count": len(mine),
             }
         )
@@ -161,14 +184,97 @@ class UnitSerializer(serializers.ModelSerializer[Unit]):
         )
 
 
+class RoomBookingSerializer(serializers.Serializer[Any]):
+    """A booking on one room, for the host's room list: "Booked 21 Dec to 20 Jan, Ravi"."""
+
+    id = serializers.UUIDField()
+    bed = serializers.IntegerField(allow_null=True)
+    bed_label = serializers.CharField()
+    check_in = serializers.DateField()
+    check_out = serializers.DateField(allow_null=True)
+    guest_name = serializers.CharField()
+    source = serializers.CharField()  # type: ignore[assignment]
+    needs_dates = serializers.BooleanField()
+
+
 class RoomSerializer(serializers.ModelSerializer[Room]):
-    """One numbered room, as the host manages it. Guests never see room numbers."""
+    """One numbered room, as the host manages it. Guests never see room numbers.
+
+    ``status`` is the host's switch, except that a room switched on whose whole room (or every
+    bed) is taken today reads ``BOOKED``. ``bookings`` lists its current and upcoming stays."""
 
     #: Priced beds/units guests can book online. Zero means this room still needs setup.
     space_count = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+    occupant_name = serializers.SerializerMethodField()
+    booked_at = serializers.SerializerMethodField()
+    #: Current and upcoming stays on this room, soonest first.
+    bookings = serializers.SerializerMethodField()
+    #: Beds in this room (its type's sharing count). 1 for a private room.
+    bed_count = serializers.SerializerMethodField()
 
     def get_space_count(self, obj: Room) -> int:
         return len(obj.spaces.all())
+
+    def _holds(self, obj: Room) -> list[Any]:
+        from apps.stay import inventory  # noqa: PLC0415
+
+        cache = getattr(obj, "_holds_cache", None)
+        if cache is None:
+            today = timezone.localdate()
+            cache = list(
+                inventory.overlapping(inventory.active_holds(room=obj), today, None).order_by(
+                    "check_in", "bed"
+                )
+            )
+            obj._holds_cache = cache  # type: ignore[attr-defined]
+        return cache
+
+    def _today(self, obj: Room) -> list[Any]:
+        today = timezone.localdate()
+        return [h for h in self._holds(obj) if h.check_in <= today]
+
+    @extend_schema_field(serializers.ChoiceField(choices=Room.Status.choices))
+    def get_status(self, obj: Room) -> str:
+        if obj.status != Room.Status.AVAILABLE:
+            return str(obj.status)
+        today = self._today(obj)
+        sharing = max(int(obj.unit.sharing_count or 1), 1)
+        if any(h.bed is None for h in today) or len({h.bed for h in today}) >= sharing:
+            return str(Room.Status.BOOKED)
+        return str(Room.Status.AVAILABLE)
+
+    def get_occupant_name(self, obj: Room) -> str:
+        from apps.stay.bookings import guest_name  # noqa: PLC0415
+
+        return ", ".join(name for h in self._today(obj) if (name := guest_name(h)))
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_booked_at(self, obj: Room) -> Any:
+        today = self._today(obj)
+        return today[0].created_at if today else None
+
+    def get_bed_count(self, obj: Room) -> int:
+        return max(int(obj.unit.sharing_count or 1), 1)
+
+    @extend_schema_field(RoomBookingSerializer(many=True))
+    def get_bookings(self, obj: Room) -> list[dict[str, Any]]:
+        from apps.stay.bookings import guest_name  # noqa: PLC0415
+        from apps.stay.inventory import bed_label  # noqa: PLC0415
+
+        return [
+            {
+                "id": h.id,
+                "bed": h.bed,
+                "bed_label": bed_label(h.bed),
+                "check_in": h.check_in,
+                "check_out": h.check_out,
+                "guest_name": guest_name(h),
+                "source": h.source,
+                "needs_dates": h.needs_dates,
+            }
+            for h in self._holds(obj)
+        ]
 
     class Meta:
         model = Room
@@ -183,6 +289,8 @@ class RoomSerializer(serializers.ModelSerializer[Room]):
             "booked_visit",
             "booked_at",
             "space_count",
+            "bed_count",
+            "bookings",
         )
 
 
@@ -208,12 +316,46 @@ class PropertyMediaSerializer(serializers.ModelSerializer[PropertyMedia]):
         fields = ("id", "url", "caption", "display_order", "created_at")
 
 
+#: Reviews shown on the property page; the rest page in from ``/stays/{id}/reviews``.
+REVIEW_PAGE_SIZE = 10
+
+
 class StayReviewSerializer(serializers.ModelSerializer[StayReview]):
-    customer_name = serializers.CharField(source="customer.full_name", read_only=True)
+    #: First name and last initial ("Ravi K."), never the full name.
+    customer_name = serializers.SerializerMethodField()
+
+    def get_customer_name(self, obj: StayReview) -> str:
+        from apps.stay.reviews import display_name  # noqa: PLC0415
+
+        return display_name(str(getattr(obj.customer, "full_name", "") or ""))
 
     class Meta:
         model = StayReview
         fields = ("id", "rating", "comment", "image_urls", "customer_name", "created_at")
+
+
+class OpsStayReviewSerializer(serializers.ModelSerializer[StayReview]):
+    """Every review, hidden ones too, for moderation. Ops sees the full name."""
+
+    customer_name = serializers.CharField(source="customer.full_name", read_only=True)
+    property_id = serializers.UUIDField(source="property.id", read_only=True)
+    property_title = serializers.CharField(source="property.title", read_only=True)
+
+    class Meta:
+        model = StayReview
+        fields = (
+            "id",
+            "property_id",
+            "property_title",
+            "rating",
+            "comment",
+            "image_urls",
+            "customer_name",
+            "status",
+            "hidden_reason",
+            "hidden_at",
+            "created_at",
+        )
 
 
 def _active_config(obj: Property) -> A9VariantConfiguration | None:
@@ -400,11 +542,15 @@ class PropertySummarySerializer(_PublicIdentityMixin, serializers.ModelSerialize
         reviews = getattr(obj, "_prefetched_objects_cache", {}).get("reviews")
         if reviews is not None:
             return len(reviews)
-        return obj.reviews.count()
+        return obj.reviews.filter(status=StayReview.Status.PUBLISHED).count()
 
     def get_average_rating(self, obj: Property) -> float | None:
         reviews = getattr(obj, "_prefetched_objects_cache", {}).get("reviews")
-        items = list(reviews) if reviews is not None else list(obj.reviews.all())
+        items = (
+            list(reviews)
+            if reviews is not None
+            else list(obj.reviews.filter(status=StayReview.Status.PUBLISHED))
+        )
         if not items:
             return None
         total = sum(int(r.rating) for r in items)
@@ -440,7 +586,11 @@ class PropertySerializer(_PublicIdentityMixin, serializers.ModelSerializer[Prope
     partner_id = serializers.UUIDField(source="host.id", read_only=True)
     host_phone = serializers.SerializerMethodField(help_text="Always empty; see /contact.")
     media = PropertyMediaSerializer(many=True, read_only=True)
-    reviews = StayReviewSerializer(many=True, read_only=True)
+    #: The newest published reviews; the rest come from ``/stays/{id}/reviews``.
+    reviews = serializers.SerializerMethodField()
+    #: Every published review, not only the newest page in ``reviews``.
+    review_count = serializers.SerializerMethodField()
+    average_rating = serializers.SerializerMethodField()
     units = UnitSerializer(many=True, read_only=True)
     booking_mode = serializers.SerializerMethodField()
     price_period = serializers.SerializerMethodField()
@@ -449,6 +599,8 @@ class PropertySerializer(_PublicIdentityMixin, serializers.ModelSerializer[Prope
     highlights = serializers.SerializerMethodField()
     #: True only for the signed-in guest with a confirmed stay here and no review yet.
     can_review = serializers.SerializerMethodField()
+    #: When ``can_review`` is false because the guest's stay has not started: the day it opens.
+    review_opens_on = serializers.SerializerMethodField()
     #: Whether guests can "Schedule a visit": the host switched visits on and set slots.
     visits_offered = serializers.SerializerMethodField()
     #: The host's pin rounded to an area (about 1 km), for a map of where the property is.
@@ -478,6 +630,8 @@ class PropertySerializer(_PublicIdentityMixin, serializers.ModelSerializer[Prope
             "min_stay_nights",
             "media",
             "reviews",
+            "review_count",
+            "average_rating",
             "units",
             "booking_mode",
             "price_period",
@@ -489,6 +643,7 @@ class PropertySerializer(_PublicIdentityMixin, serializers.ModelSerializer[Prope
             "amenities",
             "highlights",
             "can_review",
+            "review_opens_on",
             "visits_offered",
             "area_latitude",
             "area_longitude",
@@ -534,11 +689,43 @@ class PropertySerializer(_PublicIdentityMixin, serializers.ModelSerializer[Prope
         )
         return property_highlights(obj, property_schema)
 
-    def get_can_review(self, obj: Property) -> bool:
-        from apps.stay.services import customer_can_review  # noqa: PLC0415
+    def _review_state(self, obj: Property) -> tuple[bool, Any]:
+        from apps.stay.reviews import review_state  # noqa: PLC0415
 
-        request = self.context.get("request")
-        return customer_can_review(customer=getattr(request, "user", None), prop=obj)
+        cache = self.context.setdefault("_review_state", {})
+        if obj.id not in cache:
+            request = self.context.get("request")
+            cache[obj.id] = review_state(customer=getattr(request, "user", None), prop=obj)
+        state: tuple[bool, Any] = cache[obj.id]
+        return state
+
+    def get_can_review(self, obj: Property) -> bool:
+        return self._review_state(obj)[0]
+
+    @extend_schema_field(serializers.DateField(allow_null=True))
+    def get_review_opens_on(self, obj: Property) -> Any:
+        opens = self._review_state(obj)[1]
+        return opens.isoformat() if opens else None
+
+    @extend_schema_field(StayReviewSerializer(many=True))
+    def get_reviews(self, obj: Property) -> list[dict[str, Any]]:
+        cached = getattr(obj, "_prefetched_objects_cache", {}).get("reviews")
+        rows = (
+            list(cached)[:REVIEW_PAGE_SIZE]
+            if cached is not None
+            else list(
+                obj.reviews.filter(status=StayReview.Status.PUBLISHED).select_related("customer")[
+                    :REVIEW_PAGE_SIZE
+                ]
+            )
+        )
+        return [dict(StayReviewSerializer(row).data) for row in rows]
+
+    def get_review_count(self, obj: Property) -> int:
+        return PropertySummarySerializer.get_review_count(self, obj)  # type: ignore[arg-type]
+
+    def get_average_rating(self, obj: Property) -> float | None:
+        return PropertySummarySerializer.get_average_rating(self, obj)  # type: ignore[arg-type]
 
     @extend_schema_field(AREA_COORDINATE)
     def get_area_latitude(self, obj: Property) -> str | None:
@@ -950,8 +1137,16 @@ class PartnerStayEnquirySerializer(StayEnquirySerializer):
 
 
 class ConfirmEnquirySerializer(serializers.Serializer[dict[str, Any]]):
-    #: The numbered room the guest is taking; it is marked Booked. Optional.
+    #: The numbered room the guest is taking. Required where the property has numbered rooms.
     room_id = serializers.UUIDField(required=False, allow_null=True)
+    #: 1-based bed in a shared room; empty books the whole room.
+    bed = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=50)
+    #: Defaults to the enquiry's move-in.
+    check_in = serializers.DateField(required=False, allow_null=True)
+    #: Defaults to the enquiry's move-out.
+    check_out = serializers.DateField(required=False, allow_null=True)
+    #: A monthly stay with no move-out date.
+    open_ended = serializers.BooleanField(required=False, default=False)
 
 
 class RespondEnquirySerializer(serializers.Serializer[dict[str, Any]]):
@@ -1071,11 +1266,19 @@ class PropertyFloorsSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class MarkRoomBookedSerializer(serializers.Serializer[dict[str, Any]]):
+    """Book this room after a visit (``visit_id``) or for an offline guest (name and mobile)."""
+
     occupant_name = serializers.CharField(
         max_length=120, required=False, allow_blank=True, default=""
     )
+    guest_phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
     #: The accepted visit this booking came from, if any.
     visit_id = serializers.UUIDField(required=False, allow_null=True)
+    bed = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=50)
+    check_in = serializers.DateField(required=False, allow_null=True)
+    #: Empty for an open-ended monthly stay.
+    check_out = serializers.DateField(required=False, allow_null=True)
+    note = serializers.CharField(max_length=480, required=False, allow_blank=True, default="")
 
 
 class HostStaySummarySerializer(serializers.Serializer[dict[str, Any]]):
@@ -1514,3 +1717,120 @@ class OpsStaySubscriptionSerializer(StaySubscriptionSerializer):
 
     class Meta(StaySubscriptionSerializer.Meta):
         fields = (*StaySubscriptionSerializer.Meta.fields, "host_name", "host_phone")
+
+
+class StayBookingSerializer(serializers.Serializer[Any]):
+    """One offline booking (enquiry, visit or manual) with what the card may do next."""
+
+    id = serializers.UUIDField()
+    source = serializers.ChoiceField(choices=("ENQUIRY", "VISIT", "MANUAL"))  # type: ignore[assignment]
+    #: BOOKED, COMPLETED, CANCELLED or NO_SHOW.
+    status = serializers.ChoiceField(choices=("BOOKED", "COMPLETED", "CANCELLED", "NO_SHOW"))
+    #: UPCOMING, ONGOING or ENDED, from the dates.
+    phase = serializers.ChoiceField(choices=("UPCOMING", "ONGOING", "ENDED"))
+    property_id = serializers.UUIDField()
+    property_title = serializers.CharField()
+    unit_id = serializers.UUIDField()
+    unit_name = serializers.CharField()
+    room_id = serializers.UUIDField()
+    room_number = serializers.CharField()
+    bed = serializers.IntegerField(allow_null=True)
+    bed_label = serializers.CharField()
+    check_in = serializers.DateField()
+    check_out = serializers.DateField(allow_null=True)
+    #: The move-out is a placeholder from before dated bookings.
+    needs_dates = serializers.BooleanField()
+    guest_name = serializers.CharField()
+    guest_phone = serializers.CharField()
+    note = serializers.CharField()
+    enquiry_id = serializers.UUIDField(allow_null=True)
+    visit_id = serializers.UUIDField(allow_null=True)
+    #: Which of extend, set_move_out, complete, cancel, no_show apply now.
+    actions = serializers.ListField(child=serializers.CharField())
+    monthly = serializers.BooleanField()
+    created_at = serializers.DateTimeField()
+
+    @staticmethod
+    def row(hold: Any) -> dict[str, Any]:
+        from apps.stay import bookings  # noqa: PLC0415
+        from apps.stay.inventory import bed_label  # noqa: PLC0415
+
+        return {
+            "id": hold.id,
+            "source": hold.source,
+            "status": bookings.booking_status(hold),
+            "phase": bookings.phase(hold),
+            "property_id": hold.property_id,
+            "property_title": hold.property.title,
+            "unit_id": hold.unit_id,
+            "unit_name": hold.unit.name,
+            "room_id": hold.room_id,
+            "room_number": hold.room.number,
+            "bed": hold.bed,
+            "bed_label": bed_label(hold.bed),
+            "check_in": hold.check_in,
+            "check_out": hold.check_out,
+            "needs_dates": hold.needs_dates,
+            "guest_name": bookings.guest_name(hold),
+            "guest_phone": bookings.guest_phone(hold),
+            "note": hold.manual.note if hold.manual is not None else "",
+            "enquiry_id": hold.enquiry_id,
+            "visit_id": hold.visit_id,
+            "actions": bookings.available_actions(hold),
+            "monthly": bookings.is_monthly(hold.property, enquiry=hold.enquiry),
+            "created_at": hold.created_at,
+        }
+
+    def to_representation(self, instance: Any) -> dict[str, Any]:
+        data = instance if isinstance(instance, dict) else self.row(instance)
+        return dict(super().to_representation(data))
+
+
+class BookingDatesSerializer(serializers.Serializer[dict[str, Any]]):
+    """Room, bed and dates of a new booking. ``check_out`` empty = open-ended monthly stay."""
+
+    room_id = serializers.UUIDField(required=False, allow_null=True)
+    #: 1-based bed in a shared room; empty for the whole room.
+    bed = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=50)
+    check_in = serializers.DateField(required=False, allow_null=True)
+    check_out = serializers.DateField(required=False, allow_null=True)
+
+
+class ManualBookingCreateSerializer(BookingDatesSerializer):
+    property_id = serializers.UUIDField()
+    room_id = serializers.UUIDField()
+    check_in = serializers.DateField()
+    guest_name = serializers.CharField(max_length=120)
+    guest_phone = serializers.CharField(max_length=20)
+    note = serializers.CharField(max_length=480, required=False, allow_blank=True, default="")
+
+
+class BookingActionSerializer(serializers.Serializer[dict[str, Any]]):
+    #: For extend / set_move_out. Empty on a monthly stay makes it open-ended.
+    check_out = serializers.DateField(required=False, allow_null=True)
+
+
+class OpsBookingActionSerializer(BookingActionSerializer):
+    reason = serializers.CharField(max_length=240)
+
+
+class OpsReviewActionSerializer(serializers.Serializer[dict[str, Any]]):
+    reason = serializers.CharField(max_length=240, required=False, allow_blank=True, default="")
+
+
+class HostPaymentSerializer(serializers.Serializer[dict[str, Any]]):
+    """One payment a host made to the platform: a plan or a featured slot."""
+
+    id = serializers.UUIDField()
+    kind = serializers.ChoiceField(choices=("PLAN", "FEATURED_SLOT"))
+    item = serializers.CharField()
+    #: For a featured slot: the property in it now, if any.
+    detail = serializers.CharField(allow_blank=True)
+    amount_paise = serializers.IntegerField()
+    refunded_paise = serializers.IntegerField()
+    paid_at = serializers.DateTimeField()
+    starts_at = serializers.DateTimeField(allow_null=True)
+    ends_at = serializers.DateTimeField(allow_null=True)
+    status = serializers.CharField()
+    #: The payment reference to quote to support.
+    reference = serializers.CharField()

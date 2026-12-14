@@ -7,6 +7,8 @@ import uuid
 from typing import Any
 
 from django.conf import settings
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.db import models
 
 from apps.foundation.slugs import slug_base, unique_slug
@@ -302,6 +304,10 @@ class StayEnquiry(models.Model):
         EXPIRED = "EXPIRED", "Expired"
         CONFIRMED = "CONFIRMED", "Confirmed"
         CANCELLED = "CANCELLED", "Cancelled"
+        #: The stay happened and is over (the host completed it, or its move-out passed).
+        COMPLETED = "COMPLETED", "Completed"
+        #: The host marked it booked, but the guest never moved in.
+        NO_SHOW = "NO_SHOW", "No show"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="enquiries")
@@ -421,6 +427,10 @@ class StayVisit(models.Model):
         DECLINED = "DECLINED", "Not accepted"
         CANCELLED = "CANCELLED", "Cancelled"
         EXPIRED = "EXPIRED", "Expired"
+        #: The guest booked a room after the visit, stayed, and the stay is over.
+        COMPLETED = "COMPLETED", "Completed"
+        #: The guest booked a room after the visit but never moved in.
+        NO_SHOW = "NO_SHOW", "No show"
 
     class DeclineReason(models.TextChoices):
         ROOM_UNAVAILABLE = "ROOM_UNAVAILABLE", "Room unavailable"
@@ -599,14 +609,24 @@ class StayReview(models.Model):
     customer = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="stay_reviews"
     )
+
+    class Status(models.TextChoices):
+        PUBLISHED = "PUBLISHED", "Published"
+        #: Not shown and not counted: its booking was cancelled or a no-show, or Ops hid it.
+        HIDDEN = "HIDDEN", "Hidden"
+
     rating = models.PositiveSmallIntegerField()
     body = models.TextField(blank=True)
     comment = models.TextField(blank=True)
     image_urls = models.JSONField(default=list, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PUBLISHED)
+    hidden_reason = models.CharField(max_length=240, blank=True, default="")
+    hidden_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ("-created_at",)
+        indexes = [models.Index(fields=("property", "status"), name="stay_review_property_status")]
         constraints = [
             models.UniqueConstraint(
                 fields=["customer", "enquiry"],
@@ -624,6 +644,161 @@ class StayReview(models.Model):
         elif not self.comment and self.body:
             self.comment = self.body
         super().save(*args, **kwargs)
+
+
+class StayManualBooking(models.Model):
+    """A guest the host booked directly: a walk-in, a phone call, a booking made elsewhere.
+
+    The guest needs no account and is never messaged. Money the host collects stays outside
+    VSolve. The room and dates live on the booking's :class:`StayInventoryHold`.
+    """
+
+    class Status(models.TextChoices):
+        BOOKED = "BOOKED", "Booked"
+        COMPLETED = "COMPLETED", "Completed"
+        CANCELLED = "CANCELLED", "Cancelled"
+        NO_SHOW = "NO_SHOW", "No show"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="manual_bookings")
+    guest_name = models.CharField(max_length=120)
+    guest_phone = models.CharField(max_length=20)
+    note = models.CharField(max_length=480, blank=True, default="")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.BOOKED)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self) -> str:
+        return f"manual-booking:{self.pk}"
+
+
+class StayInventoryHold(models.Model):
+    """One room, or one bed of a shared room, taken for a date range by an offline booking.
+
+    The single record of who has a room when, for enquiry, visit and manual bookings. Paid
+    online reservations keep their own dated record; ``apps.stay.inventory`` reads both under one
+    lock, so no source can take a room another holds. ``check_out`` is exclusive (a guest leaving
+    on the 20th and one arriving on the 20th do not clash) and empty for an open-ended monthly
+    stay. A released hold keeps its dates as the booking's history.
+    """
+
+    class Status(models.TextChoices):
+        ACTIVE = "ACTIVE", "Active"
+        RELEASED = "RELEASED", "Released"
+
+    class Source(models.TextChoices):
+        ENQUIRY = "ENQUIRY", "Enquiry"
+        VISIT = "VISIT", "Visit"
+        MANUAL = "MANUAL", "Manual"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="holds")
+    unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="holds")
+    room = models.ForeignKey(Room, on_delete=models.PROTECT, related_name="holds")
+    #: 1-based bed in a shared room ("Bed A" is 1). Empty means the whole room.
+    bed = models.PositiveSmallIntegerField(null=True, blank=True)
+    check_in = models.DateField()
+    check_out = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    source = models.CharField(max_length=10, choices=Source.choices)
+    enquiry = models.ForeignKey(
+        StayEnquiry, null=True, blank=True, on_delete=models.PROTECT, related_name="holds"
+    )
+    visit = models.ForeignKey(
+        StayVisit, null=True, blank=True, on_delete=models.PROTECT, related_name="holds"
+    )
+    manual = models.OneToOneField(
+        StayManualBooking, null=True, blank=True, on_delete=models.PROTECT, related_name="hold"
+    )
+    #: Who is staying, for the host's own reference.
+    guest_name = models.CharField(max_length=120, blank=True, default="")
+    #: Carried over from before dated bookings: the host should set the real dates.
+    needs_dates = models.BooleanField(default=False)
+    ending_reminder_sent_at = models.DateTimeField(null=True, blank=True)
+    review_requested_at = models.DateTimeField(null=True, blank=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("check_in", "created_at")
+        indexes = [
+            models.Index(fields=("room", "status", "check_in"), name="stay_hold_room_status"),
+            models.Index(fields=("property", "status"), name="stay_hold_property_status"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(source="ENQUIRY", enquiry__isnull=False, visit__isnull=True)
+                    & models.Q(manual__isnull=True)
+                )
+                | (
+                    models.Q(source="VISIT", visit__isnull=False, enquiry__isnull=True)
+                    & models.Q(manual__isnull=True)
+                )
+                | (
+                    models.Q(source="MANUAL", manual__isnull=False, enquiry__isnull=True)
+                    & models.Q(visit__isnull=True)
+                ),
+                name="stay_hold_one_source",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(check_out__isnull=True)
+                | models.Q(check_out__gt=models.F("check_in")),
+                name="stay_hold_dates_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(bed__isnull=True) | models.Q(bed__gte=1),
+                name="stay_hold_bed_positive",
+            ),
+            # Backstops for the room lock in ``inventory.hold_inventory``: the same whole room, or
+            # the same bed, is never held twice for overlapping dates. A bed against the whole
+            # room cannot be written as a constraint; the lock covers that.
+            ExclusionConstraint(
+                name="stay_hold_whole_room_no_overlap",
+                expressions=[
+                    ("room", RangeOperators.EQUAL),
+                    (
+                        models.Func(
+                            models.F("check_in"),
+                            models.F("check_out"),
+                            models.Value("[)"),
+                            function="DATERANGE",
+                            output_field=DateRangeField(),
+                        ),
+                        RangeOperators.OVERLAPS,
+                    ),
+                ],
+                condition=models.Q(status="ACTIVE", bed__isnull=True),
+            ),
+            ExclusionConstraint(
+                name="stay_hold_bed_no_overlap",
+                expressions=[
+                    ("room", RangeOperators.EQUAL),
+                    ("bed", RangeOperators.EQUAL),
+                    (
+                        models.Func(
+                            models.F("check_in"),
+                            models.F("check_out"),
+                            models.Value("[)"),
+                            function="DATERANGE",
+                            output_field=DateRangeField(),
+                        ),
+                        RangeOperators.OVERLAPS,
+                    ),
+                ],
+                condition=models.Q(status="ACTIVE", bed__isnull=False),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"hold:{self.pk}"
 
 
 class UnitReservation(models.Model):

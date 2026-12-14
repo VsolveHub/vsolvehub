@@ -132,6 +132,10 @@ export function getEnquiryStatusBadge(status?: string): {
       return { label: "Withdrawn", tone: "neutral" };
     case "EXPIRED":
       return { label: "Expired", tone: "neutral" };
+    case "COMPLETED":
+      return { label: "Stay completed", tone: "neutral" };
+    case "NO_SHOW":
+      return { label: "Didn't move in", tone: "danger" };
     default:
       return { label: status ?? "Submitted", tone: "neutral" };
   }
@@ -181,6 +185,10 @@ export function getVisitStatusBadge(status?: string): {
       return { label: "Cancelled", tone: "neutral" };
     case "EXPIRED":
       return { label: "Expired", tone: "neutral" };
+    case "COMPLETED":
+      return { label: "Stay completed", tone: "neutral" };
+    case "NO_SHOW":
+      return { label: "Didn't move in", tone: "danger" };
     default:
       return { label: status ?? "Requested", tone: "neutral" };
   }

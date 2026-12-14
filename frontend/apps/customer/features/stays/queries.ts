@@ -229,3 +229,13 @@ export async function uploadStayReviewPhoto(file: File): Promise<{ upload_id: st
   );
   return data as { upload_id: string; url: string };
 }
+
+
+/** One page of a property's published reviews, newest first (10 a page). */
+export function fetchStayReviewsPage(propertyId: string, cursor?: string) {
+  return request(() =>
+    getApiClient().GET("/api/v1/stays/{property_id}/reviews", {
+      params: { path: { property_id: propertyId }, query: { cursor } },
+    }),
+  );
+}

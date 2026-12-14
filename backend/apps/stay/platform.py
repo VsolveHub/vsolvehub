@@ -7,6 +7,7 @@ from django.db import models, transaction
 from django.utils import timezone
 
 from apps.partners.models import PartnerProfile
+from apps.stay import inventory
 from apps.stay.models import (
     Property,
     Room,
@@ -117,6 +118,12 @@ def available_properties(rows: Any, data: dict[str, Any]) -> Any:
         capacity__gte=data["guest_count"],
         rates__has_key=data["period"],
     ).exclude(models.Exists(occupied))
+    spaces = spaces.filter(
+        inventory.spaces_free_of_offline(
+            timezone.localtime(start).date(),
+            timezone.localtime(end).date() + timedelta(days=1),
+        )
+    )
     return rows.filter(structured_fields__stay_platform__enabled=True).filter(models.Exists(spaces))
 
 
@@ -177,6 +184,13 @@ def quote(*, prop: Property, space: StaySpace, data: dict[str, Any]) -> dict[str
         raise StayStateError(
             "This room or bed has already been booked for these dates.", code="dates_unavailable"
         )
+    offline = inventory.space_conflict(
+        space,
+        check_in=start.date(),
+        check_out=end.date() + timedelta(days=int(end.time() != time.min)),
+    )
+    if offline:
+        raise StayStateError(offline, code="dates_unavailable")
     # Old reservations have no physical allocation. Conservatively block their room type.
     if (
         UnitReservation.objects.filter(
@@ -240,6 +254,8 @@ def reserve(
         ):
             raise StayStateError("This request key belongs to another booking.")
         return existing
+    if prop.host.user_id == customer.id:
+        raise StayStateError("This is your own property.", code="own_property")
     Unit.objects.select_for_update().get(id=space.room.unit_id)
     space = StaySpace.objects.select_for_update().select_related("room__unit").get(id=space.id)
     priced = quote(prop=prop, space=space, data=data)

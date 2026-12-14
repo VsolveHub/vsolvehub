@@ -256,7 +256,10 @@ export const STAY_TAP_FIRST_NAV: readonly WorkspaceNavItem[] = [
   { href: "/stays", label: "Stays", icon: FolderKanban, activePrefix: "/stays" },
   { href: "/stays/enquiries", label: "Enquiries", icon: ClipboardList, desktopOnly: true },
   { href: "/stays/visits", label: "Visits", icon: CalendarClock, desktopOnly: true },
-  { href: "/money", label: "Money", icon: Wallet },
+  // No Money tab: stays run enquiry-only (guests pay the owner directly), so the earnings
+  // ledger would only ever show ₹0. What the host pays (plan, featured slots) is on Stays.
+  // Bring it back if paid online reservations are switched on.
+  { href: "/stays/bookings", label: "Bookings", icon: CalendarCheck },
   { href: "#notifications", label: "Alerts", icon: Bell, kind: "notifications" },
   { href: "/me", label: "Me", icon: UserCircle2 },
 ];

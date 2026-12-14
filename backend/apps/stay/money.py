@@ -19,7 +19,13 @@ from apps.commerce.ops_money import (
     summary,
     total,
 )
-from apps.stay.models import Property, StayReservation, StaySubscription, StaySubscriptionPlan
+from apps.stay.models import (
+    Property,
+    StayFeaturedSlot,
+    StayReservation,
+    StaySubscription,
+    StaySubscriptionPlan,
+)
 
 MODEL = "Hosts pay for a subscription plan to list their properties."
 ACTIVE = (StaySubscription.Status.ACTIVE, StaySubscription.Status.GRACE)
@@ -118,6 +124,71 @@ def stay_money_payments(period: Period, *, limit: int, offset: int) -> list[dict
         for sub in rows
         if sub.payment_attempt is not None
     ]
+
+
+HOST_PAYMENTS_LIMIT = 100
+
+
+def host_payments(host: Any) -> list[dict[str, Any]]:
+    """What this host has paid the platform: plans and featured slots, newest first.
+
+    Only captured payments; a refund shows against the payment it came from. For the host's own
+    receipts list (``GET /partner/stays/payments``)."""
+    subs = (
+        StaySubscription.objects.filter(host=host, payment_attempt__captured_at__isnull=False)
+        .select_related("plan", "payment_attempt")
+        .annotate(refunded=refunded_paise("payment_attempt"))
+    )
+    slots = (
+        StayFeaturedSlot.objects.filter(
+            host=host,
+            source=StayFeaturedSlot.Source.PAID,
+            payment_attempt__captured_at__isnull=False,
+        )
+        .select_related("payment_attempt", "property")
+        .annotate(refunded=refunded_paise("payment_attempt"))
+    )
+    rows: list[dict[str, Any]] = []
+    for sub in subs:
+        attempt = sub.payment_attempt
+        if attempt is None:
+            continue
+        rows.append(
+            {
+                "id": sub.id,
+                "kind": "PLAN",
+                "item": sub.plan.name,
+                "detail": "",
+                "amount_paise": attempt.amount_paise,
+                "refunded_paise": annotated(sub, "refunded"),
+                "paid_at": attempt.captured_at,
+                "starts_at": sub.starts_at,
+                "ends_at": sub.ends_at,
+                "status": sub.status,
+                "reference": attempt.provider_payment_id or str(attempt.id),
+            }
+        )
+    for slot in slots:
+        attempt = slot.payment_attempt
+        if attempt is None:
+            continue
+        rows.append(
+            {
+                "id": slot.id,
+                "kind": "FEATURED_SLOT",
+                "item": "Featured slot",
+                "detail": slot.property.title if slot.property else "",
+                "amount_paise": attempt.amount_paise,
+                "refunded_paise": annotated(slot, "refunded"),
+                "paid_at": attempt.captured_at,
+                "starts_at": slot.starts_at,
+                "ends_at": slot.ends_at,
+                "status": slot.status,
+                "reference": attempt.provider_payment_id or str(attempt.id),
+            }
+        )
+    rows.sort(key=lambda row: (row["paid_at"], str(row["id"])), reverse=True)
+    return rows[:HOST_PAYMENTS_LIMIT]
 
 
 #: `GET /ops/stays/money` and `GET /ops/stays/money/payments`.

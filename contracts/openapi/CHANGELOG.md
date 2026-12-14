@@ -1,5 +1,60 @@
 # API Contract Changelog
 
+## 1.140.0 - Stays booking and availability: dated room holds, booking lifecycle, manual bookings, review rules (14 December 2026)
+
+Every offline stay booking (from an enquiry, a visit, or added by the host) now holds a room, or
+one bed of a shared room, for a date range. Paid online reservations are checked against the
+same holds under one lock, so no two sources can take the same room for the same nights.
+Bookings end as completed, cancelled or no-show. Reviews open only once a stay has started.
+Plan proposal: `contracts/proposals/0034-stays-after-booking-edge-cases.md`.
+
+**Partners**
+
+- **Added** `GET /partner/stays/bookings` (`tab` = `current` | `past` | `all`, `property_id`,
+  cursor) and `POST /partner/stays/bookings` (manual booking: `property_id`, `room_id`, `bed`,
+  `check_in`, `check_out`, `guest_name`, `guest_phone`, `note`). Each booking has `status`
+  (`BOOKED`, `COMPLETED`, `CANCELLED`, `NO_SHOW`), `phase` (`UPCOMING`, `ONGOING`, `ENDED`),
+  room, `bed` / `bed_label`, dates, guest and `actions`.
+- **Added** `POST /partner/stays/bookings/{id}/{extend|set-move-out|complete|cancel|no-show}`
+  (`check_out` for extend).
+- **Changed** `POST /partner/stays/enquiries/{id}/confirm`: adds `bed`, `check_in`, `check_out`,
+  `open_ended`. Where the property has numbered rooms and no `room_id` is sent, the first room of
+  the enquiry's type free for the dates is taken; `400 room_required` if none is.
+- **Changed** `POST /partner/stays/rooms/{id}/book`: requires `check_in`; adds `check_out`,
+  `bed`, `guest_phone`, `note`. Without `visit_id` it is a manual booking (name and mobile
+  required).
+- **Changed** room payload: adds `bookings` (current and upcoming stays) and `bed_count`;
+  `status` reads `BOOKED` while the whole room, or every bed, is taken today. Switching a room off
+  keeps its bookings; deleting one with bookings is `400 room_has_bookings`.
+- **Added** `GET /partner/stays/payments`: what the host has paid the platform (host plans and
+  bought featured slots), newest first, at most 100: `kind` (`PLAN`, `FEATURED_SLOT`), `item`,
+  `detail`, `amount_paise`, `refunded_paise`, `paid_at`, `starts_at`, `ends_at`, `status`,
+  `reference`. Only captured payments.
+- New errors: `room_dates_taken`, `room_required`, `bed_required`, `check_out_required`,
+  `invalid_dates`, `booking_action_not_allowed`, `guest_phone_required`, `own_property`.
+
+**Guests**
+
+- **Changed** enquiry and visit `status` gain `COMPLETED` and `NO_SHOW` everywhere they appear.
+- **Changed** `GET /stays/{key}`: `reviews` holds the newest 10 published reviews,
+  `customer_name` is first name and last initial; adds `review_opens_on`, `review_count` and
+  `average_rating` (over every published review).
+- **Changed** `GET /stays`: optional `check_in` / `check_out` leave out room types with no room
+  or bed free for those dates. Without dates nothing is filtered by bookings. **Added**
+  `GET /stays/{id}/reviews` (cursor, 10 a page). Hidden reviews are not shown or counted.
+- **Changed** `POST /stays/reviews`: `400 stay_not_completed` before a monthly stay's move-in or
+  before a nightly stay ends; `400 own_property` on your own listing.
+- **Changed** `POST /stays/enquire`, `POST /stays/reserve`, `POST /stays/book`:
+  `400 own_property` on the guest's own listing.
+
+**Operations**
+
+- **Added** `GET /ops/stays/bookings` (`tab`, `property_id`, `q`) and
+  `POST /ops/stays/bookings/{id}/{action}` (same actions, `reason` required; audited; host and
+  guest notified).
+- **Added** `GET /ops/stays/reviews` (`status`, `property_id`) and
+  `POST /ops/stays/reviews/{id}/{hide|restore}` (`reason` required to hide).
+
 ## 1.139.0 - Stays monetisation: owner-contact unlock, host plans, featured slots (13 December 2026)
 
 Guests see every property but not who owns it or exactly where it is until they unlock the

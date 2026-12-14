@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.139.0
+  version: 1.140.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -14932,6 +14932,83 @@ paths:
               schema:
                 $ref: '#/components/schemas/OpsProperty'
           description: ''
+  /api/v1/ops/stays/bookings:
+    get:
+      operationId: ops_stays_bookings_list
+      description: Every offline booking, for resolving issues.
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: query
+        name: property_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Guest name or phone, property title, or room number.
+      - in: query
+        name: tab
+        schema:
+          type: string
+        description: 'current (booked: upcoming and ongoing), past (completed, cancelled,
+          no-show) or all. Default current.'
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayBookingPage'
+          description: ''
+  /api/v1/ops/stays/bookings/{booking_id}/{action}:
+    post:
+      operationId: ops_stays_booking_action
+      description: Same actions as the host, with a required ``reason``. Audited;
+        host and guest are told.
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: booking_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsBookingActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpsBookingActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpsBookingActionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayBooking'
+          description: ''
   /api/v1/ops/stays/contact-plans:
     get:
       operationId: ops_stay_contact_plans_list
@@ -15185,6 +15262,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StayReservation'
+          description: ''
+  /api/v1/ops/stays/reviews:
+    get:
+      operationId: ops_stays_reviews_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: query
+        name: property_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: PUBLISHED or HIDDEN
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayReviewPage'
+          description: ''
+  /api/v1/ops/stays/reviews/{review_id}/{action}:
+    post:
+      operationId: ops_stays_review_action
+      description: '``hide`` (reason required) or ``restore`` a review.'
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsReviewActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpsReviewActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpsReviewActionRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayReview'
           description: ''
   /api/v1/ops/stays/subscriptions:
     get:
@@ -20865,6 +21010,105 @@ paths:
                 items:
                   $ref: '#/components/schemas/PartnerSkillOption'
           description: ''
+  /api/v1/partner/stays/bookings:
+    get:
+      operationId: partner_stays_bookings_list
+      description: 'GET: the host''s bookings (enquiry, visit and manual). POST: add
+        a manual booking.'
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: query
+        name: property_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: tab
+        schema:
+          type: string
+        description: 'current (booked: upcoming and ongoing), past (completed, cancelled,
+          no-show) or all. Default current.'
+      tags:
+      - partner
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerStayBookingPage'
+          description: ''
+    post:
+      operationId: partner_stays_bookings_create
+      description: 'GET: the host''s bookings (enquiry, visit and manual). POST: add
+        a manual booking.'
+      tags:
+      - partner
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualBookingCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ManualBookingCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ManualBookingCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayBooking'
+          description: ''
+  /api/v1/partner/stays/bookings/{booking_id}/{action}:
+    post:
+      operationId: partner_stays_booking_action
+      description: '``extend`` / ``set_move_out`` (with ``check_out``), ``complete``,
+        ``cancel``, ``no-show``.'
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: booking_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - partner
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BookingActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BookingActionRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayBooking'
+          description: ''
   /api/v1/partner/stays/enquiries:
     get:
       operationId: partner_stays_enquiries_retrieve
@@ -21123,6 +21367,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnitMedia'
+          description: ''
+  /api/v1/partner/stays/payments:
+    get:
+      operationId: partner_stays_payments
+      description: 'What the host has paid: plans and featured slots, newest first
+        (at most 100).'
+      tags:
+      - partner
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HostPayment'
           description: ''
   /api/v1/partner/stays/photos:
     post:
@@ -26259,6 +26521,18 @@ paths:
         schema:
           type: boolean
       - in: query
+        name: check_in
+        schema:
+          type: string
+          format: date
+        description: Move-in. Only room types with a room or bed free from then.
+      - in: query
+        name: check_out
+        schema:
+          type: string
+          format: date
+        description: Move-out (the leaving day). Without it, free from move-in on.
+      - in: query
         name: food
         schema:
           type: boolean
@@ -26377,6 +26651,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StayContact'
+          description: ''
+  /api/v1/stays/{property_id}/reviews:
+    get:
+      operationId: stays_reviews_list
+      description: A property's published reviews, newest first, 10 a page.
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: path
+        name: property_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stays
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayReviewPage'
           description: ''
   /api/v1/stays/{property_id}/unlock:
     post:
@@ -28124,6 +28426,13 @@ components:
       - partner_id
       - reservation_id
       - scheduled_start
+    BookingActionRequest:
+      type: object
+      properties:
+        check_out:
+          type: string
+          format: date
+          nullable: true
     BookingCancellationResult:
       type: object
       properties:
@@ -31110,6 +31419,22 @@ components:
           type: string
           format: uuid
           nullable: true
+        bed:
+          type: integer
+          maximum: 50
+          minimum: 1
+          nullable: true
+        check_in:
+          type: string
+          format: date
+          nullable: true
+        check_out:
+          type: string
+          format: date
+          nullable: true
+        open_ended:
+          type: boolean
+          default: false
     ConfirmationPolicyEnum:
       enum:
       - ALL_OR_NOTHING
@@ -36150,6 +36475,59 @@ components:
       description: |-
         * `INDIVIDUAL` - For myself or my home
         * `BUSINESS` - For my business
+    HostPayment:
+      type: object
+      description: 'One payment a host made to the platform: a plan or a featured
+        slot.'
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/HostPaymentKindEnum'
+        item:
+          type: string
+        detail:
+          type: string
+        amount_paise:
+          type: integer
+        refunded_paise:
+          type: integer
+        paid_at:
+          type: string
+          format: date-time
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+        reference:
+          type: string
+      required:
+      - amount_paise
+      - detail
+      - ends_at
+      - id
+      - item
+      - kind
+      - paid_at
+      - reference
+      - refunded_paise
+      - starts_at
+      - status
+    HostPaymentKindEnum:
+      enum:
+      - PLAN
+      - FEATURED_SLOT
+      type: string
+      description: |-
+        * `PLAN` - PLAN
+        * `FEATURED_SLOT` - FEATURED_SLOT
     HostPlanUsage:
       type: object
       properties:
@@ -37714,6 +38092,47 @@ components:
           readOnly: true
       required:
       - updated_at
+    ManualBookingCreateRequest:
+      type: object
+      description: Room, bed and dates of a new booking. ``check_out`` empty = open-ended
+        monthly stay.
+      properties:
+        room_id:
+          type: string
+          format: uuid
+        bed:
+          type: integer
+          maximum: 50
+          minimum: 1
+          nullable: true
+        check_in:
+          type: string
+          format: date
+        check_out:
+          type: string
+          format: date
+          nullable: true
+        property_id:
+          type: string
+          format: uuid
+        guest_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        guest_phone:
+          type: string
+          minLength: 1
+          maxLength: 20
+        note:
+          type: string
+          default: ''
+          maxLength: 480
+      required:
+      - check_in
+      - guest_name
+      - guest_phone
+      - property_id
+      - room_id
     ManualOfferRequest:
       type: object
       properties:
@@ -37738,15 +38157,38 @@ components:
           default: false
     MarkRoomBookedRequest:
       type: object
+      description: Book this room after a visit (``visit_id``) or for an offline guest
+        (name and mobile).
       properties:
         occupant_name:
           type: string
           default: ''
           maxLength: 120
+        guest_phone:
+          type: string
+          default: ''
+          maxLength: 20
         visit_id:
           type: string
           format: uuid
           nullable: true
+        bed:
+          type: integer
+          maximum: 50
+          minimum: 1
+          nullable: true
+        check_in:
+          type: string
+          format: date
+          nullable: true
+        check_out:
+          type: string
+          format: date
+          nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 480
     Match:
       type: object
       properties:
@@ -41877,6 +42319,19 @@ components:
       - status
       - submitted_at
       - utr
+    OpsBookingActionRequest:
+      type: object
+      properties:
+        check_out:
+          type: string
+          format: date
+          nullable: true
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+      required:
+      - reason
     OpsCancelStayReservationRequest:
       type: object
       properties:
@@ -42330,6 +42785,14 @@ components:
           items:
             $ref: '#/components/schemas/StayReview'
           readOnly: true
+        review_count:
+          type: integer
+          readOnly: true
+        average_rating:
+          type: number
+          format: double
+          nullable: true
+          readOnly: true
         units:
           type: array
           items:
@@ -42378,6 +42841,11 @@ components:
         can_review:
           type: boolean
           readOnly: true
+        review_opens_on:
+          type: string
+          format: date
+          nullable: true
+          readOnly: true
         visits_offered:
           type: boolean
           readOnly: true
@@ -42413,6 +42881,7 @@ components:
       - amenities
       - area_latitude
       - area_longitude
+      - average_rating
       - booking_enabled
       - booking_mode
       - can_review
@@ -42429,6 +42898,8 @@ components:
       - price_period
       - public_state
       - public_title
+      - review_count
+      - review_opens_on
       - reviews
       - room_style
       - slug
@@ -42945,6 +43416,13 @@ components:
       description: |-
         * `money` - money
         * `number` - number
+    OpsReviewActionRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 240
     OpsRideDetail:
       type: object
       description: 'Everything Operations needs to understand one ride: both people,
@@ -43388,6 +43866,25 @@ components:
       - ride_id
       - ride_state
       - status
+    OpsStayBookingPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayBooking'
+      required:
+      - next
+      - previous
+      - results
     OpsStayContactPlan:
       type: object
       properties:
@@ -43501,6 +43998,79 @@ components:
       - next
       - previous
       - results
+    OpsStayReview:
+      type: object
+      description: Every review, hidden ones too, for moderation. Ops sees the full
+        name.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        property_id:
+          type: string
+          format: uuid
+          readOnly: true
+        property_title:
+          type: string
+          readOnly: true
+        rating:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        comment:
+          type: string
+        image_urls: {}
+        customer_name:
+          type: string
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/OpsStayReviewStatusEnum'
+        hidden_reason:
+          type: string
+          maxLength: 240
+        hidden_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - customer_name
+      - id
+      - property_id
+      - property_title
+      - rating
+    OpsStayReviewPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsStayReview'
+      required:
+      - next
+      - previous
+      - results
+    OpsStayReviewStatusEnum:
+      enum:
+      - PUBLISHED
+      - HIDDEN
+      type: string
+      description: |-
+        * `PUBLISHED` - Published
+        * `HIDDEN` - Hidden
     OpsStaySubscription:
       type: object
       properties:
@@ -46862,6 +47432,14 @@ components:
           items:
             $ref: '#/components/schemas/StayReview'
           readOnly: true
+        review_count:
+          type: integer
+          readOnly: true
+        average_rating:
+          type: number
+          format: double
+          nullable: true
+          readOnly: true
         units:
           type: array
           items:
@@ -46909,6 +47487,11 @@ components:
           readOnly: true
         can_review:
           type: boolean
+          readOnly: true
+        review_opens_on:
+          type: string
+          format: date
+          nullable: true
           readOnly: true
         visits_offered:
           type: boolean
@@ -46977,6 +47560,7 @@ components:
       - amenities
       - area_latitude
       - area_longitude
+      - average_rating
       - booking_enabled
       - booking_mode
       - can_review
@@ -46994,7 +47578,9 @@ components:
       - price_period
       - public_state
       - public_title
+      - review_count
       - review_on_publish
+      - review_opens_on
       - reviews
       - room_style
       - slug
@@ -47379,6 +47965,25 @@ components:
       - description
       - id
       - name
+    PartnerStayBookingPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayBooking'
+      required:
+      - next
+      - previous
+      - results
     PartnerStayEnquiry:
       type: object
       description: |-
@@ -47571,7 +48176,7 @@ components:
         message:
           type: string
         status:
-          $ref: '#/components/schemas/Status0a1Enum'
+          $ref: '#/components/schemas/StatusFfcEnum'
         reason_text:
           type: string
           readOnly: true
@@ -49870,6 +50475,16 @@ components:
       type: string
       description: "* `` - \n* `granted` - granted\n* `denied` - denied\n* `default`\
         \ - default"
+    PhaseEnum:
+      enum:
+      - UPCOMING
+      - ONGOING
+      - ENDED
+      type: string
+      description: |-
+        * `UPCOMING` - UPCOMING
+        * `ONGOING` - ONGOING
+        * `ENDED` - ENDED
     PickupAddress:
       type: object
       description: Where a Self Pickup customer collects the item. ``maps_url`` opens
@@ -51322,6 +51937,14 @@ components:
           items:
             $ref: '#/components/schemas/StayReview'
           readOnly: true
+        review_count:
+          type: integer
+          readOnly: true
+        average_rating:
+          type: number
+          format: double
+          nullable: true
+          readOnly: true
         units:
           type: array
           items:
@@ -51370,6 +51993,11 @@ components:
         can_review:
           type: boolean
           readOnly: true
+        review_opens_on:
+          type: string
+          format: date
+          nullable: true
+          readOnly: true
         visits_offered:
           type: boolean
           readOnly: true
@@ -51393,6 +52021,7 @@ components:
       - amenities
       - area_latitude
       - area_longitude
+      - average_rating
       - booking_enabled
       - booking_mode
       - can_review
@@ -51408,6 +52037,8 @@ components:
       - partner_id
       - price_period
       - public_state
+      - review_count
+      - review_opens_on
       - reviews
       - room_style
       - slug
@@ -57248,8 +57879,11 @@ components:
       - role
     Room:
       type: object
-      description: One numbered room, as the host manages it. Guests never see room
-        numbers.
+      description: |-
+        One numbered room, as the host manages it. Guests never see room numbers.
+
+        ``status`` is the host's switch, except that a room switched on whose whole room (or every
+        bed) is taken today reads ``BOOKED``. ``bookings`` lists its current and upcoming stays.
       properties:
         id:
           type: string
@@ -57265,10 +57899,12 @@ components:
           type: string
           maxLength: 60
         status:
-          $ref: '#/components/schemas/RoomStatusEnum'
+          allOf:
+          - $ref: '#/components/schemas/RoomStatusEnum'
+          readOnly: true
         occupant_name:
           type: string
-          maxLength: 120
+          readOnly: true
         booked_enquiry:
           type: string
           format: uuid
@@ -57281,14 +57917,63 @@ components:
           type: string
           format: date-time
           nullable: true
+          readOnly: true
         space_count:
           type: integer
           readOnly: true
+        bed_count:
+          type: integer
+          readOnly: true
+        bookings:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoomBooking'
+          readOnly: true
       required:
+      - bed_count
+      - booked_at
+      - bookings
       - id
       - look
       - number
+      - occupant_name
       - space_count
+      - status
+    RoomBooking:
+      type: object
+      description: 'A booking on one room, for the host''s room list: "Booked 21 Dec
+        to 20 Jan, Ravi".'
+      properties:
+        id:
+          type: string
+          format: uuid
+        bed:
+          type: integer
+          nullable: true
+        bed_label:
+          type: string
+        check_in:
+          type: string
+          format: date
+        check_out:
+          type: string
+          format: date
+          nullable: true
+        guest_name:
+          type: string
+        source:
+          type: string
+        needs_dates:
+          type: boolean
+      required:
+      - bed
+      - bed_label
+      - check_in
+      - check_out
+      - guest_name
+      - id
+      - needs_dates
+      - source
     RoomLook:
       type: object
       description: |-
@@ -59389,20 +60074,6 @@ components:
         * `CANCELLED` - Cancelled
         * `RETURNING` - Returning
         * `RETURNED` - Returned
-    Status0a1Enum:
-      enum:
-      - REQUESTED
-      - ACCEPTED
-      - DECLINED
-      - CANCELLED
-      - EXPIRED
-      type: string
-      description: |-
-        * `REQUESTED` - Requested
-        * `ACCEPTED` - Accepted
-        * `DECLINED` - Not accepted
-        * `CANCELLED` - Cancelled
-        * `EXPIRED` - Expired
     Status24aEnum:
       enum:
       - DRAFT
@@ -59519,6 +60190,24 @@ components:
         * `PENDING` - Awaiting payment
         * `ACTIVE` - Active
         * `EXPIRED` - Expired
+    StatusFfcEnum:
+      enum:
+      - REQUESTED
+      - ACCEPTED
+      - DECLINED
+      - CANCELLED
+      - EXPIRED
+      - COMPLETED
+      - NO_SHOW
+      type: string
+      description: |-
+        * `REQUESTED` - Requested
+        * `ACCEPTED` - Accepted
+        * `DECLINED` - Not accepted
+        * `CANCELLED` - Cancelled
+        * `EXPIRED` - Expired
+        * `COMPLETED` - Completed
+        * `NO_SHOW` - No show
     StayAmenity:
       type: object
       properties:
@@ -59529,6 +60218,96 @@ components:
       required:
       - key
       - label
+    StayBooking:
+      type: object
+      description: One offline booking (enquiry, visit or manual) with what the card
+        may do next.
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          $ref: '#/components/schemas/StayBookingSourceEnum'
+        status:
+          $ref: '#/components/schemas/StayBookingStatusEnum'
+        phase:
+          $ref: '#/components/schemas/PhaseEnum'
+        property_id:
+          type: string
+          format: uuid
+        property_title:
+          type: string
+        unit_id:
+          type: string
+          format: uuid
+        unit_name:
+          type: string
+        room_id:
+          type: string
+          format: uuid
+        room_number:
+          type: string
+        bed:
+          type: integer
+          nullable: true
+        bed_label:
+          type: string
+        check_in:
+          type: string
+          format: date
+        check_out:
+          type: string
+          format: date
+          nullable: true
+        needs_dates:
+          type: boolean
+        guest_name:
+          type: string
+        guest_phone:
+          type: string
+        note:
+          type: string
+        enquiry_id:
+          type: string
+          format: uuid
+          nullable: true
+        visit_id:
+          type: string
+          format: uuid
+          nullable: true
+        actions:
+          type: array
+          items:
+            type: string
+        monthly:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - actions
+      - bed
+      - bed_label
+      - check_in
+      - check_out
+      - created_at
+      - enquiry_id
+      - guest_name
+      - guest_phone
+      - id
+      - monthly
+      - needs_dates
+      - note
+      - phase
+      - property_id
+      - property_title
+      - room_id
+      - room_number
+      - source
+      - status
+      - unit_id
+      - unit_name
+      - visit_id
     StayBookingCreateRequest:
       type: object
       properties:
@@ -59641,6 +60420,28 @@ components:
       - property_id
       - space_id
       - starts_at
+    StayBookingSourceEnum:
+      enum:
+      - ENQUIRY
+      - VISIT
+      - MANUAL
+      type: string
+      description: |-
+        * `ENQUIRY` - ENQUIRY
+        * `VISIT` - VISIT
+        * `MANUAL` - MANUAL
+    StayBookingStatusEnum:
+      enum:
+      - BOOKED
+      - COMPLETED
+      - CANCELLED
+      - NO_SHOW
+      type: string
+      description: |-
+        * `BOOKED` - BOOKED
+        * `COMPLETED` - COMPLETED
+        * `CANCELLED` - CANCELLED
+        * `NO_SHOW` - NO_SHOW
     StayContact:
       type: object
       properties:
@@ -59878,6 +60679,8 @@ components:
       - EXPIRED
       - CONFIRMED
       - CANCELLED
+      - COMPLETED
+      - NO_SHOW
       type: string
       description: |-
         * `SUBMITTED` - Submitted
@@ -59887,6 +60690,8 @@ components:
         * `EXPIRED` - Expired
         * `CONFIRMED` - Confirmed
         * `CANCELLED` - Cancelled
+        * `COMPLETED` - Completed
+        * `NO_SHOW` - No show
     StayFeaturedSlot:
       type: object
       properties:
@@ -60393,6 +61198,25 @@ components:
       - customer_name
       - id
       - rating
+    StayReviewPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayReview'
+      required:
+      - next
+      - previous
+      - results
     StayReviewPhotoUpload:
       type: object
       properties:
@@ -60758,7 +61582,7 @@ components:
         message:
           type: string
         status:
-          $ref: '#/components/schemas/Status0a1Enum'
+          $ref: '#/components/schemas/StatusFfcEnum'
         reason_text:
           type: string
           readOnly: true

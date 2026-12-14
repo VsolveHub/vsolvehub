@@ -360,6 +360,19 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
         "Host responded to your enquiry for {property_title}",
         "{host_name} replied: {response_text}",
     ),
+    "stay_booking_ending": (
+        "{guest_name}'s stay ends {check_out}",
+        "{guest_name} moves out of {room} at {property_title} on {check_out}. Extend the stay, "
+        "or let it end.",
+    ),
+    "stay_booking_changed": (
+        "Booking updated at {property_title}",
+        "VSolve support {change} for {guest_name} in {room}. Reason: {reason}",
+    ),
+    "stay_review_request": (
+        "How was your stay at {property_title}?",
+        "Rate your stay to help other guests choose.",
+    ),
     "stay_enquiry_confirmed": (
         "Your stay is booked",
         "{host_name} marked your enquiry for {property_title} as booked from {check_in}.",

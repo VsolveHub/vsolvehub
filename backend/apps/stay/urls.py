@@ -1,9 +1,23 @@
 from django.urls import path
 
+from apps.stay import booking_views as bv
 from apps.stay import monetisation_views as mv
 from apps.stay import money, platform_views, views
 
 urlpatterns = [
+    # Offline bookings and review moderation (proposal 0034).
+    path("partner/stays/bookings", bv.PartnerStayBookingCollectionView.as_view()),
+    path(
+        "partner/stays/bookings/<uuid:booking_id>/<slug:action>",
+        bv.PartnerStayBookingActionView.as_view(),
+    ),
+    path("ops/stays/bookings", bv.OpsStayBookingCollectionView.as_view()),
+    path(
+        "ops/stays/bookings/<uuid:booking_id>/<slug:action>", bv.OpsStayBookingActionView.as_view()
+    ),
+    path("stays/<uuid:property_id>/reviews", bv.StayReviewListView.as_view()),
+    path("ops/stays/reviews", bv.OpsStayReviewCollectionView.as_view()),
+    path("ops/stays/reviews/<uuid:review_id>/<slug:action>", bv.OpsStayReviewActionView.as_view()),
     # Monetisation (before the `stays/<key>` catch-all).
     path("stays/contact-plans", mv.StayContactPlanListView.as_view()),
     path("stays/<uuid:property_id>/contact", mv.StayContactView.as_view()),
@@ -262,6 +276,11 @@ urlpatterns = [
         "partner/stays/subscription",
         views.PartnerStaySubscriptionView.as_view(),
         name="partner-stay-subscription",
+    ),
+    path(
+        "partner/stays/payments",
+        views.PartnerStayPaymentsView.as_view(),
+        name="partner-stay-payments",
     ),
     # Last: "stays/<key>" would otherwise swallow fixed addresses such as "stays/reviews".
     path("stays/<str:key>", views.StayDetailView.as_view(), name="stay-detail"),

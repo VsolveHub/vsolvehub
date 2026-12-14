@@ -16,7 +16,16 @@ import {
   type PartnerStayVisit,
   type VisitDeclineReason,
 } from "@/features/stays/queries";
-import { RoomChoice, useBookableRooms } from "@/features/stays/view/stay-record-sheets";
+import {
+  BookingFields,
+  draftBody,
+  emptyBookingDraft,
+  todayIso,
+  usePropertyIsMonthly,
+  withDefaultRoom,
+  type BookingDraft,
+} from "@/features/stays/view/booking-fields";
+import { useBookableRooms } from "@/features/stays/view/stay-record-sheets";
 import { useStaySections } from "@/features/stays/view/stay-sections";
 import { SectionNav } from "@/features/workspace/view/section-nav";
 
@@ -35,13 +44,15 @@ const STATUS: Record<string, { label: string; tone: "info" | "success" | "danger
   DECLINED: { label: "stays.visits.status.declined", tone: "danger" },
   CANCELLED: { label: "stays.visits.status.cancelled", tone: "neutral" },
   EXPIRED: { label: "stays.enquiryStatus.expired", tone: "neutral" },
+  COMPLETED: { label: "stays.enquiryStatus.completed", tone: "neutral" },
+  NO_SHOW: { label: "stays.enquiryStatus.noShow", tone: "danger" },
 };
 
 /** Each tab as the visit states the server filters on. Exported for tests. */
 export const VISIT_FILTER_STATUSES: Record<Filter, string> = {
   REQUESTED: "REQUESTED",
   ACCEPTED: "ACCEPTED",
-  CLOSED: "DECLINED,CANCELLED,EXPIRED",
+  CLOSED: "DECLINED,CANCELLED,EXPIRED,COMPLETED,NO_SHOW",
 };
 
 /**
@@ -58,7 +69,7 @@ export function PartnerStayVisitsWorkspace() {
   const [reason, setReason] = useState<VisitDeclineReason | "">("");
   const [note, setNote] = useState("");
   const [booking, setBooking] = useState<PartnerStayVisit | null>(null);
-  const [roomId, setRoomId] = useState("");
+  const [draft, setDraft] = useState<BookingDraft>(emptyBookingDraft());
   const [error, setError] = useState<string | null>(null);
 
   const visits = usePagedList(["partner-stays", "visits", filter], (cursor) =>
@@ -72,6 +83,8 @@ export function PartnerStayVisitsWorkspace() {
     })),
   }).map((query) => query.data);
   const rooms = useBookableRooms(booking?.property, booking?.unit);
+  const monthly = usePropertyIsMonthly(booking?.property);
+  const bookingDraft = withDefaultRoom(draft, rooms);
 
   const act = useMutation({
     mutationFn: (job: () => Promise<unknown>) => job(),
@@ -235,7 +248,14 @@ export function PartnerStayVisitsWorkspace() {
                               >
                                 {t("stays.visits.cancelVisit")}
                               </Button>
-                              <Button size="sm" onClick={() => setBooking(visit)}>
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  setError(null);
+                                  setDraft(emptyBookingDraft(todayIso()));
+                                  setBooking(visit);
+                                }}
+                              >
                                 {t("stays.enquiry.markBooked")}
                               </Button>
                             </>
@@ -323,20 +343,31 @@ export function PartnerStayVisitsWorkspace() {
             </Button>
             <Button
               loading={act.isPending}
-              disabled={rooms.length === 0}
-              onClick={() =>
-                booking &&
+              disabled={rooms.length === 0 || !bookingDraft.checkIn}
+              onClick={() => {
+                if (!booking) return;
+                const body = draftBody(bookingDraft);
                 act.mutate(() =>
-                  partnerStayRoomAction(roomId || rooms[0]?.id || "", "book", { visit_id: booking.id }),
-                )
-              }
+                  partnerStayRoomAction(bookingDraft.roomId, "book", {
+                    visit_id: booking.id,
+                    bed: body.bed,
+                    check_in: body.check_in,
+                    check_out: body.check_out,
+                  }),
+                );
+              }}
             >
               {t("stays.enquiry.confirmBooked")}
             </Button>
           </>
         }
       >
-        <RoomChoice rooms={rooms} value={roomId || rooms[0]?.id || ""} onChange={setRoomId} />
+        <BookingFields rooms={rooms} draft={bookingDraft} onChange={setDraft} monthly={monthly} />
+        {error ? (
+          <p role="alert" className="mt-2 text-sm text-danger-text">
+            {error}
+          </p>
+        ) : null}
       </Dialog>
     </div>
   );

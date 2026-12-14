@@ -146,7 +146,7 @@ describe("PartnerShell primary nav chrome", () => {
     expect(hrefs).not.toContain("/listings");
   });
 
-  it("stay host: the dock keeps five targets, Enquiries and Bookings live in the header", () => {
+  it("stay host: the dock keeps five targets with Bookings, Enquiries lives in the header", () => {
     const workspaces = resolveWorkspaces([grant(STAY_WORKSPACE)]);
     const items = primaryShellNavFor(workspaces);
     const workspaceKeys = workspaces.map((w) => w.key);
@@ -160,7 +160,9 @@ describe("PartnerShell primary nav chrome", () => {
 
     expect(dockHrefs).toContain("/stays");
     expect(dockHrefs).not.toContain("/stays/enquiries");
-    expect(dockHrefs).not.toContain("/stays/bookings");
+    // Bookings takes Money's place: stays collect no money on the platform (proposal 0034).
+    expect(dockHrefs).toContain("/stays/bookings");
+    expect(dockHrefs).not.toContain("/money");
 
     render(withI18n(<DesktopPrimaryNav items={items} workspaceKeys={workspaceKeys} />));
 
@@ -168,7 +170,8 @@ describe("PartnerShell primary nav chrome", () => {
       "href",
       "/stays/enquiries",
     );
-    expect(screen.queryByRole("link", { name: /Bookings/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Bookings/i })).toHaveAttribute("href", "/stays/bookings");
+    expect(screen.queryByRole("link", { name: /Money/i })).not.toBeInTheDocument();
   });
 
   it("rental host: Bookings is offered and Enquiries never is", () => {

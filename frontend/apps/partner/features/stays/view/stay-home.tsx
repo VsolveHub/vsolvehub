@@ -3,9 +3,12 @@
 import { fetchAllPages } from "@vsolve/query";
 import { useQuery } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Card, Spinner, buttonStyles, useT } from "@vsolve/ui";
-import { ArrowRight, BedDouble, CalendarClock, LogIn, LogOut, MessageSquare, Phone, Star } from "lucide-react";
+import { Button, Card, Spinner, buttonStyles, useT } from "@vsolve/ui";
+import { ArrowRight, BedDouble, CalendarClock, LogIn, LogOut, MessageSquare, Phone, Plus, Star } from "lucide-react";
 import Link from "next/link";
+
+import { PlanStrip } from "@/features/stays/view/plan-panel";
+import { AddBookingDialog } from "@/features/stays/view/stay-bookings-list";
 import { useState, type ReactNode } from "react";
 
 import {
@@ -47,6 +50,7 @@ function dayOf(value: string | null | undefined): string {
 export function StayHome() {
   const t = useT();
   const [now] = useState(() => new Date());
+  const [adding, setAdding] = useState(false);
   const today = isoToday(now);
 
   const summary = useQuery({ queryKey: ["partner-stays", "summary"], queryFn: fetchPartnerStaySummary });
@@ -173,6 +177,16 @@ export function StayHome() {
 
   return (
     <div className="flex flex-col gap-5">
+      <PlanStrip />
+      {s && s.total_rooms > 0 ? (
+        <div className="flex justify-end">
+          <Button onClick={() => setAdding(true)}>
+            <Plus className="size-4" aria-hidden />
+            {t("stays.booking.add")}
+          </Button>
+          <AddBookingDialog open={adding} onOpenChange={setAdding} />
+        </div>
+      ) : null}
       {s ? (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Tally label={t("stays.home.roomsFree")} value={s.available_rooms} tone="text-success-text" />

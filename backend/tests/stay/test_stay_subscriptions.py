@@ -106,7 +106,7 @@ def test_seeded_growth_plan_matches_the_agreed_terms():
     assert plan.duration_days == 30
     assert plan.max_properties == 0
     assert plan.included_featured_slots == GROWTH_SLOTS
-    assert not StaySubscriptionPlan.objects.filter(is_active=True).exclude(code="growth-host")
+    assert list(StaySubscriptionPlan.objects.values_list("code", flat=True)) == ["growth-host"]
 
 
 def test_free_host_lists_two_properties_then_must_upgrade(world):
@@ -431,3 +431,36 @@ def test_customer_cannot_use_partner_or_ops_endpoints():
 
     assert client.get("/api/v1/partner/stays/featured-slots").status_code in {401, 403}
     assert client.get("/api/v1/ops/stays/unlocks").status_code in {401, 403}
+
+
+# --- the host's own payments list -----------------------------------------------------------
+
+
+def _captured(attempt: PaymentAttempt) -> None:
+    """What payment capture does before activating the plan or slot."""
+    PaymentAttempt.objects.filter(id=attempt.id).update(
+        status=PaymentAttempt.Status.CAPTURED,
+        captured_at=timezone.now(),
+        provider_payment_id=f"pay_{attempt.id.hex[:10]}",
+    )
+
+
+def test_host_sees_what_they_paid_for_plans_and_slots(world):
+    _live(world, "One")
+    sub = _pay_growth(world)
+    _captured(sub.payment_attempt)
+    slot = _active_slot(world)
+    _captured(slot.payment_attempt)
+    # An unpaid purchase is not a payment.
+    start_featured_slot_purchase(host=world["host"], idempotency_key="unpaid")
+
+    client = _client(world["host_user"], "partner")
+    rows = client.get("/api/v1/partner/stays/payments").data
+
+    assert [row["kind"] for row in rows] == ["FEATURED_SLOT", "PLAN"]
+    plan_row = rows[1]
+    assert plan_row["item"] == "Growth Host"
+    assert plan_row["amount_paise"] == _growth().price_paise
+    assert plan_row["refunded_paise"] == 0
+    assert plan_row["reference"].startswith("pay_")
+    assert rows[0]["amount_paise"] == SLOT_PRICE

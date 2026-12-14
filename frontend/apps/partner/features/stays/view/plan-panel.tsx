@@ -3,13 +3,15 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Badge, Button, Select, formatMoney, useT } from "@vsolve/ui";
-import { Sparkles } from "lucide-react";
+import { Badge, Button, Select, buttonStyles, formatMoney, useT } from "@vsolve/ui";
+import { Check, Sparkles } from "lucide-react";
+import Link from "next/link";
 
 import { completeOrOpenCheckout } from "@/features/payment/standalone-handoff";
 
 import {
   FEATURED_SLOTS_KEY,
+  HOST_PAYMENTS_KEY,
   HOST_PLAN_KEY,
   assignFeaturedSlot,
   buyFeaturedSlot,
@@ -21,6 +23,8 @@ import {
 import type { StayProperty } from "../queries";
 
 const BUSINESS_NAME = "Vsolve Hub";
+/** Where the plan, featured slots and payments live: a tab on the Stays page. */
+export const PLAN_TAB_HREF = "/stays?tab=plan";
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function dateText(value: string | null | undefined): string {
@@ -61,6 +65,7 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: HOST_PLAN_KEY }),
       queryClient.invalidateQueries({ queryKey: FEATURED_SLOTS_KEY }),
+      queryClient.invalidateQueries({ queryKey: HOST_PAYMENTS_KEY }),
       queryClient.invalidateQueries({
         queryKey: ["partner-stays", "properties"],
       }),
@@ -177,13 +182,7 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
           </Button>
         ) : null}
       </div>
-      {!subscription && growth ? (
-        <p className="mt-2 text-xs text-text-secondary">
-          {t("stays.plans.growthPitch", {
-            slots: growth.included_featured_slots ?? 0,
-          })}
-        </p>
-      ) : null}
+      <PlanBenefits data={plan.data} />
 
       <div className="mt-5 border-t border-line pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -213,7 +212,7 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
           {t("stays.plans.featuredHelp")}
         </p>
         {slots.data && slots.data.length > 0 ? (
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {slots.data.map((slot) => (
               <SlotRow
                 key={slot.id}
@@ -266,7 +265,7 @@ function SlotRow({
         </p>
       </div>
       <Select
-        className="mt-2"
+        className="mt-2 min-h-10 text-sm"
         aria-label={t("stays.plans.slotPick")}
         value={slot.property ?? ""}
         disabled={assign.isPending}
@@ -292,5 +291,159 @@ function SlotRow({
         </p>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * The plan at a glance on the stays Home dashboard: plan name, how many properties it allows,
+ * when it ends (or the grace notice), and a way to upgrade or renew. Paying and featured slots
+ * stay on Your properties (`PlanPanel`), where the strip links.
+ */
+export function PlanStrip() {
+  const t = useT();
+  const plan = useQuery({ queryKey: HOST_PLAN_KEY, queryFn: fetchHostPlan });
+  if (!plan.data) return null;
+  const { subscription, usage, available_plans: plans } = plan.data;
+  const growth = plans[0];
+  const inGrace = subscription?.status === "GRACE";
+  const limitText =
+    usage.property_limit === null || usage.property_limit === undefined
+      ? t("stays.plans.usageUnlimited", { n: usage.active_properties })
+      : t("stays.plans.usageLimited", { n: usage.active_properties, limit: usage.property_limit });
+  return (
+    <section
+      aria-label={t("stays.plans.stripLabel")}
+      className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3"
+    >
+      <div className="min-w-0">
+        <p className="flex items-center gap-2 text-sm font-bold text-text">
+          {subscription ? subscription.plan.name : t("stays.plans.freeName")}
+          {inGrace ? <Badge tone="warning">{t("stays.plans.grace")}</Badge> : null}
+        </p>
+        <p className="text-xs text-text-secondary">
+          {limitText}
+          {subscription
+            ? ` · ${
+                inGrace
+                  ? t("stays.plans.graceUntil", { date: dateText(subscription.grace_ends_at) })
+                  : t("stays.plans.renewsOn", { date: dateText(subscription.ends_at) })
+              }`
+            : ""}
+        </p>
+        {!subscription && growth ? (
+          <p className="mt-0.5 text-xs font-semibold text-text">
+            {t("stays.plans.growthPitch", { slots: growth.included_featured_slots ?? 0 })}{" "}
+            <Link href={PLAN_TAB_HREF} className="text-text-link underline">
+              {t("stays.plans.benefit.seeAll")}
+            </Link>
+          </p>
+        ) : null}
+      </div>
+      {growth ? (
+        <Link href={PLAN_TAB_HREF} className={buttonStyles({ size: "sm" })}>
+          {subscription
+            ? t("stays.plans.renew", { price: formatMoney(growth.price_paise) })
+            : t("stays.plans.upgrade", { price: formatMoney(growth.price_paise) })}
+        </Link>
+      ) : null}
+    </section>
+  );
+}
+
+type PlanData = Awaited<ReturnType<typeof fetchHostPlan>>;
+
+/**
+ * What each plan gives, side by side, so a host knows what they pay for before paying. Every
+ * number comes from the server (free limit, plan price and length, included slots, slot price).
+ */
+export function PlanBenefits({ data }: { data: PlanData }) {
+  const t = useT();
+  const growth = data.available_plans[0];
+  if (!growth) return null;
+  const onGrowth = Boolean(data.subscription);
+  const unlimited = !growth.max_properties;
+  const days = growth.duration_days ?? 30;
+  const free = [
+    t("stays.plans.benefit.freeProperties", { n: data.free_property_limit }),
+    t("stays.plans.benefit.enquiries"),
+    t("stays.plans.benefit.bookings"),
+    t("stays.plans.benefit.noFeatured"),
+  ];
+  const paid = [
+    unlimited
+      ? t("stays.plans.benefit.unlimitedProperties")
+      : t("stays.plans.benefit.moreProperties", { n: growth.max_properties ?? 0 }),
+    t("stays.plans.benefit.featuredIncluded", { n: growth.included_featured_slots ?? 0 }),
+    t("stays.plans.benefit.featuredWhat"),
+    t("stays.plans.benefit.everythingFree"),
+  ];
+  return (
+    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <PlanColumn
+        name={t("stays.plans.freeName")}
+        price={t("stays.plans.benefit.freePrice")}
+        items={free}
+        current={!onGrowth}
+        currentLabel={t("stays.plans.benefit.current")}
+      />
+      <PlanColumn
+        name={growth.name}
+        price={t("stays.plans.benefit.paidPrice", { price: formatMoney(growth.price_paise), days })}
+        items={paid}
+        current={onGrowth}
+        currentLabel={t("stays.plans.benefit.current")}
+        highlight
+      />
+      <div className="text-xs leading-relaxed text-text-secondary sm:col-span-2">
+        <p>
+          {t("stays.plans.benefit.extraSlot", {
+            price: formatMoney(data.featured_slot_price_paise),
+            days: data.featured_slot_days,
+          })}
+        </p>
+        <p className="mt-1">
+          {t("stays.plans.benefit.whenEnds", { n: data.free_property_limit })}
+        </p>
+        <p className="mt-1">{t("stays.plans.benefit.noAutoRenew")}</p>
+      </div>
+    </div>
+  );
+}
+
+function PlanColumn({
+  name,
+  price,
+  items,
+  current,
+  currentLabel,
+  highlight = false,
+}: {
+  name: string;
+  price: string;
+  items: string[];
+  current: boolean;
+  currentLabel: string;
+  highlight?: boolean;
+}) {
+  return (
+    <div
+      className={`rounded-[var(--radius-card)] border p-4 ${
+        highlight ? "border-action bg-selected-surface" : "border-line bg-surface"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-bold text-text">{name}</p>
+        {current ? <Badge tone="success">{currentLabel}</Badge> : null}
+      </div>
+      <p className="mt-0.5 text-lg font-extrabold text-navy-900">{price}</p>
+      <ul className="mt-3 space-y-1.5">
+        {items.map((item) => (
+          <li key={item} className="flex gap-2 text-sm text-text-secondary">
+            <Check className="mt-0.5 size-4 shrink-0 text-success-text" aria-hidden />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
