@@ -360,9 +360,10 @@ def withhold_tds_194o(*, earning: PartnerLedgerEntry) -> PartnerLedgerEntry | No
     )
     if year_gross <= settings.PAYOUT_TDS_194O_THRESHOLD_PAISE:
         return None
+    has_pan = partner_has_pan(earning.partner)
     rate = (
         settings.PAYOUT_TDS_194O_RATE_BASIS_POINTS
-        if partner_has_pan(earning.partner)
+        if has_pan
         else settings.PAYOUT_TDS_194O_NO_PAN_RATE_BASIS_POINTS
     )
     tds = (earning.gross_paise * rate + 5_000) // 10_000
@@ -390,7 +391,7 @@ def withhold_tds_194o(*, earning: PartnerLedgerEntry) -> PartnerLedgerEntry | No
             "earning_gross_paise": earning.gross_paise,
             "financial_year_gross_paise": year_gross,
             "threshold_paise": settings.PAYOUT_TDS_194O_THRESHOLD_PAISE,
-            "pan_on_file": rate == settings.PAYOUT_TDS_194O_RATE_BASIS_POINTS,
+            "pan_on_file": has_pan,
         },
         reason=TDS_194O_REASON,
         idempotency_key=key,
@@ -629,7 +630,7 @@ def _freeze_unpaid_earning(*, booking_id: UUID | None, rental_booking_id: UUID |
         kind=PartnerLedgerEntry.Kind.EARNING, status__in=RESERVABLE_STATUSES
     )
     entries = (
-        entries.filter(booking_id=booking_id)
+        entries.filter(_on_booking(booking_id))
         if booking_id is not None
         else entries.filter(rental_booking_id=rental_booking_id)
     )
@@ -640,6 +641,19 @@ def _freeze_unpaid_earning(*, booking_id: UUID | None, rental_booking_id: UUID |
         earnings=entries,
         from_status=PartnerLedgerEntry.Status.AVAILABLE,
         to_status=PartnerLedgerEntry.Status.PENDING,
+    )
+
+
+def _on_booking(booking_id: UUID) -> Q:
+    """A booking's earning lines: its visit earning, and its share of a cancellation fee.
+
+    The fee share has no `booking` link (the booking already has its one visit earning), so it is
+    found by the booking id in its snapshot. Holds and releases must reach both.
+    """
+
+    return Q(booking_id=booking_id) | Q(
+        calculation_snapshot__source="cancellation_fee_share",
+        calculation_snapshot__booking_id=str(booking_id),
     )
 
 
@@ -725,22 +739,23 @@ def release_payout_hold(
     )
     qs = PartnerLedgerEntry.objects.select_for_update().filter(kind=PartnerLedgerEntry.Kind.EARNING)
     qs = (
-        qs.filter(booking_id=booking_id)
+        qs.filter(_on_booking(booking_id))
         if booking_id is not None
         else qs.filter(rental_booking_id=rental_booking_id)
     )
 
-    entry = qs.first()
-    if entry is None or entry.status != PartnerLedgerEntry.Status.PENDING:
-        return entry
-    entry.status = PartnerLedgerEntry.Status.AVAILABLE
-    entry.save(update_fields=("status", "updated_at"))
+    # The visit earning first, then a cancellation fee share if the booking has one.
+    entries = sorted(qs, key=lambda line: line.booking_id is None)
+    held = [line for line in entries if line.status == PartnerLedgerEntry.Status.PENDING]
+    for line in held:
+        line.status = PartnerLedgerEntry.Status.AVAILABLE
+        line.save(update_fields=("status", "updated_at"))
     _move_tds_lines(
-        earnings=[entry],
+        earnings=held,
         from_status=PartnerLedgerEntry.Status.PENDING,
         to_status=PartnerLedgerEntry.Status.AVAILABLE,
     )
-    return entry
+    return entries[0] if entries else None
 
 
 @transaction.atomic
@@ -2191,6 +2206,10 @@ def _give_back_tds(*, earning: PartnerLedgerEntry, refund_id: UUID, actor: User 
 
     tds = PartnerLedgerEntry.objects.filter(idempotency_key=f"tds-194o:{earning.id}").first()
     if tds is None or tds.net_paise >= 0:
+        return
+    # One TDS line is given back once, however many refunds the booking gets: a second refund
+    # finds the correction already there.
+    if PartnerLedgerEntry.objects.filter(corrects=tds).exists():
         return
     record_adjustment(
         partner_id=tds.partner_id,

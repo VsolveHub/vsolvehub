@@ -12,6 +12,7 @@ from datetime import datetime
 import pytest
 from django.db import transaction
 from django.utils import timezone
+from pytest_django.fixtures import SettingsWrapper
 
 from apps.identity.models import User
 from apps.partners.models import PartnerApplication, PartnerDocument, PartnerProfile
@@ -323,3 +324,31 @@ def test_a_refunded_earning_is_left_out_of_the_five_lakh_total() -> None:
 
     # Without the refunded earning the year is under the line again, so a small new one is free.
     assert withhold_tds_194o(earning=_earning(partner, 100)) is None
+
+
+@pytest.mark.usefixtures("pan_on_file")
+def test_two_refunds_on_one_booking_give_the_tds_back_once() -> None:
+    _booked, earning = _earning_of_a_booking("tds-two-refunds")
+    _earning(earning.partner, THRESHOLD_PAISE - earning.gross_paise + 1)
+    tds = withhold_tds_194o(earning=earning)
+    assert tds is not None
+
+    for _ in range(2):  # a partial refund, then a dispute refund: different refund ids
+        reverse_booking_earning_for_refund(
+            booking_id=earning.booking_id, refund_id=uuid.uuid4(), actor=None
+        )
+
+    assert PartnerLedgerEntry.objects.filter(corrects=tds).count() == 1
+
+
+def test_the_audit_flag_follows_the_pan_not_the_rates(settings: SettingsWrapper) -> None:
+    # Operations trials one flat rate: both settings equal. A Partner with no PAN must still be
+    # recorded as having none.
+    settings.PAYOUT_TDS_194O_NO_PAN_RATE_BASIS_POINTS = settings.PAYOUT_TDS_194O_RATE_BASIS_POINTS
+    partner = _partner()
+    _earning(partner, THRESHOLD_PAISE)
+
+    tds = withhold_tds_194o(earning=_earning(partner, 100_000))
+
+    assert tds is not None
+    assert tds.calculation_snapshot["pan_on_file"] is False

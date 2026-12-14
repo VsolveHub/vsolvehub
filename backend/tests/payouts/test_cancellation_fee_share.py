@@ -10,13 +10,18 @@ from typing import Any
 
 import pytest
 from django.core.management import call_command
+from django.db import transaction
 from django.utils import timezone
 
 from apps.commerce.models import Booking
 from apps.fulfilment.cancellation import cancel_booking, operations_cancel_booking
 from apps.identity.models import Role, User, UserRole
 from apps.payouts.models import PartnerLedgerEntry
-from apps.payouts.services import record_cancellation_fee_share
+from apps.payouts.services import (
+    _freeze_unpaid_earning,
+    record_cancellation_fee_share,
+    release_payout_hold,
+)
 from apps.pricing.models import CancellationPolicyBand
 from tests.fulfilment import conftest as booked_helpers
 from tests.fulfilment.conftest import BookedGroup, create_booked_group
@@ -175,3 +180,40 @@ def test_the_share_is_capped_at_what_is_actually_kept(monkeypatch: pytest.Monkey
     [entry] = _shares(booked.booking)
     assert (entry.gross_paise, entry.net_paise) == (4_000, 4_000)
     assert entry.commission_paise == 0
+
+
+def test_a_share_written_on_a_held_booking_is_freed_when_the_hold_is_lifted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    booked = _booked("share-held", monkeypatch, minutes_ahead=30)
+    Booking.objects.filter(id=booked.booking.id).update(payout_hold=True)
+    booking = Booking.objects.get(id=booked.booking.id)
+
+    share = record_cancellation_fee_share(
+        booking=booking, unit=booked.unit, band_code="less-than-2-hours", fee_paise=FEE_PAISE
+    )
+    assert share is not None
+    assert share.status == PartnerLedgerEntry.Status.PENDING
+
+    release_payout_hold(booking_id=booking.id)
+
+    share.refresh_from_db()
+    assert share.status == PartnerLedgerEntry.Status.AVAILABLE
+
+
+def test_a_hold_placed_after_the_share_freezes_it_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    booked = _booked("share-freeze", monkeypatch, minutes_ahead=30)
+    share = record_cancellation_fee_share(
+        booking=booked.booking,
+        unit=booked.unit,
+        band_code="less-than-2-hours",
+        fee_paise=FEE_PAISE,
+    )
+    assert share is not None
+    assert share.status == PartnerLedgerEntry.Status.AVAILABLE
+
+    with transaction.atomic():
+        _freeze_unpaid_earning(booking_id=booked.booking.id, rental_booking_id=None)
+
+    share.refresh_from_db()
+    assert share.status == PartnerLedgerEntry.Status.PENDING

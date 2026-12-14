@@ -236,8 +236,7 @@ class PartnerPayoutAccountCreateSerializer(serializers.Serializer[dict[str, str]
     pan = serializers.CharField(
         max_length=10,
         help_text=(
-            "The Partner's PAN, for example ABCPE1234F. "
-            "Operations verifies it with the account."
+            "The Partner's PAN, for example ABCPE1234F. Operations verifies it with the account."
         ),
     )
 
