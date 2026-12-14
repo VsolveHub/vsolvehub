@@ -55,9 +55,16 @@ function BalanceTile({
   );
 }
 
+/** The rate TDS was held at (0.1 or 5), read from the line's own snapshot; null if it has none. */
+function tdsRatePercent(entry: LedgerEntry): string | null {
+  const basisPoints = (entry.calculation_snapshot as { rate_basis_points?: unknown } | null)?.rate_basis_points;
+  return typeof basisPoints === "number" ? String(basisPoints / 100) : null;
+}
+
 function EntryOrigin({ entry }: { entry: LedgerEntry }) {
   const t = useT(); const router = useRouter(); const origin = entry.origin;
-  const typeLabel = t(`money.earnings.origin.${origin.type}`); const title = origin.title || typeLabel;
+  const tdsRate = origin.type === "TDS" ? tdsRatePercent(entry) : null;
+  const typeLabel = tdsRate !== null ? t("money.earnings.origin.TDSRate", { rate: tdsRate }) : t(`money.earnings.origin.${origin.type}`); const title = origin.title || typeLabel;
   const date = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" });
   const dates = origin.starts_on ? `${date(origin.starts_on)}${origin.ends_on && origin.ends_on !== origin.starts_on ? ` \u2013 ${date(origin.ends_on)}` : ""}` : "";
   const href = origin.type === "RENTAL" && origin.rental_booking_id ? `/rentals/bookings?booking=${origin.rental_booking_id}` : origin.engagement_id ? `/work/jobs/${origin.engagement_id}` : null;

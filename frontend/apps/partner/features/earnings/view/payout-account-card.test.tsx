@@ -150,6 +150,7 @@ describe("PayoutAccountCard", () => {
       target: { value: "123456789012" },
     });
     fireEvent.change(screen.getByLabelText(/IFSC/), { target: { value: "sbin0001234" } });
+    fireEvent.change(screen.getByLabelText(/^PAN/), { target: { value: "abcpe1234f" } });
     fireEvent.click(screen.getByRole("button", { name: "Save bank account" }));
 
     expect(mutate).toHaveBeenCalledWith(
@@ -158,6 +159,7 @@ describe("PayoutAccountCard", () => {
         account_number: "123456789012",
         confirm_account_number: "123456789012",
         ifsc: "SBIN0001234",
+        pan: "ABCPE1234F",
       },
       expect.anything(),
     );

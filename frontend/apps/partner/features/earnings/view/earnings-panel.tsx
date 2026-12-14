@@ -75,6 +75,13 @@ function feeLabelKey(entry: LedgerEntry): string | null {
   return null;
 }
 
+/** The rate TDS was held at (0.1 or 5), read from the line's own snapshot; null if it has none. */
+function tdsRatePercent(entry: LedgerEntry): string | null {
+  const basisPoints = (entry.calculation_snapshot as { rate_basis_points?: unknown } | null)
+    ?.rate_basis_points;
+  return typeof basisPoints === "number" ? String(basisPoints / 100) : null;
+}
+
 type LedgerOrigin = LedgerEntry["origin"];
 
 /** Where a line's booking opens in this app; null when there is nothing to open. */
@@ -103,7 +110,11 @@ function originDates(origin: LedgerOrigin): string {
 export function EntryOrigin({ entry }: { entry: LedgerEntry }) {
   const t = useT();
   const origin = entry.origin;
-  const typeLabel = t(`money.earnings.origin.${origin.type}`);
+  const tdsRate = origin.type === "TDS" ? tdsRatePercent(entry) : null;
+  const typeLabel =
+    tdsRate !== null
+      ? t("money.earnings.origin.TDSRate", { rate: tdsRate })
+      : t(`money.earnings.origin.${origin.type}`);
   const title = origin.title || typeLabel;
   const href = originHref(origin);
   const meta = [

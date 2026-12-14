@@ -24,6 +24,7 @@ const PENDING = {
   account_last4: "9012",
   ifsc: "SBIN0001234",
   holder_name: "Ravi Kumar",
+  pan: "ABCPE1234F",
   is_registered_with_provider: true,
   bank_check_provider: "cashfree",
   bank_checked_at: "2026-10-26T10:00:05Z",
@@ -77,6 +78,14 @@ describe("PayoutAccountReview", () => {
 
     expect(screen.getByText("SOMEONE ELSE")).toBeInTheDocument();
     expect(screen.getByText("No match")).toBeInTheDocument();
+  });
+
+  it("shows the PAN the partner typed, so Operations can check it with the account", () => {
+    withAccounts([PENDING, { ...PENDING, id: "acc-2", pan: "" }]);
+    render(<PayoutAccountReview onStepUpRequired={vi.fn()} />);
+
+    expect(screen.getByText("ABCPE1234F")).toBeInTheDocument();
+    expect(screen.getByText(/Not given: added before PAN was asked for/)).toBeInTheDocument();
   });
 
   it("refuses to verify an account the bank was never asked about", () => {

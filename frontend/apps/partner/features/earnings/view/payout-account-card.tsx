@@ -22,6 +22,7 @@ const EMPTY: PayoutAccountInput = {
   account_number: "",
   confirm_account_number: "",
   ifsc: "",
+  pan: "",
 };
 
 function fieldError(error: unknown, field: keyof PayoutAccountInput): string | undefined {
@@ -161,7 +162,12 @@ export function PayoutAccountCard() {
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     submit.mutate(
-      { ...form, ifsc: form.ifsc.trim().toUpperCase(), holder_name: form.holder_name.trim() },
+      {
+        ...form,
+        ifsc: form.ifsc.trim().toUpperCase(),
+        pan: form.pan.trim().toUpperCase(),
+        holder_name: form.holder_name.trim(),
+      },
       {
         onSuccess: () => {
           // The numbers leave component state the moment they have been sent.
@@ -264,12 +270,22 @@ export function PayoutAccountCard() {
               onChange={(event) => update("ifsc", event.target.value.toUpperCase())}
             />
           </Field>
+          <Field label={t("money.payout.field.pan")} required error={fieldError(submit.error, "pan")} description={t("money.payout.field.panHint")} className="sm:col-span-2">
+            <Input
+              autoComplete="off"
+              autoCapitalize="characters"
+              maxLength={10}
+              value={form.pan}
+              placeholder="ABCPE1234F"
+              onChange={(event) => update("pan", event.target.value.toUpperCase())}
+            />
+          </Field>
           <div className="flex items-end gap-2 sm:col-span-2">
             <Button
               type="submit"
               loading={submit.isPending}
               loadingLabel={t("common.saving")}
-              disabled={!form.holder_name || !form.account_number || !form.confirm_account_number || !form.ifsc}
+              disabled={!form.holder_name || !form.account_number || !form.confirm_account_number || !form.ifsc || !form.pan}
             >
               {t("money.payout.saveAccount")}
             </Button>

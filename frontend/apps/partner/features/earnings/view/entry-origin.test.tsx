@@ -108,6 +108,38 @@ describe("EntryOrigin", () => {
   });
 });
 
+describe("EntryOrigin for the lines the pricing revamp added", () => {
+  function tds(basisPoints: number): LedgerEntry {
+    return {
+      ...entry({ type: "TDS" }, "REVERSAL"),
+      calculation_snapshot: { rate_basis_points: basisPoints },
+    } as LedgerEntry;
+  }
+
+  it.each([
+    ["en-IN", 10, "TDS (0.1%)"],
+    ["en-IN", 500, "TDS (5%)"],
+    ["te-IN", 10, "TDS (0.1%)"],
+    ["te-IN", 500, "TDS (5%)"],
+    ["hi-IN", 10, "TDS (0.1%)"],
+    ["hi-IN", 500, "TDS (5%)"],
+  ] as const)("shows the rate TDS was held at (%s, %i bp)", (locale, basisPoints, label) => {
+    render(withI18n(<EntryOrigin entry={tds(basisPoints)} />, locale));
+
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["en-IN", "Cancellation fee share"],
+    ["te-IN", "రద్దు ఫీజులో మీ వాటా"],
+    ["hi-IN", "रद्द करने की फीस में आपका हिस्सा"],
+  ] as const)("names the cancellation fee share (%s)", (locale, label) => {
+    render(withI18n(<EntryOrigin entry={entry({ type: "CANCELLATION_FEE_SHARE" })} />, locale));
+
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+});
+
 describe("originHref", () => {
   it("opens nothing for a withdrawal fee", () => {
     expect(originHref({ ...NONE, type: "WITHDRAWAL_FEE" })).toBeNull();
