@@ -158,8 +158,8 @@ export function CompletionPanel({
                 {payment === null ? "Status unavailable" : payment.allDaysConfirmed ? "Confirmed paid" : "Pending"}
               </span>
               {paymentDay !== undefined ? (
-                <Link href={stageHref(engagement.engagementId, paymentDay.stageId)} className="inline-flex min-h-11 items-center gap-1 rounded font-semibold text-text-link hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring">
-                  Review<span className="sr-only"> payment status</span><ArrowRight className="size-4" aria-hidden />
+                <Link href={stageHref(engagement.engagementId, paymentDay.stageId)} aria-label="Review payment status" className="inline-flex min-h-11 items-center gap-1 rounded font-semibold text-text-link hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring">
+                  Review<ArrowRight className="size-4" aria-hidden />
                 </Link>
               ) : null}
             </div>
