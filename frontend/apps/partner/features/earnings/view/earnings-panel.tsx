@@ -367,10 +367,10 @@ export function EarningsPanel() {
                     </Badge>
                     {feeLabelKey(entry) ? (
                       <p className="mt-1 text-sm text-text-secondary">{t(feeLabelKey(entry)!)}</p>
-                    ) : (
+                    ) : entry.origin.type === "TDS" ? null : (
                       <>
                         <p className="mt-1 text-sm text-text-secondary">
-                          {t("money.earnings.entry.forTheWork", {
+                          {t(entry.origin.type === "CANCELLATION_FEE_SHARE" ? "money.earnings.entry.cancellationFee" : "money.earnings.entry.forTheWork", {
                             amount: formatMoney(entry.gross_paise),
                           })}
                           {entry.commission_paise > 0 ? (

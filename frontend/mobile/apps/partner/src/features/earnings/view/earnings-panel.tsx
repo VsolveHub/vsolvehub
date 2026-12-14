@@ -283,16 +283,16 @@ export function EarningsPanel() {
                         {getStatusLabel(entry.status)}
                       </Badge>
                     </View>
-                    <Text className="mt-1 text-sm text-text-secondary">
-                      <Text>{t(entry.kind === "FEE" ? "money.earnings.entry.withdrawalFee" : entry.reason.startsWith("withdrawal_fee_refund") ? "money.earnings.entry.withdrawalFeeRefund" : "money.earnings.entry.forTheWork", { amount: formatMoney(entry.gross_paise) })}</Text>
+                    {entry.origin.type !== "TDS" && <Text className="mt-1 text-sm text-text-secondary">
+                      <Text>{t(entry.kind === "FEE" ? "money.earnings.entry.withdrawalFee" : entry.reason.startsWith("withdrawal_fee_refund") ? "money.earnings.entry.withdrawalFeeRefund" : entry.origin.type === "CANCELLATION_FEE_SHARE" ? "money.earnings.entry.cancellationFee" : "money.earnings.entry.forTheWork", { amount: formatMoney(entry.gross_paise) })}</Text>
                       {" "}
                       {entry.commission_paise > 0
                         ? t("money.earnings.entry.lessCommission", {
                             amount: formatMoney(entry.commission_paise),
                           })
                         : ""}
-                    </Text>
-                    {entry.reason ? <Text className="mt-0.5 text-xs text-text-muted">{entry.reason}</Text> : null}
+                    </Text>}
+                    {entry.reason && entry.origin.type !== "TDS" ? <Text className="mt-0.5 text-xs text-text-muted">{entry.reason}</Text> : null}
                   </View>
                   <Text className="text-base font-bold text-text">{formatMoney(entry.net_paise)}</Text>
                 </View>
