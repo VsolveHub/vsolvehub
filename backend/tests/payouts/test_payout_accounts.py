@@ -89,6 +89,7 @@ def _details(**overrides: str) -> dict[str, str]:
         "account_number": ACCOUNT_NUMBER,
         "confirm_account_number": ACCOUNT_NUMBER,
         "ifsc": "sbin0001234",
+        "pan": "abcpe1234f",
         **overrides,
     }
 
@@ -115,6 +116,10 @@ def test_a_submitted_account_is_pending_and_keeps_only_the_last_four_digits() ->
     assert body["ifsc"] == "SBIN0001234"
     assert body["is_payable_now"] is False
     assert ACCOUNT_NUMBER not in json.dumps(body)
+    # The PAN is stored upper-case, and the Partner only ever sees it masked.
+    assert body["pan_masked"] == "ABCPE****F"
+    assert "ABCPE1234F" not in json.dumps(body)
+    assert PartnerPayoutAccount.objects.get(partner=profile).pan == "ABCPE1234F"
 
     account = PartnerPayoutAccount.objects.get(partner=profile)
     assert account.provider_contact_id.startswith("fake_contact_")
@@ -130,6 +135,9 @@ def test_a_submitted_account_is_pending_and_keeps_only_the_last_four_digits() ->
     [
         ({"confirm_account_number": "123456789013"}, "confirm_account_number"),
         ({"ifsc": "SBIN1234"}, "ifsc"),
+        ({"pan": "ABCDE1234"}, "pan"),
+        ({"pan": "ABCXE1234F"}, "pan"),  # the fourth letter is not a holder type
+        ({"pan": ""}, "pan"),
         ({"account_number": "1234", "confirm_account_number": "1234"}, "account_number"),
     ],
 )

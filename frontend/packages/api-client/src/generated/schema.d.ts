@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.139.0)
- * Checksum: 500996c33f88eb63
+ * Checksum: 984830df65202dac
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -16664,6 +16664,7 @@ export interface components {
             readonly account_last4: string;
             readonly ifsc: string;
             readonly holder_name: string;
+            readonly pan: string;
             readonly is_registered_with_provider: boolean;
             readonly bank_check_provider: string;
             /** Format: date-time */
@@ -18559,6 +18560,7 @@ export interface components {
             readonly account_last4: string;
             readonly ifsc: string;
             readonly holder_name: string;
+            readonly pan_masked: string;
             /** Format: date-time */
             readonly verified_at: string | null;
             /** Format: date-time */
@@ -18578,6 +18580,8 @@ export interface components {
             account_number: string;
             confirm_account_number: string;
             ifsc: string;
+            /** @description The Partner's PAN, for example ABCPE1234F. Operations verifies it with the account. */
+            pan: string;
         };
         /**
          * @description How a Partner is doing, in the periods they think in.

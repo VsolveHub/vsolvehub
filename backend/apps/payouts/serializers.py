@@ -165,6 +165,7 @@ class PartnerPayoutAccountSerializer(serializers.ModelSerializer[PartnerPayoutAc
     """
 
     is_payable_now = serializers.SerializerMethodField()
+    pan_masked = serializers.SerializerMethodField()
 
     class Meta:
         model = PartnerPayoutAccount
@@ -174,6 +175,7 @@ class PartnerPayoutAccountSerializer(serializers.ModelSerializer[PartnerPayoutAc
             "account_last4",
             "ifsc",
             "holder_name",
+            "pan_masked",
             "verified_at",
             "effective_from",
             "is_payable_now",
@@ -181,6 +183,12 @@ class PartnerPayoutAccountSerializer(serializers.ModelSerializer[PartnerPayoutAc
             "created_at",
         )
         read_only_fields = fields
+
+    @extend_schema_field(serializers.CharField())
+    def get_pan_masked(self, instance: PartnerPayoutAccount) -> str:
+        """`ABCDE****F`: enough for the Partner to recognise it, never the whole number."""
+
+        return f"{instance.pan[:5]}****{instance.pan[-1:]}" if instance.pan else ""
 
     @extend_schema_field(serializers.BooleanField())
     def get_is_payable_now(self, instance: PartnerPayoutAccount) -> bool:
@@ -191,6 +199,8 @@ class PartnerPayoutAccountSerializer(serializers.ModelSerializer[PartnerPayoutAc
 
 
 _IFSC = re.compile(r"^[A-Z]{4}0[A-Z0-9]{6}$")
+#: A PAN: five letters (the fourth is the holder type), four digits, one letter.
+_PAN = re.compile(r"^[A-Z]{3}[ABCFGHJLPT][A-Z][0-9]{4}[A-Z]$")
 #: Indian bank account numbers run from 9 to 18 digits.
 _ACCOUNT_NUMBER = re.compile(r"^\d{9,18}$")
 #: The holder name becomes the RazorpayX contact name, the stricter of the two places it goes (a
@@ -223,6 +233,13 @@ class PartnerPayoutAccountCreateSerializer(serializers.Serializer[dict[str, str]
     account_number = serializers.CharField(write_only=True, max_length=40)
     confirm_account_number = serializers.CharField(write_only=True, max_length=40)
     ifsc = serializers.CharField(max_length=16)
+    pan = serializers.CharField(
+        max_length=10,
+        help_text=(
+            "The Partner's PAN, for example ABCPE1234F. "
+            "Operations verifies it with the account."
+        ),
+    )
 
     @staticmethod
     def _digits(value: str) -> str:
@@ -253,6 +270,12 @@ class PartnerPayoutAccountCreateSerializer(serializers.Serializer[dict[str, str]
             )
         return code
 
+    def validate_pan(self, value: str) -> str:
+        pan = value.strip().upper()
+        if not _PAN.match(pan):
+            raise serializers.ValidationError("Enter the 10-character PAN, for example ABCPE1234F.")
+        return pan
+
     def validate(self, attrs: dict[str, str]) -> dict[str, str]:
         if self._digits(attrs["confirm_account_number"]) != attrs["account_number"]:
             raise serializers.ValidationError(
@@ -282,6 +305,7 @@ class OperationsPayoutAccountSerializer(serializers.ModelSerializer[PartnerPayou
             "account_last4",
             "ifsc",
             "holder_name",
+            "pan",
             "is_registered_with_provider",
             "bank_check_provider",
             "bank_checked_at",

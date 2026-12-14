@@ -40454,6 +40454,9 @@ components:
         holder_name:
           type: string
           readOnly: true
+        pan:
+          type: string
+          readOnly: true
         is_registered_with_provider:
           type: boolean
           readOnly: true
@@ -40512,6 +40515,7 @@ components:
       - name_at_bank
       - name_match_result
       - name_match_score
+      - pan
       - partner_display_name
       - partner_id
       - partner_phone_number
@@ -45619,6 +45623,9 @@ components:
         holder_name:
           type: string
           readOnly: true
+        pan_masked:
+          type: string
+          readOnly: true
         verified_at:
           type: string
           format: date-time
@@ -45646,6 +45653,7 @@ components:
       - id
       - ifsc
       - is_payable_now
+      - pan_masked
       - rejection_reason
       - status
       - verified_at
@@ -45676,11 +45684,18 @@ components:
           type: string
           minLength: 1
           maxLength: 16
+        pan:
+          type: string
+          minLength: 1
+          description: The Partner's PAN, for example ABCPE1234F. Operations verifies
+            it with the account.
+          maxLength: 10
       required:
       - account_number
       - confirm_account_number
       - holder_name
       - ifsc
+      - pan
     PartnerPerformance:
       type: object
       description: |-

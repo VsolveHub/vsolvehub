@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import Q, Sum
+from django.db.models import Exists, OuterRef, Q, Sum
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -28,7 +28,7 @@ from apps.identity.hashing import keyed_hash
 from apps.identity.models import User
 from apps.notifications.models import KillSwitch
 from apps.notifications.services import is_engaged
-from apps.partners.models import PartnerApplication, PartnerDocument, PartnerProfile
+from apps.partners.models import PartnerApplication, PartnerProfile
 from apps.payouts.exceptions import (
     LedgerEntryNotPayableApiError,
     PayoutAccountBankCheckUnavailableApiError,
@@ -290,13 +290,19 @@ def _financial_year_start(day: date) -> date:
 
 
 def partner_has_pan(partner: PartnerProfile) -> bool:
-    """Whether Operations has approved a tax document (the PAN) for this Partner."""
+    """Whether Operations has verified a PAN for this Partner.
 
-    return PartnerDocument.objects.filter(
-        application__partner=partner,
-        kind=PartnerDocument.Kind.TAX,
-        status=PartnerDocument.Status.APPROVED,
-    ).exists()
+    The PAN is typed with the bank details and checked by Operations along with the account, so it
+    counts once the live account is VERIFIED. (The optional GSTIN certificate upload is not a PAN.)
+    """
+
+    return (
+        PartnerPayoutAccount.objects.filter(
+            partner=partner, status=PartnerPayoutAccount.Status.VERIFIED
+        )
+        .exclude(pan="")
+        .exists()
+    )
 
 
 @transaction.atomic
@@ -339,6 +345,15 @@ def withhold_tds_194o(*, earning: PartnerLedgerEntry) -> PartnerLedgerEntry | No
         .filter(
             ~Q(calculation_snapshot__source="cancellation_fee_share")
             | Q(calculation_snapshot__source__isnull=True)
+        )
+        # An earning a refund has reversed is money the Partner never kept, so it is not part of
+        # what they sold this year.
+        .filter(
+            ~Exists(
+                PartnerLedgerEntry.objects.filter(
+                    corrects=OuterRef("pk"), reason__startswith="refund_reversal:"
+                )
+            )
         )
         .aggregate(total=Sum("gross_paise"))["total"]
         or 0
@@ -1225,6 +1240,7 @@ def register_payout_account(
     account_last4: str,
     ifsc: str,
     holder_name: str,
+    pan: str = "",
     actor: User | None = None,
     provider_contact_id: str = "",
     provider_fund_account_id: str = "",
@@ -1255,6 +1271,7 @@ def register_payout_account(
                 ifsc=ifsc,
                 account_fingerprint=account_fingerprint,
                 holder_name=holder_name,
+                pan=pan,
                 provider_contact_id=provider_contact_id,
                 provider_fund_account_id=provider_fund_account_id,
                 effective_from=timezone.now()
@@ -1309,6 +1326,7 @@ def submit_partner_payout_account(
     account_number: str,
     ifsc: str,
     holder_name: str,
+    pan: str,
     actor: User,
 ) -> PartnerPayoutAccount:
     """A Partner adds or changes their bank account. It is `PENDING` until Operations verifies it.
@@ -1357,6 +1375,7 @@ def submit_partner_payout_account(
         account_last4=account_number[-4:],
         ifsc=ifsc,
         holder_name=holder_name,
+        pan=pan,
         actor=actor,
         provider_contact_id=contact_id,
         provider_fund_account_id=fund_account_id,
@@ -2150,13 +2169,36 @@ def reverse_booking_earning_for_refund(
     if earning.net_paise == 0:
         return None
 
-    return record_adjustment(
+    reversal = record_adjustment(
         partner_id=earning.partner_id,
         corrects_id=earning.id,
         net_paise=-earning.net_paise,
         reason=f"refund_reversal:{refund_id}",
         actor=actor,
         idempotency_key=f"refund-reversal:{refund_id}:{earning.id}",
+    )
+    _give_back_tds(earning=earning, refund_id=refund_id, actor=actor)
+    return reversal
+
+
+def _give_back_tds(*, earning: PartnerLedgerEntry, refund_id: UUID, actor: User | None) -> None:
+    """Return the TDS held on an earning that a refund has just reversed.
+
+    The earning is reversed in full, so its whole TDS line is too: the same share of both. Without
+    this the Partner keeps the TDS deduction for money they no longer have, and ends up owing it.
+    A positive line that corrects the TDS line, idempotent on the refund like the earning's own.
+    """
+
+    tds = PartnerLedgerEntry.objects.filter(idempotency_key=f"tds-194o:{earning.id}").first()
+    if tds is None or tds.net_paise >= 0:
+        return
+    record_adjustment(
+        partner_id=tds.partner_id,
+        corrects_id=tds.id,
+        net_paise=-tds.net_paise,
+        reason=f"refund_reversal_tds:{refund_id}",
+        actor=actor,
+        idempotency_key=f"refund-reversal-tds:{refund_id}:{tds.id}",
     )
 
 

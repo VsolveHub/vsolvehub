@@ -14,11 +14,15 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.identity.models import User
-from apps.partners.models import PartnerProfile
+from apps.partners.models import PartnerApplication, PartnerDocument, PartnerProfile
 from apps.payouts import services
 from apps.payouts.ledger_sources import TDS, describe_ledger_sources
-from apps.payouts.models import PartnerLedgerEntry
-from apps.payouts.services import release_payout_hold, withhold_tds_194o
+from apps.payouts.models import PartnerLedgerEntry, PartnerPayoutAccount
+from apps.payouts.services import (
+    release_payout_hold,
+    reverse_booking_earning_for_refund,
+    withhold_tds_194o,
+)
 from tests.payouts.test_payout_api import _earning as _earning_of_a_booking
 
 pytestmark = [
@@ -193,3 +197,129 @@ def test_an_earning_written_held_gets_its_tds_held() -> None:
 
     assert tds is not None
     assert tds.status == PartnerLedgerEntry.Status.PENDING
+
+
+def _account(partner: PartnerProfile, *, status: str, pan: str = "ABCPE1234F") -> None:
+    PartnerPayoutAccount.objects.create(
+        partner=partner,
+        status=status,
+        account_last4="9012",
+        holder_name="Ravi Kumar",
+        pan=pan,
+        effective_from=timezone.now(),
+    )
+
+
+def test_a_partner_has_a_pan_once_operations_verifies_it_with_the_account() -> None:
+    partner = _partner()
+    assert services.partner_has_pan(partner) is False
+
+    _account(partner, status=PartnerPayoutAccount.Status.PENDING)
+    assert services.partner_has_pan(partner) is False  # typed, not yet verified
+
+    PartnerPayoutAccount.objects.filter(partner=partner).update(
+        status=PartnerPayoutAccount.Status.VERIFIED
+    )
+    assert services.partner_has_pan(partner) is True
+
+
+def test_a_verified_account_with_no_pan_does_not_count() -> None:
+    partner = _partner()
+    _account(partner, status=PartnerPayoutAccount.Status.VERIFIED, pan="")
+
+    assert services.partner_has_pan(partner) is False
+
+
+def test_a_replaced_or_rejected_account_does_not_count() -> None:
+    partner = _partner()
+    _account(partner, status=PartnerPayoutAccount.Status.REPLACED)
+    _account(partner, status=PartnerPayoutAccount.Status.REJECTED)
+
+    assert services.partner_has_pan(partner) is False
+
+
+def test_an_approved_tax_document_is_not_a_pan() -> None:
+    # The GSTIN certificate is an optional upload; it must not lower anyone's TDS rate.
+    partner = _partner()
+    application = PartnerApplication.objects.create(partner=partner)
+    PartnerDocument.objects.create(
+        application=application,
+        kind=PartnerDocument.Kind.TAX,
+        status=PartnerDocument.Status.APPROVED,
+        version=1,
+        object_key="tests/gstin-certificate.pdf",
+        content_type="application/pdf",
+        size_bytes=1_000,
+        sha256="0" * 64,
+    )
+
+    assert services.partner_has_pan(partner) is False
+
+
+@pytest.mark.usefixtures("pan_on_file")
+def test_a_refund_that_reverses_an_earning_gives_back_its_tds() -> None:
+    _booked, earning = _earning_of_a_booking("tds-refund")
+    # A year that this earning takes past Rs 5 lakh, so it carries TDS.
+    _earning(earning.partner, THRESHOLD_PAISE - earning.gross_paise + 1)
+    tds = withhold_tds_194o(earning=earning)
+    assert tds is not None
+    refund_id = uuid.uuid4()
+
+    reversal = reverse_booking_earning_for_refund(
+        booking_id=earning.booking_id, refund_id=refund_id, actor=None
+    )
+
+    assert reversal is not None
+    assert reversal.net_paise == -earning.net_paise
+    [tds_back] = PartnerLedgerEntry.objects.filter(corrects=tds)
+    assert tds_back.net_paise == -tds.net_paise  # the whole TDS line, the same share as the earning
+    # The earning, its TDS, and both reversals add up to nothing: the Partner owes no TDS.
+    chain = PartnerLedgerEntry.objects.filter(id__in=[earning.id, tds.id, reversal.id, tds_back.id])
+    assert sum(entry.net_paise for entry in chain) == 0
+
+
+@pytest.mark.usefixtures("pan_on_file")
+def test_a_repeated_refund_gives_the_tds_back_once() -> None:
+    _booked, earning = _earning_of_a_booking("tds-refund-twice")
+    _earning(earning.partner, THRESHOLD_PAISE - earning.gross_paise + 1)
+    tds = withhold_tds_194o(earning=earning)
+    assert tds is not None
+    refund_id = uuid.uuid4()
+
+    for _ in range(2):
+        reverse_booking_earning_for_refund(
+            booking_id=earning.booking_id, refund_id=refund_id, actor=None
+        )
+
+    assert PartnerLedgerEntry.objects.filter(corrects=tds).count() == 1
+
+
+def test_an_earning_with_no_tds_gets_no_tds_line_back() -> None:
+    _booked, earning = _earning_of_a_booking("tds-refund-none")
+
+    reverse_booking_earning_for_refund(
+        booking_id=earning.booking_id, refund_id=uuid.uuid4(), actor=None
+    )
+
+    assert (
+        PartnerLedgerEntry.objects.filter(
+            idempotency_key__startswith="refund-reversal-tds:"
+        ).count()
+        == 0
+    )
+
+
+@pytest.mark.usefixtures("pan_on_file")
+def test_a_refunded_earning_is_left_out_of_the_five_lakh_total() -> None:
+    _booked, earning = _earning_of_a_booking("tds-refund-year")
+    partner = earning.partner
+    _earning(partner, THRESHOLD_PAISE - earning.gross_paise + 1)
+    assert (
+        withhold_tds_194o(earning=earning) is not None
+    )  # this earning took the year past the line
+    reverse_booking_earning_for_refund(
+        booking_id=earning.booking_id, refund_id=uuid.uuid4(), actor=None
+    )
+
+    # Without the refunded earning the year is under the line again, so a small new one is free.
+    assert withhold_tds_194o(earning=_earning(partner, 100)) is None

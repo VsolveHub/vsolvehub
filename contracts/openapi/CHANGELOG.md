@@ -24,6 +24,14 @@ switch stay `tax_included: true` and are never re-priced.
   194-O once a Partner's year passes 5 lakh). A client that does not know them should show the
   line's amount with a plain label, as it does for `OTHER`.
 
+**Partner bank details**
+
+- **Added** `pan` to `POST /api/v1/partner/payout-account/` (required: 10 characters, for example
+  `ABCPE1234F`) and `pan_masked` (`ABCPE****F`) to the Partner's own account response. The full
+  `pan` is on the Operations account review list only. A Partner counts as having a PAN once
+  Operations verifies the account, which sets the TDS rate (0.1%, or 5% without one). **Breaking**
+  for clients that submit bank details: they must send `pan`.
+
 ## 1.138.0 - One application, one review: "Work you do" (12 December 2026)
 
 A Partner picks every kind of work on one screen: fixed-price jobs, team work paid per day (A3)

@@ -335,6 +335,7 @@ class PartnerPayoutAccountView(APIView):
             account_number=data["account_number"],
             ifsc=data["ifsc"],
             holder_name=data["holder_name"],
+            pan=data["pan"],
             actor=user,
         )
         return Response(
