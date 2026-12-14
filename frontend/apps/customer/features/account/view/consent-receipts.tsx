@@ -72,7 +72,7 @@ export function ConsentReceiptCard({ receipt }: { receipt: ConsentReceipt }) {
 const RECORDED_WHEN = [
   {
     title: "When you sign in",
-    body: "Signing in records that you accepted the Terms & Conditions and the Privacy Policy in force that day.",
+    body: "Signing in records that you accepted the Terms & Conditions and Privacy Policy, as they stood that day.",
   },
   {
     title: "When you confirm or pay for a booking",

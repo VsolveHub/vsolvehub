@@ -16,9 +16,9 @@ describe("AcceptanceNotice", () => {
     expect(
       screen.getByText(/By continuing, you agree to the V Solve Hub/),
     ).toBeTruthy();
-    fireEvent.press(screen.getByText("Terms & Conditions"));
+    await fireEvent.press(screen.getByText("Terms & Conditions"));
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://www.vsolvehub.com/terms");
-    fireEvent.press(screen.getByText("Privacy Policy"));
+    await fireEvent.press(screen.getByText("Privacy Policy"));
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://www.vsolvehub.com/privacy");
   });
 

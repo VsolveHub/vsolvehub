@@ -59,6 +59,15 @@ jest.mock("@/features/catalog/client-queries", () => ({
   }),
 }));
 
+// The terms named beside Confirm come from the API; none here, so the notice stays hidden.
+jest.mock("@/features/legal/booking-terms", () => ({
+  useBookingTerms: () => ({ data: [] }),
+}));
+
+jest.mock("@/features/legal/acceptance", () => ({
+  recordLegalAcceptance: jest.fn(),
+}));
+
 jest.mock("@/features/booking/queries", () => ({
   useServiceability: () => ({ isPending: false, data: { is_serviceable: true } }),
 }));

@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import type { ComponentProps, ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const navigation = vi.hoisted(() => ({
@@ -24,6 +25,7 @@ vi.mock("@/features/legal/queries", () => queries);
 
 const { default: LegalHubPage } = await import("./page");
 const { default: LegalDocumentPage, generateMetadata } = await import("./[slug]/page");
+const { LegalDocumentFromApi } = await import("@/features/legal/legal-document-page");
 
 const DOCUMENT = {
   slug: "grievance-redressal-policy",
@@ -81,6 +83,14 @@ describe("/legal", () => {
 describe("/legal/[slug]", () => {
   const params = (slug: string) => ({ params: Promise.resolve({ slug }) });
 
+  /** The page returns <LegalDocumentFromApi>, an async server component React DOM cannot render in a test: run it. */
+  async function documentPage(slug: string) {
+    const page = (await LegalDocumentPage(params(slug))) as ReactElement<
+      ComponentProps<typeof LegalDocumentFromApi>
+    >;
+    return LegalDocumentFromApi(page.props);
+  }
+
   it("sends the three documents with short addresses to them", async () => {
     await expect(LegalDocumentPage(params("terms"))).rejects.toThrow("NEXT_REDIRECT /terms");
     await expect(LegalDocumentPage(params("privacy-policy"))).rejects.toThrow("NEXT_REDIRECT /privacy");
@@ -91,7 +101,7 @@ describe("/legal/[slug]", () => {
 
   it("renders a published document with its summary and clauses", async () => {
     queries.getLegalDocument.mockResolvedValue({ kind: "ok", document: DOCUMENT });
-    render(await LegalDocumentPage(params(DOCUMENT.slug)));
+    render(await documentPage(DOCUMENT.slug));
 
     expect(screen.getByRole("heading", { level: 1, name: "Grievance Redressal Policy" })).toBeInTheDocument();
     expect(screen.getByText("We acknowledge every complaint within 48 hours.")).toBeInTheDocument();
@@ -100,12 +110,12 @@ describe("/legal/[slug]", () => {
 
   it("is a 404 for a draft, a gated or an unknown document", async () => {
     queries.getLegalDocument.mockResolvedValue({ kind: "not-found" });
-    await expect(LegalDocumentPage(params("property-terms"))).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(documentPage("property-terms")).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
   it("says so when the API cannot be reached, instead of a remembered copy", async () => {
     queries.getLegalDocument.mockResolvedValue({ kind: "unavailable" });
-    render(await LegalDocumentPage(params(DOCUMENT.slug)));
+    render(await documentPage(DOCUMENT.slug));
 
     expect(screen.getByText(/could not load this document just now/)).toBeInTheDocument();
   });

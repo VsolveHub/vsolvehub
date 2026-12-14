@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react-native";
+import { act, renderHook, waitFor } from "@testing-library/react-native";
 
 import { useMobileOtpFlow } from "./use-mobile-otp-flow";
 
@@ -10,14 +10,15 @@ jest.mock("../api/client", () => ({
   }),
 }));
 
+// The names `auth-store` imports: a verified code stores its session through these.
 jest.mock("./token-store", () => {
   let value: string | null = null;
   return {
-    loadToken: jest.fn(async () => value),
-    saveToken: jest.fn(async (t: string) => {
+    readSessionToken: jest.fn(async () => value),
+    writeSessionToken: jest.fn(async (t: string) => {
       value = t;
     }),
-    clearToken: jest.fn(async () => {
+    deleteSessionToken: jest.fn(async () => {
       value = null;
     }),
   };
@@ -188,6 +189,7 @@ describe("useMobileOtpFlow", () => {
       result.current.onVerifyCode("112233");
     });
 
-    expect(onAuthenticated).toHaveBeenCalledTimes(1);
+    // Verifying runs on after the press: the session is stored and the cache refreshed first.
+    await waitFor(() => expect(onAuthenticated).toHaveBeenCalledTimes(1));
   });
 });

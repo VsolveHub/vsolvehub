@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import type { ComponentProps, ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
@@ -35,13 +36,16 @@ vi.mock("@/features/legal/queries", () => ({
 }));
 
 const { default: TermsPage } = await import("./page");
+const { LegalDocumentFromApi } = await import("@/features/legal/legal-document-page");
 
 beforeEach(() => {
   mockRidesTermsPublished = true;
 });
 
+/** The page returns <LegalDocumentFromApi>, an async server component React DOM cannot render in a test: run it. */
 async function renderTerms() {
-  render(await TermsPage());
+  const page = (await TermsPage()) as ReactElement<ComponentProps<typeof LegalDocumentFromApi>>;
+  render(await LegalDocumentFromApi(page.props));
 }
 
 /** The nine items the server lists in `RIDES_PARCEL_PROHIBITED_ITEMS` (D23), as the page words them. */

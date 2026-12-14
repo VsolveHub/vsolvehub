@@ -21,9 +21,13 @@ export const SIGN_IN_DOCUMENTS = ["terms", "privacy-policy"] as const;
  */
 export function recordLegalAcceptance(documents: readonly string[], shownAt: LegalShownAt): void {
   if (documents.length === 0) return;
-  void getApiClient()
-    .POST("/api/v1/legal/acceptances/", {
-      body: { documents: [...new Set(documents)], shown_at: shownAt },
-    })
-    .catch(() => undefined);
+  try {
+    void getApiClient()
+      .POST("/api/v1/legal/acceptances/", {
+        body: { documents: [...new Set(documents)], shown_at: shownAt },
+      })
+      .catch(() => undefined);
+  } catch {
+    // Not even a client to send it with: the sign-in or payment still goes ahead.
+  }
 }

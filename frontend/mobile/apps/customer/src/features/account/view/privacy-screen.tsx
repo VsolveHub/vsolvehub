@@ -32,8 +32,12 @@ import { AccountPageShell, AccountSection } from "./account-page-shell";
 
 const RECORDED_WHEN = [
   {
-    title: "When you agree to the terms at checkout",
-    body: "Paying for a booking records that you accepted the terms in force that day.",
+    title: "When you sign in",
+    body: "Signing in records that you accepted the Terms & Conditions and Privacy Policy, as they stood that day.",
+  },
+  {
+    title: "When you confirm or pay for a booking",
+    body: "Confirming a booking, or paying for visits or a crew, records that you accepted the terms named beside the button, including the terms for that kind of service.",
   },
   {
     title: "When an agent books for you",

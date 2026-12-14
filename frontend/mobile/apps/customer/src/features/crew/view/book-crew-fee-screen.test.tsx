@@ -18,6 +18,15 @@ jest.mock("@vsolve/mobile-core", () => ({
   useCompleteOrOpenCheckout: () => jest.fn(),
 }));
 
+// The terms named beside Pay come from the API; none here, so the notice stays hidden.
+jest.mock("./use-crew-booking-terms", () => ({
+  useCrewBookingTerms: () => [],
+}));
+
+jest.mock("@/features/legal/acceptance", () => ({
+  recordLegalAcceptance: jest.fn(),
+}));
+
 jest.mock("../queries", () => ({
   useRateCardState: () => ({
     isPending: false,

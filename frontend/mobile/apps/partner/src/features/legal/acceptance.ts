@@ -14,9 +14,13 @@ export const PARTNER_APPLICATION_DOCUMENTS = ["partner-policy", "terms", "privac
  * version beside them. Sent in the background; it never fails the submission.
  */
 export function recordPartnerApplicationAcceptance(): void {
-  void getApiClient()
-    .POST("/api/v1/legal/acceptances/", {
-      body: { documents: [...PARTNER_APPLICATION_DOCUMENTS], shown_at: "application" },
-    })
-    .catch(() => undefined);
+  try {
+    void getApiClient()
+      .POST("/api/v1/legal/acceptances/", {
+        body: { documents: [...PARTNER_APPLICATION_DOCUMENTS], shown_at: "application" },
+      })
+      .catch(() => undefined);
+  } catch {
+    // Not even a client to send it with: the application still goes ahead.
+  }
 }
