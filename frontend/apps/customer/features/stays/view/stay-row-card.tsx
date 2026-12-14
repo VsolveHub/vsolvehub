@@ -54,7 +54,15 @@ export function StayRowCard({ property, onQuickCheck }: StayRowCardProps) {
             : null;
 
   return (
-    <article className={`flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 rounded-2xl sm:rounded-[1.25rem] border ${property.is_featured ? FEATURED_CARD_CLASS : "border-line"} bg-surface p-3 sm:p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-xs`}>
+    <article className={`relative cursor-pointer flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 rounded-2xl sm:rounded-[1.25rem] border ${property.is_featured ? FEATURED_CARD_CLASS : "border-line"} bg-surface p-3 sm:p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-shadow hover:shadow-xs`}>
+      {/* The whole card opens the stay. Kept out of the tab order and the accessibility tree:
+          the title link is the named one, and the heart and Enquire sit above this layer. */}
+      <Link
+        href={detailHref}
+        aria-hidden
+        tabIndex={-1}
+        className="absolute inset-0 z-0 rounded-[inherit]"
+      />
       {/* Mobile Clean Layout (full-width footer row so price & CTA never collide below 400px) */}
       <div className="flex flex-col gap-2.5 sm:hidden">
         <div className="flex items-start gap-2.5">
@@ -75,14 +83,15 @@ export function StayRowCard({ property, onQuickCheck }: StayRowCardProps) {
               <Link href={detailHref} className="min-w-0 flex-1">
                 <h3 className="line-clamp-2 text-[13.5px] min-[400px]:text-sm font-bold leading-snug text-navy-900">
                   {property.is_featured ? <FeaturedTag /> : null}
-                  {property.is_featured ? <FeaturedTag /> : null}
-              {property.title}
+                  {property.title}
                 </h3>
               </Link>
-              <SaveHeart
-                saved={saved.isSaved(property.id)}
-                onToggle={() => saved.toggle(property.id)}
-              />
+              <span className="relative z-10">
+                <SaveHeart
+                  saved={saved.isSaved(property.id)}
+                  onToggle={() => saved.toggle(property.id)}
+                />
+              </span>
             </div>
 
             <p className="mt-1 truncate text-[11.5px] min-[400px]:text-xs text-text-secondary">
@@ -110,7 +119,7 @@ export function StayRowCard({ property, onQuickCheck }: StayRowCardProps) {
           <button
             type="button"
             onClick={() => onQuickCheck(property)}
-            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-navy-900 px-3.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-navy-800 active:scale-95"
+            className="relative z-10 inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-navy-900 px-3.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-navy-800 active:scale-95"
           >
             Enquire
           </button>
@@ -133,7 +142,7 @@ export function StayRowCard({ property, onQuickCheck }: StayRowCardProps) {
       {/* Desktop Middle Details */}
       <div className="hidden sm:block min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <Link href={detailHref} className="min-w-0 hover:text-action transition-colors">
+          <Link href={detailHref} className="relative z-10 min-w-0 hover:text-action transition-colors">
             <h3 className="truncate text-[15px] font-extrabold leading-snug text-navy-900">
               {property.title}
             </h3>
@@ -144,10 +153,12 @@ export function StayRowCard({ property, onQuickCheck }: StayRowCardProps) {
               {reviewCount ? ` (${reviewCount})` : ""}
             </span>
           ) : <span className="text-xs text-text-secondary">New</span>}
-          <SaveHeart
-            saved={saved.isSaved(property.id)}
-            onToggle={() => saved.toggle(property.id)}
-          />
+          <span className="relative z-10">
+            <SaveHeart
+              saved={saved.isSaved(property.id)}
+              onToggle={() => saved.toggle(property.id)}
+            />
+          </span>
         </div>
 
         <p className="mt-0.5 text-[12px] font-medium text-text-secondary">
@@ -215,14 +226,14 @@ export function StayRowCard({ property, onQuickCheck }: StayRowCardProps) {
         <div className="flex items-center gap-2">
           <Link
             href={detailHref}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-navy-900 bg-surface px-3.5 text-[13px] font-bold text-navy-900 transition-colors hover:bg-surface-sunken"
+            className="relative z-10 inline-flex min-h-11 items-center justify-center rounded-lg border border-navy-900 bg-surface px-3.5 text-[13px] font-bold text-navy-900 transition-colors hover:bg-surface-sunken"
           >
             View details
           </Link>
           <button
             type="button"
             onClick={() => onQuickCheck(property)}
-            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-navy-900 px-4 text-[13px] font-bold text-white shadow-xs transition-colors hover:bg-navy-800"
+            className="relative z-10 inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-navy-900 px-4 text-[13px] font-bold text-white shadow-xs transition-colors hover:bg-navy-800"
           >
             Enquire
           </button>
