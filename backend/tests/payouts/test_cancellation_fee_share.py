@@ -153,3 +153,25 @@ def test_the_share_is_not_a_booking_earning(monkeypatch: pytest.MonkeyPatch) -> 
     [entry] = _shares(booked.booking)
     assert entry.booking_id is None
     assert entry.calculation_snapshot["booking_id"] == str(booked.booking.id)
+
+
+def test_the_share_is_capped_at_what_is_actually_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps.fulfilment.cancellation import cancel as cancel_module  # noqa: PLC0415
+
+    booked = _booked("share-capped", monkeypatch, minutes_ahead=30)
+    real = cancel_module.refundable_unit_allocations
+
+    def only_four_thousand_left(**kwargs: Any) -> Any:
+        parts = real(**kwargs)
+        if kwargs.get("for_update", True) is False or not parts:
+            return parts
+        # The fee was worked out on the whole price; only ₹40.00 is actually left to keep.
+        return [(parts[0][0], 4_000)]
+
+    monkeypatch.setattr(cancel_module, "refundable_unit_allocations", only_four_thousand_left)
+
+    _cancel(booked, "share-capped-key")
+
+    [entry] = _shares(booked.booking)
+    assert (entry.gross_paise, entry.net_paise) == (4_000, 4_000)
+    assert entry.commission_paise == 0
