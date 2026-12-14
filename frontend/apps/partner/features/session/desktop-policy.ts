@@ -11,3 +11,16 @@ const DESK_TRACKS = new Set(["STAY_HOST", "RENTAL_OWNER", "EMPLOYER"]);
 export function isPhoneOnlyTrack(track: string | null | undefined): boolean {
   return !track || !DESK_TRACKS.has(track);
 }
+
+/**
+ * The listing workspaces (Stays, Rentals, Careers) run from a desk. A partner of any track who
+ * holds one gets the whole workspace on a computer (`PartnerShell`), and lands in it from Home.
+ */
+const DESK_ROUTE_PREFIXES = ["/stays", "/rentals", "/listings"];
+
+export function isDeskRoute(pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+  return DESK_ROUTE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}

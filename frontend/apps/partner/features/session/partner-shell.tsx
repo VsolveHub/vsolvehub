@@ -1,7 +1,7 @@
 "use client";
 
 import { hasRole, useAuthGuard, useCurrentSession, useLogout, useSwitchRole } from "@vsolve/query";
-import { Button, Card, ErrorState, Logo, Spinner, cn, useT } from "@vsolve/ui";
+import { Button, Card, ErrorState, Logo, Spinner, cn, useIsWideScreen, useT } from "@vsolve/ui";
 import { ArrowLeft, UserCircle2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -23,7 +23,7 @@ import {
 import { usePartnerWorkspaceGrants } from "@/features/workspace/queries";
 
 import { PartnerHeaderTitleProvider } from "./partner-header-title";
-import { isPhoneOnlyTrack } from "./desktop-policy";
+import { isDeskRoute, isPhoneOnlyTrack } from "./desktop-policy";
 import { DesktopMobileHandoff } from "./view/desktop-mobile-handoff";
 import { translateNavLabel } from "@/features/workspace/nav-labels";
 
@@ -301,9 +301,6 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
     !application.isPending || applicationMissing || applicationUnknown;
   const applicationStatus = applicationMissing ? null : application.data?.status ?? null;
   const isApprovedPartner = applicationStatus === "APPROVED";
-  const phoneOnly = isApprovedPartner && isPhoneOnlyTrack(application.data?.track);
-  // Stay hosts, rental owners and employers: the full workspace, laid out for a wide screen.
-  const deskWorkspace = isApprovedPartner && !phoneOnly;
   const mustLeavePortal =
     needsApproval && applicationSettled && !applicationUnknown && !isApprovedPartner;
 
@@ -320,6 +317,23 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
     if (!isUnauthenticated) return;
     router.replace(`/login?next=${encodeURIComponent(pathname)}`);
   }, [isUnauthenticated, pathname, router]);
+
+  /*
+    Who gets the workspace on a computer. A partner who applied as a stay host, rental owner or
+    employer does. So does a field partner who also holds a listing workspace (Stays, Rentals,
+    Careers): they run those listings from a desk, so every tab works there too (owner, 14 Dec
+    2026). Only a field partner with nothing but field work sees "continue on your phone".
+    Until the grants are read, a field partner is not yet sent to that screen, so it never
+    flashes up for someone who turns out to hold Stays.
+  */
+  const phoneOnlyTrack = isApprovedPartner && isPhoneOnlyTrack(application.data?.track);
+  const deskHome = resolveWorkspaces(workspaceGrants.grants ?? []).find((item) =>
+    isDeskRoute(item.home),
+  )?.home;
+  const grantsUnread = phoneOnlyTrack && workspaceGrants.isPending;
+  const phoneOnly = phoneOnlyTrack && !grantsUnread && !deskHome;
+  const deskWorkspace = isApprovedPartner && !phoneOnly;
+  const wideScreen = useIsWideScreen();
 
   useEffect(() => {
     if (!mustLeavePortal) return;
@@ -405,6 +419,14 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
     );
   }
 
+  if (grantsUnread && wideScreen) {
+    return (
+      <ShellMessage>
+        <Spinner size="sm" />
+      </ShellMessage>
+    );
+  }
+
   if (mustLeavePortal) {
     return (
       <ShellMessage>
@@ -428,6 +450,7 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
     // Account deletion must remain accessible on desktop for phone-only partners too.
     pathname === "/me/delete-account";
   const isStaysRoute = pathname === "/stays" || pathname.startsWith("/stays/");
+  const handoff = phoneOnly && !isRegistrationDocumentsRoute;
 
   return (
     <PartnerHeaderTitleProvider>
@@ -439,9 +462,10 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
             navigation and payouts are phone-only, so on a wide screen they see the "continue on
             your phone" screen, with registration and documents still open. Stay hosts, rental
             owners and employers manage listings and bookings at a desk, so they get the full
-            workspace on a computer too (owner decision, Nov 2026).
+            workspace on a computer too (owner decision, Nov 2026), and so does a field partner
+            who also holds Stays, Rentals or Careers (Dec 2026).
           */}
-            {phoneOnly && !isRegistrationDocumentsRoute ? (
+            {handoff ? (
               <div className="hidden lg:flex w-full min-h-screen flex-col">
                 <DesktopMobileHandoff
                   application={application.data}
@@ -455,7 +479,7 @@ export function PartnerShell({ children, requirePartnerRole = false }: PartnerSh
             <div
               className={cn(
                 "flex min-h-screen w-full flex-col items-center bg-canvas overflow-x-clip",
-                phoneOnly && !isRegistrationDocumentsRoute && "lg:hidden",
+                handoff && "lg:hidden",
               )}
             >
               <div
