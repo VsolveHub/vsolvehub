@@ -55,7 +55,9 @@ export function CartPaymentSummary({ estimate, items }: { estimate: CartEstimate
         </Text>
       </View>
       <View className="mt-0.5 flex-row items-baseline justify-between gap-3">
-        <Text className="min-w-0 flex-1 text-xs text-text-muted">Includes GST</Text>
+        <Text className="min-w-0 flex-1 text-xs text-text-muted">
+          {estimate.tax_included ? "Includes GST" : "Taxes"}
+        </Text>
         <Text className="shrink-0 text-xs text-text-muted tabular-nums">{formatMoney(estimate.tax.amount_paise)}</Text>
       </View>
 
@@ -105,7 +107,7 @@ function VisitBreakdown({ visit, items }: { visit: CartVisit; items: CartLine[] 
       <Row label="Platform fee" value={formatMoney(visit.platform_fee.amount_paise)} />
       <View className="border-t border-line pt-3">
         <Row label="Visit total" value={formatMoney(visit.total.amount_paise)} strong />
-        <Text className="mt-1 text-xs text-text-muted">Includes GST {formatMoney(visit.tax.amount_paise)}</Text>
+        <Text className="mt-1 text-xs text-text-muted">{visit.tax_included ? "Includes GST" : "Taxes"} {formatMoney(visit.tax.amount_paise)}</Text>
       </View>
     </View>
   );

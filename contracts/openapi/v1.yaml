@@ -29412,6 +29412,8 @@ components:
           allOf:
           - $ref: '#/components/schemas/CartMoney'
           nullable: true
+        tax_included:
+          type: boolean
         tax:
           $ref: '#/components/schemas/CartMoney'
         total:
@@ -29422,6 +29424,7 @@ components:
       - platform_fee_per_visit
       - subtotal
       - tax
+      - tax_included
       - total
       - visits
     CartSuggestions:
@@ -29466,6 +29469,8 @@ components:
           $ref: '#/components/schemas/CartMoney'
         platform_fee:
           $ref: '#/components/schemas/CartMoney'
+        tax_included:
+          type: boolean
         tax:
           $ref: '#/components/schemas/CartMoney'
         total:
@@ -29478,6 +29483,7 @@ components:
       - platform_fee
       - subtotal
       - tax
+      - tax_included
       - total
     CascadeProgress:
       type: object
@@ -35245,6 +35251,9 @@ components:
           allOf:
           - $ref: '#/components/schemas/Money'
           readOnly: true
+        tax_included:
+          type: boolean
+          readOnly: true
         tax:
           allOf:
           - $ref: '#/components/schemas/Money'
@@ -35264,6 +35273,7 @@ components:
       - structure
       - subtotal
       - tax
+      - tax_included
       - total
       - units
       - visit_count
@@ -35675,6 +35685,9 @@ components:
           items:
             $ref: '#/components/schemas/GroupQuoteUnit'
           readOnly: true
+        tax_included:
+          type: boolean
+          readOnly: true
         total:
           allOf:
           - $ref: '#/components/schemas/Money'
@@ -35694,6 +35707,7 @@ components:
       - server_now
       - status
       - structure
+      - tax_included
       - total
       - units
       - version
@@ -35778,6 +35792,9 @@ components:
           items:
             $ref: '#/components/schemas/GroupQuoteLine'
           readOnly: true
+        tax_included:
+          type: boolean
+          readOnly: true
         total:
           allOf:
           - $ref: '#/components/schemas/Money'
@@ -35793,6 +35810,7 @@ components:
       - lines
       - position
       - starts_at
+      - tax_included
       - total
     GroupRescheduleRequestRequest:
       type: object
@@ -40771,6 +40789,9 @@ components:
         holder_name:
           type: string
           readOnly: true
+        pan:
+          type: string
+          readOnly: true
         is_registered_with_provider:
           type: boolean
           readOnly: true
@@ -40829,6 +40850,7 @@ components:
       - name_at_bank
       - name_match_result
       - name_match_score
+      - pan
       - partner_display_name
       - partner_id
       - partner_phone_number
@@ -45558,6 +45580,8 @@ components:
       - ADJUSTMENT
       - WITHDRAWAL_FEE
       - WITHDRAWAL_FEE_REFUND
+      - CANCELLATION_FEE_SHARE
+      - TDS
       - OTHER
       type: string
       description: |-
@@ -45570,6 +45594,8 @@ components:
         * `ADJUSTMENT` - Correction by Vsolve
         * `WITHDRAWAL_FEE` - Withdrawal fee
         * `WITHDRAWAL_FEE_REFUND` - Withdrawal fee refunded
+        * `CANCELLATION_FEE_SHARE` - Share of a cancellation fee
+        * `TDS` - Income tax held back (TDS)
         * `OTHER` - Other
     PartnerListing:
       type: object
@@ -45932,6 +45958,9 @@ components:
         holder_name:
           type: string
           readOnly: true
+        pan_masked:
+          type: string
+          readOnly: true
         verified_at:
           type: string
           format: date-time
@@ -45959,6 +45988,7 @@ components:
       - id
       - ifsc
       - is_payable_now
+      - pan_masked
       - rejection_reason
       - status
       - verified_at
@@ -45989,11 +46019,18 @@ components:
           type: string
           minLength: 1
           maxLength: 16
+        pan:
+          type: string
+          minLength: 1
+          description: The Partner's PAN, for example ABCPE1234F. Operations verifies
+            it with the account.
+          maxLength: 10
       required:
       - account_number
       - confirm_account_number
       - holder_name
       - ifsc
+      - pan
     PartnerPerformance:
       type: object
       description: |-
@@ -49393,6 +49430,9 @@ components:
           allOf:
           - $ref: '#/components/schemas/Money'
           readOnly: true
+        tax_included:
+          type: boolean
+          readOnly: true
         tax:
           allOf:
           - $ref: '#/components/schemas/Money'
@@ -49414,6 +49454,7 @@ components:
       - starts_at
       - subtotal
       - tax
+      - tax_included
       - total
     PlanUnitItem:
       type: object
@@ -52567,6 +52608,9 @@ components:
           allOf:
           - $ref: '#/components/schemas/QuoteLine'
           readOnly: true
+        tax_included:
+          type: boolean
+          readOnly: true
         tax:
           allOf:
           - $ref: '#/components/schemas/QuoteTax'
@@ -52595,6 +52639,7 @@ components:
       - server_now
       - subtotal
       - tax
+      - tax_included
       - total
       - version
     QuoteArrivalWindow:
@@ -52761,11 +52806,13 @@ components:
       - SERVICE
       - MINIMUM_VISIT_ADJUSTMENT
       - PLATFORM_FEE_ALLOCATION
+      - TAX
       type: string
       description: |-
         * `SERVICE` - Service
         * `MINIMUM_VISIT_ADJUSTMENT` - Minimum visit adjustment
         * `PLATFORM_FEE_ALLOCATION` - Platform fee allocation
+        * `TAX` - Tax
     QuoteTax:
       type: object
       properties:

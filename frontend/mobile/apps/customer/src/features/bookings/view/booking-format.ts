@@ -40,6 +40,7 @@ export function linePresentationLabel(line: FulfilmentUnit["lines"][number]): st
     SERVICE: null,
     MINIMUM_VISIT_ADJUSTMENT: "Minimum visit charge",
     PLATFORM_FEE_ALLOCATION: "Platform fee",
+    TAX: "Taxes (CGST + SGST)",
   };
   return labels[line.kind] ?? line.label;
 }

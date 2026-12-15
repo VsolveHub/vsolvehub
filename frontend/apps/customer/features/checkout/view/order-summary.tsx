@@ -29,6 +29,7 @@ const LINE_KIND_HINTS: Record<Schemas["QuoteLineKindEnum"], string | null> = {
   SERVICE: null,
   MINIMUM_VISIT_ADJUSTMENT: "Minimum charge for this visit",
   PLATFORM_FEE_ALLOCATION: "This visit's share of the platform fee",
+  TAX: "CGST and SGST, added on top",
 };
 
 export interface OrderSummaryProps {
@@ -215,7 +216,7 @@ function PricedSummary({ quote }: { quote: GroupQuote }) {
           />
         </div>
         <p className="mt-1 text-sm text-text-secondary">
-          Includes taxes and charges.
+          {quote.tax_included ? "Includes taxes and charges." : "Taxes are added on top of the price."}
         </p>
 
         {/* Native disclosure: the breakup is already on screen above, so this is

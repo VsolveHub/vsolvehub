@@ -473,6 +473,9 @@ M1_CANCELLATION_BAND_MORE_THAN_24H = "more-than-24-hours"
 M1_CANCELLATION_BAND_24_TO_2H = "24-to-2-hours"
 M1_CANCELLATION_BAND_LESS_THAN_2H = "less-than-2-hours"
 M1_CANCELLATION_BAND_VERIFIED_ARRIVAL = "verified-arrival"
+#: GST inside the crew booking fee (Rs 50 per worker per day), in basis points. Worked out once on
+#: the whole fee, so Rs 600 carries Rs 91.53 and not four times Rs 22.88.
+BOOKING_FEE_GST_BASIS_POINTS = 1_800
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
@@ -876,6 +879,14 @@ guard_payout_clearing(PAYOUT_CLEARING_HOURS, minimum_hours=0)
 # than being sent a payout that costs more in fees than it pays. RazorpayX's own floor is ₹1.
 PAYOUT_MINIMUM_PAISE = env.int("PAYOUT_MINIMUM_PAISE", default=100)
 guard_payout_minimum(PAYOUT_MINIMUM_PAISE)
+# Income Tax section 194-O. Once a Partner's gross through us in a financial year (April to March)
+# passes the threshold, the earning that passes it and every later one that year carries a TDS
+# line of this share of its gross: 0.1%, or 5% when no PAN is on file. Basis points; paise.
+PAYOUT_TDS_194O_THRESHOLD_PAISE = env.int("PAYOUT_TDS_194O_THRESHOLD_PAISE", default=50_000_000)
+PAYOUT_TDS_194O_RATE_BASIS_POINTS = env.int("PAYOUT_TDS_194O_RATE_BASIS_POINTS", default=10)
+PAYOUT_TDS_194O_NO_PAN_RATE_BASIS_POINTS = env.int(
+    "PAYOUT_TDS_194O_NO_PAN_RATE_BASIS_POINTS", default=500
+)
 # A payout whose submission got no clear answer, and that RazorpayX still has no record of this
 # long afterwards, was never received: its money goes back to the Partner's balance. Before then
 # it is only looked up, never re-sent.

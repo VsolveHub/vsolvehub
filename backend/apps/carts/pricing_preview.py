@@ -50,6 +50,8 @@ class CartPriceSummary:
     platform_fee_paise: int
     #: The flat fee each visit carries, to state before checkout; `None` for a percentage fee.
     platform_fee_per_visit_paise: int | None
+    #: True while GST sits inside the prices; false when it is added on top of them.
+    tax_inclusive: bool
     tax_paise: int
     total_paise: int
     currency: str
@@ -98,6 +100,7 @@ def cart_price_summary(cart: Cart) -> CartPriceSummary | None:
         ),
         platform_fee_paise=sum(visit.price.platform_fee_paise for visit in visits),
         platform_fee_per_visit_paise=platform_fee_per_visit_paise(policy),
+        tax_inclusive=all(visit.price.tax_inclusive for visit in visits),
         tax_paise=sum(visit.price.tax_paise for visit in visits),
         total_paise=sum(visit.price.total_paise for visit in visits),
         currency=groups[0][0].rate.currency,

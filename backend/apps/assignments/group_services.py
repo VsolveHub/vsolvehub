@@ -23,7 +23,8 @@ from apps.locations.pauses import is_area_paused
 from apps.notifications.services import request_notification
 from apps.partners.models import PartnerProfile
 from apps.partners.selectors import partner_available_during
-from apps.pricing.tax import pre_gst_paise
+from apps.pricing.visit_price import commission_paise as visit_commission_paise
+from apps.pricing.visit_price import earning_base_paise
 
 GROUP_TERMINAL_STATUSES = (
     BookingGroup.Status.BOOKED,
@@ -270,18 +271,16 @@ def _create_offer(
     # should ever cap a post-booking recovery offer.
     deadline = offer_timeout if post_booking_recovery else min(group.expires_at, offer_timeout)
     pricing = unit.quote_unit.quote.pricing_policy_snapshot
-    # The price includes GST; the Partner is offered, and commission is taken from, the work's
-    # value without it — the same figure `apps.payouts.services` settles at.
-    gross_paise = pre_gst_paise(
-        unit.quote_unit.task_subtotal_paise + unit.quote_unit.minimum_visit_adjustment_paise,
-        int(pricing["gst_rate_basis_points"]),
+    # The Partner is offered, and commission is taken from, the job's value without any GST
+    # inside it (none, when the GST was added on top): the same figure `apps.payouts.services`
+    # settles at, from the same shared rule.
+    gross_paise = earning_base_paise(
+        work_paise=(
+            unit.quote_unit.task_subtotal_paise + unit.quote_unit.minimum_visit_adjustment_paise
+        ),
+        policy=pricing,
     )
-    calculated_commission = gross_paise * int(pricing["commission_basis_points"]) // 10_000
-    commission_paise = min(
-        int(pricing["commission_cap_paise"]),
-        max(int(pricing["commission_floor_paise"]), calculated_commission),
-        gross_paise,
-    )
+    commission_paise = visit_commission_paise(base_paise=gross_paise, policy=pricing)
     service_lines: list[dict[str, object]] = []
     requirements: set[str] = set()
     for line in unit.lines.filter(kind="SERVICE").order_by("position"):

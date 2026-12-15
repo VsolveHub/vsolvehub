@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.139.0)
- * Checksum: 1565f5bd6fc27c5c
+ * Checksum: 984830df65202dac
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -12274,6 +12274,7 @@ export interface components {
             minimum_visit_topup: components["schemas"]["CartMoney"];
             platform_fee: components["schemas"]["CartMoney"];
             platform_fee_per_visit: components["schemas"]["CartMoney"] | null;
+            tax_included: boolean;
             tax: components["schemas"]["CartMoney"];
             total: components["schemas"]["CartMoney"];
         };
@@ -12302,6 +12303,7 @@ export interface components {
             subtotal: components["schemas"]["CartMoney"];
             minimum_visit_topup: components["schemas"]["CartMoney"];
             platform_fee: components["schemas"]["CartMoney"];
+            tax_included: boolean;
             tax: components["schemas"]["CartMoney"];
             total: components["schemas"]["CartMoney"];
         };
@@ -14631,6 +14633,7 @@ export interface components {
             readonly units: components["schemas"]["PlanUnit"][];
             readonly subtotal: components["schemas"]["Money"];
             readonly platform_fee: components["schemas"]["Money"];
+            readonly tax_included: boolean;
             readonly tax: components["schemas"]["Money"];
             readonly total: components["schemas"]["Money"];
         };
@@ -14811,6 +14814,7 @@ export interface components {
             /** Format: date-time */
             readonly expires_at: string;
             readonly units: components["schemas"]["GroupQuoteUnit"][];
+            readonly tax_included: boolean;
             readonly total: components["schemas"]["Money"];
             /** Format: date-time */
             readonly created_at: string;
@@ -14846,6 +14850,7 @@ export interface components {
             readonly arrival_window_minutes: number;
             readonly estimated_duration_minutes: number;
             readonly lines: components["schemas"]["GroupQuoteLine"][];
+            readonly tax_included: boolean;
             readonly total: components["schemas"]["Money"];
             readonly cancellation_policy_snapshot: unknown;
         };
@@ -16825,6 +16830,7 @@ export interface components {
             readonly account_last4: string;
             readonly ifsc: string;
             readonly holder_name: string;
+            readonly pan: string;
             readonly is_registered_with_provider: boolean;
             readonly bank_check_provider: string;
             /** Format: date-time */
@@ -18585,10 +18591,12 @@ export interface components {
          *     * `ADJUSTMENT` - Correction by Vsolve
          *     * `WITHDRAWAL_FEE` - Withdrawal fee
          *     * `WITHDRAWAL_FEE_REFUND` - Withdrawal fee refunded
+         *     * `CANCELLATION_FEE_SHARE` - Share of a cancellation fee
+         *     * `TDS` - Income tax held back (TDS)
          *     * `OTHER` - Other
          * @enum {string}
          */
-        PartnerLedgerSourceTypeEnum: "HOME_VISIT" | "RENTAL" | "PROJECT_STAGE" | "PROJECT_RETENTION" | "BOOKING_FEE" | "SITE_VISIT" | "ADJUSTMENT" | "WITHDRAWAL_FEE" | "WITHDRAWAL_FEE_REFUND" | "OTHER";
+        PartnerLedgerSourceTypeEnum: "HOME_VISIT" | "RENTAL" | "PROJECT_STAGE" | "PROJECT_RETENTION" | "BOOKING_FEE" | "SITE_VISIT" | "ADJUSTMENT" | "WITHDRAWAL_FEE" | "WITHDRAWAL_FEE_REFUND" | "CANCELLATION_FEE_SHARE" | "TDS" | "OTHER";
         PartnerListing: {
             description: string;
             /** Format: uuid */
@@ -18718,6 +18726,7 @@ export interface components {
             readonly account_last4: string;
             readonly ifsc: string;
             readonly holder_name: string;
+            readonly pan_masked: string;
             /** Format: date-time */
             readonly verified_at: string | null;
             /** Format: date-time */
@@ -18737,6 +18746,8 @@ export interface components {
             account_number: string;
             confirm_account_number: string;
             ifsc: string;
+            /** @description The Partner's PAN, for example ABCPE1234F. Operations verifies it with the account. */
+            pan: string;
         };
         /**
          * @description How a Partner is doing, in the periods they think in.
@@ -20109,6 +20120,7 @@ export interface components {
             readonly subtotal: components["schemas"]["Money"];
             readonly minimum_visit_adjustment: components["schemas"]["Money"];
             readonly platform_fee_allocation: components["schemas"]["Money"];
+            readonly tax_included: boolean;
             readonly tax: components["schemas"]["Money"];
             readonly total: components["schemas"]["Money"];
         };
@@ -21391,6 +21403,7 @@ export interface components {
             readonly lines: components["schemas"]["QuoteLine"][];
             readonly subtotal: components["schemas"]["Money"];
             readonly platform_fee: components["schemas"]["QuoteLine"];
+            readonly tax_included: boolean;
             readonly tax: components["schemas"]["QuoteTax"];
             readonly total: components["schemas"]["Money"];
             readonly cancellation_policy: components["schemas"]["CancellationPolicy"];
@@ -21453,9 +21466,10 @@ export interface components {
          * @description * `SERVICE` - Service
          *     * `MINIMUM_VISIT_ADJUSTMENT` - Minimum visit adjustment
          *     * `PLATFORM_FEE_ALLOCATION` - Platform fee allocation
+         *     * `TAX` - Tax
          * @enum {string}
          */
-        QuoteLineKindEnum: "SERVICE" | "MINIMUM_VISIT_ADJUSTMENT" | "PLATFORM_FEE_ALLOCATION";
+        QuoteLineKindEnum: "SERVICE" | "MINIMUM_VISIT_ADJUSTMENT" | "PLATFORM_FEE_ALLOCATION" | "TAX";
         QuoteTax: {
             readonly code: string;
             readonly label: string;

@@ -33,8 +33,9 @@ from apps.foundation.services import enqueue_outbox_event
 from apps.identity.models import ConsentReceipt, User
 from apps.locations.models import Address
 from apps.locations.services import check_serviceability
-from apps.pricing.models import PricingPolicy
 from apps.pricing.selectors import current_cancellation_policy, current_pricing_policy
+from apps.pricing.snapshots import cancellation_policy_snapshot, pricing_policy_snapshot
+from apps.pricing.visit_price import price_visit
 
 from .windows import _window_start_from_id
 
@@ -106,40 +107,24 @@ def create_quote(
     cancellation_policy = current_cancellation_policy(code="m1-scheduled-today")
     if cancellation_policy is None:
         raise ValueError("No current cancellation policy is configured.")
-    task_subtotal = task_rate.unit_price_paise * item.quantity
-    adjustment = max(0, policy.minimum_service_subtotal_paise - task_subtotal)
-    service_subtotal = task_subtotal + adjustment
-    fee = (
-        policy.platform_fee_value
-        if policy.platform_fee_mode == PricingPolicy.PlatformFeeMode.FIXED
-        else service_subtotal * policy.platform_fee_value // 10_000
+    price = price_visit(
+        task_subtotal_paise=task_rate.unit_price_paise * item.quantity, policy=policy
     )
-    total = service_subtotal + fee
-    tax = (total * policy.gst_rate_basis_points + (10_000 + policy.gst_rate_basis_points) // 2) // (
-        10_000 + policy.gst_rate_basis_points
-    )
-    cancellation_snapshot = {
-        "code": cancellation_policy.code,
-        "version": cancellation_policy.version,
-        "bands": [
-            {
-                "code": band.code,
-                "condition_text": band.condition_text,
-                "fee_paise": band.fee_paise,
-            }
-            for band in cancellation_policy.bands.all()
-        ],
-    }
+    if not price.tax_inclusive:
+        # This one-item quote writes no tax lines, so an invoice made from it would show no tax
+        # for GST the customer was charged. A visit priced with GST on top goes through a plan.
+        raise ValueError("This price is not available here. Plan the visit again to book it.")
     return Quote.objects.create(
         version=1,
         cart_item=item,
         address=address,
         service_area=decision.service_area,
-        task_subtotal_paise=task_subtotal,
-        minimum_visit_adjustment_paise=adjustment,
-        platform_fee_paise=fee,
-        tax_paise=tax,
-        total_paise=total,
+        task_subtotal_paise=price.task_subtotal_paise,
+        minimum_visit_adjustment_paise=price.minimum_adjustment_paise,
+        platform_fee_paise=price.platform_fee_paise,
+        tax_inclusive=price.tax_inclusive,
+        tax_paise=price.tax_paise,
+        total_paise=price.total_paise,
         currency=task_rate.currency,
         estimated_duration_minutes=duration,
         requested_start=requested_start,
@@ -158,19 +143,9 @@ def create_quote(
             ),
         },
         pricing_policy=policy,
-        pricing_policy_snapshot={
-            "code": policy.code,
-            "version": policy.version,
-            "minimum_service_subtotal_paise": policy.minimum_service_subtotal_paise,
-            "gst_rate_basis_points": policy.gst_rate_basis_points,
-            "platform_fee_mode": policy.platform_fee_mode,
-            "platform_fee_value": policy.platform_fee_value,
-            "commission_basis_points": policy.commission_basis_points,
-            "commission_floor_paise": policy.commission_floor_paise,
-            "commission_cap_paise": policy.commission_cap_paise,
-        },
+        pricing_policy_snapshot=pricing_policy_snapshot(policy),
         cancellation_policy=cancellation_policy,
-        cancellation_policy_snapshot=cancellation_snapshot,
+        cancellation_policy_snapshot=cancellation_policy_snapshot(cancellation_policy),
         quote_inputs_snapshot={
             "cart_item_id": str(item.id),
             "quantity": item.quantity,

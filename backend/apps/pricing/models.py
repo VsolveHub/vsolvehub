@@ -98,10 +98,30 @@ class PricingPolicy(models.Model):
         FIXED = "FIXED", "Fixed paise"
         PERCENTAGE = "PERCENTAGE", "Percentage basis points"
 
+    class TaxBasis(models.TextChoices):
+        # GST is already inside the price (the old way), or added on top of it.
+        INCLUSIVE = "INCLUSIVE", "GST inside the price"
+        EXCLUSIVE = "EXCLUSIVE", "GST added on top"
+
+    class ServiceGstBase(models.TextChoices):
+        # What `service_gst_basis_points` is worked out on (EXCLUSIVE only).
+        JOB_VALUE = "JOB_VALUE", "The whole job price"
+        PARTNER_SHARE = "PARTNER_SHARE", "The partner's share"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     code = models.SlugField(max_length=100)
     version = models.PositiveIntegerField()
     minimum_service_subtotal_paise = models.PositiveBigIntegerField()
+    # INCLUSIVE: `gst_rate_basis_points` is the GST inside the whole price.
+    # EXCLUSIVE: it is the rate on VSolveHub's part (commission + platform fee), and
+    # `service_gst_basis_points` is the rate on the job itself (GST section 9(5)).
+    tax_basis = models.CharField(
+        max_length=16, choices=TaxBasis.choices, default=TaxBasis.INCLUSIVE
+    )
+    service_gst_basis_points = models.PositiveIntegerField(default=0)
+    service_gst_base = models.CharField(
+        max_length=16, choices=ServiceGstBase.choices, default=ServiceGstBase.JOB_VALUE
+    )
     gst_rate_basis_points = models.PositiveIntegerField()
     platform_fee_mode = models.CharField(max_length=16, choices=PlatformFeeMode.choices)
     platform_fee_value = models.PositiveBigIntegerField()
@@ -127,6 +147,23 @@ class PricingPolicy(models.Model):
             models.CheckConstraint(
                 condition=models.Q(gst_rate_basis_points__lte=10_000),
                 name="pricing_policy_gst_rate_in_bounds",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(service_gst_basis_points__lte=10_000),
+                name="pricing_policy_service_gst_rate_in_bounds",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(tax_basis__in=("INCLUSIVE", "EXCLUSIVE")),
+                name="pricing_policy_tax_basis_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(service_gst_base__in=("JOB_VALUE", "PARTNER_SHARE")),
+                name="pricing_policy_service_gst_base_valid",
+            ),
+            models.CheckConstraint(
+                # Inside-the-price policies have no separate GST on the job.
+                condition=models.Q(tax_basis="EXCLUSIVE") | models.Q(service_gst_basis_points=0),
+                name="pricing_policy_service_gst_only_when_exclusive",
             ),
             models.CheckConstraint(
                 condition=models.Q(commission_basis_points__lte=10_000),
@@ -185,11 +222,17 @@ class CancellationPolicyBand(models.Model):
     code = models.SlugField(max_length=80)
     condition_text = models.CharField(max_length=240)
     fee_paise = models.PositiveBigIntegerField()
+    # What the partner is paid out of a kept fee (the rest stays with VSolveHub).
+    partner_share_paise = models.PositiveBigIntegerField(default=0)
     display_order = models.PositiveSmallIntegerField()
 
     class Meta:
         ordering = ("display_order", "id")
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(partner_share_paise__lte=models.F("fee_paise")),
+                name="pricing_cancellation_band_share_lte_fee",
+            ),
             models.UniqueConstraint(
                 fields=("policy", "code"),
                 name="pricing_unique_cancellation_band_code",

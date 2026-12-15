@@ -127,6 +127,12 @@ function AccountRow({
           </dd>
         </div>
         <div>
+          <dt className="text-xs text-text-muted">PAN (check it with the account)</dt>
+          <dd data-numeric className="font-medium text-text">
+            {account.pan || "Not given: added before PAN was asked for"}
+          </dd>
+        </div>
+        <div>
           <dt className="text-xs text-text-muted">Added</dt>
           <dd className="text-text">{formatDateTime(account.created_at)}</dd>
         </div>
@@ -279,6 +285,12 @@ function AccountRow({
               <dt className="text-xs text-text-muted">Account</dt>
               <dd data-numeric className="text-text">
                 ••••{account.account_last4} · {account.ifsc}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-text-muted">PAN (check it with the account)</dt>
+              <dd data-numeric className="font-medium text-text">
+                {account.pan || "Not given: added before PAN was asked for"}
               </dd>
             </div>
             <div>

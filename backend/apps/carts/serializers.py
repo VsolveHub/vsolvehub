@@ -124,6 +124,7 @@ class CartVisitEstimateSerializer(serializers.Serializer[dict[str, object]]):
     subtotal = CartMoneySerializer()
     minimum_visit_topup = CartMoneySerializer()
     platform_fee = CartMoneySerializer()
+    tax_included = serializers.BooleanField()
     tax = CartMoneySerializer()
     total = CartMoneySerializer()
 
@@ -148,6 +149,8 @@ class CartPriceSummarySerializer(serializers.Serializer[dict[str, object]]):
     minimum_visit_topup = CartMoneySerializer()
     platform_fee = CartMoneySerializer()
     platform_fee_per_visit = CartMoneySerializer(allow_null=True)
+    # True: the GST is already inside `total`. False: it is added on top, and `tax` is part of it.
+    tax_included = serializers.BooleanField()
     tax = CartMoneySerializer()
     total = CartMoneySerializer()
 
@@ -191,6 +194,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
                     "subtotal": money(visit.price.task_subtotal_paise),
                     "minimum_visit_topup": money(visit.price.minimum_adjustment_paise),
                     "platform_fee": money(visit.price.platform_fee_paise),
+                    "tax_included": visit.price.tax_inclusive,
                     "tax": money(visit.price.tax_paise),
                     "total": money(visit.price.total_paise),
                 }
@@ -200,6 +204,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "minimum_visit_topup": money(summary.minimum_visit_adjustment_paise),
             "platform_fee": money(summary.platform_fee_paise),
             "platform_fee_per_visit": None if per_visit_fee is None else money(per_visit_fee),
+            "tax_included": summary.tax_inclusive,
             "tax": money(summary.tax_paise),
             "total": money(summary.total_paise),
         }
@@ -439,6 +444,7 @@ class PlanUnitSerializer(serializers.ModelSerializer[PlanUnit]):
     subtotal = serializers.SerializerMethodField()
     minimum_visit_adjustment = serializers.SerializerMethodField()
     platform_fee_allocation = serializers.SerializerMethodField()
+    tax_included = serializers.BooleanField(source="tax_inclusive", read_only=True)
     tax = serializers.SerializerMethodField()
     total = serializers.SerializerMethodField()
 
@@ -456,6 +462,7 @@ class PlanUnitSerializer(serializers.ModelSerializer[PlanUnit]):
             "subtotal",
             "minimum_visit_adjustment",
             "platform_fee_allocation",
+            "tax_included",
             "tax",
             "total",
         )
@@ -495,6 +502,7 @@ class FulfilmentPlanSerializer(serializers.ModelSerializer[FulfilmentPlan]):
     units = PlanUnitSerializer(many=True, read_only=True)
     subtotal = serializers.SerializerMethodField()
     platform_fee = serializers.SerializerMethodField()
+    tax_included = serializers.BooleanField(source="tax_inclusive", read_only=True)
     tax = serializers.SerializerMethodField()
     total = serializers.SerializerMethodField()
 
@@ -512,6 +520,7 @@ class FulfilmentPlanSerializer(serializers.ModelSerializer[FulfilmentPlan]):
             "units",
             "subtotal",
             "platform_fee",
+            "tax_included",
             "tax",
             "total",
         )
@@ -604,6 +613,7 @@ class GroupQuoteUnitSerializer(serializers.ModelSerializer[QuoteUnit]):
     lines = GroupQuoteLineSerializer(many=True, read_only=True)
     starts_at = serializers.DateTimeField(source="requested_start", read_only=True)
     ends_at = serializers.SerializerMethodField()
+    tax_included = serializers.BooleanField(source="tax_inclusive", read_only=True)
     total = serializers.SerializerMethodField()
 
     class Meta:
@@ -616,6 +626,7 @@ class GroupQuoteUnitSerializer(serializers.ModelSerializer[QuoteUnit]):
             "arrival_window_minutes",
             "estimated_duration_minutes",
             "lines",
+            "tax_included",
             "total",
             "cancellation_policy_snapshot",
         )
@@ -642,6 +653,7 @@ class GroupQuoteSerializer(serializers.ModelSerializer[Quote]):
         read_only=True,
     )
     units = GroupQuoteUnitSerializer(many=True, read_only=True)
+    tax_included = serializers.BooleanField(source="tax_inclusive", read_only=True)
     total = serializers.SerializerMethodField()
 
     class Meta:
@@ -658,6 +670,7 @@ class GroupQuoteSerializer(serializers.ModelSerializer[Quote]):
             "server_now",
             "expires_at",
             "units",
+            "tax_included",
             "total",
             "created_at",
         )
@@ -760,6 +773,7 @@ class QuoteSerializer(serializers.ModelSerializer[Quote]):
     lines = serializers.SerializerMethodField()
     subtotal = serializers.SerializerMethodField()
     platform_fee = serializers.SerializerMethodField()
+    tax_included = serializers.BooleanField(source="tax_inclusive", read_only=True)
     tax = serializers.SerializerMethodField()
     total = serializers.SerializerMethodField()
     arrival_window = serializers.SerializerMethodField()
@@ -777,6 +791,7 @@ class QuoteSerializer(serializers.ModelSerializer[Quote]):
             "lines",
             "subtotal",
             "platform_fee",
+            "tax_included",
             "tax",
             "total",
             "cancellation_policy",
@@ -841,9 +856,11 @@ class QuoteSerializer(serializers.ModelSerializer[Quote]):
     def get_tax(self, quote: Quote) -> dict[str, object]:
         return {
             "code": "tax.gst",
-            "label": "GST (included in total)",
+            "label": "GST (included in total)"
+            if quote.tax_inclusive
+            else "GST (added to the total)",
             "amount": self._money(quote, quote.tax_paise),
-            "included_in_total": True,
+            "included_in_total": quote.tax_inclusive,
         }
 
     @extend_schema_field(MoneySerializer)

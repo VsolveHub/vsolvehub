@@ -13,6 +13,8 @@ import { usePartnerProfile } from "@/features/profile/queries";
 import { usePartnerPayoutAccount, useSubmitPayoutAccount, type PayoutAccountInput } from "../queries";
 
 const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+/** Five letters (the fourth is the holder type), four digits, one letter. The server checks it too. */
+const PAN_REGEX = /^[A-Z]{3}[ABCFGHJLPT][A-Z][0-9]{4}[A-Z]$/;
 const IFSC_LOOKUP_TIMEOUT_MS = 5000;
 
 type Branch = { bank: string; branch: string };
@@ -73,12 +75,14 @@ export function BankAccountScreen() {
     account_number: "",
     confirm_account_number: "",
     ifsc: "",
+    pan: "",
   });
   const [nameTouched, setNameTouched] = useState(false);
   const [localErrors, setLocalErrors] = useState<Partial<Record<keyof PayoutAccountInput, string>>>({});
   const accountRef = useRef<ComponentRef<typeof TextInput>>(null);
   const confirmRef = useRef<ComponentRef<typeof TextInput>>(null);
   const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const panRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const holderName = nameTouched ? form.holder_name : form.holder_name || profile.data?.display_name || "";
   const branch = useIfscBranch(form.ifsc);
@@ -102,6 +106,9 @@ export function BankAccountScreen() {
     }
     if (account !== confirm) errors.confirm_account_number = t("money.payout.error.accountNumberMismatch");
     if (!name) errors.holder_name = t("money.payout.error.holderNameRequired");
+    const pan = form.pan.trim().toUpperCase();
+    if (!pan) errors.pan = t("money.payout.error.panRequired");
+    else if (!PAN_REGEX.test(pan)) errors.pan = t("money.payout.error.panInvalid");
     if (Object.keys(errors).length > 0) {
       setLocalErrors(errors);
       return;
@@ -112,6 +119,7 @@ export function BankAccountScreen() {
         account_number: account,
         confirm_account_number: confirm,
         ifsc,
+        pan,
       });
       router.back();
     } catch {
@@ -224,12 +232,31 @@ export function BankAccountScreen() {
             autoCapitalize="words"
             value={holderName}
             placeholder={t("money.payout.field.holderNamePlaceholder")}
-            returnKeyType="done"
-            onSubmitEditing={() => void save()}
+            returnKeyType="next"
+            onSubmitEditing={() => panRef.current?.focus()}
             onChangeText={(text) => {
               setNameTouched(true);
               update("holder_name", text);
             }}
+          />
+        </Field>
+
+        <Field
+          label={t("money.payout.field.pan")}
+          description={t("money.payout.field.panHint")}
+          required
+          error={localErrors.pan || fieldError(submit.error, "pan")}
+        >
+          <Input
+            ref={panRef}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={10}
+            value={form.pan}
+            placeholder="ABCPE1234F"
+            returnKeyType="done"
+            onSubmitEditing={() => void save()}
+            onChangeText={(text) => update("pan", text.toUpperCase().replace(/\s/g, ""))}
           />
         </Field>
 

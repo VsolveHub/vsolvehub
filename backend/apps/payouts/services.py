@@ -9,16 +9,18 @@ detecting one.
 import logging
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID, uuid4, uuid5
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef, Q, Sum
 from django.utils import timezone
 from django.utils.text import slugify
 
+from apps.carts.models import FulfilmentUnit
 from apps.commerce.models import Booking
 from apps.foundation.services import enqueue_outbox_event
 from apps.fulfilment.models import WorkOutcome, WorkTask
@@ -75,7 +77,8 @@ from apps.payouts.selectors import (
     payable_entries,
     with_hold_flags,
 )
-from apps.pricing.tax import pre_gst_paise
+from apps.pricing.visit_price import commission_paise as visit_commission_paise
+from apps.pricing.visit_price import earning_base_paise
 from apps.rental.models import RentalBooking
 
 logger = logging.getLogger(__name__)
@@ -111,13 +114,14 @@ RESERVABLE_STATUSES = (PartnerLedgerEntry.Status.AVAILABLE, PartnerLedgerEntry.S
 
 
 def visit_work_value_paise(*, gross_paise: int, pricing: dict[str, Any]) -> int:
-    """The GST-inclusive visit amount with its GST taken out: what the work itself is worth.
+    """A visit amount with any GST inside it taken out: what the work itself is worth.
 
     Both the Partner's earning and the commission are shares of this, never of the GST, which is
-    owed to the government. The rate is the one frozen into the quote at checkout.
+    owed to the government. The rate and the tax basis are the ones frozen into the quote at
+    checkout; when the GST was added on top, there is none inside the amount to take out.
     """
 
-    return pre_gst_paise(gross_paise, int(pricing["gst_rate_basis_points"]))
+    return earning_base_paise(work_paise=gross_paise, policy=pricing)
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,20 +140,13 @@ class BookingEarningEstimate:
 
 
 def _commission_for(*, gross_paise: int, pricing: dict[str, Any]) -> int:
-    """The same clamp `group_services` used to quote the Partner their net at offer time.
+    """The same commission `group_services` quoted the Partner at offer time.
 
-    Deliberately identical arithmetic rather than a shared helper import: the offer's number was
-    computed from a snapshot taken then, and this one from the snapshot stored on the quote. If
-    the two ever have to differ, that difference should be visible here rather than hidden
-    behind a function both call.
+    Both read the quote's frozen snapshot through the one shared rule
+    (`apps.pricing.visit_price`), so an offer and its settlement cannot drift apart.
     """
 
-    calculated = gross_paise * int(pricing["commission_basis_points"]) // 10_000
-    return min(
-        int(pricing["commission_cap_paise"]),
-        max(int(pricing["commission_floor_paise"]), calculated),
-        gross_paise,
-    )
+    return visit_commission_paise(base_paise=gross_paise, policy=pricing)
 
 
 def estimated_booking_earning(booking: Booking) -> BookingEarningEstimate | None:
@@ -252,7 +249,7 @@ def settle_booking_earning(
     # A dispute or an open safety case holds the money back until somebody decides. The entry is
     # still written — the Partner earned it — it simply is not yet payable.
     held = booking.payout_hold or booking.status == Booking.Status.DISPUTED
-    return PartnerLedgerEntry.objects.create(
+    earning = PartnerLedgerEntry.objects.create(
         partner=booking.partner,
         booking=booking,
         kind=PartnerLedgerEntry.Kind.EARNING,
@@ -263,6 +260,7 @@ def settle_booking_earning(
         currency=unit.currency,
         calculation_snapshot={
             "booking_status": booking.status,
+            "tax_basis": pricing.get("tax_basis", "INCLUSIVE"),
             "delivered_including_gst_paise": delivered,
             "gst_rate_basis_points": int(pricing["gst_rate_basis_points"]),
             "gst_paise": delivered - gross,
@@ -276,6 +274,183 @@ def settle_booking_earning(
         idempotency_key=f"earning:{booking.id}",
         clears_at=clearing_deadline(),
     )
+    withhold_tds_194o(earning=earning)
+    return earning
+
+
+#: The ledger `reason` of a TDS line, and what the Partner's statement keys its label on.
+TDS_194O_REASON = "tds_194o"
+
+
+_FINANCIAL_YEAR_START_MONTH = 4
+
+
+def _financial_year_start(day: date) -> date:
+    return date(day.year if day.month >= _FINANCIAL_YEAR_START_MONTH else day.year - 1, 4, 1)
+
+
+def partner_has_pan(partner: PartnerProfile) -> bool:
+    """Whether Operations has verified a PAN for this Partner.
+
+    The PAN is typed with the bank details and checked by Operations along with the account, so it
+    counts once the live account is VERIFIED. (The optional GSTIN certificate upload is not a PAN.)
+    """
+
+    return (
+        PartnerPayoutAccount.objects.filter(
+            partner=partner, status=PartnerPayoutAccount.Status.VERIFIED
+        )
+        .exclude(pan="")
+        .exists()
+    )
+
+
+@transaction.atomic
+def withhold_tds_194o(*, earning: PartnerLedgerEntry) -> PartnerLedgerEntry | None:
+    """Hold back TDS from an earning, once the Partner's year has passed the 194-O threshold.
+
+    The gross is summed over the Partner's `EARNING` lines of the financial year, this one
+    included. From the earning that takes the total past the threshold, and on every later one that
+    year, the TDS is a share of **that earning's whole gross** (not of the part above the line).
+    It is its own negative ledger line that corrects the earning, so it comes off the Partner's
+    next transfer like any other deduction, and the earning itself is never edited. The CA files
+    the deposits and returns; this only keeps the money back and says why.
+
+    Idempotent on `tds-194o:{earning}`.
+    """
+
+    key = f"tds-194o:{earning.id}"
+    existing = PartnerLedgerEntry.objects.filter(idempotency_key=key).first()
+    if existing is not None:
+        return existing
+    # One earning of this Partner at a time: two that settle together would each add up the year
+    # without the other and both stay under the line.
+    PartnerProfile.objects.select_for_update().get(pk=earning.partner_id)
+    existing = PartnerLedgerEntry.objects.filter(idempotency_key=key).first()
+    if existing is not None:
+        return existing
+    year_start = _financial_year_start(timezone.localtime(earning.created_at).date())
+    start = timezone.make_aware(datetime.combine(year_start, time.min))
+    end = timezone.make_aware(datetime.combine(date(year_start.year + 1, 4, 1), time.min))
+    year_gross = (
+        PartnerLedgerEntry.objects.filter(
+            partner_id=earning.partner_id,
+            kind=PartnerLedgerEntry.Kind.EARNING,
+            created_at__gte=start,
+            created_at__lt=end,
+        )
+        # A cancellation fee share is the Customer's fee, not the Partner's sale: its "gross" is
+        # the whole fee, so it must not count towards the year or carry TDS. `isnull` is spelled
+        # out because a plain `exclude` on a JSON key drops every row that lacks the key.
+        .filter(
+            ~Q(calculation_snapshot__source="cancellation_fee_share")
+            | Q(calculation_snapshot__source__isnull=True)
+        )
+        # An earning a refund has reversed is money the Partner never kept, so it is not part of
+        # what they sold this year.
+        .filter(
+            ~Exists(
+                PartnerLedgerEntry.objects.filter(
+                    corrects=OuterRef("pk"), reason__startswith="refund_reversal:"
+                )
+            )
+        )
+        .aggregate(total=Sum("gross_paise"))["total"]
+        or 0
+    )
+    if year_gross <= settings.PAYOUT_TDS_194O_THRESHOLD_PAISE:
+        return None
+    has_pan = partner_has_pan(earning.partner)
+    rate = (
+        settings.PAYOUT_TDS_194O_RATE_BASIS_POINTS
+        if has_pan
+        else settings.PAYOUT_TDS_194O_NO_PAN_RATE_BASIS_POINTS
+    )
+    tds = (earning.gross_paise * rate + 5_000) // 10_000
+    if tds <= 0:
+        return None
+    return PartnerLedgerEntry.objects.create(
+        partner=earning.partner,
+        booking=None,
+        kind=PartnerLedgerEntry.Kind.REVERSAL,
+        # Held with the earning it corrects, so it is not taken from other money while that
+        # earning is frozen; `release_payout_hold` frees them together.
+        status=(
+            PartnerLedgerEntry.Status.PENDING
+            if earning.status == PartnerLedgerEntry.Status.PENDING
+            else PartnerLedgerEntry.Status.AVAILABLE
+        ),
+        gross_paise=-tds,
+        commission_paise=0,
+        net_paise=-tds,
+        currency=earning.currency,
+        corrects=earning,
+        calculation_snapshot={
+            "source": TDS_194O_REASON,
+            "rate_basis_points": rate,
+            "earning_gross_paise": earning.gross_paise,
+            "financial_year_gross_paise": year_gross,
+            "threshold_paise": settings.PAYOUT_TDS_194O_THRESHOLD_PAISE,
+            "pan_on_file": has_pan,
+        },
+        reason=TDS_194O_REASON,
+        idempotency_key=key,
+    )
+
+
+@transaction.atomic
+def record_cancellation_fee_share(
+    *, booking: Booking, unit: FulfilmentUnit, band_code: str, fee_paise: int
+) -> PartnerLedgerEntry | None:
+    """Pay the Partner their share of a cancellation fee the Customer is keeping.
+
+    The share is frozen on the quote's cancellation snapshot (`partner_share_paise` on each band),
+    so a later policy change never moves it. The entry is `gross = fee`, `commission = fee - share`
+    and `net = share`, the same shape as the crew booking-fee forfeit. Nothing is written when no
+    fee is kept, when the band gives the Partner nothing, or for a snapshot from before the share
+    existed (it reads as 0).
+
+    Idempotent on `cancellation-share:{booking}`: a retried cancellation finds the entry it
+    already wrote. Both cancel paths (the Customer's and Operations') reach this one function.
+    """
+
+    if fee_paise <= 0 or booking.partner is None:
+        return None
+    bands = {
+        band["code"]: band for band in unit.quote_unit.cancellation_policy_snapshot.get("bands", [])
+    }
+    # Never more than the fee actually kept: a waived or reduced fee shrinks the share with it.
+    share = min(int(bands.get(band_code, {}).get("partner_share_paise", 0)), fee_paise)
+    if share <= 0:
+        return None
+    key = f"cancellation-share:{booking.id}"
+    existing = PartnerLedgerEntry.objects.filter(idempotency_key=key).first()
+    if existing is not None:
+        return existing
+    held = booking.payout_hold or booking.status == Booking.Status.DISPUTED
+    entry = PartnerLedgerEntry.objects.create(
+        partner=booking.partner,
+        # No booking link: the booking already has its one visit earning, and the
+        # database allows only one EARNING per booking. The id sits in the snapshot.
+        booking=None,
+        kind=PartnerLedgerEntry.Kind.EARNING,
+        status=(PartnerLedgerEntry.Status.PENDING if held else PartnerLedgerEntry.Status.AVAILABLE),
+        gross_paise=fee_paise,
+        commission_paise=fee_paise - share,
+        net_paise=share,
+        currency=unit.currency,
+        calculation_snapshot={
+            "source": "cancellation_fee_share",
+            "booking_id": str(booking.id),
+            "band_code": band_code,
+            "fee_paise": fee_paise,
+            "partner_share_paise": share,
+            "payout_hold": booking.payout_hold,
+        },
+        idempotency_key=key,
+        clears_at=clearing_deadline(),
+    )
+    return entry
 
 
 @transaction.atomic
@@ -455,13 +630,45 @@ def _freeze_unpaid_earning(*, booking_id: UUID | None, rental_booking_id: UUID |
         kind=PartnerLedgerEntry.Kind.EARNING, status__in=RESERVABLE_STATUSES
     )
     entries = (
-        entries.filter(booking_id=booking_id)
+        entries.filter(_on_booking(booking_id))
         if booking_id is not None
         else entries.filter(rental_booking_id=rental_booking_id)
     )
     for entry in entries:
         entry.status = PartnerLedgerEntry.Status.PENDING
         entry.save(update_fields=("status", "updated_at"))
+    _move_tds_lines(
+        earnings=entries,
+        from_status=PartnerLedgerEntry.Status.AVAILABLE,
+        to_status=PartnerLedgerEntry.Status.PENDING,
+    )
+
+
+def _on_booking(booking_id: UUID) -> Q:
+    """A booking's earning lines: its visit earning, and its share of a cancellation fee.
+
+    The fee share has no `booking` link (the booking already has its one visit earning), so it is
+    found by the booking id in its snapshot. Holds and releases must reach both.
+    """
+
+    return Q(booking_id=booking_id) | Q(
+        calculation_snapshot__source="cancellation_fee_share",
+        calculation_snapshot__booking_id=str(booking_id),
+    )
+
+
+def _move_tds_lines(
+    *, earnings: Iterable[PartnerLedgerEntry], from_status: str, to_status: str
+) -> None:
+    """Move the TDS line of each earning the way the earning itself moved."""
+
+    for line in PartnerLedgerEntry.objects.select_for_update().filter(
+        corrects__in=[earning.id for earning in earnings],
+        reason=TDS_194O_REASON,
+        status=from_status,
+    ):
+        line.status = to_status
+        line.save(update_fields=("status", "updated_at"))
 
 
 @transaction.atomic
@@ -532,17 +739,23 @@ def release_payout_hold(
     )
     qs = PartnerLedgerEntry.objects.select_for_update().filter(kind=PartnerLedgerEntry.Kind.EARNING)
     qs = (
-        qs.filter(booking_id=booking_id)
+        qs.filter(_on_booking(booking_id))
         if booking_id is not None
         else qs.filter(rental_booking_id=rental_booking_id)
     )
 
-    entry = qs.first()
-    if entry is None or entry.status != PartnerLedgerEntry.Status.PENDING:
-        return entry
-    entry.status = PartnerLedgerEntry.Status.AVAILABLE
-    entry.save(update_fields=("status", "updated_at"))
-    return entry
+    # The visit earning first, then a cancellation fee share if the booking has one.
+    entries = sorted(qs, key=lambda line: line.booking_id is None)
+    held = [line for line in entries if line.status == PartnerLedgerEntry.Status.PENDING]
+    for line in held:
+        line.status = PartnerLedgerEntry.Status.AVAILABLE
+        line.save(update_fields=("status", "updated_at"))
+    _move_tds_lines(
+        earnings=held,
+        from_status=PartnerLedgerEntry.Status.PENDING,
+        to_status=PartnerLedgerEntry.Status.AVAILABLE,
+    )
+    return entries[0] if entries else None
 
 
 @transaction.atomic
@@ -1042,6 +1255,7 @@ def register_payout_account(
     account_last4: str,
     ifsc: str,
     holder_name: str,
+    pan: str = "",
     actor: User | None = None,
     provider_contact_id: str = "",
     provider_fund_account_id: str = "",
@@ -1072,6 +1286,7 @@ def register_payout_account(
                 ifsc=ifsc,
                 account_fingerprint=account_fingerprint,
                 holder_name=holder_name,
+                pan=pan,
                 provider_contact_id=provider_contact_id,
                 provider_fund_account_id=provider_fund_account_id,
                 effective_from=timezone.now()
@@ -1126,6 +1341,7 @@ def submit_partner_payout_account(
     account_number: str,
     ifsc: str,
     holder_name: str,
+    pan: str,
     actor: User,
 ) -> PartnerPayoutAccount:
     """A Partner adds or changes their bank account. It is `PENDING` until Operations verifies it.
@@ -1174,6 +1390,7 @@ def submit_partner_payout_account(
         account_last4=account_number[-4:],
         ifsc=ifsc,
         holder_name=holder_name,
+        pan=pan,
         actor=actor,
         provider_contact_id=contact_id,
         provider_fund_account_id=fund_account_id,
@@ -1967,13 +2184,40 @@ def reverse_booking_earning_for_refund(
     if earning.net_paise == 0:
         return None
 
-    return record_adjustment(
+    reversal = record_adjustment(
         partner_id=earning.partner_id,
         corrects_id=earning.id,
         net_paise=-earning.net_paise,
         reason=f"refund_reversal:{refund_id}",
         actor=actor,
         idempotency_key=f"refund-reversal:{refund_id}:{earning.id}",
+    )
+    _give_back_tds(earning=earning, refund_id=refund_id, actor=actor)
+    return reversal
+
+
+def _give_back_tds(*, earning: PartnerLedgerEntry, refund_id: UUID, actor: User | None) -> None:
+    """Return the TDS held on an earning that a refund has just reversed.
+
+    The earning is reversed in full, so its whole TDS line is too: the same share of both. Without
+    this the Partner keeps the TDS deduction for money they no longer have, and ends up owing it.
+    A positive line that corrects the TDS line, idempotent on the refund like the earning's own.
+    """
+
+    tds = PartnerLedgerEntry.objects.filter(idempotency_key=f"tds-194o:{earning.id}").first()
+    if tds is None or tds.net_paise >= 0:
+        return
+    # One TDS line is given back once, however many refunds the booking gets: a second refund
+    # finds the correction already there.
+    if PartnerLedgerEntry.objects.filter(corrects=tds).exists():
+        return
+    record_adjustment(
+        partner_id=tds.partner_id,
+        corrects_id=tds.id,
+        net_paise=-tds.net_paise,
+        reason=f"refund_reversal_tds:{refund_id}",
+        actor=actor,
+        idempotency_key=f"refund-reversal-tds:{refund_id}:{tds.id}",
     )
 
 

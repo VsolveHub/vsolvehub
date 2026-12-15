@@ -13,7 +13,8 @@ from datetime import UTC, datetime
 
 from django.conf import settings
 
-from apps.commerce.models import TaxDocument
+from apps.commerce.models import TaxDocument, TaxDocumentLine
+from apps.pricing.tax import split_cgst_sgst
 
 from .money import format_money
 from .render import DocumentLine, DocumentSpec
@@ -43,6 +44,21 @@ RECEIPT_FOOTNOTE = (
 )
 
 
+def _tax_note(line: TaxDocumentLine, *, registered: bool) -> str:
+    """What a document line says about its tax: only a registered issuer itemises tax.
+
+    A tax line of a quote with GST on top is the tax itself, so it shows its CGST and SGST
+    halves. Any other taxed line has its GST inside the price.
+    """
+
+    if not registered or not line.tax_paise:
+        return ""
+    if line.snapshot.get("kind") == "TAX":
+        cgst, sgst = split_cgst_sgst(line.tax_paise)
+        return f"CGST {format_money(cgst)} · SGST {format_money(sgst)}"
+    return f"includes {format_money(line.tax_paise)} tax"
+
+
 def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
     """An M1 booking invoice, from its `TaxDocument` and lines.
 
@@ -58,9 +74,7 @@ def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
             amount=format_money(line.total_paise),
             quantity=line.quantity,
             # Tax is itemised only by a registered issuer; see `BOOKING_RECEIPT_FOOTNOTE`.
-            note=(
-                f"includes {format_money(line.tax_paise)} tax" if gstin and line.tax_paise else ""
-            ),
+            note=_tax_note(line, registered=bool(gstin)),
         )
         for line in document.lines.all()
         # A ₹0 line is not a charge. Documents issued before quotes stopped writing them carry a
@@ -147,6 +161,7 @@ def access_receipt_spec(
     buyer_name: str,
     context_heading: str = "",
     context_lines: tuple[DocumentLine, ...] = (),
+    tax_note: str = "",
 ) -> DocumentSpec:
     """An M2 access-fee receipt: the booking fee, the A3 unlock or the A5 visit plan.
 
@@ -154,6 +169,9 @@ def access_receipt_spec(
     `QuoteUnlock`, `VisitPlan` — and `requirements.selectors.access_receipt_for` has already done
     the work of deciding which one applies. A second resolver here would be a second answer to the
     same question.
+
+    `tax_note` is the GST inside the fee (a visit plan has it). Like every tax statement here it is
+    printed only by a registered issuer; without a GSTIN it would be a claim nobody can make.
     """
     return DocumentSpec(
         title="Payment receipt",
@@ -161,7 +179,13 @@ def access_receipt_spec(
         issued_on=paid_at,  # type: ignore[arg-type]
         issuer_name=issuer_name(),
         buyer_name=buyer_name,
-        lines=(DocumentLine(label=purpose, amount=format_money(amount_paise)),),
+        lines=(
+            DocumentLine(
+                label=purpose,
+                amount=format_money(amount_paise),
+                note=tax_note if _issuer_gstin() else "",
+            ),
+        ),
         total_label="Paid to V Solve Hub",
         total_amount=format_money(amount_paise),
         issuer_address=issuer_address(),

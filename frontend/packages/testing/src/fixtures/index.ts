@@ -596,6 +596,7 @@ export function quote(overrides: Partial<Schemas["Quote"]> = {}): Schemas["Quote
     subtotal: money(24900),
     platform_fee: { code: "platform_fee", label: "Platform fee", amount: money(2900) },
     tax: { code: "gst", label: "GST 18%", amount: money(1582), included_in_total: true },
+    tax_included: true,
     total: money(29382),
     cancellation_policy: cancellationPolicy(),
     created_at: iso(0),

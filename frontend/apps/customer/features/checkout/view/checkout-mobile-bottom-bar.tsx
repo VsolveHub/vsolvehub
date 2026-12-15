@@ -154,7 +154,9 @@ export function CheckoutMobileBottomBar({
               className="text-lg font-bold tabular-nums text-text"
             />
           </div>
-          <p className="text-xs text-text-secondary">Includes taxes and charges.</p>
+          <p className="text-xs text-text-secondary">
+            {quote.tax_included ? "Includes taxes and charges." : "Taxes are added on top of the price."}
+          </p>
         </div>
       </Dialog>
     </>

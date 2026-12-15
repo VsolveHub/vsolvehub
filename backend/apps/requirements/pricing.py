@@ -139,6 +139,35 @@ def split_share(*, amount_paise: int, vendor_payout_basis_points: int) -> tuple[
     return vendor, amount_paise - vendor
 
 
+@dataclass(frozen=True, slots=True)
+class VisitShareTax:
+    """The GST inside one visit-plan share: VSolveHub's taxable part and the two taxes."""
+
+    taxable_paise: int
+    gst_18_paise: int
+    gst_5_paise: int
+
+    @property
+    def gst_paise(self) -> int:
+        return self.gst_18_paise + self.gst_5_paise
+
+
+def visit_share_tax(*, share_paise: int, vendor_payout_paise: int) -> VisitShareTax:
+    """The GST inside a visit-plan share, which the Customer pays with the taxes already in.
+
+    `S` is the share and `P` the professional's payout. VSolveHub's taxable part is
+    `C = round((S - 1.05 * P) / 1.23)`, the 18% GST is `round(18% of C)` and the 5% GST is what is
+    left of the share, `S - P - C - GST18`, so the parts always add back to the share. Each
+    rounding is half-up, in integer paise: `(S - 1.05 P) / 1.23` is `(100 S - 105 P) / 123`.
+    """
+
+    numerator = 100 * share_paise - 105 * vendor_payout_paise
+    taxable = max(0, (2 * numerator + 123) // 246)
+    gst_18 = (taxable * 18 + 50) // 100
+    gst_5 = share_paise - vendor_payout_paise - taxable - gst_18
+    return VisitShareTax(taxable_paise=taxable, gst_18_paise=gst_18, gst_5_paise=gst_5)
+
+
 # ---------------------------------------------------------------------------
 # Policy clocks and rules. Owner decisions 2, 3 and 4.
 # ---------------------------------------------------------------------------

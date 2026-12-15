@@ -12,10 +12,12 @@ attendance and settlement downstream cannot tell which door the Customer came th
 
 import uuid
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
 from apps.foundation.services import enqueue_outbox_event
+from apps.pricing.tax import inclusive_gst_paise
 from apps.requirements import metrics, stages
 from apps.requirements.exceptions import RequirementTransitionError
 from apps.requirements.models import (
@@ -84,12 +86,13 @@ def open_rate_card_engagement(*, booking_id: uuid.UUID) -> Engagement:
         commercial_mode=Engagement.CommercialMode.LEAD_ONLY,
         status=Engagement.Status.ACTIVE,
         total_paise=booking.lead_receipt_paise,
-        tax_paise=0,
-        # The published rate is what the Customer pays the lead; how that lead accounts for tax on
-        # it is between them and the law. Recording a basis here would be this platform asserting a
-        # treatment for money it never touches — and the GST question on the booking fee itself is
-        # owner decision 5.
-        tax_basis="UNKNOWN",
+        # The tax on the money this platform collects, the booking fee: 18% GST inside it, worked
+        # out once on the whole fee. The wages paid to the lead are theirs, and how the lead
+        # accounts for tax on them is between them and the law, so none of that is recorded here.
+        tax_paise=inclusive_gst_paise(
+            booking.booking_fee_paise, settings.BOOKING_FEE_GST_BASIS_POINTS
+        ),
+        tax_basis="INCLUSIVE",
         commission_paise=0,
         commission_treatment="",
         staged_total_paise=per_day * booking.days,

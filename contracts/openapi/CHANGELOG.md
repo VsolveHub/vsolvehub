@@ -1,5 +1,37 @@
 # API Contract Changelog
 
+## 1.140.0 - Pricing and GST: tax on top of the price (15 December 2026)
+
+Fixed-price home visits can now charge GST on top of the price, instead of inside it. A client
+reads one flag to know which: `tax_included` is true while the GST is already inside `total`,
+and false when it is added on top (`tax` is then part of `total`). Bookings made before the
+switch stay `tax_included: true` and are never re-priced.
+
+**Cart, plans and quotes**
+
+- **Added** `tax_included` to the cart `estimate` and to each of its `visits`.
+- **Added** `tax_included` to each fulfilment plan and plan unit, and to the group quote and each
+  of its units.
+- **Added** `tax_included` to the single-visit quote. Its `tax.included_in_total` is now real: it
+  used to be always `true`, and follows `tax_included` now.
+- **Added** the `TAX` kind to quote lines. A visit priced with GST on top has two `TAX` lines, one
+  for the GST on the job and one for the GST on the platform's part.
+
+**Partner earnings statement**
+
+- **Added** two values to a statement line's `source.type`: `CANCELLATION_FEE_SHARE` (the Partner's
+  share of a cancellation fee the Customer keeps) and `TDS` (income tax held back under section
+  194-O once a Partner's year passes 5 lakh). TDS is switched off for now, so no `TDS` line is
+  written until it is turned on. A client that does not know a value should show the line's amount
+  with a plain label, as it does for `OTHER`.
+
+**Partner bank details**
+
+- **Added** an optional `pan` to `POST /api/v1/partner/payout-account/` (10 characters, for example
+  `ABCPE1234F`; leave it out or send `""` when the Partner has none to give) and `pan_masked`
+  (`ABCPE****F`, or `""`) to the Partner's own account response. The full `pan` is on the
+  Operations account review list only. Clients that do not send it keep working.
+
 ## 1.139.0 - Terms & Conditions and policies, published once (14 December 2026)
 
 V Solve Hub's legal documents are now served by the API, so the website and both apps show the

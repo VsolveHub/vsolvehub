@@ -79,6 +79,10 @@ class PartnerPayoutAccount(models.Model):
     #: Empty on accounts added before it existed, which the unique constraint leaves out.
     account_fingerprint = models.CharField(max_length=64, blank=True)
     holder_name = models.CharField(max_length=140)
+    #: The Partner's PAN, entered with the bank details and verified by Operations along with the
+    #: account. It counts for TDS only while this account is VERIFIED (`services.partner_has_pan`).
+    #: Never logged. Empty on accounts added before the field existed.
+    pan = models.CharField(max_length=10, blank=True)
     verified_at = models.DateTimeField(null=True, blank=True)
     #: The Operations user who verified or rejected it. Never the person who registered it.
     reviewed_by = models.ForeignKey(
@@ -120,6 +124,10 @@ class PartnerPayoutAccount(models.Model):
                 fields=("partner",),
                 condition=models.Q(status__in=("PENDING", "VERIFIED")),
                 name="payouts_one_live_account_per_partner",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(pan="") | models.Q(pan__regex=r"^[A-Z]{5}[0-9]{4}[A-Z]$"),
+                name="payouts_account_pan_has_pan_format",
             ),
             # The service refuses an account another Partner holds before it calls anyone; this
             # is what stops two Partners who submit the same account at the same moment.

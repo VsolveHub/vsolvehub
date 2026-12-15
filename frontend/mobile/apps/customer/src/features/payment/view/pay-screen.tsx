@@ -29,6 +29,7 @@ const ALLOCATION_KIND_LABEL: Record<Schemas["QuoteLineKindEnum"], string> = {
   SERVICE: "Service",
   MINIMUM_VISIT_ADJUSTMENT: "Minimum visit charge",
   PLATFORM_FEE_ALLOCATION: "Platform fee",
+  TAX: "Taxes (CGST + SGST)",
 };
 
 function allocationLabel(allocation: PaymentAllocation, group: BookingGroup): string {
