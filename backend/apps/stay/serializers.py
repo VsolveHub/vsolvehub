@@ -774,8 +774,20 @@ class OpsPropertySerializer(PropertySerializer):
         help_text="Guests who unlocked this property's contact in the last 30 days."
     )
 
+    contact_consent_at = serializers.DateTimeField(
+        read_only=True,
+        allow_null=True,
+        help_text="When the owner agreed to share their contact on unlock. Required to go live.",
+    )
+
     class Meta(PropertySerializer.Meta):
-        fields = (*PropertySerializer.Meta.fields, "address", "public_title", "unlocks_30d")
+        fields = (
+            *PropertySerializer.Meta.fields,
+            "address",
+            "public_title",
+            "unlocks_30d",
+            "contact_consent_at",
+        )
 
     def get_public_title(self, obj: Property) -> str:
         return public_title(obj)
@@ -1409,7 +1421,25 @@ class PartnerStayVisitSerializer(StayVisitSerializer):
         )
 
 
+class StayGstPriceSerializer(serializers.Serializer[dict[str, Any]]):
+    """A price as the buyer sees it before paying: before GST, the GST, and the total."""
+
+    base_paise = serializers.IntegerField()
+    gst_rate_bps = serializers.IntegerField(help_text="1800 = 18%. 0 when GST is off.")
+    gst_paise = serializers.IntegerField()
+    total_paise = serializers.IntegerField()
+
+
+class StayPlanPeriodPriceSerializer(StayGstPriceSerializer):
+    period = serializers.ChoiceField(choices=("MONTHLY", "QUARTERLY", "ANNUAL"))
+    days = serializers.IntegerField()
+
+
 class StaySubscriptionPlanSerializer(serializers.ModelSerializer[StaySubscriptionPlan]):
+    period_prices = serializers.SerializerMethodField(
+        help_text="Every period this plan is sold for, with GST, cheapest period first."
+    )
+
     class Meta:
         model = StaySubscriptionPlan
         fields = (
@@ -1417,8 +1447,12 @@ class StaySubscriptionPlanSerializer(serializers.ModelSerializer[StaySubscriptio
             "code",
             "name",
             "price_paise",
+            "quarterly_price_paise",
+            "annual_price_paise",
+            "period_prices",
             "duration_days",
             "max_properties",
+            "max_rooms",
             "included_featured_slots",
             "capabilities",
             "details",
@@ -1426,6 +1460,18 @@ class StaySubscriptionPlanSerializer(serializers.ModelSerializer[StaySubscriptio
             "created_at",
             "updated_at",
         )
+
+    @extend_schema_field(StayPlanPeriodPriceSerializer(many=True))
+    def get_period_prices(self, obj: StaySubscriptionPlan) -> list[dict[str, Any]]:
+        from apps.stay.monetisation import gst_breakup  # noqa: PLC0415
+        from apps.stay.services import plan_period_price  # noqa: PLC0415
+
+        rows = []
+        for period in ("MONTHLY", "QUARTERLY", "ANNUAL"):
+            found = plan_period_price(obj, period)
+            if found is not None:
+                rows.append({"period": period, "days": found[1], **gst_breakup(found[0])})
+        return rows
 
 
 class OpsCreateStaySubscriptionPlanSerializer(serializers.ModelSerializer[StaySubscriptionPlan]):
@@ -1436,7 +1482,10 @@ class OpsCreateStaySubscriptionPlanSerializer(serializers.ModelSerializer[StaySu
             "name",
             "price_paise",
             "duration_days",
+            "quarterly_price_paise",
+            "annual_price_paise",
             "max_properties",
+            "max_rooms",
             "included_featured_slots",
             "capabilities",
             "details",
@@ -1451,7 +1500,10 @@ class OpsUpdateStaySubscriptionPlanSerializer(serializers.ModelSerializer[StaySu
             "name",
             "price_paise",
             "duration_days",
+            "quarterly_price_paise",
+            "annual_price_paise",
             "max_properties",
+            "max_rooms",
             "included_featured_slots",
             "capabilities",
             "details",
@@ -1470,6 +1522,9 @@ class StaySubscriptionSerializer(serializers.ModelSerializer[StaySubscription]):
             "plan",
             "payment_attempt_id",
             "status",
+            "period",
+            "base_paise",
+            "gst_paise",
             "starts_at",
             "ends_at",
             "grace_ends_at",
@@ -1480,8 +1535,20 @@ class StaySubscriptionSerializer(serializers.ModelSerializer[StaySubscription]):
 class HostPlanUsageSerializer(serializers.Serializer[dict[str, Any]]):
     active_properties = serializers.IntegerField()
     property_limit = serializers.IntegerField(allow_null=True, help_text="Null means no limit.")
+    active_rooms = serializers.IntegerField(help_text="Rooms across the host's live properties.")
+    room_limit = serializers.IntegerField(allow_null=True, help_text="Null means no limit.")
     featured_slots = serializers.IntegerField()
     featured_slots_assigned = serializers.IntegerField()
+
+
+class StayFeaturedOptionSerializer(StayGstPriceSerializer):
+    days = serializers.IntegerField()
+
+
+class StartFeaturedSlotPurchaseSerializer(serializers.Serializer[dict[str, Any]]):
+    days = serializers.IntegerField(
+        required=False, help_text="One of the featured options' days. Defaults to the longest."
+    )
 
 
 class HostSubscriptionStatusSerializer(serializers.Serializer[dict[str, Any]]):
@@ -1491,12 +1558,20 @@ class HostSubscriptionStatusSerializer(serializers.Serializer[dict[str, Any]]):
     max_properties = serializers.IntegerField()
     usage = HostPlanUsageSerializer()
     free_property_limit = serializers.IntegerField()
+    free_room_limit = serializers.IntegerField()
     featured_slot_price_paise = serializers.IntegerField()
     featured_slot_days = serializers.IntegerField()
+    featured_options = StayFeaturedOptionSerializer(many=True)
+    trial_available = serializers.BooleanField(help_text="The one free trial is still unused.")
+    trial_days = serializers.IntegerField()
+    trial_plan_name = serializers.CharField(allow_blank=True)
 
 
 class StartStaySubscriptionPurchaseSerializer(serializers.Serializer[dict[str, Any]]):
     plan_id = serializers.UUIDField()
+    period = serializers.ChoiceField(
+        choices=("MONTHLY", "QUARTERLY", "ANNUAL"), required=False, default="MONTHLY"
+    )
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1533,9 +1608,17 @@ class StayContactSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class StayContactPlanSerializer(serializers.ModelSerializer[StayContactPlan]):
+    price = serializers.SerializerMethodField(help_text="The package price with its GST.")
+
     class Meta:
         model = StayContactPlan
-        fields = ("id", "code", "name", "price_paise", "credits", "validity_days")
+        fields = ("id", "code", "name", "price_paise", "price", "credits", "validity_days")
+
+    @extend_schema_field(StayGstPriceSerializer)
+    def get_price(self, obj: StayContactPlan) -> dict[str, int]:
+        from apps.stay.monetisation import gst_breakup  # noqa: PLC0415
+
+        return gst_breakup(obj.price_paise)
 
 
 class OpsStayContactPlanSerializer(serializers.ModelSerializer[StayContactPlan]):
@@ -1580,6 +1663,8 @@ class StayContactPassSerializer(serializers.ModelSerializer[StayContactPass]):
             "credits_total",
             "credits_used",
             "credits_remaining",
+            "base_paise",
+            "gst_paise",
             "starts_at",
             "ends_at",
         )
@@ -1663,15 +1748,30 @@ class StayMonetizationSettingsSerializer(serializers.ModelSerializer[StayMonetiz
             "free_contacts",
             "daily_unlock_limit",
             "free_property_limit",
+            "free_room_limit",
             "grace_days",
+            "trial_plan",
+            "trial_days",
+            "gst_enabled",
+            "gst_rate_bps",
             "featured_slot_price_paise",
             "featured_slot_days",
+            "featured_short_price_paise",
+            "featured_short_days",
             "updated_at",
         )
         read_only_fields = ("updated_at",)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        for field in ("featured_slot_price_paise", "featured_slot_days", "daily_unlock_limit"):
+        if "gst_rate_bps" in attrs and attrs["gst_rate_bps"] > 5000:  # noqa: PLR2004
+            raise serializers.ValidationError({"gst_rate_bps": ["Enter a rate of 50% or less."]})
+        for field in (
+            "featured_slot_price_paise",
+            "featured_slot_days",
+            "featured_short_price_paise",
+            "featured_short_days",
+            "daily_unlock_limit",
+        ):
             if field in attrs and attrs[field] <= 0:
                 raise serializers.ValidationError({field: ["Must be more than zero."]})
         return attrs
@@ -1693,6 +1793,9 @@ class StayFeaturedSlotSerializer(serializers.ModelSerializer[StayFeaturedSlot]):
             "assigned_at",
             "reassign_available_at",
             "payment_attempt_id",
+            "days",
+            "base_paise",
+            "gst_paise",
             "starts_at",
             "ends_at",
         )
@@ -1834,3 +1937,30 @@ class HostPaymentSerializer(serializers.Serializer[dict[str, Any]]):
     status = serializers.CharField()
     #: The payment reference to quote to support.
     reference = serializers.CharField()
+
+
+class OpsStayPricingChangeSerializer(serializers.Serializer[Any]):
+    """One Operations edit to a Stays price, limit or tax setting."""
+
+    id = serializers.UUIDField()
+    created_at = serializers.DateTimeField()
+    actor_name = serializers.SerializerMethodField()
+    actor_phone = serializers.SerializerMethodField()
+    object_type = serializers.CharField()
+    object_name = serializers.SerializerMethodField()
+    changes = serializers.SerializerMethodField(
+        help_text='Each changed field: {"old": ..., "new": ...}.'
+    )
+
+    def get_actor_name(self, obj: Any) -> str:
+        return str(getattr(obj.actor, "full_name", "") or "") if obj.actor else ""
+
+    def get_actor_phone(self, obj: Any) -> str:
+        return str(getattr(obj.actor, "phone_number", "") or "") if obj.actor else ""
+
+    def get_object_name(self, obj: Any) -> str:
+        return str((obj.metadata or {}).get("name", ""))
+
+    @extend_schema_field(serializers.DictField(child=serializers.DictField()))
+    def get_changes(self, obj: Any) -> dict[str, Any]:
+        return dict((obj.metadata or {}).get("changes", {}))

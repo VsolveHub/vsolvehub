@@ -34,6 +34,7 @@ urlpatterns = [
     path("ops/stays/contact-plans", mv.OpsStayContactPlanCollectionView.as_view()),
     path("ops/stays/contact-plans/<uuid:plan_id>", mv.OpsStayContactPlanDetailView.as_view()),
     path("ops/stays/monetization-settings", mv.OpsStayMonetizationSettingsView.as_view()),
+    path("ops/stays/pricing-history", mv.OpsStayPricingHistoryView.as_view()),
     path("ops/stays/unlocks", mv.OpsStayUnlockCollectionView.as_view()),
     path(
         "ops/stays/unlocks/<uuid:unlock_id>/replace-credit",
@@ -276,6 +277,11 @@ urlpatterns = [
         "partner/stays/subscription",
         views.PartnerStaySubscriptionView.as_view(),
         name="partner-stay-subscription",
+    ),
+    path(
+        "partner/stays/subscription/trial",
+        views.PartnerStayTrialView.as_view(),
+        name="partner-stays-subscription-trial",
     ),
     path(
         "partner/stays/payments",

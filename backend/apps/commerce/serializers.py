@@ -18,6 +18,7 @@ from apps.commerce.models import (
     TaxDocument,
     TaxDocumentLine,
 )
+from apps.commerce.payment_split import order_payment_split
 from common.serializers import MoneySerializer
 
 
@@ -333,11 +334,25 @@ class TaxDocumentSerializer(serializers.ModelSerializer[TaxDocument]):
         }
 
 
+class OrderPaymentSplitSerializer(serializers.Serializer[dict[str, object]]):
+    """How the Order was paid (contract 1.142.0).
+
+    `paid` is wallet plus online. V Coins are a discount, so `coin_discount + paid` is the total.
+    """
+
+    coins_used = serializers.IntegerField(read_only=True)
+    coin_discount = MoneySerializer(read_only=True)
+    wallet = MoneySerializer(read_only=True)
+    online = MoneySerializer(read_only=True)
+    paid = MoneySerializer(read_only=True)
+
+
 class OrderSerializer(serializers.ModelSerializer[Order]):
     checkout_id = serializers.UUIDField(read_only=True)
     booking_group_id = serializers.UUIDField(read_only=True, allow_null=True)
     quote_id = serializers.UUIDField(read_only=True)
     total = serializers.SerializerMethodField()
+    payment_split = serializers.SerializerMethodField()
     bookings = BookingSerializer(many=True, read_only=True)
     tax_documents = TaxDocumentSerializer(many=True, read_only=True)
 
@@ -351,6 +366,7 @@ class OrderSerializer(serializers.ModelSerializer[Order]):
             "status",
             "version",
             "total",
+            "payment_split",
             "bookings",
             "tax_documents",
             "created_at",
@@ -362,6 +378,24 @@ class OrderSerializer(serializers.ModelSerializer[Order]):
     @extend_schema_field(MoneySerializer)
     def get_total(order: Order) -> dict[str, object]:
         return {"amount_paise": order.total_paise, "currency": order.currency}
+
+    @staticmethod
+    @extend_schema_field(OrderPaymentSplitSerializer(allow_null=True))
+    def get_payment_split(order: Order) -> dict[str, object] | None:
+        split = order_payment_split(order)
+        if split is None:
+            return None
+
+        def money(paise: int) -> dict[str, object]:
+            return {"amount_paise": paise, "currency": order.currency}
+
+        return {
+            "coins_used": split.coins_used,
+            "coin_discount": money(split.coin_discount_paise),
+            "wallet": money(split.wallet_paise),
+            "online": money(split.online_paise),
+            "paid": money(split.paid_paise),
+        }
 
 
 class WebhookAcceptedSerializer(serializers.Serializer[dict[str, object]]):

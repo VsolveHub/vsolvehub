@@ -388,12 +388,19 @@ class RazorpayPaymentProvider:
         )
 
     def verify_webhook(self, *, body: bytes, signature: str) -> bool:
-        expected = hmac.new(
-            settings.PAYMENT_WEBHOOK_SECRET.encode(),
-            body,
-            hashlib.sha256,
-        ).hexdigest()
-        return hmac.compare_digest(expected, signature)
+        return verify_razorpay_webhook(body=body, signature=signature)
+
+
+def verify_razorpay_webhook(*, body: bytes, signature: str) -> bool:
+    """Check a Razorpay webhook signature. Needs only the webhook secret, not the API keys, so
+    an environment with keys missing answers a bad signature with 400 rather than a 500."""
+
+    expected = hmac.new(
+        settings.PAYMENT_WEBHOOK_SECRET.encode(),
+        body,
+        hashlib.sha256,
+    ).hexdigest()
+    return hmac.compare_digest(expected, signature)
 
 
 def get_payment_provider(*, provider_code: str | None = None) -> PaymentProvider:

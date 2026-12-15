@@ -57,6 +57,15 @@ function whatsappHref(phone: string): string {
   return `https://wa.me/${phone.replace(/[^\d]/g, "")}`;
 }
 
+/** "₹99 + ₹17.82 GST (18%)": what the price is made of, shown before paying. */
+export function gstLine(price: {
+  base_paise: number;
+  gst_paise: number;
+  gst_rate_bps: number;
+}): string {
+  return `${formatPaise(price.base_paise)} + ${formatPaise(price.gst_paise)} GST (${price.gst_rate_bps / 100}%)`;
+}
+
 /**
  * The owner's details. Guests see who the owner is, their number and the exact address only
  * after unlocking the property: a free contact first, then a plan. Everything here is decided
@@ -173,8 +182,8 @@ export function ContactOwnerCard({
         title="Unlock owner's contact?"
         description={
           state.next_action === "USE_FREE"
-            ? `This uses 1 of your ${state.free_remaining} free contacts.`
-            : `This uses 1 of the ${state.plan_credits_remaining} contacts left in your ${state.plan_name || "plan"}.`
+            ? `This uses 1 of your ${state.free_remaining} free contacts. It also shows this owner's number on their other listings.`
+            : `This uses 1 of the ${state.plan_credits_remaining} contacts left in your ${state.plan_name || "plan"}. It also shows this owner's number on their other listings.`
         }
         footer={
           <div className="flex justify-end gap-2">
@@ -389,9 +398,14 @@ export function ContactPlansDialog({
                 <p className="text-sm font-bold text-text">{plan.name}</p>
                 <p className="text-xs text-text-secondary">
                   {plan.credits === 1
-                    ? "Unlock this property"
-                    : `${plan.credits} contacts · valid ${plan.validity_days} days`}
+                    ? "Unlock this owner"
+                    : `${plan.credits} owner contacts · valid ${plan.validity_days} days`}
                 </p>
+                {plan.price.gst_paise > 0 ? (
+                  <p className="text-xs text-text-secondary">
+                    {gstLine(plan.price)}
+                  </p>
+                ) : null}
               </div>
               <Button
                 className="min-h-11 shrink-0"
@@ -399,7 +413,7 @@ export function ContactPlansDialog({
                 loading={busyPlan === plan.id}
                 disabled={busyPlan !== null && busyPlan !== plan.id}
               >
-                Pay {formatPaise(plan.price_paise)}
+                Pay {formatPaise(plan.price.total_paise)}
               </Button>
             </li>
           ))}
@@ -407,7 +421,8 @@ export function ContactPlansDialog({
       )}
       <p className="mt-3 text-xs text-text-secondary">
         Unlocked contacts stay yours after the plan ends. Unused contacts end
-        with the plan.
+        with the plan. Asking the owner a question or booking a visit is
+        always free.
       </p>
       {message ? (
         <p role="alert" className="mt-3 text-sm font-semibold text-danger-text">

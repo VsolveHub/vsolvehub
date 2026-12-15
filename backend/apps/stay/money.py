@@ -21,13 +21,32 @@ from apps.commerce.ops_money import (
 )
 from apps.stay.models import (
     Property,
+    StayContactPass,
     StayFeaturedSlot,
     StayReservation,
     StaySubscription,
     StaySubscriptionPlan,
 )
 
-MODEL = "Hosts pay for a subscription plan to list their properties."
+MODEL = (
+    "Owners pay a subscription plan and may buy featured listings; customers buy contact "
+    "packages to unlock owners. Rent and deposits are paid to the owner directly."
+)
+
+
+def _captured(rows: models.QuerySet[Any], period: Period) -> dict[str, int]:
+    """Paid in the period: what was charged, what was refunded, and the GST in the charge."""
+    rows = rows.filter(period.filter("payment_attempt__captured_at")).annotate(
+        refunded=refunded_paise("payment_attempt")
+    )
+    charged = refunded = gst = 0
+    for row in rows.select_related("payment_attempt"):
+        charged += int(row.payment_attempt.amount_paise)
+        refunded += int(annotated(row, "refunded"))
+        gst += int(row.gst_paise)
+    return {"charged": charged, "refunded": refunded, "gst": gst, "count": rows.count()}
+
+
 ACTIVE = (StaySubscription.Status.ACTIVE, StaySubscription.Status.GRACE)
 
 
@@ -45,8 +64,14 @@ def stay_money_summary(period: Period) -> dict[str, Any]:
         partner_field="host",
         active_statuses=ACTIVE,
     )
-    revenue = sum(row["revenue_paise"] for row in plans)
     purchases = sum(row["purchases"] for row in plans)
+    subs = _captured(StaySubscription.objects.all(), period)
+    unlocks = _captured(StayContactPass.objects.filter(plan__isnull=False), period)
+    featured = _captured(
+        StayFeaturedSlot.objects.filter(source=StayFeaturedSlot.Source.PAID), period
+    )
+    gst = subs["gst"] + unlocks["gst"] + featured["gst"]
+    refunds = subs["refunded"] + unlocks["refunded"] + featured["refunded"]
     now = timezone.now()
     active_hosts = (
         StaySubscription.objects.filter(status__in=ACTIVE)
@@ -86,7 +111,29 @@ def stay_money_summary(period: Period) -> dict[str, Any]:
         period,
         model=MODEL,
         totals=[
-            total("revenue", "Subscription revenue", "money", revenue, "Net of refunds."),
+            total(
+                "revenue",
+                "Owner subscription revenue",
+                "money",
+                subs["charged"] - subs["refunded"] - subs["gst"],
+                "Before GST, net of refunds.",
+            ),
+            total(
+                "unlock_revenue",
+                "Contact-unlock revenue",
+                "money",
+                unlocks["charged"] - unlocks["refunded"] - unlocks["gst"],
+                f"{unlocks['count']} packages bought. Before GST, net of refunds.",
+            ),
+            total(
+                "featured_revenue",
+                "Featured listing revenue",
+                "money",
+                featured["charged"] - featured["refunded"] - featured["gst"],
+                "Before GST, net of refunds.",
+            ),
+            total("gst", "GST collected", "money", gst, "Payable; shown on every purchase."),
+            total("refunds", "Refunds", "money", refunds, "Across plans, packages and featured."),
             total("purchases", "Plans bought", "count", purchases),
             total("active", "Hosts on a plan now", "count", active_hosts),
             total(

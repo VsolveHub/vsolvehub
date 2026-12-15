@@ -2,7 +2,7 @@
 
 import type { Schemas } from "@vsolve/api-client";
 import { describeError, useServerCountdown } from "@vsolve/query";
-import { Badge, Button, ErrorState, Skeleton } from "@vsolve/ui";
+import { Badge, Button, ErrorState, Skeleton, formatMoney } from "@vsolve/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -86,6 +86,32 @@ function allocationLabel(
 }
 
 /** Per-unit allocations, named from the booking's own lines. */
+/** What the wallet and V Coins cover, and what is left for the online payment. */
+function FundingList({ attempt, paid }: { attempt: PaymentAttempt; paid: boolean }) {
+  if (attempt.wallet_reserved_paise === 0 && attempt.coin_discount_paise === 0) return null;
+
+  return (
+    <dl className="mt-3 space-y-1 border-t border-line pt-3 text-sm">
+      {attempt.coin_discount_paise > 0 ? (
+        <div className="flex justify-between gap-3 text-text-secondary">
+          <dt>V Coins discount</dt>
+          <dd className="shrink-0 tabular-nums text-success-text">−{formatMoney(attempt.coin_discount_paise)}</dd>
+        </div>
+      ) : null}
+      {attempt.wallet_reserved_paise > 0 ? (
+        <div className="flex justify-between gap-3 text-text-secondary">
+          <dt>From your wallet</dt>
+          <dd className="shrink-0 tabular-nums">−{formatMoney(attempt.wallet_reserved_paise)}</dd>
+        </div>
+      ) : null}
+      <div className="flex justify-between gap-3 font-semibold text-text">
+        <dt>{paid ? "Paid online" : "Left to pay online"}</dt>
+        <dd className="shrink-0 tabular-nums">{formatMoney(attempt.razorpay_amount_paise)}</dd>
+      </div>
+    </dl>
+  );
+}
+
 function AllocationList({
   attempt,
   group,
@@ -368,6 +394,7 @@ export function PaymentWorkspace({ groupId }: { groupId: string }) {
           <Money value={attempt.amount} className="text-xl font-bold tabular-nums text-text" />
         </div>
         <AllocationList attempt={attempt} group={group} />
+        <FundingList attempt={attempt} paid={phase === "paid"} />
       </div>
 
       {phase === "paid" ? (

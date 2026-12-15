@@ -346,7 +346,11 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     ),
     "stay_subscription_expiring": (
         "Your {plan_name} plan ends in {days} days",
-        "Renew to keep unlimited properties and your featured slots.",
+        "Renew to keep your listings, rooms and featured places live.",
+    ),
+    "stay_contact_credits_expiring": (
+        "Your contact credits end in {days} days",
+        "You have {credits} owner contacts left to unlock. Use them before {ends_on}.",
     ),
     "stay_subscription_grace": (
         "Your {plan_name} plan has ended",
@@ -354,7 +358,8 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
     ),
     "stay_subscription_expired": (
         "You're back on the free plan",
-        "Properties above the free limit were paused. Renew {plan_name} to put them back live.",
+        "Listings above the free plan's limits were paused, not deleted. Renew {plan_name} to "
+        "put them back live.",
     ),
     "stay_enquiry_responded": (
         "Host responded to your enquiry for {property_title}",

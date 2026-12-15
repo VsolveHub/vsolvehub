@@ -275,7 +275,14 @@ export async function updatePartnerStayUnit(
   return data as StayUnit;
 }
 
-export type StayPropertyAction = "publish" | "pause" | "resume" | "archive" | "restore";
+export type StayPropertyAction =
+  | "publish"
+  | "pause"
+  | "resume"
+  | "archive"
+  | "restore"
+  | "share-contact"
+  | "stop-sharing-contact";
 
 export async function partnerStayPropertyAction(
   propertyId: string,

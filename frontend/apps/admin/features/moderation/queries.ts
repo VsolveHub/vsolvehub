@@ -233,8 +233,11 @@ export type OpsStaySubscriptionPlan = {
   code: string;
   name: string;
   price_paise: number;
+  quarterly_price_paise?: number | null;
+  annual_price_paise?: number | null;
   duration_days: number;
   max_properties: number;
+  max_rooms?: number;
   included_featured_slots?: number;
   details?: string;
   is_active: boolean;
@@ -244,8 +247,11 @@ export type StayPlanDraft = {
   code: string;
   name: string;
   price_paise: number;
+  quarterly_price_paise: number | null;
+  annual_price_paise: number | null;
   duration_days: number;
   max_properties: number;
+  max_rooms: number;
   included_featured_slots: number;
   details?: string;
   is_active: boolean;

@@ -1,5 +1,40 @@
 # API Contract Changelog
 
+## 1.143.0 - Rooms / PG / Hostel pricing: owner plans, contact packages, GST, consent (15 December 2026)
+
+- Owner plans: `StaySubscriptionPlan` adds `quarterly_price_paise`, `annual_price_paise`,
+  `max_rooms` (0 = no limit) and read-only `period_prices` (each period sold, with GST).
+  `StaySubscription` adds `period` (`MONTHLY`, `QUARTERLY`, `ANNUAL`, `TRIAL`), `base_paise` and
+  `gst_paise`. `POST /partner/stays/subscription` takes an optional `period` (default `MONTHLY`).
+- Added `POST /partner/stays/subscription/trial`: the one free trial per owner. Refusals:
+  `trial_used`, `trial_unavailable`, `plan_already_active`.
+- `GET /partner/stays/subscription` adds `free_room_limit`, `featured_options`,
+  `trial_available`, `trial_days` and `trial_plan_name`; `usage` adds `active_rooms` and
+  `room_limit`. Going live or adding rooms past the room limit is refused with
+  `plan_room_limit_reached`.
+- One unlock now covers the owner: every property of the same owner shows the contact without
+  another credit. Enquiries and visit requests no longer need an unlock.
+- GST: `StayContactPlan` adds `price` (`base_paise`, `gst_rate_bps`, `gst_paise`, `total_paise`);
+  `StayContactPass` and `StayFeaturedSlot` add `base_paise` and `gst_paise`. Every Stays charge is
+  the price plus GST.
+- Featured listings: `POST /partner/stays/featured-slots` takes an optional `days` (one of
+  `featured_options`); `StayFeaturedSlot` adds `days`.
+- Owner consent: `contact_consent_at` on the host's and Operations' property views.
+  `POST /partner/stays/properties/{id}/share-contact` and `/stop-sharing-contact` set it; a listing
+  cannot go live without it (`contact_consent_required`), and withdrawing it pauses a live one.
+- Settings (`/ops/stays/monetization-settings`) add `free_room_limit`, `trial_plan`, `trial_days`,
+  `gst_enabled`, `gst_rate_bps`, `featured_short_price_paise` and `featured_short_days`.
+- Added `GET /ops/stays/pricing-history`: every Operations change to Stays prices, limits and tax,
+  with who, when, old and new value.
+- `GET /stays/properties` adds `layout`, `furnishing`, `attached_bathroom`, `amenities` and
+  `available_now`. Owners whose plan includes priority listing rank after featured listings.
+
+## 1.142.0 - Orders say how they were paid (15 December 2026)
+
+- `Order` adds `payment_split` (nullable): `coins_used`, `coin_discount`, `wallet`, `online` and
+  `paid`. `paid` is wallet plus online; `coin_discount + paid` is the Order total. Null when no
+  captured payment is recorded. The receipt PDF prints the same split.
+
 ## 1.141.0 - Operations wallets, V Coins and referrals: totals, lists and full wallet history (15 December 2026)
 
 - Added `GET /operations/wallets/` (`q`, `state`, `cursor`), `GET /operations/wallets/summary/` and

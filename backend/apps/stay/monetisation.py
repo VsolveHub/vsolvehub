@@ -28,6 +28,7 @@ from apps.partners.capabilities import has_approved_application
 from apps.partners.models import PartnerProfile
 from apps.stay.models import (
     Property,
+    Room,
     StayContactPass,
     StayContactPlan,
     StayContactUnlock,
@@ -67,6 +68,77 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _LINK = re.compile(r"(?:https?://|www\.)\S+|\b(?:wa\.me|t\.me)/\S+", re.IGNORECASE)
 
 
+#: The audit action every Stays price, limit or tax change writes.
+PRICING_CHANGE_ACTION = "stay.pricing.changed"
+
+
+def _snapshot(instance: models.Model | None, fields: list[str]) -> dict[str, Any]:
+    if instance is None:
+        return {}
+    values: dict[str, Any] = {}
+    for name in fields:
+        value = getattr(instance, name, None)
+        values[name] = str(value.pk) if isinstance(value, models.Model) else value
+    return values
+
+
+def save_with_history(serializer: Any, *, actor: Any, object_type: str) -> Any:
+    """Save an Operations edit and record who changed what, from what, to what.
+
+    One audit row per save, listing only the fields whose value changed; nothing is written
+    when nothing changed.
+    """
+    from apps.identity.services import record_access_event  # noqa: PLC0415
+
+    fields = [name for name in serializer.fields if not serializer.fields[name].read_only]
+    before = _snapshot(serializer.instance, fields)
+    with transaction.atomic():
+        instance = serializer.save()
+        after = _snapshot(instance, fields)
+        changes = {
+            name: {"old": _jsonable(before.get(name)), "new": _jsonable(after.get(name))}
+            for name in fields
+            if before.get(name) != after.get(name)
+        }
+        if changes:
+            record_access_event(
+                actor=actor,
+                subject_user=None,
+                action=PRICING_CHANGE_ACTION,
+                object_type=object_type,
+                object_id=instance.pk if isinstance(instance.pk, UUID) else None,
+                metadata={
+                    "name": str(getattr(instance, "name", "") or object_type),
+                    "changes": changes,
+                },
+            )
+    return instance
+
+
+def _jsonable(value: Any) -> Any:
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, (list, dict)):
+        return value
+    return str(value)
+
+
+def gst_breakup(base_paise: int) -> dict[str, int]:
+    """Price before GST, the GST on it and the total, as the customer sees them before paying.
+
+    GST rounds to the nearest paisa, half up. Off (``gst_enabled`` false) means no GST line.
+    """
+    row = get_settings()
+    rate = int(row.gst_rate_bps) if row.gst_enabled else 0
+    gst = (int(base_paise) * rate + 5_000) // 10_000
+    return {
+        "base_paise": int(base_paise),
+        "gst_rate_bps": rate,
+        "gst_paise": gst,
+        "total_paise": int(base_paise) + gst,
+    }
+
+
 def contains_contact_details(text: str) -> bool:
     """A phone number, email address or link in text every guest can read."""
     if not text:
@@ -92,7 +164,20 @@ def assert_no_contact_details(**texts: str) -> None:
 
 
 def _is_open_for_unlock(prop: Property) -> bool:
-    return prop.public_state == "PUBLISHED" and has_approved_application(prop.host)
+    return (
+        prop.public_state == "PUBLISHED"
+        and prop.contact_consent_at is not None
+        and has_approved_application(prop.host)
+    )
+
+
+def _owner_unlock(customer: Any, prop: Property) -> StayContactUnlock | None:
+    """One unlock covers the owner: every property of theirs, now and later, shows the contact."""
+    return (
+        StayContactUnlock.objects.filter(customer=customer, property__host_id=prop.host_id)
+        .order_by("created_at")
+        .first()
+    )
 
 
 def has_unlocked(customer: Any, prop: Property) -> bool:
@@ -100,7 +185,7 @@ def has_unlocked(customer: Any, prop: Property) -> bool:
         return False
     if prop.host.user_id == customer.id:
         return True
-    return StayContactUnlock.objects.filter(customer=customer, property=prop).exists()
+    return _owner_unlock(customer, prop) is not None
 
 
 def require_unlocked(customer: Any, prop: Property) -> None:
@@ -114,10 +199,11 @@ def require_unlocked(customer: Any, prop: Property) -> None:
 def unlocked_property_ids(customer: Any, property_ids: list[UUID]) -> set[UUID]:
     if customer is None or not getattr(customer, "is_authenticated", False) or not property_ids:
         return set()
+    owners = StayContactUnlock.objects.filter(customer=customer).values("property__host_id")
     return set(
-        StayContactUnlock.objects.filter(
-            customer=customer, property_id__in=property_ids
-        ).values_list("property_id", flat=True)
+        Property.objects.filter(id__in=property_ids, host_id__in=owners).values_list(
+            "id", flat=True
+        )
     )
 
 
@@ -225,7 +311,7 @@ def unlock_contact(*, customer: Any, prop: Property) -> StayContactUnlock | None
     if prop.host.user_id == customer.id:
         return None
     _lock_customer(customer)
-    existing = StayContactUnlock.objects.filter(customer=customer, property=prop).first()
+    existing = _owner_unlock(customer, prop)
     if existing is not None:
         return existing
     if not _is_open_for_unlock(prop):
@@ -280,9 +366,10 @@ def start_contact_plan_purchase(
     ).first()
     if in_flight is not None:
         return in_flight
+    price = gst_breakup(plan.price_paise)
     attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.A9_STAY_CONTACT_PLAN,
-        amount_paise=plan.price_paise,
+        amount_paise=price["total_paise"],
         idempotency_key=f"stay-contact:{customer.pk}:{idempotency_key}",
     )
     return StayContactPass.objects.create(
@@ -291,6 +378,8 @@ def start_contact_plan_purchase(
         payment_attempt=attempt,
         unlock_property=prop,
         credits_total=plan.credits,
+        base_paise=price["base_paise"],
+        gst_paise=price["gst_paise"],
     )
 
 
@@ -316,7 +405,7 @@ def complete_contact_plan_payment(*, payment_attempt_id: UUID | str) -> None:
     prop = contact_pass.unlock_property
     if prop is None or prop.host.user_id == customer.id:
         return
-    if StayContactUnlock.objects.filter(customer=customer, property=prop).exists():
+    if _owner_unlock(customer, prop) is not None:
         return
     # Paid for this property: spend this pass's credit on it even if a free contact is left,
     # and even if the listing was paused while the customer paid.
@@ -379,31 +468,78 @@ def active_properties(host: PartnerProfile) -> models.QuerySet[Property]:
     )
 
 
-def property_limit(host: PartnerProfile) -> int | None:
-    """How many active properties the host may have. ``None`` means no limit."""
+def _plan_limits(host: PartnerProfile) -> tuple[int | None, int | None]:
+    """(properties, rooms) the host may have live. ``None`` means no limit."""
     from apps.stay.services import active_stay_subscription  # noqa: PLC0415
 
     sub = active_stay_subscription(host)
     if sub is not None:
-        return None if sub.plan.max_properties == 0 else int(sub.plan.max_properties)
-    return int(get_settings().free_property_limit)
+        props, rooms = int(sub.plan.max_properties), int(sub.plan.max_rooms)
+        return (props or None, rooms or None)
+    row = get_settings()
+    return int(row.free_property_limit), int(row.free_room_limit)
+
+
+def property_limit(host: PartnerProfile) -> int | None:
+    """How many active properties the host may have. ``None`` means no limit."""
+    return _plan_limits(host)[0]
+
+
+def room_limit(host: PartnerProfile) -> int | None:
+    """How many rooms the host may have across their active properties. ``None``: no limit."""
+    return _plan_limits(host)[1]
+
+
+def active_rooms(host: PartnerProfile) -> models.QuerySet[Room]:
+    """Rooms of the host's active properties. A room is never counted as a property."""
+    return Room.objects.filter(property__in=active_properties(host))
+
+
+def _limit_error(message: str, code: str, limit: int) -> Exception:
+    from apps.stay.services import StayPlanCapError  # noqa: PLC0415
+
+    error = StayPlanCapError(message, code=code)
+    error.api_details = {"limit": limit}
+    return error
 
 
 def assert_property_capacity(prop: Property) -> None:
-    """Refuse to put one more property live when the host is at their limit."""
-    from apps.stay.services import StayPlanCapError  # noqa: PLC0415
+    """Refuse to put one more property live when it would pass the plan's property or room limit.
 
-    limit = property_limit(prop.host)
-    if limit is None:
-        return
-    if active_properties(prop.host).exclude(id=prop.id).count() >= limit:
-        error = StayPlanCapError(
-            f"Your plan allows {limit} active properties. Upgrade to Growth Host to list more, "
+    The two limits are counted apart: properties against properties, rooms against rooms.
+    """
+    props, rooms = _plan_limits(prop.host)
+    if props is not None and active_properties(prop.host).exclude(id=prop.id).count() >= props:
+        raise _limit_error(
+            f"Your plan allows {props} live "
+            f"{'property' if props == 1 else 'properties'}. Upgrade your plan to list more, "
             "or pause another property first.",
-            code="plan_property_limit_reached",
+            "plan_property_limit_reached",
+            props,
         )
-        error.api_details = {"limit": limit}
-        raise error
+    if rooms is not None:
+        others = active_rooms(prop.host).exclude(property_id=prop.id).count()
+        if others + prop.rooms.count() > rooms:
+            raise _limit_error(
+                f"Your plan allows {rooms} rooms across your live properties. Upgrade your plan "
+                "to list more rooms, or pause another property first.",
+                "plan_room_limit_reached",
+                rooms,
+            )
+
+
+def assert_room_capacity(prop: Property, *, adding: int) -> None:
+    """Adding rooms to a live property counts against the plan's room limit at once."""
+    if adding <= 0 or not active_properties(prop.host).filter(id=prop.id).exists():
+        return
+    rooms = room_limit(prop.host)
+    if rooms is not None and active_rooms(prop.host).count() + adding > rooms:
+        raise _limit_error(
+            f"Your plan allows {rooms} rooms across your live properties. Upgrade your plan to "
+            "add more rooms.",
+            "plan_room_limit_reached",
+            rooms,
+        )
 
 
 def plan_usage(host: PartnerProfile) -> dict[str, Any]:
@@ -414,6 +550,8 @@ def plan_usage(host: PartnerProfile) -> dict[str, Any]:
     return {
         "active_properties": active_properties(host).count(),
         "property_limit": property_limit(host),
+        "active_rooms": active_rooms(host).count(),
+        "room_limit": room_limit(host),
         "featured_slots": slots.count(),
         "featured_slots_assigned": slots.filter(property__isnull=False).count(),
     }
@@ -485,7 +623,19 @@ def move_included_slots(*, old: StaySubscription, new: StaySubscription) -> None
 
 
 @transaction.atomic
-def start_featured_slot_purchase(*, host: PartnerProfile, idempotency_key: str) -> StayFeaturedSlot:
+def featured_options() -> list[dict[str, int]]:
+    """The featured listings a host can buy, shortest first, with GST shown."""
+    row = get_settings()
+    options = [
+        (int(row.featured_short_days), int(row.featured_short_price_paise)),
+        (int(row.featured_slot_days), int(row.featured_slot_price_paise)),
+    ]
+    return [{"days": days, **gst_breakup(price)} for days, price in sorted(set(options))]
+
+
+def start_featured_slot_purchase(
+    *, host: PartnerProfile, idempotency_key: str, days: int | None = None
+) -> StayFeaturedSlot:
     """Buy one more featured slot. Never more slots than properties that could use them."""
     from apps.stay.services import _require_stay_capability  # noqa: PLC0415
 
@@ -511,14 +661,22 @@ def start_featured_slot_purchase(*, host: PartnerProfile, idempotency_key: str) 
             "You already have a featured slot for every live property.",
             "featured_slot_limit_reached",
         )
-    settings_row = get_settings()
+    options = {option["days"]: option for option in featured_options()}
+    chosen = options.get(int(days)) if days is not None else options[max(options)]
+    if chosen is None:
+        raise _state_error("Choose one of the featured options.", "featured_option_invalid")
     attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.A9_STAY_FEATURED_SLOT,
-        amount_paise=settings_row.featured_slot_price_paise,
+        amount_paise=chosen["total_paise"],
         idempotency_key=f"stay-slot:{host.pk}:{idempotency_key}",
     )
     return StayFeaturedSlot.objects.create(
-        host=host, source=StayFeaturedSlot.Source.PAID, payment_attempt=attempt
+        host=host,
+        source=StayFeaturedSlot.Source.PAID,
+        payment_attempt=attempt,
+        days=chosen["days"],
+        base_paise=chosen["base_paise"],
+        gst_paise=chosen["gst_paise"],
     )
 
 
@@ -534,7 +692,8 @@ def complete_featured_slot_payment(*, payment_attempt_id: UUID | str) -> None:
     now = timezone.now()
     slot.status = StayFeaturedSlot.Status.ACTIVE
     slot.starts_at = now
-    slot.ends_at = now + timedelta(days=get_settings().featured_slot_days)
+    # The length bought, not today's setting: a change to the options never shortens a purchase.
+    slot.ends_at = now + timedelta(days=slot.days)
     slot.save(update_fields=("status", "starts_at", "ends_at", "updated_at"))
 
 
@@ -601,13 +760,29 @@ def release_ineligible_slots(*, host_id: UUID | None = None) -> int:
 
 
 def pause_properties_over_limit(host: PartnerProfile) -> int:
-    """After a downgrade, keep the oldest properties up to the free limit and pause the rest."""
-    limit = property_limit(host)
-    if limit is None:
+    """After a plan ends, keep the oldest properties that fit the limits and pause the rest.
+
+    Both limits apply: a property stays live only while the live properties and their rooms both
+    fit. Nothing is deleted; renewing or upgrading lets the host resume the paused ones.
+    """
+    props, rooms = _plan_limits(host)
+    if props is None and rooms is None:
         return 0
-    extra = list(active_properties(host).order_by("created_at", "id").values_list("id", flat=True))[
-        limit:
-    ]
+    kept = kept_rooms = 0
+    extra = []
+    ordered = (
+        active_properties(host)
+        .order_by("created_at", "id")
+        .annotate(room_count=models.Count("rooms"))
+    )
+    for prop in ordered:
+        fits_props = props is None or kept < props
+        fits_rooms = rooms is None or kept_rooms + prop.room_count <= rooms
+        if fits_props and fits_rooms:
+            kept += 1
+            kept_rooms += prop.room_count
+        else:
+            extra.append(prop.id)
     if extra:
         Property.objects.filter(id__in=extra).update(
             listing_status=Property.ListingStatus.PAUSED, updated_at=timezone.now()
@@ -626,6 +801,41 @@ def expire_monetisation() -> int:
         status=StayFeaturedSlot.Status.ACTIVE, ends_at__lte=now
     ).update(status=StayFeaturedSlot.Status.EXPIRED, property=None, updated_at=now)
     return passes + slots + release_ineligible_slots()
+
+
+def notify_expiring_contact_credits() -> int:
+    """Remind customers 7 and 1 days before unused contact credits expire. Once each."""
+    sent = 0
+    today = timezone.localdate()
+    for days in (7, 1):
+        passes = _active_passes_ending_on(today + timedelta(days=days))
+        for contact_pass in passes:
+            try:
+                request_notification(
+                    recipient_id=contact_pass.customer_id,
+                    purpose="stay.contact.credits_expiring",
+                    channel=NotificationIntent.Channel.IN_APP,
+                    audience=NotificationIntent.Audience.CUSTOMER,
+                    template_code="stay_contact_credits_expiring",
+                    context={
+                        "days": str(days),
+                        "credits": str(contact_pass.credits_remaining),
+                        "ends_on": timezone.localtime(contact_pass.ends_at).strftime("%d %b"),
+                    },
+                    idempotency_key=f"stay.contact.credits_expiring:{contact_pass.id}:{days}",
+                )
+                sent += 1
+            except Exception:
+                logger.exception("Failed to queue contact credit reminder")
+    return sent
+
+
+def _active_passes_ending_on(day: Any) -> models.QuerySet[StayContactPass]:
+    return StayContactPass.objects.filter(
+        status=StayContactPass.Status.ACTIVE,
+        ends_at__date=day,
+        credits_used__lt=models.F("credits_total"),
+    )
 
 
 def notify_expiring_subscriptions() -> int:

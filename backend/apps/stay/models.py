@@ -117,6 +117,9 @@ class Property(models.Model):
     #: The host's switch for "Schedule a visit". Guests can only ask for a visit when this is on
     #: and the property has at least one visiting slot.
     visits_enabled = models.BooleanField(default=True)
+    #: When the owner agreed that customers who unlock this listing may see their name, number
+    #: and address. A listing cannot go live without it, and withdrawing it takes the listing down.
+    contact_consent_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -935,9 +938,15 @@ class StaySubscriptionPlan(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     code = models.SlugField(max_length=80, unique=True)
     name = models.CharField(max_length=120)
+    #: The monthly price, before GST.
     price_paise = models.PositiveBigIntegerField()
     duration_days = models.PositiveSmallIntegerField(default=30)
+    #: Prices for 3 and 12 months, before GST. Null: the plan is not sold for that period.
+    quarterly_price_paise = models.PositiveBigIntegerField(null=True, blank=True)
+    annual_price_paise = models.PositiveBigIntegerField(null=True, blank=True)
     max_properties = models.PositiveSmallIntegerField(default=2)  # 0 = unlimited
+    #: Rooms across all the host's live properties, counted apart from properties. 0 = unlimited.
+    max_rooms = models.PositiveSmallIntegerField(default=0)
     #: Featured slots that come with the plan and end with it (after its grace period).
     included_featured_slots = models.PositiveSmallIntegerField(default=0)
     capabilities = models.JSONField(default=list, blank=True)
@@ -961,6 +970,13 @@ class StaySubscription(models.Model):
         EXPIRED = "EXPIRED", "Expired"
         CANCELLED = "CANCELLED", "Cancelled"
 
+    class Period(models.TextChoices):
+        MONTHLY = "MONTHLY", "Monthly"
+        QUARTERLY = "QUARTERLY", "Quarterly"
+        ANNUAL = "ANNUAL", "Annual"
+        #: The one free introductory trial an owner may take.
+        TRIAL = "TRIAL", "Trial"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     host = models.ForeignKey(
         "partners.PartnerProfile", on_delete=models.PROTECT, related_name="stay_subscriptions"
@@ -978,6 +994,10 @@ class StaySubscription(models.Model):
     status = models.CharField(
         max_length=24, choices=Status.choices, default=Status.PENDING_ACTIVATION
     )
+    period = models.CharField(max_length=10, choices=Period.choices, default=Period.MONTHLY)
+    #: What was charged: the plan's price for the period, and the GST on it. Zero for a trial.
+    base_paise = models.PositiveBigIntegerField(default=0)
+    gst_paise = models.PositiveBigIntegerField(default=0)
     starts_at = models.DateTimeField(null=True, blank=True)
     ends_at = models.DateTimeField(null=True, blank=True)
     grace_ends_at = models.DateTimeField(null=True, blank=True)
@@ -986,6 +1006,12 @@ class StaySubscription(models.Model):
 
     class Meta:
         ordering = ("-created_at", "id")
+        constraints = [
+            # Once per owner account, whatever happens to the trial afterwards.
+            models.UniqueConstraint(
+                fields=("host",), condition=models.Q(period="TRIAL"), name="stay_one_trial_per_host"
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.host_id}:{self.plan_id}:{self.status}"
@@ -1004,12 +1030,27 @@ class StayMonetizationSettings(models.Model):
     """
 
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
-    free_contacts = models.PositiveSmallIntegerField(default=3)
+    #: Unique owners a verified customer may unlock free, once per account.
+    free_contacts = models.PositiveSmallIntegerField(default=2)
     daily_unlock_limit = models.PositiveSmallIntegerField(default=20)
-    free_property_limit = models.PositiveSmallIntegerField(default=2)
-    grace_days = models.PositiveSmallIntegerField(default=7)
-    featured_slot_price_paise = models.PositiveIntegerField(default=19900)
+    #: The permanent Free plan: what a host without a paid plan or trial may have live.
+    free_property_limit = models.PositiveSmallIntegerField(default=1)
+    free_room_limit = models.PositiveSmallIntegerField(default=2)
+    grace_days = models.PositiveSmallIntegerField(default=0)
+    #: The introductory trial: this plan, free, for these days, once per owner. Off when either
+    #: is unset or zero.
+    trial_plan = models.ForeignKey(
+        StaySubscriptionPlan, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    trial_days = models.PositiveSmallIntegerField(default=30)
+    #: GST added to every Stays purchase, in basis points (1800 = 18%). Set after CA review.
+    gst_enabled = models.BooleanField(default=True)
+    gst_rate_bps = models.PositiveSmallIntegerField(default=1800)
+    #: The two featured options a host can buy: a long one and a short one. Prices before GST.
+    featured_slot_price_paise = models.PositiveIntegerField(default=29900)
     featured_slot_days = models.PositiveSmallIntegerField(default=30)
+    featured_short_price_paise = models.PositiveIntegerField(default=9900)
+    featured_short_days = models.PositiveSmallIntegerField(default=7)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -1017,12 +1058,19 @@ class StayMonetizationSettings(models.Model):
         constraints = [
             models.CheckConstraint(condition=models.Q(id=1), name="stay_monetization_singleton"),
             models.CheckConstraint(
-                condition=models.Q(featured_slot_price_paise__gt=0),
+                condition=models.Q(
+                    featured_slot_price_paise__gt=0, featured_short_price_paise__gt=0
+                ),
                 name="stay_monetization_slot_price_positive",
             ),
             models.CheckConstraint(
-                condition=models.Q(featured_slot_days__gt=0, grace_days__gte=0),
+                condition=models.Q(
+                    featured_slot_days__gt=0, featured_short_days__gt=0, grace_days__gte=0
+                ),
                 name="stay_monetization_days_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(gst_rate_bps__lte=5000), name="stay_monetization_gst_sane"
             ),
         ]
 
@@ -1084,6 +1132,9 @@ class StayContactPass(models.Model):
         Property, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     credits_total = models.PositiveSmallIntegerField()
+    #: What was charged, before and as GST. Zero for credits Operations granted.
+    base_paise = models.PositiveIntegerField(default=0)
+    gst_paise = models.PositiveIntegerField(default=0)
     credits_used = models.PositiveSmallIntegerField(default=0)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     starts_at = models.DateTimeField(null=True, blank=True)
@@ -1193,6 +1244,10 @@ class StayFeaturedSlot(models.Model):
         Property, null=True, blank=True, on_delete=models.SET_NULL, related_name="featured_slots"
     )
     assigned_at = models.DateTimeField(null=True, blank=True)
+    #: For a bought slot: how long it runs once paid, and what was charged before and as GST.
+    days = models.PositiveSmallIntegerField(default=30)
+    base_paise = models.PositiveIntegerField(default=0)
+    gst_paise = models.PositiveIntegerField(default=0)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     starts_at = models.DateTimeField(null=True, blank=True)
     ends_at = models.DateTimeField(null=True, blank=True)

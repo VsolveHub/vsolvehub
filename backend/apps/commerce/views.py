@@ -22,7 +22,7 @@ from rest_framework.views import APIView
 from apps.commerce.documents import order_invoice_spec, render_pdf, sample_booking_receipt_spec
 from apps.commerce.exceptions import PaymentConflictError, PaymentProviderUnavailableError
 from apps.commerce.models import Order, PaymentAttempt, Refund, TaxDocument
-from apps.commerce.providers import PaymentProviderError, get_payment_provider
+from apps.commerce.providers import PaymentProviderError, verify_razorpay_webhook
 from apps.commerce.serializers import (
     OrderSerializer,
     PaymentAttemptCreateSerializer,
@@ -274,8 +274,7 @@ class RazorpayWebhookView(APIView):
         event_id = request.headers.get("X-Razorpay-Event-Id", "")
         if not signature or not event_id:
             raise ValidationError("Webhook signature and event ID are required.")
-        provider = get_payment_provider(provider_code="razorpay")
-        if not provider.verify_webhook(body=raw_body, signature=signature):
+        if not verify_razorpay_webhook(body=raw_body, signature=signature):
             raise ValidationError("Webhook signature is invalid.", code="webhook_signature_invalid")
         try:
             decoded = json.loads(raw_body)
@@ -446,7 +445,7 @@ class OrderDetailView(APIView):
     def get(self, request: Request, order_id: UUID) -> Response:
         user = cast(User, request.user)
         order = get_object_or_404(
-            Order.objects.prefetch_related(
+            Order.objects.select_related("checkout").prefetch_related(
                 "bookings",
                 Prefetch("tax_documents", queryset=TaxDocument.objects.prefetch_related("lines")),
             ),
@@ -502,7 +501,9 @@ class TaxDocumentDownloadView(APIView):
     def get(self, request: Request, document_id: UUID) -> HttpResponse:
         user = cast(User, request.user)
         document = get_object_or_404(
-            TaxDocument.objects.prefetch_related("lines").select_related("order__customer"),
+            TaxDocument.objects.prefetch_related("lines").select_related(
+                "order__customer", "order__checkout"
+            ),
             id=document_id,
             order__customer=user,
         )

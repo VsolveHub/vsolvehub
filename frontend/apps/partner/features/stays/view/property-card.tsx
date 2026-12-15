@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { isApiRequestError } from "@vsolve/api-client";
 import { friendlyErrorMessage } from "@vsolve/query";
 import { Badge, Button, Card, Field, Input, Textarea, WholePhoto, buttonStyles, formatMoney, useT } from "@vsolve/ui";
 import { Archive, BedDouble, Camera, ChevronDown, Clock3, Images, MapPin, PauseCircle, Pencil, PlayCircle, X } from "lucide-react";
@@ -23,7 +22,7 @@ import {
   type StayPropertyAction,
   type StayTaxonomyVariant,
 } from "@/features/stays/queries";
-import { PROPERTY_LIMIT_REACHED } from "@/features/stays/plan-queries";
+import { planErrorText } from "@/features/stays/view/plan-errors";
 
 import { PropertyPhotoCarousel } from "./property-photo-carousel";
 import { SidewaysHint } from "./sideways-hint";
@@ -155,11 +154,7 @@ export function PropertyCard({
       invalidate();
     },
     onError: (err: unknown) =>
-      setActionError(
-        isApiRequestError(err) && err.code === PROPERTY_LIMIT_REACHED
-          ? t("stays.plans.limitReached")
-          : friendlyErrorMessage(err),
-      ),
+      setActionError(planErrorText(err, t) ?? friendlyErrorMessage(err)),
   });
 
   const saveDetails = useMutation({
@@ -343,6 +338,21 @@ export function PropertyCard({
                 {t("stays.plans.unlocks30d", { n: property.unlocks_30d })}
               </p>
             ) : null}
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={Boolean(property.contact_consent_at)}
+                disabled={act.isPending}
+                onChange={(e) => act.mutate(e.target.checked ? "share-contact" : "stop-sharing-contact")}
+              />
+              <span>
+                <span className="font-semibold text-text">{t("stays.consent.label")}</span>
+                <span className="block text-xs text-text-secondary">
+                  {property.contact_consent_at ? t("stays.consent.onHelp") : t("stays.consent.offHelp")}
+                </span>
+              </span>
+            </label>
             {(property.moderation_status === "REJECTED" || property.moderation_status === "REMOVED") &&
             property.moderation_reason ? (
               <p className="text-sm text-danger-text">{property.moderation_reason}</p>

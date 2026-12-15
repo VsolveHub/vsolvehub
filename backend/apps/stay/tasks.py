@@ -21,10 +21,16 @@ def process_stay_monetisation() -> int:
     7/3/1-day plan reminders (each sent once)."""
     from apps.stay.monetisation import (  # noqa: PLC0415
         expire_monetisation,
+        notify_expiring_contact_credits,
         notify_expiring_subscriptions,
     )
 
-    return expire_stay_subscriptions() + expire_monetisation() + notify_expiring_subscriptions()
+    return (
+        expire_stay_subscriptions()
+        + expire_monetisation()
+        + notify_expiring_subscriptions()
+        + notify_expiring_contact_credits()
+    )
 
 
 @shared_task

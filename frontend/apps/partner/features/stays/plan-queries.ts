@@ -13,6 +13,12 @@ export const FEATURED_SLOTS_KEY = ["partner-stays", "featured-slots"] as const;
 
 /** Returned when a host tries to put one property too many live. */
 export const PROPERTY_LIMIT_REACHED = "plan_property_limit_reached";
+/** Returned when going live or adding rooms would pass the plan's room limit. */
+export const ROOM_LIMIT_REACHED = "plan_room_limit_reached";
+/** Returned when a listing is put live before the owner agreed to share their number. */
+export const CONSENT_REQUIRED = "contact_consent_required";
+
+export type PlanPeriod = "MONTHLY" | "QUARTERLY" | "ANNUAL";
 
 function newKey(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -26,10 +32,10 @@ export function fetchHostPlan() {
   );
 }
 
-export function buyHostPlan(planId: string) {
+export function buyHostPlan(planId: string, period: PlanPeriod = "MONTHLY") {
   return request(() =>
     getApiClient().POST("/api/v1/partner/stays/subscription", {
-      body: { plan_id: planId },
+      body: { plan_id: planId, period },
       headers: { "Idempotency-Key": newKey() },
     }),
   );
@@ -41,9 +47,16 @@ export function fetchFeaturedSlots() {
   );
 }
 
-export function buyFeaturedSlot() {
+export function startHostTrial() {
+  return request(() =>
+    getApiClient().POST("/api/v1/partner/stays/subscription/trial"),
+  );
+}
+
+export function buyFeaturedSlot(days?: number) {
   return request(() =>
     getApiClient().POST("/api/v1/partner/stays/featured-slots", {
+      body: days ? { days } : {},
       headers: { "Idempotency-Key": newKey() },
     }),
   );

@@ -29,11 +29,11 @@ def partner_gates_open(settings: SettingsWrapper) -> None:
 
 @pytest.fixture(autouse=True)
 def _stay_contact_gate_off(request: pytest.FixtureRequest, monkeypatch: MonkeyPatch) -> None:
-    """Let Stays tests about enquiries, visits and bookings skip the unlock step.
+    """Let Stays tests about bookings skip the unlock step.
 
-    Since 0033 a guest unlocks the owner's contact before they can enquire, visit or reserve.
-    Most flow tests are about what happens after that, so the check is off for them. Tests of
-    the gate itself are marked ``@pytest.mark.contact_gate`` and keep it on
+    Enquiries and visit requests are free; a paid reservation still needs the owner's contact
+    unlocked first. Most flow tests are about what happens after that, so the check is off for
+    them. Tests of the gate itself are marked ``@pytest.mark.contact_gate`` and keep it on
     (`tests/stay/test_contact_unlock.py`).
     """
     if request.node.get_closest_marker("contact_gate"):
@@ -42,5 +42,22 @@ def _stay_contact_gate_off(request: pytest.FixtureRequest, monkeypatch: MonkeyPa
     def _allow(_customer: object, _prop: object) -> None:
         return None
 
-    for module in ("apps.stay.services", "apps.stay.visits", "apps.stay.platform"):
+    for module in ("apps.stay.services", "apps.stay.platform"):
         monkeypatch.setattr(f"{module}.require_unlocked", _allow)
+
+
+@pytest.fixture(autouse=True)
+def _stay_plan_limits_off(request: pytest.FixtureRequest, monkeypatch: MonkeyPatch) -> None:
+    """Let Stays tests list as many properties and rooms as they need.
+
+    The free plan allows one property and two rooms. Flow tests are not about plans, so the
+    limits are off for them. Tests of the limits are marked ``@pytest.mark.plan_limits`` and keep
+    them on (`tests/stay/test_stay_subscriptions.py`, `tests/stay/test_stay_pricing.py`).
+    """
+    if request.node.get_closest_marker("plan_limits"):
+        return
+
+    def _no_limits(_host: object) -> tuple[None, None]:
+        return (None, None)
+
+    monkeypatch.setattr("apps.stay.monetisation._plan_limits", _no_limits)

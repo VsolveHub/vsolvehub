@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from django.conf import settings
 
 from apps.commerce.models import TaxDocument
+from apps.commerce.payment_split import PaymentSplit, order_payment_split
 
 from .money import format_money
 from .render import DocumentLine, DocumentSpec
@@ -68,6 +69,9 @@ def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
         if line.total_paise != 0
     )
 
+    # A credit note is money going back, so how the booking was paid is not its subject.
+    split = order_payment_split(order) if document.kind == TaxDocument.Kind.INVOICE else None
+
     return DocumentSpec(
         title=booking_document_title(document.kind),
         number=str(document),
@@ -75,8 +79,10 @@ def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
         issuer_name=issuer_name(),
         buyer_name=_person(order.customer),
         lines=lines,
-        total_label="Total paid",
+        # V Coins are a discount, not money: with them the bill is more than what was paid.
+        total_label="Bill total" if split and split.coin_discount_paise else "Total paid",
         total_amount=format_money(document.total_paise),
+        payment_lines=_payment_lines(split),
         issuer_address=issuer_address(),
         issuer_contact=issuer_contact(),
         footnote=INVOICE_FOOTNOTE if gstin else BOOKING_RECEIPT_FOOTNOTE,
@@ -85,6 +91,33 @@ def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
         is_draft=document.is_test,
         meta=(("Order", str(order.id)), *((("GSTIN", gstin),) if gstin else ())),
     )
+
+
+def _payment_lines(split: PaymentSplit | None) -> tuple[DocumentLine, ...]:
+    """ "How you paid", in the words the receipt screens use. Empty for a plain online payment."""
+    if split is None or split.is_online_only:
+        return ()
+    lines = []
+    if split.coin_discount_paise:
+        lines.append(
+            DocumentLine(
+                label=f"V Coins discount ({split.coins_used} coins)",
+                amount=format_money(-split.coin_discount_paise),
+            )
+        )
+    if split.wallet_paise:
+        lines.append(
+            DocumentLine(label="From your wallet", amount=format_money(split.wallet_paise))
+        )
+    if split.online_paise:
+        lines.append(DocumentLine(label="Paid online", amount=format_money(split.online_paise)))
+    if split.coin_discount_paise:
+        lines.append(
+            DocumentLine(
+                label="<b>Total paid</b>", amount=f"<b>{format_money(split.paid_paise)}</b>"
+            )
+        )
+    return tuple(lines)
 
 
 def booking_document_title(kind: str) -> str:

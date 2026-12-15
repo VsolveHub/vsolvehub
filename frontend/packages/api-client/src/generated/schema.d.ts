@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.141.0)
- * Checksum: 11c1a88e777abb3b
+ * Source:   contracts/openapi/v1.yaml (version 1.143.0)
+ * Checksum: ffecbed7434c23b5
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -6431,6 +6431,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ops/stays/pricing-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every change to Stays prices, limits and tax settings: who, when, old and new value. */
+        get: operations["ops_stay_pricing_history_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ops/stays/reservations": {
         parameters: {
             query?: never;
@@ -9449,6 +9466,23 @@ export interface paths {
         put?: never;
         /** @description Host views current subscription and available tiers, or starts an upgrade. */
         post: operations["partner_stays_subscription_purchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/stays/subscription/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Start the one free trial of the configured plan. */
+        post: operations["partner_stays_trial_start"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15339,6 +15373,10 @@ export interface components {
             active_properties: number;
             /** @description Null means no limit. */
             property_limit: number | null;
+            /** @description Rooms across the host's live properties. */
+            active_rooms: number;
+            /** @description Null means no limit. */
+            room_limit: number | null;
             featured_slots: number;
             featured_slots_assigned: number;
         };
@@ -15365,8 +15403,14 @@ export interface components {
             max_properties: number;
             usage: components["schemas"]["HostPlanUsage"];
             free_property_limit: number;
+            free_room_limit: number;
             featured_slot_price_paise: number;
             featured_slot_days: number;
+            featured_options: components["schemas"]["StayFeaturedOption"][];
+            /** @description The one free trial is still unused. */
+            trial_available: boolean;
+            trial_days: number;
+            trial_plan_name: string;
         };
         /**
          * @description * `service` - Generic service
@@ -17756,7 +17800,12 @@ export interface components {
             /** Format: int64 */
             price_paise: number;
             duration_days?: number;
+            /** Format: int64 */
+            quarterly_price_paise?: number | null;
+            /** Format: int64 */
+            annual_price_paise?: number | null;
             max_properties?: number;
+            max_rooms?: number;
             included_featured_slots?: number;
             capabilities?: unknown;
             details?: string;
@@ -17909,6 +17958,11 @@ export interface components {
             readonly public_title: string;
             /** @description Guests who unlocked this property's contact in the last 30 days. */
             readonly unlocks_30d: number;
+            /**
+             * Format: date-time
+             * @description When the owner agreed to share their contact on unlock. Required to go live.
+             */
+            readonly contact_consent_at: string | null;
         };
         OpsPropertyPage: {
             /** Format: uri */
@@ -18276,6 +18330,30 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["StayEnquiry"][];
         };
+        /** @description One Operations edit to a Stays price, limit or tax setting. */
+        OpsStayPricingChange: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+            readonly actor_name: string;
+            readonly actor_phone: string;
+            object_type: string;
+            readonly object_name: string;
+            /** @description Each changed field: {"old": ..., "new": ...}. */
+            readonly changes: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        OpsStayPricingChangePage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsStayPricingChange"][];
+        };
         OpsStayReservationPage: {
             /** Format: uri */
             next: string | null;
@@ -18321,6 +18399,11 @@ export interface components {
             /** Format: uuid */
             readonly payment_attempt_id: string | null;
             status?: components["schemas"]["Status638Enum"];
+            period?: components["schemas"]["PeriodB63Enum"];
+            /** Format: int64 */
+            base_paise?: number;
+            /** Format: int64 */
+            gst_paise?: number;
             /** Format: date-time */
             starts_at?: string | null;
             /** Format: date-time */
@@ -18416,12 +18499,25 @@ export interface components {
             readonly status: components["schemas"]["OrderStatusEnum"];
             readonly version: number;
             readonly total: components["schemas"]["Money"];
+            readonly payment_split: components["schemas"]["OrderPaymentSplit"] | null;
             readonly bookings: components["schemas"]["Booking"][];
             readonly tax_documents: components["schemas"]["TaxDocument"][];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        /**
+         * @description How the Order was paid (contract 1.142.0).
+         *
+         *     `paid` is wallet plus online. V Coins are a discount, so `coin_discount + paid` is the total.
+         */
+        OrderPaymentSplit: {
+            readonly coins_used: number;
+            readonly coin_discount: components["schemas"]["Money"];
+            readonly wallet: components["schemas"]["Money"];
+            readonly online: components["schemas"]["Money"];
+            readonly paid: components["schemas"]["Money"];
         };
         /**
          * @description * `CONFIRMED` - Confirmed
@@ -19614,6 +19710,11 @@ export interface components {
             readonly public_title: string;
             /** @description Guests who unlocked this property's contact in the last 30 days. */
             readonly unlocks_30d: number;
+            /**
+             * Format: date-time
+             * @description When the owner agreed to share their contact on unlock. Required to go live.
+             */
+            readonly contact_consent_at: string | null;
             readonly managed_floors: string[];
             readonly review_on_publish: boolean;
             /** Format: decimal */
@@ -20295,7 +20396,12 @@ export interface components {
             /** Format: int64 */
             price_paise?: number;
             duration_days?: number;
+            /** Format: int64 */
+            quarterly_price_paise?: number | null;
+            /** Format: int64 */
+            annual_price_paise?: number | null;
             max_properties?: number;
+            max_rooms?: number;
             included_featured_slots?: number;
             capabilities?: unknown;
             details?: string;
@@ -20403,9 +20509,17 @@ export interface components {
             free_contacts?: number;
             daily_unlock_limit?: number;
             free_property_limit?: number;
+            free_room_limit?: number;
             grace_days?: number;
+            /** Format: uuid */
+            trial_plan?: string | null;
+            trial_days?: number;
+            gst_enabled?: boolean;
+            gst_rate_bps?: number;
             featured_slot_price_paise?: number;
             featured_slot_days?: number;
+            featured_short_price_paise?: number;
+            featured_short_days?: number;
         };
         /** @description Fields the owner can edit on an existing ad. All optional — only sent fields change. */
         PatchedUpdateAssetRequest: {
@@ -20779,6 +20893,13 @@ export interface components {
             applied: boolean;
         };
         /**
+         * @description * `MONTHLY` - MONTHLY
+         *     * `QUARTERLY` - QUARTERLY
+         *     * `ANNUAL` - ANNUAL
+         * @enum {string}
+         */
+        Period23bEnum: "MONTHLY" | "QUARTERLY" | "ANNUAL";
+        /**
          * @description * `HOUR` - HOUR
          *     * `DAY` - DAY
          *     * `NIGHT` - NIGHT
@@ -20787,6 +20908,14 @@ export interface components {
          * @enum {string}
          */
         Period54fEnum: "HOUR" | "DAY" | "NIGHT" | "WEEK" | "MONTH";
+        /**
+         * @description * `MONTHLY` - Monthly
+         *     * `QUARTERLY` - Quarterly
+         *     * `ANNUAL` - Annual
+         *     * `TRIAL` - Trial
+         * @enum {string}
+         */
+        PeriodB63Enum: "MONTHLY" | "QUARTERLY" | "ANNUAL" | "TRIAL";
         /**
          * @description * `` -
          *     * `granted` - granted
@@ -24590,6 +24719,10 @@ export interface components {
              */
             property_id: string;
         };
+        StartFeaturedSlotPurchaseRequest: {
+            /** @description One of the featured options' days. Defaults to the longest. */
+            days?: number;
+        };
         /**
          * @description The code the Customer reads out to let work begin.
          *
@@ -24624,6 +24757,8 @@ export interface components {
         StartStaySubscriptionPurchaseRequest: {
             /** Format: uuid */
             plan_id: string;
+            /** @default MONTHLY */
+            period: components["schemas"]["Period23bEnum"];
         };
         StartTripRequest: {
             /** @description The rider's 4-digit start code. */
@@ -24856,6 +24991,8 @@ export interface components {
             credits_total: number;
             credits_used?: number;
             readonly credits_remaining: number;
+            base_paise?: number;
+            gst_paise?: number;
             /** Format: date-time */
             starts_at?: string | null;
             /** Format: date-time */
@@ -24867,6 +25004,8 @@ export interface components {
             code: string;
             name: string;
             price_paise: number;
+            /** @description The package price with its GST. */
+            readonly price: components["schemas"]["StayGstPrice"];
             credits: number;
             validity_days: number;
         };
@@ -24927,6 +25066,15 @@ export interface components {
          * @enum {string}
          */
         StayEnquiryStatusEnum: "SUBMITTED" | "RESPONDED" | "DECLINED" | "WITHDRAWN" | "EXPIRED" | "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
+        /** @description A price as the buyer sees it before paying: before GST, the GST, and the total. */
+        StayFeaturedOption: {
+            base_paise: number;
+            /** @description 1800 = 18%. 0 when GST is off. */
+            gst_rate_bps: number;
+            gst_paise: number;
+            total_paise: number;
+            days: number;
+        };
         StayFeaturedSlot: {
             /** Format: uuid */
             readonly id: string;
@@ -24942,6 +25090,9 @@ export interface components {
             readonly reassign_available_at: string | null;
             /** Format: uuid */
             readonly payment_attempt_id: string | null;
+            days?: number;
+            base_paise?: number;
+            gst_paise?: number;
             /** Format: date-time */
             starts_at?: string | null;
             /** Format: date-time */
@@ -24953,6 +25104,14 @@ export interface components {
          * @enum {string}
          */
         StayFeaturedSlotSourceEnum: "INCLUDED" | "PAID";
+        /** @description A price as the buyer sees it before paying: before GST, the GST, and the total. */
+        StayGstPrice: {
+            base_paise: number;
+            /** @description 1800 = 18%. 0 when GST is off. */
+            gst_rate_bps: number;
+            gst_paise: number;
+            total_paise: number;
+        };
         StayHighlight: {
             label: string;
             value: string;
@@ -24987,9 +25146,17 @@ export interface components {
             free_contacts?: number;
             daily_unlock_limit?: number;
             free_property_limit?: number;
+            free_room_limit?: number;
             grace_days?: number;
+            /** Format: uuid */
+            trial_plan?: string | null;
+            trial_days?: number;
+            gst_enabled?: boolean;
+            gst_rate_bps?: number;
             featured_slot_price_paise?: number;
             featured_slot_days?: number;
+            featured_short_price_paise?: number;
+            featured_short_days?: number;
             /** Format: date-time */
             readonly updated_at: string;
         };
@@ -25010,6 +25177,16 @@ export interface components {
             /** Format: uri */
             url: string;
             original_name: string;
+        };
+        /** @description A price as the buyer sees it before paying: before GST, the GST, and the total. */
+        StayPlanPeriodPrice: {
+            base_paise: number;
+            /** @description 1800 = 18%. 0 when GST is off. */
+            gst_rate_bps: number;
+            gst_paise: number;
+            total_paise: number;
+            period: components["schemas"]["Period23bEnum"];
+            days: number;
         };
         StayPlatformPolicyRequest: {
             /** @default true */
@@ -25192,6 +25369,11 @@ export interface components {
             /** Format: uuid */
             readonly payment_attempt_id: string | null;
             status?: components["schemas"]["Status638Enum"];
+            period?: components["schemas"]["PeriodB63Enum"];
+            /** Format: int64 */
+            base_paise?: number;
+            /** Format: int64 */
+            gst_paise?: number;
             /** Format: date-time */
             starts_at?: string | null;
             /** Format: date-time */
@@ -25208,8 +25390,15 @@ export interface components {
             name: string;
             /** Format: int64 */
             price_paise: number;
+            /** Format: int64 */
+            quarterly_price_paise?: number | null;
+            /** Format: int64 */
+            annual_price_paise?: number | null;
+            /** @description Every period this plan is sold for, with GST, cheapest period first. */
+            readonly period_prices: components["schemas"]["StayPlanPeriodPrice"][];
             duration_days?: number;
             max_properties?: number;
+            max_rooms?: number;
             included_featured_slots?: number;
             capabilities?: unknown;
             details?: string;
@@ -40706,6 +40895,28 @@ export interface operations {
             };
         };
     };
+    ops_stay_pricing_history_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsStayPricingChangePage"];
+                };
+            };
+        };
+    };
     ops_stays_reservations_retrieve: {
         parameters: {
             query?: {
@@ -46476,7 +46687,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartFeaturedSlotPurchaseRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["StartFeaturedSlotPurchaseRequest"];
+                "multipart/form-data": components["schemas"]["StartFeaturedSlotPurchaseRequest"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -47137,6 +47354,25 @@ export interface operations {
                 "multipart/form-data": components["schemas"]["StartStaySubscriptionPurchaseRequest"];
             };
         };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaySubscription"];
+                };
+            };
+        };
+    };
+    partner_stays_trial_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             201: {
                 headers: {
@@ -51172,13 +51408,22 @@ export interface operations {
         parameters: {
             query?: {
                 ac?: boolean;
+                /** @description Comma-separated: wifi, parking, lift, power_backup, laundry, ... */
+                amenities?: string;
+                /** @description Only rooms with an attached bathroom. */
+                attached_bathroom?: boolean;
+                /** @description Only listings with a free room that can be moved into today. */
+                available_now?: boolean;
                 /** @description Move-in. Only room types with a room or bed free from then. */
                 check_in?: string;
                 /** @description Move-out (the leaving day). Without it, free from move-in on. */
                 check_out?: string;
                 food?: boolean;
+                furnishing?: "furnished" | "semi" | "unfurnished";
                 /** @description Searched point. Send with `lng`: results are listings within 25 km, nearest first, with `distance_km` set. */
                 lat?: number;
+                /** @description A flat or room layout, such as "1 RK" or "2 BHK". */
+                layout?: string;
                 limit?: number;
                 lng?: number;
                 location?: string;
@@ -51189,6 +51434,7 @@ export interface operations {
                 q?: string;
                 service?: string;
                 sharing_count?: number;
+                /** @description newest, price_asc, price_desc or rating_desc. With a place or Near Me, nearest first. */
                 sort?: string;
                 tenant_preference?: string;
             };

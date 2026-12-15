@@ -40,6 +40,64 @@ export interface StayFilterParams {
   lng?: number;
   limit?: number;
   offset?: number;
+  layout?: string;
+  furnishing?: StayFurnishing;
+  attached_bathroom?: boolean;
+  /** Comma-separated amenity keys, such as "wifi,parking". */
+  amenities?: string;
+  available_now?: boolean;
+}
+
+export type StayFurnishing = "furnished" | "semi" | "unfurnished";
+
+/** The extra search filters: layout, furnishing, bathroom, amenities and move-in today. */
+export interface StayExtraFilters {
+  layout?: string;
+  furnishing?: StayFurnishing;
+  attachedBathroom: boolean;
+  availableNow: boolean;
+  amenities: string[];
+}
+
+export const EMPTY_EXTRA_FILTERS: StayExtraFilters = {
+  attachedBathroom: false,
+  availableNow: false,
+  amenities: [],
+};
+
+export const STAY_LAYOUTS = ["1 RK", "1 BHK", "2 BHK", "3 BHK"] as const;
+export const STAY_FURNISHING: { value: StayFurnishing; label: string }[] = [
+  { value: "furnished", label: "Furnished" },
+  { value: "semi", label: "Semi-furnished" },
+  { value: "unfurnished", label: "Unfurnished" },
+];
+export const STAY_AMENITY_FILTERS: { key: string; label: string }[] = [
+  { key: "wifi", label: "Wi-Fi" },
+  { key: "parking", label: "Parking" },
+  { key: "lift", label: "Lift" },
+  { key: "power_backup", label: "Power backup" },
+];
+
+/** The search parameters for the extra filters; an unset filter sends nothing. */
+export function extraFilterParams(extras: StayExtraFilters): Partial<StayFilterParams> {
+  return {
+    layout: extras.layout || undefined,
+    furnishing: extras.furnishing,
+    attached_bathroom: extras.attachedBathroom || undefined,
+    amenities: extras.amenities.length ? extras.amenities.join(",") : undefined,
+    available_now: extras.availableNow || undefined,
+  };
+}
+
+/** How many extra filters are on, for the "filters" count. */
+export function extraFilterCount(extras: StayExtraFilters): number {
+  return (
+    (extras.layout ? 1 : 0) +
+    (extras.furnishing ? 1 : 0) +
+    (extras.attachedBathroom ? 1 : 0) +
+    (extras.availableNow ? 1 : 0) +
+    extras.amenities.length
+  );
 }
 
 /** The server refuses larger photos; checking first spares a slow upload that would fail. */

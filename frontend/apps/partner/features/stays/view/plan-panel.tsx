@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
 import { Badge, Button, Select, buttonStyles, formatMoney, useT } from "@vsolve/ui";
@@ -18,7 +18,9 @@ import {
   buyHostPlan,
   fetchFeaturedSlots,
   fetchHostPlan,
+  startHostTrial,
   type FeaturedSlot,
+  type PlanPeriod,
 } from "../plan-queries";
 import type { StayProperty } from "../queries";
 
@@ -46,9 +48,9 @@ function dateTimeText(value: string | null | undefined): string {
 }
 
 /**
- * The host's plan, how many properties are live against the limit, and the featured slots.
- * Free hosts keep a few properties live; Growth Host lifts the limit and includes slots; any
- * host can buy more slots. Every number comes from the server.
+ * The owner's plan, how much of it is used, the plans to move to (monthly, 3 months or a year),
+ * the one free trial and featured listings. Every price, limit and option comes from the server;
+ * prices show their GST before the owner pays.
  */
 export function PlanPanel({ properties }: { properties: StayProperty[] }) {
   const t = useT();
@@ -58,7 +60,7 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
     queryKey: FEATURED_SLOTS_KEY,
     queryFn: fetchFeaturedSlots,
   });
-  const [busy, setBusy] = useState<"plan" | "slot" | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const refresh = async () => {
@@ -75,10 +77,11 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
   /** Pay, then re-read until the server has captured it (or give up and say so). */
   const pay = async (
     kind: "plan" | "slot",
+    key: string,
     start: () => Promise<string | null | undefined>,
   ) => {
     setMessage(null);
-    setBusy(kind);
+    setBusy(key);
     try {
       const attemptId = await start();
       if (!attemptId) throw new Error(t("stays.plans.payFailed"));
@@ -110,6 +113,12 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
     }
   };
 
+  const trial = useMutation({
+    mutationFn: startHostTrial,
+    onSuccess: refresh,
+    onError: (error: unknown) => setMessage(friendlyErrorMessage(error)),
+  });
+
   if (!plan.data) {
     return plan.error ? (
       <p className="text-sm text-danger-text">
@@ -118,16 +127,9 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
     ) : null;
   }
 
-  const { subscription, usage, available_plans: plans } = plan.data;
-  const growth = plans[0];
+  const data = plan.data;
+  const { subscription } = data;
   const inGrace = subscription?.status === "GRACE";
-  const limitText =
-    usage.property_limit === null || usage.property_limit === undefined
-      ? t("stays.plans.usageUnlimited", { n: usage.active_properties })
-      : t("stays.plans.usageLimited", {
-          n: usage.active_properties,
-          limit: usage.property_limit,
-        });
   const live = properties.filter(
     (property) => property.public_state === "PUBLISHED",
   );
@@ -144,11 +146,14 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
             className="flex items-center gap-2 text-lg font-bold text-text"
           >
             {subscription ? subscription.plan.name : t("stays.plans.freeName")}
+            {subscription?.period === "TRIAL" ? (
+              <Badge tone="info">{t("stays.plans.trialBadge")}</Badge>
+            ) : null}
             {inGrace ? (
               <Badge tone="warning">{t("stays.plans.grace")}</Badge>
             ) : null}
           </h2>
-          <p className="text-sm text-text-secondary">{limitText}</p>
+          <p className="text-sm text-text-secondary">{usageText(data, t)}</p>
           {subscription ? (
             <p className="text-xs text-text-secondary">
               {inGrace
@@ -161,56 +166,65 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
             </p>
           ) : null}
         </div>
-        {growth ? (
+        {data.trial_available && data.trial_plan_name ? (
           <Button
-            onClick={() =>
-              pay(
-                "plan",
-                async () => (await buyHostPlan(growth.id)).payment_attempt_id,
-              )
-            }
-            loading={busy === "plan"}
+            onClick={() => trial.mutate()}
+            loading={trial.isPending}
             disabled={busy !== null}
           >
-            {subscription
-              ? t("stays.plans.renew", {
-                  price: formatMoney(growth.price_paise),
-                })
-              : t("stays.plans.upgrade", {
-                  price: formatMoney(growth.price_paise),
-                })}
+            {t("stays.plans.trialStart", {
+              plan: data.trial_plan_name,
+              days: data.trial_days,
+            })}
           </Button>
         ) : null}
       </div>
-      <PlanBenefits data={plan.data} />
+
+      <PlanPicker
+        data={data}
+        busy={busy}
+        onChoose={(planId, period) =>
+          pay(
+            "plan",
+            `plan:${planId}:${period}`,
+            async () =>
+              (await buyHostPlan(planId, period)).payment_attempt_id,
+          )
+        }
+      />
 
       <div className="mt-5 border-t border-line pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-1.5 text-sm font-bold text-text">
-            <Sparkles className="size-4 text-amber-600" aria-hidden />
-            {t("stays.plans.featuredHeading")}
-          </h3>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              pay(
-                "slot",
-                async () => (await buyFeaturedSlot()).payment_attempt_id,
-              )
-            }
-            loading={busy === "slot"}
-            disabled={busy !== null}
-          >
-            {t("stays.plans.buySlot", {
-              price: formatMoney(plan.data.featured_slot_price_paise),
-              days: plan.data.featured_slot_days,
-            })}
-          </Button>
-        </div>
+        <h3 className="flex items-center gap-1.5 text-sm font-bold text-text">
+          <Sparkles className="size-4 text-amber-600" aria-hidden />
+          {t("stays.plans.featuredHeading")}
+        </h3>
         <p className="mt-1 text-xs text-text-secondary">
           {t("stays.plans.featuredHelp")}
         </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {data.featured_options.map((option) => (
+            <Button
+              key={option.days}
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                pay(
+                  "slot",
+                  `slot:${option.days}`,
+                  async () =>
+                    (await buyFeaturedSlot(option.days)).payment_attempt_id,
+                )
+              }
+              loading={busy === `slot:${option.days}`}
+              disabled={busy !== null}
+            >
+              {t("stays.plans.buySlotGst", {
+                days: option.days,
+                price: formatMoney(option.total_paise),
+              })}
+            </Button>
+          ))}
+        </div>
         {slots.data && slots.data.length > 0 ? (
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {slots.data.map((slot) => (
@@ -295,21 +309,17 @@ function SlotRow({
 }
 
 /**
- * The plan at a glance on the stays Home dashboard: plan name, how many properties it allows,
- * when it ends (or the grace notice), and a way to upgrade or renew. Paying and featured slots
- * stay on Your properties (`PlanPanel`), where the strip links.
+ * The plan at a glance on the stays Home dashboard: plan name, what it allows, when it ends,
+ * and a link to the plans. Paying and featured listings stay on the plan tab, where it links.
  */
 export function PlanStrip() {
   const t = useT();
   const plan = useQuery({ queryKey: HOST_PLAN_KEY, queryFn: fetchHostPlan });
   if (!plan.data) return null;
-  const { subscription, usage, available_plans: plans } = plan.data;
-  const growth = plans[0];
+  const data = plan.data;
+  const { subscription } = data;
   const inGrace = subscription?.status === "GRACE";
-  const limitText =
-    usage.property_limit === null || usage.property_limit === undefined
-      ? t("stays.plans.usageUnlimited", { n: usage.active_properties })
-      : t("stays.plans.usageLimited", { n: usage.active_properties, limit: usage.property_limit });
+  const cheapest = cheapestMonthly(data);
   return (
     <section
       aria-label={t("stays.plans.stripLabel")}
@@ -321,7 +331,7 @@ export function PlanStrip() {
           {inGrace ? <Badge tone="warning">{t("stays.plans.grace")}</Badge> : null}
         </p>
         <p className="text-xs text-text-secondary">
-          {limitText}
+          {usageText(data, t)}
           {subscription
             ? ` · ${
                 inGrace
@@ -330,20 +340,20 @@ export function PlanStrip() {
               }`
             : ""}
         </p>
-        {!subscription && growth ? (
+        {!subscription && cheapest ? (
           <p className="mt-0.5 text-xs font-semibold text-text">
-            {t("stays.plans.growthPitch", { slots: growth.included_featured_slots ?? 0 })}{" "}
+            {data.trial_available && data.trial_plan_name
+              ? t("stays.plans.trialPitch", { plan: data.trial_plan_name, days: data.trial_days })
+              : t("stays.plans.plansFrom", { price: formatMoney(cheapest) })}{" "}
             <Link href={PLAN_TAB_HREF} className="text-text-link underline">
               {t("stays.plans.benefit.seeAll")}
             </Link>
           </p>
         ) : null}
       </div>
-      {growth ? (
+      {data.available_plans.length > 0 ? (
         <Link href={PLAN_TAB_HREF} className={buttonStyles({ size: "sm" })}>
-          {subscription
-            ? t("stays.plans.renew", { price: formatMoney(growth.price_paise) })
-            : t("stays.plans.upgrade", { price: formatMoney(growth.price_paise) })}
+          {subscription ? t("stays.plans.renewShort") : t("stays.plans.seePlans")}
         </Link>
       ) : null}
     </section>
@@ -351,59 +361,169 @@ export function PlanStrip() {
 }
 
 type PlanData = Awaited<ReturnType<typeof fetchHostPlan>>;
+type Plan = PlanData["available_plans"][number];
+type PeriodPrice = Plan["period_prices"][number];
+type Translate = ReturnType<typeof useT>;
+
+const PERIODS: PlanPeriod[] = ["MONTHLY", "QUARTERLY", "ANNUAL"];
+const PERIOD_KEY: Record<PlanPeriod, string> = {
+  MONTHLY: "stays.plans.period.monthly",
+  QUARTERLY: "stays.plans.period.quarterly",
+  ANNUAL: "stays.plans.period.annual",
+};
+const PER_KEY: Record<PlanPeriod, string> = {
+  MONTHLY: "stays.plans.per.monthly",
+  QUARTERLY: "stays.plans.per.quarterly",
+  ANNUAL: "stays.plans.per.annual",
+};
+
+/** "2 of 3 properties · 12 of 30 rooms", with "no limit" where the plan has none. */
+export function usageText(data: PlanData, t: Translate): string {
+  const { usage } = data;
+  const props =
+    usage.property_limit === null || usage.property_limit === undefined
+      ? t("stays.plans.usageUnlimited", { n: usage.active_properties })
+      : t("stays.plans.usageLimited", { n: usage.active_properties, limit: usage.property_limit });
+  const rooms =
+    usage.room_limit === null || usage.room_limit === undefined
+      ? t("stays.plans.roomsUnlimited", { n: usage.active_rooms })
+      : t("stays.plans.roomsLimited", { n: usage.active_rooms, limit: usage.room_limit });
+  return `${props} · ${rooms}`;
+}
+
+/** The plan's price for a period with its GST, or undefined when it is not sold for it. */
+export function priceFor(plan: Plan, period: PlanPeriod): PeriodPrice | undefined {
+  return plan.period_prices.find((row) => row.period === period);
+}
+
+/** The periods at least one plan is sold for, in the order an owner reads them. */
+export function offeredPeriods(plans: Plan[]): PlanPeriod[] {
+  return PERIODS.filter((period) => plans.some((plan) => priceFor(plan, period)));
+}
+
+function cheapestMonthly(data: PlanData): number | null {
+  const totals = data.available_plans
+    .map((plan) => priceFor(plan, "MONTHLY")?.total_paise)
+    .filter((total): total is number => typeof total === "number");
+  return totals.length ? Math.min(...totals) : null;
+}
+
+/** What one plan gives, in the owner's words. */
+export function planItems(plan: Plan, t: Translate): string[] {
+  const caps = new Set(Array.isArray(plan.capabilities) ? (plan.capabilities as string[]) : []);
+  const items = [
+    plan.max_properties
+      ? t("stays.plans.benefit.moreProperties", { n: plan.max_properties })
+      : t("stays.plans.benefit.unlimitedProperties"),
+    plan.max_rooms
+      ? t("stays.plans.benefit.rooms", { n: plan.max_rooms })
+      : t("stays.plans.benefit.unlimitedRooms"),
+    t("stays.plans.benefit.photos"),
+  ];
+  if (caps.has("priority_listing")) items.push(t("stays.plans.benefit.priority"));
+  if (plan.included_featured_slots) {
+    items.push(t("stays.plans.benefit.featuredIncluded", { n: plan.included_featured_slots }));
+  }
+  if (caps.has("lead_analytics") || caps.has("advanced_analytics")) {
+    items.push(t("stays.plans.benefit.analytics"));
+  }
+  return items;
+}
 
 /**
- * What each plan gives, side by side, so a host knows what they pay for before paying. Every
- * number comes from the server (free limit, plan price and length, included slots, slot price).
+ * Free and every plan side by side, for the period the owner picks, so they see what they get
+ * and the full price with GST before paying.
  */
-export function PlanBenefits({ data }: { data: PlanData }) {
+function PlanPicker({
+  data,
+  busy,
+  onChoose,
+}: {
+  data: PlanData;
+  busy: string | null;
+  onChoose: (planId: string, period: PlanPeriod) => void;
+}) {
   const t = useT();
-  const growth = data.available_plans[0];
-  if (!growth) return null;
-  const onGrowth = Boolean(data.subscription);
-  const unlimited = !growth.max_properties;
-  const days = growth.duration_days ?? 30;
+  const plans = data.available_plans;
+  const periods = offeredPeriods(plans);
+  const [period, setPeriod] = useState<PlanPeriod>("MONTHLY");
+  if (plans.length === 0) return null;
+  const chosen = periods.includes(period) ? period : (periods[0] ?? "MONTHLY");
+  const currentId = data.subscription?.plan.id;
   const free = [
     t("stays.plans.benefit.freeProperties", { n: data.free_property_limit }),
+    t("stays.plans.benefit.freeRooms", { n: data.free_room_limit }),
+    t("stays.plans.benefit.photos"),
     t("stays.plans.benefit.enquiries"),
-    t("stays.plans.benefit.bookings"),
-    t("stays.plans.benefit.noFeatured"),
-  ];
-  const paid = [
-    unlimited
-      ? t("stays.plans.benefit.unlimitedProperties")
-      : t("stays.plans.benefit.moreProperties", { n: growth.max_properties ?? 0 }),
-    t("stays.plans.benefit.featuredIncluded", { n: growth.included_featured_slots ?? 0 }),
-    t("stays.plans.benefit.featuredWhat"),
-    t("stays.plans.benefit.everythingFree"),
   ];
   return (
-    <div className="mt-4 grid gap-3 sm:grid-cols-2">
-      <PlanColumn
-        name={t("stays.plans.freeName")}
-        price={t("stays.plans.benefit.freePrice")}
-        items={free}
-        current={!onGrowth}
-        currentLabel={t("stays.plans.benefit.current")}
-      />
-      <PlanColumn
-        name={growth.name}
-        price={t("stays.plans.benefit.paidPrice", { price: formatMoney(growth.price_paise), days })}
-        items={paid}
-        current={onGrowth}
-        currentLabel={t("stays.plans.benefit.current")}
-        highlight
-      />
-      <div className="text-xs leading-relaxed text-text-secondary sm:col-span-2">
-        <p>
-          {t("stays.plans.benefit.extraSlot", {
-            price: formatMoney(data.featured_slot_price_paise),
-            days: data.featured_slot_days,
-          })}
-        </p>
-        <p className="mt-1">
-          {t("stays.plans.benefit.whenEnds", { n: data.free_property_limit })}
-        </p>
+    <div className="mt-4">
+      {periods.length > 1 ? (
+        <div role="radiogroup" aria-label={t("stays.plans.periodLabel")} className="flex flex-wrap gap-2">
+          {periods.map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={chosen === value}
+              onClick={() => setPeriod(value)}
+              className={`min-h-9 rounded-full border px-3 text-sm font-semibold ${
+                chosen === value ? "border-action bg-selected-surface text-text" : "border-line text-text-secondary"
+              }`}
+            >
+              {t(PERIOD_KEY[value])}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <PlanColumn
+          name={t("stays.plans.freeName")}
+          price={t("stays.plans.benefit.freePrice")}
+          items={free}
+          current={!data.subscription}
+          currentLabel={t("stays.plans.benefit.current")}
+        />
+        {plans.map((plan) => {
+          const price = priceFor(plan, chosen);
+          const key = `plan:${plan.id}:${chosen}`;
+          return (
+            <PlanColumn
+              key={plan.id}
+              name={plan.name}
+              price={price ? `${formatMoney(price.total_paise)} ${t(PER_KEY[chosen])}` : t("stays.plans.notSold")}
+              note={
+                price && price.gst_paise > 0
+                  ? t("stays.plans.gstNote", {
+                      base: formatMoney(price.base_paise),
+                      gst: formatMoney(price.gst_paise),
+                      rate: price.gst_rate_bps / 100,
+                    })
+                  : undefined
+              }
+              items={planItems(plan, t)}
+              current={plan.id === currentId}
+              currentLabel={t("stays.plans.benefit.current")}
+              highlight={plan.included_featured_slots ? true : false}
+              action={
+                price ? (
+                  <Button
+                    size="sm"
+                    className="mt-3 w-full"
+                    onClick={() => onChoose(plan.id, chosen)}
+                    loading={busy === key}
+                    disabled={busy !== null}
+                  >
+                    {plan.id === currentId ? t("stays.plans.renewShort") : t("stays.plans.choose", { plan: plan.name })}
+                  </Button>
+                ) : null
+              }
+            />
+          );
+        })}
+      </div>
+      <div className="mt-3 text-xs leading-relaxed text-text-secondary">
+        <p>{t("stays.plans.benefit.whenEndsFree", { n: data.free_property_limit, rooms: data.free_room_limit })}</p>
         <p className="mt-1">{t("stays.plans.benefit.noAutoRenew")}</p>
       </div>
     </div>
@@ -413,21 +533,25 @@ export function PlanBenefits({ data }: { data: PlanData }) {
 function PlanColumn({
   name,
   price,
+  note,
   items,
   current,
   currentLabel,
   highlight = false,
+  action,
 }: {
   name: string;
   price: string;
+  note?: string;
   items: string[];
   current: boolean;
   currentLabel: string;
   highlight?: boolean;
+  action?: ReactNode;
 }) {
   return (
     <div
-      className={`rounded-[var(--radius-card)] border p-4 ${
+      className={`flex flex-col rounded-[var(--radius-card)] border p-4 ${
         highlight ? "border-action bg-selected-surface" : "border-line bg-surface"
       }`}
     >
@@ -436,6 +560,7 @@ function PlanColumn({
         {current ? <Badge tone="success">{currentLabel}</Badge> : null}
       </div>
       <p className="mt-0.5 text-lg font-extrabold text-navy-900">{price}</p>
+      {note ? <p className="text-xs text-text-secondary">{note}</p> : null}
       <ul className="mt-3 space-y-1.5">
         {items.map((item) => (
           <li key={item} className="flex gap-2 text-sm text-text-secondary">
@@ -444,6 +569,7 @@ function PlanColumn({
           </li>
         ))}
       </ul>
+      <div className="mt-auto">{action}</div>
     </div>
   );
 }

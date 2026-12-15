@@ -27,9 +27,11 @@ from apps.stay.serializers import (
     FlagUnlockSerializer,
     MyStayUnlockSerializer,
     OpsStayContactPlanSerializer,
+    OpsStayPricingChangeSerializer,
     OpsStaySubscriptionSerializer,
     OpsStayUnlockSerializer,
     StartContactPlanPurchaseSerializer,
+    StartFeaturedSlotPurchaseSerializer,
     StayContactBalanceSerializer,
     StayContactPassSerializer,
     StayContactPlanSerializer,
@@ -222,14 +224,18 @@ class PartnerFeaturedSlotCollectionView(APIView):
 
     @extend_schema(
         operation_id="partner_stays_featured_slots_purchase",
-        request=None,
+        request=StartFeaturedSlotPurchaseSerializer,
         responses={201: StayFeaturedSlotSerializer},
     )
     def post(self, request: Any) -> Response:
         partner = _partner(request.user)
+        ser = StartFeaturedSlotPurchaseSerializer(data=request.data or {})
+        ser.is_valid(raise_exception=True)
         try:
             slot = monetisation.start_featured_slot_purchase(
-                host=partner, idempotency_key=_idempotency_key(request)
+                host=partner,
+                idempotency_key=_idempotency_key(request),
+                days=ser.validated_data.get("days"),
             )
         except (StayStateError, PermissionError) as exc:
             _raise_domain_error(exc)
@@ -282,7 +288,9 @@ class OpsStayContactPlanCollectionView(APIView):
     def post(self, request: Any) -> Response:
         ser = OpsStayContactPlanSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        plan = ser.save()
+        plan = monetisation.save_with_history(
+            ser, actor=request.user, object_type="stay_contact_plan"
+        )
         return Response(OpsStayContactPlanSerializer(plan).data, status=status.HTTP_201_CREATED)
 
 
@@ -300,7 +308,10 @@ class OpsStayContactPlanDetailView(APIView):
         plan = get_object_or_404(StayContactPlan, id=plan_id)
         ser = OpsStayContactPlanSerializer(plan, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
-        return Response(OpsStayContactPlanSerializer(ser.save()).data)
+        plan = monetisation.save_with_history(
+            ser, actor=request.user, object_type="stay_contact_plan"
+        )
+        return Response(OpsStayContactPlanSerializer(plan).data)
 
 
 class OpsStayMonetizationSettingsView(APIView):
@@ -323,7 +334,10 @@ class OpsStayMonetizationSettingsView(APIView):
             monetisation.get_settings(), data=request.data, partial=True
         )
         ser.is_valid(raise_exception=True)
-        return Response(StayMonetizationSettingsSerializer(ser.save()).data)
+        row = monetisation.save_with_history(
+            ser, actor=request.user, object_type="stay_pricing_settings"
+        )
+        return Response(StayMonetizationSettingsSerializer(row).data)
 
 
 class OpsStayUnlockCollectionView(APIView):
@@ -386,5 +400,30 @@ class OpsStaySubscriptionCollectionView(APIView):
             self,
             rows,
             OpsStaySubscriptionSerializer,
+            pagination=OperationsNewestFirstPagination,
+        )
+
+
+class OpsStayPricingHistoryView(APIView):
+    """Every change to Stays prices, limits and tax settings: who, when, old and new value."""
+
+    permission_classes = (IsOperationsUser,)
+
+    @extend_schema(
+        operation_id="ops_stay_pricing_history_list",
+        parameters=[CURSOR_PARAMETER],
+        responses=page_serializer(OpsStayPricingChangeSerializer, "OpsStayPricingChangePage"),
+    )
+    def get(self, request: Any) -> Response:
+        from apps.identity.models import AccessAuditEvent  # noqa: PLC0415
+
+        rows = AccessAuditEvent.objects.filter(
+            action=monetisation.PRICING_CHANGE_ACTION
+        ).select_related("actor")
+        return paginated(
+            request,
+            self,
+            rows,
+            OpsStayPricingChangeSerializer,
             pagination=OperationsNewestFirstPagination,
         )

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.141.0
+  version: 1.143.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -15397,6 +15397,28 @@ paths:
                 items:
                   $ref: '#/components/schemas/MoneyPayment'
           description: ''
+  /api/v1/ops/stays/pricing-history:
+    get:
+      operationId: ops_stay_pricing_history_list
+      description: 'Every change to Stays prices, limits and tax settings: who, when,
+        old and new value.'
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayPricingChangePage'
+          description: ''
   /api/v1/ops/stays/reservations:
     get:
       operationId: ops_stays_reservations_retrieve
@@ -21439,6 +21461,17 @@ paths:
       operationId: partner_stays_featured_slots_purchase
       tags:
       - partner
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartFeaturedSlotPurchaseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StartFeaturedSlotPurchaseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StartFeaturedSlotPurchaseRequest'
       security:
       - cookieAuth: []
       responses:
@@ -22194,6 +22227,21 @@ paths:
             schema:
               $ref: '#/components/schemas/StartStaySubscriptionPurchaseRequest'
         required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaySubscription'
+          description: ''
+  /api/v1/partner/stays/subscription/trial:
+    post:
+      operationId: partner_stays_trial_start
+      description: Start the one free trial of the configured plan.
+      tags:
+      - partner
       security:
       - cookieAuth: []
       responses:
@@ -26718,6 +26766,22 @@ paths:
         schema:
           type: boolean
       - in: query
+        name: amenities
+        schema:
+          type: string
+        description: 'Comma-separated: wifi, parking, lift, power_backup, laundry,
+          ...'
+      - in: query
+        name: attached_bathroom
+        schema:
+          type: boolean
+        description: Only rooms with an attached bathroom.
+      - in: query
+        name: available_now
+        schema:
+          type: boolean
+        description: Only listings with a free room that can be moved into today.
+      - in: query
         name: check_in
         schema:
           type: string
@@ -26734,12 +26798,25 @@ paths:
         schema:
           type: boolean
       - in: query
+        name: furnishing
+        schema:
+          type: string
+          enum:
+          - furnished
+          - semi
+          - unfurnished
+      - in: query
         name: lat
         schema:
           type: number
           format: double
         description: 'Searched point. Send with `lng`: results are listings within
           25 km, nearest first, with `distance_km` set.'
+      - in: query
+        name: layout
+        schema:
+          type: string
+        description: A flat or room layout, such as "1 RK" or "2 BHK".
       - in: query
         name: limit
         schema:
@@ -26785,6 +26862,8 @@ paths:
         name: sort
         schema:
           type: string
+        description: newest, price_asc, price_desc or rating_desc. With a place or
+          Near Me, nearest first.
       - in: query
         name: tenant_preference
         schema:
@@ -36734,15 +36813,24 @@ components:
           type: integer
           nullable: true
           description: Null means no limit.
+        active_rooms:
+          type: integer
+          description: Rooms across the host's live properties.
+        room_limit:
+          type: integer
+          nullable: true
+          description: Null means no limit.
         featured_slots:
           type: integer
         featured_slots_assigned:
           type: integer
       required:
       - active_properties
+      - active_rooms
       - featured_slots
       - featured_slots_assigned
       - property_limit
+      - room_limit
     HostStaySummary:
       type: object
       properties:
@@ -36807,18 +36895,36 @@ components:
           $ref: '#/components/schemas/HostPlanUsage'
         free_property_limit:
           type: integer
+        free_room_limit:
+          type: integer
         featured_slot_price_paise:
           type: integer
         featured_slot_days:
           type: integer
+        featured_options:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayFeaturedOption'
+        trial_available:
+          type: boolean
+          description: The one free trial is still unused.
+        trial_days:
+          type: integer
+        trial_plan_name:
+          type: string
       required:
       - available_plans
+      - featured_options
       - featured_slot_days
       - featured_slot_price_paise
       - free_property_limit
+      - free_room_limit
       - live_properties_count
       - max_properties
       - subscription
+      - trial_available
+      - trial_days
+      - trial_plan_name
       - usage
     IconKeyEnum:
       enum:
@@ -42980,7 +43086,23 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+        quarterly_price_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        annual_price_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
         max_properties:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        max_rooms:
           type: integer
           maximum: 32767
           minimum: 0
@@ -43399,6 +43521,13 @@ components:
           readOnly: true
           description: Guests who unlocked this property's contact in the last 30
             days.
+        contact_consent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: When the owner agreed to share their contact on unlock. Required
+            to go live.
       required:
       - amenities
       - area_latitude
@@ -43407,6 +43536,7 @@ components:
       - booking_enabled
       - booking_mode
       - can_review
+      - contact_consent_at
       - created_at
       - custom_amenities
       - highlights
@@ -44509,6 +44639,61 @@ components:
       - next
       - previous
       - results
+    OpsStayPricingChange:
+      type: object
+      description: One Operations edit to a Stays price, limit or tax setting.
+      properties:
+        id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        actor_name:
+          type: string
+          readOnly: true
+        actor_phone:
+          type: string
+          readOnly: true
+        object_type:
+          type: string
+        object_name:
+          type: string
+          readOnly: true
+        changes:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+          description: 'Each changed field: {"old": ..., "new": ...}.'
+      required:
+      - actor_name
+      - actor_phone
+      - changes
+      - created_at
+      - id
+      - object_name
+      - object_type
+    OpsStayPricingChangePage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsStayPricingChange'
+      required:
+      - next
+      - previous
+      - results
     OpsStayReservationPage:
       type: object
       properties:
@@ -44619,6 +44804,18 @@ components:
           nullable: true
         status:
           $ref: '#/components/schemas/Status638Enum'
+        period:
+          $ref: '#/components/schemas/PeriodB63Enum'
+        base_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        gst_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
         starts_at:
           type: string
           format: date-time
@@ -44862,6 +45059,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/Money'
           readOnly: true
+        payment_split:
+          allOf:
+          - $ref: '#/components/schemas/OrderPaymentSplit'
+          nullable: true
+          readOnly: true
         bookings:
           type: array
           items:
@@ -44886,12 +45088,45 @@ components:
       - checkout_id
       - created_at
       - id
+      - payment_split
       - quote_id
       - status
       - tax_documents
       - total
       - updated_at
       - version
+    OrderPaymentSplit:
+      type: object
+      description: |-
+        How the Order was paid (contract 1.142.0).
+
+        `paid` is wallet plus online. V Coins are a discount, so `coin_discount + paid` is the total.
+      properties:
+        coins_used:
+          type: integer
+          readOnly: true
+        coin_discount:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+        wallet:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+        online:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+        paid:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+      required:
+      - coin_discount
+      - coins_used
+      - online
+      - paid
+      - wallet
     OrderStatusEnum:
       enum:
       - CONFIRMED
@@ -48025,6 +48260,13 @@ components:
           readOnly: true
           description: Guests who unlocked this property's contact in the last 30
             days.
+        contact_consent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: When the owner agreed to share their contact on unlock. Required
+            to go live.
         managed_floors:
           type: array
           items:
@@ -48065,6 +48307,7 @@ components:
       - booking_enabled
       - booking_mode
       - can_review
+      - contact_consent_at
       - created_at
       - custom_amenities
       - highlights
@@ -49783,7 +50026,23 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+        quarterly_price_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        annual_price_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
         max_properties:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        max_rooms:
           type: integer
           maximum: 32767
           minimum: 0
@@ -50032,7 +50291,25 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+        free_room_limit:
+          type: integer
+          maximum: 32767
+          minimum: 0
         grace_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        trial_plan:
+          type: string
+          format: uuid
+          nullable: true
+        trial_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        gst_enabled:
+          type: boolean
+        gst_rate_bps:
           type: integer
           maximum: 32767
           minimum: 0
@@ -50041,6 +50318,14 @@ components:
           maximum: 2147483647
           minimum: 0
         featured_slot_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        featured_short_price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        featured_short_days:
           type: integer
           maximum: 32767
           minimum: 0
@@ -50954,6 +51239,16 @@ components:
       required:
       - accepted
       - applied
+    Period23bEnum:
+      enum:
+      - MONTHLY
+      - QUARTERLY
+      - ANNUAL
+      type: string
+      description: |-
+        * `MONTHLY` - MONTHLY
+        * `QUARTERLY` - QUARTERLY
+        * `ANNUAL` - ANNUAL
     Period54fEnum:
       enum:
       - HOUR
@@ -50968,6 +51263,18 @@ components:
         * `NIGHT` - NIGHT
         * `WEEK` - WEEK
         * `MONTH` - MONTH
+    PeriodB63Enum:
+      enum:
+      - MONTHLY
+      - QUARTERLY
+      - ANNUAL
+      - TRIAL
+      type: string
+      description: |-
+        * `MONTHLY` - Monthly
+        * `QUARTERLY` - Quarterly
+        * `ANNUAL` - Annual
+        * `TRIAL` - Trial
     PermissionStateEnum:
       enum:
       - granted
@@ -60471,6 +60778,12 @@ components:
       required:
       - plan_id
       - property_id
+    StartFeaturedSlotPurchaseRequest:
+      type: object
+      properties:
+        days:
+          type: integer
+          description: One of the featured options' days. Defaults to the longest.
     StartOtp:
       type: object
       description: |-
@@ -60529,6 +60842,10 @@ components:
         plan_id:
           type: string
           format: uuid
+        period:
+          allOf:
+          - $ref: '#/components/schemas/Period23bEnum'
+          default: MONTHLY
       required:
       - plan_id
     StartTripRequest:
@@ -61004,6 +61321,14 @@ components:
         credits_remaining:
           type: integer
           readOnly: true
+        base_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        gst_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
         starts_at:
           type: string
           format: date-time
@@ -61036,6 +61361,11 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
+        price:
+          allOf:
+          - $ref: '#/components/schemas/StayGstPrice'
+          readOnly: true
+          description: The package price with its GST.
         credits:
           type: integer
           maximum: 32767
@@ -61049,6 +61379,7 @@ components:
       - credits
       - id
       - name
+      - price
       - price_paise
       - validity_days
     StayEnquiry:
@@ -61193,6 +61524,28 @@ components:
         * `CANCELLED` - Cancelled
         * `COMPLETED` - Completed
         * `NO_SHOW` - No show
+    StayFeaturedOption:
+      type: object
+      description: 'A price as the buyer sees it before paying: before GST, the GST,
+        and the total.'
+      properties:
+        base_paise:
+          type: integer
+        gst_rate_bps:
+          type: integer
+          description: 1800 = 18%. 0 when GST is off.
+        gst_paise:
+          type: integer
+        total_paise:
+          type: integer
+        days:
+          type: integer
+      required:
+      - base_paise
+      - days
+      - gst_paise
+      - gst_rate_bps
+      - total_paise
     StayFeaturedSlot:
       type: object
       properties:
@@ -61226,6 +61579,18 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        base_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        gst_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
         starts_at:
           type: string
           format: date-time
@@ -61248,6 +61613,25 @@ components:
       description: |-
         * `INCLUDED` - Included in plan
         * `PAID` - Purchased
+    StayGstPrice:
+      type: object
+      description: 'A price as the buyer sees it before paying: before GST, the GST,
+        and the total.'
+      properties:
+        base_paise:
+          type: integer
+        gst_rate_bps:
+          type: integer
+          description: 1800 = 18%. 0 when GST is off.
+        gst_paise:
+          type: integer
+        total_paise:
+          type: integer
+      required:
+      - base_paise
+      - gst_paise
+      - gst_rate_bps
+      - total_paise
     StayHighlight:
       type: object
       properties:
@@ -61344,7 +61728,25 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+        free_room_limit:
+          type: integer
+          maximum: 32767
+          minimum: 0
         grace_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        trial_plan:
+          type: string
+          format: uuid
+          nullable: true
+        trial_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        gst_enabled:
+          type: boolean
+        gst_rate_bps:
           type: integer
           maximum: 32767
           minimum: 0
@@ -61353,6 +61755,14 @@ components:
           maximum: 2147483647
           minimum: 0
         featured_slot_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        featured_short_price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        featured_short_days:
           type: integer
           maximum: 32767
           minimum: 0
@@ -61408,6 +61818,31 @@ components:
       - original_name
       - upload_id
       - url
+    StayPlanPeriodPrice:
+      type: object
+      description: 'A price as the buyer sees it before paying: before GST, the GST,
+        and the total.'
+      properties:
+        base_paise:
+          type: integer
+        gst_rate_bps:
+          type: integer
+          description: 1800 = 18%. 0 when GST is off.
+        gst_paise:
+          type: integer
+        total_paise:
+          type: integer
+        period:
+          $ref: '#/components/schemas/Period23bEnum'
+        days:
+          type: integer
+      required:
+      - base_paise
+      - days
+      - gst_paise
+      - gst_rate_bps
+      - period
+      - total_paise
     StayPlatformPolicyRequest:
       type: object
       properties:
@@ -61844,6 +62279,18 @@ components:
           nullable: true
         status:
           $ref: '#/components/schemas/Status638Enum'
+        period:
+          $ref: '#/components/schemas/PeriodB63Enum'
+        base_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        gst_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
         starts_at:
           type: string
           format: date-time
@@ -61884,11 +62331,34 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+        quarterly_price_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        annual_price_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        period_prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayPlanPeriodPrice'
+          readOnly: true
+          description: Every period this plan is sold for, with GST, cheapest period
+            first.
         duration_days:
           type: integer
           maximum: 32767
           minimum: 0
         max_properties:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        max_rooms:
           type: integer
           maximum: 32767
           minimum: 0
@@ -61914,6 +62384,7 @@ components:
       - created_at
       - id
       - name
+      - period_prices
       - price_paise
       - updated_at
     StayTaxonomyService:

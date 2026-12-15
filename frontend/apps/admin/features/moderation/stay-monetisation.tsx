@@ -16,13 +16,16 @@ import {
 import { useState, type FormEvent } from "react";
 
 import { rupeesToPaise } from "./model/bookings";
+import { fetchOpsStayPlans } from "./queries";
 import {
   CONTACT_PLANS_KEY,
+  PRICING_HISTORY_KEY,
   SETTINGS_KEY,
   SUBSCRIPTIONS_KEY,
   UNLOCKS_KEY,
   createContactPlan,
   fetchContactPlans,
+  fetchPricingHistoryPage,
   fetchSettings,
   fetchSubscriptionsPage,
   fetchUnlocksPage,
@@ -57,6 +60,7 @@ export function StayMonetisation() {
     <div className="flex flex-col gap-8">
       <ContactPlans />
       <Rules />
+      <PricingHistory />
       <ReportedContacts />
       <Subscriptions />
     </div>
@@ -308,25 +312,88 @@ function ContactPlans() {
 
 // --- rules -------------------------------------------------------------------------------------
 
-type RulesDraft = Record<
-  "free" | "daily" | "properties" | "grace" | "slotPrice" | "slotDays",
-  string
->;
+export type RulesDraft = {
+  free: string;
+  daily: string;
+  properties: string;
+  rooms: string;
+  grace: string;
+  trialPlan: string;
+  trialDays: string;
+  gstOn: boolean;
+  gstRate: string;
+  slotPrice: string;
+  slotDays: string;
+  shortPrice: string;
+  shortDays: string;
+};
+
+type RulesBody = Partial<Omit<MonetisationSettings, "updated_at">>;
 
 function rulesFrom(settings: MonetisationSettings): RulesDraft {
   return {
-    free: String(settings.free_contacts ?? 3),
+    free: String(settings.free_contacts ?? 2),
     daily: String(settings.daily_unlock_limit ?? 20),
-    properties: String(settings.free_property_limit ?? 2),
-    grace: String(settings.grace_days ?? 7),
+    properties: String(settings.free_property_limit ?? 1),
+    rooms: String(settings.free_room_limit ?? 2),
+    grace: String(settings.grace_days ?? 0),
+    trialPlan: settings.trial_plan ?? "",
+    trialDays: String(settings.trial_days ?? 30),
+    gstOn: settings.gst_enabled ?? true,
+    gstRate: String((settings.gst_rate_bps ?? 1800) / 100),
     slotPrice: String((settings.featured_slot_price_paise ?? 0) / 100),
     slotDays: String(settings.featured_slot_days ?? 30),
+    shortPrice: String((settings.featured_short_price_paise ?? 0) / 100),
+    shortDays: String(settings.featured_short_days ?? 0),
+  };
+}
+
+/** The rules form, checked and turned into the request body, or the first thing to fix. */
+export function validateRules(
+  draft: RulesDraft,
+): { body: RulesBody } | { error: string } {
+  const zeroOk = {
+    free_contacts: wholeNumber(draft.free),
+    free_property_limit: wholeNumber(draft.properties),
+    free_room_limit: wholeNumber(draft.rooms),
+    grace_days: wholeNumber(draft.grace),
+    trial_days: wholeNumber(draft.trialDays),
+  };
+  const aboveZero = {
+    daily_unlock_limit: wholeNumber(draft.daily),
+    featured_slot_price_paise: rupeesToPaise(draft.slotPrice),
+    featured_slot_days: wholeNumber(draft.slotDays),
+    featured_short_price_paise: rupeesToPaise(draft.shortPrice),
+    featured_short_days: wholeNumber(draft.shortDays),
+  };
+  if (Object.values(zeroOk).some((value) => value === null)) {
+    return { error: "Every number is a whole number, 0 or more. Prices are in rupees." };
+  }
+  if (Object.values(aboveZero).some((value) => value === null || value <= 0)) {
+    return {
+      error:
+        "The daily unlock limit and both featured options need a number above 0.",
+    };
+  }
+  const rate = Number(draft.gstRate.trim());
+  if (!/^\d+(\.\d{1,2})?$/.test(draft.gstRate.trim()) || rate > 50) {
+    return { error: "Type the GST rate in percent, for example 18." };
+  }
+  return {
+    body: {
+      ...(zeroOk as Record<keyof typeof zeroOk, number>),
+      ...(aboveZero as Record<keyof typeof aboveZero, number>),
+      gst_enabled: draft.gstOn,
+      gst_rate_bps: Math.round(rate * 100),
+      trial_plan: draft.trialPlan || null,
+    },
   };
 }
 
 function Rules() {
   const qc = useQueryClient();
   const settings = useQuery({ queryKey: SETTINGS_KEY, queryFn: fetchSettings });
+  const plans = useQuery({ queryKey: ["ops-stay-plans"], queryFn: fetchOpsStayPlans });
   const [draft, setDraft] = useState<RulesDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -334,6 +401,7 @@ function Rules() {
     mutationFn: updateSettings,
     onSuccess: (data) => {
       qc.setQueryData(SETTINGS_KEY, data);
+      void qc.invalidateQueries({ queryKey: PRICING_HISTORY_KEY });
       setDraft(null);
       setSaved(true);
     },
@@ -355,30 +423,32 @@ function Rules() {
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const numbers = {
-      free_contacts: wholeNumber(current.free),
-      daily_unlock_limit: wholeNumber(current.daily),
-      free_property_limit: wholeNumber(current.properties),
-      grace_days: wholeNumber(current.grace),
-      featured_slot_price_paise: rupeesToPaise(current.slotPrice),
-      featured_slot_days: wholeNumber(current.slotDays),
-    };
-    if (Object.values(numbers).some((value) => value === null || value <= 0)) {
-      return setError(
-        "Every rule is a whole number above 0, and the slot price is in rupees.",
-      );
-    }
+    const checked = validateRules(current);
+    if ("error" in checked) return setError(checked.error);
     setError(null);
-    save.mutate(numbers as Required<{ [K in keyof typeof numbers]: number }>);
+    save.mutate(checked.body);
   }
 
-  const fields: [keyof RulesDraft, string, string][] = [
-    ["free", "Free contacts per guest", "Once, for life"],
-    ["daily", "Contacts a guest can unlock a day", "Stops scraping"],
-    ["properties", "Free host properties", "Live or in review"],
-    ["grace", "Grace days after a plan ends", "Nothing pauses meanwhile"],
-    ["slotPrice", "Featured slot price (₹)", "Per slot"],
-    ["slotDays", "Featured slot days", "Per purchase"],
+  const groups: [string, [keyof RulesDraft, string, string][]][] = [
+    [
+      "Free use",
+      [
+        ["free", "Free owner contacts per customer", "Once, for life. 0 = none"],
+        ["daily", "Contacts a customer can unlock a day", "Stops scraping"],
+        ["properties", "Free properties per owner", "Live or in review"],
+        ["rooms", "Free rooms per owner", "Across live properties"],
+        ["grace", "Days after a plan ends before it drops to free", "0 = the same day"],
+      ],
+    ],
+    [
+      "Featured listing",
+      [
+        ["slotPrice", "Long option price (₹)", "Before GST"],
+        ["slotDays", "Long option days", "For example 30"],
+        ["shortPrice", "Short option price (₹)", "Before GST"],
+        ["shortDays", "Short option days", "For example 7"],
+      ],
+    ],
   ];
 
   return (
@@ -386,22 +456,80 @@ function Rules() {
       <div>
         <h2 className="text-lg font-bold text-navy-900">Rules</h2>
         <p className="text-sm text-text-secondary">
-          Changes apply from now on. Guests and hosts keep what they already
-          have.
+          Changes apply from now on. Customers and owners keep what they already
+          paid for. Every change is kept in the change history below.
         </p>
       </div>
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
-        <div className="grid gap-3 sm:grid-cols-3">
-          {fields.map(([key, label, hint]) => (
-            <Field key={key} label={label} description={hint}>
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
+        {groups.map(([title, fields]) => (
+          <fieldset key={title} className="flex flex-col gap-3">
+            <legend className="mb-2 text-sm font-semibold text-navy-900">
+              {title}
+            </legend>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {fields.map(([key, label, hint]) => (
+                <Field key={key} label={label} description={hint}>
+                  <Input
+                    inputMode="numeric"
+                    value={String(current[key])}
+                    onChange={(e) => set({ [key]: e.target.value })}
+                  />
+                </Field>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-2 text-sm font-semibold text-navy-900">
+            Free trial for new owners
+          </legend>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Plan to try" description="Once per owner. None = no trial">
+              <select
+                className="h-10 rounded-md border border-border bg-surface px-3 text-sm"
+                value={current.trialPlan}
+                onChange={(e) => set({ trialPlan: e.target.value })}
+              >
+                <option value="">No trial</option>
+                {plans.data
+                  ?.filter((plan) => plan.is_active)
+                  .map((plan) => (
+                    <option key={plan.id} value={plan.id}>
+                      {plan.name}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+            <Field label="Trial days" description="For example 30">
               <Input
                 inputMode="numeric"
-                value={current[key]}
-                onChange={(e) => set({ [key]: e.target.value })}
+                value={current.trialDays}
+                onChange={(e) => set({ trialDays: e.target.value })}
               />
             </Field>
-          ))}
-        </div>
+          </div>
+        </fieldset>
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-2 text-sm font-semibold text-navy-900">GST</legend>
+          <div className="grid items-end gap-3 sm:grid-cols-3">
+            <label className="flex h-10 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={current.gstOn}
+                onChange={(e) => set({ gstOn: e.target.checked })}
+              />
+              Add GST to every Stays charge
+            </label>
+            <Field label="GST rate (%)" description="Shown to buyers before they pay">
+              <Input
+                inputMode="decimal"
+                value={current.gstRate}
+                disabled={!current.gstOn}
+                onChange={(e) => set({ gstRate: e.target.value })}
+              />
+            </Field>
+          </div>
+        </fieldset>
         <div className="flex items-center gap-3">
           <Button
             type="submit"
@@ -420,6 +548,97 @@ function Rules() {
           ) : null}
         </div>
       </form>
+    </section>
+  );
+}
+
+// --- change history ----------------------------------------------------------------------------
+
+const FIELD_LABELS: Record<string, string> = {
+  price_paise: "Monthly price",
+  quarterly_price_paise: "3-month price",
+  annual_price_paise: "Yearly price",
+  max_properties: "Properties",
+  max_rooms: "Rooms",
+  included_featured_slots: "Featured slots",
+  free_contacts: "Free contacts",
+  daily_unlock_limit: "Daily unlock limit",
+  free_property_limit: "Free properties",
+  free_room_limit: "Free rooms",
+  grace_days: "Grace days",
+  trial_plan: "Trial plan",
+  trial_days: "Trial days",
+  gst_enabled: "GST on",
+  gst_rate_bps: "GST rate",
+  featured_slot_price_paise: "Featured long price",
+  featured_slot_days: "Featured long days",
+  featured_short_price_paise: "Featured short price",
+  featured_short_days: "Featured short days",
+  credits: "Contacts",
+  validity_days: "Days",
+  is_active: "Offered",
+  name: "Name",
+};
+
+/** One changed value as a person reads it: money in rupees, the GST rate in percent. */
+export function changeValueText(field: string, value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number" && field.endsWith("_paise")) return formatMoney(value);
+  if (typeof value === "number" && field === "gst_rate_bps") return `${value / 100}%`;
+  return String(value);
+}
+
+function PricingHistory() {
+  const history = usePagedList(PRICING_HISTORY_KEY, fetchPricingHistoryPage);
+  return (
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-lg font-bold text-navy-900">Change history</h2>
+        <p className="text-sm text-text-secondary">
+          Every change to prices, limits, the trial and GST: who changed it, when,
+          and from what to what.
+        </p>
+      </div>
+      {history.error ? (
+        <p className="text-sm text-danger-text">
+          {friendlyErrorMessage(history.error)}
+        </p>
+      ) : null}
+      {history.items.length === 0 && !history.isLoading ? (
+        <EmptyState title="No changes yet" description="Saved edits appear here." />
+      ) : null}
+      <ul className="flex flex-col gap-2">
+        {history.items.map((row) => (
+          <li key={row.id}>
+            <Card className="flex flex-col gap-1">
+              <p className="text-sm font-semibold text-navy-900">
+                {row.object_name}{" "}
+                <span className="font-normal text-text-secondary">
+                  · {row.actor_name || row.actor_phone || "Operations"} ·{" "}
+                  {new Date(row.created_at).toLocaleString("en-IN")}
+                </span>
+              </p>
+              <ul className="text-sm text-text-secondary">
+                {Object.entries(row.changes).map(([field, change]) => (
+                  <li key={field}>
+                    {FIELD_LABELS[field] ?? field}:{" "}
+                    {changeValueText(field, change.old)} →{" "}
+                    <span className="text-navy-900">
+                      {changeValueText(field, change.new)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </li>
+        ))}
+      </ul>
+      <LoadMore
+        hasMore={history.hasMore}
+        loading={history.loadingMore}
+        onLoadMore={history.loadMore}
+      />
     </section>
   );
 }

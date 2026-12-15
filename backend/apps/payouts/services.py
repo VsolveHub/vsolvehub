@@ -1887,9 +1887,22 @@ def _settle_batch_if_complete(batch_id: UUID) -> None:
     payouts is an exception to chase, not a batch to redo. `PAID` means every transfer reached a
     final state and at least one was paid. A transfer reversed after the batch finished leaves
     the batch as it was; the reversal is on the transfer, and its money is back in the pool.
+
+    A withdrawal is the exception: its batch is its one transfer, so once the bank returns that
+    transfer the batch is no longer paid, and leaving it `PAID` would tell Operations and the
+    Partner the money arrived when it is back in the balance.
     """
 
     batch = PayoutBatch.objects.select_for_update().get(id=batch_id)
+    if (
+        batch.kind == PayoutBatch.Kind.WITHDRAWAL
+        and batch.status == PayoutBatch.Status.PAID
+        and not batch.items.filter(status=PayoutBatchItem.Status.PAID).exists()
+    ):
+        batch.status = PayoutBatch.Status.FAILED
+        batch.version += 1
+        batch.save(update_fields=("status", "version", "updated_at"))
+        return
     if batch.status in (PayoutBatch.Status.PAID, PayoutBatch.Status.CANCELLED):
         return
     in_flight = batch.items.exclude(

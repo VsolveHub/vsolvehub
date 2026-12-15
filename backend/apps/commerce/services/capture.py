@@ -385,9 +385,20 @@ def apply_provider_payment(  # noqa: PLR0911, PLR0912, PLR0915
     attempt.failure_code = ""
     attempt.failure_reason = payment.failure_reason[:240] if payment.status == "failed" else ""
     if payment.status == "captured":
+        funded = previous[1] != _UNFUNDED_CAPTURE_CODE
         if attempt.status not in PAYMENT_FINAL_STATES:
-            from .loyalty_funding import capture_checkout_funding  # noqa: PLC0415
+            from .loyalty_funding import (  # noqa: PLC0415
+                capture_checkout_funding,
+                retake_released_funding,
+            )
 
+            # An expired or failed attempt gave its wallet share and coins back. A booking that
+            # is still payable takes them again; a terminal group is refunded below, and its
+            # refund returns only what the wallet actually gave.
+            if attempt.purpose == PaymentAttempt.Purpose.BOOKING_GROUP and _group_is_payable(
+                attempt
+            ):
+                funded = retake_released_funding(attempt=attempt)
             capture_checkout_funding(attempt=attempt)
             attempt.status = PaymentAttempt.Status.CAPTURED
             attempt.captured_at = timezone.now()
@@ -405,6 +416,9 @@ def apply_provider_payment(  # noqa: PLR0911, PLR0912, PLR0915
                 )
             )
         if attempt.purpose == PaymentAttempt.Purpose.BOOKING_GROUP:
+            if not funded:
+                _refund_unfunded_capture(attempt=attempt)
+                return None
             return _materialize_captured_group(attempt=attempt)
         if attempt.purpose in A10_CAPTURE_PURPOSES:
             _apply_a10_capture(attempt=attempt)
@@ -482,6 +496,49 @@ def apply_provider_payment(  # noqa: PLR0911, PLR0912, PLR0915
         )
     )
     return None
+
+
+_UNFUNDED_CAPTURE_CODE = "capture_after_funding_released"
+
+
+def _group_is_payable(attempt: PaymentAttempt) -> bool:
+    if attempt.booking_group_id is None:
+        return False
+    return (
+        BookingGroup.objects.filter(id=attempt.booking_group_id)
+        .values_list("status", flat=True)
+        .first()
+        == BookingGroup.Status.PAYMENT_PENDING
+    )
+
+
+def _refund_unfunded_capture(*, attempt: PaymentAttempt) -> None:
+    """Refund a late capture whose wallet share or coins the Customer has since spent.
+
+    The card paid only the remainder; booking it would confirm a visit paid in part. The refund
+    returns the card money (the wallet gave nothing, see `split_refund_amounts`), and Finance gets
+    an exception. Idempotent: a repeated capture event replays into the same refund.
+    """
+
+    if attempt.failure_code != _UNFUNDED_CAPTURE_CODE:
+        attempt.reconciliation_state = PaymentAttempt.ReconciliationState.NEEDS_ATTENTION
+        attempt.failure_code = _UNFUNDED_CAPTURE_CODE
+        attempt.save(update_fields=("reconciliation_state", "failure_code", "updated_at"))
+    refund = _request_automatic_refund(attempt=attempt, reason_code=_UNFUNDED_CAPTURE_CODE)
+    if not FinancialException.objects.filter(
+        payment_attempt=attempt, code=_UNFUNDED_CAPTURE_CODE
+    ).exists():
+        _open_exception(
+            kind=FinancialException.Kind.RECONCILIATION_MISMATCH,
+            code=_UNFUNDED_CAPTURE_CODE,
+            attempt=attempt,
+            refund=refund,
+            context={
+                "booking_group_id": str(attempt.booking_group_id),
+                "wallet_reserved_paise": attempt.wallet_reserved_paise,
+                "coins_burned": attempt.coins_burned,
+            },
+        )
 
 
 def _group_attempt_still_payable(attempt: PaymentAttempt) -> bool:

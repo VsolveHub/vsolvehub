@@ -1,7 +1,8 @@
-"""Guests unlock an owner's contact before they see who it is (proposal 0033).
+"""Customers unlock an owner's contact before they see who it is.
 
-Covers what search and the property page hide, the three free contacts, paid contact plans,
-the daily limit, "wrong number" reports and the gate in front of enquiries and visits.
+Covers what search and the property page hide, the two free contacts, paid contact packages
+(with GST), one unlock covering every listing of the same owner, the daily limit, "wrong number"
+reports, and enquiries staying free.
 """
 
 from datetime import timedelta
@@ -10,8 +11,10 @@ import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.catalog.models import ServiceVariant
 from apps.commerce.models import PaymentAttempt
 from apps.identity.models import User
+from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
 from apps.stay.models import (
     Property,
     StayContactPass,
@@ -36,14 +39,35 @@ pytestmark = [pytest.mark.django_db, pytest.mark.contact_gate]
 
 COVER = "https://cdn.example.com/stay-cover.jpg"
 HOST_PHONE = "+919944440001"
-FREE_CONTACTS = 3
-SMART_PRICE = 9900
-SMART_CREDITS = 5
+FREE_CONTACTS = 2
+BASIC_PRICE = 9900
+BASIC_TOTAL = 11682  # 9900 + 18% GST (1782)
+BASIC_CREDITS = 3
+
+_OWNER_SEQ = iter(range(1, 10_000))
 
 
-def _live(world, title: str = "Sri Sai Luxury PG") -> Property:
+def _other_owner(world) -> PartnerProfile:
+    """Another approved stays owner: unlocks are counted per owner."""
+    n = next(_OWNER_SEQ)
+    user = User.objects.create(phone_number=f"+91966{n:07d}", full_name=f"Owner {n}")
+    owner = PartnerProfile.objects.create(user=user, display_name=f"Owner {n} Stays")
+    PartnerApplication.objects.create(partner=owner, status=PartnerApplication.Status.APPROVED)
+    PartnerCapability.objects.create(
+        partner=owner,
+        variant=world["enquiry"],
+        archetype=ServiceVariant.BookingArchetype.A9_STAY,
+        status=PartnerCapability.Status.APPROVED,
+    )
+    return owner
+
+
+def _live(
+    world, title: str = "Sri Sai Luxury PG", *, host: PartnerProfile | None = None
+) -> Property:
+    owner = host or world["host"]
     prop = create_property(
-        host=world["host"],
+        host=owner,
         variant_id=world["enquiry"].id,
         title=title,
         location_text="Gachibowli, Hyderabad",
@@ -51,7 +75,12 @@ def _live(world, title: str = "Sri Sai Luxury PG") -> Property:
         image_urls=[COVER],
         address="Plot 12, Road 4, Gachibowli",
     )
-    return submit_property(prop=prop, host=world["host"])
+    return submit_property(prop=prop, host=owner)
+
+
+def _elsewhere(world, title: str) -> Property:
+    """A live listing of a different owner."""
+    return _live(world, title, host=_other_owner(world))
 
 
 _GUEST_SEQ = iter(range(10_000_000))
@@ -65,8 +94,8 @@ def _client(user: User | None) -> APIClient:
     return APIClient() if user is None else force_role_client(user=user, role_code="customer")
 
 
-def _smart_plan() -> StayContactPlan:
-    return StayContactPlan.objects.get(code="smart-search")
+def _basic_plan() -> StayContactPlan:
+    return StayContactPlan.objects.get(code="basic")
 
 
 # --- what stays hidden ----------------------------------------------------------------------
@@ -136,9 +165,9 @@ def test_the_host_always_sees_their_own_contact(world):
 # --- free contacts and plans ----------------------------------------------------------------
 
 
-def test_three_free_contacts_then_a_plan_is_required(world):
+def test_two_free_contacts_then_a_plan_is_required(world):
     guest = _guest()
-    props = [_live(world, title=f"Stay {n}") for n in range(FREE_CONTACTS + 1)]
+    props = [_elsewhere(world, f"Stay {n}") for n in range(FREE_CONTACTS + 1)]
 
     for prop in props[:FREE_CONTACTS]:
         assert unlock_contact(customer=guest, prop=prop).source == StayContactUnlock.Source.FREE
@@ -158,7 +187,23 @@ def test_unlocking_the_same_property_twice_costs_once(world):
 
     assert first.id == again.id
     assert StayContactUnlock.objects.filter(customer=guest).count() == 1
-    assert unlock_state(guest, _live(world, "Other"))["free_remaining"] == FREE_CONTACTS - 1
+    assert unlock_state(guest, _elsewhere(world, "Other"))["free_remaining"] == FREE_CONTACTS - 1
+
+
+def test_one_unlock_covers_every_listing_of_the_same_owner(world):
+    guest = _guest()
+    first = _live(world, "First")
+    second = _live(world, "Second")
+
+    unlock_contact(customer=guest, prop=first)
+
+    state = unlock_state(guest, second)
+    assert state["is_unlocked"] is True
+    assert state["free_remaining"] == FREE_CONTACTS - 1
+    assert unlock_contact(customer=guest, prop=second).property_id == first.id
+    assert StayContactUnlock.objects.filter(customer=guest).count() == 1
+    contact = _client(guest).get(f"/api/v1/stays/{second.id}/contact").data["contact"]
+    assert contact["phone"] == HOST_PHONE
 
 
 def test_free_contacts_follow_the_ops_setting(world):
@@ -167,20 +212,21 @@ def test_free_contacts_follow_the_ops_setting(world):
 
     unlock_contact(customer=guest, prop=_live(world, "One"))
 
-    assert unlock_state(guest, _live(world, "Two"))["next_action"] == "BUY_PLAN"
+    assert unlock_state(guest, _elsewhere(world, "Two"))["next_action"] == "BUY_PLAN"
 
 
 def test_plan_purchase_unlocks_the_property_on_capture_and_leaves_the_rest(world):
     StayMonetizationSettings.objects.filter(pk=1).update(free_contacts=0)
     guest = _guest()
     prop = _live(world)
-    plan = _smart_plan()
+    plan = _basic_plan()
 
     contact_pass = start_contact_plan_purchase(
         customer=guest, plan=plan, prop=prop, idempotency_key="k1"
     )
     assert contact_pass.payment_attempt.purpose == PaymentAttempt.Purpose.A9_STAY_CONTACT_PLAN
-    assert contact_pass.payment_attempt.amount_paise == SMART_PRICE
+    assert contact_pass.payment_attempt.amount_paise == BASIC_TOTAL
+    assert (contact_pass.base_paise, contact_pass.gst_paise) == (BASIC_PRICE, 1782)
     assert unlock_state(guest, prop)["is_unlocked"] is False
 
     complete_contact_plan_payment(payment_attempt_id=contact_pass.payment_attempt_id)
@@ -190,9 +236,9 @@ def test_plan_purchase_unlocks_the_property_on_capture_and_leaves_the_rest(world
     assert contact_pass.status == StayContactPass.Status.ACTIVE
     assert contact_pass.credits_used == 1
     assert unlock_state(guest, prop)["is_unlocked"] is True
-    other = _live(world, "Next")
+    other = _elsewhere(world, "Next")
     assert unlock_state(guest, other)["next_action"] == "USE_PLAN"
-    assert unlock_state(guest, other)["plan_credits_remaining"] == SMART_CREDITS - 1
+    assert unlock_state(guest, other)["plan_credits_remaining"] == BASIC_CREDITS - 1
 
 
 def test_starting_the_same_plan_twice_reuses_the_payment(world):
@@ -200,10 +246,10 @@ def test_starting_the_same_plan_twice_reuses_the_payment(world):
     prop = _live(world)
 
     first = start_contact_plan_purchase(
-        customer=guest, plan=_smart_plan(), prop=prop, idempotency_key="a"
+        customer=guest, plan=_basic_plan(), prop=prop, idempotency_key="a"
     )
     second = start_contact_plan_purchase(
-        customer=guest, plan=_smart_plan(), prop=prop, idempotency_key="b"
+        customer=guest, plan=_basic_plan(), prop=prop, idempotency_key="b"
     )
 
     assert first.id == second.id
@@ -214,8 +260,8 @@ def test_plan_credits_end_with_the_plan(world):
     guest = _guest()
     StayContactPass.objects.create(
         customer=guest,
-        plan=_smart_plan(),
-        credits_total=SMART_CREDITS,
+        plan=_basic_plan(),
+        credits_total=BASIC_CREDITS,
         status=StayContactPass.Status.ACTIVE,
         starts_at=timezone.now() - timedelta(days=31),
         ends_at=timezone.now() - timedelta(minutes=1),
@@ -225,7 +271,7 @@ def test_plan_credits_end_with_the_plan(world):
 
 
 def test_inactive_plan_cannot_be_bought(world):
-    plan = _smart_plan()
+    plan = _basic_plan()
     plan.is_active = False
     plan.save(update_fields=("is_active",))
 
@@ -239,7 +285,7 @@ def test_inactive_plan_cannot_be_bought(world):
 def test_a_customer_cannot_see_another_customers_plan_payment(world):
     guest = _guest()
     contact_pass = start_contact_plan_purchase(
-        customer=guest, plan=_smart_plan(), prop=_live(world), idempotency_key="own"
+        customer=guest, plan=_basic_plan(), prop=_live(world), idempotency_key="own"
     )
 
     response = _client(_guest()).get(f"/api/v1/payment-attempts/{contact_pass.payment_attempt_id}/")
@@ -256,7 +302,7 @@ def test_daily_unlock_limit(world):
     unlock_contact(customer=guest, prop=_live(world, "One"))
 
     with pytest.raises(StayStateError) as exc:
-        unlock_contact(customer=guest, prop=_live(world, "Two"))
+        unlock_contact(customer=guest, prop=_elsewhere(world, "Two"))
     assert exc.value.code == "daily_unlock_limit"
 
 
@@ -330,24 +376,22 @@ def test_flag_endpoint_and_my_unlocks(world):
     assert stranger.status_code == 404
 
 
-# --- the gate in front of enquiries ---------------------------------------------------------
+# --- enquiries and visits stay free ---------------------------------------------------------
 
 
-def test_enquiring_needs_an_unlock_first(world):
+def test_enquiring_needs_no_unlock(world):
     guest = _guest()
     prop = _live(world)
     check_in = timezone.localdate() + timedelta(days=7)
 
-    with pytest.raises(StayStateError) as exc:
-        create_enquiry(customer=guest, property_id=prop.id, check_in=check_in, length=3)
-    assert exc.value.code == "contact_locked"
-
-    unlock_contact(customer=guest, prop=prop)
     enquiry = create_enquiry(customer=guest, property_id=prop.id, check_in=check_in, length=3)
+
     assert enquiry.property_id == prop.id
+    assert not StayContactUnlock.objects.filter(customer=guest).exists()
+    assert unlock_state(guest, prop)["free_remaining"] == FREE_CONTACTS
 
 
-def test_enquire_endpoint_reports_contact_locked(world):
+def test_enquire_endpoint_accepts_a_customer_who_has_not_unlocked(world):
     prop = _live(world)
 
     response = _client(_guest()).post(
@@ -360,5 +404,4 @@ def test_enquire_endpoint_reports_contact_locked(world):
         format="json",
     )
 
-    assert response.status_code == 400
-    assert response.data["error"]["code"] == "contact_locked"
+    assert response.status_code == 201

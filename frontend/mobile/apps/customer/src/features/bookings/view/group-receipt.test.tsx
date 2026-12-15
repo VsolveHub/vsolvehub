@@ -72,6 +72,7 @@ function order(overrides: Partial<Schemas["Order"]> = {}): Schemas["Order"] {
     status: "CONFIRMED",
     version: 1,
     total: money(32800),
+    payment_split: null,
     bookings: [],
     tax_documents: [taxDocument()],
     created_at: "2026-11-29T15:24:00Z",
@@ -224,4 +225,47 @@ test("says there is no receipt for a booking that has not been paid for", async 
   const view = await showing(group({ id: "group-999", order_id: null }), null);
 
   expect(view.getByText("There is no receipt yet")).toBeTruthy();
+});
+
+test("shows the wallet money and the online payment behind the total", async () => {
+  const view = await showing(
+    paidGroup,
+    order({
+      payment_split: {
+        coins_used: 0,
+        coin_discount: money(0),
+        wallet: money(10000),
+        online: money(22800),
+        paid: money(32800),
+      },
+    }),
+  );
+
+  expect(view.getByText("How you paid")).toBeTruthy();
+  expect(view.getByText("From your wallet")).toBeTruthy();
+  expect(view.getByText("₹100")).toBeTruthy();
+  expect(view.getByText("Paid online")).toBeTruthy();
+  expect(view.getByText("₹228")).toBeTruthy();
+  expect(view.queryByText(/V Coins/)).toBeNull();
+});
+
+test("counts V Coins as a discount, never as money paid", async () => {
+  const view = await showing(
+    paidGroup,
+    order({
+      payment_split: {
+        coins_used: 100,
+        coin_discount: money(1000),
+        wallet: money(0),
+        online: money(31800),
+        paid: money(31800),
+      },
+    }),
+  );
+
+  expect(view.getByText("Bill total")).toBeTruthy();
+  expect(view.getByText("V Coins discount (100 coins)")).toBeTruthy();
+  expect(view.getByText("Total paid")).toBeTruthy();
+  // The headline, the online line and the total paid.
+  expect(view.getAllByText("₹318")).toHaveLength(3);
 });

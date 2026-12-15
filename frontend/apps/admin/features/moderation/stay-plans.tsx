@@ -18,8 +18,11 @@ export type Draft = {
   code: string;
   name: string;
   price: string;
+  quarterly: string;
+  annual: string;
   durationDays: string;
   maxProperties: string;
+  maxRooms: string;
   featuredSlots: string;
   details: string;
   isActive: boolean;
@@ -29,8 +32,11 @@ const EMPTY: Draft = {
   code: "",
   name: "",
   price: "",
+  quarterly: "",
+  annual: "",
   durationDays: "30",
   maxProperties: "0",
+  maxRooms: "0",
   featuredSlots: "0",
   details: "",
   isActive: true,
@@ -41,8 +47,11 @@ function toDraft(plan: OpsStaySubscriptionPlan): Draft {
     code: plan.code,
     name: plan.name,
     price: String((plan.price_paise ?? 0) / 100),
+    quarterly: plan.quarterly_price_paise ? String(plan.quarterly_price_paise / 100) : "",
+    annual: plan.annual_price_paise ? String(plan.annual_price_paise / 100) : "",
     durationDays: String(plan.duration_days ?? 30),
     maxProperties: String(plan.max_properties ?? 0),
+    maxRooms: String(plan.max_rooms ?? 0),
     featuredSlots: String(plan.included_featured_slots ?? 0),
     details: plan.details ?? "",
     isActive: plan.is_active ?? true,
@@ -60,7 +69,10 @@ export function validatePlanDraft(
 ): { body: StayPlanDraft } | { error: string } {
   const price = rupeesToPaise(draft.price);
   const duration = wholeNumber(draft.durationDays);
+  const quarterly = draft.quarterly.trim() ? rupeesToPaise(draft.quarterly) : null;
+  const annual = draft.annual.trim() ? rupeesToPaise(draft.annual) : null;
   const maxProperties = wholeNumber(draft.maxProperties);
+  const maxRooms = wholeNumber(draft.maxRooms);
   const featuredSlots = wholeNumber(draft.featuredSlots);
   if (isNew && !/^[a-z0-9_-]+$/i.test(draft.code.trim())) {
     return { error: "The code is letters, numbers, dashes or underscores, for example pro-monthly." };
@@ -68,15 +80,23 @@ export function validatePlanDraft(
   if (!draft.name.trim()) return { error: "Give the plan a name hosts will recognise." };
   if (price === null) return { error: "Type the price in rupees, for example 499." };
   if (!duration) return { error: "Type how many days the plan lasts, for example 30." };
+  if (draft.quarterly.trim() && !quarterly)
+    return { error: "Type the 3-month price in rupees, or leave it empty to not sell it." };
+  if (draft.annual.trim() && !annual)
+    return { error: "Type the yearly price in rupees, or leave it empty to not sell it." };
   if (maxProperties === null) return { error: "Type how many properties it allows. 0 means no limit." };
+  if (maxRooms === null) return { error: "Type how many rooms it allows. 0 means no limit." };
   if (featuredSlots === null) return { error: "Type how many featured slots it includes, or 0." };
   return {
     body: {
       code: draft.code.trim(),
       name: draft.name.trim(),
       price_paise: price,
+      quarterly_price_paise: quarterly,
+      annual_price_paise: annual,
       duration_days: duration,
       max_properties: maxProperties,
+      max_rooms: maxRooms,
       included_featured_slots: featuredSlots,
       details: draft.details.trim(),
       is_active: draft.isActive,
@@ -105,8 +125,11 @@ export function StayPlans() {
         : updateOpsStayPlan(editing.id, {
             name: body.name,
             price_paise: body.price_paise,
+            quarterly_price_paise: body.quarterly_price_paise,
+            annual_price_paise: body.annual_price_paise,
             duration_days: body.duration_days,
             max_properties: body.max_properties,
+            max_rooms: body.max_rooms,
             included_featured_slots: body.included_featured_slots,
             details: body.details,
             is_active: body.is_active,
@@ -132,9 +155,10 @@ export function StayPlans() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-text-secondary">
-          Every host lists their first properties free (see Contacts &amp; rules). The active plan here
-          is what they upgrade to. Turning a plan off hides it from new hosts; current subscribers
-          keep it until it runs out.
+          Every owner lists their first property and rooms free (see Contacts &amp; rules). The
+          plans here are what they upgrade to, monthly, for 3 months or yearly. Prices are before
+          GST. Turning a plan off hides it from new owners; current subscribers keep it until it
+          runs out. Every change is kept in the change history.
         </p>
         <Button onClick={() => open("new")}>New plan</Button>
       </div>
@@ -162,8 +186,16 @@ export function StayPlans() {
                 {formatMoney(plan.price_paise ?? 0)}
                 <span className="text-sm font-normal text-text-secondary"> / {plan.duration_days} days</span>
               </p>
+              {plan.quarterly_price_paise || plan.annual_price_paise ? (
+                <p className="text-sm text-text-secondary">
+                  {plan.quarterly_price_paise ? `${formatMoney(plan.quarterly_price_paise)} / 3 months` : ""}
+                  {plan.quarterly_price_paise && plan.annual_price_paise ? " · " : ""}
+                  {plan.annual_price_paise ? `${formatMoney(plan.annual_price_paise)} / year` : ""}
+                </p>
+              ) : null}
               <p className="text-sm text-text-secondary">
                 {plan.max_properties ? `Up to ${plan.max_properties} properties` : "Unlimited properties"}
+                {plan.max_rooms ? ` · ${plan.max_rooms} rooms` : " · unlimited rooms"}
                 {plan.included_featured_slots ? ` · ${plan.included_featured_slots} featured slots` : ""}
               </p>
               {plan.details ? <p className="text-sm">{plan.details}</p> : null}
@@ -203,15 +235,26 @@ export function StayPlans() {
           <Field label="Name" required>
             <Input value={draft.name} maxLength={80} placeholder="Pro" onChange={(e) => set({ name: e.target.value })} />
           </Field>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-            <Field label="Price (₹)" required>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field label="Monthly price (₹)" required description="Before GST">
               <Input inputMode="decimal" value={draft.price} onChange={(e) => set({ price: e.target.value })} />
             </Field>
-            <Field label="Days" required>
+            <Field label="3-month price (₹)" description="Empty = not sold">
+              <Input inputMode="decimal" value={draft.quarterly} onChange={(e) => set({ quarterly: e.target.value })} />
+            </Field>
+            <Field label="Yearly price (₹)" description="Empty = not sold">
+              <Input inputMode="decimal" value={draft.annual} onChange={(e) => set({ annual: e.target.value })} />
+            </Field>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <Field label="Days" required description="Monthly plan">
               <Input inputMode="numeric" value={draft.durationDays} onChange={(e) => set({ durationDays: e.target.value })} />
             </Field>
             <Field label="Properties" required description="0 = no limit">
               <Input inputMode="numeric" value={draft.maxProperties} onChange={(e) => set({ maxProperties: e.target.value })} />
+            </Field>
+            <Field label="Rooms" required description="0 = no limit">
+              <Input inputMode="numeric" value={draft.maxRooms} onChange={(e) => set({ maxRooms: e.target.value })} />
             </Field>
             <Field label="Featured slots" required description="Included">
               <Input inputMode="numeric" value={draft.featuredSlots} onChange={(e) => set({ featuredSlots: e.target.value })} />

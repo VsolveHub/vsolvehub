@@ -13,6 +13,16 @@ export const CONTACT_PLANS_KEY = ["ops-stay-contact-plans"] as const;
 export const SETTINGS_KEY = ["ops-stay-monetisation-settings"] as const;
 export const UNLOCKS_KEY = ["ops-stay-unlocks"] as const;
 export const SUBSCRIPTIONS_KEY = ["ops-stay-subscriptions"] as const;
+export const PRICING_HISTORY_KEY = ["ops-stay-pricing-history"] as const;
+export type PricingChange = Schemas["OpsStayPricingChange"];
+
+export function fetchPricingHistoryPage(cursor: string | undefined) {
+  return request(() =>
+    getApiClient().GET("/api/v1/ops/stays/pricing-history", {
+      params: { query: { cursor } },
+    }),
+  );
+}
 
 export function fetchContactPlans() {
   return request(() => getApiClient().GET("/api/v1/ops/stays/contact-plans"));

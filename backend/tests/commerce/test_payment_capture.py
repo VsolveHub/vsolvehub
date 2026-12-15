@@ -237,6 +237,9 @@ def test_a_receipt_names_each_charge_once_and_lists_nothing_charged_at_nothing()
     spec = order_invoice_spec(invoice)
 
     assert [line.label for line in spec.lines] == ["Switch / Socket Repair", "Platform fee"]
+    # One plain online payment: the total says it all, so no "How you paid".
+    assert spec.total_label == "Total paid"
+    assert spec.payment_lines == ()
     assert invoice.lines.aggregate(total=Sum("total_paise"))["total"] == order.total_paise
 
     # A document issued before this keeps its ₹0 top-up row and its "x 1" label; the PDF still

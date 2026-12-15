@@ -50,6 +50,8 @@ from apps.stay.models import (
 from apps.stay.monetisation import (
     assert_no_contact_details,
     assert_property_capacity,
+    assert_room_capacity,
+    gst_breakup,
     require_unlocked,
     with_featured,
 )
@@ -61,6 +63,24 @@ logger = logging.getLogger(__name__)
 _MAX_STAY_REVIEW_RATING = 5
 _AC_YES = ("AC", True)
 _FOOD_YES = ("Food included", True)
+#: The words hosts use for furnishing, by the filter a guest picks.
+_FURNISHING_VALUES: dict[str, tuple[str, ...]] = {
+    "furnished": ("Furnished", "Fully furnished"),
+    "semi": ("Semi furnished", "Semi-furnished"),
+    "unfurnished": ("Unfurnished",),
+}
+
+
+def with_priority(qs: models.QuerySet[Property]) -> models.QuerySet[Property]:
+    """Annotate ``is_priority``: the owner's running plan includes priority listing."""
+    now = timezone.now()
+    running = StaySubscription.objects.filter(
+        host=models.OuterRef("host"),
+        status__in=(StaySubscription.Status.ACTIVE, StaySubscription.Status.GRACE),
+        starts_at__lte=now,
+        plan__capabilities__contains=["priority_listing"],
+    ).filter(models.Q(ends_at__gt=now) | models.Q(grace_ends_at__gt=now))
+    return qs.annotate(is_priority=models.Exists(running))
 
 
 class StayPlanCapError(StayStateError):
@@ -641,6 +661,9 @@ def create_property(
         latitude=pin[0] if pin else None,
         longitude=pin[1] if pin else None,
         moderation_status=Property.ModerationStatus.DRAFT,
+        # "Share my number when a customer unlocks" is on by default; the owner turns it off on
+        # the property, which pauses the listing until they turn it back on.
+        contact_consent_at=timezone.now(),
         structured_fields=fields,
         managed_floors=["Ground floor", *[f"Floor {index}" for index in range(1, total_floors)]]
         if total_floors
@@ -1047,6 +1070,29 @@ def upcoming_booking_count(*, unit: Unit | None = None, prop: Property | None = 
 
 
 @transaction.atomic
+@transaction.atomic
+def set_contact_consent(*, prop: Property, host: Any, consent: bool) -> Property:
+    """The owner agrees, or stops agreeing, to share their contact with customers who unlock.
+
+    Without it a listing cannot go live, so withdrawing it pauses a live listing. Customers who
+    already unlocked this owner keep what they were shown.
+    """
+    _require_stay_capability(host)
+    if prop.host_id != host.id:
+        raise PermissionError("Not your property.")
+    prop = Property.objects.select_for_update().get(id=prop.id)
+    updates = ["contact_consent_at", "updated_at"]
+    if consent:
+        prop.contact_consent_at = prop.contact_consent_at or timezone.now()
+    else:
+        prop.contact_consent_at = None
+        if prop.listing_status == Property.ListingStatus.LIVE:
+            prop.listing_status = Property.ListingStatus.PAUSED
+            updates.append("listing_status")
+    prop.save(update_fields=updates)
+    return prop
+
+
 def set_property_listing(*, prop: Property, host: Any, action: str) -> Property:
     """The host's own visibility switch: pause, resume, archive or restore.
 
@@ -1406,6 +1452,11 @@ def _assert_publishable(prop: Property) -> None:
         raise StayStateError("Add at least one room before publishing.", code="room_required")
     if not prop.rooms.exists() or prop.rooms.filter(spaces__isnull=True).exists():
         raise StayStateError("Add priced rooms before publishing.", code="room_required")
+    if prop.contact_consent_at is None:
+        raise StayStateError(
+            "Agree to share your contact with customers who unlock this listing before publishing.",
+            code="contact_consent_required",
+        )
 
 
 @transaction.atomic
@@ -1562,7 +1613,7 @@ def create_enquiry(
     if prop.public_state != "PUBLISHED" or not has_approved_application(prop.host):
         raise StayStateError("Property is not open for enquiries.")
     _refuse_own_property(customer, prop)
-    require_unlocked(customer, prop)
+    # Free: only the owner's number is paid for. The enquiry reaches the owner through the app.
     unit = _resolve_bookable_unit(prop=prop, unit_id=unit_id)
     price_period, length, check_out, amount = _enquiry_price(
         prop=prop,
@@ -1726,7 +1777,7 @@ def respond_enquiry(
     return enquiry
 
 
-def public_properties(  # noqa: PLR0912
+def public_properties(  # noqa: PLR0912, PLR0915
     *,
     query: str = "",
     location: str = "",
@@ -1738,6 +1789,11 @@ def public_properties(  # noqa: PLR0912
     price_period: str = "",
     variant_code: str = "",
     tenant_preference: str = "",
+    layout: str = "",
+    furnishing: str = "",
+    attached_bathroom: bool = False,
+    amenities: tuple[str, ...] = (),
+    available_now: bool = False,
     sort: str = "newest",
     near: Point | None = None,
     limit: int | None = None,
@@ -1755,6 +1811,10 @@ def public_properties(  # noqa: PLR0912
     rooms = Unit.objects.filter(property=models.OuterRef("pk"), is_active=True)
     if sharing_count is not None:
         rooms = rooms.filter(sharing_count=sharing_count)
+    if attached_bathroom:
+        rooms = rooms.filter(attributes__bathroom="Attached")
+    if available_now:
+        rooms = rooms.filter(rooms__status=Room.Status.AVAILABLE)
     # Without dates nothing is filtered by bookings: a room booked today may be free next
     # month. With a move-in (and optional move-out) only types with a room or bed free then.
     if check_in is not None:
@@ -1844,6 +1904,29 @@ def public_properties(  # noqa: PLR0912
             models.Q(structured_fields__food__in=_FOOD_YES)
             | models.Exists(rooms.filter(attributes__food__in=_FOOD_YES))
         )
+    if layout:
+        qs = qs.filter(
+            models.Q(structured_fields__layout__iexact=layout.strip())
+            # "1 RK", "2 BHK": in a building of flats each room type carries it in its name.
+            | models.Exists(
+                rooms.filter(
+                    models.Q(configuration_name__iexact=layout.strip())
+                    | models.Q(name__icontains=layout.strip())
+                )
+            )
+        )
+    if furnishing:
+        wanted = _FURNISHING_VALUES.get(furnishing.strip().lower(), ())
+        qs = qs.filter(
+            models.Q(structured_fields__furnishing__in=wanted)
+            | models.Exists(rooms.filter(attributes__furnishing__in=wanted))
+        )
+    for amenity in amenities:
+        if amenity in _AMENITY_KEYS:
+            qs = qs.filter(**{f"structured_fields__{amenity}__in": (True, "Yes", "yes")})
+    if available_now:
+        today = timezone.localdate()
+        qs = qs.filter(models.Q(available_from__isnull=True) | models.Q(available_from__lte=today))
     if tenant_preference and tenant_preference.strip().upper() not in ("", "ANY", "ALL"):
         pref = tenant_preference.strip().upper()
         qs = qs.filter(
@@ -1854,7 +1937,7 @@ def public_properties(  # noqa: PLR0912
             | models.Q(structured_fields__tenant_preference__isnull=True)
             | ~models.Q(structured_fields__has_key="tenant_preference")
         )
-    qs = with_featured(with_starting_price(qs))
+    qs = with_priority(with_featured(with_starting_price(qs)))
     price_filters: dict[str, Any] = {}
     if min_price_paise is not None:
         price_filters["starting_amount__gte"] = min_price_paise
@@ -1883,17 +1966,22 @@ def public_properties(  # noqa: PLR0912
             models.F("sort_rating").desc(nulls_last=True), "-created_at", "-id"
         )
     elif near is None:
-        # Default sort: featured first (rotating daily among themselves), then newest.
+        # Default sort: featured first (rotating daily among themselves), then the owners whose
+        # plan gives priority listing, then newest.
         qs = qs.order_by(
             models.F("is_featured").desc(),
             models.F("featured_rank").asc(nulls_last=True),
+            models.F("is_priority").desc(),
             "-created_at",
             "-id",
         )
     else:
-        # A searched place: featured first, each group nearest first.
+        # A searched place: featured first, then priority owners, each group nearest first.
         qs = qs.order_by(
-            models.F("is_featured").desc(), models.F("distance_km").asc(nulls_last=True), "-id"
+            models.F("is_featured").desc(),
+            models.F("is_priority").desc(),
+            models.F("distance_km").asc(nulls_last=True),
+            "-id",
         )
     # Every sort ends in `id`: browse pages by offset, and rows created in the same instant (a
     # bulk import) would otherwise swap places between requests and repeat or vanish.
@@ -2637,6 +2725,7 @@ def _create_rooms(
     status: str = Room.Status.AVAILABLE,
     look: RoomLook | None = None,
 ) -> list[Room]:
+    assert_room_capacity(unit.property, adding=len(numbers))
     look = look or first_look(unit)
     rooms = Room.objects.bulk_create(
         [
@@ -2742,6 +2831,7 @@ def add_room(
         raise StayStateError("That is too many rooms for one type.", code="quantity_invalid")
     cleaned = _clean_room_number(number)
     _assert_room_number_free(prop=unit.property, number=cleaned)
+    assert_room_capacity(prop, adding=1)
     if new_look_name is not None:
         look = create_look(
             unit=unit, host=host, name=new_look_name, image_urls=new_look_image_urls or []
@@ -3079,15 +3169,88 @@ def assert_stay_subscription_capacity(prop: Property) -> None:
 
 
 @transaction.atomic
+def plan_period_price(plan: StaySubscriptionPlan, period: str) -> tuple[int, int] | None:
+    """(price before GST, days) of a plan for a period, or ``None`` when it is not sold so."""
+    periods: dict[str, tuple[int | None, int]] = {
+        StaySubscription.Period.MONTHLY: (plan.price_paise, int(plan.duration_days or 30)),
+        StaySubscription.Period.QUARTERLY: (plan.quarterly_price_paise, 90),
+        StaySubscription.Period.ANNUAL: (plan.annual_price_paise, 365),
+    }
+    price, days = periods.get(str(period), (None, 0))
+    return None if price is None else (int(price), days)
+
+
+def _period_days(sub: StaySubscription) -> int:
+    if sub.period == StaySubscription.Period.TRIAL:
+        from apps.stay.monetisation import get_settings  # noqa: PLC0415
+
+        return int(get_settings().trial_days)
+    found = plan_period_price(sub.plan, sub.period)
+    return found[1] if found else int(sub.plan.duration_days or 30)
+
+
+def trial_available(host: PartnerProfile) -> bool:
+    """The free trial is offered once per owner account, and only while one is configured."""
+    from apps.stay.monetisation import get_settings  # noqa: PLC0415
+
+    row = get_settings()
+    if row.trial_plan_id is None or not row.trial_days:
+        return False
+    return not StaySubscription.objects.filter(
+        host=host, period=StaySubscription.Period.TRIAL
+    ).exists()
+
+
+@transaction.atomic
+def start_stay_trial(*, host: PartnerProfile) -> StaySubscription:
+    """Start the one free trial: the configured plan, at no charge, for the trial days.
+
+    A host already on a paid plan keeps it; the trial is for trying a paid plan first.
+    """
+    from apps.stay.monetisation import get_settings  # noqa: PLC0415
+
+    _require_stay_capability(host)
+    PartnerProfile.objects.select_for_update().filter(pk=host.pk).first()
+    if not trial_available(host):
+        raise StayStateError("The free trial has already been used.", code="trial_used")
+    if active_stay_subscription(host) is not None:
+        raise StayStateError("You already have a plan running.", code="plan_already_active")
+    row = get_settings()
+    if row.trial_plan is None:
+        raise StayStateError("There is no free trial right now.", code="trial_unavailable")
+    now = timezone.now()
+    sub = StaySubscription.objects.create(
+        host=host,
+        plan=row.trial_plan,
+        period=StaySubscription.Period.TRIAL,
+        status=StaySubscription.Status.ACTIVE,
+        starts_at=now,
+        ends_at=now + timedelta(days=int(row.trial_days)),
+        grace_ends_at=now + timedelta(days=int(row.trial_days)),
+    )
+    from apps.stay.monetisation import _issue_included_slots  # noqa: PLC0415
+
+    _issue_included_slots(sub)
+    return sub
+
+
 def start_stay_subscription_purchase(
-    *, host: PartnerProfile, plan: StaySubscriptionPlan, idempotency_key: str
+    *,
+    host: PartnerProfile,
+    plan: StaySubscriptionPlan,
+    idempotency_key: str,
+    period: str = StaySubscription.Period.MONTHLY,
 ) -> StaySubscription:
     _require_stay_capability(host)
     if not plan.is_active:
         raise StayStateError("This plan is no longer available.", code="plan_unavailable")
+    found = plan_period_price(plan, period)
+    if found is None:
+        raise StayStateError("This plan is not sold for that period.", code="period_unavailable")
     existing = StaySubscription.objects.filter(
         host=host,
         plan=plan,
+        period=period,
         status=StaySubscription.Status.PENDING_ACTIVATION,
         payment_attempt__status__in=(
             PaymentAttempt.Status.PROVIDER_PENDING,
@@ -3097,12 +3260,20 @@ def start_stay_subscription_purchase(
     ).first()
     if existing is not None:
         return existing
+    price = gst_breakup(found[0])
     attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.A9_STAY_SUBSCRIPTION,
-        amount_paise=plan.price_paise,
+        amount_paise=price["total_paise"],
         idempotency_key=f"stay-sub:{host.pk}:{idempotency_key}",
     )
-    return StaySubscription.objects.create(host=host, plan=plan, payment_attempt=attempt)
+    return StaySubscription.objects.create(
+        host=host,
+        plan=plan,
+        period=period,
+        payment_attempt=attempt,
+        base_paise=price["base_paise"],
+        gst_paise=price["gst_paise"],
+    )
 
 
 @transaction.atomic
@@ -3135,10 +3306,18 @@ def complete_stay_subscription_payment(*, payment_attempt_id: UUID | str) -> Non
         )
         .exclude(id=sub.id)
     )
-    carried_from = max((r.ends_at for r in running if r.ends_at and r.ends_at > now), default=now)
+    # Paid days still left carry over; a trial's free days do not stack onto a paid plan.
+    carried_from = max(
+        (
+            r.ends_at
+            for r in running
+            if r.ends_at and r.ends_at > now and r.period != StaySubscription.Period.TRIAL
+        ),
+        default=now,
+    )
     sub.status = StaySubscription.Status.ACTIVE
     sub.starts_at = now
-    sub.ends_at = carried_from + timedelta(days=sub.plan.duration_days)
+    sub.ends_at = carried_from + timedelta(days=_period_days(sub))
     sub.grace_ends_at = sub.ends_at + timedelta(days=get_settings().grace_days)
     sub.save(update_fields=("status", "starts_at", "ends_at", "grace_ends_at", "updated_at"))
     for old in running:
@@ -3185,7 +3364,9 @@ def expire_stay_subscriptions() -> int:
         if not sub.grace_ends_at:
             sub.grace_ends_at = (sub.ends_at or now) + timedelta(days=grace_days)
         sub.save(update_fields=("status", "grace_ends_at", "updated_at"))
-        _notify_subscription(sub, template_code="stay_subscription_grace")
+        if sub.grace_ends_at > now:
+            # With no grace period the plan ends at once below; one "back on free" notice.
+            _notify_subscription(sub, template_code="stay_subscription_grace")
 
     expired_subs = list(
         StaySubscription.objects.select_for_update()
