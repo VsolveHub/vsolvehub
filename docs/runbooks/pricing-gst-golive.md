@@ -25,7 +25,7 @@ prints. Run it again with `APPLY=1` to write.
 | `PricingPolicy` | `m1-technician`, next version | GST on top: 5% on the job price and 18% on VSolveHub's part (commission plus platform fee). Commission 20%, minimum ₹20, maximum ₹500. Platform fee ₹29 fixed. Minimum job ₹49. Starts at `EFFECTIVE_AT`. |
 | `PricingPolicy` | the version it replaces | `effective_to` set to `EFFECTIVE_AT`, so there is no gap and no overlap. |
 | `CancellationPolicy` | `m1-scheduled-today`, next version | The same four bands and fees as today, with the partner's share: `less-than-2-hours` ₹50 and `verified-arrival` ₹100. The other two bands pay the partner nothing. |
-| `M2AccessPrice` | visit plans of 1, 2 and 3 professionals | ₹99, ₹199 and ₹299, each pro paid 80% (`vendor_payout_basis_points = 8000`), starting on the date of `EFFECTIVE_AT`. |
+| `M2AccessPrice` | visit plans of 1, 2 and 3 professionals | ₹79, ₹129 and ₹199, each pro paid 80% (`vendor_payout_basis_points = 8000`), starting on the date of `EFFECTIVE_AT`. |
 
 It also checks its own work before it writes anything. It prices the brief's ₹499 visit with the
 new policy and refuses to continue unless the customer pays ₹576.13. It never touches a quote,
@@ -79,7 +79,7 @@ EXPECTED_FEE_PAISE = {
     "verified-arrival": 14_900,
 }
 # Visit plans: how many professionals -> what the customer pays, in paise.
-VISIT_PLAN_PRICE_PAISE = {1: 9_900, 2: 19_900, 3: 29_900}
+VISIT_PLAN_PRICE_PAISE = {1: 7_900, 2: 12_900, 3: 19_900}
 VISIT_PLAN_PRO_SHARE_BASIS_POINTS = 8_000
 
 

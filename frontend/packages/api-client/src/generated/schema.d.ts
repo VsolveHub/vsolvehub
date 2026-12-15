@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.139.0)
- * Checksum: 984830df65202dac
+ * Source:   contracts/openapi/v1.yaml (version 1.140.0)
+ * Checksum: 10d64ab4d0d2c82e
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -18746,7 +18746,10 @@ export interface components {
             account_number: string;
             confirm_account_number: string;
             ifsc: string;
-            /** @description The Partner's PAN, for example ABCPE1234F. Operations verifies it with the account. */
+            /**
+             * @description Optional. The Partner's PAN, for example ABCPE1234F; leave it out or send an empty string when they have none to give. Operations verifies it with the account.
+             * @default
+             */
             pan: string;
         };
         /**

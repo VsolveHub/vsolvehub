@@ -45,6 +45,8 @@ export function linePresentationLabel(line: FulfilmentUnit["lines"][number]): st
     SERVICE: null,
     MINIMUM_VISIT_ADJUSTMENT: "Minimum visit charge",
     PLATFORM_FEE_ALLOCATION: "Platform fee",
+    // Two tax lines per visit: each keeps the server's own name (contract 1.140.0).
+    TAX: null,
   };
   return labels[line.kind] ?? line.label;
 }

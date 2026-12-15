@@ -11,6 +11,7 @@ const LINE_KIND_HINTS: Record<Schemas["QuoteLineKindEnum"], string | null> = {
   SERVICE: null,
   MINIMUM_VISIT_ADJUSTMENT: "Minimum charge for this visit",
   PLATFORM_FEE_ALLOCATION: "This visit's share of the platform fee",
+  TAX: "GST added on top of the price",
 };
 
 export interface CheckoutMobileBottomBarProps {

@@ -53,11 +53,12 @@ The fee amounts don't change. The partner now gets a share of the two late bands
 
 | Plan | Customer pays | Each pro gets |
 |---|---|---|
-| 1 pro | ₹99 | 80% of the share |
-| 2 pros | ₹199 | 80% of each share |
-| 3 pros | ₹299 | 80% of each share |
+| 1 pro | ₹79 | 80% of the share |
+| 2 pros | ₹129 | 80% of each share |
+| 3 pros | ₹199 | 80% of each share |
 
-- **Taxes are inside the price.** The customer pays exactly ₹99, ₹199 or ₹299.
+- **Taxes are inside the price.** The customer pays exactly ₹79, ₹129 or ₹199 (owner, 15 December
+  2026; first set at ₹99 / ₹199 / ₹299).
 - VSolveHub's 20% absorbs the GST (5% on the visit + 18% on our part).
 - The price split into shares (remainder on the first share) and the pro's 80% (rounded down)
   already work this way in code. Only the prices, the percentage and the GST on the receipt change.
@@ -77,7 +78,7 @@ The fee amounts don't change. The partner now gets a share of the two late bands
 | V Coins and wallet | A way to pay, not a discount. GST is on the full price; VSolveHub funds the coins. |
 | Full refund | Issue a credit note that reverses the whole invoice, tax included |
 | Refund after a kept cancellation fee | The credit note reverses everything except the kept fee, and the kept fee keeps its 18% GST |
-| TDS (Income Tax section 194-O) | A partner's gross through us is tracked per financial year (April to March). From the earning that takes them past **₹5 lakh**, hold back **0.1% of the gross** on that earning and every later one that year, as a ledger line. A partner with no PAN on file: 5%. The CA files the deposits and returns. |
+| TDS (Income Tax section 194-O) | **Built but switched off** (owner, 15 December 2026): `PAYOUT_TDS_194O_ENABLED` is off by default, so no TDS line is written until the owner turns it on. When on: a partner's gross through us is tracked per financial year (April to March). From the earning that takes them past **₹5 lakh**, hold back **0.1% of the gross** on that earning and every later one that year, as a ledger line. A partner with no PAN on file: 5%. The CA files the deposits and returns. |
 | Partners liable for GST registration (above ₹20 lakh a year) | Not handled in this build. Every fixed-price partner is treated as unregistered, which is true for almost all of them today. |
 
 ## 3. Test cases: exact expected numbers
@@ -118,9 +119,9 @@ The GST 5% must be within one paisa of 5% × (P + C).
 
 | Plan | Share | Pro gets | VSolveHub's part | GST 5% | GST 18% |
 |---|---|---|---|---|---|
-| ₹99 (1 pro) | ₹99.00 | ₹79.20 | ₹12.88 | ₹4.60 | ₹2.32 |
-| ₹199 (2 pros) | ₹99.50 each | ₹79.60 each | ₹12.94 each | ₹4.63 each | ₹2.33 each |
-| ₹299 (3 pros) | ₹99.68 / ₹99.66 / ₹99.66 | ₹79.74 / ₹79.72 / ₹79.72 | ₹12.97 each | ₹4.64 each | ₹2.33 each |
+| ₹79 (1 pro) | ₹79.00 | ₹63.20 | ₹10.28 | ₹3.67 | ₹1.85 |
+| ₹129 (2 pros) | ₹64.50 each | ₹51.60 each | ₹8.39 each | ₹3.00 each | ₹1.51 each |
+| ₹199 (3 pros) | ₹66.34 / ₹66.33 / ₹66.33 | ₹53.07 / ₹53.06 / ₹53.06 | ₹8.63 each | ₹3.09 each | ₹1.55 each |
 
 ### Crew fee (18% inside, worked out once on the whole fee)
 
@@ -185,7 +186,7 @@ Read [`AGENTS.md`](../../AGENTS.md) first.
      `JOB_VALUE`, 18% on our part, ₹29 fixed fee, minimum ₹49;
    - `m1-scheduled-today`, next version: the same bands and fees, with the partner shares from
      section 2;
-   - `M2AccessPrice` rows for ₹99 / ₹199 / ₹299 with `vendor_payout_basis_points = 8000`.
+   - `M2AccessPrice` rows for ₹79 / ₹129 / ₹199 with `vendor_payout_basis_points = 8000`.
 3. On the server, set `DOCUMENT_ISSUER_GSTIN=36AAMCV1641F1ZB`.
    - **Not before step 1.** Without this build, today's receipts can't print the CGST/SGST split.
    - Don't put a comment on the same line in `.env`.

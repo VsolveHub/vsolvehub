@@ -65,10 +65,13 @@ function PaymentSkeleton() {
  * adjustment, platform fee), not visits. Labelling them "Visit {position + 1}"
  * made a three-line bill read as Visit 2, Visit 3, Visit 4.
  */
-const ALLOCATION_KIND_LABEL: Record<Schemas["QuoteLineKindEnum"], string> = {
+const ALLOCATION_KIND_LABEL: Record<Schemas["QuoteLineKindEnum"], string | null> = {
   SERVICE: "Service",
   MINIMUM_VISIT_ADJUSTMENT: "Minimum visit charge",
   PLATFORM_FEE_ALLOCATION: "Platform fee",
+  // GST added on top of the price (contract 1.140.0). A visit has two tax lines, so each keeps the
+  // server's own name ("GST on the service", "GST on platform services").
+  TAX: null,
 };
 
 function allocationLabel(

@@ -130,6 +130,24 @@ def test_a_submitted_account_is_pending_and_keeps_only_the_last_four_digits() ->
 
 
 @FAKE_PROVIDER
+@pytest.mark.parametrize("pan_sent", ["blank", "left_out"])
+def test_the_pan_is_optional(pan_sent: str) -> None:
+    """The PAN is optional (owner decision, 15 December 2026): an app that does not ask for it,
+    and a Partner who has none to give, can still add their bank details."""
+
+    client, profile = _partner()
+    details = _details(pan="")
+    if pan_sent == "left_out":
+        del details["pan"]
+
+    response = client.post("/api/v1/partner/payout-account/", details, format="json")
+
+    assert response.status_code == HTTPStatus.CREATED
+    assert response.json()["pan_masked"] == ""
+    assert PartnerPayoutAccount.objects.get(partner=profile).pan == ""
+
+
+@FAKE_PROVIDER
 @pytest.mark.parametrize(
     ("overrides", "field"),
     [
@@ -137,7 +155,6 @@ def test_a_submitted_account_is_pending_and_keeps_only_the_last_four_digits() ->
         ({"ifsc": "SBIN1234"}, "ifsc"),
         ({"pan": "ABCDE1234"}, "pan"),
         ({"pan": "ABCXE1234F"}, "pan"),  # the fourth letter is not a holder type
-        ({"pan": ""}, "pan"),
         ({"account_number": "1234", "confirm_account_number": "1234"}, "account_number"),
     ],
 )

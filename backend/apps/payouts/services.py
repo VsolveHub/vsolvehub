@@ -316,9 +316,11 @@ def withhold_tds_194o(*, earning: PartnerLedgerEntry) -> PartnerLedgerEntry | No
     next transfer like any other deduction, and the earning itself is never edited. The CA files
     the deposits and returns; this only keeps the money back and says why.
 
-    Idempotent on `tds-194o:{earning}`.
+    Idempotent on `tds-194o:{earning}`. Writes nothing while `PAYOUT_TDS_194O_ENABLED` is off.
     """
 
+    if not settings.PAYOUT_TDS_194O_ENABLED:
+        return None
     key = f"tds-194o:{earning.id}"
     existing = PartnerLedgerEntry.objects.filter(idempotency_key=key).first()
     if existing is not None:

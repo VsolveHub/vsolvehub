@@ -2,7 +2,8 @@
 
 Rs 50 per worker per day, with the GST worked out once on the whole fee: Rs 50 carries Rs 7.63 and
 a taxable value of Rs 42.37; four workers for three days is Rs 600, which carries Rs 91.53 and a
-taxable value of Rs 508.47 (not twelve times Rs 7.63).
+taxable value of Rs 508.47 (not twelve times Rs 7.63). The fee receipt says so; the engagement,
+whose total is the lead's wages, carries no tax.
 """
 
 import uuid
@@ -96,23 +97,23 @@ def _paid_crew_booking(world: M2World, *, headcount: int, days: int) -> Engageme
     return Engagement.objects.get(requirement=requirement)
 
 
-@pytest.mark.parametrize(
-    ("crew", "gst", "taxable"),
-    [((1, 1), 763, 4_237), ((4, 3), 9_153, 50_847)],
-    ids=["1x1", "4x3"],
-)
+@pytest.mark.parametrize("crew", [(1, 1), (4, 3)], ids=["1x1", "4x3"])
 @override_settings(PAYMENT_PROVIDER="fake")
-def test_the_engagement_records_the_gst_inside_the_whole_fee(
-    world: M2World, crew: tuple[int, int], gst: int, taxable: int
+def test_the_engagement_keeps_the_fee_gst_away_from_the_wages(
+    world: M2World, crew: tuple[int, int]
 ) -> None:
+    """The engagement's total is the lead's wages, so it carries no tax: the fee's GST is on the
+    fee receipt (below). Beside the wages it would read as tax inside them (owner, 15 Dec 2026)."""
+
     headcount, days = crew
     engagement = _paid_crew_booking(world, headcount=headcount, days=days)
 
-    fee = headcount * days * FEE_PER_WORKER_DAY_PAISE
-    assert engagement.terms_snapshot["booking_fee_paise"] == fee
-    assert engagement.tax_paise == gst
-    assert fee - engagement.tax_paise == taxable
-    assert engagement.tax_basis == "INCLUSIVE"
+    assert engagement.terms_snapshot["booking_fee_paise"] == (
+        headcount * days * FEE_PER_WORKER_DAY_PAISE
+    )
+    assert engagement.total_paise == headcount * days * (DAY_RATE_PAISE - FEE_PER_WORKER_DAY_PAISE)
+    assert engagement.tax_paise == 0
+    assert engagement.tax_basis == "UNKNOWN"
 
 
 @pytest.mark.parametrize(

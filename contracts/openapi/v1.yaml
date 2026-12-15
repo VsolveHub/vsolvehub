@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.139.0
+  version: 1.140.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -46021,16 +46021,16 @@ components:
           maxLength: 16
         pan:
           type: string
-          minLength: 1
-          description: The Partner's PAN, for example ABCPE1234F. Operations verifies
-            it with the account.
+          default: ''
+          description: Optional. The Partner's PAN, for example ABCPE1234F; leave
+            it out or send an empty string when they have none to give. Operations
+            verifies it with the account.
           maxLength: 10
       required:
       - account_number
       - confirm_account_number
       - holder_name
       - ifsc
-      - pan
     PartnerPerformance:
       type: object
       description: |-

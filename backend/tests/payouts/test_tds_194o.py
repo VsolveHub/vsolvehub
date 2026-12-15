@@ -35,6 +35,13 @@ THRESHOLD_PAISE = 50_000_000  # Rs 5,00,000
 _keys = itertools.count(1)
 
 
+@pytest.fixture(autouse=True)
+def tds_switched_on(settings: SettingsWrapper) -> None:
+    """TDS is off by default (owner decision, 15 December 2026); these tests are about it on."""
+
+    settings.PAYOUT_TDS_194O_ENABLED = True
+
+
 def _partner() -> PartnerProfile:
     user = User.objects.create_user(phone_number=f"+919{uuid.uuid4().int % 10**9:09d}")
     return PartnerProfile.objects.create(user=user, display_name="Ravi Kumar")
@@ -63,6 +70,24 @@ def pan_on_file(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every Partner in the test has a PAN, so the rate is the ordinary 0.1%."""
 
     monkeypatch.setattr(services, "partner_has_pan", lambda _partner: True)
+
+
+@pytest.mark.usefixtures("pan_on_file")
+def test_nothing_is_held_back_while_tds_is_switched_off(settings: SettingsWrapper) -> None:
+    settings.PAYOUT_TDS_194O_ENABLED = False
+    partner = _partner()
+    _earning(partner, THRESHOLD_PAISE)
+
+    earning = _earning(partner, 10_000)  # past Rs 5 lakh: held back if TDS were on
+
+    assert withhold_tds_194o(earning=earning) is None
+    assert not PartnerLedgerEntry.objects.filter(reason=services.TDS_194O_REASON).exists()
+
+
+def test_tds_is_switched_off_unless_the_owner_turns_it_on() -> None:
+    from config.settings import base  # noqa: PLC0415 - the shipped default, not the test override
+
+    assert base.PAYOUT_TDS_194O_ENABLED is False
 
 
 def test_nothing_is_held_back_until_the_year_passes_five_lakh() -> None:

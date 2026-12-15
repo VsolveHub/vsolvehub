@@ -270,7 +270,7 @@ export function PayoutAccountCard() {
               onChange={(event) => update("ifsc", event.target.value.toUpperCase())}
             />
           </Field>
-          <Field label={t("money.payout.field.pan")} required error={fieldError(submit.error, "pan")} description={t("money.payout.field.panHint")} className="sm:col-span-2">
+          <Field label={t("money.payout.field.pan")} error={fieldError(submit.error, "pan")} description={t("money.payout.field.panHint")} className="sm:col-span-2">
             <Input
               autoComplete="off"
               autoCapitalize="characters"
@@ -285,7 +285,7 @@ export function PayoutAccountCard() {
               type="submit"
               loading={submit.isPending}
               loadingLabel={t("common.saving")}
-              disabled={!form.holder_name || !form.account_number || !form.confirm_account_number || !form.ifsc || !form.pan}
+              disabled={!form.holder_name || !form.account_number || !form.confirm_account_number || !form.ifsc}
             >
               {t("money.payout.saveAccount")}
             </Button>

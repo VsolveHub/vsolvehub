@@ -235,8 +235,12 @@ class PartnerPayoutAccountCreateSerializer(serializers.Serializer[dict[str, str]
     ifsc = serializers.CharField(max_length=16)
     pan = serializers.CharField(
         max_length=10,
+        required=False,
+        allow_blank=True,
+        default="",
         help_text=(
-            "The Partner's PAN, for example ABCPE1234F. Operations verifies it with the account."
+            "Optional. The Partner's PAN, for example ABCPE1234F; leave it out or send an empty "
+            "string when they have none to give. Operations verifies it with the account."
         ),
     )
 
@@ -271,7 +275,7 @@ class PartnerPayoutAccountCreateSerializer(serializers.Serializer[dict[str, str]
 
     def validate_pan(self, value: str) -> str:
         pan = value.strip().upper()
-        if not _PAN.match(pan):
+        if pan and not _PAN.match(pan):
             raise serializers.ValidationError("Enter the 10-character PAN, for example ABCPE1234F.")
         return pan
 

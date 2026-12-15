@@ -117,7 +117,7 @@ def test_the_new_cancellation_bands_keep_their_fees_and_add_the_partner_share(
     assert {band.partner_share_paise for band in old.bands.all()} == {0}
 
 
-def test_the_visit_plans_are_99_199_299_with_each_pro_paid_80_percent(
+def test_the_visit_plans_are_79_129_199_with_each_pro_paid_80_percent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     start = _in_three_days()
@@ -126,9 +126,9 @@ def test_the_visit_plans_are_99_199_299_with_each_pro_paid_80_percent(
 
     rows = M2AccessPrice.objects.filter(kind=M2AccessPrice.Kind.A5_VISIT_PLAN).order_by("plan_size")
     assert [(row.plan_size, row.amount_paise, row.vendor_payout_basis_points) for row in rows] == [
-        (1, 9_900, 8_000),
-        (2, 19_900, 8_000),
-        (3, 29_900, 8_000),
+        (1, 7_900, 8_000),
+        (2, 12_900, 8_000),
+        (3, 19_900, 8_000),
     ]
     assert {row.effective_from for row in rows} == {start.astimezone(IST).date()}
 

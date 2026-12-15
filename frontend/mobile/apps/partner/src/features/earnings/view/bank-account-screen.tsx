@@ -106,9 +106,9 @@ export function BankAccountScreen() {
     }
     if (account !== confirm) errors.confirm_account_number = t("money.payout.error.accountNumberMismatch");
     if (!name) errors.holder_name = t("money.payout.error.holderNameRequired");
+    // Optional (owner decision, 15 December 2026); checked only when the Partner types one.
     const pan = form.pan.trim().toUpperCase();
-    if (!pan) errors.pan = t("money.payout.error.panRequired");
-    else if (!PAN_REGEX.test(pan)) errors.pan = t("money.payout.error.panInvalid");
+    if (pan && !PAN_REGEX.test(pan)) errors.pan = t("money.payout.error.panInvalid");
     if (Object.keys(errors).length > 0) {
       setLocalErrors(errors);
       return;
@@ -244,7 +244,6 @@ export function BankAccountScreen() {
         <Field
           label={t("money.payout.field.pan")}
           description={t("money.payout.field.panHint")}
-          required
           error={localErrors.pan || fieldError(submit.error, "pan")}
         >
           <Input

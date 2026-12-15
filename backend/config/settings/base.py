@@ -480,7 +480,7 @@ BOOKING_FEE_GST_BASIS_POINTS = 1_800
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.139.0",
+    "VERSION": "1.140.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,
@@ -882,6 +882,9 @@ guard_payout_minimum(PAYOUT_MINIMUM_PAISE)
 # Income Tax section 194-O. Once a Partner's gross through us in a financial year (April to March)
 # passes the threshold, the earning that passes it and every later one that year carries a TDS
 # line of this share of its gross: 0.1%, or 5% when no PAN is on file. Basis points; paise.
+# Switched off until the owner turns it on (owner decision, 15 December 2026): while it is off no
+# TDS line is written, and the settings below are not read.
+PAYOUT_TDS_194O_ENABLED = env.bool("PAYOUT_TDS_194O_ENABLED", default=False)
 PAYOUT_TDS_194O_THRESHOLD_PAISE = env.int("PAYOUT_TDS_194O_THRESHOLD_PAISE", default=50_000_000)
 PAYOUT_TDS_194O_RATE_BASIS_POINTS = env.int("PAYOUT_TDS_194O_RATE_BASIS_POINTS", default=10)
 PAYOUT_TDS_194O_NO_PAN_RATE_BASIS_POINTS = env.int(

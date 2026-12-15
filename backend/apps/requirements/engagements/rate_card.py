@@ -12,12 +12,10 @@ attendance and settlement downstream cannot tell which door the Customer came th
 
 import uuid
 
-from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
 from apps.foundation.services import enqueue_outbox_event
-from apps.pricing.tax import inclusive_gst_paise
 from apps.requirements import metrics, stages
 from apps.requirements.exceptions import RequirementTransitionError
 from apps.requirements.models import (
@@ -86,13 +84,13 @@ def open_rate_card_engagement(*, booking_id: uuid.UUID) -> Engagement:
         commercial_mode=Engagement.CommercialMode.LEAD_ONLY,
         status=Engagement.Status.ACTIVE,
         total_paise=booking.lead_receipt_paise,
-        # The tax on the money this platform collects, the booking fee: 18% GST inside it, worked
-        # out once on the whole fee. The wages paid to the lead are theirs, and how the lead
-        # accounts for tax on them is between them and the law, so none of that is recorded here.
-        tax_paise=inclusive_gst_paise(
-            booking.booking_fee_paise, settings.BOOKING_FEE_GST_BASIS_POINTS
-        ),
-        tax_basis="INCLUSIVE",
+        # `total_paise` is the wages the Customer pays the lead, money this platform never touches;
+        # how the lead accounts for tax on it is between them and the law. The 18% GST inside the
+        # booking fee belongs to the fee, not to the wages, so it is printed on the fee receipt
+        # (`views.receipts._receipt_tax_note`) and kept out of here: put beside the wages, the
+        # Customer and the lead would read it as tax inside the wages (owner, 15 December 2026).
+        tax_paise=0,
+        tax_basis="UNKNOWN",
         commission_paise=0,
         commission_treatment="",
         staged_total_paise=per_day * booking.days,
