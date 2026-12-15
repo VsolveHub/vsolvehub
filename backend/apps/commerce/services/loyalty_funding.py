@@ -166,11 +166,16 @@ def capture_checkout_funding(*, attempt: PaymentAttempt) -> None:
 
 @transaction.atomic
 def release_checkout_funding(*, attempt: PaymentAttempt) -> None:
+    """Undo what an unpaid attempt left pending in the wallet, and give back its coins.
+
+    For a booking that is the wallet share it reserved. For a top-up it is the credit that never
+    arrived, which would otherwise stay pending in the Customer's history forever.
+    """
     reservation = (
         WalletTransaction.objects.select_for_update()
         .filter(
             payment_attempt=attempt,
-            kind=WalletTransaction.Kind.CHECKOUT_DEBIT,
+            kind__in=(WalletTransaction.Kind.CHECKOUT_DEBIT, WalletTransaction.Kind.TOP_UP),
             status=WalletTransaction.Status.RESERVED,
         )
         .first()

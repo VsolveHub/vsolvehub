@@ -371,7 +371,7 @@ def test_duplicate_and_out_of_order_webhooks_converge_without_downgrade() -> Non
     }
 
 
-def test_failed_payment_event_is_monotonic_before_capture() -> None:
+def test_failed_payment_event_leaves_the_attempt_open_for_a_retry() -> None:
     client, _customer, checkout, _group = _payment_ready_group()
     attempt = _create_attempt(client, checkout, key="failed-payment")
 
@@ -388,7 +388,7 @@ def test_failed_payment_event_is_monotonic_before_capture() -> None:
 
     assert result is None
     attempt.refresh_from_db()
-    assert attempt.status == PaymentAttempt.Status.FAILED
+    assert attempt.status == PaymentAttempt.Status.CREATED
     assert attempt.failure_code == "provider_payment_failed"
 
 

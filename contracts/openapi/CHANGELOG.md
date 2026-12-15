@@ -1,5 +1,16 @@
 # API Contract Changelog
 
+## 1.141.0 - Operations wallets, V Coins and referrals: totals, lists and full wallet history (15 December 2026)
+
+- Added `GET /operations/wallets/` (`q`, `state`, `cursor`), `GET /operations/wallets/summary/` and
+  `GET /operations/customers/{customer_id}/wallet/`. Operations only.
+- Removed `wallet_transactions` from `OpsCustomerLedger`: it stopped at 100 rows. The customer
+  wallet list above replaces it and is paged.
+- Added `GET /operations/coins/` (`q`, `state`, `cursor`), `GET /operations/coins/summary/` and
+  `GET /operations/referrals/summary/`. Operations only.
+- `GET /ops/referral/attributions/`: `q` (name or mobile number) replaces `phone`; rows add
+  `referrer_name` and `referee_name`.
+
 ## 1.140.0 - Stays booking and availability: dated room holds, booking lifecycle, manual bookings, review rules (14 December 2026)
 
 Every offline stay booking (from an enquiry, a visit, or added by the host) now holds a room, or

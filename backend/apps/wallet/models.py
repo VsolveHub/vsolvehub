@@ -113,6 +113,14 @@ class WalletTransaction(models.Model):
     )
     idempotency_key = models.CharField(max_length=128, blank=True)
     notes = models.CharField(max_length=240, blank=True)
+    #: Who in Operations made this entry. Set on every adjustment; null for system entries.
+    adjusted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

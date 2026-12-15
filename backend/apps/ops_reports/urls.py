@@ -6,6 +6,11 @@ from .customer_views import (
     OperationsCustomerDetailView,
     OperationsPartnerActivityView,
 )
+from .loyalty_views import (
+    OperationsCoinCollectionView,
+    OperationsCoinSummaryView,
+    OperationsReferralSummaryView,
+)
 from .views import (
     OpsDashboardPreferenceView,
     OpsDashboardView,
@@ -16,8 +21,43 @@ from .views import (
     OpsReportPreviewView,
     OpsReportsCatalogView,
 )
+from .wallet_views import (
+    OperationsCustomerWalletView,
+    OperationsWalletCollectionView,
+    OperationsWalletExportView,
+    OperationsWalletSummaryView,
+)
 
 urlpatterns = [
+    path("operations/coins/", OperationsCoinCollectionView.as_view(), name="operations_coins"),
+    path(
+        "operations/coins/summary/",
+        OperationsCoinSummaryView.as_view(),
+        name="operations_coins_summary",
+    ),
+    path(
+        "operations/referrals/summary/",
+        OperationsReferralSummaryView.as_view(),
+        name="operations_referrals_summary",
+    ),
+    path(
+        "operations/wallets/", OperationsWalletCollectionView.as_view(), name="operations_wallets"
+    ),
+    path(
+        "operations/wallets/summary/",
+        OperationsWalletSummaryView.as_view(),
+        name="operations_wallets_summary",
+    ),
+    path(
+        "operations/wallets/export.xlsx",
+        OperationsWalletExportView.as_view(),
+        name="operations_wallets_export",
+    ),
+    path(
+        "operations/customers/<uuid:customer_id>/wallet/",
+        OperationsCustomerWalletView.as_view(),
+        name="operations_customer_wallet",
+    ),
     path(
         "operations/customers/",
         OperationsCustomerCollectionView.as_view(),

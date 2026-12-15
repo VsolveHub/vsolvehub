@@ -13,7 +13,7 @@ function when(value?: string | null): string {
 }
 
 /**
- * One customer's wallet, coins and referral history, with corrections. Lives on the customer
+ * One customer's coins and referral history, with wallet and coin corrections. Lives on the customer
  * record, which passes the customer's phone; there is no separate lookup any more.
  */
 export function CustomerLedgerPanel({
@@ -203,57 +203,6 @@ export function CustomerLedgerPanel({
                       <td className="flex items-center justify-between gap-2 py-1 md:table-cell md:pr-3">
                         <span className="font-medium text-text-secondary md:hidden">Rule</span>
                         <span>{txn.rule_name || "—"}</span>
-                      </td>
-                      <td className="flex items-start justify-between gap-2 py-1 md:table-cell">
-                        <span className="shrink-0 font-medium text-text-secondary md:hidden">Note</span>
-                        <span className="text-right md:text-left">{txn.notes || "—"}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-
-          <Card padding="md">
-            <h2 className="text-sm font-semibold">Wallet ledger</h2>
-            <div className="mt-2 md:overflow-x-auto">
-              <table className="block w-full text-left text-xs md:table">
-                <thead className="hidden text-text-muted md:table-header-group">
-                  <tr>
-                    <th className="py-1 pr-3">When</th>
-                    <th className="py-1 pr-3">Type</th>
-                    <th className="py-1 pr-3">Amount</th>
-                    <th className="py-1 pr-3">Status</th>
-                    <th className="py-1 pr-3">Order</th>
-                    <th className="py-1">Note</th>
-                  </tr>
-                </thead>
-                <tbody className="block space-y-2 md:table-row-group md:space-y-0">
-                  {data.wallet_transactions.map((txn) => (
-                    <tr
-                      key={txn.id}
-                      className="block rounded-control border border-line bg-surface-sunken/30 p-3 md:table-row md:rounded-none md:border-0 md:border-t md:border-border md:bg-transparent md:p-0"
-                    >
-                      <td className="flex items-center justify-between gap-2 whitespace-nowrap py-1 md:table-cell md:pr-3">
-                        <span className="font-medium text-text-secondary md:hidden">When</span>
-                        <span>{when(txn.created_at)}</span>
-                      </td>
-                      <td className="flex items-center justify-between gap-2 py-1 md:table-cell md:pr-3">
-                        <span className="font-medium text-text-secondary md:hidden">Type</span>
-                        <span>{txn.kind}</span>
-                      </td>
-                      <td className="flex items-center justify-between gap-2 py-1 md:table-cell md:pr-3" data-numeric>
-                        <span className="font-medium text-text-secondary md:hidden">Amount</span>
-                        <span>{rupees(txn.amount_paise)}</span>
-                      </td>
-                      <td className="flex items-center justify-between gap-2 py-1 md:table-cell md:pr-3">
-                        <span className="font-medium text-text-secondary md:hidden">Status</span>
-                        <span>{txn.status}</span>
-                      </td>
-                      <td className="flex items-center justify-between gap-2 py-1 md:table-cell md:pr-3">
-                        <span className="font-medium text-text-secondary md:hidden">Order</span>
-                        <span>{txn.order_id?.slice(0, 8) ?? "—"}</span>
                       </td>
                       <td className="flex items-start justify-between gap-2 py-1 md:table-cell">
                         <span className="shrink-0 font-medium text-text-secondary md:hidden">Note</span>

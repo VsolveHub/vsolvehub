@@ -235,6 +235,7 @@ def _normalise_webhook(payload: dict[str, object]) -> tuple[str, dict[str, objec
             "amount_paise": _positive_amount(entity.get("amount")),
             "currency": str(entity.get("currency", "")),
             "status": status_by_event[event_type],
+            "failure_reason": str(entity.get("error_description") or "")[:240],
         }
     if event_type.startswith("refund."):
         entity = _mapping(_mapping(event_payload.get("refund"), "refund").get("entity"), "entity")

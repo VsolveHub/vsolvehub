@@ -21,6 +21,7 @@ from apps.commerce.services import (
     submit_refund,
 )
 from apps.commerce.services.loyalty_funding import split_refund_amounts
+from apps.commerce.tasks import expire_abandoned_payment_attempts
 from apps.identity.models import User
 from apps.loyalty.models import CoinBurnPolicy, CoinGrant, CoinTransaction
 from apps.loyalty.services.coins import expire_due_coin_grants
@@ -103,7 +104,7 @@ def test_checkout_reserves_wallet_and_coins_and_charges_the_remainder(
     assert get_or_create_wallet(customer).available_balance_paise == 0
 
 
-def test_failed_provider_payment_releases_wallet_and_coins(
+def test_failed_try_keeps_wallet_and_coins_until_the_payment_window_ends(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
@@ -141,6 +142,19 @@ def test_failed_provider_payment_releases_wallet_and_coins(
             status="failed",
         )
     )
+    # Checkout can still be retried on this order, so what it reserved stays reserved.
+    grant.refresh_from_db()
+    assert grant.spendable_coins == 0
+    assert get_or_create_wallet(customer).available_balance_paise == 0
+
+    past = timezone.now() - timedelta(minutes=1)
+    PaymentAttempt.objects.filter(id=attempt.id).update(
+        created_at=past - timedelta(minutes=10), expires_at=past
+    )
+    assert expire_abandoned_payment_attempts() == 1
+
+    attempt.refresh_from_db()
+    assert attempt.status == PaymentAttempt.Status.EXPIRED
     grant.refresh_from_db()
     assert grant.spendable_coins == 20
     assert get_or_create_wallet(customer).available_balance_paise == 1000

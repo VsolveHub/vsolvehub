@@ -266,6 +266,12 @@ M2_CAPTURE_PURPOSES = (
     PaymentAttempt.Purpose.M2_BOOKING_FEE,
 )
 
+#: No try on the order has been authorized or captured yet; the Customer may still pay it.
+_AWAITING_PAYMENT_STATUSES = (
+    PaymentAttempt.Status.PROVIDER_PENDING,
+    PaymentAttempt.Status.CREATED,
+)
+
 A10_CAPTURE_PURPOSES = (
     PaymentAttempt.Purpose.A10_VENDOR_SUBSCRIPTION,
     PaymentAttempt.Purpose.A10_PREMIUM_LISTING,
@@ -369,9 +375,15 @@ def apply_provider_payment(  # noqa: PLR0911, PLR0912, PLR0915
     )
     if not _validate_payment_amount(attempt=attempt, payment=payment):
         return None
+    if payment.status == "failed" and attempt.status not in _AWAITING_PAYMENT_STATUSES:
+        # One order can hold several tries. A failure reported late belongs to an earlier try and
+        # must not replace the payment id, or the status, of the try that went through.
+        return None
+    previous = (attempt.provider_payment_id, attempt.failure_code)
     attempt.provider_payment_id = payment.provider_payment_id
     attempt.reconciliation_state = PaymentAttempt.ReconciliationState.IN_SYNC
     attempt.failure_code = ""
+    attempt.failure_reason = payment.failure_reason[:240] if payment.status == "failed" else ""
     if payment.status == "captured":
         if attempt.status not in PAYMENT_FINAL_STATES:
             from .loyalty_funding import capture_checkout_funding  # noqa: PLC0415
@@ -387,6 +399,7 @@ def apply_provider_payment(  # noqa: PLR0911, PLR0912, PLR0915
                     "captured_at",
                     "reconciliation_state",
                     "failure_code",
+                    "failure_reason",
                     "version",
                     "updated_at",
                 )
@@ -436,10 +449,7 @@ def apply_provider_payment(  # noqa: PLR0911, PLR0912, PLR0915
             return None
         _apply_m2_capture(attempt=attempt)
         return None
-    if payment.status == "authorized" and attempt.status in (
-        PaymentAttempt.Status.PROVIDER_PENDING,
-        PaymentAttempt.Status.CREATED,
-    ):
+    if payment.status == "authorized" and attempt.status in _AWAITING_PAYMENT_STATUSES:
         attempt.status = PaymentAttempt.Status.AUTHORIZED
         attempt.version += 1
         if attempt.purpose == PaymentAttempt.Purpose.BOOKING_GROUP:
@@ -452,19 +462,21 @@ def apply_provider_payment(  # noqa: PLR0911, PLR0912, PLR0915
                 idempotency_key=f"payment-capture:{attempt.id}",
                 payload={"payment_attempt_id": str(attempt.id)},
             )
-    elif payment.status == "failed" and attempt.status not in PAYMENT_FINAL_STATES:
-        from .loyalty_funding import release_checkout_funding  # noqa: PLC0415
-
-        release_checkout_funding(attempt=attempt)
-        attempt.status = PaymentAttempt.Status.FAILED
+    elif payment.status == "failed":
+        # A declined try does not close the order: Checkout offers a retry on the same order, and
+        # that retry can still be captured. So the attempt stays open and keeps its wallet and
+        # coin reservation; `expire_abandoned_payment_attempts` closes it when its window ends.
+        # The sweep reports the same failure every run, so only a new one bumps the version.
         attempt.failure_code = "provider_payment_failed"
-        attempt.version += 1
+        if previous != (payment.provider_payment_id, "provider_payment_failed"):
+            attempt.version += 1
     attempt.save(
         update_fields=(
             "provider_payment_id",
             "status",
             "reconciliation_state",
             "failure_code",
+            "failure_reason",
             "version",
             "updated_at",
         )

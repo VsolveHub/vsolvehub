@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.140.0
+  version: 1.141.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -8202,6 +8202,73 @@ paths:
               schema:
                 $ref: '#/components/schemas/Offer'
           description: ''
+  /api/v1/operations/coins/:
+    get:
+      operationId: operations_coins_list
+      description: Every customer who was ever given coins, most usable coins first.
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Name or mobile.
+      - in: query
+        name: state
+        schema:
+          type: string
+          enum:
+          - all
+          - expiring
+          - usable
+          - waiting
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsCoinPage'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/operations/coins/summary/:
+    get:
+      operationId: operations_coins_summary
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsCoinSummary'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/operations/commercial-policies/:
     get:
       operationId: m2_operations_commercial_policy_list
@@ -9061,6 +9128,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/operations/customers/{customer_id}/wallet/:
+    get:
+      operationId: operations_customer_wallet_list
+      description: One customer's full wallet history, newest first.
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: path
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsWalletEntryPage'
           description: ''
         '403':
           content:
@@ -11716,6 +11822,26 @@ paths:
                 items:
                   $ref: '#/components/schemas/OperationsRecruitmentNeed'
           description: ''
+  /api/v1/operations/referrals/summary/:
+    get:
+      operationId: operations_referrals_summary
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsReferralSummary'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/operations/refunds/:
     get:
       operationId: operations_refunds_list
@@ -13153,6 +13279,76 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
+  /api/v1/operations/wallets/:
+    get:
+      operationId: operations_wallets_list
+      description: Every wallet, highest balance first.
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Name or mobile number.
+      - in: query
+        name: state
+        schema:
+          type: string
+          enum:
+          - all
+          - attention
+          - failed
+          - on_hold
+          - pending
+          - positive
+          - zero
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsWalletPage'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/operations/wallets/summary/:
+    get:
+      operationId: operations_wallets_summary
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsWalletSummary'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/operations/withdrawals/:
     get:
       operationId: operations_withdrawals_list
@@ -14120,7 +14316,7 @@ paths:
       operationId: ops_referral_attributions_retrieve
       description: |-
         Referral review queue. Filter with `?status=PENDING|QUALIFIED|REWARDED|INELIGIBLE|REVERSED`
-        and `?phone=` (referrer or referee).
+        and search either person with `?q=` (name or mobile number).
       parameters:
       - in: query
         name: cursor
@@ -14128,9 +14324,10 @@ paths:
           type: string
         description: Opaque page cursor from `next`.
       - in: query
-        name: phone
+        name: q
         schema:
           type: string
+        description: Name or mobile number.
       - in: query
         name: status
         schema:
@@ -37451,6 +37648,22 @@ components:
         * `CANCEL` - Cancel
         * `REVERSE` - Reverse
         * `ADJUSTMENT` - Adjustment
+    Kind32bEnum:
+      enum:
+      - TOP_UP
+      - CHECKOUT_DEBIT
+      - CHECKOUT_RELEASE
+      - REFUND_CREDIT
+      - REFERRAL_CREDIT
+      - ADJUSTMENT
+      type: string
+      description: |-
+        * `TOP_UP` - Top up
+        * `CHECKOUT_DEBIT` - Checkout debit
+        * `CHECKOUT_RELEASE` - Checkout release
+        * `REFUND_CREDIT` - Refund credit
+        * `REFERRAL_CREDIT` - Referral credit
+        * `ADJUSTMENT` - Adjustment
     KindB9cEnum:
       enum:
       - RIDE
@@ -40433,6 +40646,102 @@ components:
         * `QUALITY_SUPPORT` - Quality support
         * `SAFETY` - Restricted safety team
         * `FINANCE` - Finance Operations
+    OperationsCoinPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationsCoinRow'
+      required:
+      - next
+      - previous
+      - results
+    OperationsCoinRow:
+      type: object
+      properties:
+        customer_id:
+          type: string
+          format: uuid
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        phone_number:
+          type: string
+          readOnly: true
+        usable_coins:
+          type: integer
+          readOnly: true
+        waiting_coins:
+          type: integer
+          readOnly: true
+        used_coins:
+          type: integer
+          readOnly: true
+        expired_coins:
+          type: integer
+          readOnly: true
+        expiring_coins:
+          type: integer
+          readOnly: true
+      required:
+      - customer_id
+      - expired_coins
+      - expiring_coins
+      - full_name
+      - phone_number
+      - usable_coins
+      - used_coins
+      - waiting_coins
+    OperationsCoinSummary:
+      type: object
+      properties:
+        usable_coins:
+          type: integer
+        usable_customers:
+          type: integer
+        usable_value_paise:
+          type: integer
+          description: What the usable coins are worth at the current coin value.
+        waiting_coins:
+          type: integer
+          description: Given, but still in a waiting period or locked until more bookings.
+        waiting_customers:
+          type: integer
+        expiring_coins:
+          type: integer
+          description: Usable now, and gone within 30 days.
+        expiring_customers:
+          type: integer
+        given_this_month_coins:
+          type: integer
+        given_this_month_customers:
+          type: integer
+        used_this_month_coins:
+          type: integer
+        used_this_month_customers:
+          type: integer
+      required:
+      - expiring_coins
+      - expiring_customers
+      - given_this_month_coins
+      - given_this_month_customers
+      - usable_coins
+      - usable_customers
+      - usable_value_paise
+      - used_this_month_coins
+      - used_this_month_customers
+      - waiting_coins
+      - waiting_customers
     OperationsCoverageLite:
       type: object
       properties:
@@ -41651,6 +41960,37 @@ components:
       - skill_code
       - skill_name
       - target_partners
+    OperationsReferralSummary:
+      type: object
+      properties:
+        joined:
+          type: integer
+          description: Friends who signed up with a referral code.
+        waiting:
+          type: integer
+          description: Not completed a first booking yet.
+        on_the_way:
+          type: integer
+          description: Booked; the reward is not paid yet.
+        paid:
+          type: integer
+        paid_coins:
+          type: integer
+        paid_wallet_paise:
+          type: integer
+        rejected:
+          type: integer
+        reversed:
+          type: integer
+      required:
+      - joined
+      - on_the_way
+      - paid
+      - paid_coins
+      - paid_wallet_paise
+      - rejected
+      - reversed
+      - waiting
     OperationsRefundReviewDecisionEnum:
       enum:
       - APPROVED
@@ -42126,6 +42466,193 @@ components:
       required:
       - expected_version
       - target_status
+    OperationsWalletEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/Kind32bEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status4a3Enum'
+          readOnly: true
+        amount_paise:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        payment_reference:
+          type: string
+          readOnly: true
+          description: The provider's payment id, or its order id while nothing is
+            paid.
+        booking_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        failure_reason:
+          type: string
+          readOnly: true
+        needs_attention:
+          type: boolean
+          readOnly: true
+        adjusted_by:
+          type: string
+          readOnly: true
+          description: Who in Operations made this change. Blank for automatic entries.
+        notes:
+          type: string
+          readOnly: true
+      required:
+      - adjusted_by
+      - amount_paise
+      - booking_id
+      - created_at
+      - failure_reason
+      - id
+      - kind
+      - needs_attention
+      - notes
+      - payment_reference
+      - status
+    OperationsWalletEntryPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationsWalletEntry'
+      required:
+      - next
+      - previous
+      - results
+    OperationsWalletPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationsWalletRow'
+      required:
+      - next
+      - previous
+      - results
+    OperationsWalletRow:
+      type: object
+      properties:
+        customer_id:
+          type: string
+          format: uuid
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        phone_number:
+          type: string
+          readOnly: true
+        available_paise:
+          type: integer
+          readOnly: true
+        on_hold_paise:
+          type: integer
+          readOnly: true
+        added_paise:
+          type: integer
+          readOnly: true
+        spent_paise:
+          type: integer
+          readOnly: true
+        refunded_paise:
+          type: integer
+          readOnly: true
+        other_credits_paise:
+          type: integer
+          readOnly: true
+          description: Referral rewards and manual changes. Can be negative.
+        last_activity_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - added_paise
+      - available_paise
+      - customer_id
+      - full_name
+      - last_activity_at
+      - on_hold_paise
+      - other_credits_paise
+      - phone_number
+      - refunded_paise
+      - spent_paise
+    OperationsWalletSummary:
+      type: object
+      properties:
+        total_paise:
+          type: integer
+          description: 'Owed to customers: available plus on hold.'
+        funded_customers:
+          type: integer
+        added_this_month_paise:
+          type: integer
+        added_this_month_customers:
+          type: integer
+        spent_this_month_paise:
+          type: integer
+        spent_this_month_customers:
+          type: integer
+        on_hold_paise:
+          type: integer
+        on_hold_customers:
+          type: integer
+        pending_paise:
+          type: integer
+          description: Top-ups not paid yet. Not in any balance.
+        pending_payments:
+          type: integer
+        attention_paise:
+          type: integer
+        attention_payments:
+          type: integer
+          description: Top-ups stuck past their window, or that disagree with the
+            provider.
+      required:
+      - added_this_month_customers
+      - added_this_month_paise
+      - attention_paise
+      - attention_payments
+      - funded_customers
+      - on_hold_customers
+      - on_hold_paise
+      - pending_paise
+      - pending_payments
+      - spent_this_month_customers
+      - spent_this_month_paise
+      - total_paise
     OperationsWithdrawal:
       type: object
       description: A Partner withdrawal in the Operations queue. `review_reasons`
@@ -42540,10 +43067,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OpsReferralAttribution'
-        wallet_transactions:
-          type: array
-          items:
-            $ref: '#/components/schemas/OpsWalletTransaction'
         coin_transactions:
           type: array
           items:
@@ -42558,7 +43081,6 @@ components:
       - referred_by
       - wallet_available_paise
       - wallet_reserved_paise
-      - wallet_transactions
     OpsDashboardPreference:
       type: object
       properties:
@@ -42945,11 +43467,17 @@ components:
         referrer_phone:
           type: string
           readOnly: true
+        referrer_name:
+          type: string
+          readOnly: true
         referee_id:
           type: string
           format: uuid
           readOnly: true
         referee_phone:
+          type: string
+          readOnly: true
+        referee_name:
           type: string
           readOnly: true
         program_version_code:
@@ -43002,8 +43530,10 @@ components:
       - id
       - program_version_code
       - referee_id
+      - referee_name
       - referee_phone
       - referrer_id
+      - referrer_name
       - referrer_phone
       - reviewed_by_phone
       - rewards
@@ -44301,35 +44831,6 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
-    OpsWalletTransaction:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        amount_paise:
-          type: integer
-        kind:
-          type: string
-        status:
-          type: string
-        notes:
-          type: string
-        order_id:
-          type: string
-          format: uuid
-          nullable: true
-        created_at:
-          type: string
-          format: date-time
-      required:
-      - amount_paise
-      - created_at
-      - id
-      - kind
-      - notes
-      - order_id
-      - status
     Order:
       type: object
       properties:
@@ -63480,7 +63981,7 @@ components:
           minimum: -9223372036854775808
           format: int64
         kind:
-          $ref: '#/components/schemas/WalletTransactionKindEnum'
+          $ref: '#/components/schemas/Kind32bEnum'
         status:
           $ref: '#/components/schemas/Status4a3Enum'
         idempotency_key:
@@ -63498,22 +63999,6 @@ components:
       - created_at
       - id
       - kind
-    WalletTransactionKindEnum:
-      enum:
-      - TOP_UP
-      - CHECKOUT_DEBIT
-      - CHECKOUT_RELEASE
-      - REFUND_CREDIT
-      - REFERRAL_CREDIT
-      - ADJUSTMENT
-      type: string
-      description: |-
-        * `TOP_UP` - Top up
-        * `CHECKOUT_DEBIT` - Checkout debit
-        * `CHECKOUT_RELEASE` - Checkout release
-        * `REFUND_CREDIT` - Refund credit
-        * `REFERRAL_CREDIT` - Referral credit
-        * `ADJUSTMENT` - Adjustment
     WalletTransactionPage:
       type: object
       properties:

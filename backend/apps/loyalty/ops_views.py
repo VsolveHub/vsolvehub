@@ -54,8 +54,8 @@ from apps.loyalty.services.referral import (
     reverse_referral,
 )
 from apps.loyalty.views import OpsReferralPagination
+from apps.ops_reports.customers import customer_search
 from apps.partners.permissions import HasRecentOperationsStepUp, IsOperationsUser
-from apps.wallet.models import WalletTransaction
 from apps.wallet.services import get_or_create_wallet
 from common.pagination import CURSOR_PARAMETER, page_serializer, paginated
 
@@ -176,7 +176,7 @@ class OpsReferralProgramListView(APIView):
 
 class OpsReferralAttributionListView(APIView):
     """Referral review queue. Filter with `?status=PENDING|QUALIFIED|REWARDED|INELIGIBLE|REVERSED`
-    and `?phone=` (referrer or referee)."""
+    and search either person with `?q=` (name or mobile number)."""
 
     permission_classes = (IsAuthenticated, IsOperationsUser)
 
@@ -184,7 +184,7 @@ class OpsReferralAttributionListView(APIView):
         tags=["operations"],
         parameters=[
             OpenApiParameter("status", str, required=False),
-            OpenApiParameter("phone", str, required=False),
+            OpenApiParameter("q", str, required=False, description="Name or mobile number."),
             CURSOR_PARAMETER,
         ],
         responses={
@@ -198,12 +198,10 @@ class OpsReferralAttributionListView(APIView):
         status_filter = request.query_params.get("status", "").strip().upper()
         if status_filter:
             rows = rows.filter(status=status_filter)
-        phone = request.query_params.get("phone", "").strip()
-        if phone:
-            rows = rows.filter(
-                Q(referrer__phone_number__icontains=phone)
-                | Q(referee__phone_number__icontains=phone)
-            )
+        query = request.query_params.get("q", "").strip()
+        if query:
+            people = User.objects.filter(customer_search(query))
+            rows = rows.filter(Q(referrer__in=people) | Q(referee__in=people))
         return paginated(
             request, self, rows, OpsReferralAttributionSerializer, pagination=OpsReferralPagination
         )
@@ -313,9 +311,6 @@ class OpsCustomerLedgerView(APIView):
             "referred_by": attributions.filter(referee=customer).first(),
             "referrals_made": list(
                 attributions.filter(referrer=customer).order_by("-attributed_at")[:100]
-            ),
-            "wallet_transactions": list(
-                WalletTransaction.objects.filter(wallet=wallet).order_by("-created_at")[:100]
             ),
             "coin_transactions": list(
                 CoinTransaction.objects.filter(customer=customer)

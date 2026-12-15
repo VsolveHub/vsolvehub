@@ -285,6 +285,8 @@ class PaymentAttempt(models.Model):
         default=ReconciliationState.PENDING,
     )
     failure_code = models.SlugField(max_length=80, blank=True)
+    #: Why the provider declined the latest try, in its own words. Shown to Operations.
+    failure_reason = models.CharField(max_length=240, blank=True)
     expires_at = models.DateTimeField(null=True, blank=True)
     version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)

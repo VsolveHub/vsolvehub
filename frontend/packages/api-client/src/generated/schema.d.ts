@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.140.0)
- * Checksum: 0d1f887b9c5f07ab
+ * Source:   contracts/openapi/v1.yaml (version 1.141.0)
+ * Checksum: 11c1a88e777abb3b
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -3481,6 +3481,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/coins/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every customer who was ever given coins, most usable coins first. */
+        get: operations["operations_coins_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/coins/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations_coins_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/commercial-policies/": {
         parameters: {
             query?: never;
@@ -3831,6 +3864,23 @@ export interface paths {
         put?: never;
         /** @description Block or unblock an account. Blocking signs the person out everywhere. */
         post: operations["operations_customer_block"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/customers/{customer_id}/wallet/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One customer's full wallet history, newest first. */
+        get: operations["operations_customer_wallet_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4808,6 +4858,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/referrals/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations_referrals_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/refunds/": {
         parameters: {
             query?: never;
@@ -5436,6 +5502,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/wallets/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every wallet, highest balance first. */
+        get: operations["operations_wallets_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/wallets/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations_wallets_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/withdrawals/": {
         parameters: {
             query?: never;
@@ -5823,7 +5922,7 @@ export interface paths {
         };
         /**
          * @description Referral review queue. Filter with `?status=PENDING|QUALIFIED|REWARDED|INELIGIBLE|REVERSED`
-         *     and `?phone=` (referrer or referee).
+         *     and search either person with `?q=` (name or mobile number).
          */
         get: operations["ops_referral_attributions_retrieve"];
         put?: never;
@@ -15603,6 +15702,16 @@ export interface components {
          */
         Kind1c9Enum: "EARN_PROMISE" | "UNLOCK" | "RESERVE" | "BURN" | "RELEASE" | "EXPIRE" | "CANCEL" | "REVERSE" | "ADJUSTMENT";
         /**
+         * @description * `TOP_UP` - Top up
+         *     * `CHECKOUT_DEBIT` - Checkout debit
+         *     * `CHECKOUT_RELEASE` - Checkout release
+         *     * `REFUND_CREDIT` - Refund credit
+         *     * `REFERRAL_CREDIT` - Referral credit
+         *     * `ADJUSTMENT` - Adjustment
+         * @enum {string}
+         */
+        Kind32bEnum: "TOP_UP" | "CHECKOUT_DEBIT" | "CHECKOUT_RELEASE" | "REFUND_CREDIT" | "REFERRAL_CREDIT" | "ADJUSTMENT";
+        /**
          * @description * `RIDE` - Ride
          *     * `PARCEL` - Pick up & Drop
          *     * `RENTAL` - Rental
@@ -16817,6 +16926,40 @@ export interface components {
          * @enum {string}
          */
         OperationsCaseTeamEnum: "DISPATCH" | "BOOKING_SUPPORT" | "QUALITY_SUPPORT" | "SAFETY" | "FINANCE";
+        OperationsCoinPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OperationsCoinRow"][];
+        };
+        OperationsCoinRow: {
+            /** Format: uuid */
+            readonly customer_id: string;
+            readonly full_name: string;
+            readonly phone_number: string;
+            readonly usable_coins: number;
+            readonly waiting_coins: number;
+            readonly used_coins: number;
+            readonly expired_coins: number;
+            readonly expiring_coins: number;
+        };
+        OperationsCoinSummary: {
+            usable_coins: number;
+            usable_customers: number;
+            /** @description What the usable coins are worth at the current coin value. */
+            usable_value_paise: number;
+            /** @description Given, but still in a waiting period or locked until more bookings. */
+            waiting_coins: number;
+            waiting_customers: number;
+            /** @description Usable now, and gone within 30 days. */
+            expiring_coins: number;
+            expiring_customers: number;
+            given_this_month_coins: number;
+            given_this_month_customers: number;
+            used_this_month_coins: number;
+            used_this_month_customers: number;
+        };
         OperationsCoverageLite: {
             summary: components["schemas"]["OperationsCoverageLiteSummary"];
             areas: components["schemas"]["OperationsCoverageLiteArea"][];
@@ -17253,6 +17396,19 @@ export interface components {
             shortfall: number;
             flag: string;
         };
+        OperationsReferralSummary: {
+            /** @description Friends who signed up with a referral code. */
+            joined: number;
+            /** @description Not completed a first booking yet. */
+            waiting: number;
+            /** @description Booked; the reward is not paid yet. */
+            on_the_way: number;
+            paid: number;
+            paid_coins: number;
+            paid_wallet_paise: number;
+            rejected: number;
+            reversed: number;
+        };
         /**
          * @description * `APPROVED` - Approved
          *     * `DECLINED` - Declined
@@ -17416,6 +17572,70 @@ export interface components {
             /** @default  */
             reason: string;
         };
+        OperationsWalletEntry: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly kind: components["schemas"]["Kind32bEnum"];
+            readonly status: components["schemas"]["Status4a3Enum"];
+            readonly amount_paise: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** @description The provider's payment id, or its order id while nothing is paid. */
+            readonly payment_reference: string;
+            /** Format: uuid */
+            readonly booking_id: string | null;
+            readonly failure_reason: string;
+            readonly needs_attention: boolean;
+            /** @description Who in Operations made this change. Blank for automatic entries. */
+            readonly adjusted_by: string;
+            readonly notes: string;
+        };
+        OperationsWalletEntryPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OperationsWalletEntry"][];
+        };
+        OperationsWalletPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OperationsWalletRow"][];
+        };
+        OperationsWalletRow: {
+            /** Format: uuid */
+            readonly customer_id: string;
+            readonly full_name: string;
+            readonly phone_number: string;
+            readonly available_paise: number;
+            readonly on_hold_paise: number;
+            readonly added_paise: number;
+            readonly spent_paise: number;
+            readonly refunded_paise: number;
+            /** @description Referral rewards and manual changes. Can be negative. */
+            readonly other_credits_paise: number;
+            /** Format: date-time */
+            readonly last_activity_at: string | null;
+        };
+        OperationsWalletSummary: {
+            /** @description Owed to customers: available plus on hold. */
+            total_paise: number;
+            funded_customers: number;
+            added_this_month_paise: number;
+            added_this_month_customers: number;
+            spent_this_month_paise: number;
+            spent_this_month_customers: number;
+            on_hold_paise: number;
+            on_hold_customers: number;
+            /** @description Top-ups not paid yet. Not in any balance. */
+            pending_paise: number;
+            pending_payments: number;
+            attention_paise: number;
+            /** @description Top-ups stuck past their window, or that disagree with the provider. */
+            attention_payments: number;
+        };
         /** @description A Partner withdrawal in the Operations queue. `review_reasons` says why it is there. */
         OperationsWithdrawal: {
             /** Format: uuid */
@@ -17569,7 +17789,6 @@ export interface components {
             referral_code: string;
             referred_by: components["schemas"]["OpsReferralAttribution"] | null;
             referrals_made: components["schemas"]["OpsReferralAttribution"][];
-            wallet_transactions: components["schemas"]["OpsWalletTransaction"][];
             coin_transactions: components["schemas"]["OpsCoinTransaction"][];
         };
         OpsDashboardPreference: {
@@ -17705,9 +17924,11 @@ export interface components {
             /** Format: uuid */
             readonly referrer_id: string;
             readonly referrer_phone: string;
+            readonly referrer_name: string;
             /** Format: uuid */
             readonly referee_id: string;
             readonly referee_phone: string;
+            readonly referee_name: string;
             readonly program_version_code: string;
             terms_snapshot?: unknown;
             status?: components["schemas"]["Status9f9Enum"];
@@ -18182,18 +18403,6 @@ export interface components {
             min_paise?: number;
             /** Format: int64 */
             max_paise?: number;
-        };
-        OpsWalletTransaction: {
-            /** Format: uuid */
-            id: string;
-            amount_paise: number;
-            kind: string;
-            status: string;
-            notes: string;
-            /** Format: uuid */
-            order_id: string | null;
-            /** Format: date-time */
-            created_at: string;
         };
         Order: {
             /** Format: uuid */
@@ -25921,23 +26130,13 @@ export interface components {
             readonly id: string;
             /** Format: int64 */
             amount_paise: number;
-            kind: components["schemas"]["WalletTransactionKindEnum"];
+            kind: components["schemas"]["Kind32bEnum"];
             status?: components["schemas"]["Status4a3Enum"];
             idempotency_key?: string;
             notes?: string;
             /** Format: date-time */
             readonly created_at: string;
         };
-        /**
-         * @description * `TOP_UP` - Top up
-         *     * `CHECKOUT_DEBIT` - Checkout debit
-         *     * `CHECKOUT_RELEASE` - Checkout release
-         *     * `REFUND_CREDIT` - Refund credit
-         *     * `REFERRAL_CREDIT` - Referral credit
-         *     * `ADJUSTMENT` - Adjustment
-         * @enum {string}
-         */
-        WalletTransactionKindEnum: "TOP_UP" | "CHECKOUT_DEBIT" | "CHECKOUT_RELEASE" | "REFUND_CREDIT" | "REFERRAL_CREDIT" | "ADJUSTMENT";
         WalletTransactionPage: {
             /** Format: uri */
             next: string | null;
@@ -33734,6 +33933,74 @@ export interface operations {
             };
         };
     };
+    operations_coins_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                /** @description Name or mobile. */
+                q?: string;
+                state?: "all" | "expiring" | "usable" | "waiting";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsCoinPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    operations_coins_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsCoinSummary"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     m2_operations_commercial_policy_list: {
         parameters: {
             query?: never;
@@ -34548,6 +34815,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    operations_customer_wallet_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsWalletEntryPage"];
                 };
             };
             403: {
@@ -37129,6 +37436,33 @@ export interface operations {
             };
         };
     };
+    operations_referrals_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsReferralSummary"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     operations_refunds_list: {
         parameters: {
             query?: {
@@ -38405,6 +38739,74 @@ export interface operations {
             };
         };
     };
+    operations_wallets_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                /** @description Name or mobile number. */
+                q?: string;
+                state?: "all" | "attention" | "failed" | "on_hold" | "pending" | "positive" | "zero";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsWalletPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    operations_wallets_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsWalletSummary"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     operations_withdrawals_list: {
         parameters: {
             query?: {
@@ -39310,7 +39712,8 @@ export interface operations {
             query?: {
                 /** @description Opaque page cursor from `next`. */
                 cursor?: string;
-                phone?: string;
+                /** @description Name or mobile number. */
+                q?: string;
                 status?: string;
             };
             header?: never;

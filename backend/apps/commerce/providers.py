@@ -37,6 +37,8 @@ class ProviderPayment:
     amount_paise: int
     currency: str
     status: str
+    #: The provider's own words for a declined try; blank for any other status.
+    failure_reason: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -321,6 +323,7 @@ class RazorpayPaymentProvider:
                     amount_paise=self._integer(cast(dict[str, object], item), "amount"),
                     currency=str(item["currency"]),
                     status=str(item["status"]),
+                    failure_reason=str(item.get("error_description") or ""),
                 )
             )
         return tuple(payments)
