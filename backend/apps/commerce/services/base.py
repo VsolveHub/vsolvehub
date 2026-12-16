@@ -9,6 +9,7 @@ an import cycle.
 
 from collections.abc import Iterable
 from datetime import date
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from django.conf import settings
@@ -36,6 +37,9 @@ PAYMENT_FINAL_STATES = {
     PaymentAttempt.Status.PARTIALLY_REFUNDED,
     PaymentAttempt.Status.REFUNDED,
 }
+
+if TYPE_CHECKING:
+    from apps.payouts.models import PartnerLedgerEntry
 
 
 def _allocate_exact(total: int, weights: list[int]) -> list[int]:
@@ -360,8 +364,48 @@ def _cancel_domain_booking_on_refund(*, attempt: PaymentAttempt, refund: Refund)
         "id", flat=True
     )
     for booking_id in set(booking_ids):
-        reverse_booking_earning_for_refund(
+        reversal = reverse_booking_earning_for_refund(
             booking_id=booking_id,
             refund_id=refund.id,
             actor=refund.requested_by,
         )
+        if reversal is not None:
+            _alert_if_partner_already_paid(reversal=reversal, booking_id=booking_id, refund=refund)
+
+
+#: A refund took back an earning the Partner had already been paid, or was being paid.
+REFUND_AFTER_PARTNER_PAID_CODE = "refund_after_partner_paid"
+
+
+def _alert_if_partner_already_paid(
+    *, reversal: "PartnerLedgerEntry", booking_id: UUID, refund: Refund
+) -> None:
+    """Put a refund that reaches back past a payout in front of Operations.
+
+    The reversal is right — the Partner keeps no money for a refunded job — but the money left
+    with an earlier payout, so it is recovered from the Partner's next earnings and the balance
+    can show below zero. Nobody should find that out from a negative number.
+    """
+    from apps.payouts.models import PartnerLedgerEntry  # noqa: PLC0415 - payouts imports commerce
+    from apps.payouts.selectors import partner_balance  # noqa: PLC0415
+
+    earning = reversal.corrects
+    if earning is None or earning.status not in (
+        PartnerLedgerEntry.Status.PAID,
+        PartnerLedgerEntry.Status.RESERVED,
+    ):
+        return
+    balance = partner_balance(partner_id=reversal.partner_id, now=timezone.now())
+    _open_exception(
+        kind=FinancialException.Kind.RECONCILIATION_MISMATCH,
+        code=REFUND_AFTER_PARTNER_PAID_CODE,
+        attempt=refund.payment_attempt,
+        refund=refund,
+        context={
+            "partner_id": str(reversal.partner_id),
+            "booking_id": str(booking_id),
+            "earning_status": earning.status,
+            "reversed_paise": -reversal.net_paise,
+            "partner_available_paise": balance.available_paise,
+        },
+    )

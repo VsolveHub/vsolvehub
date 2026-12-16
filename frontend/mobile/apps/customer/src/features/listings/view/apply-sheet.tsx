@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { COLOR_TOKENS, Button, Text, MAX_FONT_SCALE } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Button, Text, MAX_FONT_SCALE, ErrorAnchor, useScrollToError } from "@vsolve/mobile-ui";
 import { AlertCircle, ArrowLeft, FileText, Upload, X } from "lucide-react-native";
 
 import { isApiRequestError } from "@vsolve/api-client";
@@ -71,6 +71,8 @@ export function ApplySheet({
   }));
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const errorScroll = useScrollToError(scrollRef);
   const [serverError, setServerError] = useState<string | null>(null);
 
   // Resume file upload state
@@ -131,6 +133,8 @@ export function ApplySheet({
       router.push("/listings/my-applications" as never);
     },
     onError: (err: any) => {
+      // The banner is at the top of the sheet.
+      errorScroll.showFirstError();
       const isDuplicate =
         (isApiRequestError(err) && (err.code === "application_duplicate" || err.status === 409)) ||
         err?.status === 409 ||
@@ -171,6 +175,7 @@ export function ApplySheet({
 
     if (!result.success) {
       setFieldErrors(issuesToFieldErrors(result.error));
+      errorScroll.showFirstError();
       return;
     }
 
@@ -221,9 +226,9 @@ export function ApplySheet({
             </Pressable>
           </View>
 
-          <ScrollView className="my-3" showsVerticalScrollIndicator={false}>
+          <ScrollView ref={scrollRef} className="my-3" showsVerticalScrollIndicator={false}>
             {isAlreadySubmitted ? (
-              <View className="mb-3 rounded-2xl border border-warning/30 bg-warning-surface/90 p-4 gap-2">
+              <ErrorAnchor scroll={errorScroll} className="mb-3 rounded-2xl border border-warning/30 bg-warning-surface/90 p-4 gap-2">
                 <View className="flex-row items-center gap-2">
                   <AlertCircle size={18} color="#d97706" />
                   <Text className="text-xs font-bold text-warning-text">Application already submitted</Text>
@@ -231,18 +236,18 @@ export function ApplySheet({
                 <Text className="text-xs leading-relaxed text-warning-text">
                   {serverError || "You have already applied to this listing. Track your progress under My Applications."}
                 </Text>
-              </View>
+              </ErrorAnchor>
             ) : serverError ? (
-              <View className="mb-3 flex-row items-center gap-2 rounded-xl bg-danger/10 p-3">
+              <ErrorAnchor scroll={errorScroll} className="mb-3 flex-row items-center gap-2 rounded-xl bg-danger/10 p-3">
                 <AlertCircle size={16} color={COLOR_TOKENS.danger} />
                 <Text className="flex-1 text-xs font-semibold text-danger">{serverError}</Text>
-              </View>
+              </ErrorAnchor>
             ) : null}
 
             {step === 1 ? (
               <View className="gap-3">
                 {/* Full Name */}
-                <View className="gap-1">
+                <ErrorAnchor scroll={errorScroll} active={Boolean(fieldErrors.name)} className="gap-1">
                   <Text className="text-xs font-bold text-navy-900">Full Name *</Text>
                   <TextInput
                     maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -260,10 +265,10 @@ export function ApplySheet({
                   {fieldErrors.name ? (
                     <Text className="text-xs font-semibold text-danger">{fieldErrors.name}</Text>
                   ) : null}
-                </View>
+                </ErrorAnchor>
 
                 {/* Phone */}
-                <View className="gap-1">
+                <ErrorAnchor scroll={errorScroll} active={Boolean(fieldErrors.phone)} className="gap-1">
                   <Text className="text-xs font-bold text-navy-900">Mobile Number (10 digits) *</Text>
                   <TextInput
                     maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -283,10 +288,10 @@ export function ApplySheet({
                   {fieldErrors.phone ? (
                     <Text className="text-xs font-semibold text-danger">{fieldErrors.phone}</Text>
                   ) : null}
-                </View>
+                </ErrorAnchor>
 
                 {/* Email */}
-                <View className="gap-1">
+                <ErrorAnchor scroll={errorScroll} active={Boolean(fieldErrors.email)} className="gap-1">
                   <Text className="text-xs font-bold text-navy-900">Email Address (Optional)</Text>
                   <TextInput
                     maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -306,10 +311,10 @@ export function ApplySheet({
                   {fieldErrors.email ? (
                     <Text className="text-xs font-semibold text-danger">{fieldErrors.email}</Text>
                   ) : null}
-                </View>
+                </ErrorAnchor>
 
                 {/* Resume Upload via Document Picker */}
-                <View className="gap-1">
+                <ErrorAnchor scroll={errorScroll} active={Boolean(fieldErrors.resume_url)} className="gap-1">
                   <Text className="text-xs font-bold text-navy-900">Resume / CV (PDF, DOC, DOCX up to 5MB)</Text>
                   <View className="rounded-xl border border-line bg-canvas p-3">
                     {pickedFile || form.resume_url ? (
@@ -364,10 +369,10 @@ export function ApplySheet({
                   {fieldErrors.resume_url ? (
                     <Text className="text-xs font-semibold text-danger">{fieldErrors.resume_url}</Text>
                   ) : null}
-                </View>
+                </ErrorAnchor>
 
                 {/* Experience */}
-                <View className="gap-1">
+                <ErrorAnchor scroll={errorScroll} active={Boolean(fieldErrors.experience)} className="gap-1">
                   <Text className="text-xs font-bold text-navy-900">Experience</Text>
                   <TextInput
                     maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -381,7 +386,7 @@ export function ApplySheet({
                   {fieldErrors.experience ? (
                     <Text className="text-xs font-semibold text-danger">{fieldErrors.experience}</Text>
                   ) : null}
-                </View>
+                </ErrorAnchor>
 
                 {/* Skills */}
                 <View className="gap-1">

@@ -11,8 +11,8 @@ from django.db import connection
 from django.utils import timezone
 
 from apps.identity.models import Role, UserRole
-from apps.stay import platform, services
-from apps.stay.models import StaySubscriptionPlan, StayVisit
+from apps.stay import bookings, platform, services
+from apps.stay.models import StayInventoryHold, StaySubscriptionPlan, StayVisit
 from apps.stay.payment_policy import stay_payments_enabled
 from apps.stay.room_management import add_rooms, set_floors, starting_price
 from apps.stay.serializers import (
@@ -375,7 +375,8 @@ def test_unpriced_property_has_no_starting_price(world):
     assert starting_price(prop) is None
 
 
-def test_sold_out_property_remains_open_for_confirmed_guest_review(world, inventory):
+def test_a_booked_short_stay_can_be_reviewed_once_it_is_completed(world, inventory):
+    """Booked for dates, the property stays in search; the guest reviews after the stay."""
     prop, unit = inventory
     _open(world, prop, unit)
     guest = get_user_model().objects.create(phone_number="+919944440088", full_name="Review Guest")
@@ -383,13 +384,15 @@ def test_sold_out_property_remains_open_for_confirmed_guest_review(world, invent
         customer=guest,
         property_id=prop.id,
         unit_id=unit.id,
-        check_in=timezone.localdate() + timedelta(days=1),
+        check_in=timezone.localdate(),
         price_period="HOUR",
         stay_length=2,
     )
     services.confirm_enquiry(enquiry=enquiry, host=world["host"], room_id=unit.rooms.get().id)
-    assert not services.public_properties().filter(id=prop.id).exists()
-    assert services.public_properties(require_available=False).filter(id=prop.id).exists()
+    assert services.public_properties().filter(id=prop.id).exists()
+    assert not services.customer_can_review(customer=guest, prop=prop)
+
+    bookings.complete(hold=StayInventoryHold.objects.get(enquiry=enquiry))
     assert services.customer_can_review(customer=guest, prop=prop)
     review = services.create_stay_review(
         customer=guest, property_id=prop.id, rating=4, body="Clean room"
@@ -412,7 +415,13 @@ def test_booking_after_visit_allows_review_after_room_is_released(world, invento
         status="ACCEPTED",
     )
     assert not services.customer_can_review(customer=guest, prop=prop)
-    room = services.mark_room_booked(room=unit.rooms.get(), host=world["host"], visit=visit)
+    room = services.mark_room_booked(
+        room=unit.rooms.get(),
+        host=world["host"],
+        visit=visit,
+        check_in=timezone.localdate(),
+        check_out=timezone.localdate() + timedelta(days=2),
+    )
     services.release_room(room=room, host=world["host"])
     visit.refresh_from_db()
     assert visit.booked_at is not None

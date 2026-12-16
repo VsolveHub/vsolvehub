@@ -21,6 +21,7 @@ vi.mock("next/link", () => ({
 }));
 // The wallet panel and step-up gate load their own data and are tested on their own.
 vi.mock("@/features/loyalty/view/customer-ledger-panel", () => ({ CustomerLedgerPanel: () => null }));
+vi.mock("@/features/wallets/view/wallet-history", () => ({ WalletHistory: () => null }));
 vi.mock("@/features/finance/view/step-up-gate", () => ({ StepUpGate: () => null }));
 
 const { CustomerRecord } = await import("./customer-record");

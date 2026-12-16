@@ -1,7 +1,19 @@
 import { describeError } from "@vsolve/query/native";
-import { COLOR_TOKENS, PALETTE, Badge, Button, Dialog, EmptyState, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import {
+  COLOR_TOKENS,
+  PALETTE,
+  Badge,
+  Button,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  Skeleton,
+  Text,
+  ErrorScrollScope,
+  useScrollToError,
+} from "@vsolve/mobile-ui";
 import { Home, MapPin, MoreVertical, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react-native";
-import { useState } from "react";
+import { useState, useRef, type ComponentRef } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
@@ -196,6 +208,8 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
   const [pendingDelete, setPendingDelete] = useState<Address | null>(null);
   const [mapTouching, setMapTouching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const errorScroll = useScrollToError(scrollRef);
 
   const addresses = addressesQuery.data ?? [];
   const saveError = editing.mode === "create" ? createAddress.error : updateAddress.error;
@@ -401,6 +415,7 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
           }
         >
           <ScrollView
+            ref={scrollRef}
             scrollEnabled={!mapTouching}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
@@ -436,19 +451,21 @@ export function AddressBook({ embedded = false }: { embedded?: boolean } = {}) {
             ) : null}
 
             {step === "form" ? (
-              <AccountAddressForm
-                draft={draft}
-                onChange={setDraft}
-                onSubmit={() => void save()}
-                error={saveError}
-                isSaving={isSaving}
-                submitLabel={editing.mode === "edit" ? "Save changes" : "Save address"}
-                onCancel={closeEditor}
-                hasPin={pin !== null}
-                onRepin={() => setStep("pin")}
-                showDefaultToggle={addresses.length > 0}
-                formattedAddress={formattedAddress}
-              />
+              <ErrorScrollScope scroll={errorScroll}>
+                <AccountAddressForm
+                  draft={draft}
+                  onChange={setDraft}
+                  onSubmit={() => void save()}
+                  error={saveError}
+                  isSaving={isSaving}
+                  submitLabel={editing.mode === "edit" ? "Save changes" : "Save address"}
+                  onCancel={closeEditor}
+                  hasPin={pin !== null}
+                  onRepin={() => setStep("pin")}
+                  showDefaultToggle={addresses.length > 0}
+                  formattedAddress={formattedAddress}
+                />
+              </ErrorScrollScope>
             ) : null}
           </ScrollView>
         </Dialog>

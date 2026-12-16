@@ -1,7 +1,5 @@
 """Photos (10 MB each, real images only), review photos, and what guests see on a stay page."""
 
-from datetime import timedelta
-
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -125,13 +123,14 @@ def _customer_client(user):
 
 
 def _confirmed_stay(world, prop):
+    """A stay that has happened: reviews open once the guest has stayed (proposal 0034)."""
     enquiry = create_enquiry(
         customer=world["guest"],
         property_id=prop.id,
-        check_in=timezone.localdate() + timedelta(days=10),
+        check_in=timezone.localdate(),
         length=1,
     )
-    enquiry.status = StayEnquiry.Status.CONFIRMED
+    enquiry.status = StayEnquiry.Status.COMPLETED
     enquiry.save(update_fields=("status",))
     return enquiry
 

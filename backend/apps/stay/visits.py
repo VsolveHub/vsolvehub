@@ -243,6 +243,7 @@ def request_visit(
         raise StayStateError("This is your own property.", code="own_property")
     if not prop.visits_enabled:
         raise StayStateError("The owner isn't taking visits right now.", code="visits_off")
+    # Scheduling a visit is free; only the owner's number is paid for.
     slot = VisitSlot.objects.filter(id=_as_uuid(slot_id), property=prop).first()
     if slot is None or slot.weekday != visit_date.weekday():
         raise StayStateError(

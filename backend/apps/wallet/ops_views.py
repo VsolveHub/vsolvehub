@@ -2,6 +2,8 @@
 
 # ruff: noqa: ARG002
 
+from typing import cast
+
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -61,6 +63,7 @@ class OpsWalletAdjustmentView(APIView):
                 amount_paise=serializer.validated_data["amount_paise"],
                 reason=serializer.validated_data["reason"],
                 idempotency_key=serializer.validated_data["idempotency_key"],
+                actor=cast(User, request.user),
             )
         except (InsufficientWalletBalanceError, ValueError) as exc:
             raise ValidationError({"detail": str(exc)}) from exc

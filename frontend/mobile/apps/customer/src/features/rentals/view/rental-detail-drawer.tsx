@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, ErrorScrollScope, useScrollToError } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { ArrowRight, MapPin, ShieldCheck, Wrench, X } from "lucide-react-native";
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -21,6 +21,8 @@ export function RentalDetailDrawer({ asset, onClose }: RentalDetailDrawerProps) 
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const submitRef = useRef<(() => void) | null>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const errorScroll = useScrollToError(scrollRef);
   const [submitState, setSubmitState] = useState({
     disabled: false,
     pending: false,
@@ -89,6 +91,7 @@ export function RentalDetailDrawer({ asset, onClose }: RentalDetailDrawerProps) 
 
       {/* Scrollable Body */}
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1, minHeight: 0 }}
         contentContainerClassName="gap-4 px-5 py-4 pb-6"
         showsVerticalScrollIndicator={true}
@@ -128,13 +131,15 @@ export function RentalDetailDrawer({ asset, onClose }: RentalDetailDrawerProps) 
           </View>
         ) : null}
 
-        <RentalBookPanel
-          asset={displayAsset}
-          hideSubmitButton={true}
-          onSubmitRef={submitRef}
-          onSubmitStateChange={setSubmitState}
-          embedded={true}
-        />
+        <ErrorScrollScope scroll={errorScroll}>
+          <RentalBookPanel
+            asset={displayAsset}
+            hideSubmitButton={true}
+            onSubmitRef={submitRef}
+            onSubmitStateChange={setSubmitState}
+            embedded={true}
+          />
+        </ErrorScrollScope>
       </ScrollView>
 
       {/* Sticky Footer */}

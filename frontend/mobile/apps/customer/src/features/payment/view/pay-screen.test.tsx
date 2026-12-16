@@ -174,5 +174,7 @@ describe("PayScreen", () => {
     const discounts = await view.findAllByText("-₹50");
     expect(discounts.length).toBe(2);
     expect(await view.findByText("Paid from wallet")).toBeTruthy();
+    expect(view.getByText("Left to pay online")).toBeTruthy();
+    expect(view.getByText("₹400")).toBeTruthy();
   });
 });

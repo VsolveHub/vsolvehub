@@ -340,9 +340,43 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
         "Your booking is complete",
         "Your booking #{booking_id} is completed. Thank you for choosing V Solve Hub.",
     ),
+    "stay_contact_unlocked": (
+        "A guest unlocked your contact",
+        "Someone looking at {property_title} has your number and may call you soon.",
+    ),
+    "stay_subscription_expiring": (
+        "Your {plan_name} plan ends in {days} days",
+        "Renew to keep your listings, rooms and featured places live.",
+    ),
+    "stay_contact_credits_expiring": (
+        "Your contact credits end in {days} days",
+        "You have {credits} owner contacts left to unlock. Use them before {ends_on}.",
+    ),
+    "stay_subscription_grace": (
+        "Your {plan_name} plan has ended",
+        "Everything stays as it is for a few more days. Renew now to keep your benefits.",
+    ),
+    "stay_subscription_expired": (
+        "You're back on the free plan",
+        "Listings above the free plan's limits were paused, not deleted. Renew {plan_name} to "
+        "put them back live.",
+    ),
     "stay_enquiry_responded": (
         "Host responded to your enquiry for {property_title}",
         "{host_name} replied: {response_text}",
+    ),
+    "stay_booking_ending": (
+        "{guest_name}'s stay ends {check_out}",
+        "{guest_name} moves out of {room} at {property_title} on {check_out}. Extend the stay, "
+        "or let it end.",
+    ),
+    "stay_booking_changed": (
+        "Booking updated at {property_title}",
+        "VSolve support {change} for {guest_name} in {room}. Reason: {reason}",
+    ),
+    "stay_review_request": (
+        "How was your stay at {property_title}?",
+        "Rate your stay to help other guests choose.",
     ),
     "stay_enquiry_confirmed": (
         "Your stay is booked",

@@ -1,11 +1,11 @@
 import { Button, Input, Select } from "./stays-controls";
 // Ported from frontend/apps/partner/features/stays/view/rooms-inventory.tsx
-import { COLOR_TOKENS, Text, useT, Sheet } from "@vsolve/mobile-ui";
+import { COLOR_TOKENS, Text, useT, Sheet, useScrollToError } from "@vsolve/mobile-ui";
 import { Check, Plus } from "lucide-react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { roomError as friendlyErrorMessage , Choices, ErrorNote, FormField, Help, Toggle } from "./room-management-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { formatPaise, unitPrices } from "../model";
 import { addConfigurationRooms, editConfigurationRoom, refreshRooms, roomsKey, roomsPath, setRoomFloors, type StayProperty, type StayRoom, type StayUnit } from "../room-management-queries";
@@ -72,11 +72,17 @@ export function FloorManager({ property, open, onOpenChange }: { property: StayP
     setSelected(null); onOpenChange(false); void refreshRooms(client);
   } });
   function close(next: boolean) { if (!next) { setSelected(null); setCustom(""); setError(""); save.reset(); } onOpenChange(next); }
+  const errorScroll = useScrollToError();
+  const { showFirstError } = errorScroll;
+  const message = error || (save.error ? friendlyErrorMessage(save.error) : "");
+  useEffect(() => {
+    if (message) showFirstError();
+  }, [message, showFirstError]);
   function toggle(name: string) {
     if (floors.includes(name) && property.units?.some(u => u.rooms?.some(r => r.floor === name))) { setError("Reassign rooms before removing their floor."); return; }
     setError(""); setSelected(floors.includes(name) ? floors.filter(f => f !== name) : [...floors, name]);
   }
-  return <Sheet side="end" open={open} onOpenChange={close} title={t("stays.rooms.manageFloors53")} description={`${property.title} · Select only the floors you manage.`} footer={<View className="flex-row justify-end gap-2"><Button variant="ghost" disabled={save.isPending} onPress={() => close(false)}>{t("stays.rooms.cancel2")}</Button><Button loading={save.isPending} onPress={() => save.mutate()}>{t("stays.rooms.saveFloors54")}</Button></View>}><View className="gap-5">{choices.map(name => <Toggle key={name} label={name} checked={floors.includes(name)} onChange={() => toggle(name)} />)}<FormField label={t("stays.rooms.addAnotherFloor55")} description={t("stays.rooms.forExample6thFloorMezzanineOrTerrace56")}><Input accessibilityLabel={t("stays.rooms.addAnotherFloor55")} value={custom} maxLength={60} onChangeText={setCustom} /><Button variant="outline" onPress={() => { const name = custom.trim().replace(/\s+/g, " "); if (!name) return setError("Enter a floor name."); if (floors.some(f => f.toLocaleLowerCase() === name.toLocaleLowerCase())) return setError("This floor is already selected."); setSelected([...floors, name]); setCustom(""); setError(""); }}>{t("stays.rooms.add57")}</Button></FormField><Help>{t("stays.rooms.floorsAreAssignedToIndividualRoomsOneConfigurationCanBeUsedOnSeveralFloors58")}</Help><ErrorNote message={error || (save.error ? friendlyErrorMessage(save.error) : "")} /></View></Sheet>;
+  return <Sheet errorScroll={errorScroll} side="end" open={open} onOpenChange={close} title={t("stays.rooms.manageFloors53")} description={`${property.title} · Select only the floors you manage.`} footer={<View className="flex-row justify-end gap-2"><Button variant="ghost" disabled={save.isPending} onPress={() => close(false)}>{t("stays.rooms.cancel2")}</Button><Button loading={save.isPending} onPress={() => save.mutate()}>{t("stays.rooms.saveFloors54")}</Button></View>}><View className="gap-5">{choices.map(name => <Toggle key={name} label={name} checked={floors.includes(name)} onChange={() => toggle(name)} />)}<FormField label={t("stays.rooms.addAnotherFloor55")} description={t("stays.rooms.forExample6thFloorMezzanineOrTerrace56")}><Input accessibilityLabel={t("stays.rooms.addAnotherFloor55")} value={custom} maxLength={60} onChangeText={setCustom} /><Button variant="outline" onPress={() => { const name = custom.trim().replace(/\s+/g, " "); if (!name) return setError("Enter a floor name."); if (floors.some(f => f.toLocaleLowerCase() === name.toLocaleLowerCase())) return setError("This floor is already selected."); setSelected([...floors, name]); setCustom(""); setError(""); }}>{t("stays.rooms.add57")}</Button></FormField><Help>{t("stays.rooms.floorsAreAssignedToIndividualRoomsOneConfigurationCanBeUsedOnSeveralFloors58")}</Help><ErrorNote message={message} /></View></Sheet>;
 }
 
 export function RoomEditor({ property, rootId, editing, onClose }: { property: StayProperty; rootId: string; editing?: { unit: StayUnit; room: StayRoom }; onClose: () => void }) {
@@ -107,9 +113,15 @@ export function RoomEditor({ property, rootId, editing, onClose }: { property: S
       onClose();
     },
   });
+  const errorScroll = useScrollToError();
+  const { showFirstError } = errorScroll;
+  useEffect(() => {
+    if (mutation.error) showFirstError();
+  }, [mutation.error, showFirstError]);
   if (!selected) return null;
 
   function save() {
+    showFirstError();
     let numbers: string[];
     try {
       numbers = editing ? [number.trim()].filter(Boolean) : parseRoomNumbers(number);
@@ -129,6 +141,7 @@ export function RoomEditor({ property, rootId, editing, onClose }: { property: S
   return (
     <>
       <Sheet
+        errorScroll={errorScroll}
         side="end"
         open={!floorsOpen}
         onOpenChange={(open) => { if (!open) onClose(); }}

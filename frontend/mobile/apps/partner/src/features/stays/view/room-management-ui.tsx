@@ -1,5 +1,5 @@
 // Ported from frontend/apps/partner/features/stays/view/configuration-editor.tsx
-import { Card, COLOR_TOKENS, Field, Text, useT } from "@vsolve/mobile-ui";
+import { Card, COLOR_TOKENS, Field, Text, useT, ErrorAnchor } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { Building2, Check, Camera, Eye, LockKeyhole } from "lucide-react-native";
 import type { ReactNode } from "react";
@@ -24,7 +24,7 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
   return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked }} onPress={onChange} className={`min-h-12 flex-row items-center gap-2.5 rounded-control border px-3 py-3 ${checked ? "border-selected-line bg-selected-surface" : "border-line bg-surface"}`}><View className="size-3.5 items-center justify-center rounded border border-line-strong">{checked && <Check size={12} color={ink} />}</View><Text style={{ fontSize: 13 }} className="shrink leading-5 text-text-secondary">{label}</Text></Pressable>;
 }
 export function Help({ children }: { children: ReactNode }) { return <Text className="text-xs leading-relaxed text-text-muted">{children}</Text>; }
-export function ErrorNote({ message }: { message?: string }) { return message ? <Text accessibilityRole="alert" className="rounded-control border border-danger-text bg-danger-surface p-3 text-sm text-danger-text">{message}</Text> : null; }
+export function ErrorNote({ message }: { message?: string }) { return message ? <ErrorAnchor><Text accessibilityRole="alert" className="rounded-control border border-danger-text bg-danger-surface p-3 text-sm text-danger-text">{message}</Text></ErrorAnchor> : null; }
 export function FormField({ description, ...props }: Parameters<typeof Field>[0]) { return <View className="gap-1.5"><Field {...props} showOptional={props.showOptional ?? false} />{description && <Help>{description}</Help>}</View>; }
 export function PreviewCard({ property, name, configuration, capacity, prices, perBed = false, deposit = 0, photo, facilities }: { property: string; name: string; configuration?: string; capacity: number; prices: UnitPrice[] | null; perBed?: boolean; deposit?: number; photo?: string; facilities: string[] }) {
   const t = useT();

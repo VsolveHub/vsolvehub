@@ -137,6 +137,8 @@ class DocumentSpec:
     total_amount: str
     issuer_address: str = ""
     issuer_contact: str = ""
+    #: How the total was paid, when it was not simply one online payment.
+    payment_lines: tuple[DocumentLine, ...] = ()
     #: Money the issuer did **not** collect, disclosed under the total. An A3 booking costs far more
     #: than the fee Vsolve takes, and a document that mentioned only its own slice would leave the
     #: reader wondering where the rest went.
@@ -375,6 +377,20 @@ def render_pdf(spec: DocumentSpec) -> bytes:
         )
     )
     story.append(total)
+
+    if spec.payment_lines:
+        story.extend(
+            [
+                Spacer(1, 8 * mm),
+                KeepTogether(
+                    [
+                        Paragraph("<b>How you paid</b>", styles["body"]),
+                        Spacer(1, 1 * mm),
+                        _rows(spec.payment_lines, styles),
+                    ]
+                ),
+            ]
+        )
 
     if spec.context_lines:
         story.extend(

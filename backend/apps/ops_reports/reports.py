@@ -339,6 +339,8 @@ PAYMENT_PURPOSE_LABELS = {
     "A7_RENTAL_BOOKING": "Rental booking",
     "A9_STAY_SUBSCRIPTION": "Stay plan",
     "RIDE_CAPTAIN_PASS": "Ride captain pass",
+    "A9_STAY_CONTACT_PLAN": "Stay contact plan",
+    "A9_STAY_FEATURED_SLOT": "Stay featured slot",
 }
 
 

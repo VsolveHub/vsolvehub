@@ -1,5 +1,5 @@
 import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
-import { describeError } from "@vsolve/query/native";
+import { describeError, walletTransactionStatus } from "@vsolve/query/native";
 import {
   Badge,
   COLOR_TOKENS,
@@ -360,6 +360,7 @@ function WalletTransactionList({ transactions }: { transactions: WalletTransacti
       <View>
         {transactions.map((txn, index) => {
           const meta = txnMeta(txn.kind);
+          const status = walletTransactionStatus(txn);
           return (
             <View
               key={txn.id}
@@ -378,10 +379,8 @@ function WalletTransactionList({ transactions }: { transactions: WalletTransacti
                 <View className="min-w-0 flex-1">
                   <View className="flex-row flex-wrap items-center gap-2">
                     <Text className="text-sm font-semibold text-navy-900">{meta.label}</Text>
-                    {txn.status ? (
-                      <Badge tone={txn.status === "CAPTURED" ? "success" : txn.status === "RESERVED" ? "warning" : "neutral"}>
-                        {txn.status === "CAPTURED" ? "Captured" : txn.status}
-                      </Badge>
+                    {status ? (
+                      <Badge tone={status.tone}>{status.label}</Badge>
                     ) : null}
                   </View>
                   <Text className="mt-0.5 text-xs text-text-muted">{formatDate(txn.created_at)}</Text>

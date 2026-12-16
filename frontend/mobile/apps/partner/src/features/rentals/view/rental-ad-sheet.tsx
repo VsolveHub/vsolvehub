@@ -1,9 +1,20 @@
 // Ported from frontend/apps/partner/features/rentals/view/rentals-workspace.tsx
-import { Button, COLOR_TOKENS, Dialog, QuantityStepper, Text, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
+import {
+  Button,
+  COLOR_TOKENS,
+  Dialog,
+  QuantityStepper,
+  Text,
+  MAX_FONT_SCALE,
+  useT,
+  ErrorAnchor,
+  ErrorScrollScope,
+  useScrollToError,
+} from "@vsolve/mobile-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { Camera, MapPin, Trash2, X } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, type ComponentRef } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { isApiRequestError } from "@vsolve/api-client";
@@ -102,6 +113,9 @@ export function RentalAdSheet({
   const [structuredFields, setStructuredFields] = useState<Record<string, string>>({});
   const [otherModeFields, setOtherModeFields] = useState<Record<string, boolean>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const errorScroll = useScrollToError(scrollRef);
+  const { showFirstError } = errorScroll;
 
   // Taxonomy queries
   const taxonomyQuery = useQuery({
@@ -374,6 +388,7 @@ export function RentalAdSheet({
     },
     onError: (err: Error) => {
       setFormError(err?.message || "Failed to save rental ad. Please check all fields.");
+      showFirstError();
     },
   });
 
@@ -409,6 +424,8 @@ export function RentalAdSheet({
   };
 
   const handleSubmit = () => {
+    // The banner is at the top of a long sheet and the button at the bottom.
+    showFirstError();
     if (!title.trim()) {
       setFormError("Add a title for your rental equipment.");
       return;
@@ -456,11 +473,15 @@ export function RentalAdSheet({
       title={editingAsset ? "Edit Rental Ad" : "Post Rental Equipment"}
       description={t("screens.offerToolsMachineryToVerifiedCustomers")}
     >
-      <ScrollView className="max-h-[80vh] gap-4 py-2" showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} className="max-h-[80vh] gap-4 py-2" showsVerticalScrollIndicator={false}>
         {formError ? (
-          <View className="rounded-xl bg-danger/10 p-3">
-            <Text className="text-xs font-semibold text-danger">{formError}</Text>
-          </View>
+          <ErrorScrollScope scroll={errorScroll}>
+            <ErrorAnchor>
+              <View className="rounded-xl bg-danger/10 p-3">
+                <Text className="text-xs font-semibold text-danger">{formError}</Text>
+              </View>
+            </ErrorAnchor>
+          </ErrorScrollScope>
         ) : null}
 
         {/* Taxonomy Picker (Only in create mode) */}

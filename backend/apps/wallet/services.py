@@ -1,9 +1,12 @@
 """Wallet domain services and concurrency-safe transaction operations (ADR-0010)."""
 
+from datetime import timedelta
 from uuid import UUID
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Sum
+from django.utils import timezone
 
 from apps.commerce.models import Order, PaymentAttempt
 from apps.identity.models import User
@@ -61,6 +64,7 @@ def credit_wallet(
     notes: str = "",
     payment_attempt: PaymentAttempt | None = None,
     order: Order | None = None,
+    adjusted_by: User | None = None,
 ) -> WalletTransaction:
     """Credit funds to customer wallet. Concurrency-safe, append-only."""
     if amount_paise <= 0:
@@ -87,6 +91,7 @@ def credit_wallet(
         notes=notes,
         payment_attempt=payment_attempt,
         order=order,
+        adjusted_by=adjusted_by,
     )
 
 
@@ -188,8 +193,12 @@ def adjust_wallet(
     amount_paise: int,
     reason: str,
     idempotency_key: str,
+    actor: User,
 ) -> WalletTransaction:
-    """Append-only operations adjustment. A reason is required. Debits cannot cross zero."""
+    """Append-only operations adjustment by `actor`. A reason is required.
+
+    Debits cannot cross zero.
+    """
     if not reason.strip():
         raise ValueError("An adjustment reason is required.")
     if amount_paise == 0:
@@ -208,6 +217,7 @@ def adjust_wallet(
             kind=WalletTransaction.Kind.ADJUSTMENT,
             idempotency_key=idempotency_key,
             notes=reason,
+            adjusted_by=actor,
         )
     locked = WalletAccount.objects.select_for_update().get(id=wallet.id)
     if locked.available_balance_paise < abs(amount_paise):
@@ -219,6 +229,7 @@ def adjust_wallet(
         status=WalletTransaction.Status.CAPTURED,
         idempotency_key=idempotency_key,
         notes=reason,
+        adjusted_by=actor,
     )
 
 
@@ -260,6 +271,7 @@ def initiate_wallet_top_up(
         purpose=PaymentAttempt.Purpose.WALLET_TOP_UP,
         amount_paise=amount_paise,
         idempotency_key=f"wallet-top-up:{wallet.id}:{idempotency_key or UUID(int=0)}",
+        expires_at=timezone.now() + timedelta(seconds=settings.WALLET_TOP_UP_WINDOW_SECONDS),
     )
 
     WalletTransaction.objects.create(
@@ -276,13 +288,20 @@ def initiate_wallet_top_up(
 
 @transaction.atomic
 def complete_wallet_top_up_payment(*, payment_attempt_id: UUID) -> None:
-    """Transition pending top-up transaction to CAPTURED upon gateway confirmation."""
+    """Transition a top-up transaction to CAPTURED upon gateway confirmation.
+
+    A RELEASED top-up is credited too: its window closed, then the gateway reported that the
+    Customer had paid. The money arrived, so the wallet gets it.
+    """
     txn = (
         WalletTransaction.objects.select_for_update()
         .filter(
             payment_attempt_id=payment_attempt_id,
             kind=WalletTransaction.Kind.TOP_UP,
-            status=WalletTransaction.Status.RESERVED,
+            status__in=(
+                WalletTransaction.Status.RESERVED,
+                WalletTransaction.Status.RELEASED,
+            ),
         )
         .first()
     )

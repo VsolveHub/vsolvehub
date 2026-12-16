@@ -1,8 +1,46 @@
 from django.urls import path
 
+from apps.stay import booking_views as bv
+from apps.stay import monetisation_views as mv
 from apps.stay import money, platform_views, views
 
 urlpatterns = [
+    # Offline bookings and review moderation (proposal 0034).
+    path("partner/stays/bookings", bv.PartnerStayBookingCollectionView.as_view()),
+    path(
+        "partner/stays/bookings/<uuid:booking_id>/<slug:action>",
+        bv.PartnerStayBookingActionView.as_view(),
+    ),
+    path("ops/stays/bookings", bv.OpsStayBookingCollectionView.as_view()),
+    path(
+        "ops/stays/bookings/<uuid:booking_id>/<slug:action>", bv.OpsStayBookingActionView.as_view()
+    ),
+    path("stays/<uuid:property_id>/reviews", bv.StayReviewListView.as_view()),
+    path("ops/stays/reviews", bv.OpsStayReviewCollectionView.as_view()),
+    path("ops/stays/reviews/<uuid:review_id>/<slug:action>", bv.OpsStayReviewActionView.as_view()),
+    # Monetisation (before the `stays/<key>` catch-all).
+    path("stays/contact-plans", mv.StayContactPlanListView.as_view()),
+    path("stays/<uuid:property_id>/contact", mv.StayContactView.as_view()),
+    path("stays/<uuid:property_id>/unlock", mv.StayUnlockView.as_view()),
+    path("me/stay-contact-plans", mv.MyStayContactPlanPurchaseView.as_view()),
+    path("me/stay-contact-balance", mv.MyStayContactBalanceView.as_view()),
+    path("me/stay-unlocks", mv.MyStayUnlocksView.as_view()),
+    path("me/stay-unlocks/<uuid:unlock_id>/flag", mv.MyStayUnlockFlagView.as_view()),
+    path("partner/stays/featured-slots", mv.PartnerFeaturedSlotCollectionView.as_view()),
+    path(
+        "partner/stays/featured-slots/<uuid:slot_id>/assign",
+        mv.PartnerFeaturedSlotAssignView.as_view(),
+    ),
+    path("ops/stays/contact-plans", mv.OpsStayContactPlanCollectionView.as_view()),
+    path("ops/stays/contact-plans/<uuid:plan_id>", mv.OpsStayContactPlanDetailView.as_view()),
+    path("ops/stays/monetization-settings", mv.OpsStayMonetizationSettingsView.as_view()),
+    path("ops/stays/pricing-history", mv.OpsStayPricingHistoryView.as_view()),
+    path("ops/stays/unlocks", mv.OpsStayUnlockCollectionView.as_view()),
+    path(
+        "ops/stays/unlocks/<uuid:unlock_id>/replace-credit",
+        mv.OpsStayUnlockReplaceCreditView.as_view(),
+    ),
+    path("ops/stays/subscriptions", mv.OpsStaySubscriptionCollectionView.as_view()),
     path("partner/stays/spaces/<uuid:space_id>", platform_views.PartnerStaySpaceView.as_view()),
     path(
         "me/stay-reservations/<uuid:reservation_id>", platform_views.StayBookingDetailView.as_view()
@@ -239,6 +277,16 @@ urlpatterns = [
         "partner/stays/subscription",
         views.PartnerStaySubscriptionView.as_view(),
         name="partner-stay-subscription",
+    ),
+    path(
+        "partner/stays/subscription/trial",
+        views.PartnerStayTrialView.as_view(),
+        name="partner-stays-subscription-trial",
+    ),
+    path(
+        "partner/stays/payments",
+        views.PartnerStayPaymentsView.as_view(),
+        name="partner-stay-payments",
     ),
     # Last: "stays/<key>" would otherwise swallow fixed addresses such as "stays/reviews".
     path("stays/<str:key>", views.StayDetailView.as_view(), name="stay-detail"),

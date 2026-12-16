@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { signedRupeesToPaise } from "./queries";
+import { rupees, signedRupeesToPaise } from "./queries";
 
 describe("wallet adjustment amount", () => {
   it("reads signed rupees as paise", () => {
@@ -13,5 +13,12 @@ describe("wallet adjustment amount", () => {
     expect(signedRupeesToPaise("abc")).toBeNull();
     expect(signedRupeesToPaise("1.999")).toBeNull();
     expect(signedRupeesToPaise("")).toBeNull();
+  });
+});
+
+describe("rupees", () => {
+  it("shows paise as two digits, and only when there are any", () => {
+    expect(rupees(200_050)).toBe("₹2,000.50");
+    expect(rupees(10_000)).toBe("₹100");
   });
 });

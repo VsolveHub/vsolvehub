@@ -701,3 +701,6 @@ export type {
 // The job board rules the website and the app share.
 export * from "./job-board";
 export { BROWSE_PAGE_SIZE } from "./paged-list";
+
+export { walletTransactionStatus } from "./wallet-status";
+export type { WalletTransactionStatus } from "./wallet-status";

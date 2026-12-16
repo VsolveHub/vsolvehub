@@ -1,5 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, COLOR_TOKENS, QuantityStepper, Text, TouchDatePicker, useMaxFontScale, useToast } from "@vsolve/mobile-ui";
+import {
+  Button,
+  COLOR_TOKENS,
+  QuantityStepper,
+  Text,
+  TouchDatePicker,
+  useMaxFontScale,
+  useToast,
+  ErrorAnchor,
+  useShowFirstError,
+} from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { AlertCircle, Calendar, CheckCircle2, ShieldCheck, Store, Truck } from "lucide-react-native";
 import { type MutableRefObject, useEffect, useState } from "react";
@@ -98,6 +108,11 @@ export function RentalBookPanel({
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const showFirstError = useShowFirstError();
+  // A refusal from the server arrives later, and is said in the banner at the top of this panel.
+  useEffect(() => {
+    if (error) showFirstError();
+  }, [error, showFirstError]);
   const [loginOpen, setLoginOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [pickupPickerOpen, setPickupPickerOpen] = useState(false);
@@ -265,6 +280,8 @@ export function RentalBookPanel({
   const handleConfirm = () => {
     if (blockBooking) return;
     setError(null);
+    // Also when the same message as before comes back. Does nothing if no banner goes up.
+    showFirstError();
     if (!startDate || !endDate) {
       setError("Please select both start and end rental dates.");
       return;
@@ -375,10 +392,12 @@ export function RentalBookPanel({
       ) : null}
 
       {error ? (
-        <View className="flex-row items-center gap-2 rounded-xl bg-danger/10 p-3">
-          <AlertCircle size={16} color={COLOR_TOKENS.danger} />
-          <Text className="flex-1 text-xs font-medium text-danger">{error}</Text>
-        </View>
+        <ErrorAnchor>
+          <View className="flex-row items-center gap-2 rounded-xl bg-danger/10 p-3">
+            <AlertCircle size={16} color={COLOR_TOKENS.danger} />
+            <Text className="flex-1 text-xs font-medium text-danger">{error}</Text>
+          </View>
+        </ErrorAnchor>
       ) : null}
 
       {/* Date selectors */}

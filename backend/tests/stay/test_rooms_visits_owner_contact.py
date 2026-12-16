@@ -24,7 +24,8 @@ from apps.catalog.models import (
 from apps.identity.models import Role, UserRole
 from apps.notifications.models import NotificationIntent
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
-from apps.stay.models import Room, StayEnquiry, StayVisit, Unit
+from apps.stay import inventory
+from apps.stay.models import Room, StayEnquiry, StayInventoryHold, StayVisit, Unit
 from apps.stay.serializers import StayEnquirySerializer, StayVisitSerializer
 from apps.stay.services import (
     StayStateError,
@@ -132,6 +133,22 @@ def _room(unit: Unit, number: str) -> Room:
     return Room.objects.get(unit=unit, number=number)
 
 
+def _book(room: Room, host, **extra) -> Room:
+    """A walk-in tenant from today, with no move-out date yet (a monthly PG)."""
+    fields = {
+        "check_in": timezone.localdate(),
+        "check_out": None,
+        "occupant_name": "Walk-in tenant",
+        "guest_phone": "+919811112222",
+    }
+    fields.update(extra)
+    return mark_room_booked(room=room, host=host, **fields)
+
+
+def _hold(room: Room) -> StayInventoryHold | None:
+    return inventory.current_hold(room)
+
+
 def _client(user, role_code: str):
     role, _ = Role.objects.get_or_create(code=role_code, defaults={"name": role_code.title()})
     UserRole.objects.get_or_create(user=user, role=role, revoked_at=None)
@@ -225,12 +242,13 @@ def test_booking_room_101_lowers_the_available_count_and_release_restores_it(wor
     _prop, unit = _live(world)
     room = _room(unit, "101")
 
-    mark_room_booked(room=room, host=world["host"], occupant_name="Walk-in tenant")
+    _book(room, world["host"])
     unit.refresh_from_db()
-    room.refresh_from_db()
 
-    assert room.status == Room.Status.BOOKED
-    assert room.occupant_name == "Walk-in tenant"
+    hold = _hold(room)
+    assert hold is not None
+    assert hold.guest_name == "Walk-in tenant"
+    assert hold.source == StayInventoryHold.Source.MANUAL
     assert unit.available_count == TWO_ROOMS
     assert unit.quantity == THREE_ROOMS
 
@@ -240,31 +258,35 @@ def test_booking_room_101_lowers_the_available_count_and_release_restores_it(wor
 
 
 @pytest.mark.django_db
-def test_switching_a_room_off_hides_it_and_booked_rooms_cannot_be_switched(world):
+def test_switching_a_room_off_hides_it_and_keeps_the_bookings_it_has(world):
     _prop, unit = _live(world)
 
     set_room_available(room=_room(unit, "102"), host=world["host"], available=False)
     unit.refresh_from_db()
     assert unit.available_count == TWO_ROOMS
 
-    booked = mark_room_booked(room=_room(unit, "101"), host=world["host"])
-    with pytest.raises(StayStateError) as exc:
-        set_room_available(room=booked, host=world["host"], available=False)
-    assert exc.value.code == "room_booked"
+    booked = _book(_room(unit, "101"), world["host"])
+    set_room_available(room=booked, host=world["host"], available=False)
+    assert _hold(booked) is not None
 
 
 @pytest.mark.django_db
-def test_a_fully_booked_property_leaves_guest_search_and_refuses_enquiries(world):
+def test_a_property_booked_today_stays_in_search_for_other_dates(world):
+    """Rooms are booked for dates, so a room taken today can still be enquired for later."""
     prop, unit = _live(world)
     for number in ("101", "102", "103"):
-        mark_room_booked(room=_room(unit, number), host=world["host"])
+        _book(
+            _room(unit, number), world["host"], check_out=timezone.localdate() + timedelta(days=30)
+        )
     unit.refresh_from_db()
 
-    assert unit.is_active is False
-    assert not public_properties().filter(id=prop.id).exists()
+    assert unit.is_active is True
+    assert unit.available_count == 0
+    assert public_properties().filter(id=prop.id).exists()
 
     release_room(room=_room(unit, "102"), host=world["host"])
-    assert public_properties().filter(id=prop.id).exists()
+    unit.refresh_from_db()
+    assert unit.available_count == 1
 
 
 @pytest.mark.django_db
@@ -274,7 +296,7 @@ def test_guests_cannot_enquire_about_a_booked_out_room_type(world):
         prop=prop, host=world["host"], name="Double", nightly_rate_paise=RENT, room_numbers=["201"]
     )
     for number in ("101", "102", "103"):
-        mark_room_booked(room=_room(unit, number), host=world["host"])
+        _book(_room(unit, number), world["host"])
 
     with pytest.raises(StayStateError) as exc:
         create_enquiry(
@@ -284,7 +306,7 @@ def test_guests_cannot_enquire_about_a_booked_out_room_type(world):
             check_in=timezone.localdate() + timedelta(days=7),
             length=3,
         )
-    assert exc.value.code == "room_unavailable"
+    assert exc.value.code == "dates_unavailable"
 
 
 @pytest.mark.django_db
@@ -294,20 +316,21 @@ def test_mark_as_booked_from_an_enquiry_books_the_chosen_room(world):
     room = _room(unit, "103")
 
     confirm_enquiry(enquiry=enquiry, host=world["host"], room_id=room.id)
-    room.refresh_from_db()
     unit.refresh_from_db()
     enquiry.refresh_from_db()
 
     assert enquiry.status == StayEnquiry.Status.CONFIRMED
-    assert room.status == Room.Status.BOOKED
-    assert room.booked_enquiry_id == enquiry.id
-    assert room.occupant_name == "Priya Guest"
-    assert unit.available_count == TWO_ROOMS
+    hold = StayInventoryHold.objects.get(enquiry=enquiry)
+    assert hold.room_id == room.id
+    assert hold.status == StayInventoryHold.Status.ACTIVE
+    assert (hold.check_in, hold.check_out) == (enquiry.check_in, enquiry.check_out)
+    # Held from the move-in a week ahead, so the room is still free today.
+    assert unit.available_count == THREE_ROOMS
     assert NotificationIntent.objects.filter(template_code="stay_enquiry_confirmed").exists()
 
 
 @pytest.mark.django_db
-def test_a_booked_room_cannot_be_given_to_a_second_enquiry(world):
+def test_a_booked_room_cannot_be_given_to_a_second_enquiry_for_the_same_dates(world):
     prop, unit = _live(world)
     room = _room(unit, "101")
     confirm_enquiry(enquiry=_enquire(world, prop), host=world["host"], room_id=room.id)
@@ -316,7 +339,7 @@ def test_a_booked_room_cannot_be_given_to_a_second_enquiry(world):
         confirm_enquiry(
             enquiry=_enquire(world, prop, "other_guest"), host=world["host"], room_id=room.id
         )
-    assert exc.value.code == "room_already_booked"
+    assert exc.value.code == "room_dates_taken"
 
 
 @pytest.mark.django_db
@@ -327,21 +350,19 @@ def test_cancelling_a_booked_enquiry_frees_its_room(world):
     confirm_enquiry(enquiry=enquiry, host=world["host"], room_id=room.id)
 
     cancel_enquiry(enquiry=enquiry, actor=world["host"], as_host=True)
-    room.refresh_from_db()
-    unit.refresh_from_db()
 
-    assert room.status == Room.Status.AVAILABLE
-    assert room.booked_enquiry_id is None
-    assert unit.available_count == THREE_ROOMS
+    hold = StayInventoryHold.objects.get(enquiry=enquiry)
+    assert hold.status == StayInventoryHold.Status.RELEASED
+    assert _hold(room) is None
 
 
 @pytest.mark.django_db
 def test_rooms_that_are_booked_or_last_cannot_be_removed(world):
     prop, unit = _live(world)
-    booked = mark_room_booked(room=_room(unit, "101"), host=world["host"])
+    booked = _book(_room(unit, "101"), world["host"])
     with pytest.raises(StayStateError) as exc:
         delete_room(room=booked, host=world["host"])
-    assert exc.value.code == "room_booked"
+    assert exc.value.code == "room_has_bookings"
 
     single = create_unit(
         prop=prop, host=world["host"], name="Suite", nightly_rate_paise=RENT, room_numbers=["301"]
@@ -359,7 +380,7 @@ def test_rooms_that_are_booked_or_last_cannot_be_removed(world):
 def test_changing_the_count_adds_or_removes_free_rooms_only(world):
     _prop, unit = _live(world)
     for number in ("101", "102"):
-        mark_room_booked(room=_room(unit, number), host=world["host"])
+        _book(_room(unit, number), world["host"])
 
     with pytest.raises(StayStateError) as exc:
         update_unit(unit=unit, host=world["host"], quantity=1)
@@ -368,13 +389,13 @@ def test_changing_the_count_adds_or_removes_free_rooms_only(world):
     update_unit(unit=unit, host=world["host"], quantity=5)
     unit.refresh_from_db()
     assert unit.quantity == 5
-    assert unit.available_count == THREE_ROOMS
+    assert unit.available_count == THREE_ROOMS  # 103 plus the two new rooms
 
 
 @pytest.mark.django_db
 def test_owner_summary_counts_rooms_reviews_and_open_requests(world):
     prop, unit = _live(world)
-    mark_room_booked(room=_room(unit, "101"), host=world["host"])
+    _book(_room(unit, "101"), world["host"])
     set_room_available(room=_room(unit, "102"), host=world["host"], available=False)
     _enquire(world, prop)
 
@@ -647,10 +668,19 @@ def test_mark_booked_after_a_visit_records_the_visitor(world):
     )
     accept_visit(visit=visit, host=world["host"])
 
-    room = mark_room_booked(room=_room(unit, "102"), host=world["host"], visit=visit)
+    room = mark_room_booked(
+        room=_room(unit, "102"),
+        host=world["host"],
+        visit=visit,
+        check_in=day,
+        check_out=None,
+    )
 
-    assert room.booked_visit_id == visit.id
-    assert room.occupant_name == "Priya Guest"
+    hold = StayInventoryHold.objects.get(visit=visit)
+    assert hold.room_id == room.id
+    assert hold.source == StayInventoryHold.Source.VISIT
+    visit.refresh_from_db()
+    assert visit.booked_at is not None
 
 
 # --- the API routes -------------------------------------------------------------------------
@@ -676,9 +706,18 @@ def test_owner_api_sets_hours_manages_rooms_and_answers_visits(world):
 
     room_id = _room(unit, "101").id
     booked = owner.post(
-        f"/api/v1/partner/stays/rooms/{room_id}/book", {"occupant_name": "Anil"}, format="json"
+        f"/api/v1/partner/stays/rooms/{room_id}/book",
+        {
+            "occupant_name": "Anil",
+            "guest_phone": "+919811113333",
+            "check_in": timezone.localdate().isoformat(),
+            "check_out": None,
+        },
+        format="json",
     )
+    assert booked.status_code == 200, booked.data
     assert booked.data["status"] == "BOOKED"
+    assert booked.data["bookings"][0]["guest_name"] == "Anil"
     off = owner.patch(
         f"/api/v1/partner/stays/rooms/{_room(unit, '102').id}", {"available": False}, format="json"
     )

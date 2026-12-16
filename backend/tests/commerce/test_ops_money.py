@@ -122,7 +122,8 @@ def test_stays_count_only_captured_plans_net_of_refunds() -> None:
 
     body = _get("/api/v1/ops/stays/money").json()
     totals = {row["key"]: row["value"] for row in body["totals"]}
-    plan = body["plans"][0]
+    # The seeded owner plans (Starter, Growth, Premium) are listed too, with no purchases.
+    plan = next(row for row in body["plans"] if row["id"] == str(basic.id))
 
     assert totals["revenue"] == 49900 - 10000
     assert totals["purchases"] == 1

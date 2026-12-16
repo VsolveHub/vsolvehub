@@ -22,6 +22,7 @@ import {
   type StayPropertyAction,
   type StayTaxonomyVariant,
 } from "@/features/stays/queries";
+import { planErrorText } from "@/features/stays/view/plan-errors";
 
 import { PropertyPhotoCarousel } from "./property-photo-carousel";
 import { SidewaysHint } from "./sideways-hint";
@@ -42,6 +43,7 @@ type Panel = "details" | "photos" | "visits" | null;
 type DetailsDraft = {
   title: string;
   location: string;
+  address: string;
   description: string;
   houseRules: string;
   minStay: string;
@@ -54,6 +56,7 @@ function detailsFrom(property: StayProperty, variant: StayTaxonomyVariant | unde
   return {
     title: property.title,
     location: property.location_text ?? "",
+    address: property.address ?? "",
     description: property.description ?? "",
     houseRules: property.house_rules ?? "",
     minStay: String(property.min_stay_nights ?? 1),
@@ -150,7 +153,8 @@ export function PropertyCard({
       setActionError(null);
       invalidate();
     },
-    onError: (err: unknown) => setActionError(friendlyErrorMessage(err)),
+    onError: (err: unknown) =>
+      setActionError(planErrorText(err, t) ?? friendlyErrorMessage(err)),
   });
 
   const saveDetails = useMutation({
@@ -218,6 +222,7 @@ export function PropertyCard({
     saveDetails.mutate({
       title: details.title.trim(),
       location_text: details.location.trim(),
+      address: details.address.trim(),
       description: details.description.trim(),
       house_rules: details.houseRules.trim(),
       min_stay_nights: minStay,
@@ -258,7 +263,16 @@ export function PropertyCard({
         </div>
         <div className="flex flex-col gap-3 p-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-            <p className="min-w-0 break-words text-lg font-semibold text-navy-900 sm:pt-1">{property.title}</p>
+            <div className="min-w-0 sm:pt-1">
+              <p className="break-words text-lg font-semibold text-navy-900">
+                {property.title}
+                {property.is_featured ? (
+                  <Badge tone="warning" className="ml-2 align-middle">
+                    {t("stays.plans.featuredBadge")}
+                  </Badge>
+                ) : null}
+              </p>
+            </div>
             {/* One clear next step on the left, everything else under Manage on the right. Its menu
                 hangs from Manage's right edge, so on a phone it opens on the right side, inside the
                 card, instead of running off the left of the screen. */}
@@ -319,6 +333,26 @@ export function PropertyCard({
               })}
             </p>
             {note ? <p className="text-xs text-text-secondary">{note}</p> : null}
+            {property.unlocks_30d > 0 ? (
+              <p className="text-xs font-semibold text-success-text">
+                {t("stays.plans.unlocks30d", { n: property.unlocks_30d })}
+              </p>
+            ) : null}
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={Boolean(property.contact_consent_at)}
+                disabled={act.isPending}
+                onChange={(e) => act.mutate(e.target.checked ? "share-contact" : "stop-sharing-contact")}
+              />
+              <span>
+                <span className="font-semibold text-text">{t("stays.consent.label")}</span>
+                <span className="block text-xs text-text-secondary">
+                  {property.contact_consent_at ? t("stays.consent.onHelp") : t("stays.consent.offHelp")}
+                </span>
+              </span>
+            </label>
             {(property.moderation_status === "REJECTED" || property.moderation_status === "REMOVED") &&
             property.moderation_reason ? (
               <p className="text-sm text-danger-text">{property.moderation_reason}</p>
@@ -349,6 +383,14 @@ export function PropertyCard({
               />
             </Field>
           </div>
+          <Field label={t("stays.plans.addressLabel")} description={t("stays.plans.addressHelp")} showOptional>
+            <Input
+              id={`address-${property.id}`}
+              value={details.address}
+              maxLength={300}
+              onChange={(e) => setDetails({ ...details, address: e.target.value })}
+            />
+          </Field>
           <SchemaQuestions
             idPrefix={`details-${property.id}`}
             schema={variant?.property_schema}

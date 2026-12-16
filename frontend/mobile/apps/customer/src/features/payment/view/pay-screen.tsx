@@ -345,6 +345,14 @@ export function PayScreen({ groupId }: { groupId: string }) {
                 </Text>
               </View>
             ) : null}
+            <View className="flex-row justify-between">
+              <Text className="text-sm font-semibold text-text">
+                {phase === "paid" ? "Paid online" : "Left to pay online"}
+              </Text>
+              <Text className="text-sm font-semibold tabular-nums text-text">
+                {formatMoney(attempt.razorpay_amount_paise)}
+              </Text>
+            </View>
           </View>
         ) : null}
         <AllocationList attempt={attempt} group={group} />

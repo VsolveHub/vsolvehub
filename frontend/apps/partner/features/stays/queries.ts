@@ -79,6 +79,14 @@ export type StayPhotoUpload = {
 
 export type StayReservation = Schemas["StayReservation"] & { status: NonNullable<Schemas["StayReservation"]["status"]> };
 export type StaySpace = Schemas["StaySpace"];
+export type StayBooking = Schemas["StayBooking"];
+export type StayBookingAction = "extend" | "set_move_out" | "complete" | "cancel" | "no_show";
+export type BookingBody = {
+  room_id: string | null;
+  bed: number | null;
+  check_in: string | null;
+  check_out: string | null;
+};
 
 export async function fetchPartnerDefaultLocation(): Promise<string> {
   try {
@@ -267,7 +275,14 @@ export async function updatePartnerStayUnit(
   return data as StayUnit;
 }
 
-export type StayPropertyAction = "publish" | "pause" | "resume" | "archive" | "restore";
+export type StayPropertyAction =
+  | "publish"
+  | "pause"
+  | "resume"
+  | "archive"
+  | "restore"
+  | "share-contact"
+  | "stop-sharing-contact";
 
 export async function partnerStayPropertyAction(
   propertyId: string,
@@ -295,18 +310,60 @@ export async function respondPartnerStayEnquiry(
   return data as StayEnquiry;
 }
 
-/** The host spoke to the guest and the stay is agreed; `roomId` is the room they take. */
+/**
+ * The host spoke to the guest and the stay is agreed: the room (and bed) they take, for the
+ * move-in to move-out dates. An empty move-out on a monthly stay is open-ended.
+ */
 export async function confirmPartnerStayEnquiry(
   enquiryId: string,
-  roomId?: string | null,
+  booking: BookingBody,
 ): Promise<StayEnquiry> {
   const data = await request(() =>
     getApiClient().POST("/api/v1/partner/stays/enquiries/{enquiry_id}/confirm", {
       params: { path: { enquiry_id: enquiryId } },
-      body: { room_id: roomId ?? null },
+      body: { ...booking, open_ended: booking.check_out === null },
     }),
   );
   return data as StayEnquiry;
+}
+
+/** The host's bookings: `current` (booked, upcoming and ongoing) or `past`. */
+export function fetchPartnerStayBookingsPage(cursor?: string, tab: "current" | "past" | "all" = "current") {
+  return request(() =>
+    getApiClient().GET("/api/v1/partner/stays/bookings", { params: { query: { cursor, tab } } }),
+  );
+}
+
+/** A walk-in, phone or other offline guest. No account needed; payment stays with the host. */
+export function createPartnerManualBooking(input: {
+  property_id: string;
+  guest_name: string;
+  guest_phone: string;
+  note?: string;
+} & BookingBody): Promise<StayBooking> {
+  return request(() =>
+    getApiClient().POST("/api/v1/partner/stays/bookings", {
+      body: {
+        ...input,
+        room_id: input.room_id ?? "",
+        check_in: input.check_in ?? "",
+        note: input.note ?? "",
+      },
+    }),
+  );
+}
+
+export function partnerStayBookingAction(
+  bookingId: string,
+  action: StayBookingAction,
+  checkOut?: string | null,
+): Promise<StayBooking> {
+  return request(() =>
+    getApiClient().POST("/api/v1/partner/stays/bookings/{booking_id}/{action}", {
+      params: { path: { booking_id: bookingId, action: action.replace(/_/g, "-") } },
+      body: { check_out: checkOut ?? null },
+    }),
+  );
 }
 
 /** "3 months", "1 night" — how long the guest asked to stay. */
@@ -618,15 +675,34 @@ export async function setPartnerStayFloors(propertyId: string, floors: string[])
 }
 
 /** `book` marks the room Booked; `release` makes a booked room available again. */
+/**
+ * `book`: after a visit (`visit_id`) or for an offline guest (name and mobile), for the dates.
+ * `release`: the guest staying today moved out; their stay is completed.
+ */
 export async function partnerStayRoomAction(
   roomId: string,
   action: "book" | "release",
-  input: { occupant_name?: string; visit_id?: string | null } = {},
+  input: {
+    occupant_name?: string;
+    guest_phone?: string;
+    visit_id?: string | null;
+    bed?: number | null;
+    check_in?: string | null;
+    check_out?: string | null;
+  } = {},
 ): Promise<StayRoom> {
   return request(() =>
     getApiClient().POST("/api/v1/partner/stays/rooms/{room_id}/{action}", {
       params: { path: { room_id: roomId, action } },
-      body: { occupant_name: input.occupant_name ?? "", visit_id: input.visit_id ?? null },
+      body: {
+        occupant_name: input.occupant_name ?? "",
+        guest_phone: input.guest_phone ?? "",
+        visit_id: input.visit_id ?? null,
+        bed: input.bed ?? null,
+        check_in: input.check_in ?? null,
+        check_out: input.check_out ?? null,
+        note: "",
+      },
     }),
   );
 }

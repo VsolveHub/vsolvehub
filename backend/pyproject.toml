@@ -84,6 +84,8 @@ addopts = [
 ]
 markers = [
   "integration: requires PostgreSQL and Redis",
+  "contact_gate: keep the Stays unlock-before-reserve rule on (tests/conftest.py)",
+  "plan_limits: keep the Stays plan property and room limits on (tests/conftest.py)",
 ]
 
 [tool.coverage.run]

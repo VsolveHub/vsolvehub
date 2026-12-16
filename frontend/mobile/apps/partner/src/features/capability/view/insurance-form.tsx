@@ -1,6 +1,19 @@
 // Ported from frontend/apps/partner/features/capability/view/insurance-form.tsx
-import { Badge, Button, Card, ErrorState, Field, Input, Readout, Text, formatMoney, useT } from "@vsolve/mobile-ui";
-import { useState } from "react";
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  Field,
+  Input,
+  Readout,
+  Text,
+  formatMoney,
+  useT,
+  ErrorAnchor,
+  useShowFirstError,
+} from "@vsolve/mobile-ui";
+import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import type { InsuranceField, InsuranceProblem, InsuranceView } from "../adapters/insurance";
@@ -49,6 +62,10 @@ export function InsuranceForm({
   const [coversWc, setCoversWc] = useState(current?.coversWorkmenCompensation ?? false);
   const [validFrom, setValidFrom] = useState(current?.validFrom ?? "");
   const [validTo, setValidTo] = useState(current?.validTo ?? "");
+  const showFirstError = useShowFirstError();
+  useEffect(() => {
+    if (submitError) showFirstError();
+  }, [submitError, showFirstError]);
 
   return (
     <Card className="p-5">
@@ -104,13 +121,15 @@ export function InsuranceForm({
         </Pressable>
 
         {submitError ? (
-          <ErrorState inline title={t("apply.editor.saveFailed.title")} message={submitError} severity="error" />
+          <ErrorAnchor>
+            <ErrorState inline title={t("apply.editor.saveFailed.title")} message={submitError} severity="error" />
+          </ErrorAnchor>
         ) : null}
 
         <Button
           loading={pending}
           loadingLabel={t("common.saving")}
-          onPress={() =>
+          onPress={() => {
             onSubmit({
               insurerName,
               policyReference,
@@ -118,8 +137,10 @@ export function InsuranceForm({
               coversWorkmenCompensation: coversWc,
               validFrom,
               validTo,
-            })
-          }
+            });
+            // Does nothing when the parent found no problem.
+            showFirstError();
+          }}
         >
           {current ? "Update declaration" : "Save declaration"}
         </Button>

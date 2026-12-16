@@ -7,6 +7,8 @@ import uuid
 from typing import Any
 
 from django.conf import settings
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.db import models
 
 from apps.foundation.slugs import slug_base, unique_slug
@@ -25,6 +27,36 @@ def stay_ad_upload_to(instance: models.Model, filename: str) -> str:
 
 def stay_review_upload_to(instance: models.Model, filename: str) -> str:
     return _unified_stay_review_upload_to(instance, filename)
+
+
+#: Who a property is for, as the first word of its public title ("Boys PG in Gachibowli").
+_AUDIENCE_WORDS = {
+    "BACHELOR_MALE": "Boys",
+    "MALE": "Boys",
+    "BOYS": "Boys",
+    "BACHELOR_FEMALE": "Girls",
+    "FEMALE": "Girls",
+    "GIRLS": "Girls",
+    "FAMILY": "Family",
+}
+
+
+def public_title(prop: Property) -> str:
+    """The name guests see before unlocking the owner's contact: kind of stay and area.
+
+    The host's own title can carry the building or owner name, so it is shown only after an
+    unlock. This is derived, never stored, so it follows edits to the category or area.
+    """
+    kind = ""
+    if prop.variant_id:
+        service = getattr(prop.variant, "service", None)
+        kind = str(getattr(service, "name", "") or getattr(prop.variant, "name", "") or "")
+    kind = kind.strip() or "Stay"
+    fields = prop.structured_fields if isinstance(prop.structured_fields, dict) else {}
+    audience = _AUDIENCE_WORDS.get(str(fields.get("tenant_preference") or "").strip().upper(), "")
+    area = (prop.location_text or "").split(",")[0].strip()
+    title = f"{audience} {kind}".strip()
+    return f"{title} in {area}" if area else title
 
 
 class Property(models.Model):
@@ -59,6 +91,9 @@ class Property(models.Model):
     slug = models.SlugField(max_length=100, unique=True, editable=False)
     description = models.TextField(blank=True)
     location_text = models.CharField(max_length=180, blank=True)
+    #: The full street address. Private: a guest sees it only after unlocking the owner's
+    #: contact (`StayContactUnlock`). ``location_text`` stays the public area name.
+    address = models.CharField(max_length=300, blank=True, default="")
     #: The host's map pin. Both or neither; a property from before pins existed has neither.
     #: Guests see it only rounded to an area (`apps.locations.pins.AREA_DECIMALS`): the public
     #: listing names the area and city, never the building.
@@ -82,6 +117,9 @@ class Property(models.Model):
     #: The host's switch for "Schedule a visit". Guests can only ask for a visit when this is on
     #: and the property has at least one visiting slot.
     visits_enabled = models.BooleanField(default=True)
+    #: When the owner agreed that customers who unlock this listing may see their name, number
+    #: and address. A listing cannot go live without it, and withdrawing it takes the listing down.
+    contact_consent_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -96,9 +134,10 @@ class Property(models.Model):
         return self.title
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        # A readable, stable web address, set once (see apps.foundation.slugs).
+        # A readable, stable web address, set once (see apps.foundation.slugs). Built from the
+        # public title, never the property's real name: the name is shown only after unlock.
         if not self.slug:
-            base = slug_base(self.title, self.location_text, fallback="stay")
+            base = slug_base(public_title(self), "", fallback="stay")
             self.slug = unique_slug(type(self), base, exclude_pk=self.pk)
             if kwargs.get("update_fields") is not None:
                 kwargs["update_fields"] = {*kwargs["update_fields"], "slug"}
@@ -268,6 +307,10 @@ class StayEnquiry(models.Model):
         EXPIRED = "EXPIRED", "Expired"
         CONFIRMED = "CONFIRMED", "Confirmed"
         CANCELLED = "CANCELLED", "Cancelled"
+        #: The stay happened and is over (the host completed it, or its move-out passed).
+        COMPLETED = "COMPLETED", "Completed"
+        #: The host marked it booked, but the guest never moved in.
+        NO_SHOW = "NO_SHOW", "No show"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="enquiries")
@@ -387,6 +430,10 @@ class StayVisit(models.Model):
         DECLINED = "DECLINED", "Not accepted"
         CANCELLED = "CANCELLED", "Cancelled"
         EXPIRED = "EXPIRED", "Expired"
+        #: The guest booked a room after the visit, stayed, and the stay is over.
+        COMPLETED = "COMPLETED", "Completed"
+        #: The guest booked a room after the visit but never moved in.
+        NO_SHOW = "NO_SHOW", "No show"
 
     class DeclineReason(models.TextChoices):
         ROOM_UNAVAILABLE = "ROOM_UNAVAILABLE", "Room unavailable"
@@ -565,14 +612,24 @@ class StayReview(models.Model):
     customer = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="stay_reviews"
     )
+
+    class Status(models.TextChoices):
+        PUBLISHED = "PUBLISHED", "Published"
+        #: Not shown and not counted: its booking was cancelled or a no-show, or Ops hid it.
+        HIDDEN = "HIDDEN", "Hidden"
+
     rating = models.PositiveSmallIntegerField()
     body = models.TextField(blank=True)
     comment = models.TextField(blank=True)
     image_urls = models.JSONField(default=list, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PUBLISHED)
+    hidden_reason = models.CharField(max_length=240, blank=True, default="")
+    hidden_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ("-created_at",)
+        indexes = [models.Index(fields=("property", "status"), name="stay_review_property_status")]
         constraints = [
             models.UniqueConstraint(
                 fields=["customer", "enquiry"],
@@ -590,6 +647,161 @@ class StayReview(models.Model):
         elif not self.comment and self.body:
             self.comment = self.body
         super().save(*args, **kwargs)
+
+
+class StayManualBooking(models.Model):
+    """A guest the host booked directly: a walk-in, a phone call, a booking made elsewhere.
+
+    The guest needs no account and is never messaged. Money the host collects stays outside
+    VSolve. The room and dates live on the booking's :class:`StayInventoryHold`.
+    """
+
+    class Status(models.TextChoices):
+        BOOKED = "BOOKED", "Booked"
+        COMPLETED = "COMPLETED", "Completed"
+        CANCELLED = "CANCELLED", "Cancelled"
+        NO_SHOW = "NO_SHOW", "No show"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="manual_bookings")
+    guest_name = models.CharField(max_length=120)
+    guest_phone = models.CharField(max_length=20)
+    note = models.CharField(max_length=480, blank=True, default="")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.BOOKED)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self) -> str:
+        return f"manual-booking:{self.pk}"
+
+
+class StayInventoryHold(models.Model):
+    """One room, or one bed of a shared room, taken for a date range by an offline booking.
+
+    The single record of who has a room when, for enquiry, visit and manual bookings. Paid
+    online reservations keep their own dated record; ``apps.stay.inventory`` reads both under one
+    lock, so no source can take a room another holds. ``check_out`` is exclusive (a guest leaving
+    on the 20th and one arriving on the 20th do not clash) and empty for an open-ended monthly
+    stay. A released hold keeps its dates as the booking's history.
+    """
+
+    class Status(models.TextChoices):
+        ACTIVE = "ACTIVE", "Active"
+        RELEASED = "RELEASED", "Released"
+
+    class Source(models.TextChoices):
+        ENQUIRY = "ENQUIRY", "Enquiry"
+        VISIT = "VISIT", "Visit"
+        MANUAL = "MANUAL", "Manual"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="holds")
+    unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="holds")
+    room = models.ForeignKey(Room, on_delete=models.PROTECT, related_name="holds")
+    #: 1-based bed in a shared room ("Bed A" is 1). Empty means the whole room.
+    bed = models.PositiveSmallIntegerField(null=True, blank=True)
+    check_in = models.DateField()
+    check_out = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    source = models.CharField(max_length=10, choices=Source.choices)
+    enquiry = models.ForeignKey(
+        StayEnquiry, null=True, blank=True, on_delete=models.PROTECT, related_name="holds"
+    )
+    visit = models.ForeignKey(
+        StayVisit, null=True, blank=True, on_delete=models.PROTECT, related_name="holds"
+    )
+    manual = models.OneToOneField(
+        StayManualBooking, null=True, blank=True, on_delete=models.PROTECT, related_name="hold"
+    )
+    #: Who is staying, for the host's own reference.
+    guest_name = models.CharField(max_length=120, blank=True, default="")
+    #: Carried over from before dated bookings: the host should set the real dates.
+    needs_dates = models.BooleanField(default=False)
+    ending_reminder_sent_at = models.DateTimeField(null=True, blank=True)
+    review_requested_at = models.DateTimeField(null=True, blank=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("check_in", "created_at")
+        indexes = [
+            models.Index(fields=("room", "status", "check_in"), name="stay_hold_room_status"),
+            models.Index(fields=("property", "status"), name="stay_hold_property_status"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(source="ENQUIRY", enquiry__isnull=False, visit__isnull=True)
+                    & models.Q(manual__isnull=True)
+                )
+                | (
+                    models.Q(source="VISIT", visit__isnull=False, enquiry__isnull=True)
+                    & models.Q(manual__isnull=True)
+                )
+                | (
+                    models.Q(source="MANUAL", manual__isnull=False, enquiry__isnull=True)
+                    & models.Q(visit__isnull=True)
+                ),
+                name="stay_hold_one_source",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(check_out__isnull=True)
+                | models.Q(check_out__gt=models.F("check_in")),
+                name="stay_hold_dates_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(bed__isnull=True) | models.Q(bed__gte=1),
+                name="stay_hold_bed_positive",
+            ),
+            # Backstops for the room lock in ``inventory.hold_inventory``: the same whole room, or
+            # the same bed, is never held twice for overlapping dates. A bed against the whole
+            # room cannot be written as a constraint; the lock covers that.
+            ExclusionConstraint(
+                name="stay_hold_whole_room_no_overlap",
+                expressions=[
+                    ("room", RangeOperators.EQUAL),
+                    (
+                        models.Func(
+                            models.F("check_in"),
+                            models.F("check_out"),
+                            models.Value("[)"),
+                            function="DATERANGE",
+                            output_field=DateRangeField(),
+                        ),
+                        RangeOperators.OVERLAPS,
+                    ),
+                ],
+                condition=models.Q(status="ACTIVE", bed__isnull=True),
+            ),
+            ExclusionConstraint(
+                name="stay_hold_bed_no_overlap",
+                expressions=[
+                    ("room", RangeOperators.EQUAL),
+                    ("bed", RangeOperators.EQUAL),
+                    (
+                        models.Func(
+                            models.F("check_in"),
+                            models.F("check_out"),
+                            models.Value("[)"),
+                            function="DATERANGE",
+                            output_field=DateRangeField(),
+                        ),
+                        RangeOperators.OVERLAPS,
+                    ),
+                ],
+                condition=models.Q(status="ACTIVE", bed__isnull=False),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"hold:{self.pk}"
 
 
 class UnitReservation(models.Model):
@@ -726,9 +938,17 @@ class StaySubscriptionPlan(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     code = models.SlugField(max_length=80, unique=True)
     name = models.CharField(max_length=120)
+    #: The monthly price, before GST.
     price_paise = models.PositiveBigIntegerField()
     duration_days = models.PositiveSmallIntegerField(default=30)
+    #: Prices for 3 and 12 months, before GST. Null: the plan is not sold for that period.
+    quarterly_price_paise = models.PositiveBigIntegerField(null=True, blank=True)
+    annual_price_paise = models.PositiveBigIntegerField(null=True, blank=True)
     max_properties = models.PositiveSmallIntegerField(default=2)  # 0 = unlimited
+    #: Rooms across all the host's live properties, counted apart from properties. 0 = unlimited.
+    max_rooms = models.PositiveSmallIntegerField(default=0)
+    #: Featured slots that come with the plan and end with it (after its grace period).
+    included_featured_slots = models.PositiveSmallIntegerField(default=0)
     capabilities = models.JSONField(default=list, blank=True)
     details = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
@@ -750,6 +970,13 @@ class StaySubscription(models.Model):
         EXPIRED = "EXPIRED", "Expired"
         CANCELLED = "CANCELLED", "Cancelled"
 
+    class Period(models.TextChoices):
+        MONTHLY = "MONTHLY", "Monthly"
+        QUARTERLY = "QUARTERLY", "Quarterly"
+        ANNUAL = "ANNUAL", "Annual"
+        #: The one free introductory trial an owner may take.
+        TRIAL = "TRIAL", "Trial"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     host = models.ForeignKey(
         "partners.PartnerProfile", on_delete=models.PROTECT, related_name="stay_subscriptions"
@@ -767,6 +994,10 @@ class StaySubscription(models.Model):
     status = models.CharField(
         max_length=24, choices=Status.choices, default=Status.PENDING_ACTIVATION
     )
+    period = models.CharField(max_length=10, choices=Period.choices, default=Period.MONTHLY)
+    #: What was charged: the plan's price for the period, and the GST on it. Zero for a trial.
+    base_paise = models.PositiveBigIntegerField(default=0)
+    gst_paise = models.PositiveBigIntegerField(default=0)
     starts_at = models.DateTimeField(null=True, blank=True)
     ends_at = models.DateTimeField(null=True, blank=True)
     grace_ends_at = models.DateTimeField(null=True, blank=True)
@@ -775,6 +1006,274 @@ class StaySubscription(models.Model):
 
     class Meta:
         ordering = ("-created_at", "id")
+        constraints = [
+            # Once per owner account, whatever happens to the trial afterwards.
+            models.UniqueConstraint(
+                fields=("host",), condition=models.Q(period="TRIAL"), name="stay_one_trial_per_host"
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.host_id}:{self.plan_id}:{self.status}"
+
+
+# ---------------------------------------------------------------------------------------------
+# Monetisation: customers unlock an owner's contact; hosts pay for more listings and visibility.
+# ---------------------------------------------------------------------------------------------
+
+
+class StayMonetizationSettings(models.Model):
+    """The few numbers Operations can change without a release. One row, created on first read.
+
+    Prices of plans live on the plan rows themselves. Changing a value here never shortens what
+    someone has already paid for: passes, subscriptions and slots carry their own end dates.
+    """
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    #: Unique owners a verified customer may unlock free, once per account.
+    free_contacts = models.PositiveSmallIntegerField(default=2)
+    daily_unlock_limit = models.PositiveSmallIntegerField(default=20)
+    #: The permanent Free plan: what a host without a paid plan or trial may have live.
+    free_property_limit = models.PositiveSmallIntegerField(default=1)
+    free_room_limit = models.PositiveSmallIntegerField(default=2)
+    grace_days = models.PositiveSmallIntegerField(default=0)
+    #: The introductory trial: this plan, free, for these days, once per owner. Off when either
+    #: is unset or zero.
+    trial_plan = models.ForeignKey(
+        StaySubscriptionPlan, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    trial_days = models.PositiveSmallIntegerField(default=30)
+    #: GST added to every Stays purchase, in basis points (1800 = 18%). Set after CA review.
+    gst_enabled = models.BooleanField(default=True)
+    gst_rate_bps = models.PositiveSmallIntegerField(default=1800)
+    #: The two featured options a host can buy: a long one and a short one. Prices before GST.
+    featured_slot_price_paise = models.PositiveIntegerField(default=29900)
+    featured_slot_days = models.PositiveSmallIntegerField(default=30)
+    featured_short_price_paise = models.PositiveIntegerField(default=9900)
+    featured_short_days = models.PositiveSmallIntegerField(default=7)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "stay monetization settings"
+        constraints = [
+            models.CheckConstraint(condition=models.Q(id=1), name="stay_monetization_singleton"),
+            models.CheckConstraint(
+                condition=models.Q(
+                    featured_slot_price_paise__gt=0, featured_short_price_paise__gt=0
+                ),
+                name="stay_monetization_slot_price_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    featured_slot_days__gt=0, featured_short_days__gt=0, grace_days__gte=0
+                ),
+                name="stay_monetization_days_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(gst_rate_bps__lte=5000), name="stay_monetization_gst_sane"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return "Stay monetization settings"
+
+
+class StayContactPlan(models.Model):
+    """What a customer can buy once the free contacts are used: N unlocks valid for D days."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    code = models.SlugField(max_length=60, unique=True)
+    name = models.CharField(max_length=80)
+    price_paise = models.PositiveIntegerField()
+    credits = models.PositiveSmallIntegerField()
+    validity_days = models.PositiveSmallIntegerField()
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("sort_order", "price_paise", "id")
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(price_paise__gt=0, credits__gt=0, validity_days__gt=0),
+                name="stay_contact_plan_values_positive",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class StayContactPass(models.Model):
+    """Credits a customer holds. Bought with a plan, or granted by Operations (``plan`` null)."""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Awaiting payment"
+        ACTIVE = "ACTIVE", "Active"
+        EXPIRED = "EXPIRED", "Expired"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="stay_contact_passes"
+    )
+    plan = models.ForeignKey(
+        StayContactPlan, null=True, blank=True, on_delete=models.PROTECT, related_name="passes"
+    )
+    payment_attempt = models.OneToOneField(
+        "commerce.PaymentAttempt",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="stay_contact_pass",
+    )
+    #: The property the customer was looking at when they paid: unlocked on capture.
+    unlock_property = models.ForeignKey(
+        Property, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    credits_total = models.PositiveSmallIntegerField()
+    #: What was charged, before and as GST. Zero for credits Operations granted.
+    base_paise = models.PositiveIntegerField(default=0)
+    gst_paise = models.PositiveIntegerField(default=0)
+    credits_used = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at", "id")
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(credits_used__lte=models.F("credits_total")),
+                name="stay_contact_pass_credits_within_total",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(status="ACTIVE")
+                | models.Q(starts_at__isnull=False, ends_at__isnull=False),
+                name="stay_contact_pass_active_has_window",
+            ),
+        ]
+        indexes = [models.Index(fields=("customer", "status", "ends_at"))]
+
+    def __str__(self) -> str:
+        return f"{self.customer_id}:{self.credits_used}/{self.credits_total}"
+
+    @property
+    def credits_remaining(self) -> int:
+        return max(0, int(self.credits_total) - int(self.credits_used))
+
+
+class StayContactUnlock(models.Model):
+    """A customer may see this property's owner, name, phone and address. Permanent."""
+
+    class Source(models.TextChoices):
+        FREE = "FREE", "Free contact"
+        PLAN = "PLAN", "Plan credit"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="stay_contact_unlocks"
+    )
+    property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name="contact_unlocks")
+    source = models.CharField(max_length=8, choices=Source.choices)
+    contact_pass = models.ForeignKey(
+        StayContactPass, null=True, blank=True, on_delete=models.PROTECT, related_name="unlocks"
+    )
+    #: The customer said the number was wrong; Operations checks and may replace the credit.
+    flagged_at = models.DateTimeField(null=True, blank=True)
+    flag_reason = models.CharField(max_length=240, blank=True, default="")
+    credit_replaced_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("customer", "property"), name="stay_contact_unlock_once"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(source="FREE", contact_pass__isnull=True)
+                | models.Q(source="PLAN", contact_pass__isnull=False),
+                name="stay_contact_unlock_source_matches_pass",
+            ),
+        ]
+        indexes = [models.Index(fields=("customer", "created_at"))]
+
+    def __str__(self) -> str:
+        return f"{self.customer_id}:{self.property_id}"
+
+
+class StayFeaturedSlot(models.Model):
+    """One featured place in search, holding at most one of the host's properties.
+
+    ``INCLUDED`` slots come with a host plan and end with it; ``PAID`` slots are bought one at a
+    time and keep their own end date.
+    """
+
+    class Source(models.TextChoices):
+        INCLUDED = "INCLUDED", "Included in plan"
+        PAID = "PAID", "Purchased"
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Awaiting payment"
+        ACTIVE = "ACTIVE", "Active"
+        EXPIRED = "EXPIRED", "Expired"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    host = models.ForeignKey(
+        "partners.PartnerProfile", on_delete=models.PROTECT, related_name="stay_featured_slots"
+    )
+    source = models.CharField(max_length=10, choices=Source.choices)
+    subscription = models.ForeignKey(
+        StaySubscription,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="featured_slots",
+    )
+    payment_attempt = models.OneToOneField(
+        "commerce.PaymentAttempt",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="stay_featured_slot",
+    )
+    property = models.ForeignKey(
+        Property, null=True, blank=True, on_delete=models.SET_NULL, related_name="featured_slots"
+    )
+    assigned_at = models.DateTimeField(null=True, blank=True)
+    #: For a bought slot: how long it runs once paid, and what was charged before and as GST.
+    days = models.PositiveSmallIntegerField(default=30)
+    base_paise = models.PositiveIntegerField(default=0)
+    gst_paise = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("ends_at", "created_at", "id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("property",),
+                condition=models.Q(status="ACTIVE", property__isnull=False),
+                name="stay_featured_slot_one_per_property",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(source="INCLUDED", subscription__isnull=False)
+                | models.Q(source="PAID", payment_attempt__isnull=False),
+                name="stay_featured_slot_source_valid",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(status="ACTIVE")
+                | models.Q(starts_at__isnull=False, ends_at__isnull=False),
+                name="stay_featured_slot_active_has_window",
+            ),
+        ]
+        indexes = [models.Index(fields=("host", "status", "ends_at"))]
+
+    def __str__(self) -> str:
+        return f"{self.host_id}:{self.source}:{self.status}"

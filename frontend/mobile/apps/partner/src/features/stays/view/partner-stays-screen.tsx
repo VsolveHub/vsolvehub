@@ -1,6 +1,15 @@
 import { Badge, Button } from "./stays-controls";
-import { EmptyState, ErrorState, Spinner, Text, cn, useT } from "@vsolve/mobile-ui";
-import { useCallback, useMemo, useState } from "react";
+import {
+  EmptyState,
+  ErrorState,
+  Spinner,
+  Text,
+  cn,
+  useT,
+  ErrorScrollScope,
+  useScrollToError,
+} from "@vsolve/mobile-ui";
+import { useCallback, useMemo, useState, useRef, type ComponentRef } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -120,28 +129,32 @@ export function PartnerStaysScreen({
     void summaryQuery.refetch();
   };
 
+  // A card's "Edit details" form reaches this through `useShowFirstError`.
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const errorScroll = useScrollToError(scrollRef);
   const properties = useMemo(() => propertiesQuery.data ?? [], [propertiesQuery.data]);
   const current = properties.filter((p) => p.listing_status !== "ARCHIVED");
   const archived = properties.filter((p) => p.listing_status === "ARCHIVED");
 
   const propertyCard = (property: StayProperty) => (
-    <PropertyCard
-      key={property.id}
-      property={property}
-      variant={variantById.get(variantIdOf(property))}
-      onManageRooms={(p) => router.push(`/stays/properties/${p.id}/rooms`)}
-      onVisitingHours={(p) => {
-        setVisitingHoursProperty(p);
-        setVisitingHoursSheetOpen(true);
-      }}
-    />
+    <ErrorScrollScope key={property.id} scroll={errorScroll}>
+      <PropertyCard
+        property={property}
+        variant={variantById.get(variantIdOf(property))}
+        onManageRooms={(p) => router.push(`/stays/properties/${p.id}/rooms`)}
+        onVisitingHours={(p) => {
+          setVisitingHoursProperty(p);
+          setVisitingHoursSheetOpen(true);
+        }}
+      />
+    </ErrorScrollScope>
   );
 
   const allReservations = useMemo(() => reservationsQuery.data ?? [], [reservationsQuery.data]);
 
   return (
     <View className="flex-1 bg-canvas">
-      <ScrollView showsVerticalScrollIndicator={false}
+      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false}
         className="flex-1"
         contentContainerClassName="mx-auto w-full max-w-5xl gap-4 px-4 py-4 pb-24"
         // "Edit details" opens inside a card: a tap on Save with the keyboard up still saves.

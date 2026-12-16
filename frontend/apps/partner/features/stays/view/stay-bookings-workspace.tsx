@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage, usePagedList } from "@vsolve/query";
-import { Badge, Button, Card, EmptyState, LoadMore, formatDate, formatMoney, useT } from "@vsolve/ui";
+import { Badge, Button, Card, LoadMore, formatDate, formatMoney, useT } from "@vsolve/ui";
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@/lib/api/browser";
 import { ChevronRight } from "lucide-react";
@@ -21,9 +21,14 @@ import {
   stayReservationTone,
 } from "@/features/stays/view/stay-record-sheets";
 import { SectionNav } from "@/features/workspace/view/section-nav";
+import { StayBookingsList } from "@/features/stays/view/stay-bookings-list";
 
 /**
- * Paid stay reservations — the half of a host's stay inbox that has money in it.
+ * Everyone booked into the host's rooms (proposal 0034): Current and Past tabs of dated
+ * bookings from enquiries, visits and "+ Add booking", then paid online reservations, shown
+ * only when the host has any (stays launch enquiry-only).
+ *
+ * Paid stay reservations — the part of a host's stay inbox that has money in it.
  *
  * Split out of `stays-workspace.tsx` alongside enquiries. The card every row
  * opens carries the guest's name, number, the amounts and the check-in history,
@@ -36,6 +41,7 @@ export function PartnerStayBookingsWorkspace() {
   const sections = useStaySections();
   const qc = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<"current" | "past">("current");
 
   const reservations = usePagedList(["partner-stays", "reservations"], (cursor) =>
     fetchPartnerStayReservationsPage(cursor),
@@ -79,18 +85,33 @@ export function PartnerStayBookingsWorkspace() {
 
       <SectionNav label={t("stays.sections.ariaLabel")} items={sections} />
 
+      <div role="tablist" aria-label={t("stays.bookings.heading")} className="flex gap-2">
+        {(["current", "past"] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={`min-h-10 rounded-full border px-4 text-sm font-semibold ${
+              tab === key
+                ? "border-navy-900 bg-navy-900 text-white"
+                : "border-line bg-surface text-navy-900 hover:bg-surface-muted"
+            }`}
+          >
+            {key === "current" ? t("stays.bookings.tabCurrent") : t("stays.bookings.tabPast")}
+          </button>
+        ))}
+      </div>
+      <StayBookingsList key={tab} tab={tab} />
+
+      {reservations.items.length > 0 || reservations.error ? (
       <Card>
+        <h2 className="mb-3 text-base font-bold text-navy-900">{t("stays.bookings.paidHeading")}</h2>
         {approval.error ? <p role="alert" className="text-sm text-danger-text">{friendlyErrorMessage(approval.error)}</p> : null}
         {reservations.isLoading ? <p className="text-sm text-text-secondary">{t("common.loading")}</p> : null}
         {reservations.error ? (
           <p className="text-sm text-danger-text">{friendlyErrorMessage(reservations.error)}</p>
-        ) : null}
-        {!reservations.isLoading && reservations.items.length === 0 ? (
-          <EmptyState
-            compact
-            title={t("stays.bookings.emptyTitle")}
-            description={t("stays.bookings.emptyDescription")}
-          />
         ) : null}
 
         <ul className="flex flex-col gap-3">
@@ -138,6 +159,7 @@ export function PartnerStayBookingsWorkspace() {
           onLoadMore={reservations.loadMore}
         />
       </Card>
+      ) : null}
 
       <StayReservationDetailSheet
         reservation={selected}

@@ -42,6 +42,7 @@ function order(overrides: Partial<Schemas["Order"]> = {}): Schemas["Order"] {
     status: "CONFIRMED",
     version: 1,
     total: money(32800),
+    payment_split: null,
     bookings: [],
     tax_documents: [taxDocument()],
     created_at: "2026-11-29T15:24:00Z",
@@ -122,6 +123,68 @@ describe("Receipt", () => {
     expect(screen.getByText("Platform fee")).toBeInTheDocument();
     expect(screen.getByText("Total paid")).toBeInTheDocument();
     expect(screen.getAllByText("₹328").length).toBeGreaterThan(0);
+  });
+
+  it("shows the wallet money and the online payment behind the total", async () => {
+    serve(
+      paidGroup,
+      order({
+        payment_split: {
+          coins_used: 0,
+          coin_discount: money(0),
+          wallet: money(10000),
+          online: money(22800),
+          paid: money(32800),
+        },
+      }),
+    );
+    renderReceipt();
+
+    expect(await screen.findByRole("heading", { name: "How you paid" })).toBeInTheDocument();
+    expect(screen.getByText("From your wallet").nextElementSibling).toHaveTextContent("₹100");
+    expect(screen.getByText("Paid online").nextElementSibling).toHaveTextContent("₹228");
+    expect(screen.getByText("Total paid").nextElementSibling).toHaveTextContent("₹328");
+    expect(screen.queryByText(/V Coins/)).not.toBeInTheDocument();
+  });
+
+  it("counts V Coins as a discount, never as money paid", async () => {
+    serve(
+      paidGroup,
+      order({
+        payment_split: {
+          coins_used: 100,
+          coin_discount: money(1000),
+          wallet: money(31800),
+          online: money(0),
+          paid: money(31800),
+        },
+      }),
+    );
+    renderReceipt();
+
+    expect((await screen.findByText("Bill total")).nextElementSibling).toHaveTextContent("₹328");
+    expect(screen.getByText("V Coins discount (100 coins)").nextElementSibling).toHaveTextContent("−₹10");
+    expect(screen.getByText("Total paid").nextElementSibling).toHaveTextContent("₹318");
+    expect(screen.queryByText("Paid online")).not.toBeInTheDocument();
+  });
+
+  it("adds no split to a plain online payment", async () => {
+    serve(
+      paidGroup,
+      order({
+        payment_split: {
+          coins_used: 0,
+          coin_discount: money(0),
+          wallet: money(0),
+          online: money(32800),
+          paid: money(32800),
+        },
+      }),
+    );
+    renderReceipt();
+
+    expect(await screen.findByText("Total paid")).toBeInTheDocument();
+    expect(screen.queryByText("How you paid")).not.toBeInTheDocument();
   });
 
   it("claims nothing the issuer cannot: no legal entity, address, GST or tax invoice", async () => {

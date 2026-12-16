@@ -1,7 +1,20 @@
 // Ported from frontend/apps/customer/features/booking/view/address-stage.tsx
 import type { Schemas } from "@vsolve/api-client";
-import { COLOR_TOKENS, Badge, Button, Dialog, EmptyState, Field, Input, Spinner, Text, cn } from "@vsolve/mobile-ui";
-import { useRef, useState, type ReactNode } from "react";
+import {
+  COLOR_TOKENS,
+  Badge,
+  Button,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  Spinner,
+  Text,
+  cn,
+  ErrorScrollScope,
+  useScrollToError,
+} from "@vsolve/mobile-ui";
+import { useRef, useState, type ReactNode, type ComponentRef } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
@@ -124,6 +137,8 @@ export function AddressStage({
   /** A finger is on the map, so the dialog's scroll stands still while it drags. */
   const [mapTouching, setMapTouching] = useState(false);
   const addFormRef = useRef<AddressFormHandle>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const errorScroll = useScrollToError(scrollRef);
   const editingAddress = addresses.find((address) => address.id === pendingAddressId) ?? selectedAddress;
   const draft =
     editedDraft.addressId === editingAddress?.id ? editedDraft.value : toEditableAddress(editingAddress);
@@ -296,6 +311,7 @@ export function AddressStage({
         }
       >
         <ScrollView
+          ref={scrollRef}
           scrollEnabled={!mapTouching}
           keyboardShouldPersistTaps="handled"
           contentContainerClassName="py-2"
@@ -359,17 +375,19 @@ export function AddressStage({
               </View>
               {addNew ? (
                 <View style={{ display: mode === "add" ? "flex" : "none" }}>
-                  <AddressForm
-                    key={addFormKey}
-                    formRef={addFormRef}
-                    initial={addDraft}
-                    showPinnedBanner
-                    onSubmit={(request) => void handleCreate(request)}
-                    saveError={addNew.createError}
-                    onPostalCodeChange={addNew.onPostalCodeChange}
-                    serviceability={addNew.draftServiceability}
-                    isCheckingServiceability={addNew.isCheckingDraftServiceability}
-                  />
+                  <ErrorScrollScope scroll={errorScroll}>
+                    <AddressForm
+                      key={addFormKey}
+                      formRef={addFormRef}
+                      initial={addDraft}
+                      showPinnedBanner
+                      onSubmit={(request) => void handleCreate(request)}
+                      saveError={addNew.createError}
+                      onPostalCodeChange={addNew.onPostalCodeChange}
+                      serviceability={addNew.draftServiceability}
+                      isCheckingServiceability={addNew.isCheckingDraftServiceability}
+                    />
+                  </ErrorScrollScope>
                 </View>
               ) : null}
             </>

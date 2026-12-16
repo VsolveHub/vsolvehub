@@ -237,6 +237,9 @@ def test_a_receipt_names_each_charge_once_and_lists_nothing_charged_at_nothing()
     spec = order_invoice_spec(invoice)
 
     assert [line.label for line in spec.lines] == ["Switch / Socket Repair", "Platform fee"]
+    # One plain online payment: the total says it all, so no "How you paid".
+    assert spec.total_label == "Total paid"
+    assert spec.payment_lines == ()
     assert invoice.lines.aggregate(total=Sum("total_paise"))["total"] == order.total_paise
 
     # A document issued before this keeps its ₹0 top-up row and its "x 1" label; the PDF still
@@ -371,7 +374,7 @@ def test_duplicate_and_out_of_order_webhooks_converge_without_downgrade() -> Non
     }
 
 
-def test_failed_payment_event_is_monotonic_before_capture() -> None:
+def test_failed_payment_event_leaves_the_attempt_open_for_a_retry() -> None:
     client, _customer, checkout, _group = _payment_ready_group()
     attempt = _create_attempt(client, checkout, key="failed-payment")
 
@@ -388,7 +391,7 @@ def test_failed_payment_event_is_monotonic_before_capture() -> None:
 
     assert result is None
     attempt.refresh_from_db()
-    assert attempt.status == PaymentAttempt.Status.FAILED
+    assert attempt.status == PaymentAttempt.Status.CREATED
     assert attempt.failure_code == "provider_payment_failed"
 
 

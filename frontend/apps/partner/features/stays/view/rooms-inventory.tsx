@@ -8,6 +8,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+import { RoomBookingLines } from "./room-booking-lines";
+import { AddBookingDialog } from "./stay-bookings-list";
 import { addPartnerStayRooms, byRoomNumber, partnerStayRoomAction, periodKey, setPartnerStayFloors, unitPrices, updatePartnerStayRoom, type StayProperty, type StayRoom, type StaySpace, type StayUnit } from "../queries";
 import { MAX_ROOMS_PER_ENTRY, configName, configurationFacilities, matchingRooms, parseRoomNumbers, roomGroups, RoomNumberError } from "./room-management-model";
 import { roomsPath } from "./rooms-workspace";
@@ -50,7 +52,7 @@ export function RoomsInventory({ property, spaces, query, status, floor, groupBy
 
         {opened && <div className="border-t border-line px-3 pb-3 sm:px-4 sm:pb-4">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2.5"><span className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">{groupBy === "floor" ? "Floors & rooms" : "Configurations"}</span><Link className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-text-link hover:underline" href={`${roomsPath(property.id)}/new?roomType=${root.id}`}><Plus className="size-3.5" />Create configuration</Link></div>
-          <div className="space-y-3">{groupBy === "floor" ? floorNames.map((name) => <div key={name} className="overflow-hidden rounded-control border border-line"><p className="bg-canvas px-3 py-3 text-sm font-semibold text-navy-900 sm:px-4">{name || "Not assigned"}</p>{filtered.map((unit) => { const rooms = matchingRooms(unit.rooms ?? [], status, floor).filter((room) => (room.floor || "") === name); return rooms.length ? <div key={unit.id}><p className="px-3 pt-3 text-xs text-text-muted sm:px-4">{configName(unit)} · {unitPrices(unit, property.price_period).map((price) => `${formatMoney(price.amount_paise)} ${t(periodKey(price.period))}`).join(" · ")}</p><InventoryRows unit={unit} rooms={rooms} spaces={spaces} onEdit={(room) => setEditing({ unit, room })} /></div> : null; })}</div>) : filtered.map((unit) => {
+          <div className="space-y-3">{groupBy === "floor" ? floorNames.map((name) => <div key={name} className="overflow-hidden rounded-control border border-line"><p className="bg-canvas px-3 py-3 text-sm font-semibold text-navy-900 sm:px-4">{name || "Not assigned"}</p>{filtered.map((unit) => { const rooms = matchingRooms(unit.rooms ?? [], status, floor).filter((room) => (room.floor || "") === name); return rooms.length ? <div key={unit.id}><p className="px-3 pt-3 text-xs text-text-muted sm:px-4">{configName(unit)} · {unitPrices(unit, property.price_period).map((price) => `${formatMoney(price.amount_paise)} ${t(periodKey(price.period))}`).join(" · ")}</p><InventoryRows propertyId={property.id} unit={unit} rooms={rooms} spaces={spaces} onEdit={(room) => setEditing({ unit, room })} /></div> : null; })}</div>) : filtered.map((unit) => {
             const facilityLabels = configurationFacilities(unit);
             const total = (unit.rooms ?? []).length;
             return <div key={unit.id} className="overflow-hidden rounded-control border border-line">
@@ -58,7 +60,7 @@ export function RoomsInventory({ property, spaces, query, status, floor, groupBy
                 <div className="grid grid-cols-[minmax(0,1fr)_auto_28px] items-start gap-2"><h4 className="min-w-0 break-words pt-0.5 text-sm font-semibold leading-5 text-navy-900">{configName(unit)}</h4><div className="text-right">{unitPrices(unit, property.price_period).slice(0, 1).map((price) => <p key={price.period} className="whitespace-nowrap text-sm font-semibold text-navy-900">{formatMoney(price.amount_paise)} <span className="text-[11px] font-normal text-text-muted">{t(periodKey(price.period))}</span></p>)}<p className="mt-1 whitespace-nowrap text-[11px] text-text-muted">{t("stays.floors.roomCount", { count: total })}</p></div><Link aria-label={`Edit ${configName(unit)}`} className="inline-flex size-7 items-center justify-center rounded-control text-text-link hover:bg-selected-surface" href={`${roomsPath(property.id)}/new?edit=${unit.id}`}><MoreHorizontal className="size-4" /></Link></div>
                 {!!facilityLabels.length && <div className="mt-3 flex flex-wrap gap-1.5">{facilityLabels.map((label) => <span key={label} className="rounded border border-line bg-surface px-1.5 py-1 text-[10px] leading-4 text-text-secondary">{label}</span>)}</div>}
               </div>
-              <InventoryRows unit={unit} rooms={matchingRooms(unit.rooms ?? [], status, floor)} spaces={spaces} onEdit={(room) => setEditing({ unit, room })} />
+              <InventoryRows propertyId={property.id} unit={unit} rooms={matchingRooms(unit.rooms ?? [], status, floor)} spaces={spaces} onEdit={(room) => setEditing({ unit, room })} />
               {!total && <p className="border-t border-line p-3 text-xs leading-relaxed text-text-muted">{t("stays.rooms.configurationReadyAddARoomToMakeItAvailableToGuests80")}</p>}
             </div>;
           })}</div>
@@ -69,29 +71,30 @@ export function RoomsInventory({ property, spaces, query, status, floor, groupBy
   </>;
 }
 
-function InventoryRows({ unit, rooms, spaces, onEdit }: { unit: StayUnit; rooms: StayRoom[]; spaces: StaySpace[]; onEdit: (room: StayRoom) => void }) {
+function InventoryRows({ propertyId, unit, rooms, spaces, onEdit }: { propertyId: string; unit: StayUnit; rooms: StayRoom[]; spaces: StaySpace[]; onEdit: (room: StayRoom) => void }) {
   const t = useT();
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState<StayRoom | null>(null);
+  const [booking, setBooking] = useState<StayRoom | null>(null);
   const mutation = useMutation({ mutationFn: async ({ room, status }: { room: StayRoom; status: string }) => {
     if (room.status === "BOOKED") return partnerStayRoomAction(room.id, "release");
-    if (status === "BOOKED") return partnerStayRoomAction(room.id, "book");
     return updatePartnerStayRoom(room.id, { available: status === "AVAILABLE" });
   }, onSuccess: () => { setConfirm(null); void qc.invalidateQueries({ queryKey: ["partner-stays"] }); } });
   return <>
     {rooms.sort(byRoomNumber).map((room) => {
       const roomSpaces = spaces.filter((space) => space.room === room.id && space.kind === "BED");
       return <div key={room.id} className="grid grid-cols-[minmax(0,1fr)_160px] items-center gap-2 border-t border-line px-3 py-3 sm:grid-cols-[minmax(0,1fr)_100px_176px] sm:gap-3 sm:px-4">
-      <div className="min-w-0"><p className="break-words text-sm font-medium leading-5 text-navy-900">{room.number}</p><p className="mt-1 text-[11px] leading-relaxed text-text-muted">{room.floor || "Not assigned"}</p>{roomSpaces.length > 1 ? <p className="mt-1 text-xs text-text-secondary">{t("stays.floors.bedCount", { count: roomSpaces.length })}</p> : null}</div>
+      <div className="min-w-0"><p className="break-words text-sm font-medium leading-5 text-navy-900">{room.number}</p><p className="mt-1 text-[11px] leading-relaxed text-text-muted">{room.floor || "Not assigned"}</p><RoomBookingLines room={room} limit={2} />{roomSpaces.length > 1 ? <p className="mt-1 text-xs text-text-secondary">{t("stays.floors.bedCount", { count: roomSpaces.length })}</p> : null}</div>
       <div className="hidden sm:block"><Badge tone={room.status === "AVAILABLE" ? "success" : "neutral"}>{room.status === "AVAILABLE" ? "Available" : room.status === "BOOKED" ? "Booked" : "Unavailable"}</Badge></div>
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_28px] items-center gap-1">
-        <Select className="min-h-10 text-xs" aria-label={`Status of ${room.number}`} disabled={mutation.isPending} value={room.status} onChange={(event) => event.target.value === "BOOKED" || room.status === "BOOKED" ? setConfirm(room) : mutation.mutate({ room, status: event.target.value })}>{room.status === "BOOKED" ? <><option value="BOOKED">Booked</option><option value="AVAILABLE">Release room</option></> : <><option value="AVAILABLE">Available</option><option value="BOOKED">Mark booked</option><option value="UNAVAILABLE">Unavailable</option></>}</Select>
+        <Select className="min-h-10 text-xs" aria-label={`Status of ${room.number}`} disabled={mutation.isPending} value={room.status} onChange={(event) => event.target.value === "BOOKED" ? setBooking(room) : room.status === "BOOKED" ? setConfirm(room) : mutation.mutate({ room, status: event.target.value })}>{room.status === "BOOKED" ? <><option value="BOOKED">Booked</option><option value="AVAILABLE">Release room</option></> : <><option value="AVAILABLE">Available</option><option value="BOOKED">Mark booked</option><option value="UNAVAILABLE">Unavailable</option></>}</Select>
         <button type="button" aria-label={`Edit ${room.number}`} className="inline-flex min-h-10 items-center justify-center rounded-control text-text-link hover:bg-selected-surface" onClick={() => onEdit(room)}><MoreHorizontal className="size-4" /></button>
       </div>
     </div>;
     })}
     {mutation.isError && <p role="alert" className="px-4 py-3 text-sm text-danger-text">{friendlyErrorMessage(mutation.error)}</p>}
-    <Sheet open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} title={confirm?.status === "BOOKED" ? "Release this room?" : "Mark this room booked?"} description={confirm?.status === "BOOKED" ? "The room becomes available to guests again. Existing paid reservations are managed from Bookings." : "The room will stop appearing as available. This action records an offline booking."} footer={<><Button variant="ghost" onClick={() => setConfirm(null)}>{t("stays.rooms.cancel2")}</Button><Button disabled={mutation.isPending} onClick={() => confirm && mutation.mutate({ room: confirm, status: confirm.status === "BOOKED" ? "AVAILABLE" : "BOOKED" })}>{t("stays.rooms.confirm82")}</Button></>}><div className="space-y-3"><p className="text-sm text-text-secondary">{confirm?.number} · {unit.name}</p>{mutation.isError && <p role="alert" className="text-sm text-danger-text">{friendlyErrorMessage(mutation.error)}</p>}</div></Sheet>
+    {booking && <AddBookingDialog key={booking.id} open onOpenChange={(open) => !open && setBooking(null)} propertyId={propertyId} roomId={booking.id} />}
+    <Sheet open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} title={t("stays.booking.releaseTitle")} description={t("stays.booking.releaseBody")} footer={<><Button variant="ghost" onClick={() => setConfirm(null)}>{t("stays.rooms.cancel2")}</Button><Button disabled={mutation.isPending} onClick={() => confirm && mutation.mutate({ room: confirm, status: confirm.status === "BOOKED" ? "AVAILABLE" : "BOOKED" })}>{t("stays.rooms.confirm82")}</Button></>}><div className="space-y-3"><p className="text-sm text-text-secondary">{confirm?.number} · {unit.name}</p>{mutation.isError && <p role="alert" className="text-sm text-danger-text">{friendlyErrorMessage(mutation.error)}</p>}</div></Sheet>
   </>;
 }
 

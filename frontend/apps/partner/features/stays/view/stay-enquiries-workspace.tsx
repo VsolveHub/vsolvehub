@@ -16,13 +16,14 @@ import {
 } from "@vsolve/ui";
 import { Check, ChevronRight, Phone, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   cancelPartnerStayEnquiry,
   confirmPartnerStayEnquiry,
   fetchPartnerStayEnquiriesPage,
   respondPartnerStayEnquiry,
+  type BookingBody,
   type StayEnquiry,
   stayLengthLabel,
 } from "@/features/stays/queries";
@@ -32,18 +33,27 @@ import {
   adultsAndChildren,
   stayEnquiryStatusLabel,
   stayEnquiryTone,
-  RoomChoice,
   useBookableRooms,
 } from "@/features/stays/view/stay-record-sheets";
+import {
+  BookingFields,
+  draftBody,
+  emptyBookingDraft,
+  usePropertyIsMonthly,
+  withDefaultRoom,
+  type BookingDraft,
+} from "@/features/stays/view/booking-fields";
+import { StayBookingsList } from "@/features/stays/view/stay-bookings-list";
 import { SectionNav } from "@/features/workspace/view/section-nav";
 
-const ENQUIRY_FILTERS = ["OPEN", "CONFIRMED", "CLOSED", "ALL"] as const;
+const ENQUIRY_FILTERS = ["OPEN", "CONFIRMED", "PAST", "CLOSED", "ALL"] as const;
 type EnquiryFilter = (typeof ENQUIRY_FILTERS)[number];
 
 /** Catalogue keys, resolved with `t` at render time. */
 const FILTER_LABELS: Record<EnquiryFilter, string> = {
   OPEN: "stays.enquiries.filter.open",
   CONFIRMED: "stays.enquiries.filter.confirmed",
+  PAST: "stays.enquiries.filter.past",
   CLOSED: "stays.enquiries.filter.closed",
   ALL: "stays.enquiries.filter.all",
 };
@@ -55,7 +65,8 @@ const OPEN = new Set(["SUBMITTED", "RESPONDED"]);
 export const ENQUIRY_FILTER_STATUSES: Record<EnquiryFilter, string> = {
   OPEN: "SUBMITTED,RESPONDED",
   CONFIRMED: "CONFIRMED",
-  CLOSED: "DECLINED,WITHDRAWN,EXPIRED,CANCELLED",
+  PAST: "COMPLETED,NO_SHOW",
+  CLOSED: "DECLINED,WITHDRAWN,EXPIRED,CANCELLED,COMPLETED,NO_SHOW",
   ALL: "",
 };
 
@@ -104,18 +115,17 @@ export function PartnerStayEnquiriesWorkspace() {
   // outcome without opening Details. Both still confirm, because both message the guest.
   const [booking, setBooking] = useState<StayEnquiry | null>(null);
   const [declining, setDeclining] = useState<StayEnquiry | null>(null);
-  const [roomId, setRoomId] = useState("");
+  const [draft, setDraft] = useState<BookingDraft>(emptyBookingDraft());
   const [note, setNote] = useState("");
+  // The room the guest asked about comes first, so the first free one is the likely answer.
   const rooms = useBookableRooms(booking?.property, booking?.unit);
-  useEffect(() => {
-    // The room the guest asked about comes first, so the first free one is the likely answer.
-    if (booking && !rooms.some((room) => room.id === roomId)) setRoomId(rooms[0]?.id ?? "");
-  }, [booking, rooms, roomId]);
+  const monthly = usePropertyIsMonthly(booking?.property) || booking?.price_period === "MONTH";
+  const bookingDraft = withDefaultRoom(draft, rooms);
   const closeQuick = () => {
     setBooking(null);
     setDeclining(null);
     setNote("");
-    setRoomId("");
+    setDraft(emptyBookingDraft());
   };
 
   const act = useMutation({
@@ -123,14 +133,18 @@ export function PartnerStayEnquiriesWorkspace() {
       id,
       action,
       note,
-      roomId,
+      booking,
     }: {
       id: string;
       action: "booked" | "not_available" | "cancel";
       note?: string;
-      roomId?: string | null;
+      booking?: BookingBody;
     }) => {
-      if (action === "booked") return confirmPartnerStayEnquiry(id, roomId);
+      if (action === "booked")
+        return confirmPartnerStayEnquiry(
+          id,
+          booking ?? { room_id: null, bed: null, check_in: null, check_out: null },
+        );
       if (action === "not_available") return respondPartnerStayEnquiry(id, note ?? "", true);
       return cancelPartnerStayEnquiry(id);
     },
@@ -180,7 +194,7 @@ export function PartnerStayEnquiriesWorkspace() {
         {enquiries.error ? (
           <p className="mt-3 text-sm text-danger-text">{friendlyErrorMessage(enquiries.error)}</p>
         ) : null}
-        {!enquiries.isLoading && !enquiries.error && rows.length === 0 ? (
+        {filter !== "CONFIRMED" && filter !== "PAST" && !enquiries.isLoading && !enquiries.error && rows.length === 0 ? (
           <EmptyState
             compact
             className="mt-3"
@@ -191,8 +205,19 @@ export function PartnerStayEnquiriesWorkspace() {
           />
         ) : null}
 
+        {filter === "CONFIRMED" ? (
+          <div className="mt-3">
+            <StayBookingsList tab="current" />
+          </div>
+        ) : null}
+        {filter === "PAST" ? (
+          <div className="mt-3">
+            <StayBookingsList tab="past" />
+          </div>
+        ) : null}
+
         <ul className="mt-3 flex flex-col gap-3">
-          {rows.map((enquiry) => (
+          {(filter === "CONFIRMED" || filter === "PAST" ? [] : rows).map((enquiry) => (
             <li key={enquiry.id}>
               <div className="flex flex-col gap-2 rounded-card border border-line p-3 sm:flex-row sm:items-center sm:justify-between">
                 <button
@@ -246,7 +271,7 @@ export function PartnerStayEnquiriesWorkspace() {
                       variant="secondary"
                       onClick={() => {
                         act.reset();
-                        setRoomId("");
+                        setDraft(emptyBookingDraft(enquiry.check_in, enquiry.check_out));
                         setBooking(enquiry);
                       }}
                     >
@@ -270,7 +295,9 @@ export function PartnerStayEnquiriesWorkspace() {
             </li>
           ))}
         </ul>
-        <LoadMore hasMore={enquiries.hasMore} loading={enquiries.loadingMore} onLoadMore={enquiries.loadMore} />
+        {filter === "CONFIRMED" || filter === "PAST" ? null : (
+          <LoadMore hasMore={enquiries.hasMore} loading={enquiries.loadingMore} onLoadMore={enquiries.loadMore} />
+        )}
       </Card>
 
       <StayEnquiryDetailSheet
@@ -281,7 +308,15 @@ export function PartnerStayEnquiriesWorkspace() {
             act.reset();
           }
         }}
-        onBooked={(id, roomId) => act.mutate({ id, action: "booked", roomId })}
+        onBooked={(id, roomId) => {
+          // The sheet offers a room only: book it for the enquiry's own dates.
+          const enquiry = enquiries.items.find((row) => row.id === id);
+          if (!enquiry) return;
+          act.reset();
+          setDraft({ ...emptyBookingDraft(enquiry.check_in, enquiry.check_out), roomId: roomId ?? "" });
+          setSelectedId(null);
+          setBooking(enquiry);
+        }}
         onNotAvailable={(id, note) => act.mutate({ id, action: "not_available", note })}
         onCancelBooking={(id) => act.mutate({ id, action: "cancel" })}
         isPending={act.isPending}
@@ -308,14 +343,17 @@ export function PartnerStayEnquiriesWorkspace() {
             <Button
               loading={act.isPending}
               loadingLabel={t("stays.visitingHours.saving")}
-              onClick={() => booking && act.mutate({ id: booking.id, action: "booked", roomId: roomId || null })}
+              disabled={!bookingDraft.checkIn || (rooms.length > 0 && !bookingDraft.roomId)}
+              onClick={() =>
+                booking && act.mutate({ id: booking.id, action: "booked", booking: draftBody(bookingDraft) })
+              }
             >
               {t("stays.enquiry.confirmBooked")}
             </Button>
           </>
         }
       >
-        <RoomChoice rooms={rooms} value={roomId} onChange={setRoomId} />
+        <BookingFields rooms={rooms} draft={bookingDraft} onChange={setDraft} monthly={monthly} />
         {act.error ? (
           <p role="alert" className="mt-2 text-sm text-danger-text">
             {friendlyErrorMessage(act.error)}

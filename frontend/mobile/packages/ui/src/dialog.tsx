@@ -13,6 +13,7 @@ import Svg, { Line } from "react-native-svg";
 import { BlurView } from "expo-blur";
 
 import { cn } from "./cn";
+import { ErrorScrollScope, type ErrorScroll } from "./scroll-to-error";
 import { Text } from "./text";
 import { useKeyboardHeight } from "./use-keyboard-height";
 
@@ -169,11 +170,12 @@ export function Dialog({
  * on top of the keyboard while one is open (`useKeyboardHeight`), so the field being typed in and
  * the button under it stay in view.
  */
-export function Sheet(props: BaseProps) {
+/** `errorScroll` lets a form in the sheet scroll to its first error; see `useScrollToError`. */
+export function Sheet(props: BaseProps & { errorScroll?: ErrorScroll }) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const keyboardHeight = useKeyboardHeight();
-  const { open, onOpenChange, title, description, children, footer, dismissable = true, className, backdrop = true, side = "bottom", portal = false } = props;
+  const { open, onOpenChange, title, description, children, footer, dismissable = true, className, backdrop = true, side = "bottom", portal = false, errorScroll } = props;
   const atEnd = side === "end" && windowWidth >= 1024;
   const maxSheetHeight = Math.min(
     windowHeight - keyboardHeight - Math.max(insets.top, 24) - 24,
@@ -221,12 +223,13 @@ export function Sheet(props: BaseProps) {
             </View>
             {children ? (
               <ScrollView
+                ref={errorScroll?.scrollRef}
                 className={portal ? "px-2 pt-2" : "mt-3"}
                 style={atEnd ? { flex: 1 } : { flexShrink: 1 }}
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
-                {children}
+                <ErrorScrollScope scroll={errorScroll ?? null}>{children}</ErrorScrollScope>
               </ScrollView>
             ) : null}
             {footer ? <View className={cn("mt-3 shrink-0 border-t border-line/40", portal ? "px-4 pt-3" : "pt-2")}>{footer}</View> : null}

@@ -6,8 +6,12 @@ const draft: Draft = {
   code: "pro-monthly",
   name: "Pro",
   price: "499",
+  quarterly: "1197",
+  annual: "",
   durationDays: "30",
   maxProperties: "0",
+  maxRooms: "30",
+  featuredSlots: "2",
   details: "",
   isActive: true,
 };
@@ -20,8 +24,12 @@ describe("host plan form", () => {
         code: "pro-monthly",
         name: "Pro",
         price_paise: 49900,
+        quarterly_price_paise: 119700,
+        annual_price_paise: null,
         duration_days: 30,
         max_properties: 0,
+        max_rooms: 30,
+        included_featured_slots: 2,
         details: "",
         is_active: true,
       },
@@ -38,5 +46,14 @@ describe("host plan form", () => {
       error: "Type the price in rupees, for example 499.",
     });
     expect("error" in validatePlanDraft({ ...draft, durationDays: "0" }, false)).toBe(true);
+  });
+
+  it("refuses a missing featured slot count", () => {
+    expect("error" in validatePlanDraft({ ...draft, featuredSlots: "" }, false)).toBe(true);
+  });
+
+  it("refuses a 3-month price that is not a number, and a missing room count", () => {
+    expect("error" in validatePlanDraft({ ...draft, quarterly: "abc" }, false)).toBe(true);
+    expect("error" in validatePlanDraft({ ...draft, maxRooms: "" }, false)).toBe(true);
   });
 });

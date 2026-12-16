@@ -905,7 +905,7 @@ function ConfirmBookingActions({
 
       {needsUpdatesOk ? (
         <p className="mt-2 text-center text-sm font-semibold text-text-secondary lg:text-left">
-          Press OK under Booking updates to continue.
+          Press Confirm under Booking updates first.
         </p>
       ) : null}
 
