@@ -1,7 +1,7 @@
-"""Checkout funding from the customer wallet and V Coins ledgers.
+"""How a payment is funded: coupon first, then V Coins, then the wallet.
 
-Coin burn is a discount. Wallet is a closed-loop reservation. The payment provider
-is charged only the remainder. Burned coins are never restored.
+The payment provider is charged only the remainder. The coupon, the coins and the wallet amount
+are held, captured and released together. Burned coins are never restored.
 """
 
 from dataclasses import dataclass
@@ -11,6 +11,7 @@ from django.db.models import Sum
 from django.db.models.functions import Coalesce
 
 from apps.commerce.models import PaymentAttempt, Refund
+from apps.commerce.services.customer_payments import CustomerPayment, coins_allowed
 from apps.identity.models import User
 from apps.loyalty.services.coins import (
     InsufficientCoinsError,
@@ -19,6 +20,13 @@ from apps.loyalty.services.coins import (
     get_customer_coin_balances,
     release_coins,
     reserve_coins,
+)
+from apps.loyalty.services.coupons import (
+    CouponQuote,
+    hold_coupon,
+    quote_coupon,
+    release_coupon,
+    use_coupon,
 )
 from apps.wallet.models import WalletTransaction
 from apps.wallet.services import (
@@ -32,47 +40,72 @@ from apps.wallet.services import (
 
 
 @dataclass(frozen=True)
-class CheckoutFunding:
+class PaymentFunding:
+    payment: CustomerPayment
     wallet_paise: int
     coins: int
-    discount_paise: int
+    coin_discount_paise: int
+    coupon: CouponQuote | None
+
+    @property
+    def coupon_discount_paise(self) -> int:
+        return self.coupon.discount_paise if self.coupon is not None else 0
 
 
-def quote_checkout_funding(
+def quote_payment_funding(
     *,
     customer: User,
-    order_payable_paise: int,
-    wallet_amount_paise: int,
-    coin_burn_amount: int,
-) -> CheckoutFunding:
-    """Server-side cap. Client amounts above the cap or the balance are refused."""
+    payment: CustomerPayment,
+    coupon_code: str = "",
+    coin_burn_amount: int = 0,
+    wallet_amount_paise: int = 0,
+) -> PaymentFunding:
+    """Work out how `payment` would be funded. Writes nothing.
+
+    Client amounts above the cap or the balance are refused. A refused coupon raises
+    `CouponError`.
+    """
     if wallet_amount_paise < 0 or coin_burn_amount < 0:
         raise ValueError("Wallet and coin amounts must be zero or positive.")
-    if order_payable_paise <= 0:
+    if payment.amount_paise <= 0:
         raise ValueError("The order total must be positive.")
+    if coin_burn_amount and not coins_allowed(payment.purpose):
+        raise ValueError("V Coins cannot be used on this payment.")
+    if wallet_amount_paise and payment.purpose != PaymentAttempt.Purpose.BOOKING_GROUP:
+        raise ValueError("The wallet cannot be used on this payment.")
 
-    balances = get_customer_coin_balances(customer)
-    burn = calculate_coin_burn(
-        order_payable_paise=order_payable_paise,
-        requested_coins=coin_burn_amount,
-        spendable_coins=int(balances["spendable_coins"]),
+    coupon = (
+        quote_coupon(code=coupon_code, customer=customer, payment=payment) if coupon_code else None
     )
-    applied_coins = int(burn["applied_burn_coins"]) if coin_burn_amount else 0
-    discount_paise = int(burn["discount_paise"]) if coin_burn_amount else 0
+    coupon_paise = coupon.discount_paise if coupon is not None else 0
+
+    applied_coins = 0
+    coin_discount_paise = 0
+    if coin_burn_amount:
+        balances = get_customer_coin_balances(customer)
+        burn = calculate_coin_burn(
+            order_payable_paise=payment.coin_base_paise - coupon_paise,
+            requested_coins=coin_burn_amount,
+            spendable_coins=int(balances["spendable_coins"]),
+        )
+        applied_coins = int(burn["applied_burn_coins"])
+        coin_discount_paise = int(burn["discount_paise"])
     if coin_burn_amount > applied_coins:
         raise ValueError("The requested coin burn exceeds the server cap or spendable balance.")
 
-    remaining_paise = order_payable_paise - discount_paise
+    remaining_paise = payment.amount_paise - coupon_paise - coin_discount_paise
     if wallet_amount_paise > remaining_paise:
-        raise ValueError("The wallet amount exceeds the amount left after coin burn.")
+        raise ValueError("The wallet amount exceeds the amount left after the coupon and coins.")
     if wallet_amount_paise > 0:
         wallet = get_or_create_wallet(customer)
         if wallet.available_balance_paise < wallet_amount_paise:
             raise ValueError("The wallet amount exceeds the available balance.")
-    return CheckoutFunding(
+    return PaymentFunding(
+        payment=payment,
         wallet_paise=wallet_amount_paise,
         coins=applied_coins,
-        discount_paise=discount_paise,
+        coin_discount_paise=coin_discount_paise,
+        coupon=coupon,
     )
 
 
@@ -120,12 +153,16 @@ def split_refund_amounts(*, attempt: PaymentAttempt, refund_paise: int) -> tuple
 
 
 @transaction.atomic
-def reserve_checkout_funding(
+def reserve_payment_funding(
     *,
     attempt: PaymentAttempt,
     customer: User,
-    funding: CheckoutFunding,
+    funding: PaymentFunding,
 ) -> None:
+    if funding.coupon is not None:
+        hold_coupon(
+            attempt=attempt, customer=customer, payment=funding.payment, quote=funding.coupon
+        )
     if funding.wallet_paise > 0:
         wallet = get_or_create_wallet(customer)
         try:
@@ -149,7 +186,7 @@ def reserve_checkout_funding(
 
 
 @transaction.atomic
-def capture_checkout_funding(*, attempt: PaymentAttempt) -> None:
+def capture_payment_funding(*, attempt: PaymentAttempt) -> None:
     reservation = (
         WalletTransaction.objects.select_for_update()
         .filter(
@@ -162,10 +199,11 @@ def capture_checkout_funding(*, attempt: PaymentAttempt) -> None:
     if reservation is not None:
         capture_wallet(wallet=reservation.wallet, reservation_transaction_id=reservation.id)
     capture_coins(payment_attempt_id=attempt.id)
+    use_coupon(payment_attempt_id=attempt.id)
 
 
 @transaction.atomic
-def release_checkout_funding(*, attempt: PaymentAttempt) -> None:
+def release_payment_funding(*, attempt: PaymentAttempt) -> None:
     reservation = (
         WalletTransaction.objects.select_for_update()
         .filter(
@@ -178,6 +216,7 @@ def release_checkout_funding(*, attempt: PaymentAttempt) -> None:
     if reservation is not None:
         release_wallet(wallet=reservation.wallet, reservation_transaction_id=reservation.id)
     release_coins(payment_attempt_id=attempt.id)
+    release_coupon(payment_attempt_id=attempt.id)
 
 
 def credit_refunded_wallet(*, refund: Refund) -> None:

@@ -2,7 +2,6 @@
 
 import secrets
 from datetime import datetime, timedelta
-from math import floor
 from typing import Any
 from uuid import UUID
 
@@ -107,7 +106,7 @@ def calculate_coin_burn(
     policy = get_active_burn_policy()
 
     # Server math per §2.1
-    max_burn_paise = floor(order_payable_paise * policy.max_burn_percent / 100)
+    max_burn_paise = order_payable_paise * policy.max_burn_percent // 100
     max_burn_coins = max_burn_paise // policy.coin_value_paise if policy.coin_value_paise > 0 else 0
 
     applied_coins = max(0, min(requested_coins, spendable_coins, max_burn_coins))

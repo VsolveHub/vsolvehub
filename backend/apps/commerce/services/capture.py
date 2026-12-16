@@ -374,9 +374,9 @@ def apply_provider_payment(  # noqa: PLR0911, PLR0912
     attempt.failure_code = ""
     if payment.status == "captured":
         if attempt.status not in PAYMENT_FINAL_STATES:
-            from .loyalty_funding import capture_checkout_funding  # noqa: PLC0415
+            from .loyalty_funding import capture_payment_funding  # noqa: PLC0415
 
-            capture_checkout_funding(attempt=attempt)
+            capture_payment_funding(attempt=attempt)
             attempt.status = PaymentAttempt.Status.CAPTURED
             attempt.captured_at = timezone.now()
             attempt.version += 1
@@ -443,9 +443,9 @@ def apply_provider_payment(  # noqa: PLR0911, PLR0912
                 payload={"payment_attempt_id": str(attempt.id)},
             )
     elif payment.status == "failed" and attempt.status not in PAYMENT_FINAL_STATES:
-        from .loyalty_funding import release_checkout_funding  # noqa: PLC0415
+        from .loyalty_funding import release_payment_funding  # noqa: PLC0415
 
-        release_checkout_funding(attempt=attempt)
+        release_payment_funding(attempt=attempt)
         attempt.status = PaymentAttempt.Status.FAILED
         attempt.failure_code = "provider_payment_failed"
         attempt.version += 1
@@ -490,12 +490,12 @@ def _decline_capture(*, attempt_id: UUID) -> PaymentAttempt:
     by `_refund_capture_after_terminal`.
     """
 
-    from .loyalty_funding import release_checkout_funding  # noqa: PLC0415
+    from .loyalty_funding import release_payment_funding  # noqa: PLC0415
 
     attempt = PaymentAttempt.objects.select_for_update().get(id=attempt_id)
     if attempt.status != PaymentAttempt.Status.AUTHORIZED:
         return attempt
-    release_checkout_funding(attempt=attempt)
+    release_payment_funding(attempt=attempt)
     attempt.status = PaymentAttempt.Status.EXPIRED
     attempt.reconciliation_state = PaymentAttempt.ReconciliationState.NEEDS_ATTENTION
     attempt.failure_code = "authorized_after_terminal"
