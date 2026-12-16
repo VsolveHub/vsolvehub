@@ -3,6 +3,7 @@
 import uuid
 
 from django.conf import settings
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
 from apps.commerce.models import PaymentAttempt
@@ -501,3 +502,251 @@ class ReferralReward(models.Model):
             f"Reward:{self.recipient_id}:{self.reward_side}:"
             f"{self.wallet_paise}p/{self.coins_amount}c"
         )
+
+
+class BookingType(models.TextChoices):
+    """The booking types a coupon can be for. Stays joins when it takes online payments."""
+
+    FIXED_PRICE = "FIXED_PRICE", "Fixed price"
+    CREW = "CREW", "Crew"
+    PROJECT = "PROJECT", "Project"
+    RENTAL = "RENTAL", "Rental"
+
+
+class PaymentKind(models.TextChoices):
+    """The payments Operations can tick under a booking type."""
+
+    BOOKING = "BOOKING", "Booking"
+    EXTRA_WORK = "EXTRA_WORK", "Extra work"
+    BOOKING_FEE = "BOOKING_FEE", "Booking fee"
+    VISIT_PLAN = "VISIT_PLAN", "Visit plan"
+    STAGE_PAYMENT = "STAGE_PAYMENT", "Stage payment"
+    MATERIAL_ADVANCE = "MATERIAL_ADVANCE", "Material advance"
+    RENT = "RENT", "Rent"
+
+
+#: Which payments exist under each booking type. The check constraints below are built from this.
+PAYMENT_KINDS_BY_BOOKING_TYPE: dict[BookingType, tuple[PaymentKind, ...]] = {
+    BookingType.FIXED_PRICE: (PaymentKind.BOOKING, PaymentKind.EXTRA_WORK),
+    BookingType.CREW: (PaymentKind.BOOKING_FEE,),
+    BookingType.PROJECT: (
+        PaymentKind.VISIT_PLAN,
+        PaymentKind.STAGE_PAYMENT,
+        PaymentKind.MATERIAL_ADVANCE,
+        PaymentKind.EXTRA_WORK,
+    ),
+    BookingType.RENTAL: (PaymentKind.RENT,),
+}
+
+
+def _kinds_belong_to_type() -> models.Q:
+    condition = models.Q()
+    for booking_type, kinds in PAYMENT_KINDS_BY_BOOKING_TYPE.items():
+        condition |= models.Q(
+            booking_type=booking_type.value,
+            payment_kinds__contained_by=[kind.value for kind in kinds],
+        )
+    return condition
+
+
+def _kind_belongs_to_type() -> models.Q:
+    condition = models.Q()
+    for booking_type, kinds in PAYMENT_KINDS_BY_BOOKING_TYPE.items():
+        condition |= models.Q(
+            booking_type=booking_type.value,
+            payment_kind__in=[kind.value for kind in kinds],
+        )
+    return condition
+
+
+class Coupon(models.Model):
+    """A discount Operations creates and VSolveHub pays for.
+
+    Which bookings and payments it works on is in its `targets`, one row per booking type.
+    A coupon past `ends_at` counts as ended whatever its stored status says.
+    """
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        ACTIVE = "ACTIVE", "Active"
+        PAUSED = "PAUSED", "Paused"
+        ENDED = "ENDED", "Ended"
+
+    class DiscountType(models.TextChoices):
+        FLAT = "FLAT", "Flat amount off"
+        PERCENT = "PERCENT", "Percent off, up to a maximum"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    #: Always stored in capitals, so the unique index makes codes case-insensitive.
+    code = models.CharField(max_length=20, unique=True)
+    title = models.CharField(max_length=120)
+    customer_line = models.CharField(max_length=240)
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.DRAFT)
+
+    discount_type = models.CharField(max_length=8, choices=DiscountType.choices)
+    flat_paise = models.PositiveBigIntegerField(null=True, blank=True)
+    percent = models.PositiveSmallIntegerField(null=True, blank=True)
+    max_discount_paise = models.PositiveBigIntegerField(null=True, blank=True)
+    min_amount_paise = models.PositiveBigIntegerField(null=True, blank=True)
+
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    uses_per_customer = models.PositiveIntegerField(default=1)
+    total_uses = models.PositiveIntegerField(null=True, blank=True)
+    budget_paise = models.PositiveBigIntegerField(null=True, blank=True)
+    first_booking_only = models.BooleanField(default=False)
+    #: Off means a secret code: it works when typed, and is never listed as an offer.
+    show_in_offers = models.BooleanField(default=True)
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        indexes = [models.Index(fields=("status", "ends_at"))]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(code__regex=r"^[A-Z0-9]{4,20}$"),
+                name="loyalty_coupon_code_format",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(title="") & ~models.Q(customer_line=""),
+                name="loyalty_coupon_text_present",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=("DRAFT", "ACTIVE", "PAUSED", "ENDED")),
+                name="loyalty_coupon_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        discount_type="FLAT",
+                        flat_paise__isnull=False,
+                        flat_paise__gt=0,
+                        percent__isnull=True,
+                        max_discount_paise__isnull=True,
+                    )
+                    | models.Q(
+                        discount_type="PERCENT",
+                        flat_paise__isnull=True,
+                        percent__isnull=False,
+                        percent__gte=1,
+                        percent__lte=100,
+                        max_discount_paise__isnull=False,
+                        max_discount_paise__gt=0,
+                    )
+                ),
+                name="loyalty_coupon_discount_shape",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(min_amount_paise__isnull=True)
+                | models.Q(min_amount_paise__gt=0),
+                name="loyalty_coupon_min_amount_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(ends_at__gt=models.F("starts_at")),
+                name="loyalty_coupon_ends_after_start",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(uses_per_customer__gte=1),
+                name="loyalty_coupon_uses_per_customer_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(total_uses__isnull=True) | models.Q(total_uses__gte=1),
+                name="loyalty_coupon_total_uses_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(budget_paise__isnull=True) | models.Q(budget_paise__gt=0),
+                name="loyalty_coupon_budget_positive",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.code
+
+
+class CouponTarget(models.Model):
+    """One booking type a coupon works on, with its categories and ticked payments."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    coupon = models.ForeignKey(Coupon, on_delete=models.CASCADE, related_name="targets")
+    booking_type = models.CharField(max_length=16, choices=BookingType.choices)
+    #: True also covers categories added later. False means exactly the rows in `categories`.
+    all_categories = models.BooleanField(default=True)
+    categories = models.ManyToManyField("catalog.Category", blank=True, related_name="+")
+    payment_kinds = ArrayField(models.CharField(max_length=20, choices=PaymentKind.choices))
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("coupon", "booking_type"),
+                name="loyalty_unique_coupon_target_type",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(payment_kinds__len__gt=0) & _kinds_belong_to_type(),
+                name="loyalty_coupon_target_payment_kinds",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.coupon_id}:{self.booking_type}"
+
+
+class CouponUse(models.Model):
+    """One coupon on one payment: held at payment start, then used, released or returned."""
+
+    class Status(models.TextChoices):
+        HELD = "HELD", "Held"
+        USED = "USED", "Used"
+        RELEASED = "RELEASED", "Released"
+        RETURNED = "RETURNED", "Returned"
+
+    #: The statuses that count against a coupon's uses and its budget.
+    COUNTED_STATUSES = (Status.HELD, Status.USED)
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    coupon = models.ForeignKey(Coupon, on_delete=models.PROTECT, related_name="uses")
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="coupon_uses"
+    )
+    payment_attempt = models.OneToOneField(
+        PaymentAttempt, on_delete=models.PROTECT, related_name="coupon_use"
+    )
+    booking_type = models.CharField(max_length=16, choices=BookingType.choices)
+    payment_kind = models.CharField(max_length=20, choices=PaymentKind.choices)
+    #: The amount the discount was worked out on.
+    base_paise = models.PositiveBigIntegerField()
+    discount_paise = models.PositiveBigIntegerField()
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.HELD)
+    #: The coupon's rules as they were when this use was held. Never rewritten.
+    rule_snapshot = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        indexes = [
+            models.Index(fields=("coupon", "status")),
+            models.Index(fields=("coupon", "customer", "status")),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=("HELD", "USED", "RELEASED", "RETURNED")),
+                name="loyalty_coupon_use_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(discount_paise__gt=0)
+                & models.Q(discount_paise__lte=models.F("base_paise")),
+                name="loyalty_coupon_use_discount_within_base",
+            ),
+            models.CheckConstraint(
+                condition=_kind_belongs_to_type(),
+                name="loyalty_coupon_use_kind_matches_type",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.coupon_id}:{self.payment_attempt_id}:{self.status}"

@@ -6,14 +6,13 @@ import pytest
 
 from apps.commerce.models import PaymentAttempt
 from apps.commerce.services.customer_payments import (
-    BookingType,
     CustomerPayment,
     DiscountPart,
-    PaymentKind,
     coins_allowed,
     coupon_allowed,
     customer_payment_rule,
 )
+from apps.loyalty.models import PAYMENT_KINDS_BY_BOOKING_TYPE, BookingType, PaymentKind
 
 P = PaymentAttempt.Purpose
 
@@ -51,6 +50,16 @@ def test_listed_payment_takes_a_coupon_and_coins(
     assert (rule.booking_type, rule.kind) == expected
     assert coupon_allowed(purpose)
     assert coins_allowed(purpose)
+
+
+def test_the_list_and_the_coupon_tables_agree_on_which_payments_a_type_has() -> None:
+    listed = set(COUPON_AND_COINS.values())
+    stored = {
+        (booking_type, kind)
+        for booking_type, kinds in PAYMENT_KINDS_BY_BOOKING_TYPE.items()
+        for kind in kinds
+    }
+    assert listed == stored
 
 
 def test_quote_unlock_takes_coins_but_no_coupon() -> None:

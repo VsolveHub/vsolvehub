@@ -17,6 +17,7 @@ from apps.catalog.models import ServiceVariant
 from apps.commerce.models import PaymentAttempt
 from apps.fulfilment.models import ScopeAmendment, ScopeAmendmentLine
 from apps.identity.models import User
+from apps.loyalty.models import BookingType, PaymentKind
 from apps.partners.models import PartnerProfile
 from apps.rental.models import RentalAsset, RentalBooking
 from apps.requirements.models import (
@@ -27,27 +28,6 @@ from apps.requirements.models import (
     SiteVisit,
     VisitPlan,
 )
-
-
-class BookingType(StrEnum):
-    """The four types Ops ticks on a coupon (brief §2.4, step 2)."""
-
-    FIXED_PRICE = "FIXED_PRICE"
-    CREW = "CREW"
-    PROJECT = "PROJECT"
-    RENTAL = "RENTAL"
-
-
-class PaymentKind(StrEnum):
-    """The payments Ops ticks under each booking type (brief §2.4, step 3 and §2.5)."""
-
-    BOOKING = "BOOKING"
-    EXTRA_WORK = "EXTRA_WORK"
-    BOOKING_FEE = "BOOKING_FEE"
-    VISIT_PLAN = "VISIT_PLAN"
-    STAGE_PAYMENT = "STAGE_PAYMENT"
-    MATERIAL_ADVANCE = "MATERIAL_ADVANCE"
-    RENT = "RENT"
 
 
 @dataclass(frozen=True)
