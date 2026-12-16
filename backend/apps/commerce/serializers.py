@@ -84,6 +84,7 @@ class PaymentAttemptSerializer(serializers.ModelSerializer[PaymentAttempt]):
             "wallet_reserved_paise",
             "coins_burned",
             "coin_discount_paise",
+            "coupon_discount_paise",
             "razorpay_amount_paise",
             "expires_at",
             "allocations",
