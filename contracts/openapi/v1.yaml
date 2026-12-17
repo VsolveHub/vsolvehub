@@ -42469,12 +42469,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OpsCouponCategoryOption'
+        we_earn:
+          type: array
+          items:
+            type: string
+          description: What VSolveHub earns on this type today, from the live policies.
       required:
       - booking_type
       - categories
       - label
       - live
       - payment_kinds
+      - we_earn
     OpsCouponCategoryOption:
       type: object
       properties:

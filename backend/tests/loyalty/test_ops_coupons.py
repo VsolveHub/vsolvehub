@@ -404,5 +404,24 @@ def test_booking_types_show_stays_as_not_live() -> None:
     }
 
 
+def test_booking_types_say_what_we_earn() -> None:
+    body = _ops().get(f"{URL}booking-types/").json()
+
+    earn = {row["booking_type"]: row["we_earn"] for row in body}
+    assert earn["CREW"] == [
+        "The whole booking fee (less the lead's travel compensation if it's forfeited)"
+    ]
+    assert earn["RENTAL"] == ["0% platform fee on the rent"]
+    assert earn["STAYS"] == []
+
+
+def test_earnings_say_so_when_no_policy_is_active() -> None:
+    body = _ops().get(f"{URL}booking-types/").json()
+
+    earn = {row["booking_type"]: row["we_earn"] for row in body}
+    assert "Stages: no commercial policy is active." in earn["PROJECT"]
+    assert "Visit plan: no price is active." in earn["PROJECT"]
+
+
 def test_an_unknown_coupon_is_a_404() -> None:
     assert _act(_ops(), str(uuid.uuid4()), "pause").status_code == HTTPStatus.NOT_FOUND

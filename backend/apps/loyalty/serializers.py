@@ -736,6 +736,10 @@ class OpsCouponBookingTypeSerializer(serializers.Serializer[dict[str, Any]]):
     live = serializers.BooleanField(help_text="False: show it greyed out, it takes no payments.")
     payment_kinds = OpsCouponPaymentKindOptionSerializer(many=True)
     categories = OpsCouponCategoryOptionSerializer(many=True)
+    we_earn = serializers.ListField(
+        child=serializers.CharField(),
+        help_text="What VSolveHub earns on this type today, from the live policies.",
+    )
 
 
 class OpsCouponUseSerializer(serializers.ModelSerializer[CouponUse]):

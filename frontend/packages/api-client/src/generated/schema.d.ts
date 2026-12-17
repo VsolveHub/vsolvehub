@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.145.0)
- * Checksum: c7618ee873885490
+ * Checksum: 715d1641a32900f1
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -17437,6 +17437,8 @@ export interface components {
             live: boolean;
             payment_kinds: components["schemas"]["OpsCouponPaymentKindOption"][];
             categories: components["schemas"]["OpsCouponCategoryOption"][];
+            /** @description What VSolveHub earns on this type today, from the live policies. */
+            we_earn: string[];
         };
         OpsCouponCategoryOption: {
             /** Format: uuid */

@@ -24,6 +24,12 @@ from apps.loyalty.models import (
     CouponTarget,
     CouponUse,
 )
+from apps.pricing.selectors import current_pricing_policy
+from apps.pricing.visit_price import platform_fee_per_visit_paise
+from apps.rental.services import current_platform_fee_percent
+from apps.requirements.exceptions import FinancialPolicyUnavailableError
+from apps.requirements.financials import active_policy
+from apps.requirements.pricing import available_visit_plan_tiers
 
 S = Coupon.Status
 
@@ -61,6 +67,73 @@ _ARCHETYPES: dict[BookingType, tuple[str, ...]] = {
 }
 
 
+def _percent(basis_points: int) -> str:
+    whole, rest = divmod(basis_points, 100)
+    return f"{whole}%" if rest == 0 else f"{whole}.{rest:02d}".rstrip("0") + "%"
+
+
+def _rupees(paise: int) -> str:
+    whole, rest = divmod(paise, 100)
+    return f"\u20b9{whole:,}" if rest == 0 else f"\u20b9{whole:,}.{rest:02d}"
+
+
+def _fixed_price_earnings() -> list[str]:
+    policy = current_pricing_policy(code="m1-technician")
+    if policy is None:
+        return ["No pricing policy is active."]
+    commission = (
+        f"{_percent(policy.commission_basis_points)} commission "
+        f"(minimum {_rupees(policy.commission_floor_paise)}, "
+        f"maximum {_rupees(policy.commission_cap_paise)})"
+    )
+    per_visit = platform_fee_per_visit_paise(policy)
+    fee = (
+        f"{_rupees(per_visit)} per visit"
+        if per_visit is not None
+        else f"{_percent(policy.platform_fee_value)} platform fee"
+    )
+    return [f"{commission} + {fee}"]
+
+
+def _project_earnings() -> list[str]:
+    lines: list[str] = []
+    tiers = available_visit_plan_tiers()
+    shares = sorted(
+        {
+            10_000 - tier.vendor_payout_basis_points
+            for tier in tiers
+            if tier.vendor_payout_basis_points is not None
+        }
+    )
+    if shares:
+        label = " or ".join(_percent(share) for share in shares)
+        lines.append(f"Visit plan: {label} of the plan price")
+    else:
+        lines.append("Visit plan: no price is active.")
+    try:
+        commission = int(active_policy().commission_bps or 0)
+    except FinancialPolicyUnavailableError:
+        lines.append("Stages: no commercial policy is active.")
+    else:
+        lines.append(f"Stages: {_percent(commission)} commission")
+    return lines
+
+
+def _rental_earnings() -> list[str]:
+    return [f"{current_platform_fee_percent()}% platform fee on the rent"]
+
+
+def _earnings(booking_type: BookingType) -> list[str]:
+    """What VSolveHub earns on a booking type today, for the create screen's review step."""
+    if booking_type == BookingType.FIXED_PRICE:
+        return _fixed_price_earnings()
+    if booking_type == BookingType.PROJECT:
+        return _project_earnings()
+    if booking_type == BookingType.RENTAL:
+        return _rental_earnings()
+    return ["The whole booking fee (less the lead's travel compensation if it's forfeited)"]
+
+
 def booking_type_options() -> list[dict[str, Any]]:
     """What the create screen offers: each booking type with its payments and categories."""
     options: list[dict[str, Any]] = []
@@ -79,6 +152,7 @@ def booking_type_options() -> list[dict[str, Any]]:
                 "live": True,
                 "payment_kinds": [{"kind": kind.value, "label": kind.label} for kind in kinds],
                 "categories": [{"id": c.id, "name": c.name} for c in categories],
+                "we_earn": _earnings(booking_type),
             }
         )
     options.append(
@@ -88,6 +162,7 @@ def booking_type_options() -> list[dict[str, Any]]:
             "live": False,
             "payment_kinds": [],
             "categories": [],
+            "we_earn": [],
         }
     )
     return options
