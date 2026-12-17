@@ -16,6 +16,7 @@ export type ReferralProgramVersion = Schemas["ReferralProgramVersion"];
 export type ReferralProgramWrite = Schemas["ReferralProgramWriteRequest"];
 export type LoyaltySettings = Schemas["LoyaltySettings"];
 export type OpsCustomerLedger = Schemas["OpsCustomerLedger"];
+export type OpsCoupon = Schemas["OpsCoupon"];
 
 export const loyaltyKeys = {
   settings: ["ops", "loyalty-settings"] as const,
@@ -24,7 +25,18 @@ export const loyaltyKeys = {
   attributions: (status: string, phone: string) =>
     ["ops", "referral-attributions", status, phone] as const,
   ledger: (phone: string) => ["ops", "customer-ledger", phone] as const,
+  coupons: ["ops", "coupons"] as const,
 };
+
+export function useCoupons() {
+  return usePagedList(loyaltyKeys.coupons, (cursor) =>
+    request(() =>
+      getApiClient().GET("/api/v1/ops/coupons/", {
+        params: { query: cursor ? { cursor } : {} },
+      }),
+    ),
+  );
+}
 
 export function useLoyaltySettings() {
   return useQuery({
