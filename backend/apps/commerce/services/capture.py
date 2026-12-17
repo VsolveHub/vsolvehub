@@ -369,6 +369,13 @@ def run_after_capture(*, attempt: PaymentAttempt) -> Order | None:  # noqa: PLR0
     """
     if attempt.purpose == PaymentAttempt.Purpose.BOOKING_GROUP:
         return _materialize_captured_group(attempt=attempt)
+    if attempt.purpose == PaymentAttempt.Purpose.SCOPE_AMENDMENT_REVISION:
+        from apps.fulfilment.amendments import (  # noqa: PLC0415
+            complete_scope_amendment_payment,
+        )
+
+        complete_scope_amendment_payment(payment_attempt_id=attempt.id)
+        return None
     if attempt.purpose in A10_CAPTURE_PURPOSES:
         _apply_a10_capture(attempt=attempt)
         return None

@@ -294,7 +294,8 @@ def approve_scope_amendment(
         context={"amendment_id": str(amendment.id), "payment_attempt_id": str(attempt.id)},
     )
     if complete_if_nothing_to_pay(attempt=attempt):
-        amendment = _authorize_paid_amendment(attempt=attempt).amendment
+        # The after-capture step authorized the extra work, on its own copy of the row.
+        amendment.refresh_from_db()
     return amendment, attempt
 
 
@@ -383,6 +384,32 @@ def confirm_scope_amendment_payment(
         )
     )
     return _authorize_paid_amendment(attempt=attempt)
+
+
+@transaction.atomic
+def complete_scope_amendment_payment(*, payment_attempt_id: UUID) -> ScopeAmendment | None:
+    """The after-capture step of a revision payment: the paid extra work becomes authorized.
+
+    Safe to run twice, because a repeated webhook and the reconciliation sweep both arrive here:
+    the revision row is locked, and only an amendment still waiting for its payment moves.
+    """
+
+    revision = (
+        PriceRevision.objects.select_for_update(of=("self",))
+        .select_related("amendment", "payment_attempt")
+        .filter(payment_attempt_id=payment_attempt_id)
+        .first()
+    )
+    if revision is None:
+        return None
+    attempt = revision.payment_attempt
+    if (
+        attempt is None
+        or attempt.status != PaymentAttempt.Status.CAPTURED
+        or revision.amendment.status != ScopeAmendment.Status.PAYMENT_PENDING
+    ):
+        return revision.amendment
+    return _authorize_paid_amendment(attempt=attempt).amendment
 
 
 def _authorize_paid_amendment(*, attempt: PaymentAttempt) -> AmendmentAuthorizationOutcome:
