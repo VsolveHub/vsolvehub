@@ -25,7 +25,6 @@ from apps.commerce.exceptions import PaymentConflictError, PaymentProviderUnavai
 from apps.commerce.models import Order, PaymentAttempt, Refund, TaxDocument
 from apps.commerce.providers import PaymentProviderError, get_payment_provider
 from apps.commerce.serializers import (
-    SELF_PICKUP_RENTAL,
     OrderSerializer,
     PaymentAttemptCreateSerializer,
     PaymentAttemptSerializer,
@@ -46,12 +45,7 @@ from apps.commerce.services import (
     record_verified_webhook,
     request_unit_refund,
 )
-from apps.commerce.services.customer_payments import (
-    ReferenceKind,
-    load_customer_payment,
-    load_self_pickup_rental_payment,
-    open_payment_attempt,
-)
+from apps.commerce.services.customer_payments import load_requested_payment
 from apps.commerce.services.payment_preview import build_payment_preview
 from apps.foundation.services import execute_idempotent
 from apps.identity.models import User
@@ -178,20 +172,8 @@ class PaymentPreviewView(ThrottledWriteMixin, APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         user = cast(User, request.user)
-        started = None
         try:
-            if data["kind"] == SELF_PICKUP_RENTAL:
-                payment = load_self_pickup_rental_payment(
-                    asset_id=cast(UUID, data["asset_id"]),
-                    start_date=data["start_date"],
-                    end_date=data["end_date"],
-                    quantity=cast(int, data["quantity"]),
-                )
-            else:
-                kind = ReferenceKind(cast(str, data["kind"]))
-                reference_id = cast(UUID, data["reference_id"])
-                payment = load_customer_payment(kind=kind, reference_id=reference_id, customer=user)
-                started = open_payment_attempt(kind=kind, reference_id=reference_id)
+            payment, started = load_requested_payment(data, customer=user)
             preview = build_payment_preview(
                 customer=user,
                 payment=payment,

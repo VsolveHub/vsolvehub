@@ -20,7 +20,11 @@ from apps.commerce.models import (
     TaxDocument,
     TaxDocumentLine,
 )
-from apps.commerce.services.customer_payments import FundingRequest, ReferenceKind
+from apps.commerce.services.customer_payments import (
+    SELF_PICKUP_RENTAL,
+    FundingRequest,
+    ReferenceKind,
+)
 from common.serializers import MoneySerializer
 
 
@@ -58,10 +62,9 @@ def funding_from_request(data: object) -> FundingRequest:
     return funding_from_validated(serializer.validated_data)
 
 
-SELF_PICKUP_RENTAL = "SELF_PICKUP_RENTAL"
+class PaymentReferenceSerializer(serializers.Serializer[dict[str, object]]):
+    """How a client names the payment it is about to make, for the preview and the offers list."""
 
-
-class PaymentPreviewRequestSerializer(serializers.Serializer[dict[str, object]]):
     kind = serializers.ChoiceField(
         choices=[*(kind.value for kind in ReferenceKind), SELF_PICKUP_RENTAL]
     )
@@ -71,9 +74,6 @@ class PaymentPreviewRequestSerializer(serializers.Serializer[dict[str, object]])
     start_date = serializers.DateField(required=False)
     end_date = serializers.DateField(required=False)
     quantity = serializers.IntegerField(min_value=1, required=False, default=1)
-    coupon_code = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
-    use_coins = serializers.BooleanField(required=False, default=False)
-    use_wallet = serializers.BooleanField(required=False, default=False)
 
     def validate(self, attrs: dict[str, object]) -> dict[str, object]:
         rental = attrs["kind"] == SELF_PICKUP_RENTAL
@@ -84,6 +84,12 @@ class PaymentPreviewRequestSerializer(serializers.Serializer[dict[str, object]])
         if rental and cast(date, attrs["end_date"]) <= cast(date, attrs["start_date"]):
             raise serializers.ValidationError({"end_date": "End date must be after start date."})
         return attrs
+
+
+class PaymentPreviewRequestSerializer(PaymentReferenceSerializer):
+    coupon_code = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    use_coins = serializers.BooleanField(required=False, default=False)
+    use_wallet = serializers.BooleanField(required=False, default=False)
 
 
 class PaymentPreviewCouponSerializer(serializers.Serializer[dict[str, object]]):

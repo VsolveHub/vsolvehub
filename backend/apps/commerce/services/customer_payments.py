@@ -5,7 +5,7 @@ reports all read this list, and none of them repeats it. A purpose that is not i
 neither: wallet top-ups, deposits, partner and employer plans, ride fares and stays.
 """
 
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -452,3 +452,25 @@ def load_self_pickup_rental_payment(
         discount_parts=_whole_amount(rent_paise, asset.variant_id),
         partner_phones=_phones([asset.partner_id]),
     )
+
+
+#: Names a self-pickup rental, which has no booking yet and so no `ReferenceKind`.
+SELF_PICKUP_RENTAL = "SELF_PICKUP_RENTAL"
+
+
+def load_requested_payment(
+    data: Mapping[str, Any], *, customer: User
+) -> tuple[CustomerPayment, PaymentAttempt | None]:
+    """The payment a validated `PaymentReferenceSerializer` names, and its open attempt if any."""
+    if data["kind"] == SELF_PICKUP_RENTAL:
+        payment = load_self_pickup_rental_payment(
+            asset_id=data["asset_id"],
+            start_date=data["start_date"],
+            end_date=data["end_date"],
+            quantity=data["quantity"],
+        )
+        return payment, None
+    kind = ReferenceKind(data["kind"])
+    reference_id: UUID = data["reference_id"]
+    payment = load_customer_payment(kind=kind, reference_id=reference_id, customer=customer)
+    return payment, open_payment_attempt(kind=kind, reference_id=reference_id)

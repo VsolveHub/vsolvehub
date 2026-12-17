@@ -18,6 +18,7 @@ from apps.loyalty.views import (
     CustomerCoinsBurnPreviewView,
     CustomerCoinsView,
     CustomerCoinTransactionsView,
+    CustomerCouponOffersView,
     CustomerReferralAttributionsView,
     CustomerReferralView,
     PublicReferralValidateView,
@@ -34,6 +35,11 @@ urlpatterns = [
         "customer/coins/preview-burn/",
         CustomerCoinsBurnPreviewView.as_view(),
         name="customer-coins-preview-burn",
+    ),
+    path(
+        "customer/coupons/offers/",
+        CustomerCouponOffersView.as_view(),
+        name="customer-coupon-offers",
     ),
     path("customer/referral/", CustomerReferralView.as_view(), name="customer-referral"),
     path(

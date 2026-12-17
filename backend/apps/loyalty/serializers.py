@@ -35,6 +35,17 @@ class CustomerCoinsSummarySerializer(serializers.Serializer[dict[str, object]]):
     active_burn_policy = CoinBurnPolicySerializer()
 
 
+class CouponOfferSerializer(serializers.Serializer[dict[str, object]]):
+    code = serializers.CharField()
+    title = serializers.CharField()
+    customer_line = serializers.CharField()
+    saving_paise = serializers.IntegerField()
+
+
+class CouponOffersSerializer(serializers.Serializer[dict[str, object]]):
+    results = CouponOfferSerializer(many=True)
+
+
 class CoinBurnPreviewRequestSerializer(serializers.Serializer[dict[str, object]]):
     order_payable_paise = serializers.IntegerField(min_value=1)
     requested_coins = serializers.IntegerField(min_value=0)
