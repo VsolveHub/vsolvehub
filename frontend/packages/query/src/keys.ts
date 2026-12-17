@@ -274,6 +274,19 @@ export const queryKeys = {
     taxDocument: (documentId: string) =>
       [...queryKeys.payment.all, "tax-document", documentId] as const,
 
+    /** Every pay-box preview, for invalidation when a payment starts or is refused. */
+    previews: () => [...queryKeys.payment.all, "preview"] as const,
+
+    /** What one payment comes to with the coupon and switches the Customer has chosen. */
+    preview: (
+      reference: object | null,
+      choices: { couponCode: string; useCoins: boolean; useWallet: boolean },
+    ) => [...queryKeys.payment.previews(), reference, choices] as const,
+
+    /** The listed coupons that can be used on one payment. */
+    offers: (reference: object | null) =>
+      [...queryKeys.payment.all, "offers", reference] as const,
+
     /** One refund and its per-unit allocations. */
     refund: (refundId: string) => [...queryKeys.payment.all, "refund", refundId] as const,
   },
