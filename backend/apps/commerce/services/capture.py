@@ -357,8 +357,77 @@ def _validate_payment_amount(*, attempt: PaymentAttempt, payment: ProviderPaymen
     return True
 
 
+def run_after_capture(*, attempt: PaymentAttempt) -> Order | None:  # noqa: PLR0911
+    """Give the Customer what a captured payment bought. Safe to run twice.
+
+    The one place that knows the after-capture step of each purpose, shared by a payment the
+    provider captured and a payment the coupon and V Coins brought to zero.
+    """
+    if attempt.purpose == PaymentAttempt.Purpose.BOOKING_GROUP:
+        return _materialize_captured_group(attempt=attempt)
+    if attempt.purpose in A10_CAPTURE_PURPOSES:
+        _apply_a10_capture(attempt=attempt)
+        return None
+    if attempt.purpose == PaymentAttempt.Purpose.WALLET_TOP_UP:
+        _apply_wallet_capture(attempt=attempt)
+        return None
+    if attempt.purpose == PaymentAttempt.Purpose.A7_RENTAL_DEPOSIT:
+        from apps.rental.services import mark_deposit_held  # noqa: PLC0415
+
+        mark_deposit_held(payment_attempt_id=attempt.id)
+        return None
+    if attempt.purpose == PaymentAttempt.Purpose.A7_RENTAL_BOOKING:
+        from apps.rental.services import complete_rental_booking_payment  # noqa: PLC0415
+
+        complete_rental_booking_payment(payment_attempt_id=attempt.id)
+        return None
+    if attempt.purpose == PaymentAttempt.Purpose.A9_STAY_RESERVATION:
+        from apps.stay.services import confirm_reservation_payment  # noqa: PLC0415
+
+        confirm_reservation_payment(payment_attempt_id=attempt.id)
+        return None
+    if attempt.purpose == PaymentAttempt.Purpose.A9_STAY_SUBSCRIPTION:
+        from apps.stay.services import complete_stay_subscription_payment  # noqa: PLC0415
+
+        complete_stay_subscription_payment(payment_attempt_id=attempt.id)
+        return None
+    if attempt.purpose == PaymentAttempt.Purpose.RIDE_CAPTAIN_PASS:
+        from apps.rides.services import complete_pass_payment  # noqa: PLC0415
+
+        complete_pass_payment(payment_attempt_id=attempt.id)
+        return None
+    _apply_m2_capture(attempt=attempt)
+    return None
+
+
 @transaction.atomic
-def apply_provider_payment(  # noqa: PLR0911, PLR0912
+def complete_if_nothing_to_pay(*, attempt: PaymentAttempt) -> bool:
+    """Mark a payment paid at once when the coupon and V Coins left nothing for the provider.
+
+    Call it after the payment has been linked to what it pays for: the after-capture step finds
+    that row through the attempt. Returns True if the payment was completed here.
+    """
+    if (
+        attempt.gateway_amount_paise != 0
+        or attempt.status != PaymentAttempt.Status.PROVIDER_PENDING
+    ):
+        return False
+    from .loyalty_funding import capture_payment_funding  # noqa: PLC0415
+
+    capture_payment_funding(attempt=attempt)
+    attempt.status = PaymentAttempt.Status.CAPTURED
+    attempt.captured_at = timezone.now()
+    attempt.reconciliation_state = PaymentAttempt.ReconciliationState.IN_SYNC
+    attempt.version += 1
+    attempt.save(
+        update_fields=("status", "captured_at", "reconciliation_state", "version", "updated_at")
+    )
+    run_after_capture(attempt=attempt)
+    return True
+
+
+@transaction.atomic
+def apply_provider_payment(
     *, payment: ProviderPayment, provider_code: str | None = None
 ) -> Order | None:
     attempts = PaymentAttempt.objects.filter(provider_order_id=payment.provider_order_id)
@@ -391,41 +460,7 @@ def apply_provider_payment(  # noqa: PLR0911, PLR0912
                     "updated_at",
                 )
             )
-        if attempt.purpose == PaymentAttempt.Purpose.BOOKING_GROUP:
-            return _materialize_captured_group(attempt=attempt)
-        if attempt.purpose in A10_CAPTURE_PURPOSES:
-            _apply_a10_capture(attempt=attempt)
-            return None
-        if attempt.purpose == PaymentAttempt.Purpose.WALLET_TOP_UP:
-            _apply_wallet_capture(attempt=attempt)
-            return None
-        if attempt.purpose == PaymentAttempt.Purpose.A7_RENTAL_DEPOSIT:
-            from apps.rental.services import mark_deposit_held  # noqa: PLC0415
-
-            mark_deposit_held(payment_attempt_id=attempt.id)
-            return None
-        if attempt.purpose == PaymentAttempt.Purpose.A7_RENTAL_BOOKING:
-            from apps.rental.services import complete_rental_booking_payment  # noqa: PLC0415
-
-            complete_rental_booking_payment(payment_attempt_id=attempt.id)
-            return None
-        if attempt.purpose == PaymentAttempt.Purpose.A9_STAY_RESERVATION:
-            from apps.stay.services import confirm_reservation_payment  # noqa: PLC0415
-
-            confirm_reservation_payment(payment_attempt_id=attempt.id)
-            return None
-        if attempt.purpose == PaymentAttempt.Purpose.A9_STAY_SUBSCRIPTION:
-            from apps.stay.services import complete_stay_subscription_payment  # noqa: PLC0415
-
-            complete_stay_subscription_payment(payment_attempt_id=attempt.id)
-            return None
-        if attempt.purpose == PaymentAttempt.Purpose.RIDE_CAPTAIN_PASS:
-            from apps.rides.services import complete_pass_payment  # noqa: PLC0415
-
-            complete_pass_payment(payment_attempt_id=attempt.id)
-            return None
-        _apply_m2_capture(attempt=attempt)
-        return None
+        return run_after_capture(attempt=attempt)
     if payment.status == "authorized" and attempt.status in (
         PaymentAttempt.Status.PROVIDER_PENDING,
         PaymentAttempt.Status.CREATED,

@@ -1,6 +1,7 @@
 """Typed public projections for group payments, refunds and financial documents."""
 
-from typing import cast
+from collections.abc import Mapping
+from typing import Any, cast
 
 from django.conf import settings
 from django.db import models
@@ -18,6 +19,7 @@ from apps.commerce.models import (
     TaxDocument,
     TaxDocumentLine,
 )
+from apps.commerce.services.customer_payments import FundingRequest
 from common.serializers import MoneySerializer
 
 
@@ -26,6 +28,28 @@ class PaymentAttemptCreateSerializer(serializers.Serializer[dict[str, object]]):
     expected_checkout_version = serializers.IntegerField(min_value=1)
     wallet_amount_paise = serializers.IntegerField(min_value=0, default=0, required=False)
     coin_burn_amount = serializers.IntegerField(min_value=0, default=0, required=False)
+    # No default, so a request without a coupon hashes as it did before coupons existed.
+    coupon_code = serializers.CharField(max_length=20, required=False, allow_blank=True)
+
+
+class PaymentFundingRequestSerializer(serializers.Serializer[dict[str, object]]):
+    """The coupon and V Coins fields every customer payment start accepts. Both optional."""
+
+    coupon_code = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    coin_burn_amount = serializers.IntegerField(min_value=0, required=False)
+
+
+def funding_from_validated(data: Mapping[str, Any]) -> FundingRequest:
+    return FundingRequest(
+        coupon_code=str(data.get("coupon_code", "")).strip().upper(),
+        coin_burn_amount=int(data.get("coin_burn_amount", 0)),
+    )
+
+
+def funding_from_request(data: object) -> FundingRequest:
+    serializer = PaymentFundingRequestSerializer(data=data)
+    serializer.is_valid(raise_exception=True)
+    return funding_from_validated(serializer.validated_data)
 
 
 class PaymentAllocationSerializer(serializers.ModelSerializer[PaymentAllocation]):

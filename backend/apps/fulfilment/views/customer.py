@@ -25,6 +25,8 @@ from rest_framework.views import APIView
 
 from apps.carts.models import BookingGroup
 from apps.carts.serializers import BookingWindowsSerializer
+from apps.commerce.serializers import PaymentFundingRequestSerializer, funding_from_request
+from apps.commerce.services.customer_payments import NO_FUNDING
 from apps.foundation.services import ResponseBody, execute_idempotent
 from apps.fulfilment import completion as completion_services
 from apps.fulfilment.amendments import approve_scope_amendment, decline_scope_amendment
@@ -248,6 +250,7 @@ class CustomerAmendmentDecisionView(APIView):
     @extend_schema(
         tags=[FULFILMENT_TAG],
         parameters=[IDEMPOTENCY_KEY_HEADER],
+        request=PaymentFundingRequestSerializer,
         responses={200: AmendmentApprovalResultSerializer, **_ERRORS_4XX},
     )
     def post(self, request: Request, amendment_id: UUID) -> Response:
@@ -262,11 +265,15 @@ class CustomerAmendmentDecisionView(APIView):
         if amendment.booking.customer_id != user.id:
             raise _forbidden()
         key = _required_key(request)
+        funding = funding_from_request(request.data) if self.approve else NO_FUNDING
 
         def command() -> tuple[int, ResponseBody]:
             if self.approve:
                 approved, attempt = approve_scope_amendment(
-                    amendment_id=amendment.id, customer_id=user.id, idempotency_key=key
+                    amendment_id=amendment.id,
+                    customer_id=user.id,
+                    idempotency_key=key,
+                    funding=funding,
                 )
                 return status.HTTP_200_OK, cast(
                     ResponseBody,
@@ -274,6 +281,9 @@ class CustomerAmendmentDecisionView(APIView):
                         "amendment": _amendment_projection(approved.id),
                         "payment_attempt_id": str(attempt.id),
                         "amount_paise": attempt.amount_paise,
+                        "coupon_discount_paise": attempt.coupon_discount_paise,
+                        "coin_discount_paise": attempt.coin_discount_paise,
+                        "razorpay_amount_paise": attempt.gateway_amount_paise,
                         "currency": attempt.currency,
                     },
                 )
@@ -286,7 +296,7 @@ class CustomerAmendmentDecisionView(APIView):
             actor=user,
             operation=f"fulfilment.amendment_{'approve' if self.approve else 'decline'}",
             key=key,
-            request_payload={"amendment_id": str(amendment.id)},
+            request_payload={"amendment_id": str(amendment.id), **funding.idempotency_payload()},
             command=command,
         )
         return Response(result.body, status=result.status_code)

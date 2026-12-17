@@ -26,7 +26,17 @@ from apps.carts.models import FulfilmentUnit
 from apps.catalog.models import ServiceVariant
 from apps.commerce.models import Booking, PaymentAllocation, PaymentAttempt
 from apps.commerce.providers import ProviderPayment
-from apps.foundation.services import enqueue_outbox_event
+from apps.commerce.services import (
+    complete_if_nothing_to_pay,
+    ensure_same_funding,
+    initiate_standalone_payment_attempt,
+)
+from apps.commerce.services.customer_payments import (
+    NO_FUNDING,
+    FundingRequest,
+    ReferenceKind,
+)
+from apps.commerce.services.loyalty_funding import capture_payment_funding
 from apps.fulfilment.exceptions import BookingCommandInvalidApiError
 from apps.fulfilment.models import PriceRevision, ScopeAmendment, ScopeAmendmentLine, WorkTask
 from apps.fulfilment.services import (
@@ -221,7 +231,11 @@ def decline_scope_amendment(
 
 @transaction.atomic
 def approve_scope_amendment(
-    *, amendment_id: UUID, customer_id: UUID, idempotency_key: str = ""
+    *,
+    amendment_id: UUID,
+    customer_id: UUID,
+    idempotency_key: str = "",
+    funding: FundingRequest = NO_FUNDING,
 ) -> tuple[ScopeAmendment, PaymentAttempt]:
     """Approval creates the `PriceRevision` and its `PaymentAttempt` in the same transaction —
     a Customer cannot approve extra work that never gets billed."""
@@ -243,6 +257,7 @@ def approve_scope_amendment(
             raise BookingCommandInvalidApiError(
                 reason="This scope amendment has no revision payment to resume."
             )
+        ensure_same_funding(existing_attempt, funding)
         return amendment, existing_attempt
     if amendment.status != ScopeAmendment.Status.PROPOSED:
         raise BookingCommandInvalidApiError(reason="This scope amendment already has a decision.")
@@ -253,13 +268,14 @@ def approve_scope_amendment(
     amendment.version += 1
     amendment.save(update_fields=("status", "responded_at", "version"))
 
-    attempt = PaymentAttempt.objects.create(
-        checkout=None,
+    attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.SCOPE_AMENDMENT_REVISION,
-        idempotency_key=idempotency_key,
-        provider=settings.PAYMENT_PROVIDER,
         amount_paise=amendment.total_paise,
+        idempotency_key=idempotency_key,
         currency=amendment.currency,
+        customer=booking.customer,
+        reference=(ReferenceKind.SCOPE_AMENDMENT, amendment.id),
+        funding_request=funding,
     )
     PriceRevision.objects.create(
         booking=booking,
@@ -267,13 +283,6 @@ def approve_scope_amendment(
         payment_attempt=attempt,
         delta_paise=amendment.total_paise,
         currency=amendment.currency,
-    )
-    enqueue_outbox_event(
-        aggregate_type="payment_attempt",
-        aggregate_id=attempt.id,
-        event_type="payment_attempt.order_requested",
-        idempotency_key=f"payment-order:{attempt.id}",
-        payload={"payment_attempt_id": str(attempt.id)},
     )
     record_transition(
         booking=booking,
@@ -284,6 +293,8 @@ def approve_scope_amendment(
         idempotency_key=idempotency_key,
         context={"amendment_id": str(amendment.id), "payment_attempt_id": str(attempt.id)},
     )
+    if complete_if_nothing_to_pay(attempt=attempt):
+        amendment = _authorize_paid_amendment(attempt=attempt).amendment
     return amendment, attempt
 
 
@@ -337,7 +348,7 @@ def confirm_scope_amendment_payment(
     attempt = PaymentAttempt.objects.select_for_update().get(id=payment_attempt_id)
     if attempt.purpose != PaymentAttempt.Purpose.SCOPE_AMENDMENT_REVISION:
         raise BookingCommandInvalidApiError(reason="This is not a scope amendment payment attempt.")
-    if payment.amount_paise != attempt.amount_paise or payment.currency != attempt.currency:
+    if payment.amount_paise != attempt.gateway_amount_paise or payment.currency != attempt.currency:
         raise BookingCommandInvalidApiError(
             reason="The payment does not match the amendment total."
         )
@@ -355,6 +366,7 @@ def confirm_scope_amendment_payment(
     if payment.status != "captured":
         return None
 
+    capture_payment_funding(attempt=attempt)
     attempt.provider_payment_id = payment.provider_payment_id
     attempt.status = PaymentAttempt.Status.CAPTURED
     attempt.captured_at = timezone.now()
@@ -370,6 +382,11 @@ def confirm_scope_amendment_payment(
             "updated_at",
         )
     )
+    return _authorize_paid_amendment(attempt=attempt)
+
+
+def _authorize_paid_amendment(*, attempt: PaymentAttempt) -> AmendmentAuthorizationOutcome:
+    """Turn a captured revision payment into authorized extra work."""
 
     revision = (
         PriceRevision.objects.select_for_update()

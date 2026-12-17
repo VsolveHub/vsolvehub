@@ -121,6 +121,7 @@ class PaymentAttemptCollectionView(APIView):
                     idempotency_key=key,
                     wallet_amount_paise=serializer.validated_data.get("wallet_amount_paise", 0),
                     coin_burn_amount=serializer.validated_data.get("coin_burn_amount", 0),
+                    coupon_code=serializer.validated_data.get("coupon_code", ""),
                 )
             except (PaymentAttempt.DoesNotExist, ValueError) as exc:
                 raise PaymentConflictError(str(exc)) from exc

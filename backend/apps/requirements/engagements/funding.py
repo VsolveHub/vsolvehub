@@ -15,7 +15,16 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.commerce.models import PaymentAttempt
-from apps.commerce.services import initiate_standalone_payment_attempt
+from apps.commerce.services import (
+    complete_if_nothing_to_pay,
+    ensure_same_funding,
+    initiate_standalone_payment_attempt,
+)
+from apps.commerce.services.customer_payments import (
+    NO_FUNDING,
+    FundingRequest,
+    ReferenceKind,
+)
 from apps.identity.models import User
 from apps.requirements import stages
 from apps.requirements.exceptions import StageNotFundedError
@@ -29,7 +38,11 @@ from apps.requirements.services import record_transition
 
 @transaction.atomic
 def create_stage_funding_checkout(
-    *, stage_id: uuid.UUID, actor: User, idempotency_key: str
+    *,
+    stage_id: uuid.UUID,
+    actor: User,
+    idempotency_key: str,
+    funding: FundingRequest = NO_FUNDING,
 ) -> tuple[EngagementStage, PaymentAttempt]:
     """Fund one stage, at face value.
 
@@ -53,6 +66,7 @@ def create_stage_funding_checkout(
     if stage.funding_state == EngagementStage.FundingState.PENDING and (
         stage.payment_attempt is not None
     ):
+        ensure_same_funding(stage.payment_attempt, funding)
         return stage, stage.payment_attempt
     unfunded_earlier = (
         EngagementStage.objects.filter(engagement=engagement, position__lt=stage.position)
@@ -74,6 +88,9 @@ def create_stage_funding_checkout(
         ),
         amount_paise=stage.amount_paise,
         idempotency_key=idempotency_key,
+        customer=engagement.customer,
+        reference=(ReferenceKind.STAGE, stage.id),
+        funding_request=funding,
     )
     stage.funding_state = EngagementStage.FundingState.PENDING
     stage.payment_attempt = attempt
@@ -87,6 +104,8 @@ def create_stage_funding_checkout(
         reason_code="stage_funding_started",
         reason=f"stage:{stage.id} position:{stage.position} for {stage.amount_paise} paise",
     )
+    if complete_if_nothing_to_pay(attempt=attempt):
+        stage.refresh_from_db()
     return stage, attempt
 
 

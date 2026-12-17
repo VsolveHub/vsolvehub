@@ -84,3 +84,17 @@ def self_booking() -> CouponError:
     return CouponError(
         code="coupon_self_booking", message="This code can't be used on this booking."
     )
+
+
+def funding_refused(message: str) -> CouponError:
+    """The coins, or the combination of coupon and coins, cannot be used on this payment."""
+    return CouponError(code="payment_funding_refused", message=message)
+
+
+def payment_already_started() -> CouponError:
+    return CouponError(
+        code="payment_already_started",
+        message=(
+            "You already started this payment. Finish it before changing the coupon or V Coins."
+        ),
+    )

@@ -31,6 +31,27 @@ from apps.requirements.models import (
 
 
 @dataclass(frozen=True)
+class FundingRequest:
+    """What the customer asked to pay with, besides money: a coupon code and V Coins."""
+
+    coupon_code: str = ""
+    coin_burn_amount: int = 0
+
+    def __bool__(self) -> bool:
+        return bool(self.coupon_code or self.coin_burn_amount)
+
+    def idempotency_payload(self) -> dict[str, object]:
+        """Added to a command's idempotency payload. Empty when neither was asked for, so
+        requests from clients that predate coupons hash as they always did."""
+        if not self:
+            return {}
+        return {"coupon_code": self.coupon_code, "coin_burn_amount": self.coin_burn_amount}
+
+
+NO_FUNDING = FundingRequest()
+
+
+@dataclass(frozen=True)
 class CustomerPaymentRule:
     #: `None` only for a payment no coupon can ever target (the quote unlock), so it has no
     #: booking type to tick.

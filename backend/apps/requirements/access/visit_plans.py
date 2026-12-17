@@ -26,7 +26,14 @@ from apps.assignments.models import Reservation
 from apps.commerce.models import PaymentAttempt
 from apps.commerce.services import (
     allocate_document_number,
+    complete_if_nothing_to_pay,
+    ensure_same_funding,
     initiate_standalone_payment_attempt,
+)
+from apps.commerce.services.customer_payments import (
+    NO_FUNDING,
+    FundingRequest,
+    ReferenceKind,
 )
 from apps.foundation.services import enqueue_outbox_event
 from apps.identity.models import User
@@ -525,7 +532,11 @@ def _activate_free_plan(plan: VisitPlan) -> None:
 
 @transaction.atomic
 def create_visit_plan_checkout(
-    *, requirement_id: uuid.UUID, actor: User, idempotency_key: str
+    *,
+    requirement_id: uuid.UUID,
+    actor: User,
+    idempotency_key: str,
+    funding: FundingRequest = NO_FUNDING,
 ) -> tuple[VisitPlan, PaymentAttempt]:
     """Charge the whole plan, once, against a slot a vendor has actually committed to.
 
@@ -546,6 +557,7 @@ def create_visit_plan_checkout(
     if plan.status in VisitPlan.CHARGED_STATUSES:
         raise VisitPlanNotChargeableError("Your visit plan is already paid for.")
     if plan.status == VisitPlan.Status.PENDING and plan.payment_attempt is not None:
+        ensure_same_funding(plan.payment_attempt, funding)
         return plan, plan.payment_attempt
     if not plan.charge_required:
         raise VisitPlanNotChargeableError(
@@ -571,6 +583,9 @@ def create_visit_plan_checkout(
         purpose=PaymentAttempt.Purpose.M2_VISIT_PLAN,
         amount_paise=plan.chargeable_paise,
         idempotency_key=idempotency_key,
+        customer=requirement.customer,
+        reference=(ReferenceKind.VISIT_PLAN, requirement.id),
+        funding_request=funding,
         # The attempt expires with the slot it is holding — the hold's own end, not a fresh thirty
         # minutes from the press. A payment that lands after the hold has gone would buy a visit
         # the vendor is no longer free for.
@@ -591,6 +606,8 @@ def create_visit_plan_checkout(
         reason_code="visit_plan_checkout_started",
         reason=f"visit_plan:{plan.id} for {plan.chargeable_paise} paise",
     )
+    if complete_if_nothing_to_pay(attempt=attempt):
+        plan.refresh_from_db()
     return plan, attempt
 
 

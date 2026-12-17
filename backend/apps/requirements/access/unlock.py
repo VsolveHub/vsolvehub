@@ -18,8 +18,15 @@ from django.utils import timezone
 from apps.commerce.models import PaymentAttempt
 from apps.commerce.services import (
     allocate_document_number,
+    complete_if_nothing_to_pay,
+    ensure_same_funding,
     initiate_standalone_payment_attempt,
     request_standalone_refund,
+)
+from apps.commerce.services.customer_payments import (
+    NO_FUNDING,
+    FundingRequest,
+    ReferenceKind,
 )
 from apps.foundation.services import enqueue_outbox_event
 from apps.identity.models import User
@@ -61,7 +68,11 @@ def unlock_availability(requirement: CustomerRequirement) -> bool:
 
 @transaction.atomic
 def create_unlock_checkout(
-    *, requirement_id: uuid.UUID, actor: User, idempotency_key: str
+    *,
+    requirement_id: uuid.UUID,
+    actor: User,
+    idempotency_key: str,
+    funding: FundingRequest = NO_FUNDING,
 ) -> tuple[QuoteUnlock, PaymentAttempt]:
     """Start the INR-149-class charge that unlocks delivered quotes. A3 only.
 
@@ -99,6 +110,7 @@ def create_unlock_checkout(
             # Resume rather than start a second charge. A Customer who closed the tab mid-payment
             # comes back to the attempt they already have, which is the same shape
             # `fulfilment.amendments.approve_scope_amendment` uses for the same situation.
+            ensure_same_funding(existing.payment_attempt, funding)
             return existing, existing.payment_attempt
         raise UnlockNotAvailableError("You have already unlocked the quotes for this request.")
 
@@ -116,6 +128,9 @@ def create_unlock_checkout(
         purpose=PaymentAttempt.Purpose.M2_QUOTE_UNLOCK,
         amount_paise=price.amount_paise,
         idempotency_key=idempotency_key,
+        customer=requirement.customer,
+        reference=(ReferenceKind.QUOTE_UNLOCK, requirement.id),
+        funding_request=funding,
     )
     unlock = QuoteUnlock.objects.create(
         requirement=requirement,
@@ -135,6 +150,8 @@ def create_unlock_checkout(
         reason_code="unlock_checkout_started",
         reason=f"quote_unlock:{unlock.id} for {price.amount_paise} paise",
     )
+    if complete_if_nothing_to_pay(attempt=attempt):
+        unlock.refresh_from_db()
     return unlock, attempt
 
 

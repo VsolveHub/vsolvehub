@@ -20,14 +20,20 @@ from jsonschema.exceptions import ValidationError as JsonSchemaValidationError
 
 from apps.catalog.models import A7VariantConfiguration, Category, Service, Subcategory
 from apps.commerce.models import FinancialException, PaymentAttempt, Refund
-from apps.commerce.services import _request_automatic_refund
+from apps.commerce.services import _request_automatic_refund, complete_if_nothing_to_pay
 from apps.commerce.services.base import PAYMENT_FINAL_STATES, _open_exception
+from apps.commerce.services.customer_payments import (
+    NO_FUNDING,
+    FundingRequest,
+    ReferenceKind,
+)
 from apps.commerce.services.payments import initiate_standalone_payment_attempt
 from apps.foundation.models import OutboxEvent
 from apps.foundation.storage import public_stored_name
 from apps.identity.account_status import pending_deletion_user_ids
 from apps.locations.nearby import Point, nearest_first
 from apps.locations.pins import KeepPin, Pin, apply_pin
+from apps.loyalty import exceptions as loyalty_exceptions
 from apps.notifications.models import NotificationIntent
 from apps.notifications.services import request_notification
 from apps.partners.capabilities import has_approved_application, is_approved_rental_owner
@@ -1016,6 +1022,7 @@ def create_booking(
     hold_deposit_for_demo: bool = False,
     delivery_address: dict[str, Any] | None = None,
     delivery_note: str = "",
+    funding: FundingRequest = NO_FUNDING,
 ) -> RentalBooking:
     """Book a rental.
 
@@ -1104,15 +1111,19 @@ def create_booking(
         unit_price_paise=asset.daily_rate_paise,
         deposit_paise=asset.deposit_paise * quantity,
     )
+    if funding and not needs_payment:
+        raise loyalty_exceptions.funding_refused(
+            "There is nothing to pay yet, so no coupon or V Coins can be used."
+        )
     if needs_payment:
-        initiate_rental_booking_payment(booking=booking)
+        initiate_rental_booking_payment(booking=booking, funding=funding)
     if is_delivery:
         transport_service.open_transport_request(booking=booking, customer_note=delivery_note)
         # The owner hears about a delivery request from the transport service; the customer
         # gets their PIN once the booking is paid.
         return booking
 
-    if booking.status == RentalBooking.Status.CONFIRMED:
+    if not needs_payment and booking.status == RentalBooking.Status.CONFIRMED:
         # Nothing to pay (a free item or a demo hold). A paid booking is announced on capture.
         _notify_booking_confirmed(booking)
     return booking
@@ -1820,7 +1831,9 @@ def booking_amount_due(booking: RentalBooking) -> int:
     )
 
 
-def initiate_rental_booking_payment(*, booking: RentalBooking) -> Any:
+def initiate_rental_booking_payment(
+    *, booking: RentalBooking, funding: FundingRequest = NO_FUNDING
+) -> Any:
     amount_paise = booking_amount_due(booking)
     # A delivery booking is charged once per accepted quote, so the key carries the quote
     # number: a re-quote after an abandoned payment gets a fresh attempt.
@@ -1834,10 +1847,15 @@ def initiate_rental_booking_payment(*, booking: RentalBooking) -> Any:
         amount_paise=amount_paise,
         idempotency_key=key,
         expires_at=timezone.now() + timedelta(seconds=settings.M1_PAYMENT_WINDOW_SECONDS),
+        customer=booking.customer,
+        reference=(ReferenceKind.RENTAL_BOOKING, booking.id),
+        funding_request=funding,
     )
     if booking.deposit:
         booking.deposit.payment_attempt = attempt
         booking.deposit.save(update_fields=("payment_attempt", "updated_at"))
+    if complete_if_nothing_to_pay(attempt=attempt):
+        booking.refresh_from_db()
     return attempt
 
 
