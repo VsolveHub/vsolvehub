@@ -27,7 +27,13 @@ from apps.identity.models import User
 from apps.pricing.tax import inclusive_gst_paise
 from apps.requirements import access
 from apps.requirements.exceptions import RequirementDomainError
-from apps.requirements.models import Proposal, RateCardBooking, VisitPlan
+from apps.requirements.models import (
+    BookingFee,
+    Proposal,
+    QuoteUnlock,
+    RateCardBooking,
+    VisitPlan,
+)
 from apps.requirements.pricing import visit_share_tax
 from apps.requirements.selectors import (
     access_receipt_for,
@@ -99,8 +105,35 @@ class EngagementReceiptDownloadView(APIView):
             context_heading=heading,
             context_lines=context,
             tax_note=_receipt_tax_note(engagement.requirement_id, receipt),
+            payment_attempt_id=_payment_shown_to(user, engagement.requirement_id, receipt),
         )
         return _pdf_response(render_pdf(spec), filename=f"receipt-{receipt['number']}.pdf")
+
+
+#: Where each kind of access receipt keeps its payment.
+_RECEIPT_MODELS: dict[str, Any] = {
+    "A3_BOOKING_FEE": BookingFee,
+    "A3_QUOTE_UNLOCK": QuoteUnlock,
+    "A5_VISIT_PLAN": VisitPlan,
+}
+
+
+def _payment_shown_to(
+    user: User, requirement_id: uuid.UUID, receipt: dict[str, Any]
+) -> uuid.UUID | None:
+    """The payment whose "How you paid" goes on this receipt, or `None`.
+
+    Only for the Customer. The Partner can download the same receipt and must never see the
+    Customer's coupon or V Coins.
+    """
+    model = _RECEIPT_MODELS[str(receipt["kind"])]
+    attempt_id: uuid.UUID | None = (
+        model.objects.filter(requirement_id=requirement_id, requirement__customer=user)
+        .exclude(receipt_series="")
+        .values_list("payment_attempt_id", flat=True)
+        .first()
+    )
+    return attempt_id
 
 
 def _receipt_tax_note(requirement_id: uuid.UUID, receipt: dict[str, Any]) -> str:

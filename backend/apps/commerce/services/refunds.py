@@ -370,6 +370,7 @@ def _apply_refund_provider_result(
                     order=refund.order,
                     attempt=attempt,
                     kind=TaxDocument.Kind.CREDIT_NOTE,
+                    refund_id=refund.id,
                     allocations=[item.payment_allocation for item in allocations],
                     total_paise=refund.amount_paise,
                     allocation_amounts={
