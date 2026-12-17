@@ -9,21 +9,24 @@ from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
+from typing import Any
 from uuid import UUID
 
 from apps.assignments.models import Reservation
 from apps.carts.models import CheckoutSession, QuoteLine
 from apps.catalog.models import ServiceVariant
 from apps.commerce.models import PaymentAttempt
-from apps.fulfilment.models import ScopeAmendment, ScopeAmendmentLine
+from apps.fulfilment.models import PriceRevision, ScopeAmendment, ScopeAmendmentLine
 from apps.identity.models import User
 from apps.loyalty.models import BookingType, PaymentKind
 from apps.partners.models import PartnerProfile
 from apps.rental.models import RentalAsset, RentalBooking
 from apps.requirements.models import (
+    BookingFee,
     CustomerRequirement,
     EngagementAmendment,
     EngagementStage,
+    QuoteUnlock,
     RateCardBooking,
     SiteVisit,
     VisitPlan,
@@ -245,15 +248,23 @@ def _scope_amendment(reference_id: UUID, customer: User) -> CustomerPayment:
     amendment = ScopeAmendment.objects.select_related("booking").get(
         id=reference_id, booking__customer=customer
     )
-    parts = tuple(
-        DiscountPart(frozenset({_category_of(line.snapshot["variant_id"])}), line.amount_paise)
-        for line in amendment.lines.filter(kind=ScopeAmendmentLine.Kind.TASK)
+    lines = list(amendment.lines.filter(kind=ScopeAmendmentLine.Kind.TASK))
+    categories: dict[UUID, UUID] = dict(
+        ServiceVariant.objects.filter(
+            id__in={line.snapshot["variant_id"] for line in lines}
+        ).values_list("id", "service__subcategory__category_id")
     )
+    parts = []
+    for line in lines:
+        category_id = categories.get(UUID(str(line.snapshot["variant_id"])))
+        if category_id is None:
+            raise ValueError(f"Scope amendment line {line.id} has no service category.")
+        parts.append(DiscountPart(frozenset({category_id}), line.amount_paise))
     return CustomerPayment(
         purpose=PaymentAttempt.Purpose.SCOPE_AMENDMENT_REVISION,
         amount_paise=amendment.total_paise,
         deposit_paise=0,
-        discount_parts=parts,
+        discount_parts=tuple(parts),
         partner_phones=_phones([amendment.proposed_by_id]),
     )
 
@@ -372,6 +383,45 @@ def load_customer_payment(
     exactly like an id that does not exist.
     """
     return _LOADERS[kind](reference_id, customer)
+
+
+#: A payment that was started and can still be paid.
+OPEN_ATTEMPT_STATUSES = (
+    PaymentAttempt.Status.PROVIDER_PENDING,
+    PaymentAttempt.Status.CREATED,
+    PaymentAttempt.Status.AUTHORIZED,
+)
+
+
+def _attempt_ids(kind: ReferenceKind, reference_id: UUID) -> Any:
+    """The attempt ids a reference's own rows point at, as a subquery."""
+    if kind == ReferenceKind.CHECKOUT:
+        return PaymentAttempt.objects.filter(checkout_id=reference_id).values("id")
+    rows: Any = {
+        ReferenceKind.SCOPE_AMENDMENT: PriceRevision.objects.filter(amendment_id=reference_id),
+        ReferenceKind.CREW_BOOKING_FEE: BookingFee.objects.filter(requirement_id=reference_id),
+        ReferenceKind.QUOTE_UNLOCK: QuoteUnlock.objects.filter(requirement_id=reference_id),
+        ReferenceKind.VISIT_PLAN: VisitPlan.objects.filter(requirement_id=reference_id),
+        ReferenceKind.STAGE: EngagementStage.objects.filter(id=reference_id),
+        ReferenceKind.ENGAGEMENT_AMENDMENT: EngagementAmendment.objects.filter(id=reference_id),
+    }.get(kind)
+    if rows is not None:
+        return rows.values("payment_attempt_id")
+    return RentalBooking.objects.filter(id=reference_id).values("deposit__payment_attempt_id")
+
+
+def open_payment_attempt(*, kind: ReferenceKind, reference_id: UUID) -> PaymentAttempt | None:
+    """The payment already started for this reference, if it can still be paid.
+
+    Call it after `load_customer_payment`, which is what checks the reference is the customer's.
+    """
+    return (
+        PaymentAttempt.objects.filter(
+            id__in=_attempt_ids(kind, reference_id), status__in=OPEN_ATTEMPT_STATUSES
+        )
+        .order_by("-created_at")
+        .first()
+    )
 
 
 def load_self_pickup_rental_payment(

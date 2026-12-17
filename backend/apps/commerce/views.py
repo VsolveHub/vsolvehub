@@ -50,6 +50,7 @@ from apps.commerce.services.customer_payments import (
     ReferenceKind,
     load_customer_payment,
     load_self_pickup_rental_payment,
+    open_payment_attempt,
 )
 from apps.commerce.services.payment_preview import build_payment_preview
 from apps.foundation.services import execute_idempotent
@@ -177,6 +178,7 @@ class PaymentPreviewView(ThrottledWriteMixin, APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         user = cast(User, request.user)
+        started = None
         try:
             if data["kind"] == SELF_PICKUP_RENTAL:
                 payment = load_self_pickup_rental_payment(
@@ -186,17 +188,17 @@ class PaymentPreviewView(ThrottledWriteMixin, APIView):
                     quantity=cast(int, data["quantity"]),
                 )
             else:
-                payment = load_customer_payment(
-                    kind=ReferenceKind(cast(str, data["kind"])),
-                    reference_id=cast(UUID, data["reference_id"]),
-                    customer=user,
-                )
+                kind = ReferenceKind(cast(str, data["kind"]))
+                reference_id = cast(UUID, data["reference_id"])
+                payment = load_customer_payment(kind=kind, reference_id=reference_id, customer=user)
+                started = open_payment_attempt(kind=kind, reference_id=reference_id)
             preview = build_payment_preview(
                 customer=user,
                 payment=payment,
                 coupon_code=cast(str, data["coupon_code"]),
                 use_coins=bool(data["use_coins"]),
                 use_wallet=bool(data["use_wallet"]),
+                started=started,
             )
         except ObjectDoesNotExist as exc:
             raise NotFound() from exc

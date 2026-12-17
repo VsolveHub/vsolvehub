@@ -119,6 +119,13 @@ class PaymentPreviewSerializer(serializers.Serializer[dict[str, object]]):
     price_paise = serializers.IntegerField()
     taxes_and_fee_paise = serializers.IntegerField()
     deposit_paise = serializers.IntegerField()
+    payment_attempt_id = serializers.UUIDField(
+        allow_null=True,
+        help_text=(
+            "Set when this payment was already started. The box then shows what that payment "
+            "holds, and the coupon and V Coins can't be changed until it ends."
+        ),
+    )
     coupon = PaymentPreviewCouponSerializer(allow_null=True)
     coupon_error = PaymentPreviewCouponErrorSerializer(allow_null=True)
     coins = PaymentPreviewCoinsSerializer()

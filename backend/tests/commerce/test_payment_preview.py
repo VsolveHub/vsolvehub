@@ -213,6 +213,42 @@ def test_a_different_amount_is_a_409_even_without_a_coupon() -> None:
     assert amendment.status == ScopeAmendment.Status.PROPOSED
 
 
+def test_coming_back_to_a_started_payment_shows_what_it_holds() -> None:
+    """Regression: the customer's own held coupon used to count against them here.
+
+    The coupon allows one use per customer, so checking it again refused it with
+    `coupon_used_up`, showed the full price, and the resumed payment then failed with 409.
+    """
+    booked, amendment = _proposed("preview-resume")
+    first = _approve(
+        booked.customer, amendment, coupon_code="EXTRA10", coin_burn_amount=COINS
+    ).json()
+
+    shown = _preview(booked.customer, amendment, coupon_code="EXTRA10").json()
+
+    assert shown["payment_attempt_id"] == first["payment_attempt_id"]
+    assert shown["coupon_error"] is None
+    assert shown["coupon"] == {"code": "EXTRA10", "discount_paise": DISCOUNT}
+    assert shown["coins"]["applied_coins"] == COINS
+    assert shown["to_pay_paise"] == amendment.total_paise - DISCOUNT - COIN_DISCOUNT
+
+    resumed = _approve(
+        booked.customer,
+        amendment,
+        coupon_code="EXTRA10",
+        coin_burn_amount=COINS,
+        expected_to_pay_paise=shown["to_pay_paise"],
+    )
+    assert resumed.status_code == HTTPStatus.OK
+    assert resumed.json()["payment_attempt_id"] == first["payment_attempt_id"]
+
+
+def test_a_payment_not_started_yet_has_no_attempt_id() -> None:
+    booked, amendment = _proposed("preview-no-attempt")
+
+    assert _preview(booked.customer, amendment).json()["payment_attempt_id"] is None
+
+
 def test_resuming_with_an_amount_the_payment_is_not_for_is_refused() -> None:
     booked, amendment = _proposed("preview-start-resume")
     assert _approve(booked.customer, amendment).status_code == HTTPStatus.OK

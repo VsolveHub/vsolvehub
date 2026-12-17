@@ -12,7 +12,7 @@ from django.db.models import Sum
 from apps.commerce.models import PaymentAttempt
 from apps.identity.models import User
 from apps.loyalty import exceptions as loyalty_exceptions
-from apps.loyalty.models import CoinGrant
+from apps.loyalty.models import CoinGrant, CouponUse
 from apps.loyalty.services.coins import calculate_coin_burn, get_customer_coin_balances
 from apps.loyalty.services.coupons import quote_coupon
 from apps.wallet.services import get_or_create_wallet
@@ -28,12 +28,19 @@ def build_payment_preview(
     coupon_code: str = "",
     use_coins: bool = False,
     use_wallet: bool = False,
+    started: PaymentAttempt | None = None,
 ) -> dict[str, Any]:
     """Every line of the pay box for `payment`. Holds nothing and reserves nothing.
 
     A refused coupon is not an error here: it comes back as `coupon_error` and the rest of the
     box is worked out without it.
+
+    `started` is a payment the customer already started for this reference. The box then shows
+    what that payment holds, and the switches are ignored: its coupon is already counted against
+    the customer's uses, so checking it again would refuse their own coupon.
     """
+    if started is not None:
+        return _started_preview(customer=customer, payment=payment, attempt=started)
     code = coupon_code.strip().upper()
     coupon = None
     coupon_error = None
@@ -74,26 +81,9 @@ def build_payment_preview(
         wallet_amount_paise=wallet_paise,
     )
 
-    next_unlock_at = balances["next_pending_available_at"]
-    next_unlock_coins = 0
-    if next_unlock_at is not None:
-        next_unlock_coins = (
-            CoinGrant.objects.filter(
-                customer=customer,
-                status=CoinGrant.Status.PENDING,
-                available_at=next_unlock_at,
-            ).aggregate(total=Sum("locked_coins"))["total"]
-            or 0
-        )
-
-    price_paise = (
-        payment.discount_base_paise(None) if is_fixed_price_booking else payment.amount_paise
-    )
     return {
-        "amount_paise": payment.amount_paise,
-        "price_paise": price_paise,
-        "taxes_and_fee_paise": payment.amount_paise - price_paise,
-        "deposit_paise": payment.deposit_paise,
+        **_price_lines(payment),
+        "payment_attempt_id": None,
         "coupon": (
             {"code": code, "discount_paise": funding.coupon_discount_paise}
             if coupon is not None
@@ -106,10 +96,7 @@ def build_payment_preview(
             "saving_paise": saving_paise,
             "applied_coins": funding.coins,
             "discount_paise": funding.coin_discount_paise,
-            "spendable_coins": spendable_coins,
-            "pending_coins": int(balances["pending_coins"]),
-            "next_unlock_coins": int(next_unlock_coins),
-            "next_unlock_at": next_unlock_at,
+            **_waiting_coins(customer, balances),
         },
         "wallet": {
             "allowed": is_fixed_price_booking,
@@ -122,6 +109,78 @@ def build_payment_preview(
             - funding.coin_discount_paise
             - funding.wallet_paise
         ),
+    }
+
+
+def _price_lines(payment: CustomerPayment) -> dict[str, int]:
+    is_fixed_price_booking = payment.purpose == PaymentAttempt.Purpose.BOOKING_GROUP
+    price_paise = (
+        payment.discount_base_paise(None) if is_fixed_price_booking else payment.amount_paise
+    )
+    return {
+        "amount_paise": payment.amount_paise,
+        "price_paise": price_paise,
+        "taxes_and_fee_paise": payment.amount_paise - price_paise,
+        "deposit_paise": payment.deposit_paise,
+    }
+
+
+def _waiting_coins(customer: User, balances: dict[str, Any]) -> dict[str, Any]:
+    next_unlock_at = balances["next_pending_available_at"]
+    next_unlock_coins = 0
+    if next_unlock_at is not None:
+        next_unlock_coins = (
+            CoinGrant.objects.filter(
+                customer=customer,
+                status=CoinGrant.Status.PENDING,
+                available_at=next_unlock_at,
+            ).aggregate(total=Sum("locked_coins"))["total"]
+            or 0
+        )
+    return {
+        "spendable_coins": int(balances["spendable_coins"]),
+        "pending_coins": int(balances["pending_coins"]),
+        "next_unlock_coins": int(next_unlock_coins),
+        "next_unlock_at": next_unlock_at,
+    }
+
+
+def _started_preview(
+    *, customer: User, payment: CustomerPayment, attempt: PaymentAttempt
+) -> dict[str, Any]:
+    held_code = (
+        CouponUse.objects.filter(payment_attempt=attempt)
+        .values_list("coupon__code", flat=True)
+        .first()
+    )
+    is_fixed_price_booking = payment.purpose == PaymentAttempt.Purpose.BOOKING_GROUP
+    return {
+        **_price_lines(payment),
+        "payment_attempt_id": attempt.id,
+        "coupon": (
+            {"code": held_code, "discount_paise": attempt.coupon_discount_paise}
+            if held_code is not None
+            else None
+        ),
+        "coupon_error": None,
+        "coins": {
+            "allowed": coins_allowed(payment.purpose),
+            "usable_coins": attempt.coins_burned,
+            "saving_paise": attempt.coin_discount_paise,
+            "applied_coins": attempt.coins_burned,
+            "discount_paise": attempt.coin_discount_paise,
+            **_waiting_coins(customer, get_customer_coin_balances(customer)),
+        },
+        "wallet": {
+            "allowed": is_fixed_price_booking,
+            "balance_paise": (
+                max(0, get_or_create_wallet(customer).available_balance_paise)
+                if is_fixed_price_booking
+                else 0
+            ),
+            "applied_paise": attempt.wallet_reserved_paise,
+        },
+        "to_pay_paise": attempt.gateway_amount_paise,
     }
 
 
