@@ -474,3 +474,40 @@ def load_requested_payment(
     reference_id: UUID = data["reference_id"]
     payment = load_customer_payment(kind=kind, reference_id=reference_id, customer=customer)
     return payment, open_payment_attempt(kind=kind, reference_id=reference_id)
+
+
+def booking_references_for_attempts(attempt_ids: Collection[UUID]) -> dict[UUID, tuple[str, UUID]]:
+    """What each payment is for, as (kind, id), so Operations can open the booking behind it.
+
+    One query per kind of booking, however many payments are asked about.
+    """
+    ids = list(attempt_ids)
+    sources: tuple[tuple[str, Any, str, str], ...] = (
+        ("BOOKING_GROUP", PaymentAttempt.objects, "id", "checkout__booking_group_id"),
+        ("BOOKING", PriceRevision.objects, "payment_attempt_id", "amendment__booking_id"),
+        ("REQUIREMENT", BookingFee.objects, "payment_attempt_id", "requirement_id"),
+        ("REQUIREMENT", QuoteUnlock.objects, "payment_attempt_id", "requirement_id"),
+        ("REQUIREMENT", VisitPlan.objects, "payment_attempt_id", "requirement_id"),
+        (
+            "REQUIREMENT",
+            EngagementStage.objects,
+            "payment_attempt_id",
+            "engagement__requirement_id",
+        ),
+        (
+            "REQUIREMENT",
+            EngagementAmendment.objects,
+            "payment_attempt_id",
+            "engagement__requirement_id",
+        ),
+        ("RENTAL_BOOKING", RentalBooking.objects, "deposit__payment_attempt_id", "id"),
+    )
+    references: dict[UUID, tuple[str, UUID]] = {}
+    for kind, manager, attempt_field, target_field in sources:
+        rows = manager.filter(**{f"{attempt_field}__in": ids}).values_list(
+            attempt_field, target_field
+        )
+        for attempt_id, target_id in rows:
+            if target_id is not None:
+                references[attempt_id] = (kind, target_id)
+    return references

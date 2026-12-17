@@ -112,3 +112,24 @@ def payment_already_started() -> CouponError:
             "You already started this payment. Finish it before changing the coupon or V Coins."
         ),
     )
+
+
+# What Operations is told when a change to a coupon is refused.
+
+
+def wrong_status(message: str) -> CouponError:
+    return CouponError(code="coupon_wrong_status", message=message)
+
+
+def rules_locked() -> CouponError:
+    return CouponError(
+        code="coupon_rules_locked",
+        message=(
+            "This coupon has been used, so its code, discount, minimum, booking types, "
+            "categories and payments can't change. End it and create a new one."
+        ),
+    )
+
+
+def limit_below_used(message: str) -> CouponError:
+    return CouponError(code="coupon_limit_below_used", message=message)

@@ -3,15 +3,22 @@
 from itertools import pairwise
 from typing import Any
 
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.catalog.models import Category
 from apps.loyalty.models import (
+    PAYMENT_KINDS_BY_BOOKING_TYPE,
+    BookingType,
     CoinBurnPolicy,
     CoinEarnTier,
     CoinGrantRule,
     CoinTransaction,
+    Coupon,
+    CouponUse,
     LoyaltySettings,
+    PaymentKind,
     ReferralAttribution,
     ReferralProgramRewardTier,
     ReferralProgramVersion,
@@ -547,3 +554,221 @@ class ReferralProgramVersionSerializer(serializers.ModelSerializer[ReferralProgr
             "effective_until",
             "tiers",
         )
+
+
+class OpsCouponTargetSerializer(serializers.Serializer[dict[str, Any]]):
+    booking_type = serializers.ChoiceField(choices=BookingType.choices)
+    all_categories = serializers.BooleanField(default=True)
+    category_ids = serializers.ListField(child=serializers.UUIDField(), default=list)
+    payment_kinds = serializers.ListField(
+        child=serializers.ChoiceField(choices=PaymentKind.choices), allow_empty=False
+    )
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        allowed = PAYMENT_KINDS_BY_BOOKING_TYPE[BookingType(attrs["booking_type"])]
+        if not set(attrs["payment_kinds"]) <= set(allowed):
+            raise serializers.ValidationError(
+                {"payment_kinds": "These payments don't belong to this booking type."}
+            )
+        attrs["payment_kinds"] = sorted(set(attrs["payment_kinds"]))
+        ids = set(attrs.get("category_ids", []))
+        if attrs.get("all_categories", True):
+            attrs["all_categories"] = True
+            attrs["category_ids"] = []
+        elif not ids:
+            raise serializers.ValidationError({"category_ids": "Choose at least one category."})
+        elif Category.objects.filter(id__in=ids).count() != len(ids):
+            raise serializers.ValidationError({"category_ids": "A category doesn't exist."})
+        else:
+            attrs["category_ids"] = sorted(ids)
+        return attrs
+
+
+class OpsCouponWriteSerializer(serializers.Serializer[Coupon]):
+    """Create a coupon, or edit one when given the coupon as `instance` with `partial=True`."""
+
+    code = serializers.RegexField(
+        r"^[A-Za-z0-9]{4,20}$", error_messages={"invalid": "Use 4 to 20 letters or digits."}
+    )
+    title = serializers.CharField(max_length=120)
+    customer_line = serializers.CharField(max_length=240)
+    discount_type = serializers.ChoiceField(choices=Coupon.DiscountType.choices)
+    flat_paise = serializers.IntegerField(min_value=1, allow_null=True, required=False)
+    percent = serializers.IntegerField(min_value=1, max_value=100, allow_null=True, required=False)
+    max_discount_paise = serializers.IntegerField(min_value=1, allow_null=True, required=False)
+    min_amount_paise = serializers.IntegerField(min_value=1, allow_null=True, required=False)
+    starts_at = serializers.DateTimeField()
+    ends_at = serializers.DateTimeField()
+    uses_per_customer = serializers.IntegerField(min_value=1, required=False)
+    total_uses = serializers.IntegerField(min_value=1, allow_null=True, required=False)
+    budget_paise = serializers.IntegerField(min_value=1, allow_null=True, required=False)
+    first_booking_only = serializers.BooleanField(required=False)
+    show_in_offers = serializers.BooleanField(required=False)
+    targets = OpsCouponTargetSerializer(many=True, allow_empty=False)
+
+    def validate_code(self, value: str) -> str:
+        return value.upper()
+
+    def validate_targets(self, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        for target in value:
+            # A PATCH makes nested serializers partial too, but a target is always sent whole.
+            if "booking_type" not in target or "payment_kinds" not in target:
+                raise serializers.ValidationError("Send each booking type with its payments.")
+        types = [target["booking_type"] for target in value]
+        if len(types) != len(set(types)):
+            raise serializers.ValidationError("Each booking type can appear once.")
+        return value
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        def value(field: str) -> Any:
+            # An edit sends only some fields; the rules are about the coupon as a whole.
+            return attrs[field] if field in attrs else getattr(self.instance, field, None)
+
+        errors: dict[str, str] = {}
+        if value("discount_type") == Coupon.DiscountType.FLAT:
+            if value("flat_paise") is None:
+                errors["flat_paise"] = "Enter the amount off."
+            for field in ("percent", "max_discount_paise"):
+                if value(field) is not None:
+                    errors[field] = "Leave this empty for a flat discount."
+        else:
+            if value("percent") is None:
+                errors["percent"] = "Enter the percent off."
+            if value("max_discount_paise") is None:
+                errors["max_discount_paise"] = "A percent discount needs a maximum."
+            if value("flat_paise") is not None:
+                errors["flat_paise"] = "Leave this empty for a percent discount."
+        if value("ends_at") <= value("starts_at"):
+            errors["ends_at"] = "The end must be after the start."
+        elif (
+            "ends_at" in attrs
+            and attrs["ends_at"] <= timezone.now()
+            and attrs["ends_at"] != getattr(self.instance, "ends_at", None)
+        ):
+            errors["ends_at"] = "The end must be in the future. To stop a coupon now, end it."
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
+
+
+class OpsCouponSerializer(serializers.ModelSerializer[Coupon]):
+    status = serializers.SerializerMethodField(help_text="ENDED once the end date has passed.")
+    uses = serializers.SerializerMethodField(help_text="Held and used.")
+    spent_paise = serializers.SerializerMethodField(help_text="Discount on held and used uses.")
+
+    class Meta:
+        model = Coupon
+        fields: tuple[str, ...] = (
+            "id",
+            "code",
+            "title",
+            "customer_line",
+            "status",
+            "discount_type",
+            "flat_paise",
+            "percent",
+            "max_discount_paise",
+            "min_amount_paise",
+            "starts_at",
+            "ends_at",
+            "uses_per_customer",
+            "total_uses",
+            "budget_paise",
+            "first_booking_only",
+            "show_in_offers",
+            "uses",
+            "spent_paise",
+            "created_at",
+        )
+
+    @extend_schema_field(serializers.ChoiceField(choices=Coupon.Status.choices))
+    def get_status(self, coupon: Coupon) -> str:
+        if coupon.ends_at <= timezone.now():
+            return str(Coupon.Status.ENDED)
+        return coupon.status
+
+    def get_uses(self, coupon: Coupon) -> int:
+        return int(getattr(coupon, "counted_uses", 0))
+
+    def get_spent_paise(self, coupon: Coupon) -> int:
+        return int(getattr(coupon, "counted_spent_paise", None) or 0)
+
+
+class OpsCouponDetailSerializer(OpsCouponSerializer):
+    targets = serializers.SerializerMethodField()
+    rules_locked = serializers.SerializerMethodField(
+        help_text="True once the coupon has any use: its discount and targets can't change."
+    )
+
+    class Meta(OpsCouponSerializer.Meta):
+        fields = (*OpsCouponSerializer.Meta.fields, "targets", "rules_locked")
+
+    @extend_schema_field(OpsCouponTargetSerializer(many=True))
+    def get_targets(self, coupon: Coupon) -> list[dict[str, Any]]:
+        return [
+            {
+                "booking_type": target.booking_type,
+                "all_categories": target.all_categories,
+                "category_ids": [str(category.id) for category in target.categories.all()],
+                "payment_kinds": target.payment_kinds,
+            }
+            for target in coupon.targets.prefetch_related("categories").order_by("booking_type")
+        ]
+
+    def get_rules_locked(self, coupon: Coupon) -> bool:
+        return coupon.uses.exists()
+
+
+class OpsCouponCategoryOptionSerializer(serializers.Serializer[dict[str, Any]]):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+
+
+class OpsCouponPaymentKindOptionSerializer(serializers.Serializer[dict[str, Any]]):
+    kind = serializers.CharField()
+    label = serializers.CharField()  # type: ignore[assignment]
+
+
+class OpsCouponBookingTypeSerializer(serializers.Serializer[dict[str, Any]]):
+    booking_type = serializers.CharField()
+    label = serializers.CharField()  # type: ignore[assignment]
+    live = serializers.BooleanField(help_text="False: show it greyed out, it takes no payments.")
+    payment_kinds = OpsCouponPaymentKindOptionSerializer(many=True)
+    categories = OpsCouponCategoryOptionSerializer(many=True)
+
+
+class OpsCouponUseSerializer(serializers.ModelSerializer[CouponUse]):
+    customer_name = serializers.CharField(source="customer.full_name", default="")
+    customer_phone = serializers.CharField(source="customer.phone_number")
+    reference_kind = serializers.SerializerMethodField(
+        help_text="BOOKING_GROUP, BOOKING, REQUIREMENT or RENTAL_BOOKING: what to link to."
+    )
+    reference_id = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CouponUse
+        fields = (
+            "id",
+            "status",
+            "booking_type",
+            "payment_kind",
+            "base_paise",
+            "discount_paise",
+            "customer_id",
+            "customer_name",
+            "customer_phone",
+            "payment_attempt_id",
+            "reference_kind",
+            "reference_id",
+            "created_at",
+        )
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_reference_kind(self, use: CouponUse) -> str | None:
+        reference = self.context["references"].get(use.payment_attempt_id)
+        return str(reference[0]) if reference else None
+
+    @extend_schema_field(serializers.UUIDField(allow_null=True))
+    def get_reference_id(self, use: CouponUse) -> str | None:
+        reference = self.context["references"].get(use.payment_attempt_id)
+        return str(reference[1]) if reference else None
