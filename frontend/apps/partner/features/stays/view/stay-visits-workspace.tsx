@@ -2,7 +2,7 @@
 
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { friendlyErrorMessage, usePagedList } from "@vsolve/query";
-import { Badge, Button, Card, Dialog, EmptyState, Field, LoadMore, Textarea, useT } from "@vsolve/ui";
+import { Badge, Button, Card, Dialog, EmptyState, Field, LoadMore, Textarea, buttonStyles, useT } from "@vsolve/ui";
 import { CalendarClock, Phone } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -116,17 +116,18 @@ export function PartnerStayVisitsWorkspace() {
   }, [all, filter]);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6">
-      <h1 className="text-2xl font-extrabold text-navy-900">{t("stays.visits.heading")}</h1>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4">
+      <h1 className="text-xl font-extrabold text-navy-900">{t("stays.visits.heading")}</h1>
 
       <SectionNav label={t("stays.sections.ariaLabel")} items={sections} />
 
-      <Card>
+      <section className="flex min-w-0 flex-col gap-3" aria-label={t("stays.visits.heading")}>
         <div className="flex flex-wrap gap-2">
           {FILTERS.map(([value, label]) => (
             <button
               key={value}
               type="button"
+              aria-pressed={filter === value}
               onClick={() => setFilter(value)}
               className={`rounded-full px-3 py-1 text-xs font-bold transition ${
                 filter === value
@@ -140,15 +141,14 @@ export function PartnerStayVisitsWorkspace() {
           ))}
         </div>
 
-        {visits.isLoading ? <p className="mt-3 text-sm text-text-secondary">{t("common.loading")}</p> : null}
+        {visits.isLoading ? <p className="text-sm text-text-secondary">{t("common.loading")}</p> : null}
         {visits.error ? (
-          <p className="mt-3 text-sm text-danger-text">{friendlyErrorMessage(visits.error)}</p>
+          <p role="alert" className="text-sm text-danger-text">{friendlyErrorMessage(visits.error)}</p>
         ) : null}
-        {error ? <p className="mt-3 text-sm text-danger-text">{error}</p> : null}
+        {error ? <p role="alert" className="text-sm text-danger-text">{error}</p> : null}
         {!visits.isLoading && !visits.error && groups.length === 0 ? (
           <EmptyState
             compact
-            className="mt-3"
             title={
               filter === "REQUESTED" ? t("stays.visits.emptyRequested") : t("stays.enquiries.emptyOther")
             }
@@ -156,121 +156,130 @@ export function PartnerStayVisitsWorkspace() {
           />
         ) : null}
 
-        <ul className="mt-3 flex flex-col gap-4">
-          {groups.map((group) => {
-            const first = group[0]!;
-            return (
-              <li key={`${first.visit_date}-${first.start_time}-${first.property}`}>
-                <p className="mb-2 flex flex-wrap items-center gap-2 text-sm font-bold text-navy-900">
-                  <CalendarClock className="size-4 text-action" aria-hidden />
-                  {dayLabel(first.visit_date)} · {clockWindow(first.start_time, first.end_time)}
-                  <span className="font-normal text-text-secondary">
-                    · {first.property_title} · {t("stays.visits.visitors", { count: group.length })}
-                  </span>
-                </p>
-                <ul className="flex flex-col gap-2">
-                  {group.map((visit) => {
-                    const look = STATUS[visit.status ?? ""] ?? STATUS.EXPIRED!;
-                    return (
-                      <li
-                        key={visit.id}
-                        className="flex flex-col gap-3 rounded-card border border-line p-3 sm:flex-row sm:items-center sm:justify-between"
-                      >
-                        <div className="min-w-0">
-                          <p className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-navy-900">
-                              {visit.customer_name || t("stays.sheet.guest")}
-                            </span>
-                            <Badge tone={look.tone}>{t(look.label)}</Badge>
-                          </p>
-                          <p className="text-sm text-text-secondary">
-                            {visit.customer_phone}
-                            {visit.unit_name
-                              ? ` · ${t("stays.visits.interestedIn", { name: visit.unit_name })}`
-                              : ""}
-                          </p>
-                          {visit.message ? (
-                            <p className="mt-1 text-sm text-text">&ldquo;{visit.message}&rdquo;</p>
-                          ) : null}
-                          {visit.status === "DECLINED" && visit.reason_text ? (
-                            <p className="mt-1 text-xs text-text-secondary">
-                              {t("stays.visits.reasonGiven", { reason: visit.reason_text })}
-                            </p>
-                          ) : null}
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {visit.customer_phone &&
-                          (visit.status === "REQUESTED" || visit.status === "ACCEPTED") ? (
-                            <a
-                              href={`tel:${visit.customer_phone}`}
-                              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line px-4 text-xs font-bold text-text hover:border-line-strong"
-                            >
-                              <Phone className="size-4" aria-hidden />
-                              {t("stays.enquiries.call")}
-                            </a>
-                          ) : null}
-                          {visit.status === "REQUESTED" ? (
-                            <>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                disabled={act.isPending}
-                                onClick={() => {
-                                  setReason("");
-                                  setNote("");
-                                  setDeclining(visit);
-                                }}
-                              >
-                                {t("stays.visits.decline")}
-                              </Button>
-                              <Button
-                                size="sm"
-                                disabled={act.isPending}
-                                onClick={() =>
-                                  act.mutate(() => partnerStayVisitAction(visit.id, "accept"))
-                                }
-                              >
-                                {t("stays.visits.accept")}
-                              </Button>
-                            </>
-                          ) : null}
-                          {visit.status === "ACCEPTED" ? (
-                            <>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={act.isPending}
-                                onClick={() => {
-                                  setReason("");
-                                  setNote("");
-                                  setDeclining(visit);
-                                }}
-                              >
-                                {t("stays.visits.cancelVisit")}
-                              </Button>
-                              <Button
-                                size="sm"
-                                onClick={() => {
-                                  setError(null);
-                                  setDraft(emptyBookingDraft(todayIso()));
-                                  setBooking(visit);
-                                }}
-                              >
-                                {t("stays.enquiry.markBooked")}
-                              </Button>
-                            </>
-                          ) : null}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </li>
-            );
-          })}
-        </ul>
+        {groups.length > 0 ? (
+          <ul className="flex min-w-0 flex-col gap-4">
+            {groups.map((group) => {
+              const first = group[0]!;
+              return (
+                <li key={`${first.visit_date}-${first.start_time}-${first.property}`}>
+                  <div className="mb-2 flex items-start gap-2">
+                    <CalendarClock className="mt-0.5 size-4 shrink-0 text-action" aria-hidden />
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-navy-900">
+                        {dayLabel(first.visit_date)} · {clockWindow(first.start_time, first.end_time)}
+                      </p>
+                      <p className="truncate text-xs text-text-secondary">
+                        {first.property_title} · {t("stays.visits.visitors", { count: group.length })}
+                      </p>
+                    </div>
+                  </div>
+                  <ul className="flex flex-col gap-2">
+                    {group.map((visit) => {
+                      const look = STATUS[visit.status ?? ""] ?? STATUS.EXPIRED!;
+                      const canRespond = visit.status === "REQUESTED" || visit.status === "ACCEPTED";
+                      return (
+                        <li key={visit.id}>
+                          <Card padding="none" className="flex min-w-0 flex-col gap-3 p-3">
+                            <div className="flex min-w-0 flex-col gap-0.5 [overflow-wrap:anywhere]">
+                              <p className="flex flex-wrap items-center gap-2">
+                                <span className="min-w-0 font-semibold text-navy-900">
+                                  {visit.customer_name || t("stays.sheet.guest")}
+                                </span>
+                                <Badge tone={look.tone}>{t(look.label)}</Badge>
+                              </p>
+                              <p className="text-sm text-text-secondary">
+                                {visit.customer_phone}
+                                {visit.unit_name
+                                  ? ` · ${t("stays.visits.interestedIn", { name: visit.unit_name })}`
+                                  : ""}
+                              </p>
+                              {visit.message ? (
+                                <p className="mt-1 text-sm text-text">&ldquo;{visit.message}&rdquo;</p>
+                              ) : null}
+                              {visit.status === "DECLINED" && visit.reason_text ? (
+                                <p className="mt-1 text-xs text-text-secondary">
+                                  {t("stays.visits.reasonGiven", { reason: visit.reason_text })}
+                                </p>
+                              ) : null}
+                            </div>
+                            {canRespond ? (
+                              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+                                {visit.customer_phone ? (
+                                  <a
+                                    href={`tel:${visit.customer_phone}`}
+                                    className={buttonStyles({ size: "sm", variant: "outline", className: "gap-2" })}
+                                  >
+                                    <Phone className="size-3.5 shrink-0" aria-hidden />
+                                    {t("stays.enquiries.call")}
+                                  </a>
+                                ) : null}
+                                <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+                                  {visit.status === "REQUESTED" ? (
+                                    <>
+                                      <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        disabled={act.isPending}
+                                        onClick={() => {
+                                          setReason("");
+                                          setNote("");
+                                          setDeclining(visit);
+                                        }}
+                                      >
+                                        {t("stays.visits.decline")}
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        disabled={act.isPending}
+                                        onClick={() =>
+                                          act.mutate(() => partnerStayVisitAction(visit.id, "accept"))
+                                        }
+                                      >
+                                        {t("stays.visits.accept")}
+                                      </Button>
+                                    </>
+                                  ) : null}
+                                  {visit.status === "ACCEPTED" ? (
+                                    <>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        disabled={act.isPending}
+                                        onClick={() => {
+                                          setReason("");
+                                          setNote("");
+                                          setDeclining(visit);
+                                        }}
+                                      >
+                                        {t("stays.visits.cancelVisit")}
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        onClick={() => {
+                                          setError(null);
+                                          setDraft(emptyBookingDraft(todayIso()));
+                                          setBooking(visit);
+                                        }}
+                                      >
+                                        {t("stays.enquiry.markBooked")}
+                                      </Button>
+                                    </>
+                                  ) : null}
+                                </div>
+                              </div>
+                            ) : null}
+                          </Card>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
         <LoadMore hasMore={visits.hasMore} loading={visits.loadingMore} onLoadMore={visits.loadMore} />
-      </Card>
+      </section>
 
       <Dialog
         open={declining !== null}

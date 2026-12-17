@@ -26,7 +26,13 @@ from apps.partners.models import (
 )
 from apps.partners.serializers import PartnerApplicationSerializer
 from apps.partners.services import submit_partner_application, update_partner_application
-from apps.stay.services import create_property, public_properties, submit_property
+from apps.stay.models import Property
+from apps.stay.services import (
+    create_property,
+    moderate_property,
+    public_properties,
+    submit_property,
+)
 
 
 def _consent_documents() -> list[dict[str, str]]:
@@ -212,8 +218,11 @@ def test_approved_stay_host_can_list_without_a_capability_request(host_user):
         nightly_rate_paise=800000,
         image_urls=["https://cdn.example.com/cover.jpg"],
     )
-    submit_property(prop=prop, host=partner)
-    assert prop.id in {row.id for row in public_properties()}
+    prop = submit_property(prop=prop, host=partner)
+    assert prop.moderation_status == Property.ModerationStatus.PENDING
+    reviewer = User.objects.create_user(phone_number="+919977770002", full_name="Ops Reviewer")
+    moderate_property(prop=prop, actor=reviewer, action="APPROVE", reason="First listing reviewed")
+    assert public_properties().filter(id=prop.id).exists()
 
 
 @pytest.mark.django_db

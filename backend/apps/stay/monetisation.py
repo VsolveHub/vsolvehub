@@ -387,7 +387,7 @@ def start_contact_plan_purchase(
 def complete_contact_plan_payment(*, payment_attempt_id: UUID | str) -> None:
     """Commerce calls this on capture. Running it twice changes nothing."""
     contact_pass = (
-        StayContactPass.objects.select_for_update()
+        StayContactPass.objects.select_for_update(of=("self",))
         .select_related("plan", "unlock_property__host")
         .filter(payment_attempt_id=UUID(str(payment_attempt_id)))
         .first()
@@ -402,6 +402,9 @@ def complete_contact_plan_payment(*, payment_attempt_id: UUID | str) -> None:
     contact_pass.starts_at = now
     contact_pass.ends_at = now + timedelta(days=days)
     contact_pass.save(update_fields=("status", "starts_at", "ends_at", "updated_at"))
+    from apps.stay.documents import issue_stay_invoice  # noqa: PLC0415
+
+    issue_stay_invoice(contact_pass)
     prop = contact_pass.unlock_property
     if prop is None or prop.host.user_id == customer.id:
         return
@@ -708,6 +711,9 @@ def complete_featured_slot_payment(*, payment_attempt_id: UUID | str) -> None:
     # The length bought, not today's setting: a change to the options never shortens a purchase.
     slot.ends_at = now + timedelta(days=slot.days)
     slot.save(update_fields=("status", "starts_at", "ends_at", "updated_at"))
+    from apps.stay.documents import issue_stay_invoice  # noqa: PLC0415
+
+    issue_stay_invoice(slot)
 
 
 @transaction.atomic

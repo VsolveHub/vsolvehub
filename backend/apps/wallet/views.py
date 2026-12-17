@@ -1,5 +1,6 @@
 """Customer wallet DRF views (Proposal 0020)."""
 
+import logging
 from typing import cast
 
 from drf_spectacular.utils import extend_schema
@@ -26,6 +27,8 @@ from apps.wallet.services import (
     initiate_wallet_top_up,
 )
 from common.pagination import CURSOR_PARAMETER, page_serializer, paginated
+
+logger = logging.getLogger(__name__)
 
 
 class CustomerWalletView(APIView):
@@ -62,7 +65,7 @@ class CustomerWalletView(APIView):
                             customer_id=user.id,
                         )
                     except Exception:
-                        pass
+                        logger.exception("wallet_simulated_topup_capture_failed")
             if pending_topups:
                 wallet.refresh_from_db()
 
@@ -105,7 +108,7 @@ class CustomerWalletTransactionsView(APIView):
                             customer_id=user.id,
                         )
                     except Exception:
-                        pass
+                        logger.exception("wallet_simulated_topup_capture_failed")
 
         return paginated(request, self, wallet.transactions.all(), WalletTransactionSerializer)
 

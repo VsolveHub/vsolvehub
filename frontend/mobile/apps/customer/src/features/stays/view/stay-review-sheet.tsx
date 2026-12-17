@@ -17,6 +17,7 @@ import {
   View,
 } from "react-native";
 
+import { SITE_COLORS } from "@/lib/site-colors";
 import { MAX_PHOTO_BYTES, MAX_REVIEW_PHOTOS, PHOTO_TOO_LARGE } from "../model";
 import { submitStayReview, uploadStayReviewPhoto } from "../queries";
 import { THEME_COLORS } from "../theme-colors";
@@ -174,8 +175,8 @@ export function StayReviewSheet({
               >
                 <Star
                   size={28}
-                  color={THEME_COLORS.amber}
-                  fill={star <= rating ? THEME_COLORS.amber : "transparent"}
+                  color={SITE_COLORS["review-star"]}
+                  fill={star <= rating ? SITE_COLORS["review-star"] : "transparent"}
                 />
               </Pressable>
             ))}

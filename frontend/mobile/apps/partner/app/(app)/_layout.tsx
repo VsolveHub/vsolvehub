@@ -14,6 +14,8 @@ import { PARTNER_ROLE, routeRequiresPartnerRole } from "@/features/session/chrom
 import { homeForApplication } from "@/features/session/model/redirect";
 import { PartnerGuardView, type GuardBranch } from "@/features/session/partner-guard";
 import { DesktopMobileHandoff } from "@/features/session/view/desktop-mobile-handoff";
+import { usePartnerWorkspaceGrants } from "@/features/workspace/queries";
+import { STAY_WORKSPACE } from "@/features/workspace/registry";
 
 export default function AppLayout() {
   const pathname = usePathname();
@@ -48,6 +50,11 @@ export default function AppLayout() {
   const applicationSettled = !application.isPending || applicationMissing || applicationUnknown;
   const applicationStatus = applicationMissing ? null : (application.data?.status ?? null);
   const isApprovedPartner = applicationStatus === "APPROVED";
+  const checkStays = isDesktop && isApprovedPartner && !isRegistrationDocumentsRoute &&
+    (pathname === "/home" || pathname === "/stays" || pathname.startsWith("/stays/"));
+  const workspaces = usePartnerWorkspaceGrants({ enabled: checkStays });
+  const staysWorkspace = checkStays && (application.data?.track === "STAY_HOST" ||
+    workspaces.grants?.some((grant) => grant.workspaceKey === STAY_WORKSPACE));
   const mustLeavePortal = needsApproval && applicationSettled && !applicationUnknown && !isApprovedPartner;
 
   useEffect(() => {
@@ -71,6 +78,7 @@ export default function AppLayout() {
   else if (needsApproval && !applicationSettled) branch = "approval-pending";
   else if (needsApproval && applicationUnknown) branch = "approval-unknown";
   else if (mustLeavePortal) branch = "leaving";
+  else if (checkStays && !staysWorkspace && workspaces.isPending) branch = "checking";
 
   return (
     <PartnerGuardView
@@ -85,7 +93,7 @@ export default function AppLayout() {
       onApply={() => router.push("/apply")}
     >
       <PartnerPresenceProvider>
-        {isDesktop && isApprovedPartner && !isRegistrationDocumentsRoute ? (
+        {isDesktop && isApprovedPartner && !isRegistrationDocumentsRoute && !staysWorkspace ? (
           <DesktopMobileHandoff
             application={application.data}
             name={application.data?.display_name || guard.user?.full_name || guard.user?.display_name}

@@ -499,8 +499,8 @@ export function isApiRequestError(error: unknown): error is ApiRequestError {
       error !== null &&
       "code" in error &&
       "status" in error &&
-      typeof (error as any).code === "string" &&
-      typeof (error as any).status === "number")
+      typeof (error as { code: unknown }).code === "string" &&
+      typeof (error as { status: unknown }).status === "number")
   );
 }
 

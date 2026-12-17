@@ -5,9 +5,10 @@ import { StayHome } from "./stay-home";
 
 const mockPush = jest.fn();
 const mockSummary = jest.fn();
+const mockPerformance = jest.fn();
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock("@vsolve/mobile-core", () => ({ getApiClient: jest.fn() }));
-jest.mock("../../earnings/queries", () => ({ usePartnerPerformance: () => ({ data: { today_net_paise: 0, today_jobs: 0, month_net_paise: 0, month_jobs: 0, average_monthly_net_paise: 0 }, refetch: jest.fn(), isRefetching: false }) }));
+jest.mock("../../earnings/queries", () => ({ usePartnerPerformance: () => ({ data: mockPerformance(), refetch: jest.fn(), isRefetching: false }) }));
 jest.mock("../stay-home-queries", () => ({ fetchStayHomeSummary: () => mockSummary(), fetchStayHomeEnquiries: async () => [], fetchStayHomeVisits: async () => [], fetchStayHomeReservations: async () => [] }));
 
 const summary = { total_properties: 5, live_properties: 4, total_rooms: 6, available_rooms: 6, booked_rooms: 0, review_count: 2, average_rating: 5 };
@@ -19,7 +20,17 @@ async function mount(options: { loaded?: boolean; enquiries?: unknown[]; reserva
   client.setQueryData(["partner-stays", "reservations", "home"], options.reservations ?? []);
   await render(<QueryClientProvider client={client}><StayHome /></QueryClientProvider>);
 }
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockPerformance.mockReturnValue({ today_net_paise: 0, today_jobs: 0, month_net_paise: 0, month_jobs: 0, average_monthly_net_paise: 0 });
+});
+it("shows the missing earnings state for an incomplete performance response", async () => {
+  mockPerformance.mockReturnValue({});
+  await mount({ loaded: true });
+  expect(screen.getByText("—")).toBeTruthy();
+  expect(screen.queryByText("This month")).toBeNull();
+  expect(screen.queryByText(/NaN|undefined jobs/)).toBeNull();
+});
 it("shows the website's loading state instead of invented room counts", async () => {
   mockSummary.mockReturnValue(new Promise(() => {}));
   await mount();
@@ -39,6 +50,11 @@ it("uses actual live-property counts and preserves Home navigation", async () =>
   expect(screen.getByText("No visits today.")).toBeTruthy();
   await fireEvent.press(screen.getByText("Manage rooms"));
   expect(mockPush).toHaveBeenCalledWith("/stays");
+  await fireEvent.press(screen.getByText("Enquiries"));
+  expect(mockPush).toHaveBeenCalledWith("/stays/enquiries");
+  await fireEvent.press(screen.getByText("Visits"));
+  expect(mockPush).toHaveBeenCalledWith("/stays/visits");
+  expect(screen.queryByText("Bookings")).toBeNull();
 });
 it("shows five callback previews with an All link and functional calls", async () => {
   const call = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);

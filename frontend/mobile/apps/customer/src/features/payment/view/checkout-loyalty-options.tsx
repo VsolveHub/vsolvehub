@@ -180,7 +180,7 @@ export function CheckoutLoyaltyOptions({ loyalty }: CheckoutLoyaltyOptionsProps)
         <View className="mt-3 border-t border-line pt-2 gap-1 text-xs">
           {useCoins ? (
             <View className="flex-row justify-between">
-              <Text className="text-xs text-text-secondary">Coin discount</Text>
+              <Text className="text-xs text-text-secondary">V Coins</Text>
               <Text className="text-xs tabular-nums text-success-text">
                 -{formatMoney(discountPaise)}
               </Text>

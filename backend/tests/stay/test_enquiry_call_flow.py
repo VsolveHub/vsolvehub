@@ -80,7 +80,9 @@ def world(db):  # noqa: ARG001
     nightly = _variant(service, "call-hotel", A9VariantConfiguration.PricePeriod.NIGHT)
 
     host_user = User.objects.create(phone_number="+919966660001", full_name="Call Host")
-    host = PartnerProfile.objects.create(user=host_user, display_name="Call Host Stays")
+    host = PartnerProfile.objects.create(
+        user=host_user, display_name="Call Host Stays", paid_stays_trusted_at=timezone.now()
+    )
     PartnerApplication.objects.create(partner=host, status=PartnerApplication.Status.APPROVED)
     PartnerCapability.objects.create(
         partner=host,

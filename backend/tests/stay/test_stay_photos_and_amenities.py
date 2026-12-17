@@ -82,7 +82,9 @@ def world(db):  # noqa: ARG001
         property_schema=PG_SCHEMA,
     )
     host_user = User.objects.create(phone_number="+919955550001", full_name="Photo Host")
-    host = PartnerProfile.objects.create(user=host_user, display_name="Photo Host")
+    host = PartnerProfile.objects.create(
+        user=host_user, display_name="Photo Host", paid_stays_trusted_at=timezone.now()
+    )
     PartnerApplication.objects.create(partner=host, status=PartnerApplication.Status.APPROVED)
     PartnerCapability.objects.create(
         partner=host,

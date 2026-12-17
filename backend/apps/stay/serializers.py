@@ -30,6 +30,7 @@ from apps.stay.models import (
     VisitSlot,
     public_title,
 )
+from apps.stay.monetisation import has_unlocked
 
 
 class UnitMediaSerializer(serializers.ModelSerializer[UnitMedia]):
@@ -1133,7 +1134,7 @@ class StayEnquirySerializer(serializers.ModelSerializer[StayEnquiry]):
         return _unit_and_look_name(obj.unit, obj.look, fallback="Standard room")
 
     def get_host_phone(self, obj: StayEnquiry) -> str:
-        if obj.status in _HOST_CONTACT_HIDDEN:
+        if obj.status in _HOST_CONTACT_HIDDEN or not has_unlocked(obj.customer, obj.property):
             return ""
         return str(obj.property.host.user.phone_number or "")
 
@@ -1398,7 +1399,7 @@ class StayVisitSerializer(serializers.ModelSerializer[StayVisit]):
         return _unit_and_look_name(obj.unit, obj.look, fallback="")
 
     def get_host_phone(self, obj: StayVisit) -> str:
-        if obj.status != StayVisit.Status.ACCEPTED:
+        if obj.status != StayVisit.Status.ACCEPTED or not has_unlocked(obj.customer, obj.property):
             return ""
         return str(obj.property.host.user.phone_number or "")
 
@@ -1928,6 +1929,11 @@ class HostPaymentSerializer(serializers.Serializer[dict[str, Any]]):
     """One payment a host made to the platform: a plan or a featured slot."""
 
     id = serializers.UUIDField()
+    invoice_number = serializers.CharField(allow_null=True)
+    document_id = serializers.UUIDField(allow_null=True)
+    base_paise = serializers.IntegerField()
+    gst_paise = serializers.IntegerField()
+    credit_notes = serializers.ListField(child=serializers.DictField())
     kind = serializers.ChoiceField(choices=("PLAN", "FEATURED_SLOT"))
     item = serializers.CharField()
     #: For a featured slot: the property in it now, if any.

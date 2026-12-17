@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Max, Sum
 from django.utils import timezone
 
@@ -290,7 +291,9 @@ def _issue_document(
     return document
 
 
-def allocate_document_number(*, kind: str, issued_on: date | None = None) -> tuple[str, int]:
+def allocate_document_number(
+    *, kind: str, issued_on: date | None = None, series_prefix: str = "M2A"
+) -> tuple[str, int]:
     """Take the next number in one document series, for a record that is not a `TaxDocument`.
 
     M2 access fees need a durable, gapless receipt reference (`M2-BE-415`) and have no `Order`, so
@@ -299,7 +302,7 @@ def allocate_document_number(*, kind: str, issued_on: date | None = None) -> tup
     keeps one numbering authority instead of a second counter that could collide with it.
     """
     financial_year = _financial_year(issued_on or timezone.localdate())
-    series = f"M2A-{financial_year}"
+    series = f"{series_prefix}-{financial_year}"
     sequence, _created = DocumentSequence.objects.select_for_update().get_or_create(
         legal_entity_code=settings.PAYMENT_LEGAL_ENTITY_CODE,
         financial_year=financial_year,
@@ -377,6 +380,7 @@ def _cancel_domain_booking_on_refund(*, attempt: PaymentAttempt, refund: Refund)
 REFUND_AFTER_PARTNER_PAID_CODE = "refund_after_partner_paid"
 
 
+@transaction.atomic
 def _alert_if_partner_already_paid(
     *, reversal: "PartnerLedgerEntry", booking_id: UUID, refund: Refund
 ) -> None:
@@ -396,16 +400,28 @@ def _alert_if_partner_already_paid(
     ):
         return
     balance = partner_balance(partner_id=reversal.partner_id, now=timezone.now())
-    _open_exception(
+    Refund.objects.select_for_update().get(pk=refund.pk)
+    exception, _ = FinancialException.objects.select_for_update().get_or_create(
         kind=FinancialException.Kind.RECONCILIATION_MISMATCH,
         code=REFUND_AFTER_PARTNER_PAID_CODE,
-        attempt=refund.payment_attempt,
+        payment_attempt=refund.payment_attempt,
         refund=refund,
-        context={
+        defaults={"context": {"bookings": [], "reversed_paise": 0}},
+    )
+    bookings = exception.context.get("bookings", [])
+    if any(row.get("reversal_id") == str(reversal.id) for row in bookings):
+        return
+    bookings.append(
+        {
+            "reversal_id": str(reversal.id),
             "partner_id": str(reversal.partner_id),
             "booking_id": str(booking_id),
-            "earning_status": earning.status,
             "reversed_paise": -reversal.net_paise,
             "partner_available_paise": balance.available_paise,
-        },
+        }
     )
+    exception.context = {
+        "bookings": bookings,
+        "reversed_paise": sum(row["reversed_paise"] for row in bookings),
+    }
+    exception.save(update_fields=("context",))

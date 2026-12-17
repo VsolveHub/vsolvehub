@@ -43,7 +43,7 @@ def _stay_contact_gate_off(request: pytest.FixtureRequest, monkeypatch: MonkeyPa
     def _allow(_customer: object, _prop: object) -> None:
         return None
 
-    for module in ("apps.stay.services", "apps.stay.platform"):
+    for module in ("apps.stay.services", "apps.stay.platform", "apps.stay.visits"):
         monkeypatch.setattr(f"{module}.require_unlocked", _allow)
 
 

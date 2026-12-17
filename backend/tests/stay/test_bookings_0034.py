@@ -259,7 +259,8 @@ def test_actions_follow_the_move_in_day(world):
             bookings.cancel(hold=hold)
         done = bookings.complete(hold=hold)
     assert bookings.booking_status(done) == bookings.COMPLETED
-    assert done.check_out == start
+    # Checking out on the move-in day still holds the room for the night it was moved into.
+    assert done.check_out == start + timedelta(days=1)
     assert done.status == StayInventoryHold.Status.RELEASED
 
 
@@ -269,15 +270,15 @@ def test_cancel_and_no_show_free_the_room(world):
     room = _room(unit, "101")
     start = _today() + timedelta(days=5)
     upcoming = _manual(world, room, start, start + timedelta(days=10))
-    bookings.cancel(hold=upcoming)
-    assert bookings.booking_status(upcoming) == bookings.CANCELLED
+    cancelled = bookings.cancel(hold=upcoming)
+    assert bookings.booking_status(cancelled) == bookings.CANCELLED
     assert (
         inventory.room_conflict(room, check_in=start, check_out=start + timedelta(days=10)) is None
     )
 
     today_stay = _manual(world, room, _today(), _today() + timedelta(days=10), name="Never came")
-    bookings.no_show(hold=today_stay)
-    assert bookings.booking_status(today_stay) == bookings.NO_SHOW
+    missed = bookings.no_show(hold=today_stay)
+    assert bookings.booking_status(missed) == bookings.NO_SHOW
     assert (
         inventory.room_conflict(room, check_in=_today(), check_out=_today() + timedelta(days=1))
         is None

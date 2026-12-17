@@ -9,7 +9,8 @@ let mockParams: { status?: string } = {};
 jest.mock("expo-router", () => ({ useRouter: () => ({ replace: mockReplace, push: mockPush }), useLocalSearchParams: () => mockParams }));
 jest.mock("@vsolve/mobile-core", () => ({ getApiClient: jest.fn() }));
 jest.mock("../stay-enquiries-queries", () => ({ ...jest.requireActual("../stay-enquiries-queries"), fetchEnquiriesPage: (status: string, cursor?: string) => mockFetch(status, cursor) }));
-jest.mock("../queries", () => ({ confirmPartnerStayEnquiry: (...args: unknown[]) => mockConfirm(...args), respondPartnerStayEnquiry: (...args: unknown[]) => mockRespond(...args), cancelPartnerStayEnquiry: jest.fn() }));
+const mockBookings=jest.fn();
+jest.mock("../queries", () => ({ fetchPartnerStayBookingsPage:(...args:unknown[])=>mockBookings(...args),fetchPartnerStayProperties:async()=>[], confirmPartnerStayEnquiry: (...args: unknown[]) => mockConfirm(...args), respondPartnerStayEnquiry: (...args: unknown[]) => mockRespond(...args), cancelPartnerStayEnquiry: jest.fn() }));
 jest.mock("../room-management-queries", () => ({ roomsKey: ["partner-stays", "properties"], fetchRoomProperties: async () => [{ id: "property-1", units: [{ id: "unit-2", name: "Deluxe", rooms: [{ id: "room-2", number: "202", status: "AVAILABLE" }] }, { id: "unit-1", name: "Single Room", rooms: [{ id: "room-1", number: "101", status: "AVAILABLE" }, { id: "room-booked", number: "102", status: "BOOKED" }] }] }] }));
 const row = { id: "enquiry-1", property: "property-1", unit: "unit-1", customer_name: "Rajesh", customer_phone: "+919900000001", property_title: "Lakeview", unit_name: "Single Room", check_in: "2026-12-08", created_at: "2026-12-07T12:00:00Z", status: "SUBMITTED", price_period: "MONTH", stay_length: 1, guest_count: 1 };
 async function mount() {
@@ -43,7 +44,7 @@ it("selects the preferred unit's available room and confirms only after consent"
   expect(mockConfirm).not.toHaveBeenCalled();
   expect(await screen.findByText("101 · Single Room")).toBeTruthy();
   await fireEvent.press(screen.getByText(/Yes.*Mark Room Booked/));
-  await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith("enquiry-1", "room-1"));
+  await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith("enquiry-1",{room_id:"room-1",bed:null,check_in:"2026-12-08",check_out:null}));
 });
 it("requires confirmation before declining and trims the note", async () => {
   await mount(); await screen.findByText("Rajesh"); await fireEvent.press(screen.getByText("Not available"));
@@ -54,7 +55,7 @@ it("requires confirmation before declining and trims the note", async () => {
 });
 it("reads the server status filter from the route and changes tabs", async () => {
   mockParams = { status: "CLOSED" }; await mount(); await screen.findByText("Rajesh");
-  expect(mockFetch).toHaveBeenCalledWith("DECLINED,WITHDRAWN,EXPIRED,CANCELLED", undefined);
+  expect(mockFetch).toHaveBeenCalledWith("DECLINED,WITHDRAWN,EXPIRED,CANCELLED,COMPLETED,NO_SHOW", undefined);
   await fireEvent.press(screen.getByText("All")); expect(mockReplace).toHaveBeenCalledWith({ pathname: "/stays/enquiries", params: { status: "ALL" } });
 });
 it("loads the next cursor without losing the first enquiry", async () => {
@@ -69,7 +70,7 @@ it("opens the details panel from the card and books the actual preferred room", 
   await fireEvent.press(screen.getByText("Mark as Booked"));
   expect(await screen.findByText("101 · Single Room")).toBeTruthy();
   await fireEvent.press(screen.getByText(/Yes.*Mark Room Booked/));
-  await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith("enquiry-1", "room-1"));
+  await waitFor(() => expect(mockConfirm).toHaveBeenCalledWith("enquiry-1",{room_id:"room-1",bed:null,check_in:"2026-12-08",check_out:null}));
 });
 it("keeps confirmation open and displays mutation failures", async () => {
   mockConfirm.mockRejectedValue(new Error("Room was booked by another partner"));
@@ -77,4 +78,13 @@ it("keeps confirmation open and displays mutation failures", async () => {
   await screen.findByText("101 · Single Room"); await fireEvent.press(screen.getByText(/Yes.*Mark Room Booked/));
   expect(await screen.findByText("Room was booked by another partner")).toBeTruthy();
   expect(screen.getByText("Booking confirmed?")).toBeTruthy();
+});
+
+
+it.each([["CONFIRMED","current"],["PAST","past"]])("opens the dated booking list for %s",async(status,tab)=>{
+  mockParams={status};
+  mockBookings.mockResolvedValue({results:[],next:null});
+  await mount();
+  await waitFor(()=>expect(mockBookings).toHaveBeenCalledWith(undefined,tab));
+  expect(screen.queryByText("Rajesh")).toBeNull();
 });

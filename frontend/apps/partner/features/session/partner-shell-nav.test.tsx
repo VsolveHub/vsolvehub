@@ -170,7 +170,10 @@ describe("PartnerShell primary nav chrome", () => {
       "href",
       "/stays/enquiries",
     );
-    expect(screen.getByRole("link", { name: /Bookings/i })).toHaveAttribute("href", "/stays/bookings");
+    // The dock and the desktop nav are both on the page, so Bookings appears in each.
+    const bookingLinks = screen.getAllByRole("link", { name: /Bookings/i });
+    expect(bookingLinks.length).toBeGreaterThan(1);
+    for (const link of bookingLinks) expect(link).toHaveAttribute("href", "/stays/bookings");
     expect(screen.queryByRole("link", { name: /Money/i })).not.toBeInTheDocument();
   });
 

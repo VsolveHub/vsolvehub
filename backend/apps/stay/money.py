@@ -19,9 +19,11 @@ from apps.commerce.ops_money import (
     summary,
     total,
 )
+from apps.pricing.tax import gst_kept_after_refund_paise
 from apps.stay.models import (
     Property,
     StayContactPass,
+    StayDocument,
     StayFeaturedSlot,
     StayReservation,
     StaySubscription,
@@ -43,7 +45,11 @@ def _captured(rows: models.QuerySet[Any], period: Period) -> dict[str, int]:
     for row in rows.select_related("payment_attempt"):
         charged += int(row.payment_attempt.amount_paise)
         refunded += int(annotated(row, "refunded"))
-        gst += int(row.gst_paise)
+        gst += gst_kept_after_refund_paise(
+            int(row.payment_attempt.amount_paise),
+            int(annotated(row, "refunded")),
+            int(row.gst_paise),
+        )
     return {"charged": charged, "refunded": refunded, "gst": gst, "count": rows.count()}
 
 
@@ -63,6 +69,7 @@ def stay_money_summary(period: Period) -> dict[str, Any]:
         period,
         partner_field="host",
         active_statuses=ACTIVE,
+        gst_field="gst_paise",
     )
     purchases = sum(row["purchases"] for row in plans)
     subs = _captured(StaySubscription.objects.all(), period)
@@ -176,6 +183,22 @@ def stay_money_payments(period: Period, *, limit: int, offset: int) -> list[dict
 HOST_PAYMENTS_LIMIT = 100
 
 
+def _purchase_documents(purchase: Any) -> dict[str, Any]:
+    documents = list(StayDocument.objects.filter(payment_attempt_id=purchase.payment_attempt_id))
+    invoice = next((doc for doc in documents if doc.kind == "INVOICE"), None)
+    return {
+        "invoice_number": invoice.number if invoice else None,
+        "document_id": invoice.id if invoice else None,
+        "base_paise": purchase.base_paise,
+        "gst_paise": purchase.gst_paise,
+        "credit_notes": [
+            {"id": str(doc.id), "number": doc.number, "total_paise": doc.total_paise}
+            for doc in documents
+            if doc.kind == "CREDIT_NOTE"
+        ],
+    }
+
+
 def host_payments(host: Any) -> list[dict[str, Any]]:
     """What this host has paid the platform: plans and featured slots, newest first.
 
@@ -202,6 +225,7 @@ def host_payments(host: Any) -> list[dict[str, Any]]:
             continue
         rows.append(
             {
+                **_purchase_documents(sub),
                 "id": sub.id,
                 "kind": "PLAN",
                 "item": sub.plan.name,
@@ -221,6 +245,7 @@ def host_payments(host: Any) -> list[dict[str, Any]]:
             continue
         rows.append(
             {
+                **_purchase_documents(slot),
                 "id": slot.id,
                 "kind": "FEATURED_SLOT",
                 "item": "Featured slot",

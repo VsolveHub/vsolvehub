@@ -15,7 +15,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { recordLegalAcceptance, SIGN_IN_DOCUMENTS } from "@/features/legal/acceptance";
 import { CustomerLoginExperience } from "@/features/session/view/customer-login-experience";
-import { readPendingReferral } from "@/features/referral/pending-referral";
+import { clearPendingReferral, readPendingReferral } from "@/features/referral/pending-referral";
 
 function BackArrowIcon() {
   return (
@@ -28,12 +28,15 @@ function BackArrowIcon() {
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ next?: string }>();
+  const params = useLocalSearchParams<{ next?: string; ref?: string }>();
   const status = useAuthStore((state) => state.status);
   const flow = useMobileOtpFlow({
     getReferralCode: readPendingReferral,
     offerWhatsAppUpdates: true,
-    onAuthenticated: () => recordLegalAcceptance(SIGN_IN_DOCUMENTS, "sign_in"),
+    onAuthenticated: () => {
+      clearPendingReferral();
+      return recordLegalAcceptance(SIGN_IN_DOCUMENTS, "sign_in");
+    },
   });
   const next = safeNextPath(typeof params.next === "string" ? params.next : null);
   useEffect(() => {
@@ -90,6 +93,7 @@ export default function LoginScreen() {
         >
           <CustomerLoginExperience
             flow={flow}
+            initialReferralCode={params.ref}
             variant="page"
             mobileFocused
             onClose={() => router.replace("/")}

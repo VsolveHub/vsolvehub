@@ -127,10 +127,12 @@ function LoginPhoneField({
 
 export function CustomerLoginForm({
   flow,
+  initialReferralCode,
   verifyLabel = "Verify and continue",
   onBrowseServices,
 }: {
   flow: MobileOtpFlow;
+  initialReferralCode?: string;
   verifyLabel?: string;
   onBrowseServices?: () => void;
 }) {
@@ -176,7 +178,7 @@ export function CustomerLoginForm({
             phoneError={flow.phoneError}
           />
 
-          <LoginReferralInput />
+          <LoginReferralInput key={initialReferralCode} initialCode={initialReferralCode} />
 
           <WhatsAppUpdatesSwitch
             value={flow.whatsAppUpdates}
@@ -376,6 +378,7 @@ function LegalConsentLine() {
 
 export function CustomerLoginExperience({
   flow,
+  initialReferralCode,
   onClose,
   onBrowseServices,
   variant = "page",
@@ -384,6 +387,7 @@ export function CustomerLoginExperience({
   verifyLabel = "Verify and continue",
 }: {
   flow: MobileOtpFlow;
+  initialReferralCode?: string;
   onClose?: () => void;
   onBrowseServices?: () => void;
   variant?: "page" | "modal";
@@ -471,6 +475,7 @@ export function CustomerLoginExperience({
       </View>
 
       <CustomerLoginForm
+        initialReferralCode={initialReferralCode}
         flow={flow}
         verifyLabel={verifyLabel}
         onBrowseServices={footer ? undefined : handleBrowse}

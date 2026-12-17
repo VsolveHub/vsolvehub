@@ -6,6 +6,7 @@ import { Badge, EmptyState, formatDate, formatMoney, useT } from "@vsolve/ui";
 import { Receipt, Sparkles } from "lucide-react";
 
 import { HOST_PAYMENTS_KEY, fetchHostPayments, type HostPayment } from "../plan-queries";
+import { PUBLIC_API_BASE_URL } from "@/lib/api/config";
 
 function day(value: string | null | undefined): string {
   return value ? formatDate(value) : "";
@@ -77,10 +78,23 @@ function PaymentRow({ row }: { row: HostPayment }) {
               : ""}
           </p>
           <p className="text-xs text-text-muted">{t("stays.payments.reference", { ref: row.reference })}</p>
+          {row.document_id ? (
+            <a className="text-sm underline" href={`${PUBLIC_API_BASE_URL}/api/v1/partner/stays/documents/${row.document_id}/pdf`}>
+              {row.invoice_number} · Download invoice
+            </a>
+          ) : null}
+          {row.credit_notes?.map((note) => (
+            <a key={String(note.id)} className="block text-sm underline"
+              href={`${PUBLIC_API_BASE_URL}/api/v1/partner/stays/documents/${String(note.id)}/pdf`}>
+              {String(note.number)} · Download credit note
+            </a>
+          ))}
         </div>
       </div>
       <div className="text-right">
-        <p className="text-sm font-bold tabular-nums text-navy-900">{formatMoney(row.amount_paise)}</p>
+        <p className="text-sm font-bold tabular-nums text-navy-900">
+          {formatMoney(row.base_paise)} + GST {formatMoney(row.gst_paise)} = {formatMoney(row.amount_paise)}
+        </p>
         {refunded ? (
           <Badge tone="neutral">{t("stays.payments.refunded", { amount: formatMoney(row.refunded_paise) })}</Badge>
         ) : null}

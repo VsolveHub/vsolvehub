@@ -337,7 +337,8 @@ class TaxDocumentSerializer(serializers.ModelSerializer[TaxDocument]):
 class OrderPaymentSplitSerializer(serializers.Serializer[dict[str, object]]):
     """How the Order was paid (contract 1.142.0).
 
-    `paid` is wallet plus online. V Coins are a discount, so `coin_discount + paid` is the total.
+    `paid` is wallet plus online. The legacy `coin_discount` field is V Coins funding.
+    Together they fund the full Order total, with tax unchanged.
     """
 
     coins_used = serializers.IntegerField(read_only=True)

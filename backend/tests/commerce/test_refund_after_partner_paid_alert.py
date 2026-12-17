@@ -64,8 +64,9 @@ def test_a_refund_after_the_partner_was_paid_opens_one_alert(paid_status: str) -
     [alert] = _alerts(refund)
     assert alert.status == FinancialException.Status.OPEN
     assert alert.context["reversed_paise"] == earning.net_paise
-    assert alert.context["partner_id"] == str(earning.partner_id)
-    assert alert.context["partner_available_paise"] == -earning.net_paise
+    assert alert.context["bookings"][0]["partner_id"] == str(earning.partner_id)
+    assert alert.context["bookings"][0]["partner_available_paise"] == -earning.net_paise
+    assert len(alert.context["bookings"]) == 1
 
 
 def test_a_refund_before_payout_needs_no_alert() -> None:
@@ -75,3 +76,45 @@ def test_a_refund_before_payout_needs_no_alert() -> None:
     _refund_and_alert(booked, refund)
 
     assert _alerts(refund) == []
+
+
+def test_one_refund_retains_two_paid_partners():
+    first, first_earning = _earning(f"two-first-{uuid.uuid4().hex[:6]}")
+    second, second_earning = _earning(f"two-second-{uuid.uuid4().hex[:6]}")
+    PartnerLedgerEntry.objects.filter(id__in=[first_earning.id, second_earning.id]).update(
+        status="PAID"
+    )
+    refund = _refund(first)
+    _refund_and_alert(first, refund)
+    _refund_and_alert(second, refund)
+    _refund_and_alert(second, refund)
+    [alert] = _alerts(refund)
+    assert len(alert.context["bookings"]) == 2
+    assert alert.context["reversed_paise"] == first_earning.net_paise + second_earning.net_paise
+
+
+def test_alert_parties_name_both_paid_partners_and_the_customer():
+    from apps.commerce.financial_alerts import resolve_parties  # noqa: PLC0415
+
+    first, first_earning = _earning(f"who-first-{uuid.uuid4().hex[:6]}")
+    second, second_earning = _earning(f"who-second-{uuid.uuid4().hex[:6]}")
+    PartnerLedgerEntry.objects.filter(id__in=[first_earning.id, second_earning.id]).update(
+        status="PAID"
+    )
+    refund = _refund(first)
+    _refund_and_alert(first, refund)
+    _refund_and_alert(second, refund)
+    [alert] = _alerts(refund)
+
+    parties = resolve_parties(alert)
+
+    assert {row["id"] for row in parties["partners"]} == {
+        str(first.booking.partner_id),
+        str(second.booking.partner_id),
+    }
+    assert str(first.booking.customer_id) in {row["id"] for row in parties["customers"]}
+    assert {row["id"] for row in parties["bookings"]} >= {
+        str(first.booking.id),
+        str(second.booking.id),
+    }
+    assert str(first.order.id) in {row["id"] for row in parties["orders"]}

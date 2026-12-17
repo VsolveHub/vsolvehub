@@ -280,6 +280,19 @@ def submit_refund(*, refund_id: UUID) -> Refund:
     return _apply_refund_provider_result(provider_refund, refund_id=refund.id)
 
 
+def _book_refund_allocations(refund: Refund) -> list[RefundAllocation]:
+    """Add a succeeded refund to each payment allocation it covers, never past the allocation."""
+    allocations = list(refund.allocations.select_for_update().select_related("payment_allocation"))
+    for refund_allocation in allocations:
+        payment_allocation = refund_allocation.payment_allocation
+        next_refunded = payment_allocation.refunded_paise + refund_allocation.amount_paise
+        if next_refunded > payment_allocation.amount_paise:
+            raise ValueError("The provider refund exceeds its immutable allocation.")
+        payment_allocation.refunded_paise = next_refunded
+        payment_allocation.save(update_fields=("refunded_paise",))
+    return allocations
+
+
 @transaction.atomic
 def _apply_refund_provider_result(
     provider_refund: ProviderRefund, *, refund_id: UUID | None = None
@@ -307,16 +320,7 @@ def _apply_refund_provider_result(
     normalized = provider_refund.status.lower()
     if normalized in ("processed", "succeeded"):
         if refund.status != Refund.Status.SUCCEEDED:
-            allocations = list(
-                refund.allocations.select_for_update().select_related("payment_allocation")
-            )
-            for refund_allocation in allocations:
-                payment_allocation = refund_allocation.payment_allocation
-                next_refunded = payment_allocation.refunded_paise + refund_allocation.amount_paise
-                if next_refunded > payment_allocation.amount_paise:
-                    raise ValueError("The provider refund exceeds its immutable allocation.")
-                payment_allocation.refunded_paise = next_refunded
-                payment_allocation.save(update_fields=("refunded_paise",))
+            allocations = _book_refund_allocations(refund)
             refund.status = Refund.Status.SUCCEEDED
             refund.reconciliation_state = PaymentAttempt.ReconciliationState.IN_SYNC
             refund.failure_code = ""
@@ -374,6 +378,9 @@ def _apply_refund_provider_result(
                         item.payment_allocation_id: item.amount_paise for item in allocations
                     },
                 )
+            from apps.stay.documents import issue_stay_credit_note  # noqa: PLC0415
+
+            issue_stay_credit_note(refund)
             if refunded_total == attempt.amount_paise:
                 _cancel_domain_booking_on_refund(attempt=attempt, refund=refund)
     elif normalized in ("failed", "rejected"):

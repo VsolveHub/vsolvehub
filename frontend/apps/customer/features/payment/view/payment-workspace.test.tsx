@@ -264,6 +264,30 @@ describe("PaymentWorkspace payment", () => {
     expect(screen.queryByText("V Coins discount")).not.toBeInTheDocument();
   });
 
+  it("shows V Coins as a way to pay, never as a discount", async () => {
+    const payableGroup = group({
+      status: "PAYMENT_PENDING",
+      recovery_action: "PAYMENT_REQUIRED",
+      checkout_id: "checkout-1",
+      checkout_version: 7,
+      units: [unit({ status: "PAYMENT_PENDING" })],
+    });
+    const split = paymentAttempt({ coin_discount_paise: 1000, razorpay_amount_paise: 31800 });
+    client.GET.mockImplementation((path: string) => {
+      if (path === "/api/v1/booking-groups/{group_id}/") return Promise.resolve(ok(payableGroup));
+      if (path === "/api/v1/checkouts/{checkout_id}/payment/") return Promise.resolve(ok(split));
+      if (path === "/api/v1/payment-attempts/{attempt_id}/") return Promise.resolve(ok(split));
+      return Promise.resolve(notFound());
+    });
+
+    render(<PaymentWorkspace groupId="group-1" />, { wrapper });
+
+    expect((await screen.findByText("Paid with V Coins")).nextElementSibling).toHaveTextContent("₹10");
+    expect(screen.getByText("Left to pay online").nextElementSibling).toHaveTextContent("₹318");
+    expect(screen.queryByText(/V Coins discount/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Coin discount/i)).not.toBeInTheDocument();
+  });
+
   it("returns to the booking page once payment is captured", async () => {
     const payableGroup = group({
       status: "PAYMENT_PENDING",

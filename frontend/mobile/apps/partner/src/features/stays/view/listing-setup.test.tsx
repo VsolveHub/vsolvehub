@@ -96,6 +96,30 @@ it("asks to share the number on the first publish, for a host who has not agreed
   expect(mockAction).toHaveBeenNthCalledWith(1, "p1", "share-contact");
 });
 
+it("keeps the saved consent when publishing fails and the owner retries", async () => {
+  const consented = { ...ready, contact_consent_at: "2026-12-01T00:00:00Z" };
+  mockAction.mockImplementation(async (_id, action) => {
+    if (action === "share-contact") {
+      mockFetch.mockResolvedValue([consented]);
+      return consented;
+    }
+    throw new Error("Publish failed");
+  });
+  await open(ready, "review");
+  await screen.findByRole("button", { name: /Publish/ });
+  const [confirmed, consent] = screen.getAllByRole("checkbox");
+  await fireEvent.press(confirmed!);
+  await fireEvent.press(consent!);
+  await fireEvent.press(screen.getByRole("button", { name: /Publish/ }));
+
+  await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(1));
+  await waitFor(() => expect(screen.getByRole("button", { name: /Publish/ })).toBeEnabled());
+  mockAction.mockResolvedValue({ ...consented, moderation_status: "PENDING" });
+  await fireEvent.press(screen.getByRole("button", { name: /Publish/ }));
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+  expect(mockAction.mock.calls.map(([, action]) => action)).toEqual(["share-contact", "publish", "publish"]);
+});
+
 it("saves only what the name page shows", async () => {
   mockUpdate.mockResolvedValue(draft);
   await open(draft, "name");

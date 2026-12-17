@@ -10,6 +10,7 @@ from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.db import models
+from django.utils import timezone
 
 from apps.foundation.slugs import slug_base, unique_slug
 from apps.foundation.storage_paths import (
@@ -1278,3 +1279,56 @@ class StayFeaturedSlot(models.Model):
 
     def __str__(self) -> str:
         return f"{self.host_id}:{self.source}:{self.status}"
+
+
+class StayDocument(models.Model):
+    class Kind(models.TextChoices):
+        INVOICE = "INVOICE", "Invoice"
+        CREDIT_NOTE = "CREDIT_NOTE", "Credit note"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    number = models.CharField(max_length=80, unique=True)
+    buyer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    partner = models.ForeignKey("partners.PartnerProfile", null=True, on_delete=models.PROTECT)
+    buyer_name = models.CharField(max_length=255)
+    buyer_gstin = models.CharField(max_length=20, blank=True)
+    issuer = models.JSONField(default=dict)
+    item_label = models.CharField(max_length=255)
+    starts_at = models.DateTimeField(null=True)
+    ends_at = models.DateTimeField(null=True)
+    taxable_paise = models.PositiveBigIntegerField()
+    cgst_paise = models.PositiveBigIntegerField()
+    sgst_paise = models.PositiveBigIntegerField()
+    total_paise = models.PositiveBigIntegerField()
+    payment_attempt = models.ForeignKey("commerce.PaymentAttempt", on_delete=models.PROTECT)
+    refund = models.OneToOneField("commerce.Refund", null=True, on_delete=models.PROTECT)
+    issued_at = models.DateTimeField(default=timezone.now)
+    is_test = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("payment_attempt",),
+                condition=models.Q(kind="INVOICE"),
+                name="stay_invoice_once_per_payment",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    total_paise=models.F("taxable_paise")
+                    + models.F("cgst_paise")
+                    + models.F("sgst_paise")
+                ),
+                name="stay_document_total_matches",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(kind="INVOICE", refund__isnull=True)
+                    | models.Q(kind="CREDIT_NOTE", refund__isnull=False)
+                ),
+                name="stay_document_refund_kind",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.number

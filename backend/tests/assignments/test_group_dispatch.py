@@ -8,7 +8,6 @@ from rest_framework.test import APIClient
 
 from apps.assignments.group_services import (
     accept_unit_offer,
-    commit_unit_offer,
     reconcile_group_dispatch,
 )
 from apps.assignments.models import PartnerOffer, Reservation

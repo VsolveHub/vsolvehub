@@ -1,5 +1,8 @@
+
+import { cursorFromNextUrl } from "@vsolve/query/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 // Ported from frontend/apps/customer/app/(flow)/stays/[slug]/page.tsx
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Button, COLOR_TOKENS, ErrorState, PhotoViewer, Skeleton, Text, type ViewerPhoto } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -14,9 +17,10 @@ import {
   Star,
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from "react-native";
 
 import { useIsDesktop } from "@/lib/responsive";
+import { SITE_COLORS } from "@/lib/site-colors";
 import { lookTitle, pickLook, visibleLooks } from "../looks";
 import {
   formatPaise,
@@ -31,7 +35,7 @@ import {
   unitPriceText,
   type StayProperty,
 } from "../model";
-import { fetchStayProperty, fetchStays } from "../queries";
+import { fetchStayProperty, fetchStayReviewsPage, fetchStays } from "../queries";
 import { THEME_COLORS } from "../theme-colors";
 import { AreaMap } from "./area-map";
 import { getAmenityIcon } from "./amenity-icon";
@@ -111,6 +115,9 @@ function StayDetailLoaded({
   refetch: () => void;
 }) {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const actionStyle = width < 380 ? { paddingHorizontal: width < 350 ? 8 : 12 } : undefined;
   // A search card opens the page on its room type and look (?room=&look=); other pages link
   // straight to the visit tab (?action=visit) or the review form (?review=1).
   const params = useLocalSearchParams<{ room?: string; look?: string; action?: string; review?: string }>();
@@ -123,11 +130,18 @@ function StayDetailLoaded({
 
   const amenities = property.amenities ?? [];
   const highlights = property.highlights ?? [];
-  const reviews = property.reviews ?? [];
-  const averageRating =
-    reviews.length > 0
-      ? (reviews.reduce((total, review) => total + (review.rating || 0), 0) / reviews.length).toFixed(1)
-      : null;
+  const pages = useInfiniteQuery({
+    queryKey: ["stay-reviews", property.id],
+    enabled: false,
+    initialPageParam: "",
+    queryFn: ({ pageParam }) => fetchStayReviewsPage(property.id, pageParam || undefined),
+    getNextPageParam: (page) => page.next ? cursorFromNextUrl(page.next) : undefined,
+  });
+  const latest = property.reviews ?? [];
+  const older = pages.data?.pages.flatMap((page) => page.results) ?? [];
+  const reviews = [...latest, ...older.filter((row) => !latest.some((item) => item.id === row.id))];
+  const reviewCount = property.review_count ?? reviews.length;
+  const averageRating = property.average_rating != null ? Number(property.average_rating).toFixed(1) : null;
 
   const currentUnit = property.units.find((unit) => unit.id === selectedUnitId) ?? property.units[0];
   const currentLook = pickLook(currentUnit, selectedLookId);
@@ -183,7 +197,7 @@ function StayDetailLoaded({
           </Text>
 
           <Text className="mt-1 text-xs font-medium text-text-secondary">
-            Hosted by <Text className="text-xs font-bold text-text">{property.host_name}</Text>
+            Listed by a <Text className="text-xs font-bold text-text">verified owner</Text>
           </Text>
 
           {property.location_text ? (
@@ -371,27 +385,31 @@ function StayDetailLoaded({
           </View>
         ) : null}
 
-        {/* Guest reviews */}
+
         <View className="gap-4 rounded-card border border-line bg-surface p-6">
           <View className="flex-row flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
             <View className="flex-row items-center gap-2">
-              <Star size={20} color={THEME_COLORS.amber} fill={THEME_COLORS.amber} />
+              <Star size={20} color={SITE_COLORS["review-star"]} fill={SITE_COLORS["review-star"]} />
               <Text accessibilityRole="header" className="text-base font-extrabold text-text">
                 {averageRating
-                  ? `${averageRating} · ${reviews.length} Review${reviews.length === 1 ? "" : "s"}`
+                  ? `${averageRating} · ${reviewCount} Review${reviewCount === 1 ? "" : "s"}`
                   : "Guest Reviews"}
               </Text>
             </View>
             {property.can_review ? (
-              <Button size="sm" variant="secondary" onPress={() => setReviewOpen(true)}>
-                <View className="flex-row items-center gap-1.5">
-                  <MessageSquare size={14} color={COLOR_TOKENS.text} />
-                  <Text className="text-xs font-bold text-text">Write a review</Text>
-                </View>
+              <Button
+                size="md"
+                variant="secondary"
+                className="shadow-sm"
+                icon={<MessageSquare size={14} color={COLOR_TOKENS.actionSecondaryText} />}
+                onPress={() => setReviewOpen(true)}
+              >
+                Write a review
               </Button>
             ) : null}
           </View>
 
+          {!property.can_review && property.review_opens_on ? <Text className="text-sm text-text-secondary">You can review after you move in on {new Date(property.review_opens_on+"T12:00:00").toLocaleDateString("en-IN")}.</Text>:null}
           {reviews.length > 0 ? (
             <View className="gap-4">
               {reviews.map((review, index) => {
@@ -405,7 +423,7 @@ function StayDetailLoaded({
                       <Text className="text-xs font-bold text-text">{review.customer_name || "Verified Guest"}</Text>
                       <View className="flex-row items-center gap-0.5">
                         {Array.from({ length: review.rating ?? 5 }).map((_, i) => (
-                          <Star key={i} size={12} color={THEME_COLORS.amber} fill={THEME_COLORS.amber} />
+                          <Star key={i} size={12} color={SITE_COLORS["review-star"]} fill={SITE_COLORS["review-star"]} />
                         ))}
                       </View>
                     </View>
@@ -444,30 +462,42 @@ function StayDetailLoaded({
           ) : (
             <Text className="py-2 text-xs text-text-secondary">No guest reviews yet.</Text>
           )}
+          {reviews.length < reviewCount && (!pages.data || pages.hasNextPage) ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              loading={pages.isFetching}
+              onPress={() => void pages.fetchNextPage()}
+            >
+              {pages.error ? "Could not load reviews. Retry" : "Show more reviews"}
+            </Button>
+          ) : null}
         </View>
 
         {/* Similar stays */}
         <SimilarStaysSection currentPropertyId={property.id} location={property.location_text} />
       </ScrollView>
 
-      {/* The app's tab bar is laid out below this screen, so the bar sits above it and the
-          bottom safe area belongs to the tab bar. */}
       <View
-        testID="stay-action-bar"
-        className="flex-row items-center gap-3 border-t border-line bg-surface px-4 pb-3 pt-3"
+        style={{ paddingBottom: Math.max(12, insets.bottom) }}
+        className={`flex-row flex-wrap items-center justify-end border-t border-line bg-surface px-4 pt-3 ${width < 350 ? "gap-2" : "gap-3"}`}
       >
-        <Text className="min-w-0 flex-1 text-sm font-bold text-text">{startingPriceText(property)}</Text>
-        <Button className="min-h-11" onPress={() => openSheet("enquire")}>
-          Enquire
-        </Button>
-        <Button
-          variant="secondary"
-          className="min-h-11"
-          disabled={!property.visits_offered}
-          onPress={() => openSheet("visit")}
-        >
-          Visit
-        </Button>
+        <Text className="min-w-0 flex-1 text-sm font-bold text-text">
+          {startingPriceText(property)}
+        </Text>
+        <View className={`flex-row items-center ${width < 350 ? "gap-2" : "gap-3"}`}>
+          <Button style={actionStyle} onPress={() => openSheet("enquire")}>
+            Contact Owner
+          </Button>
+          <Button
+            variant="secondary"
+            style={actionStyle}
+            disabled={!property.visits_offered}
+            onPress={() => openSheet("visit")}
+          >
+            Visit
+          </Button>
+        </View>
       </View>
 
       <StayActionSheet

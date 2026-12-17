@@ -1,8 +1,8 @@
-"""How an Order was paid: wallet money, V Coins discount, and the part paid online.
+"""How an Order was paid using wallet money, V Coins and online payment.
 
-The receipt screen and its PDF both read this one answer, so they cannot disagree. V Coins are a
-discount and not money, so `paid_paise` (what the Customer really gave) leaves them out while the
-Order total keeps the full bill.
+The receipt and PDF share this breakdown. V Coins fund the full bill, including its unchanged
+tax. The legacy `coin_discount_paise` field records coin funding. `paid_paise` remains wallet
+plus online for API compatibility. Receipts display the Order total as the total paid.
 """
 
 from dataclasses import dataclass

@@ -93,8 +93,7 @@ def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
         issuer_name=issuer_name(),
         buyer_name=_person(order.customer),
         lines=lines,
-        # V Coins are a discount, not money: with them the bill is more than what was paid.
-        total_label="Bill total" if split and split.coin_discount_paise else "Total paid",
+        total_label="Total paid",
         total_amount=format_money(document.total_paise),
         payment_lines=_payment_lines(split),
         issuer_address=issuer_address(),
@@ -115,8 +114,8 @@ def _payment_lines(split: PaymentSplit | None) -> tuple[DocumentLine, ...]:
     if split.coin_discount_paise:
         lines.append(
             DocumentLine(
-                label=f"V Coins discount ({split.coins_used} coins)",
-                amount=format_money(-split.coin_discount_paise),
+                label=f"V Coins ({split.coins_used} coins)",
+                amount=format_money(split.coin_discount_paise),
             )
         )
     if split.wallet_paise:
@@ -125,12 +124,6 @@ def _payment_lines(split: PaymentSplit | None) -> tuple[DocumentLine, ...]:
         )
     if split.online_paise:
         lines.append(DocumentLine(label="Paid online", amount=format_money(split.online_paise)))
-    if split.coin_discount_paise:
-        lines.append(
-            DocumentLine(
-                label="<b>Total paid</b>", amount=f"<b>{format_money(split.paid_paise)}</b>"
-            )
-        )
     return tuple(lines)
 
 

@@ -339,6 +339,26 @@ class OpsRentalDisputeDecisionSerializer(serializers.Serializer[dict[str, Any]])
     decision = serializers.ChoiceField(choices=["APPROVE", "REJECT"])
 
 
+class OpsRentalDisputePhotoSerializer(serializers.Serializer[dict[str, Any]]):
+    id = serializers.CharField()
+    url = serializers.CharField()
+
+
+class OpsRentalDisputeSerializer(serializers.Serializer[dict[str, Any]]):
+    """One disputed rental, with what the deposit holds and what the owner asked to keep."""
+
+    booking_id = serializers.CharField()
+    asset_title = serializers.CharField()
+    partner_name = serializers.CharField()
+    reason = serializers.CharField(allow_blank=True)
+    deposit_amount_paise = serializers.IntegerField()
+    requested_consume_paise = serializers.IntegerField()
+    consumed_paise = serializers.IntegerField()
+    deposit_status = serializers.CharField()
+    awaiting_decision = serializers.BooleanField()
+    photos = OpsRentalDisputePhotoSerializer(many=True)
+
+
 class PartnerBookingActionSerializer(serializers.Serializer[dict[str, Any]]):
     pin = serializers.CharField(required=False, allow_blank=True, default="")
     reason = serializers.CharField(required=False, allow_blank=True, default="")

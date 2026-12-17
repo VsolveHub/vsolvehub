@@ -38,6 +38,7 @@ from apps.rental.serializers import (
     CreateBookingSerializer,
     OpsRentalBookingSerializer,
     OpsRentalDisputeDecisionSerializer,
+    OpsRentalDisputeSerializer,
     OpsRentalPlatformFeeSerializer,
     PartnerBookingActionSerializer,
     PartnerRentalBookingSerializer,
@@ -630,6 +631,7 @@ def _ops_dispute_row(booking: RentalBooking, request: Any) -> dict[str, Any]:
 class OpsRentalDisputeCollectionView(APIView):
     permission_classes = (IsOperationsUser,)
 
+    @extend_schema(responses=OpsRentalDisputeSerializer(many=True))
     def get(self, request: Any) -> Response:
         rows = (
             RentalBooking.objects.filter(status=RentalBooking.Status.DISPUTED)
@@ -643,6 +645,10 @@ class OpsRentalDisputeCollectionView(APIView):
 class OpsRentalDisputeDecisionView(APIView):
     permission_classes = (IsOperationsUser,)
 
+    @extend_schema(
+        request=OpsRentalDisputeDecisionSerializer,
+        responses={200: OpsRentalDisputeSerializer, 400: ApiErrorSerializer},
+    )
     def post(self, request: Any, booking_id: UUID) -> Response:
         serializer = OpsRentalDisputeDecisionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

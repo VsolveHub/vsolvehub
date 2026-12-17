@@ -14,10 +14,9 @@ from apps.stay.services import (
     add_room,
     calculate_stay_quote,
     create_unit,
-    submit_property,
     update_unit,
 )
-from tests.stay.test_publish_review_rules import _partner_client, _property
+from tests.stay.test_publish_review_rules import _go_live, _partner_client, _property
 
 PHOTO = "https://cdn.example.com/configuration.jpg"
 
@@ -69,7 +68,7 @@ def test_configuration_has_its_own_bookable_price_and_no_phantom_rooms(world, in
     )
     root.refresh_from_db()
     assert root.nightly_rate_paise == 850_000
-    submit_property(prop=prop, host=world["host"])
+    _go_live(world, prop)
     quote = calculate_stay_quote(
         property_id=prop.id,
         unit_id=configuration.id,

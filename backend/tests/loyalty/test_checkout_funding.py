@@ -430,12 +430,11 @@ def test_receipt_shows_wallet_coins_and_online_amounts(monkeypatch: pytest.Monke
 
     invoice = TaxDocument.objects.get(order=group.order, kind=TaxDocument.Kind.INVOICE)
     spec = order_invoice_spec(invoice)
-    assert spec.total_label == "Bill total"
+    assert spec.total_label == "Total paid"
     assert [line.label for line in spec.payment_lines] == [
-        "V Coins discount (50 coins)",
+        "V Coins (50 coins)",
         "From your wallet",
         "Paid online",
-        "<b>Total paid</b>",
     ]
-    assert spec.payment_lines[0].amount == "-₹5.00"
+    assert spec.payment_lines[0].amount == "₹5.00"
     assert spec.payment_lines[1].amount == "₹15.00"

@@ -8,6 +8,7 @@ from uuid import UUID
 import jsonschema
 from django.conf import settings
 from django.db import models, transaction
+from django.db.models import ProtectedError
 from django.utils import timezone
 from jsonschema.exceptions import ValidationError as JsonSchemaValidationError
 
@@ -56,7 +57,13 @@ from apps.stay.monetisation import (
     with_featured,
 )
 from apps.stay.payment_policy import stay_payments_enabled
-from apps.stay.room_management import clean_features, clean_prices, sync_spaces, with_starting_price
+from apps.stay.room_management import (
+    clean_features,
+    clean_prices,
+    sync_spaces,
+    with_starting_price,
+    with_unit_starting_price,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -1615,7 +1622,7 @@ def create_enquiry(
     if prop.public_state != "PUBLISHED" or not has_approved_application(prop.host):
         raise StayStateError("Property is not open for enquiries.")
     _refuse_own_property(customer, prop)
-    # Free: only the owner's number is paid for. The enquiry reaches the owner through the app.
+    require_unlocked(customer, prop)
     unit = _resolve_bookable_unit(prop=prop, unit_id=unit_id)
     price_period, length, check_out, amount = _enquiry_price(
         prop=prop,
@@ -1822,6 +1829,66 @@ def public_properties(  # noqa: PLR0912, PLR0915
     if check_in is not None:
         rooms = rooms.filter(inventory.free_units_filter(check_in, check_out))
 
+    # A property-level answer applies to every room that does not state its own: a room that
+    # says "Non AC" is not made AC by the building's answer. Otherwise a room must match the
+    # requested features itself, together with price, sharing and availability.
+    if has_ac is True:
+        rooms = rooms.filter(
+            models.Q(attributes__ac__in=_AC_YES)
+            | (
+                models.Q(property__structured_fields__ac__in=_AC_YES)
+                & ~models.Q(attributes__has_key="ac")
+            )
+        )
+    if food_included is True:
+        rooms = rooms.filter(
+            models.Q(attributes__food__in=_FOOD_YES)
+            | (
+                models.Q(property__structured_fields__food__in=_FOOD_YES)
+                & ~models.Q(attributes__has_key="food")
+            )
+        )
+    if layout:
+        rooms = rooms.filter(
+            models.Q(property__structured_fields__layout__iexact=layout.strip())
+            | models.Q(configuration_name__iexact=layout.strip())
+            | models.Q(name__icontains=layout.strip())
+        )
+    if furnishing:
+        wanted = _FURNISHING_VALUES.get(furnishing.strip().lower(), ())
+        rooms = rooms.filter(
+            models.Q(attributes__furnishing__in=wanted)
+            | (
+                models.Q(property__structured_fields__furnishing__in=wanted)
+                & ~models.Q(attributes__has_key="furnishing")
+            )
+        )
+
+    price_filters: dict[str, Any] = {}
+    if min_price_paise is not None:
+        price_filters["starting_amount__gte"] = min_price_paise
+    if max_price_paise is not None:
+        price_filters["starting_amount__lte"] = max_price_paise
+    if price_period:
+        price_filters["starting_period"] = price_period
+
+    match_rooms = any(
+        (
+            sharing_count is not None,
+            attached_bathroom,
+            available_now,
+            check_in is not None,
+            has_ac is True,
+            food_included is True,
+            layout,
+            furnishing,
+        )
+    )
+    if match_rooms and price_filters:
+        rooms = with_unit_starting_price(rooms).filter(
+            **{f"unit_{key}": value for key, value in price_filters.items()}
+        )
+
     host_capability = PartnerCapability.objects.filter(
         partner=models.OuterRef("host"),
         archetype="A9_STAY",
@@ -1848,7 +1915,9 @@ def public_properties(  # noqa: PLR0912, PLR0915
             moderation_status=Property.ModerationStatus.APPROVED,
             listing_status=Property.ListingStatus.LIVE,
         )
-        .filter(models.Exists(rooms) if require_available else models.Q(), host_approved)
+        .filter(
+            models.Exists(rooms) if require_available or match_rooms else models.Q(), host_approved
+        )
         .prefetch_related(
             models.Prefetch(
                 "units",
@@ -1893,36 +1962,6 @@ def public_properties(  # noqa: PLR0912, PLR0915
             | models.Q(variant__service__slug__icontains=variant_code)
             | models.Q(variant__service__subcategory__slug__icontains=variant_code)
         )
-    # The category schemas store these as text ("AC", "Food included"); older rows and room
-    # attributes may hold booleans. Titles and descriptions are never searched for them: "ac"
-    # matches "Palace", and "Non AC" contains "AC".
-    if has_ac is True:
-        qs = qs.filter(
-            models.Q(structured_fields__ac__in=_AC_YES)
-            | models.Exists(rooms.filter(attributes__ac__in=_AC_YES))
-        )
-    if food_included is True:
-        qs = qs.filter(
-            models.Q(structured_fields__food__in=_FOOD_YES)
-            | models.Exists(rooms.filter(attributes__food__in=_FOOD_YES))
-        )
-    if layout:
-        qs = qs.filter(
-            models.Q(structured_fields__layout__iexact=layout.strip())
-            # "1 RK", "2 BHK": in a building of flats each room type carries it in its name.
-            | models.Exists(
-                rooms.filter(
-                    models.Q(configuration_name__iexact=layout.strip())
-                    | models.Q(name__icontains=layout.strip())
-                )
-            )
-        )
-    if furnishing:
-        wanted = _FURNISHING_VALUES.get(furnishing.strip().lower(), ())
-        qs = qs.filter(
-            models.Q(structured_fields__furnishing__in=wanted)
-            | models.Exists(rooms.filter(attributes__furnishing__in=wanted))
-        )
     for amenity in amenities:
         if amenity in _AMENITY_KEYS:
             qs = qs.filter(**{f"structured_fields__{amenity}__in": (True, "Yes", "yes")})
@@ -1940,14 +1979,8 @@ def public_properties(  # noqa: PLR0912, PLR0915
             | ~models.Q(structured_fields__has_key="tenant_preference")
         )
     qs = with_priority(with_featured(with_starting_price(qs)))
-    price_filters: dict[str, Any] = {}
-    if min_price_paise is not None:
-        price_filters["starting_amount__gte"] = min_price_paise
-    if max_price_paise is not None:
-        price_filters["starting_amount__lte"] = max_price_paise
-    if price_period:
-        price_filters["starting_period"] = price_period
-    qs = qs.filter(**price_filters)
+    if not match_rooms:
+        qs = qs.filter(**price_filters)
     if sort in ("price_asc", "price_desc"):
         price = models.F("starting_amount")
         qs = qs.order_by(
@@ -3086,7 +3119,14 @@ def delete_room(*, room: Room, host: Any) -> None:
             code="last_room_of_type",
         )
     unit = room.unit
-    room.delete()
+    try:
+        room.spaces.all().delete()
+        room.delete()
+    except ProtectedError as error:
+        raise StayStateError(
+            f"{room.number} has booking history. Switch it off instead of removing it.",
+            code="room_has_bookings",
+        ) from error
     sync_unit_rooms(unit)
 
 
@@ -3327,6 +3367,9 @@ def complete_stay_subscription_payment(*, payment_attempt_id: UUID | str) -> Non
         old.status = StaySubscription.Status.EXPIRED
         old.save(update_fields=("status", "updated_at"))
     _issue_included_slots(sub)
+    from apps.stay.documents import issue_stay_invoice  # noqa: PLC0415
+
+    issue_stay_invoice(sub)
 
 
 def _notify_subscription(sub: StaySubscription, *, template_code: str) -> None:

@@ -223,6 +223,9 @@ describe("unpublished endpoints stay out of production", () => {
       "lib/api/private.ts",
       "features/payment/view/receipt.tsx",
       "features/engagement/view/receipt.tsx",
+      // Push setup runs outside the typed client: it reads the CSRF cookie and registers the
+      // browser with OneSignal before a session client exists.
+      "features/notifications/view/onesignal-init.tsx",
     ];
 
     const offenders = productionSources

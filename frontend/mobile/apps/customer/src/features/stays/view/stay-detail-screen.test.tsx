@@ -8,6 +8,7 @@ import { mockProperty } from "./stay-test-data";
 
 let mockParams: Record<string, string> = {};
 let mockProp: StayProperty;
+const mockReviews = jest.fn();
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }),
@@ -20,6 +21,7 @@ jest.mock("@/lib/responsive", () => ({ useIsDesktop: () => false }));
 jest.mock("../queries", () => ({
   fetchStayProperty: () => Promise.resolve(mockProp),
   fetchStays: () => Promise.resolve([]),
+  fetchStayReviewsPage: (...args: unknown[]) => mockReviews(...args),
 }));
 jest.mock("./area-map", () => ({
   AreaMap: ({ title }: { title: string }) => {
@@ -100,7 +102,7 @@ describe("StayDetailScreen", () => {
   it("opens the sheet on the room whose Enquire was pressed", async () => {
     await renderScreen(twoRooms());
     const buttons = screen.getAllByText("Enquire");
-    // Room cards come first in the page; the bottom bar's button is last.
+    // Each room keeps its own enquiry action in the property content.
     await fireEvent.press(buttons[1]);
     expect(screen.getByText(/^sheet:enquire:unit-2:/)).toBeTruthy();
   });
@@ -125,13 +127,28 @@ describe("StayDetailScreen", () => {
     expect(screen.queryByText("review-sheet-open")).toBeNull();
   });
 
-  it("disables Visit in the bottom bar when the owner does not offer visits", async () => {
-    await renderScreen(twoRooms({ visits_offered: false }));
-    const bar = screen.getByTestId("stay-action-bar");
-    expect(bar).toBeTruthy();
-    const visit = screen.getAllByText("Visit").at(-1)!;
-    await fireEvent.press(visit);
+  it("keeps Contact Owner available for the selected room when visits are disabled", async () => {
+    await renderScreen(twoRooms({ visits_offered: false }), { room: "unit-2" });
+    expect(screen.getAllByText("Enquire")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Visit" })).toBeDisabled();
     expect(screen.queryByText(/^sheet:visit/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Contact Owner" }));
+    expect(screen.getByText(/^sheet:enquire:unit-2:/)).toBeTruthy();
+  });
+
+  it("opens the visit sheet from the property bar when visits are offered", async () => {
+    await renderScreen(twoRooms({ visits_offered: true }), { room: "unit-1" });
+    await fireEvent.press(screen.getByRole("button", { name: "Visit" }));
+    expect(screen.getByText(/^sheet:visit:unit-1:/)).toBeTruthy();
+  });
+
+  it("shows the review action for an eligible customer and opens its dialog", async () => {
+    await renderScreen(twoRooms({ can_review: true }));
+    await fireEvent.press(screen.getByText("Write a review"));
+    expect(screen.getByText("review-sheet-open")).toBeTruthy();
+    client.clear();
+    await renderScreen(twoRooms({ can_review: false }));
+    expect(screen.queryByText("Write a review")).toBeNull();
   });
 
   it("lists visiting hours when offered", async () => {
@@ -154,6 +171,22 @@ describe("StayDetailScreen", () => {
     client.clear();
     await renderScreen(twoRooms({ area_latitude: "17.4", area_longitude: "78.3" } as Partial<StayProperty>));
     await waitFor(() => expect(screen.getByText(/^map:/)).toBeTruthy());
+  });
+
+  it("waits for Show more reviews, follows the cursor and skips duplicate reviews", async () => {
+    const latest = { id: "r1", rating: 5, comment: "Nice", customer_name: "Asha", image_urls: [] };
+    const property = twoRooms({ reviews: [latest], review_count: 3 } as unknown as Partial<StayProperty>);
+    mockReviews.mockResolvedValueOnce({ next: "https://example.org/?cursor=older", results: [latest, { ...latest, id: "r2", comment: "Quiet" }] })
+      .mockResolvedValueOnce({ next: null, results: [{ ...latest, id: "r3", comment: "Clean" }] });
+    await renderScreen(property);
+    expect(mockReviews).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText("Show more reviews"));
+    expect(await screen.findByText("Quiet")).toBeTruthy();
+    expect(screen.getAllByText("Nice")).toHaveLength(1);
+    await fireEvent.press(screen.getByText("Show more reviews"));
+    expect(await screen.findByText("Clean")).toBeTruthy();
+    expect(mockReviews).toHaveBeenLastCalledWith(property.id, "older");
+    expect(screen.queryByText("Show more reviews")).toBeNull();
   });
 
   it("opens a review photo in the viewer", async () => {

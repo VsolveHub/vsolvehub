@@ -1,3 +1,4 @@
+import {EMPTY_EXTRA_FILTERS,extraFilterParams,extraFilterCount} from "../model";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@vsolve/mobile-core";
 import {
@@ -62,6 +63,7 @@ const PRICE_PERIOD_OPTIONS: readonly { value: PricePeriod | ""; label: string }[
 export function StaysBrowseScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const [listWidth, setListWidth] = useState<number>();
   const signedIn = useAuthStore((state) => state.status) === "signedIn";
   const params = useLocalSearchParams<{ category?: string; service?: string }>();
 
@@ -90,6 +92,7 @@ export function StaysBrowseScreen() {
     setSelectedServiceSlug(params.service || undefined);
   }
   const [filterAc, setFilterAc] = useState<boolean | undefined>(undefined);
+  const [extras,setExtras]=useState(EMPTY_EXTRA_FILTERS);
   const [filterFood, setFilterFood] = useState<boolean | undefined>(undefined);
   const [tenantPreference, setTenantPreference] = useState<string | undefined>(
     undefined,
@@ -119,7 +122,7 @@ export function StaysBrowseScreen() {
       appliedQuery,
       placeKey(appliedPlace),
       filterAc,
-      filterFood,
+      extras,filterFood,
       minPrice,
       maxPrice,
       tenantPreference,
@@ -134,7 +137,7 @@ export function StaysBrowseScreen() {
         ...placeQuery(appliedPlace),
         service: activeServiceParam,
         ac: filterAc,
-        food: filterFood,
+        food: filterFood,...extraFilterParams(extras),
         tenant_preference: tenantPreference || undefined,
         min_price: minPrice,
         price_period: period || undefined,
@@ -206,7 +209,7 @@ export function StaysBrowseScreen() {
     setSelectedCategorySlug(undefined);
     setSelectedServiceSlug(undefined);
     setFilterAc(undefined);
-    setFilterFood(undefined);
+    setFilterFood(undefined); setExtras(EMPTY_EXTRA_FILTERS);
     setTenantPreference(undefined);
     setMinPrice(undefined);
     setMaxPrice(undefined);
@@ -214,7 +217,7 @@ export function StaysBrowseScreen() {
     setPeriod("");
   };
 
-  const activeFilterCount =
+  const activeFilterCount = extraFilterCount(extras)+
     (appliedQuery.trim() ? 1 : 0) +
     (appliedPlace.name.trim() || appliedPlace.latitude !== null ? 1 : 0) +
     (selectedServiceSlug ? 1 : 0) +
@@ -268,7 +271,7 @@ export function StaysBrowseScreen() {
       onSelectTile={handleSelectTile}
       activeFilterCount={activeFilterCount}
       sidebarFilters={
-        <StaySidebarFilters
+        <StaySidebarFilters extras={extras} onExtrasChange={setExtras}
           draftQuery={draftQuery}
           onDraftQueryChange={setDraftQuery}
           onSearchSubmit={handleSearchSubmit}
@@ -303,14 +306,15 @@ export function StaysBrowseScreen() {
       heroSummary={heroSummary}
       trustBadges={STAY_TRUST_BADGES}
       centerToolbar={
-        <View className="flex-row flex-wrap items-end justify-between gap-3">
-          <Field label="Price period">
+        <View className="relative z-20 flex-row flex-wrap items-end justify-between gap-3">
+          <Field label="Price period" className="z-20">
             <Select
+              presentation="dropdown"
               placeholder="Price period"
               value={period}
               options={PRICE_PERIOD_OPTIONS}
               onChange={(event) => setPeriod(event.target.value as PricePeriod | "")}
-              className="min-h-11"
+              className="min-h-11 min-w-[196px]"
             />
           </Field>
           {!staysQuery.isLoading && !staysQuery.error && sort === "newest" ? (
@@ -348,9 +352,10 @@ export function StaysBrowseScreen() {
             }
           />
         ) : (
-          <View className="gap-3 pb-6">
+          <View className="gap-3 pb-6" onLayout={({ nativeEvent }) => setListWidth(nativeEvent.layout.width)}>
             {stays.map((property) => (
               <StayRowCard
+                availableWidth={listWidth}
                 key={property.id}
                 property={property}
                 isSelected={activeDrawerProperty?.id === property.id}

@@ -101,6 +101,7 @@ def _seed(*, booking_mode: str, slug: str) -> tuple[Property, Unit, PartnerProfi
         property=prop,
         name="Room 1",
         nightly_rate_paise=200000,
+        prices=[{"period": "NIGHT", "amount_paise": 200000}],
         is_active=True,
     )
     customer = User.objects.create_user(phone_number=f"+91995566{abs(hash(slug)) % 10000:04d}")

@@ -97,7 +97,7 @@ function FundingList({ attempt, paid }: { attempt: PaymentAttempt; paid: boolean
     <dl className="mt-3 space-y-1 border-t border-line pt-3 text-sm">
       {attempt.coin_discount_paise > 0 ? (
         <div className="flex justify-between gap-3 text-text-secondary">
-          <dt>V Coins discount</dt>
+          <dt>Paid with V Coins</dt>
           <dd className="shrink-0 tabular-nums text-success-text">−{formatMoney(attempt.coin_discount_paise)}</dd>
         </div>
       ) : null}

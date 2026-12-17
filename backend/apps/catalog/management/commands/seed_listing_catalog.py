@@ -131,8 +131,8 @@ class Command(BaseCommand):
             self.stdout.write(f"Loaded {len(taxonomy)} subcategories from CSV.")
 
         # Restrict to deployed portal services: Health Care Jobs, IT & Software Jobs, Retail & Shop Staff
-        DEPLOYED_CAREER_SUBCATS = {"Health Care Jobs", "IT & Software Jobs", "Retail & Shop Staff"}
-        taxonomy = {k: v for k, v in taxonomy.items() if k in DEPLOYED_CAREER_SUBCATS}
+        deployed_career_subcats = {"Health Care Jobs", "IT & Software Jobs", "Retail & Shop Staff"}
+        taxonomy = {k: v for k, v in taxonomy.items() if k in deployed_career_subcats}
 
         category, _ = Category.objects.get_or_create(
             slug="career-jobs",
@@ -342,7 +342,7 @@ class Command(BaseCommand):
             hiring_subcat.save(update_fields=("is_active",))
 
         Subcategory.objects.filter(category=category).exclude(
-            slug__in=list(map(slugify, taxonomy.keys())) + ["hiring-partners"]
+            slug__in=[*map(slugify, taxonomy.keys()), "hiring-partners"]
         ).update(is_active=False)
         hiring_service, _ = Service.objects.get_or_create(
             subcategory=hiring_subcat,

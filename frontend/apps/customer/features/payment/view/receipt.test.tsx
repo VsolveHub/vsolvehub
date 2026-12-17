@@ -162,9 +162,9 @@ describe("Receipt", () => {
     );
     renderReceipt();
 
-    expect((await screen.findByText("Bill total")).nextElementSibling).toHaveTextContent("₹328");
-    expect(screen.getByText("V Coins discount (100 coins)").nextElementSibling).toHaveTextContent("−₹10");
-    expect(screen.getByText("Total paid").nextElementSibling).toHaveTextContent("₹318");
+    expect((await screen.findByText("Total paid")).nextElementSibling).toHaveTextContent("₹328");
+    expect(screen.getByText("V Coins (100 coins)").nextElementSibling).toHaveTextContent("₹10");
+    expect(screen.queryByText("Bill total")).not.toBeInTheDocument();
     expect(screen.queryByText("Paid online")).not.toBeInTheDocument();
   });
 
@@ -247,7 +247,7 @@ describe("Receipt", () => {
     const share = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true });
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
-    const fetchPdf = vi.fn().mockResolvedValue(new Response(new Blob(["%PDF-1.4"]), { status: 200 }));
+    const fetchPdf = vi.fn().mockResolvedValue(new Response("%PDF-1.4", { status: 200 }));
     vi.stubGlobal("fetch", fetchPdf);
     serve(paidGroup, order());
     renderReceipt();
@@ -269,7 +269,7 @@ describe("Receipt", () => {
     const share = vi.fn().mockRejectedValueOnce(refused).mockResolvedValueOnce(undefined);
     Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true });
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
-    const fetchPdf = vi.fn().mockResolvedValue(new Response(new Blob(["%PDF-1.4"]), { status: 200 }));
+    const fetchPdf = vi.fn().mockResolvedValue(new Response("%PDF-1.4", { status: 200 }));
     vi.stubGlobal("fetch", fetchPdf);
     serve(paidGroup, order());
     renderReceipt();

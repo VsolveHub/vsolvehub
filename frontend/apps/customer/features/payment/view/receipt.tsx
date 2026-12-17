@@ -262,9 +262,9 @@ function HowYouPaid({ split }: { split: Schemas["OrderPaymentSplit"] }) {
       <dl className="mt-3 space-y-2 text-sm text-text">
         {discounted ? (
           <div className="flex justify-between gap-3">
-            <dt>V Coins discount ({split.coins_used} coins)</dt>
+            <dt>V Coins ({split.coins_used} coins)</dt>
             <dd className="shrink-0 tabular-nums text-success-text">
-              −<Money value={split.coin_discount} />
+              <Money value={split.coin_discount} />
             </dd>
           </div>
         ) : null}
@@ -281,14 +281,6 @@ function HowYouPaid({ split }: { split: Schemas["OrderPaymentSplit"] }) {
             <dt>Paid online</dt>
             <dd className="shrink-0 tabular-nums">
               <Money value={split.online} />
-            </dd>
-          </div>
-        ) : null}
-        {discounted ? (
-          <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3 text-base font-bold">
-            <dt>Total paid</dt>
-            <dd className="shrink-0 tabular-nums">
-              <Money value={split.paid} />
             </dd>
           </div>
         ) : null}
@@ -354,7 +346,6 @@ export function Receipt({ groupId }: { groupId: string }) {
   const order = orderQuery.data;
   const document = paymentDocument(order);
   const split = walletOrCoinsSplit(order);
-  const discounted = split !== null && split.coin_discount.amount_paise > 0;
   const mark = STATUS_MARKS[order.status];
   const visits = group.units;
   const manyVisits = visits.length > 1;
@@ -396,7 +387,7 @@ export function Receipt({ groupId }: { groupId: string }) {
           {ORDER_STATUS_LABELS[order.status]}
         </p>
         <Money
-          value={split?.paid ?? order.total}
+          value={order.total}
           className="mt-1 block text-4xl font-bold tracking-tight tabular-nums text-text"
         />
         <p className="mt-2 text-sm text-text-secondary">Paid on {formatPaidAt(order.created_at)}</p>
@@ -449,7 +440,7 @@ export function Receipt({ groupId }: { groupId: string }) {
           ))}
         </ol>
         <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-line-strong pt-4">
-          <span className="text-base font-bold text-text">{discounted ? "Bill total" : "Total paid"}</span>
+          <span className="text-base font-bold text-text">Total paid</span>
           <Money value={order.total} className="text-lg font-bold tabular-nums text-text" />
         </div>
         {split !== null ? <HowYouPaid split={split} /> : null}

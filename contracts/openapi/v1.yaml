@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.144.0
+  version: 1.146.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -2943,82 +2943,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/WalletTransactionPage'
           description: ''
-  /api/v1/dev-storage/{bucket}/{object_key}:
-    get:
-      operationId: dev_storage_retrieve
-      description: |-
-        Local development storage endpoint for signed PUT uploads and GET downloads.
-
-        Enabled only in development/local mode when settings.DEBUG is True.
-      parameters:
-      - in: path
-        name: bucket
-        schema:
-          type: string
-        required: true
-      - in: path
-        name: object_key
-        schema:
-          type: string
-        required: true
-      tags:
-      - dev-storage
-      security:
-      - cookieAuth: []
-      - {}
-      responses:
-        '200':
-          description: No response body
-    put:
-      operationId: dev_storage_update
-      description: |-
-        Local development storage endpoint for signed PUT uploads and GET downloads.
-
-        Enabled only in development/local mode when settings.DEBUG is True.
-      parameters:
-      - in: path
-        name: bucket
-        schema:
-          type: string
-        required: true
-      - in: path
-        name: object_key
-        schema:
-          type: string
-        required: true
-      tags:
-      - dev-storage
-      security:
-      - cookieAuth: []
-      - {}
-      responses:
-        '200':
-          description: No response body
-  /api/v1/dev/mobile/test-push/:
-    post:
-      operationId: dev_mobile_test_push_create
-      description: 'Local development only: verify mobile Expo push delivery to a
-        user''s devices.'
-      tags:
-      - dev
-      responses:
-        '200':
-          description: No response body
   /api/v1/dev/onesignal/test-push/:
     post:
       operationId: dev_onesignal_test_push_create
-      description: |-
-        Local development only: send a test push to yourself.
-
-        Exists only while `DEBUG` is on — never by an environment label, which once defaulted it open
-        — and only to the signed-in caller, so it can never be used to push to someone else.
+      description: Development only. Answers 404 unless the server runs with DEBUG
+        on.
       tags:
       - dev
       security:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/engagement-amendments/{engagement_amendment_id}/accept/:
     post:
       operationId: m2_engagement_amendment_decide
@@ -6420,6 +6375,44 @@ paths:
               schema:
                 $ref: '#/components/schemas/StayVisit'
           description: ''
+  /api/v1/me/stays/contact-packages:
+    get:
+      operationId: me_stays_contact_packages_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContactPurchase'
+          description: ''
+  /api/v1/me/stays/documents/{document_id}/pdf:
+    get:
+      operationId: me_stays_documents_pdf_retrieve
+      parameters:
+      - in: path
+        name: document_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/mobile/app-config/:
     get:
       operationId: mobile_app_config_retrieve
@@ -9390,6 +9383,70 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
+  /api/v1/operations/financial-exceptions/:
+    get:
+      operationId: operations_financial_exceptions_retrieve
+      parameters:
+      - in: query
+        name: code
+        schema:
+          type: string
+      - in: query
+        name: cursor
+        schema:
+          type: string
+      - in: query
+        name: kind
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancialAlertPage'
+          description: ''
+  /api/v1/operations/financial-exceptions/{alert_id}/resolve:
+    post:
+      operationId: operations_financial_exceptions_resolve_create
+      parameters:
+      - in: path
+        name: alert_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - operations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveFinancialAlertRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResolveFinancialAlertRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResolveFinancialAlertRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancialAlert'
+          description: ''
   /api/v1/operations/fulfilment-units/{unit_id}/dispatch-explanation/:
     get:
       operationId: operations_fulfilment_unit_dispatch_explanation
@@ -11304,7 +11361,12 @@ paths:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/operations/payout-batches/{id}/bank-export.xlsx:
     get:
       operationId: operations_payout_batches_bank_export.xlsx_retrieve
@@ -11321,7 +11383,12 @@ paths:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/operations/privacy-requests/:
     get:
       operationId: operations_privacy_requests_list
@@ -14673,14 +14740,20 @@ paths:
           description: ''
   /api/v1/ops/rentals/disputes:
     get:
-      operationId: ops_rentals_disputes_retrieve
+      operationId: ops_rentals_disputes_list
       tags:
       - ops
       security:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OpsRentalDispute'
+          description: ''
   /api/v1/ops/rentals/disputes/{booking_id}/decision:
     post:
       operationId: ops_rentals_disputes_decision_create
@@ -14693,11 +14766,33 @@ paths:
         required: true
       tags:
       - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsRentalDisputeDecisionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpsRentalDisputeDecisionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpsRentalDisputeDecisionRequest'
+        required: true
       security:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsRentalDispute'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/ops/rentals/money:
     get:
       operationId: ops_rentals_money_retrieve
@@ -18500,7 +18595,11 @@ paths:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchOffer'
+          description: ''
   /api/v1/partner/dispatch-offers/{offer_id}/accept/:
     post:
       operationId: partner_dispatch_offers_accept_create
@@ -18518,7 +18617,11 @@ paths:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchOffer'
+          description: ''
   /api/v1/partner/dispatch-offers/{offer_id}/decline/:
     post:
       operationId: partner_dispatch_offers_decline_create
@@ -18536,7 +18639,11 @@ paths:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchOffer'
+          description: ''
   /api/v1/partner/earnings/:
     get:
       operationId: partner_earnings_retrieve
@@ -21434,6 +21541,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StayBooking'
+          description: ''
+  /api/v1/partner/stays/documents/{document_id}/pdf:
+    get:
+      operationId: partner_stays_documents_pdf_retrieve
+      parameters:
+      - in: path
+        name: document_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - partner
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
           description: ''
   /api/v1/partner/stays/enquiries:
     get:
@@ -31946,6 +32075,48 @@ components:
       - message
       - name
       - topic
+    ContactPurchase:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        package:
+          type: string
+          default: Contact package
+        contacts_left:
+          type: integer
+          description: Credits the customer can still use. An expired or unpaid pass
+            has none.
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_usable:
+          type: boolean
+          description: 'Whether the credits can still be spent: an active pass that
+            has not run out its time.'
+          readOnly: true
+        amount_paise:
+          type: integer
+        paid_at:
+          type: string
+          format: date-time
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayDocumentSummary'
+          readOnly: true
+      required:
+      - amount_paise
+      - contacts_left
+      - documents
+      - expires_at
+      - id
+      - is_usable
+      - paid_at
     ContentTypeEnum:
       enum:
       - image/jpeg
@@ -34468,6 +34639,74 @@ components:
       - server_now
       - unit_status
       - unit_version
+    DispatchOffer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/DispatchOfferStatusEnum'
+          readOnly: true
+        attempt_number:
+          type: integer
+          readOnly: true
+        offered_at:
+          type: string
+          format: date-time
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+        responded_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        remaining_seconds:
+          type: integer
+          readOnly: true
+        server_now:
+          type: string
+          readOnly: true
+        booking:
+          type: string
+          readOnly: true
+      required:
+      - attempt_number
+      - booking
+      - expires_at
+      - id
+      - offered_at
+      - remaining_seconds
+      - responded_at
+      - server_now
+      - status
+    DispatchOfferStatusEnum:
+      enum:
+      - PENDING
+      - SENDING
+      - SENT
+      - ACCEPTED
+      - DECLINED
+      - FAILED
+      - EXPIRED
+      - CANCELLED
+      - SKIPPED
+      type: string
+      description: |-
+        * `PENDING` - Pending
+        * `SENDING` - Sending
+        * `SENT` - Sent
+        * `ACCEPTED` - Accepted
+        * `DECLINED` - Declined
+        * `FAILED` - Failed
+        * `EXPIRED` - Expired
+        * `CANCELLED` - Cancelled
+        * `SKIPPED` - Skipped
     DispatchReservation:
       type: object
       properties:
@@ -36239,6 +36478,94 @@ components:
           description: Book for later. Empty means now. Not for Pick up & Drop.
       required:
       - pickup
+    FinancialAlert:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          $ref: '#/components/schemas/FinancialAlertKindEnum'
+        code:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+        status:
+          $ref: '#/components/schemas/StatusD1aEnum'
+        title:
+          type: string
+          readOnly: true
+        context: {}
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        resolved_by:
+          type: string
+          format: uuid
+          nullable: true
+        resolution_note:
+          type: string
+        payment_purpose:
+          type: string
+          default: ''
+        payment_amount_paise:
+          type: integer
+          default: 0
+        refund_amount_paise:
+          type: integer
+          default: 0
+        parties:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+      required:
+      - code
+      - created_at
+      - id
+      - kind
+      - parties
+      - title
+    FinancialAlertKindEnum:
+      enum:
+      - CAPTURE_WITHOUT_CAPACITY
+      - PROVIDER_AMBIGUITY
+      - REFUND_FAILED
+      - AMOUNT_MISMATCH
+      - CHARGEBACK
+      - RECONCILIATION_MISMATCH
+      type: string
+      description: |-
+        * `CAPTURE_WITHOUT_CAPACITY` - Capture without capacity
+        * `PROVIDER_AMBIGUITY` - Provider ambiguity
+        * `REFUND_FAILED` - Refund failed
+        * `AMOUNT_MISMATCH` - Amount mismatch
+        * `CHARGEBACK` - Chargeback
+        * `RECONCILIATION_MISMATCH` - Reconciliation mismatch
+    FinancialAlertPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FinancialAlert'
+      required:
+      - next
+      - previous
+      - results
     FlagUnlockRequest:
       type: object
       properties:
@@ -36913,6 +37240,22 @@ components:
         id:
           type: string
           format: uuid
+        invoice_number:
+          type: string
+          nullable: true
+        document_id:
+          type: string
+          format: uuid
+          nullable: true
+        base_paise:
+          type: integer
+        gst_paise:
+          type: integer
+        credit_notes:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
         kind:
           $ref: '#/components/schemas/HostPaymentKindEnum'
         item:
@@ -36940,9 +37283,14 @@ components:
           type: string
       required:
       - amount_paise
+      - base_paise
+      - credit_notes
       - detail
+      - document_id
       - ends_at
+      - gst_paise
       - id
+      - invoice_number
       - item
       - kind
       - paid_at
@@ -37924,6 +38272,14 @@ components:
         * `REFUND_CREDIT` - Refund credit
         * `REFERRAL_CREDIT` - Referral credit
         * `ADJUSTMENT` - Adjustment
+    Kind6cdEnum:
+      enum:
+      - INVOICE
+      - CREDIT_NOTE
+      type: string
+      description: |-
+        * `INVOICE` - Invoice
+        * `CREDIT_NOTE` - Credit note
     KindB9cEnum:
       enum:
       - RIDE
@@ -43883,8 +44239,8 @@ components:
           format: date-time
           readOnly: true
           nullable: true
-          description: When the owner agreed to share their contact on unlock. Asked
-            once per owner and carried by all their properties. Required to go live.
+          description: When the owner agreed to share their contact on unlock. Required
+            to go live.
       required:
       - amenities
       - area_latitude
@@ -44201,6 +44557,69 @@ components:
       - next
       - previous
       - results
+    OpsRentalDispute:
+      type: object
+      description: One disputed rental, with what the deposit holds and what the owner
+        asked to keep.
+      properties:
+        booking_id:
+          type: string
+        asset_title:
+          type: string
+        partner_name:
+          type: string
+        reason:
+          type: string
+        deposit_amount_paise:
+          type: integer
+        requested_consume_paise:
+          type: integer
+        consumed_paise:
+          type: integer
+        deposit_status:
+          type: string
+        awaiting_decision:
+          type: boolean
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsRentalDisputePhoto'
+      required:
+      - asset_title
+      - awaiting_decision
+      - booking_id
+      - consumed_paise
+      - deposit_amount_paise
+      - deposit_status
+      - partner_name
+      - photos
+      - reason
+      - requested_consume_paise
+    OpsRentalDisputeDecisionDecisionEnum:
+      enum:
+      - APPROVE
+      - REJECT
+      type: string
+      description: |-
+        * `APPROVE` - APPROVE
+        * `REJECT` - REJECT
+    OpsRentalDisputeDecisionRequest:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/OpsRentalDisputeDecisionDecisionEnum'
+      required:
+      - decision
+    OpsRentalDisputePhoto:
+      type: object
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+      required:
+      - id
+      - url
     OpsRentalPlatformFee:
       type: object
       properties:
@@ -45457,7 +45876,8 @@ components:
       description: |-
         How the Order was paid (contract 1.142.0).
 
-        `paid` is wallet plus online. V Coins are a discount, so `coin_discount + paid` is the total.
+        `paid` is wallet plus online. The legacy `coin_discount` field is V Coins funding.
+        Together they fund the full Order total, with tax unchanged.
       properties:
         coins_used:
           type: integer
@@ -48637,8 +49057,8 @@ components:
           format: date-time
           readOnly: true
           nullable: true
-          description: When the owner agreed to share their contact on unlock. Asked
-            once per owner and carried by all their properties. Required to go live.
+          description: When the owner agreed to share their contact on unlock. Required
+            to go live.
         managed_floors:
           type: array
           items:
@@ -58197,6 +58617,15 @@ components:
       - expected_version
       - note
       - resolution
+    ResolveFinancialAlertRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 4000
+      required:
+      - note
     RespondEnquiryRequest:
       type: object
       properties:
@@ -61778,6 +62207,31 @@ components:
       - price
       - price_paise
       - validity_days
+    StayDocumentSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: string
+          maxLength: 80
+        kind:
+          $ref: '#/components/schemas/Kind6cdEnum'
+        total_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        issued_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - kind
+      - number
+      - total_paise
     StayEnquiry:
       type: object
       properties:
@@ -63295,7 +63749,7 @@ components:
           readOnly: true
         kind:
           allOf:
-          - $ref: '#/components/schemas/TaxDocumentKindEnum'
+          - $ref: '#/components/schemas/Kind6cdEnum'
           readOnly: true
         title:
           type: string
@@ -63341,14 +63795,6 @@ components:
       - tax_snapshot
       - title
       - total
-    TaxDocumentKindEnum:
-      enum:
-      - INVOICE
-      - CREDIT_NOTE
-      type: string
-      description: |-
-        * `INVOICE` - Invoice
-        * `CREDIT_NOTE` - Credit note
     TaxDocumentLine:
       type: object
       properties:

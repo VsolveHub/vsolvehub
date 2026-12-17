@@ -652,6 +652,14 @@ class FinancialException(models.Model):
     context = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="resolved_financial_exceptions",
+    )
+    resolution_note = models.TextField(blank=True)
 
     class Meta:
         indexes = [models.Index(fields=("status", "kind", "created_at"))]

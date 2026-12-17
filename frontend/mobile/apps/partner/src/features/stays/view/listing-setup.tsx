@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { COLOR_TOKENS, ChoiceChips, Dialog, Spinner, Text, WholePhoto, cn, formatMoney, useT } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { CheckCircle2, Clock3, Eye, Pencil, Plus } from "lucide-react-native";
+import { Check, CheckCircle2, Clock3, Eye, Pencil, Plus } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -289,10 +289,16 @@ function ReviewStep({
   const publish = useMutation({
     mutationFn: async () => {
       if (askConsent) await partnerStayPropertyAction(property.id, "share-contact");
-      return partnerStayPropertyAction(property.id, "publish");
+      try {
+        return await partnerStayPropertyAction(property.id, "publish");
+      } catch (error) {
+        // Consent applies to every property, even if this listing fails review validation.
+        if (askConsent) await refreshRooms(qc);
+        throw error;
+      }
     },
     onSuccess: async () => {
-      await Promise.all([refreshRooms(qc), qc.invalidateQueries({ queryKey: ["partner-stay-properties"] })]);
+      await refreshRooms(qc);
       onPublished();
     },
   });
@@ -367,8 +373,8 @@ function ReviewStep({
             onPress={() => setConfirmed((on) => !on)}
             className="flex-row items-start gap-3 rounded-card border border-line bg-surface p-4"
           >
-            <View className={cn("size-5 items-center justify-center rounded border", confirmed ? "border-navy-900 bg-navy-900" : "border-line-strong bg-surface")}>
-              {confirmed ? <Text className="text-xs font-bold text-white">✓</Text> : null}
+            <View className={cn("mt-0.5 size-5 items-center justify-center rounded-sm border", confirmed ? "border-text bg-text" : "border-line-strong bg-surface")}>
+              {confirmed ? <Check size={14} color={COLOR_TOKENS.surface} /> : null}
             </View>
             <Text className="min-w-0 flex-1 text-sm text-text">{t("stays.setup.review.confirm")}</Text>
           </Pressable>
@@ -380,8 +386,8 @@ function ReviewStep({
             onPress={() => setConsent((on) => !on)}
             className="flex-row items-start gap-3 rounded-card border border-line bg-surface p-4"
           >
-            <View className={cn("size-5 items-center justify-center rounded border", consent ? "border-navy-900 bg-navy-900" : "border-line-strong bg-surface")}>
-              {consent ? <Text className="text-xs font-bold text-white">✓</Text> : null}
+            <View className={cn("mt-0.5 size-5 items-center justify-center rounded-sm border", consent ? "border-text bg-text" : "border-line-strong bg-surface")}>
+              {consent ? <Check size={14} color={COLOR_TOKENS.surface} /> : null}
             </View>
             <View className="min-w-0 flex-1">
               <Text className="text-sm font-semibold text-text">{t("stays.consent.label")}</Text>

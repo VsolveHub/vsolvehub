@@ -100,7 +100,9 @@ def test_a_blank_cursor_is_refused() -> None:
 
 
 def _ops_client():
-    ops_user = User.objects.create(phone_number="+919922240003", full_name="Ops Pages")
+    ops_user, _ = User.objects.get_or_create(
+        phone_number="+919922240003", defaults={"full_name": "Ops Pages"}
+    )
     role, _ = Role.objects.get_or_create(code="operations", defaults={"name": "Operations"})
     UserRole.objects.get_or_create(user=ops_user, role=role, revoked_at=None)
     return force_role_client(user=ops_user, role_code="operations")

@@ -18,6 +18,7 @@ import { Button, Input } from "./stays-controls";
 type DetailsDraft = {
   title: string;
   location: string;
+  address: string;
   description: string;
   houseRules: string;
   minStay: string;
@@ -30,6 +31,7 @@ function detailsFrom(property: StayProperty, variant: StayTaxonomyVariant | unde
   return {
     title: property.title,
     location: property.location_text ?? "",
+    address: property.address ?? "",
     description: property.description ?? "",
     houseRules: property.house_rules ?? "",
     minStay: String(property.min_stay_nights ?? 1),
@@ -88,6 +90,7 @@ export function PropertyDetailsPanel({
     save.mutate({
       title: details.title.trim(),
       location_text: details.location.trim(),
+      address: details.address.trim(),
       description: details.description.trim(),
       house_rules: details.houseRules.trim(),
       min_stay_nights: minStay,
@@ -97,7 +100,7 @@ export function PropertyDetailsPanel({
   }
 
   return (
-    <View className="gap-4 border-t border-line pt-4">
+    <View className="gap-4 border-t border-line p-4">
       <ErrorAnchor active={!details.title.trim()}>
         <Field label={t("stays.property.nameLabel")} required>
           <Input accessibilityLabel={t("stays.property.nameLabel")} value={details.title} maxLength={180} onChangeText={(title) => patch({ title })} />
@@ -108,6 +111,14 @@ export function PropertyDetailsPanel({
           <Input accessibilityLabel={t("stays.property.locationLabel")} value={details.location} maxLength={180} onChangeText={(location) => patch({ location })} />
         </Field>
       </ErrorAnchor>
+      <Field label={t("stays.plans.addressLabel")} description={t("stays.plans.addressHelp")} showOptional>
+        <Input
+          accessibilityLabel={t("stays.plans.addressLabel")}
+          value={details.address}
+          maxLength={300}
+          onChangeText={(address) => patch({ address })}
+        />
+      </Field>
       <SchemaQuestions
         idPrefix={`details-${property.id}`}
         schema={variant?.property_schema}
@@ -155,7 +166,7 @@ export function PropertyDetailsPanel({
 export function PropertyPhotosPanel({ property }: { property: StayProperty }) {
   const photos = useSavedPhotos(property);
   return (
-    <View className="gap-3 border-t border-line pt-4">
+    <View className="gap-3 border-t border-line p-4">
       <PhotoGrid photos={photos.photos} onAdd={(picked) => void photos.add(picked)} onRemove={photos.remove} hint="card" />
       {photos.error ? <Text accessibilityRole="alert" className="text-sm text-danger-text">{photos.error}</Text> : null}
     </View>

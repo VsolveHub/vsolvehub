@@ -25,7 +25,8 @@ from apps.identity.models import Role, UserRole
 from apps.notifications.models import NotificationIntent
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
 from apps.stay import inventory
-from apps.stay.models import Room, StayEnquiry, StayInventoryHold, StayVisit, Unit
+from apps.stay.models import Property, Room, StayEnquiry, StayInventoryHold, StayVisit, Unit
+from apps.stay.monetisation import unlock_contact
 from apps.stay.serializers import StayEnquirySerializer, StayVisitSerializer
 from apps.stay.services import (
     StayStateError,
@@ -89,7 +90,9 @@ def world(db):  # noqa: ARG001
         price_period=A9VariantConfiguration.PricePeriod.MONTH,
     )
     host_user = User.objects.create(phone_number=HOST_PHONE, full_name="Sai Owner")
-    host = PartnerProfile.objects.create(user=host_user, display_name="Sri Sai PG")
+    host = PartnerProfile.objects.create(
+        user=host_user, display_name="Sri Sai PG", paid_stays_trusted_at=timezone.now()
+    )
     PartnerApplication.objects.create(partner=host, status=PartnerApplication.Status.APPROVED)
     PartnerCapability.objects.create(
         partner=host,
@@ -170,6 +173,7 @@ def _enquire(world, prop, guest_key: str = "guest") -> StayEnquiry:
 @pytest.mark.django_db
 def test_enquiry_response_carries_the_owners_name_and_number(world):
     prop, _unit = _live(world)
+    unlock_contact(customer=world["guest"], prop=prop)
     client = _client(world["guest"], "customer")
 
     response = client.post(
@@ -177,12 +181,13 @@ def test_enquiry_response_carries_the_owners_name_and_number(world):
         {
             "property_id": str(prop.id),
             "check_in": str(timezone.localdate() + timedelta(days=7)),
-            "length": 3,
+            "stay_length": 3,
+            "price_period": "MONTH",
         },
         format="json",
     )
 
-    assert response.status_code == 201
+    assert response.status_code == 201, response.json()
     assert response.data["host_name"] == "Sri Sai PG"
     assert response.data["host_phone"] == HOST_PHONE
     assert response.data["property_slug"] == prop.slug
@@ -577,6 +582,8 @@ def test_accepting_a_visit_tells_the_guest_and_shows_the_owners_number(world):
     visit = accept_visit(visit=visit, host=world["host"])
 
     assert visit.status == StayVisit.Status.ACCEPTED
+    assert StayVisitSerializer(visit).data["host_phone"] == ""
+    unlock_contact(customer=world["guest"], prop=prop)
     assert StayVisitSerializer(visit).data["host_phone"] == HOST_PHONE
     assert NotificationIntent.objects.filter(
         template_code="stay_visit_accepted", recipient_id=world["guest"].id
@@ -722,8 +729,12 @@ def test_owner_api_sets_hours_manages_rooms_and_answers_visits(world):
         f"/api/v1/partner/stays/rooms/{_room(unit, '102').id}", {"available": False}, format="json"
     )
     assert off.data["status"] == "UNAVAILABLE"
-    added = owner.post(f"/api/v1/partner/stays/units/{unit.id}/rooms", {"number": "104"})
-    assert added.status_code == 201
+    Property.objects.filter(id=unit.property_id).update(managed_floors=["Ground"])
+    added = owner.post(
+        f"/api/v1/partner/stays/units/{unit.id}/rooms",
+        {"numbers": ["104"], "floor": "Ground"},
+    )
+    assert added.status_code == 201, added.json()
 
     summary = owner.get("/api/v1/partner/stays/summary").data
     assert summary["booked_rooms"] == 1

@@ -421,8 +421,7 @@ export function ContactPlansDialog({
       )}
       <p className="mt-3 text-xs text-text-secondary">
         Unlocked contacts stay yours after the plan ends. Unused contacts end
-        with the plan. Asking the owner a question or booking a visit is
-        always free.
+        with the plan. Unlock an owner to see their number, enquire and book a visit.
       </p>
       {message ? (
         <p role="alert" className="mt-3 text-sm font-semibold text-danger-text">

@@ -433,13 +433,17 @@ def test_food_filter_matches_the_stored_answer(world):
 
 @pytest.mark.django_db
 def test_room_filters_apply_to_the_same_room(world):
-    prop = _live(world, name="Double", rate=200000, sharing_count=2)
+    prop = _live(world, name="Double", rate=200000, sharing_count=2, attributes={"ac": "AC"})
     create_unit(prop=prop, host=world["host"], name="Single", nightly_rate_paise=50000)
 
     found = _ids(public_properties(sharing_count=2, max_price_paise=100000))
 
     assert prop.id not in found
+    assert prop.id not in _ids(public_properties(has_ac=True, max_price_paise=100000))
     assert prop.id in _ids(public_properties(sharing_count=2, max_price_paise=250000))
+    assert prop.id in _ids(
+        public_properties(sharing_count=2, min_price_paise=150000, price_period="NIGHT")
+    )
 
 
 @pytest.mark.django_db

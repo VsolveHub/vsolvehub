@@ -253,6 +253,7 @@ def test_publish_requires_room_and_photo(world, inventory):
 def test_online_booking_stays_closed_even_with_old_enabled_policy(world, inventory, settings):
     prop, unit = inventory
     _open(world, prop, unit)
+    settings.STAY_ENQUIRY_ONLY_LAUNCH = True
     settings.STAY_PAID_RESERVATIONS_ENABLED = True
     settings.STAY_SANDBOX_RESERVATIONS_ENABLED = True
     assert not stay_payments_enabled()
@@ -341,17 +342,19 @@ def test_enquiry_refuses_unoffered_period_and_quote_agrees(world, inventory):
     assert quote["total_quote_paise"] == 400_000
 
 
-def test_subscription_without_plan_is_200_and_purchase_is_closed(world):
+def test_subscription_without_plan_is_200_and_lists_the_plans_on_offer(world):
+    """A host with no plan still gets the page: no subscription, and every active plan to pick."""
+    plan = StaySubscriptionPlan.objects.create(code="old", name="Old", price_paise=100)
     client = _partner_client(world["host_user"])
     result = client.get("/api/v1/partner/stays/subscription")
     assert result.status_code == 200
-    assert result.data["subscription"] is None and result.data["available_plans"] == []
-    plan = StaySubscriptionPlan.objects.create(code="old", name="Old", price_paise=100)
-    result = client.post(
-        "/api/v1/partner/stays/subscription", {"plan_id": str(plan.id)}, format="json"
-    )
-    assert result.status_code == 400
-    assert result.data["error"]["code"] == "stay_subscriptions_closed"
+    assert result.data["subscription"] is None
+    offered = {row["id"] for row in result.data["available_plans"]}
+    assert str(plan.id) in offered
+    assert offered == {
+        str(pk)
+        for pk in StaySubscriptionPlan.objects.filter(is_active=True).values_list("id", flat=True)
+    }
 
 
 def test_migration_trusts_existing_approved_hosts_and_preserves_hourly_evidence(world, inventory):
@@ -422,12 +425,17 @@ def test_booking_after_visit_allows_review_after_room_is_released(world, invento
         check_in=timezone.localdate(),
         check_out=timezone.localdate() + timedelta(days=2),
     )
-    services.release_room(room=room, host=world["host"])
     visit.refresh_from_db()
     assert visit.booked_at is not None
     with pytest.raises(StayStateError) as exc:
         cancel_visit(visit=visit, customer=guest)
     assert exc.value.code == "visit_already_booked"
+    services.release_room(room=room, host=world["host"])
+    visit.refresh_from_db()
+    # Once the stay is over the visit is completed, so there is nothing left to cancel.
+    with pytest.raises(StayStateError) as closed:
+        cancel_visit(visit=visit, customer=guest)
+    assert closed.value.code == "visit_closed"
     assert services.customer_can_review(customer=guest, prop=prop)
     review = services.create_stay_review(customer=guest, property_id=prop.id, rating=5)
     assert review.rating == 5

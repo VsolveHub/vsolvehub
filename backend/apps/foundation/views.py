@@ -1,17 +1,27 @@
 """Local development storage views for private-media uploads and reviews."""
 
-from pathlib import Path
+from collections.abc import Mapping
+from typing import IO, Any
+
 from django.conf import settings
 from django.http import FileResponse, HttpResponse, JsonResponse
+from django.http.response import HttpResponseBase
+from drf_spectacular.utils import extend_schema
 from rest_framework.parsers import BaseParser
 from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
 from rest_framework.views import APIView
 
 
 class RawBinaryParser(BaseParser):
     media_type = "*/*"
 
-    def parse(self, stream, media_type=None, parser_context=None):
+    def parse(  # type: ignore[override]
+        self,
+        stream: IO[bytes],
+        media_type: str | None = None,  # noqa: ARG002
+        parser_context: Mapping[str, Any] | None = None,  # noqa: ARG002
+    ) -> bytes:
         return stream.read()
 
 
@@ -24,7 +34,8 @@ class DevStorageView(APIView):
     permission_classes = (AllowAny,)
     parser_classes = (RawBinaryParser,)
 
-    def put(self, request, bucket: str, object_key: str):
+    @extend_schema(exclude=True)
+    def put(self, request: Request, bucket: str, object_key: str) -> HttpResponse:
         base_dir = (settings.BASE_DIR / "private-media" / bucket).resolve()
         file_path = (base_dir / object_key).resolve()
         if not str(file_path).startswith(str(base_dir)):
@@ -43,7 +54,8 @@ class DevStorageView(APIView):
 
         return HttpResponse(status=200)
 
-    def get(self, request, bucket: str, object_key: str):
+    @extend_schema(exclude=True)
+    def get(self, request: Request, bucket: str, object_key: str) -> HttpResponseBase:  # noqa: ARG002
         base_dir = (settings.BASE_DIR / "private-media" / bucket).resolve()
         file_path = (base_dir / object_key).resolve()
         if not str(file_path).startswith(str(base_dir)) or not file_path.is_file():
@@ -55,4 +67,4 @@ class DevStorageView(APIView):
             if meta_path.is_file()
             else "application/octet-stream"
         )
-        return FileResponse(open(file_path, "rb"), content_type=content_type)
+        return FileResponse(file_path.open("rb"), content_type=content_type)

@@ -44,7 +44,7 @@ const row: WalletRow = {
 };
 
 function serve(totals: WalletSummary) {
-  client.GET.mockImplementation((path: string) =>
+  client.GET.mockImplementation((path: string = "") =>
     Promise.resolve(
       path.endsWith("/summary/")
         ? ok(totals)

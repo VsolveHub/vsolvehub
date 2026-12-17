@@ -143,7 +143,7 @@ export function CheckoutLoyaltyOptions({ loyalty }: CheckoutLoyaltyOptionsProps)
 
       <dl className="space-y-1 border-t border-[#eee9e0] pt-2 text-[11px]">
         <div className="flex justify-between">
-          <dt>Coin discount</dt>
+          <dt>V Coins</dt>
           <dd data-numeric>{formatMoney(discountPaise)}</dd>
         </div>
         <div className="flex justify-between">

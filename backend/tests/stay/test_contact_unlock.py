@@ -5,7 +5,7 @@ Covers what search and the property page hide, the two free contacts, paid conta
 reports, and enquiries staying free.
 """
 
-from datetime import timedelta
+from datetime import time, timedelta
 
 import pytest
 from django.utils import timezone
@@ -13,7 +13,7 @@ from rest_framework.test import APIClient
 
 from apps.catalog.models import ServiceVariant
 from apps.commerce.models import PaymentAttempt
-from apps.identity.models import User
+from apps.identity.models import Role, User, UserRole
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
 from apps.stay.models import (
     Property,
@@ -21,6 +21,8 @@ from apps.stay.models import (
     StayContactPlan,
     StayContactUnlock,
     StayMonetizationSettings,
+    StayVisit,
+    VisitSlot,
 )
 from apps.stay.monetisation import (
     assert_no_contact_details,
@@ -32,7 +34,9 @@ from apps.stay.monetisation import (
     unlock_contact,
     unlock_state,
 )
+from apps.stay.serializers import StayVisitSerializer
 from apps.stay.services import StayStateError, create_enquiry, create_property, submit_property
+from apps.stay.visits import request_visit
 from tests.helpers import force_role_client
 
 pytestmark = [pytest.mark.django_db, pytest.mark.contact_gate]
@@ -66,6 +70,8 @@ def _live(
     world, title: str = "Sri Sai Luxury PG", *, host: PartnerProfile | None = None
 ) -> Property:
     owner = host or world["host"]
+    owner.paid_stays_trusted_at = timezone.now()
+    owner.save(update_fields=("paid_stays_trusted_at",))
     prop = create_property(
         host=owner,
         variant_id=world["enquiry"].id,
@@ -91,7 +97,11 @@ def _guest() -> User:
 
 
 def _client(user: User | None) -> APIClient:
-    return APIClient() if user is None else force_role_client(user=user, role_code="customer")
+    if user is None:
+        return APIClient()
+    role, _ = Role.objects.get_or_create(code="customer", defaults={"name": "Customer"})
+    UserRole.objects.get_or_create(user=user, role=role, revoked_at=None)
+    return force_role_client(user=user, role_code="customer")
 
 
 def _basic_plan() -> StayContactPlan:
@@ -104,21 +114,22 @@ def _basic_plan() -> StayContactPlan:
 def test_search_and_detail_hide_the_owner_and_property_name(world):
     prop = _live(world)
 
-    listing = _client(None).get("/api/v1/stays").data["results"]
+    listing = _client(None).get("/api/v1/stays").data
     detail = _client(None).get(f"/api/v1/stays/{prop.slug}").data
 
     for body in (next(row for row in listing if row["id"] == str(prop.id)), detail):
         assert "Sri Sai" not in body["title"]
         assert body["host_name"] == "Verified owner"
-        assert body["host_phone"] == ""
+        assert body.get("host_phone", "") == ""  # the list row carries no number at all
         assert "address" not in body
+    assert detail["host_phone"] == ""
     assert "sri-sai" not in prop.slug
 
 
 def test_search_text_does_not_match_the_hidden_property_name(world):
     _live(world)
 
-    results = _client(None).get("/api/v1/stays", {"q": "Sri Sai"}).data["results"]
+    results = _client(None).get("/api/v1/stays", {"q": "Sri Sai"}).data
 
     assert results == []
 
@@ -379,19 +390,28 @@ def test_flag_endpoint_and_my_unlocks(world):
 # --- enquiries and visits stay free ---------------------------------------------------------
 
 
-def test_enquiring_needs_no_unlock(world):
+def test_enquiring_requires_unlock(world):
     guest = _guest()
     prop = _live(world)
     check_in = timezone.localdate() + timedelta(days=7)
 
+    with pytest.raises(StayStateError) as error:
+        create_enquiry(customer=guest, property_id=prop.id, check_in=check_in, length=3)
+    assert error.value.code == "contact_locked"
+    unlock_contact(customer=guest, prop=prop)
     enquiry = create_enquiry(customer=guest, property_id=prop.id, check_in=check_in, length=3)
 
     assert enquiry.property_id == prop.id
-    assert not StayContactUnlock.objects.filter(customer=guest).exists()
-    assert unlock_state(guest, prop)["free_remaining"] == FREE_CONTACTS
+    assert StayContactUnlock.objects.filter(customer=guest).exists()
+    assert unlock_state(guest, prop)["free_remaining"] == FREE_CONTACTS - 1
+    from apps.stay.serializers import StayEnquirySerializer  # noqa: PLC0415
+
+    assert StayEnquirySerializer(enquiry).data["host_phone"] == HOST_PHONE
+    StayContactUnlock.objects.filter(customer=guest).delete()
+    assert StayEnquirySerializer(enquiry).data["host_phone"] == ""
 
 
-def test_enquire_endpoint_accepts_a_customer_who_has_not_unlocked(world):
+def test_enquire_endpoint_refuses_a_customer_who_has_not_unlocked(world):
     prop = _live(world)
 
     response = _client(_guest()).post(
@@ -404,4 +424,28 @@ def test_enquire_endpoint_accepts_a_customer_who_has_not_unlocked(world):
         format="json",
     )
 
-    assert response.status_code == 201
+    assert response.status_code == 400
+
+
+def test_visit_requires_unlock_and_serializer_checks_existing_record(world):
+
+    prop = _live(world)
+    prop.visits_enabled = True
+    prop.save(update_fields=("visits_enabled",))
+    guest = _guest()
+    day = timezone.localdate() + timedelta(days=3)
+    slot = VisitSlot.objects.create(
+        property=prop,
+        weekday=day.weekday(),
+        start_time=time(10),
+        end_time=time(11),
+    )
+    with pytest.raises(StayStateError) as error:
+        request_visit(customer=guest, property_id=prop.id, slot_id=slot.id, visit_date=day)
+    assert error.value.code == "contact_locked"
+    unlock = unlock_contact(customer=guest, prop=prop)
+    visit = request_visit(customer=guest, property_id=prop.id, slot_id=slot.id, visit_date=day)
+    visit.status = StayVisit.Status.ACCEPTED
+    assert StayVisitSerializer(visit).data["host_phone"] == HOST_PHONE
+    unlock.delete()
+    assert StayVisitSerializer(visit).data["host_phone"] == ""

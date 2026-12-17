@@ -765,7 +765,7 @@ export function CheckoutScreen() {
                   ) : null}
                   {needsUpdatesOk ? (
                     <Text className="mt-1 text-center text-xs font-semibold text-text-secondary">
-                      Tap Confirm under Booking updates first.
+                      Press Confirm under Booking updates first.
                     </Text>
                   ) : null}
 
@@ -841,12 +841,12 @@ export function CheckoutScreen() {
           caption={
             hasActiveQuote && quote
               ? needsUpdatesOk
-                ? "Tap Confirm under Booking updates first."
+                ? "Press Confirm under Booking updates first."
                 : termsNotice
               : isPricing
                 ? "Working out your price…"
                 : needsUpdatesOk && isScheduled
-                  ? "Tap Confirm under Booking updates first."
+                  ? "Press Confirm under Booking updates first."
                   : "Pick an address and a time for every visit to continue."
           }
         >

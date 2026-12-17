@@ -12,6 +12,7 @@ import { MapPin, ShieldCheck, X } from "lucide-react-native";
 import { useState, useRef, type ComponentRef } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { startingPriceText, type StayPropertySummary } from "../model";
 import { fetchStayProperty } from "../queries";
 import { StayActionPanel, type StayActionMode } from "./stay-action-panel";
@@ -25,6 +26,7 @@ export interface StayDetailDrawerProps {
 /** The list's side drawer. Same pieces as the stay page: gallery, then the Enquire / Visit panel. */
 export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<StayActionMode>("enquire");
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const errorScroll = useScrollToError(scrollRef);
@@ -36,8 +38,10 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
     staleTime: 30_000,
   });
   const resolved = detailQuery.data;
-  const media = resolved?.media ?? [];
-  const hostName = (resolved ?? property).host_name;
+  // The browse response already carries the photos used by the web drawer.
+  // Keep them visible while the full property request loads.
+  const media = property.media ?? [];
+
 
   const openFullPage = () => {
     onClose();
@@ -45,7 +49,7 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
   };
 
   return (
-    <View style={{ flex: 1, minHeight: 0 }} className="bg-surface">
+    <View style={{ flex: 1, minHeight: 0 }} className="bg-surface lg:pb-20">
       <View className="flex-row items-start justify-between gap-3 border-b border-line px-5 pb-3 pt-4">
         <View className="min-w-0 flex-1">
           <View className="mb-0.5 flex-row items-center gap-1">
@@ -55,20 +59,18 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
           <Text numberOfLines={2} className="text-base font-extrabold leading-snug text-text">
             {property.title}
           </Text>
-          {hostName ? (
-            <Text className="mt-0.5 text-xs text-text-secondary">
-              Hosted by <Text className="font-semibold text-text">{hostName}</Text>
+          <Text className="mt-0.5 text-xs text-text-secondary">
+              Listed by a <Text className="font-semibold text-text">verified owner</Text>
             </Text>
-          ) : null}
         </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close stay details"
           onPress={onClose}
           hitSlop={8}
-          className="size-8 items-center justify-center rounded-full"
+          className="size-11 items-center justify-center rounded-full"
         >
-          <X size={18} color={COLOR_TOKENS.text} />
+          <X size={16} color={COLOR_TOKENS.text} />
         </Pressable>
       </View>
 
@@ -108,15 +110,15 @@ export function StayDetailDrawer({ property, onClose }: StayDetailDrawerProps) {
         )}
       </ScrollView>
 
-      <View className="flex-row items-center justify-between gap-3 border-t border-line bg-surface px-5 py-3">
-        <View>
-          <Text className="text-[11px] text-text-secondary">Starts at</Text>
+      <View className="flex-row items-center justify-between gap-3 border-t border-line bg-surface px-5 pt-3" style={{ paddingBottom: Math.max(12, insets.bottom) }}>
+        <View className="max-w-[55%]">
+          <Text className="text-[11px] uppercase text-text-secondary">Starts at</Text>
           <Text className="text-base font-extrabold text-text">
             {startingPriceText(resolved ?? property)}
           </Text>
         </View>
-        <Pressable accessibilityRole="link" onPress={openFullPage} hitSlop={8}>
-          <Text className="text-sm font-semibold text-action-strong">See full property details →</Text>
+        <Pressable className="min-w-0 flex-1" accessibilityRole="link" onPress={openFullPage} hitSlop={8}>
+          <Text className="text-right text-xs font-bold text-action-strong">See full property details →</Text>
         </Pressable>
       </View>
     </View>

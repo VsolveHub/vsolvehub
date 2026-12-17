@@ -1,3 +1,5 @@
+import { PlanLimitLink } from "./plan-limit-link";
+import {planErrorText} from "./plan-errors";
 import { Button, Input, Select } from "./stays-controls";
 // Ported from frontend/apps/partner/features/stays/view/rooms-inventory.tsx
 import { COLOR_TOKENS, Text, useT, Sheet, useScrollToError } from "@vsolve/mobile-ui";
@@ -174,7 +176,8 @@ export function RoomEditor({ property, rootId, editing, onClose }: { property: S
             </FormField>
           )}
           <Help>{configName(selected)} · {priceText(selected)}</Help>
-          <ErrorNote message={error || (mutation.error ? friendlyErrorMessage(mutation.error) : "")} />
+          {!error && mutation.isError && <PlanLimitLink error={mutation.error} onClose={onClose} />}
+          <ErrorNote message={error || (mutation.error ? planErrorText(mutation.error,t) ?? friendlyErrorMessage(mutation.error) : "")} />
         </View>
       </Sheet>
       <FloorManager property={property} open={floorsOpen} onOpenChange={setFloorsOpen} />

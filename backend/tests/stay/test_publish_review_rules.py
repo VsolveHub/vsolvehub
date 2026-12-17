@@ -1,8 +1,7 @@
-"""Publishing rules: verified hosts go live at once; a first paid property is reviewed once.
+"""Publishing rules: a host's first listing is reviewed once; trusted hosts publish directly.
 
-The partner is verified when their application is approved, so enquiry-mode properties publish
-directly. A host's first paid-booking (RESERVATION-mode) property waits for one Operations review;
-approving it trusts the host, and a takedown withdraws that trust.
+Whatever the booking mode, a host's first listing waits for one Operations review. Approving it
+trusts the host, so their later listings go live at once; a takedown withdraws that trust.
 """
 
 import pytest
@@ -90,6 +89,14 @@ def _property(world, variant_key: str, *, with_room: bool = True, title: str = "
     )
 
 
+def _go_live(world, prop: Property) -> Property:
+    """Go live the way a first listing does: the host submits, Operations approve."""
+    submit_property(prop=prop, host=world["host"])
+    moderate_property(prop=prop, actor=world["ops"], action="APPROVE", reason="Verified")
+    prop.refresh_from_db()
+    return prop
+
+
 def _trusted_at(world):
     return PartnerProfile.objects.get(id=world["host"].id).paid_stays_trusted_at
 
@@ -104,15 +111,32 @@ def _partner_client(user) -> APIClient:
 
 
 @pytest.mark.django_db
-def test_enquiry_property_goes_live_on_publish_without_review(world):
+def test_first_enquiry_property_waits_for_one_review(world):
     prop = _property(world, "enquiry")
 
-    published = submit_property(prop=prop, host=world["host"])
+    submitted = submit_property(prop=prop, host=world["host"])
+
+    assert submitted.moderation_status == Property.ModerationStatus.PENDING
+    assert submitted.public_state == "PENDING_REVIEW"
+    assert StayModerationEvent.objects.filter(
+        property=prop, action=StayModerationEvent.Action.SUBMITTED
+    ).exists()
+    assert _trusted_at(world) is None
+
+
+@pytest.mark.django_db
+def test_a_trusted_host_publishes_an_enquiry_property_at_once(world):
+    _go_live(world, _property(world, "enquiry", title="First"))
+    world["host"].refresh_from_db()
+
+    published = submit_property(
+        prop=_property(world, "enquiry", title="Second"), host=world["host"]
+    )
 
     assert published.moderation_status == Property.ModerationStatus.APPROVED
     assert published.public_state == "PUBLISHED"
     assert StayModerationEvent.objects.filter(
-        property=prop, action=StayModerationEvent.Action.PUBLISHED
+        property=published, action=StayModerationEvent.Action.PUBLISHED
     ).exists()
 
 
@@ -158,15 +182,15 @@ def test_trust_is_read_fresh_not_from_a_stale_host_object(world):
 
 
 @pytest.mark.django_db
-def test_approving_an_enquiry_property_does_not_trust_host_for_paid(world):
+def test_approving_an_enquiry_property_trusts_the_host_for_later_listings(world):
     prop = _property(world, "enquiry")
     submit_property(prop=prop, host=world["host"])
 
     moderate_property(prop=prop, actor=world["ops"], action="APPROVE", reason="Spot check ok")
 
-    assert _trusted_at(world) is None
+    assert _trusted_at(world) is not None
     paid = _property(world, "paid")
-    assert submit_property(prop=paid, host=world["host"]).moderation_status == "PENDING"
+    assert submit_property(prop=paid, host=world["host"]).moderation_status == "APPROVED"
 
 
 @pytest.mark.django_db
@@ -199,8 +223,7 @@ def test_rejected_property_can_be_fixed_and_published_again(world):
 
 @pytest.mark.django_db
 def test_live_property_cannot_be_published_again(world):
-    prop = _property(world, "enquiry")
-    submit_property(prop=prop, host=world["host"])
+    prop = _go_live(world, _property(world, "enquiry"))
 
     with pytest.raises(StayStateError):
         submit_property(prop=prop, host=world["host"])
@@ -247,8 +270,7 @@ def test_switching_off_the_only_room_hides_a_live_property(world):
     (Before numbered rooms this was refused with ``last_active_room``. Owners now switch rooms
     off and mark them booked as they fill up, so a full property must be allowed to disappear.)
     """
-    prop = _property(world, "enquiry")
-    submit_property(prop=prop, host=world["host"])
+    prop = _go_live(world, _property(world, "enquiry"))
     only_room = prop.units.get()
 
     assert update_unit(unit=only_room, host=world["host"], is_active=False).is_active is False
@@ -260,8 +282,7 @@ def test_switching_off_the_only_room_hides_a_live_property(world):
 
 @pytest.mark.django_db
 def test_live_property_keeps_at_least_one_photo(world):
-    prop = _property(world, "enquiry")
-    prop = submit_property(prop=prop, host=world["host"])
+    prop = _go_live(world, _property(world, "enquiry"))
     cover = prop.media.get()
 
     with pytest.raises(StayStateError) as exc:

@@ -112,6 +112,11 @@ export type VisitSlotInput = {
 };
 
 export interface StayProperty {
+  public_state?: string;
+  address?: string;
+  is_featured?: boolean;
+  contact_consent_at?: string | null;
+  unlocks_30d?: number;
   id: string;
   title: string;
   slug?: string;
@@ -133,7 +138,6 @@ export interface StayProperty {
   house_rules?: string;
   structured_fields?: Record<string, unknown>;
   visits_enabled?: boolean;
-  contact_consent_at?: string | null;
   visit_slots?: VisitSlotRow[];
   visit_blocked_dates?: string[];
   reviews?: { rating?: number }[];
@@ -199,35 +203,13 @@ export interface PartnerStayVisit {
   note?: string;
 }
 
-export interface StayReservation {
-  id: string;
-  property?: string;
-  property_title?: string;
-  unit?: string;
-  unit_name?: string;
-  customer?: string;
-  customer_name?: string;
-  customer_phone?: string;
-  status: string;
-  check_in: string;
-  check_out: string;
-  guest_count?: number;
-  adult_count?: number;
-  child_count?: number;
-  nights?: number;
-  total_paise?: number;
-  checked_in_at?: string | null;
-  checked_out_at?: string | null;
-  cancelled_at?: string | null;
-  cancellation_reason?: string | null;
-  reviews?: { rating?: number }[];
-  created_at?: string;
-}
+export type StayReservation = import("@vsolve/api-client").Schemas["StayReservation"];
 
 export type StayReservationAction = "check_in" | "check_out" | "no_show" | "cancel";
 
 const RESERVATION_STATUS_KEYS: Record<string, string> = {
   HELD: "held",
+  AWAITING_APPROVAL: "awaitingApproval",
   PAYMENT_PENDING: "paymentPending",
   CONFIRMED: "confirmed",
   CHECKED_IN: "checkedIn",

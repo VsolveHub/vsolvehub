@@ -1,15 +1,15 @@
 # API Contract Changelog
 
-## 1.144.0 - Stays: the owner agrees to share their number once (17 December 2026)
+## 1.146.0 - Stays documents and finance fixes (17 December 2026)
 
-- `POST /partner/stays/properties/{id}/share-contact` now covers every property of the owner, now
-  and later; a new property starts with the owner's earlier answer in `contact_consent_at`, or null
-  if they have never agreed. A first listing is refused with `contact_consent_required` until then.
-- Removed `/stop-sharing-contact`: owners cannot switch it off.
-- Growth now includes one featured slot and Premium three. `featured_options` offers an extra
-  slot for 7 days at 3900 paise or 30 days at 9900 paise, before GST. Moving to a plan with fewer slots ends the extra ones.
+- Enquiries and visits require contact unlock.
+- Receipts show V Coins as funding and refund reporting apportions GST.
+- Operations can list and resolve financial alerts with an audited note.
+- Stays purchases issue invoices and refunds issue credit notes with buyer downloads.
+- `GET /me/stays/contact-packages` rows add `expires_at` and `is_usable`; `contacts_left` counts only credits that can still be used (0 once a package has expired).
+- Operations financial alert `parties` also lists `customers` and `bookings`, and each order carries its status and total.
 
-## 1.143.0 - Rooms / PG / Hostel pricing: owner plans, contact packages, GST, consent (15 December 2026)
+## 1.145.0 - Rooms / PG / Hostel pricing: owner plans, contact packages, GST, consent (15 December 2026)
 
 - Owner plans: `StaySubscriptionPlan` adds `quarterly_price_paise`, `annual_price_paise`,
   `max_rooms` (0 = no limit) and read-only `period_prices` (each period sold, with GST).
@@ -38,13 +38,13 @@
 - `GET /stays/properties` adds `layout`, `furnishing`, `attached_bathroom`, `amenities` and
   `available_now`. Owners whose plan includes priority listing rank after featured listings.
 
-## 1.142.0 - Orders say how they were paid (15 December 2026)
+## 1.144.0 - Orders say how they were paid (15 December 2026)
 
 - `Order` adds `payment_split` (nullable): `coins_used`, `coin_discount`, `wallet`, `online` and
   `paid`. `paid` is wallet plus online; `coin_discount + paid` is the Order total. Null when no
   captured payment is recorded. The receipt PDF prints the same split.
 
-## 1.141.0 - Operations wallets, V Coins and referrals: totals, lists and full wallet history (15 December 2026)
+## 1.143.0 - Operations wallets, V Coins and referrals: totals, lists and full wallet history (15 December 2026)
 
 - Added `GET /operations/wallets/` (`q`, `state`, `cursor`), `GET /operations/wallets/summary/` and
   `GET /operations/customers/{customer_id}/wallet/`. Operations only.
@@ -55,39 +55,7 @@
 - `GET /ops/referral/attributions/`: `q` (name or mobile number) replaces `phone`; rows add
   `referrer_name` and `referee_name`.
 
-## 1.140.0 - Pricing and GST: tax on top of the price (15 December 2026)
-
-Fixed-price home visits can now charge GST on top of the price, instead of inside it. A client
-reads one flag to know which: `tax_included` is true while the GST is already inside `total`,
-and false when it is added on top (`tax` is then part of `total`). Bookings made before the
-switch stay `tax_included: true` and are never re-priced.
-
-**Cart, plans and quotes**
-
-- **Added** `tax_included` to the cart `estimate` and to each of its `visits`.
-- **Added** `tax_included` to each fulfilment plan and plan unit, and to the group quote and each
-  of its units.
-- **Added** `tax_included` to the single-visit quote. Its `tax.included_in_total` is now real: it
-  used to be always `true`, and follows `tax_included` now.
-- **Added** the `TAX` kind to quote lines. A visit priced with GST on top has two `TAX` lines, one
-  for the GST on the job and one for the GST on the platform's part.
-
-**Partner earnings statement**
-
-- **Added** two values to a statement line's `source.type`: `CANCELLATION_FEE_SHARE` (the Partner's
-  share of a cancellation fee the Customer keeps) and `TDS` (income tax held back under section
-  194-O once a Partner's year passes 5 lakh). TDS is switched off for now, so no `TDS` line is
-  written until it is turned on. A client that does not know a value should show the line's amount
-  with a plain label, as it does for `OTHER`.
-
-**Partner bank details**
-
-- **Added** an optional `pan` to `POST /api/v1/partner/payout-account/` (10 characters, for example
-  `ABCPE1234F`; leave it out or send `""` when the Partner has none to give) and `pan_masked`
-  (`ABCPE****F`, or `""`) to the Partner's own account response. The full `pan` is on the
-  Operations account review list only. Clients that do not send it keep working.
-
-## 1.140.0 - Stays booking and availability: dated room holds, booking lifecycle, manual bookings, review rules (14 December 2026)
+## 1.142.0 - Stays booking and availability: dated room holds, booking lifecycle, manual bookings, review rules (14 December 2026)
 
 Every offline stay booking (from an enquiry, a visit, or added by the host) now holds a room, or
 one bed of a shared room, for a date range. Paid online reservations are checked against the
@@ -142,32 +110,7 @@ Plan proposal: `contracts/proposals/0034-stays-after-booking-edge-cases.md`.
 - **Added** `GET /ops/stays/reviews` (`status`, `property_id`) and
   `POST /ops/stays/reviews/{id}/{hide|restore}` (`reason` required to hide).
 
-## 1.139.0 - Terms & Conditions and policies, published once (14 December 2026)
-
-V Solve Hub's legal documents are now served by the API, so the website and both apps show the
-same text: the Terms & Conditions, the terms for each kind of service and the policies (privacy,
-cancellation and refund, payment, partner, KYC, reviews, V Coins, safety, AI, prohibited
-activities, intellectual property and grievance redressal). All take effect on 1 December 2026.
-
-**Legal**
-
-- **Added** `GET /legal/documents/` (public): the effective date, the version every document
-  carries, the company's contact details (name, registered office area, support email and phone,
-  Grievance Officer) and the list of documents anyone can read today, each with `group`
-  (`platform`, `service`, `policy`) and `audience` (`all`, `customer`, `partner`). The Ride &
-  Mobility and Courier & Delivery terms are listed only once Rides is open to everyone.
-- **Added** `GET /legal/documents/{slug}/` (public): one document in full, as `blocks`
-  (`heading` with `level` and `anchor`, `paragraph`, `list` with `items`, `table` with `rows`)
-  plus its "In short" `summary`. `404` for a document that is not published.
-- **Added** `GET /legal/booking-terms/?category=…&subcategory=…` (public): the documents to name
-  beside a booking's pay or confirm button: the Terms & Conditions, the Privacy Policy, the
-  Cancellation & Refund Policy and the terms of each service in the booking.
-- **Added** `POST /legal/acceptances/` (signed in): `{documents: [slug…], shown_at}` with
-  `shown_at` one of `sign_in`, `checkout`, `booking`, `enquiry`, `application` records a consent receipt per
-  document at its current version. Repeating it is a no-op. `400` names a slug that is not a
-  published document.
-
-## 1.139.0 - Stays monetisation: owner-contact unlock, host plans, featured slots (13 December 2026)
+## 1.141.0 - Stays monetisation: owner-contact unlock, host plans, featured slots (13 December 2026)
 
 Guests see every property but not who owns it or exactly where it is until they unlock the
 owner's contact: a few free unlocks, then a contact plan. Hosts list a few properties free;
@@ -217,6 +160,63 @@ Plan proposal: `contracts/proposals/0033-stays-contact-unlock-and-host-plans.md`
   `GET/PATCH /ops/stays/monetization-settings`, `GET /ops/stays/unlocks` (`flagged=true`),
   `POST /ops/stays/unlocks/{id}/replace-credit`, `GET /ops/stays/subscriptions`.
 - **Added** payment purposes `A9_STAY_CONTACT_PLAN` and `A9_STAY_FEATURED_SLOT`.
+
+## 1.140.0 - Pricing and GST: tax on top of the price (15 December 2026)
+
+Fixed-price home visits can now charge GST on top of the price, instead of inside it. A client
+reads one flag to know which: `tax_included` is true while the GST is already inside `total`,
+and false when it is added on top (`tax` is then part of `total`). Bookings made before the
+switch stay `tax_included: true` and are never re-priced.
+
+**Cart, plans and quotes**
+
+- **Added** `tax_included` to the cart `estimate` and to each of its `visits`.
+- **Added** `tax_included` to each fulfilment plan and plan unit, and to the group quote and each
+  of its units.
+- **Added** `tax_included` to the single-visit quote. Its `tax.included_in_total` is now real: it
+  used to be always `true`, and follows `tax_included` now.
+- **Added** the `TAX` kind to quote lines. A visit priced with GST on top has two `TAX` lines, one
+  for the GST on the job and one for the GST on the platform's part.
+
+**Partner earnings statement**
+
+- **Added** two values to a statement line's `source.type`: `CANCELLATION_FEE_SHARE` (the Partner's
+  share of a cancellation fee the Customer keeps) and `TDS` (income tax held back under section
+  194-O once a Partner's year passes 5 lakh). TDS is switched off for now, so no `TDS` line is
+  written until it is turned on. A client that does not know a value should show the line's amount
+  with a plain label, as it does for `OTHER`.
+
+**Partner bank details**
+
+- **Added** an optional `pan` to `POST /api/v1/partner/payout-account/` (10 characters, for example
+  `ABCPE1234F`; leave it out or send `""` when the Partner has none to give) and `pan_masked`
+  (`ABCPE****F`, or `""`) to the Partner's own account response. The full `pan` is on the
+  Operations account review list only. Clients that do not send it keep working.
+
+## 1.139.0 - Terms & Conditions and policies, published once (14 December 2026)
+
+V Solve Hub's legal documents are now served by the API, so the website and both apps show the
+same text: the Terms & Conditions, the terms for each kind of service and the policies (privacy,
+cancellation and refund, payment, partner, KYC, reviews, V Coins, safety, AI, prohibited
+activities, intellectual property and grievance redressal). All take effect on 1 December 2026.
+
+**Legal**
+
+- **Added** `GET /legal/documents/` (public): the effective date, the version every document
+  carries, the company's contact details (name, registered office area, support email and phone,
+  Grievance Officer) and the list of documents anyone can read today, each with `group`
+  (`platform`, `service`, `policy`) and `audience` (`all`, `customer`, `partner`). The Ride &
+  Mobility and Courier & Delivery terms are listed only once Rides is open to everyone.
+- **Added** `GET /legal/documents/{slug}/` (public): one document in full, as `blocks`
+  (`heading` with `level` and `anchor`, `paragraph`, `list` with `items`, `table` with `rows`)
+  plus its "In short" `summary`. `404` for a document that is not published.
+- **Added** `GET /legal/booking-terms/?category=…&subcategory=…` (public): the documents to name
+  beside a booking's pay or confirm button: the Terms & Conditions, the Privacy Policy, the
+  Cancellation & Refund Policy and the terms of each service in the booking.
+- **Added** `POST /legal/acceptances/` (signed in): `{documents: [slug…], shown_at}` with
+  `shown_at` one of `sign_in`, `checkout`, `booking`, `enquiry`, `application` records a consent receipt per
+  document at its current version. Repeating it is a no-op. `400` names a slug that is not a
+  published document.
 
 ## 1.138.0 - One application, one review: "Work you do" (12 December 2026)
 
@@ -2154,6 +2154,7 @@ snapshots `transport_paise`, `transport_fee_percent` and `transport_fee_paise`;
   `AWAITING_TRANSPORT_QUOTE`, which changed its generated name). No app referenced it by name.
 - Removed: none. `pickup_or_delivery_mode` was a free string that the server always forced to
   `PICKUP`; it is now the `RentalBookingModeEnum` choice and `DELIVERY` is honoured.
+
 ## 1.67.0 - Native apps sign in with a bearer session
 
 The phone apps use the same Django session as the web, carried as `Authorization: Bearer`
@@ -2169,8 +2170,6 @@ instead of a cookie. Four endpoints publish that:
   and where to get the store update.
 
 - Removed: none.
-
-
 
 ## 1.66.0 - A requested price reduction becomes an overall estimate discount
 
@@ -4867,7 +4866,6 @@ should keep the header as their primary calibration source — it refreshes on e
 tracks drift — and treat `server_now` as the more precise reading where an endpoint publishes it.
 
 Migration note: regenerate clients at 1.11.0. No existing call site requires changes.
-
 
 ## 1.10.0 - Booking Group payments, unit refunds and financial documents
 

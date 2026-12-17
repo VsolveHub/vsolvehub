@@ -133,7 +133,7 @@ describe("CheckoutLoyaltyOptions", () => {
     };
     const { getByText } = await render(<CheckoutLoyaltyOptions loyalty={loyalty} />);
 
-    expect(getByText("Coin discount")).toBeTruthy();
+    expect(getByText("V Coins")).toBeTruthy();
     expect(getByText("-₹50")).toBeTruthy();
     expect(getByText("Wallet")).toBeTruthy();
     expect(getByText("-₹150")).toBeTruthy();

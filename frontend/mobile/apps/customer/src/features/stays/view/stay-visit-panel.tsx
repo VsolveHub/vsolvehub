@@ -228,9 +228,12 @@ export function StayVisitPanel({
       ) : null}
 
       {property.units.length > 1 ? (
-        <View className="gap-1.5">
+        <View className="relative z-20 gap-1.5">
           <Text className="text-xs font-bold text-text">Room you&apos;re interested in (optional)</Text>
           <Select
+            presentation="dropdown"
+            className="bg-surface-sunken px-3.5"
+            textClassName="text-sm"
             value={unitId}
             placeholder="Any room"
             options={unitOptions}

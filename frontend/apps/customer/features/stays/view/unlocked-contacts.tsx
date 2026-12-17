@@ -23,6 +23,7 @@ import {
   type MyStayUnlock,
 } from "../contact-queries";
 import { formatPhone } from "../model";
+import { ContactPackages } from "./contact-packages";
 
 function dateText(value: string | null | undefined): string {
   if (!value) return "";
@@ -40,6 +41,7 @@ export function UnlockedContacts({ enabled }: { enabled: boolean }) {
 
   return (
     <div className="space-y-4">
+      <ContactPackages enabled={enabled} />
       {balance.data ? (
         <div className="rounded-control border border-line bg-surface-sunken p-4 text-sm">
           <p className="font-bold text-text">

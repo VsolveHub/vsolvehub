@@ -328,24 +328,24 @@ export function PayScreen({ groupId }: { groupId: string }) {
           <Money value={attempt.amount} className="shrink-0 text-xl font-bold tabular-nums text-text" />
         </View>
         {(attempt.coin_discount_paise ?? 0) > 0 || (attempt.wallet_reserved_paise ?? 0) > 0 ? (
-          <View className="mt-3 border-t border-line pt-2 gap-1">
+          <View className="mt-3 border-t border-line pt-3 gap-1">
             {(attempt.coin_discount_paise ?? 0) > 0 ? (
-              <View className="flex-row justify-between">
-                <Text className="text-sm text-text-secondary">Coin discount</Text>
+              <View className="flex-row flex-wrap justify-between gap-x-3 gap-y-1">
+                <Text className="text-sm text-text-secondary">Paid with V Coins</Text>
                 <Text className="text-sm tabular-nums text-success-text">
-                  -{formatMoney(attempt.coin_discount_paise!)}
+                  −{formatMoney(attempt.coin_discount_paise!)}
                 </Text>
               </View>
             ) : null}
             {(attempt.wallet_reserved_paise ?? 0) > 0 ? (
-              <View className="flex-row justify-between">
-                <Text className="text-sm text-text-secondary">Paid from wallet</Text>
+              <View className="flex-row flex-wrap justify-between gap-x-3 gap-y-1">
+                <Text className="text-sm text-text-secondary">From your wallet</Text>
                 <Text className="text-sm tabular-nums text-text-secondary">
-                  -{formatMoney(attempt.wallet_reserved_paise!)}
+                  −{formatMoney(attempt.wallet_reserved_paise!)}
                 </Text>
               </View>
             ) : null}
-            <View className="flex-row justify-between">
+            <View className="flex-row flex-wrap justify-between gap-x-3 gap-y-1">
               <Text className="text-sm font-semibold text-text">
                 {phase === "paid" ? "Paid online" : "Left to pay online"}
               </Text>

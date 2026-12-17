@@ -249,7 +249,7 @@ test("shows the wallet money and the online payment behind the total", async () 
   expect(view.queryByText(/V Coins/)).toBeNull();
 });
 
-test("counts V Coins as a discount, never as money paid", async () => {
+test("lists V Coins as a way of paying, not as a discount", async () => {
   const view = await showing(
     paidGroup,
     order({
@@ -263,9 +263,8 @@ test("counts V Coins as a discount, never as money paid", async () => {
     }),
   );
 
-  expect(view.getByText("Bill total")).toBeTruthy();
-  expect(view.getByText("V Coins discount (100 coins)")).toBeTruthy();
-  expect(view.getByText("Total paid")).toBeTruthy();
-  // The headline, the online line and the total paid.
-  expect(view.getAllByText("₹318")).toHaveLength(3);
+  expect(view.getByText("How you paid")).toBeTruthy();
+  expect(view.getByText("V Coins (100 coins)")).toBeTruthy();
+  expect(view.getByText("Paid online")).toBeTruthy();
+  expect(view.queryByText(/discount/i)).toBeNull();
 });

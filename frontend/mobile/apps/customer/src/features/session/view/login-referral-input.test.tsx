@@ -51,6 +51,17 @@ describe("LoginReferralInput", () => {
     expect(view.getByPlaceholderText("e.g. VS9876A1")).toBeTruthy();
   });
 
+  it("opens and validates an invite code from the signup link", async () => {
+    mockPost.mockResolvedValueOnce({
+      data: { valid: true, code: "FRIEND100", referee_reward_summary: "Referral reward confirmed" },
+      response: new Response(),
+    });
+    const view = await render(<LoginReferralInput initialCode="FRIEND100" />, { wrapper: TestWrapper });
+    expect(view.getByDisplayValue("FRIEND100")).toBeTruthy();
+    expect(await view.findByText("Referral reward confirmed")).toBeTruthy();
+    expect(readPendingReferral()).toBe("FRIEND100");
+  });
+
   it("validates and applies a valid referral code", async () => {
     mockPost.mockResolvedValueOnce({
       data: {

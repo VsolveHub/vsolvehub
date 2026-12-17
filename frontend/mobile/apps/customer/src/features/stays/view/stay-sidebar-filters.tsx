@@ -1,3 +1,4 @@
+import {ExtraFilters} from "./extra-filters";
 import { COLOR_TOKENS, Text, useMaxFontScale } from "@vsolve/mobile-ui";
 import { ChevronDown, Coffee, RotateCcw, Search, Wind, X } from "lucide-react-native";
 import { useState } from "react";
@@ -11,6 +12,7 @@ import {
   SLIDER_MIN_PAISE,
   SORT_OPTIONS,
   TENANT_PREFERENCES,
+  type StayExtraFilters,
   type StayTaxonomyService,
 } from "../model";
 
@@ -104,6 +106,7 @@ export interface StaySidebarFiltersProps {
   onSelectServiceSlug: (slug?: string) => void;
   filterAc?: boolean;
   onToggleAc: () => void;
+  extras?:StayExtraFilters; onExtrasChange?:(x:StayExtraFilters)=>void;
   filterFood?: boolean;
   onToggleFood: () => void;
   tenantPreference?: string;
@@ -129,7 +132,7 @@ export function StaySidebarFilters({
   onSelectServiceSlug,
   filterAc,
   onToggleAc,
-  filterFood,
+  extras,onExtrasChange,filterFood,
   onToggleFood,
   tenantPreference,
   onSelectTenantPreference,
@@ -191,7 +194,7 @@ export function StaySidebarFilters({
             returnKeyType="search"
             placeholder="Search PG, hostel, hotel..."
             placeholderTextColor={COLOR_TOKENS.textMuted}
-            className="flex-1 py-1 text-xs text-navy-900"
+            className="min-w-0 flex-1 py-1 text-xs text-navy-900"
           />
           {draftQuery ? (
             <Pressable
@@ -269,10 +272,10 @@ export function StaySidebarFilters({
 
       <View className="gap-2 border-t border-line/70 pt-3">
         <Text className="text-xs font-bold uppercase tracking-wider text-text-muted">Amenities</Text>
-        <View className="flex-row flex-wrap gap-1.5">
+        <ExtraFilters extras={extras} onChange={onExtrasChange}>
           <Pressable accessibilityRole="button" accessibilityState={{ selected: filterAc === true }} hitSlop={8} onPress={onToggleAc} className={chipClass(filterAc === true, true)}><Wind size={12} color={filterAc === true ? COLOR_TOKENS.action : COLOR_TOKENS.textSecondary} /><Text className={chipText(filterAc === true, true)}>AC Included</Text></Pressable>
           <Pressable accessibilityRole="button" accessibilityState={{ selected: filterFood === true }} hitSlop={8} onPress={onToggleFood} className={chipClass(filterFood === true, true)}><Coffee size={12} color={filterFood === true ? COLOR_TOKENS.action : COLOR_TOKENS.textSecondary} /><Text className={chipText(filterFood === true, true)}>Meals Included</Text></Pressable>
-        </View>
+        </ExtraFilters>
       </View>
 
       <View className="gap-2 border-t border-line/70 pt-3">

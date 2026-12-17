@@ -11,6 +11,7 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 24, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock("@vsolve/mobile-core", () => ({
+  ProviderCheckoutHost:({children}:{children:unknown})=>children,
   useAuthStore: (selector: (state: { status: string }) => unknown) => selector({ status: "signedIn" }),
 }));
 jest.mock("@/features/session/customer-login-sheet", () => ({ CustomerLoginSheet: () => null }));
@@ -21,6 +22,7 @@ jest.mock("../queries", () => ({
   createStayVisit: jest.fn(),
 }));
 
+jest.mock("./contact-owner-card",()=>({ContactOwnerCard:({children}:{children:unknown})=>children}));
 let client: QueryClient;
 
 async function renderSheet(visits: boolean, initialMode?: "enquire" | "visit") {
@@ -42,7 +44,7 @@ afterEach(() => client.clear());
 describe("StayActionSheet", () => {
   it("is just an enquiry when the owner does not offer visits", async () => {
     await renderSheet(false);
-    expect(screen.getByText("Enquire")).toBeTruthy();
+    expect(screen.getByText("Contact the owner")).toBeTruthy();
     expect(screen.queryByLabelText("How to get in touch")).toBeNull();
     expect(screen.getByText("Send enquiry")).toBeTruthy();
   });

@@ -3,8 +3,16 @@ from django.urls import path
 from apps.stay import booking_views as bv
 from apps.stay import monetisation_views as mv
 from apps.stay import money, platform_views, views
+from apps.stay.document_views import (
+    ContactPurchaseListView,
+    PartnerStayDocumentPdfView,
+    StayDocumentPdfView,
+)
 
 urlpatterns = [
+    path("me/stays/contact-packages", ContactPurchaseListView.as_view()),
+    path("me/stays/documents/<uuid:document_id>/pdf", StayDocumentPdfView.as_view()),
+    path("partner/stays/documents/<uuid:document_id>/pdf", PartnerStayDocumentPdfView.as_view()),
     # Offline bookings and review moderation (proposal 0034).
     path("partner/stays/bookings", bv.PartnerStayBookingCollectionView.as_view()),
     path(
