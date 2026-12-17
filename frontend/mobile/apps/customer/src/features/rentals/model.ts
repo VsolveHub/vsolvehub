@@ -1,3 +1,4 @@
+import type { PaymentFunding } from "@vsolve/query/native";
 // Ported from frontend/apps/customer/features/rentals/model.ts
 import type { Schemas } from "@vsolve/api-client";
 
@@ -190,6 +191,8 @@ export interface CreateBookingRequest {
   delivery_address?: DeliveryAddress;
   delivery_note?: string;
   notes?: string;
+  /** The coupon, V Coins and "To pay" the Customer was shown. Self pickup only. */
+  funding?: PaymentFunding;
 }
 
 export interface RentalTaxonomyVariant {

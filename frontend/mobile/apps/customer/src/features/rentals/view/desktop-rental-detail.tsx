@@ -3,7 +3,14 @@ import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, TextInput,
 import { RentalPhotos } from "./rental-photos";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useAuthStore, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
+import {
+  isPaymentPreviewChanged,
+  usePaymentBox,
+  type PaymentFunding,
+  type PaymentReference,
+} from "@vsolve/query/native";
+import { getApiClient, useAuthStore, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
+import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
 import { Text, TouchDatePicker, useMaxFontScale } from "@vsolve/mobile-ui";
 import { AlertCircle, ArrowLeft, Calendar, CheckCircle2, Clock, Info, MapPin, ShieldCheck, Wrench } from "lucide-react-native";
 
@@ -116,10 +123,25 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
   const overlap = checkDateOverlap(startDate, endDate, asset.reserved_ranges);
   const blockBooking = permanentlyOutOfStock || Boolean(overlap);
 
+  // Self pickup is paid at booking, so the coupon and V Coins are chosen here. A delivery is
+  // paid later, when the customer accepts the owner's transport price.
+  const reference: PaymentReference | null =
+    isAuthenticated && mode === "PICKUP" && !blockBooking && endDate > startDate
+      ? {
+          kind: "SELF_PICKUP_RENTAL",
+          asset_id: asset.id,
+          start_date: startDate,
+          end_date: endDate,
+          quantity: clampedQty,
+        }
+      : null;
+  const box = usePaymentBox(getApiClient(), reference);
+
   const completeOrOpenCheckout = useCompleteOrOpenCheckout();
   const mutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (funding: PaymentFunding | undefined) =>
       bookRental({
+        funding,
         asset_id: asset.id,
         start_date: startDate,
         end_date: endDate,
@@ -151,6 +173,10 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
       }
     },
     onError: (err: any) => {
+      if (isPaymentPreviewChanged(err)) {
+        void box.refresh();
+        return;
+      }
       const msg = err?.message || "Failed to confirm rental reservation. Please check your dates.";
       setError(msg);
     },
@@ -179,7 +205,11 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
       setLoginOpen(true);
       return;
     }
-    mutation.mutate();
+    if (reference === null) {
+      mutation.mutate(undefined);
+      return;
+    }
+    if (box.funding !== null) mutation.mutate(box.funding);
   };
 
   const openMapsUrl = () => {
@@ -596,12 +626,15 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                   </Text>
                 </View>
 
-                <View className="border-t border-[#E5E1DC] pt-2 flex-row items-baseline justify-between">
-                  <Text className="text-sm font-bold text-navy-900">Total Value</Text>
-                  <Text className="text-lg font-black text-[#EA580C] tabular-nums">
-                    {formatPaise(totalDuePaise)}
-                  </Text>
-                </View>
+                {/* With the pay box below, the total is its server-priced "To pay". */}
+                {reference === null ? (
+                  <View className="border-t border-[#E5E1DC] pt-2 flex-row items-baseline justify-between">
+                    <Text className="text-sm font-bold text-navy-900">Total Value</Text>
+                    <Text className="text-lg font-black text-[#EA580C] tabular-nums">
+                      {formatPaise(totalDuePaise)}
+                    </Text>
+                  </View>
+                ) : null}
 
                 <View className="flex-row items-start gap-1.5 pt-0.5">
                   <Info size={13} color="#94A3B8" style={{ marginTop: 1.5 }} />
@@ -611,6 +644,13 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
                   </Text>
                 </View>
               </View>
+
+              {reference ? (
+                <View>
+                  {isPaymentPreviewChanged(mutation.error) ? <AmountChangedNotice /> : null}
+                  <PayBox box={box} reference={reference} />
+                </View>
+              ) : null}
 
               {/* Error notification */}
               {error ? (
@@ -624,7 +664,12 @@ export function DesktopRentalDetail({ asset }: { asset: RentalAsset }) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Confirm Rental Booking"
-                disabled={mutation.isPending || isProcessing || blockBooking}
+                disabled={
+                  mutation.isPending ||
+                  isProcessing ||
+                  blockBooking ||
+                  (reference !== null && box.funding === null)
+                }
                 onPress={handleConfirm}
                 className="w-full items-center justify-center rounded-xl bg-[#EA580C] hover:bg-[#D94E08] py-3.5 active:bg-action-strong cursor-pointer shadow-sm transition disabled:opacity-50"
               >
