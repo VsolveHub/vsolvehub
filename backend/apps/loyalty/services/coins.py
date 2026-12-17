@@ -85,6 +85,14 @@ def get_customer_coin_balances(user: User) -> dict[str, Any]:
         .values_list("available_at", flat=True)
         .first()
     )
+    next_pending_coins = 0
+    if next_pending is not None:
+        next_pending_coins = (
+            pending_rows.filter(available_at=next_pending).aggregate(total=Sum("locked_coins"))[
+                "total"
+            ]
+            or 0
+        )
 
     return {
         "spendable_coins": spendable,
@@ -92,6 +100,7 @@ def get_customer_coin_balances(user: User) -> dict[str, Any]:
         "locked_coins": locked,
         "pending_coins": pending,
         "next_pending_available_at": next_pending,
+        "next_pending_coins": next_pending_coins,
         "expiring_soon_coins": expiring_soon,
     }
 

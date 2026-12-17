@@ -33016,6 +33016,8 @@ components:
           type: string
           format: date-time
           nullable: true
+        next_pending_coins:
+          type: integer
         expiring_soon_coins:
           type: integer
         active_burn_policy:
@@ -33025,6 +33027,7 @@ components:
       - expiring_soon_coins
       - locked_coins
       - next_pending_available_at
+      - next_pending_coins
       - pending_coins
       - promised_coins
       - spendable_coins

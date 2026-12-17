@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.145.0)
- * Checksum: 4910ca2b3d4f50f4
+ * Checksum: c7618ee873885490
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -13744,6 +13744,7 @@ export interface components {
             pending_coins: number;
             /** Format: date-time */
             next_pending_available_at: string | null;
+            next_pending_coins: number;
             expiring_soon_coins: number;
             active_burn_policy: components["schemas"]["CoinBurnPolicy"];
         };

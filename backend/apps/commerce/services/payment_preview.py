@@ -7,12 +7,10 @@ payment start uses, so the preview and the charge cannot disagree.
 
 from typing import Any
 
-from django.db.models import Sum
-
 from apps.commerce.models import PaymentAttempt
 from apps.identity.models import User
 from apps.loyalty import exceptions as loyalty_exceptions
-from apps.loyalty.models import CoinGrant, CouponUse
+from apps.loyalty.models import CouponUse
 from apps.loyalty.services.coins import calculate_coin_burn, get_customer_coin_balances
 from apps.loyalty.services.coupons import quote_coupon
 from apps.wallet.services import get_or_create_wallet
@@ -96,7 +94,7 @@ def build_payment_preview(
             "saving_paise": saving_paise,
             "applied_coins": funding.coins,
             "discount_paise": funding.coin_discount_paise,
-            **_waiting_coins(customer, balances),
+            **_waiting_coins(balances),
         },
         "wallet": {
             "allowed": is_fixed_price_booking,
@@ -125,23 +123,12 @@ def _price_lines(payment: CustomerPayment) -> dict[str, int]:
     }
 
 
-def _waiting_coins(customer: User, balances: dict[str, Any]) -> dict[str, Any]:
-    next_unlock_at = balances["next_pending_available_at"]
-    next_unlock_coins = 0
-    if next_unlock_at is not None:
-        next_unlock_coins = (
-            CoinGrant.objects.filter(
-                customer=customer,
-                status=CoinGrant.Status.PENDING,
-                available_at=next_unlock_at,
-            ).aggregate(total=Sum("locked_coins"))["total"]
-            or 0
-        )
+def _waiting_coins(balances: dict[str, Any]) -> dict[str, Any]:
     return {
         "spendable_coins": int(balances["spendable_coins"]),
         "pending_coins": int(balances["pending_coins"]),
-        "next_unlock_coins": int(next_unlock_coins),
-        "next_unlock_at": next_unlock_at,
+        "next_unlock_coins": int(balances["next_pending_coins"]),
+        "next_unlock_at": balances["next_pending_available_at"],
     }
 
 
@@ -169,7 +156,7 @@ def _started_preview(
             "saving_paise": attempt.coin_discount_paise,
             "applied_coins": attempt.coins_burned,
             "discount_paise": attempt.coin_discount_paise,
-            **_waiting_coins(customer, get_customer_coin_balances(customer)),
+            **_waiting_coins(get_customer_coin_balances(customer)),
         },
         "wallet": {
             "allowed": is_fixed_price_booking,

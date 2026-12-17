@@ -38,6 +38,7 @@ class CustomerCoinsSummarySerializer(serializers.Serializer[dict[str, object]]):
     locked_coins = serializers.IntegerField()
     pending_coins = serializers.IntegerField()
     next_pending_available_at = serializers.DateTimeField(allow_null=True)
+    next_pending_coins = serializers.IntegerField()
     expiring_soon_coins = serializers.IntegerField()
     active_burn_policy = CoinBurnPolicySerializer()
 
