@@ -26,6 +26,7 @@ import { HeldOfferPanel } from "./held-offer";
 import { OfferHeldScreen } from "./mobile/offer-held-screen";
 import { RateTermsLink } from "./rate-terms-sheet";
 import { useCrewBookingTerms } from "./use-crew-booking-terms";
+import { feeAmountChangedNotice, useFeePayBox } from "./use-fee-pay-box";
 
 /**
  * A3 · 3 — the booking-fee checkout — `M2-FE-428`.
@@ -71,6 +72,10 @@ export function BookCrewFeeScreen({ requirementId, requestHref }: BookCrewFeeScr
   const booking = state?.booking ?? null;
   const phase = state === null ? null : bookingPhase(state);
   const holdCountdown = useServerCountdown(booking?.hold_expires_at ?? null);
+  const feeBox = useFeePayBox(
+    requirementId,
+    phase === "offer_held" && !(holdCountdown !== null && holdCountdown.isExpired),
+  );
 
   // Nothing is held and nothing confirmed: the request page draws whatever is true now.
   const belongsOnRequest =
@@ -93,12 +98,13 @@ export function BookCrewFeeScreen({ requirementId, requestHref }: BookCrewFeeScr
   }
 
   function payBookingFee() {
-    if (state === null || booking === null) return;
+    if (state === null || booking === null || feeBox.funding === null) return;
     checkout.mutate(
       {
         requirementId,
         bookingId: booking.id,
         isRetryAfterFailure: bookingFeePhase(state) === "failed",
+        funding: feeBox.funding,
       },
       {
         onSuccess: (started) => {
@@ -109,7 +115,10 @@ export function BookCrewFeeScreen({ requirementId, requestHref }: BookCrewFeeScr
           );
           void handOff(String(started.payment_attempt_id));
         },
-        onError: () => void rateQuery.refetch(),
+        onError: () => {
+          void rateQuery.refetch();
+          void feeBox.refresh();
+        },
       },
     );
   }
@@ -200,9 +209,11 @@ export function BookCrewFeeScreen({ requirementId, requestHref }: BookCrewFeeScr
   const isPaymentPending = checkout.isPending || isHandingOff;
   const refusalError = checkout.error ?? handoffError;
   // A refused checkout almost always means the hold moved on; the re-read already says so.
-  const refusal = isBookingFeeNotChargeable(refusalError) ? null : (
-    <AccessRefusal error={refusalError} attempting="pay the booking fee" />
-  );
+  const refusal = isBookingFeeNotChargeable(refusalError)
+    ? null
+    : (feeAmountChangedNotice(refusalError) ?? (
+        <AccessRefusal error={refusalError} attempting="pay the booking fee" />
+      ));
   const resume = () => {
     if (feeAttemptId !== null) void handOff(String(feeAttemptId));
   };
@@ -223,6 +234,9 @@ export function BookCrewFeeScreen({ requirementId, requestHref }: BookCrewFeeScr
         onBack={() => router.push(requestHref)}
         notice={refusal}
         termsNotice={<AcceptanceNotice action="paying" documents={termsDocuments} />}
+        payBox={feeBox.payBox}
+        payText={feeBox.label(moment, view.bookingFeeLabel)}
+        payDisabled={feeBox.funding === null}
       />
     );
   }
@@ -239,6 +253,9 @@ export function BookCrewFeeScreen({ requirementId, requestHref }: BookCrewFeeScr
           onPay={payBookingFee}
           onResumePending={resume}
           termsNotice={<AcceptanceNotice action="paying" documents={termsDocuments} />}
+          payBox={feeBox.payBox}
+          payText={feeBox.label(moment, view.bookingFeeLabel)}
+          payDisabled={feeBox.funding === null}
         />
         {refusal}
         <RateTermsLink terms={terms} />
