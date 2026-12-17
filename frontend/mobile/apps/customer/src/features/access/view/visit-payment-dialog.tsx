@@ -1,5 +1,5 @@
 // Ported from frontend/apps/customer/features/access/view/visit-payment-dialog.tsx
-import { Button, Dialog, Disclosure, RailHeadline, Text } from "@vsolve/mobile-ui";
+import { Button, Dialog, Disclosure, Text, formatMoney } from "@vsolve/mobile-ui";
 import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 
@@ -10,7 +10,13 @@ export interface VisitPaymentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   planSize: number;
+  /** The plan's price after any credit, before a coupon or V Coins. */
   chargeableLabel: string;
+  /** Coupon, V Coins and To pay. */
+  payBox: ReactNode;
+  /** The server's To pay, or null until it has answered. */
+  toPayPaise: number | null;
+  payDisabled: boolean;
   creditLabel: string | null;
   rows: readonly VisitSlotRow[];
   /** "By paying, you agree to …", shown last, just above the Pay button. */
@@ -24,6 +30,9 @@ export function VisitPaymentDialog({
   onOpenChange,
   planSize,
   chargeableLabel,
+  payBox,
+  toPayPaise,
+  payDisabled,
   creditLabel,
   rows,
   termsNotice,
@@ -43,23 +52,24 @@ export function VisitPaymentDialog({
           <Button variant="ghost" onPress={() => onOpenChange(false)}>
             Not now
           </Button>
-          <Button onPress={onConfirm} loading={isPending} loadingLabel="Starting your payment">
-            {`Pay ${chargeableLabel}`}
+          <Button onPress={onConfirm} disabled={payDisabled} loading={isPending} loadingLabel="Starting your payment">
+            {toPayPaise === 0
+              ? "Confirm"
+              : `Pay ${toPayPaise === null ? chargeableLabel : formatMoney(toPayPaise)}`}
           </Button>
         </>
       }
     >
       <ScrollView>
         <View className="gap-4">
-          <RailHeadline
-            eyebrow="To pay now"
-            value={chargeableLabel}
-            footnote={
-              creditLabel === null
+          <View>
+            {payBox}
+            <Text className="mt-2 text-xs text-text-secondary">
+              {creditLabel === null
                 ? "Charged once. Nothing is taken per visit."
-                : `${creditLabel} credit already applied.`
-            }
-          />
+                : `${creditLabel} credit already applied.`}
+            </Text>
+          </View>
 
           {/* One row per share. This is the breakdown the dialog exists for. */}
           <View className="overflow-hidden rounded-card border border-line">
