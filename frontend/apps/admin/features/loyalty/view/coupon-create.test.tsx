@@ -43,6 +43,12 @@ vi.mock("../queries", async (importOriginal) => ({
     error: null,
     reset: vi.fn(),
   }),
+  useUpdateCoupon: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+    error: null,
+    reset: vi.fn(),
+  }),
   useActivateCoupon: () => ({
     mutateAsync: calls.activate,
     isPending: false,

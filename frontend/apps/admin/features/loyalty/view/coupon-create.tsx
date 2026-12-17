@@ -11,13 +11,22 @@ import {
   COUPON_STEPS,
   EMPTY_COUPON,
   couponErrorMessage,
+  fromCoupon,
   stepProblem,
+  toCouponEdit,
   toCouponRequest,
   type CouponBookingType,
   type CouponDraft,
   type TargetDraft,
 } from "../coupon-form";
-import { rupees, useActivateCoupon, useCouponBookingTypes, useCreateCoupon } from "../queries";
+import {
+  rupees,
+  useActivateCoupon,
+  useCouponBookingTypes,
+  useCreateCoupon,
+  useUpdateCoupon,
+  type OpsCouponDetail,
+} from "../queries";
 
 type Change = (changes: Partial<CouponDraft>) => void;
 
@@ -52,13 +61,22 @@ function toggled(values: string[], value: string, on: boolean): string[] {
   return on ? [...values, value] : values.filter((item) => item !== value);
 }
 
-function DetailsStep({ draft, change }: { draft: CouponDraft; change: Change }) {
+function DetailsStep({
+  draft,
+  change,
+  locked,
+}: {
+  draft: CouponDraft;
+  change: Change;
+  locked: boolean;
+}) {
   return (
     <div className="grid max-w-md gap-4">
       <Field label="Code" description="4 to 20 letters or digits, for example FLAT50." required>
         <Input
           value={draft.code}
           maxLength={20}
+          disabled={locked}
           onChange={(e) => change({ code: e.target.value.toUpperCase() })}
         />
       </Field>
@@ -356,11 +374,20 @@ function ReviewStep({ draft, types }: { draft: CouponDraft; types: CouponBooking
   );
 }
 
-export function CouponCreate({ onClose }: { onClose: () => void }) {
+/** The six steps, for a new coupon or, given `editing`, for one that exists. */
+export function CouponCreate({
+  editing,
+  onClose,
+}: {
+  editing?: OpsCouponDetail;
+  onClose: () => void;
+}) {
   const bookingTypes = useCouponBookingTypes();
   const create = useCreateCoupon();
+  const update = useUpdateCoupon();
   const activate = useActivateCoupon();
-  const [draft, setDraft] = useState(EMPTY_COUPON);
+  const locked = editing?.rules_locked ?? false;
+  const [draft, setDraft] = useState(() => (editing ? fromCoupon(editing) : EMPTY_COUPON));
   const [step, setStep] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   /** Set once the draft exists, so trying Activate again never creates a second coupon. */
@@ -411,8 +438,19 @@ export function CouponCreate({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const failure = create.error ?? activate.error;
-  const busy = create.isPending || activate.isPending;
+  const saveChanges = async () => {
+    if (!editing) return;
+    update.reset();
+    try {
+      await update.mutateAsync({ id: editing.id, body: toCouponEdit(draft, locked) });
+      onClose();
+    } catch {
+      // Shown below from `update.error`.
+    }
+  };
+
+  const failure = create.error ?? activate.error ?? update.error;
+  const busy = create.isPending || activate.isPending || update.isPending;
   const last = COUPON_STEPS.length - 1;
 
   return (
@@ -423,10 +461,18 @@ export function CouponCreate({ onClose }: { onClose: () => void }) {
         </p>
         <h2 className="mt-1 mb-4 text-base font-bold text-text">{COUPON_STEPS[step]}</h2>
 
-        {step === 0 ? <DetailsStep draft={draft} change={change} /> : null}
-        {step === 1 ? <BookingTypesStep draft={draft} change={change} types={types} /> : null}
-        {step === 2 ? <PaymentsStep draft={draft} change={change} types={types} /> : null}
-        {step === 3 ? <DiscountStep draft={draft} change={change} /> : null}
+        {locked && step < 4 ? (
+          <p className="mb-4 text-sm text-text-secondary">
+            This coupon has been used, so its code, discount, booking types, categories and
+            payments are locked.
+          </p>
+        ) : null}
+        {step === 0 ? <DetailsStep draft={draft} change={change} locked={locked} /> : null}
+        <fieldset disabled={locked} className="min-w-0">
+          {step === 1 ? <BookingTypesStep draft={draft} change={change} types={types} /> : null}
+          {step === 2 ? <PaymentsStep draft={draft} change={change} types={types} /> : null}
+          {step === 3 ? <DiscountStep draft={draft} change={change} /> : null}
+        </fieldset>
         {step === 4 ? <LimitsStep draft={draft} change={change} /> : null}
         {step === last ? <ReviewStep draft={draft} types={types} /> : null}
 
@@ -440,7 +486,13 @@ export function CouponCreate({ onClose }: { onClose: () => void }) {
             inline
             className="mt-4"
             severity="warning"
-            title={savedId ? "Saved as a draft, but not activated" : "The coupon was not saved"}
+            title={
+              editing
+                ? "The changes were not saved"
+                : savedId
+                  ? "Saved as a draft, but not activated"
+                  : "The coupon was not saved"
+            }
             message={
               isStepUpRequired(failure)
                 ? "Confirm it is you below, then try again."
@@ -459,7 +511,7 @@ export function CouponCreate({ onClose }: { onClose: () => void }) {
               <Button variant="ghost" onClick={step === 0 ? onClose : back} disabled={busy}>
                 {step === 0 ? "Cancel" : "Back"}
               </Button>
-              {step === last ? (
+              {step === last && !editing ? (
                 <Button variant="outline" onClick={() => void save(false)} disabled={busy}>
                   Save draft
                 </Button>
@@ -467,8 +519,12 @@ export function CouponCreate({ onClose }: { onClose: () => void }) {
             </>
           )}
           {step === last ? (
-            <Button onClick={() => void save(true)} loading={busy} loadingLabel="Saving">
-              Activate
+            <Button
+              onClick={() => void (editing ? saveChanges() : save(true))}
+              loading={busy}
+              loadingLabel="Saving"
+            >
+              {editing ? "Save changes" : "Activate"}
             </Button>
           ) : (
             <Button onClick={next}>Next</Button>
@@ -482,6 +538,7 @@ export function CouponCreate({ onClose }: { onClose: () => void }) {
           onSteppedUp={(stepped) => {
             setSession(stepped);
             create.reset();
+            update.reset();
             activate.reset();
           }}
         />

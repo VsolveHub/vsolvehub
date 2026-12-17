@@ -2,6 +2,18 @@ import { isApiRequestError, type Schemas } from "@vsolve/api-client";
 import { friendlyErrorMessage } from "@vsolve/query";
 
 export type CouponBookingType = Schemas["OpsCouponBookingType"];
+type CouponDetail = Schemas["OpsCouponDetail"];
+
+export const COUPON_STATUS: Record<
+  CouponDetail["status"],
+  { label: string; tone: "neutral" | "success" | "warning" }
+> = {
+  DRAFT: { label: "Draft", tone: "neutral" },
+  ACTIVE: { label: "Active", tone: "success" },
+  PAUSED: { label: "Paused", tone: "warning" },
+  ENDED: { label: "Ended", tone: "neutral" },
+};
+
 type CouponRequest = Schemas["OpsCouponWriteRequest"];
 type TargetRequest = Schemas["OpsCouponTargetRequest"];
 
@@ -158,9 +170,80 @@ export function toCouponRequest(draft: CouponDraft): CouponRequest {
   };
 }
 
+function paiseToRupees(paise: number | null | undefined): string {
+  if (paise == null) return "";
+  const rest = paise % 100;
+  const whole = String((paise - rest) / 100);
+  return rest === 0 ? whole : `${whole}.${String(rest).padStart(2, "0")}`;
+}
+
+/** An instant as a `datetime-local` value in India time. */
+function indiaLocal(iso: string): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "Asia/Kolkata",
+  })
+    .format(new Date(iso))
+    .replace(" ", "T");
+}
+
+/** A saved coupon as the form shows it, for editing. */
+export function fromCoupon(coupon: CouponDetail): CouponDraft {
+  return {
+    code: coupon.code,
+    title: coupon.title,
+    customerLine: coupon.customer_line,
+    targets: Object.fromEntries(
+      coupon.targets.map((target) => [
+        target.booking_type,
+        {
+          allCategories: target.all_categories ?? true,
+          categoryIds: target.category_ids ?? [],
+          paymentKinds: target.payment_kinds,
+        },
+      ]),
+    ),
+    discountType: coupon.discount_type,
+    flat: paiseToRupees(coupon.flat_paise),
+    percent: coupon.percent == null ? "" : String(coupon.percent),
+    maxDiscount: paiseToRupees(coupon.max_discount_paise),
+    minAmount: paiseToRupees(coupon.min_amount_paise),
+    startsAt: indiaLocal(coupon.starts_at),
+    endsAt: indiaLocal(coupon.ends_at),
+    usesPerCustomer: String(coupon.uses_per_customer ?? 1),
+    totalUses: coupon.total_uses == null ? "" : String(coupon.total_uses),
+    budget: paiseToRupees(coupon.budget_paise),
+    firstBookingOnly: coupon.first_booking_only ?? false,
+    showInOffers: coupon.show_in_offers ?? true,
+  };
+}
+
+/** The body of an edit. Once a coupon has a use, its code, discount and targets are not sent. */
+export function toCouponEdit(
+  draft: CouponDraft,
+  rulesLocked: boolean,
+): Schemas["PatchedOpsCouponWriteRequest"] {
+  const request = toCouponRequest(draft);
+  if (!rulesLocked) return request;
+  return {
+    title: request.title,
+    customer_line: request.customer_line,
+    starts_at: request.starts_at,
+    ends_at: request.ends_at,
+    uses_per_customer: request.uses_per_customer,
+    total_uses: request.total_uses,
+    budget_paise: request.budget_paise,
+    first_booking_only: request.first_booking_only,
+    show_in_offers: request.show_in_offers,
+  };
+}
+
 /** The server's own words for a refused field ("A coupon with this code already exists."). */
 export function couponErrorMessage(error: unknown): string {
   if (isApiRequestError(error)) {
+    // A coupon's 409s are written for Operations: "This coupon already has 34 uses."
+    if (error.status === 409) return error.message;
     const messages = Object.values(error.fieldErrors).flat();
     if (messages.length > 0) return messages.join(" ");
   }

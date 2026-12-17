@@ -17,6 +17,9 @@ export type ReferralProgramWrite = Schemas["ReferralProgramWriteRequest"];
 export type LoyaltySettings = Schemas["LoyaltySettings"];
 export type OpsCustomerLedger = Schemas["OpsCustomerLedger"];
 export type OpsCoupon = Schemas["OpsCoupon"];
+export type OpsCouponDetail = Schemas["OpsCouponDetail"];
+export type OpsCouponUse = Schemas["OpsCouponUse"];
+export type CouponAction = "activate" | "pause" | "resume" | "end";
 
 export const loyaltyKeys = {
   settings: ["ops", "loyalty-settings"] as const,
@@ -222,6 +225,65 @@ export function useActivateCoupon() {
         }),
       ),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: loyaltyKeys.coupons }),
+  });
+}
+
+export function useCoupon(id: string) {
+  return useQuery({
+    queryKey: [...loyaltyKeys.coupons, "detail", id],
+    queryFn: () =>
+      request(() =>
+        getApiClient().GET("/api/v1/ops/coupons/{coupon_id}/", {
+          params: { path: { coupon_id: id } },
+        }),
+      ),
+  });
+}
+
+export function useCouponUses(id: string) {
+  return usePagedList([...loyaltyKeys.coupons, "uses", id], (cursor) =>
+    request(() =>
+      getApiClient().GET("/api/v1/ops/coupons/{coupon_id}/uses/", {
+        params: { path: { coupon_id: id }, query: cursor ? { cursor } : {} },
+      }),
+    ),
+  );
+}
+
+/** Edits only the fields sent. Needs a recent step-up. */
+export function useUpdateCoupon() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: Schemas["PatchedOpsCouponWriteRequest"] }) =>
+      request(() =>
+        getApiClient().PATCH("/api/v1/ops/coupons/{coupon_id}/", {
+          params: { path: { coupon_id: id } },
+          body,
+        }),
+      ),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: loyaltyKeys.coupons }),
+  });
+}
+
+/** Activate and resume need a recent step-up. Pause and end don't, so spending stops at once. */
+export function useChangeCouponStatus(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (action: CouponAction) => {
+      const params = { path: { coupon_id: id } };
+      const client = getApiClient();
+      switch (action) {
+        case "activate":
+          return request(() => client.POST("/api/v1/ops/coupons/{coupon_id}/activate/", { params }));
+        case "pause":
+          return request(() => client.POST("/api/v1/ops/coupons/{coupon_id}/pause/", { params }));
+        case "resume":
+          return request(() => client.POST("/api/v1/ops/coupons/{coupon_id}/resume/", { params }));
+        case "end":
+          return request(() => client.POST("/api/v1/ops/coupons/{coupon_id}/end/", { params }));
+      }
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: loyaltyKeys.coupons }),
   });
 }
 

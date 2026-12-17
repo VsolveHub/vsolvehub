@@ -4,18 +4,10 @@ import { friendlyErrorMessage } from "@vsolve/query";
 import { Badge, Button, Card, EmptyState, ErrorState, LoadMore, Spinner } from "@vsolve/ui";
 import { useState } from "react";
 
-import { rupees, useCoupons, type OpsCoupon } from "../queries";
+import { COUPON_STATUS } from "../coupon-form";
+import { rupees, useCoupons } from "../queries";
 import { CouponCreate } from "./coupon-create";
-
-const STATUS: Record<
-  OpsCoupon["status"],
-  { label: string; tone: "neutral" | "success" | "warning" }
-> = {
-  DRAFT: { label: "Draft", tone: "neutral" },
-  ACTIVE: { label: "Active", tone: "success" },
-  PAUSED: { label: "Paused", tone: "warning" },
-  ENDED: { label: "Ended", tone: "neutral" },
-};
+import { CouponDetail } from "./coupon-detail";
 
 const DATE = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 
@@ -25,19 +17,21 @@ function day(value: string): string {
 
 export function CouponsPanel() {
   const [creating, setCreating] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
+  if (openId) return <CouponDetail couponId={openId} onBack={() => setOpenId(null)} />;
   if (creating) return <CouponCreate onClose={() => setCreating(false)} />;
   return (
     <div className="grid gap-4">
       <div className="flex justify-end">
         <Button onClick={() => setCreating(true)}>New coupon</Button>
       </div>
-      <CouponList />
+      <CouponList onOpen={setOpenId} />
     </div>
   );
 }
 
-function CouponList() {
+function CouponList({ onOpen }: { onOpen: (id: string) => void }) {
   const coupons = useCoupons();
 
   if (coupons.isLoading) return <Spinner />;
@@ -74,11 +68,17 @@ function CouponList() {
               {coupons.items.map((coupon) => (
                 <tr key={coupon.id} className="border-b border-line last:border-0">
                   <td className="py-3 pr-4">
-                    <p className="font-semibold text-navy-900">{coupon.code}</p>
+                    <button
+                      type="button"
+                      onClick={() => onOpen(coupon.id)}
+                      className="font-semibold text-text-link hover:underline"
+                    >
+                      {coupon.code}
+                    </button>
                     <p className="text-xs text-text-secondary">{coupon.title}</p>
                   </td>
                   <td className="py-3 pr-4">
-                    <Badge tone={STATUS[coupon.status].tone}>{STATUS[coupon.status].label}</Badge>
+                    <Badge tone={COUPON_STATUS[coupon.status].tone}>{COUPON_STATUS[coupon.status].label}</Badge>
                   </td>
                   <td className="py-3 pr-4 text-right tabular-nums">
                     {coupon.total_uses != null ? `${coupon.uses} / ${coupon.total_uses}` : coupon.uses}
