@@ -270,6 +270,7 @@ class CoinTransaction(models.Model):
         RESERVE = "RESERVE", "Reserve"
         BURN = "BURN", "Burn"
         RELEASE = "RELEASE", "Release"
+        RETURN = "RETURN", "Return"
         EXPIRE = "EXPIRE", "Expire"
         CANCEL = "CANCEL", "Cancel"
         REVERSE = "REVERSE", "Reverse"

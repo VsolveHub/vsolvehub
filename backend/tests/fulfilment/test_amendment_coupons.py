@@ -199,10 +199,14 @@ def test_a_payment_with_something_left_to_pay_is_not_completed() -> None:
     booked, amendment = _proposed("coupon-not-zero")
     attempt = _approve(booked, amendment, BOTH)
 
+    # The provider order is created on commit here, so put the status back to the one
+    # `complete_if_nothing_to_pay` acts on. Otherwise the amount is never what stops it.
+    attempt.status = PaymentAttempt.Status.PROVIDER_PENDING
     assert not complete_if_nothing_to_pay(attempt=attempt)
 
     attempt.refresh_from_db()
-    assert attempt.status == PaymentAttempt.Status.PROVIDER_PENDING
+    assert attempt.status != PaymentAttempt.Status.CAPTURED
+    assert attempt.captured_at is None
     assert CouponUse.objects.get(payment_attempt=attempt).status == CouponUse.Status.HELD
 
 

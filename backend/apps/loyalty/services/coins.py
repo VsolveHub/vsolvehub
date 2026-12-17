@@ -470,6 +470,59 @@ def capture_coins(*, payment_attempt_id: UUID) -> None:
 
 
 @transaction.atomic
+def return_coins(*, payment_attempt_id: UUID, coins: int) -> int:
+    """Give back coins burned on a refunded payment. Returns how many were given back.
+
+    They return to the grants they came from, the one that expires last first, and keep that
+    grant's expiry date. Coins of a grant that has expired since, or that was taken back, are
+    not returned.
+    """
+    if coins <= 0:
+        return 0
+    moves = CoinTransaction.objects.filter(
+        payment_attempt_id=payment_attempt_id,
+        kind__in=(CoinTransaction.Kind.BURN, CoinTransaction.Kind.RETURN),
+        grant__isnull=False,
+    )
+    #: Coins of each grant still burned on this payment (burns are negative, returns positive).
+    burned = {
+        row["grant_id"]: -row["total"]
+        for row in moves.order_by().values("grant_id").annotate(total=Sum("amount"))
+    }
+    now = timezone.now()
+    remaining = coins
+    returned = 0
+    for grant in (
+        CoinGrant.objects.select_for_update()
+        .filter(id__in=burned)
+        .order_by(F("expires_at").desc(nulls_first=True), "-created_at")
+    ):
+        take = min(remaining, burned[grant.id])
+        if take <= 0:
+            continue
+        remaining -= take
+        if grant.expires_at is not None and grant.expires_at <= now:
+            continue
+        if grant.status not in (CoinGrant.Status.UNLOCKED, CoinGrant.Status.EXHAUSTED):
+            continue
+        grant.spendable_coins += take
+        grant.burned_coins -= take
+        grant.status = CoinGrant.Status.UNLOCKED
+        grant.save(update_fields=("spendable_coins", "burned_coins", "status"))
+        CoinTransaction.objects.create(
+            customer_id=grant.customer_id,
+            grant=grant,
+            amount=take,
+            kind=CoinTransaction.Kind.RETURN,
+            status=CoinTransaction.Status.CAPTURED,
+            payment_attempt_id=payment_attempt_id,
+            notes="Returned with a refund",
+        )
+        returned += take
+    return returned
+
+
+@transaction.atomic
 def expire_due_coin_grants() -> int:
     """Expire unlocked spendable coins whose grant has passed `expires_at` (FIFO by grant)."""
     now = timezone.now()

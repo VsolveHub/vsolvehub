@@ -520,6 +520,13 @@ class Refund(models.Model):
     def __str__(self) -> str:
         return str(self.id)
 
+    @property
+    def cash_paise(self) -> int:
+        """The money that goes back to the customer, without the coupon and coin shares."""
+        if self.gateway_refund_paise is None:
+            return self.amount_paise
+        return self.wallet_credit_paise + self.gateway_refund_paise
+
 
 class RefundAllocation(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

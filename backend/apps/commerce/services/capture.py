@@ -67,14 +67,19 @@ def _try_confirm_group_capacity(*, group: BookingGroup) -> bool:
 
 
 def _request_automatic_refund(
-    *, attempt: PaymentAttempt, reason_code: str, amount_paise: int | None = None
+    *,
+    attempt: PaymentAttempt,
+    reason_code: str,
+    amount_paise: int | None = None,
+    deposit_only: bool = False,
 ) -> Refund:
     """Request an automatic refund against a captured attempt.
 
     ``amount_paise`` defaults to the full attempt total (cancel / capacity-failure
     paths). Callers that refund only a deposit residual pass an explicit amount;
     refund allocations are created only for full-amount refunds because unit
-    allocations are not split for standalone residual refunds.
+    allocations are not split for standalone residual refunds. ``deposit_only`` says the
+    amount is deposit and nothing else, so it goes back in full as cash.
     """
     refund_amount = attempt.amount_paise if amount_paise is None else amount_paise
     if refund_amount <= 0:
@@ -89,14 +94,13 @@ def _request_automatic_refund(
         return existing
     from .loyalty_funding import split_refund_amounts  # noqa: PLC0415
 
-    wallet_credit, gateway_refund = split_refund_amounts(
-        attempt=attempt, refund_paise=refund_amount
+    split = split_refund_amounts(
+        attempt=attempt, refund_paise=refund_amount, deposit_only=deposit_only
     )
     refund = Refund.objects.create(
         payment_attempt=attempt,
         amount_paise=refund_amount,
-        wallet_credit_paise=wallet_credit,
-        gateway_refund_paise=gateway_refund,
+        **split.refund_fields(),
         currency=attempt.currency,
         reason_code=reason_code,
         idempotency_key=idempotency_key,

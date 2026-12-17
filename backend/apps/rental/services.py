@@ -1208,6 +1208,7 @@ def _refund_deposit_residual(
             attempt=attempt,
             reason_code=reason_code,
             amount_paise=residual_paise,
+            deposit_only=True,
         )
         return
     if attempt.status != PaymentAttempt.Status.FAILED:

@@ -26,6 +26,7 @@ from apps.commerce.models import (
     Refund,
     RefundAllocation,
 )
+from apps.commerce.services.loyalty_funding import split_refund_amounts
 from apps.foundation.services import enqueue_outbox_event
 
 RefundableParts = list[tuple[PaymentAllocation, int]]
@@ -145,10 +146,14 @@ def _refund_one_attempt(
             return existing
         if attempt.refunds.filter(idempotency_key=key, status=Refund.Status.FAILED).exists():
             key = _retry_key(attempt=attempt, idempotency_key=idempotency_key)
+    # Locked so two visits of one payment, refunded together, see each other's shares.
+    attempt = PaymentAttempt.objects.select_for_update().get(id=attempt.id)
+    split = split_refund_amounts(attempt=attempt, refund_paise=amount_paise)
     refund = Refund.objects.create(
         order=booking.order,
         payment_attempt=attempt,
         amount_paise=amount_paise,
+        **split.refund_fields(),
         currency=attempt.currency,
         reason_code=reason_code,
         idempotency_key=key,
@@ -170,6 +175,31 @@ def _refund_one_attempt(
         payload={"refund_id": str(refund.id)},
     )
     return refund
+
+
+def _amount_per_attempt(
+    parts: RefundableParts, amount_paise: int
+) -> list[tuple[PaymentAttempt, RefundableParts, int]]:
+    """How much of a refund comes out of each payment, oldest first."""
+
+    remaining = min(amount_paise, sum(available for _allocation, available in parts))
+    result: list[tuple[PaymentAttempt, RefundableParts, int]] = []
+    for attempt, attempt_parts in _group_by_attempt(parts):
+        take = min(remaining, sum(available for _allocation, available in attempt_parts))
+        if take <= 0:
+            break
+        result.append((attempt, attempt_parts, take))
+        remaining -= take
+    return result
+
+
+def cash_back_paise(parts: RefundableParts, amount_paise: int) -> int:
+    """The money a refund of `amount_paise` would return, without its coupon and coin shares."""
+
+    return sum(
+        split_refund_amounts(attempt=attempt, refund_paise=take).cash_paise
+        for attempt, _parts, take in _amount_per_attempt(parts, amount_paise)
+    )
 
 
 def create_partial_refunds(
@@ -200,25 +230,15 @@ def create_partial_refunds(
     parts = refundable_unit_allocations(unit=unit)
     if not parts or refund_amount_paise <= 0:
         return []
-    remaining = min(refund_amount_paise, sum(available for _allocation, available in parts))
-    refunds: list[Refund] = []
-    for attempt, attempt_parts in _group_by_attempt(parts):
-        if remaining <= 0:
-            break
-        attempt_total = sum(available for _allocation, available in attempt_parts)
-        take = min(remaining, attempt_total)
-        if take <= 0:
-            continue
-        refunds.append(
-            _refund_one_attempt(
-                booking=booking,
-                attempt=attempt,
-                parts=attempt_parts,
-                amount_paise=take,
-                reason_code=reason_code,
-                requested_by_id=requested_by_id,
-                idempotency_key=idempotency_key,
-            )
+    return [
+        _refund_one_attempt(
+            booking=booking,
+            attempt=attempt,
+            parts=attempt_parts,
+            amount_paise=take,
+            reason_code=reason_code,
+            requested_by_id=requested_by_id,
+            idempotency_key=idempotency_key,
         )
-        remaining -= take
-    return refunds
+        for attempt, attempt_parts, take in _amount_per_attempt(parts, refund_amount_paise)
+    ]

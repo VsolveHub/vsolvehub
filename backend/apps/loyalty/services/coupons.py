@@ -202,6 +202,13 @@ def use_coupon(*, payment_attempt_id: UUID) -> None:
     ).update(status=CouponUse.Status.USED, updated_at=timezone.now())
 
 
+def return_coupon(*, payment_attempt_id: UUID) -> None:
+    """The whole payment was refunded: the use stops counting. Safe to run twice."""
+    CouponUse.objects.filter(
+        payment_attempt_id=payment_attempt_id, status=CouponUse.Status.USED
+    ).update(status=CouponUse.Status.RETURNED, updated_at=timezone.now())
+
+
 def release_coupon(*, payment_attempt_id: UUID) -> None:
     """The payment failed or expired. Safe to run twice; a used coupon stays used."""
     CouponUse.objects.filter(
