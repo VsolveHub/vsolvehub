@@ -195,6 +195,36 @@ export function signedRupeesToPaise(raw: string): number | null {
   return paise === 0 ? null : paise;
 }
 
+export function useCouponBookingTypes() {
+  return useQuery({
+    queryKey: [...loyaltyKeys.coupons, "booking-types"],
+    queryFn: () => request(() => getApiClient().GET("/api/v1/ops/coupons/booking-types/")),
+  });
+}
+
+/** Saves a new coupon as a draft. Needs a recent step-up. */
+export function useCreateCoupon() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["OpsCouponWriteRequest"]) =>
+      request(() => getApiClient().POST("/api/v1/ops/coupons/", { body })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: loyaltyKeys.coupons }),
+  });
+}
+
+export function useActivateCoupon() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      request(() =>
+        getApiClient().POST("/api/v1/ops/coupons/{coupon_id}/activate/", {
+          params: { path: { coupon_id: id } },
+        }),
+      ),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: loyaltyKeys.coupons }),
+  });
+}
+
 /** "₹1,234" from integer paise. Display only; the server owns every amount. */
 export function rupees(paise: number | null | undefined): string {
   return `₹${((paise ?? 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;

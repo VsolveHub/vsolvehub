@@ -1,9 +1,11 @@
 "use client";
 
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Badge, Card, EmptyState, ErrorState, LoadMore, Spinner } from "@vsolve/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, LoadMore, Spinner } from "@vsolve/ui";
+import { useState } from "react";
 
 import { rupees, useCoupons, type OpsCoupon } from "../queries";
+import { CouponCreate } from "./coupon-create";
 
 const STATUS: Record<
   OpsCoupon["status"],
@@ -22,6 +24,20 @@ function day(value: string): string {
 }
 
 export function CouponsPanel() {
+  const [creating, setCreating] = useState(false);
+
+  if (creating) return <CouponCreate onClose={() => setCreating(false)} />;
+  return (
+    <div className="grid gap-4">
+      <div className="flex justify-end">
+        <Button onClick={() => setCreating(true)}>New coupon</Button>
+      </div>
+      <CouponList />
+    </div>
+  );
+}
+
+function CouponList() {
   const coupons = useCoupons();
 
   if (coupons.isLoading) return <Spinner />;
