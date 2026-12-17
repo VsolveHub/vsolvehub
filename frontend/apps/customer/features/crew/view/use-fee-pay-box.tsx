@@ -4,7 +4,7 @@ import { isPaymentPreviewChanged, usePaymentBox, type PaymentReference } from "@
 import { formatMoney } from "@vsolve/ui";
 import type { ReactNode } from "react";
 
-import { PayBox } from "@/features/payment/view/pay-box";
+import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
 import { getApiClient } from "@/lib/api/browser";
 import { payLabel, type HeldOfferMoment } from "../model/held-offer";
 
@@ -32,9 +32,5 @@ export function useFeePayBox(requirementId: string, enabled: boolean) {
 
 /** Said in place of the generic refusal when the total moved under the button. */
 export function feeAmountChangedNotice(error: unknown): ReactNode {
-  return isPaymentPreviewChanged(error) ? (
-    <p className="text-sm text-critical" role="alert">
-      The amount changed. Check the new total, then pay. You have not been charged.
-    </p>
-  ) : null;
+  return isPaymentPreviewChanged(error) ? <AmountChangedNotice /> : null;
 }

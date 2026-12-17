@@ -130,6 +130,15 @@ function CouponSheet({
   );
 }
 
+/** Shown after a payment start is refused because the total is no longer the one on screen. */
+export function AmountChangedNotice() {
+  return (
+    <p className="text-sm text-critical" role="alert">
+      The amount changed. Check the new total, then pay. You have not been charged.
+    </p>
+  );
+}
+
 /**
  * The pay box: price, coupon, V Coins, wallet and To pay. The same box on every pay screen.
  *
