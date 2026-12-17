@@ -27,6 +27,7 @@ function visitPlanState(status: string | null): VisitPlanState {
     available_tiers: [],
     visits: [],
     checkout_available: false,
+    hold_expires_at: null,
     can_read_full_estimates: false,
     server_now: "2026-08-16T10:00:00Z",
   } as VisitPlanState;

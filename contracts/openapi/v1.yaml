@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.140.0
+  version: 1.145.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -2638,6 +2638,92 @@ paths:
               schema:
                 $ref: '#/components/schemas/CoinTransactionPage'
           description: ''
+  /api/v1/customer/coupons/offers/:
+    get:
+      operationId: customer_coupons_offers_retrieve
+      summary: Coupons the customer can use on one payment, biggest saving first
+      parameters:
+      - in: query
+        name: asset_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: kind
+        schema:
+          enum:
+          - CHECKOUT
+          - SCOPE_AMENDMENT
+          - CREW_BOOKING_FEE
+          - QUOTE_UNLOCK
+          - VISIT_PLAN
+          - STAGE
+          - ENGAGEMENT_AMENDMENT
+          - RENTAL_BOOKING
+          - SELF_PICKUP_RENTAL
+          type: string
+          minLength: 1
+        description: |-
+          * `CHECKOUT` - CHECKOUT
+          * `SCOPE_AMENDMENT` - SCOPE_AMENDMENT
+          * `CREW_BOOKING_FEE` - CREW_BOOKING_FEE
+          * `QUOTE_UNLOCK` - QUOTE_UNLOCK
+          * `VISIT_PLAN` - VISIT_PLAN
+          * `STAGE` - STAGE
+          * `ENGAGEMENT_AMENDMENT` - ENGAGEMENT_AMENDMENT
+          * `RENTAL_BOOKING` - RENTAL_BOOKING
+          * `SELF_PICKUP_RENTAL` - SELF_PICKUP_RENTAL
+        required: true
+      - in: query
+        name: quantity
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: reference_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+      tags:
+      - loyalty
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CouponOffers'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/customer/notification-preferences/:
     get:
       operationId: customer_notification_preferences_retrieve
@@ -2678,6 +2764,52 @@ paths:
           description: ''
         '400':
           description: Invalid request or attempt to disable immutable category.
+  /api/v1/customer/payment-preview/:
+    post:
+      operationId: customer_payment_preview_create
+      description: What a payment would come to with a coupon, V Coins and the wallet.
+        Changes nothing.
+      tags:
+      - Payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentPreviewRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentPreviewRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentPreviewRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentPreview'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/customer/push-subscriptions/{subscription_id}/:
     patch:
       operationId: customer_push_subscriptions_partial_update
@@ -3047,6 +3179,17 @@ paths:
         required: true
       tags:
       - M2 - Amendments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
       security:
       - cookieAuth: []
       responses:
@@ -3915,6 +4058,17 @@ paths:
         required: true
       tags:
       - M2 - Engagements
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
       security:
       - cookieAuth: []
       responses:
@@ -6142,13 +6296,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TransportNoteRequest'
+              $ref: '#/components/schemas/CustomerTransportActionRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/TransportNoteRequest'
+              $ref: '#/components/schemas/CustomerTransportActionRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/TransportNoteRequest'
+              $ref: '#/components/schemas/CustomerTransportActionRequest'
       security:
       - cookieAuth: []
       responses:
@@ -13523,6 +13677,263 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/ops/coupons/:
+    get:
+      operationId: ops_coupons_retrieve
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      tags:
+      - operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCouponPage'
+          description: ''
+    post:
+      operationId: ops_coupons_create
+      tags:
+      - operations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsCouponWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpsCouponWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpsCouponWriteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCouponDetail'
+          description: ''
+  /api/v1/ops/coupons/{coupon_id}/:
+    get:
+      operationId: ops_coupons_retrieve_2
+      parameters:
+      - in: path
+        name: coupon_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCouponDetail'
+          description: ''
+    patch:
+      operationId: ops_coupons_partial_update
+      parameters:
+      - in: path
+        name: coupon_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - operations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedOpsCouponWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedOpsCouponWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedOpsCouponWriteRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCouponDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/ops/coupons/{coupon_id}/activate/:
+    post:
+      operationId: ops_coupons_activate_create
+      description: The type of the None singleton.
+      parameters:
+      - in: path
+        name: coupon_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCouponDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/ops/coupons/{coupon_id}/end/:
+    post:
+      operationId: ops_coupons_end_create
+      description: The type of the None singleton.
+      parameters:
+      - in: path
+        name: coupon_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCouponDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/ops/coupons/{coupon_id}/pause/:
+    post:
+      operationId: ops_coupons_pause_create
+      description: The type of the None singleton.
+      parameters:
+      - in: path
+        name: coupon_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCouponDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/ops/coupons/{coupon_id}/resume/:
+    post:
+      operationId: ops_coupons_resume_create
+      description: The type of the None singleton.
+      parameters:
+      - in: path
+        name: coupon_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCouponDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/ops/coupons/{coupon_id}/uses/:
+    get:
+      operationId: ops_coupons_uses_retrieve
+      parameters:
+      - in: path
+        name: coupon_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      tags:
+      - operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCouponUsePage'
+          description: ''
+  /api/v1/ops/coupons/booking-types/:
+    get:
+      operationId: ops_coupons_booking_types_list
+      tags:
+      - operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OpsCouponBookingType'
           description: ''
   /api/v1/ops/dashboard-preferences/:
     get:
@@ -23394,6 +23805,17 @@ paths:
         required: true
       tags:
       - M2 - Rate card
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
       security:
       - cookieAuth: []
       responses:
@@ -24575,6 +24997,17 @@ paths:
         required: true
       tags:
       - M2 - Access
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
       security:
       - cookieAuth: []
       responses:
@@ -24771,6 +25204,17 @@ paths:
         required: true
       tags:
       - M2 - Access
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
       security:
       - cookieAuth: []
       responses:
@@ -26686,6 +27130,15 @@ components:
         amount_paise:
           type: integer
           readOnly: true
+        coupon_discount_paise:
+          type: integer
+          readOnly: true
+        coin_discount_paise:
+          type: integer
+          readOnly: true
+        razorpay_amount_paise:
+          type: integer
+          readOnly: true
         currency:
           type: string
           readOnly: true
@@ -26709,11 +27162,14 @@ components:
           readOnly: true
       required:
       - amount_paise
+      - coin_discount_paise
+      - coupon_discount_paise
       - currency
       - expires_at
       - payment_attempt_id
       - provider
       - provider_order_id
+      - razorpay_amount_paise
       - server_now
       - status
     AccessReceipt:
@@ -27030,13 +27486,22 @@ components:
           format: uuid
         amount_paise:
           type: integer
+        coupon_discount_paise:
+          type: integer
+        coin_discount_paise:
+          type: integer
+        razorpay_amount_paise:
+          type: integer
         currency:
           type: string
       required:
       - amendment
       - amount_paise
+      - coin_discount_paise
+      - coupon_discount_paise
       - currency
       - payment_attempt_id
+      - razorpay_amount_paise
     AmendmentLine:
       type: object
       description: |-
@@ -28155,6 +28620,18 @@ components:
             $ref: '#/components/schemas/LegalDocumentSummary'
       required:
       - documents
+    BookingTypeEnum:
+      enum:
+      - FIXED_PRICE
+      - CREW
+      - PROJECT
+      - RENTAL
+      type: string
+      description: |-
+        * `FIXED_PRICE` - Fixed price
+        * `CREW` - Crew
+        * `PROJECT` - Project
+        * `RENTAL` - Rental
     BookingWindow:
       type: object
       properties:
@@ -30200,7 +30677,7 @@ components:
           format: uuid
           readOnly: true
         kind:
-          $ref: '#/components/schemas/Kind1c9Enum'
+          $ref: '#/components/schemas/Kind6fdEnum'
         status:
           $ref: '#/components/schemas/Status4a3Enum'
         amount:
@@ -30931,6 +31408,31 @@ components:
         * `image/jpeg` - image/jpeg
         * `image/png` - image/png
         * `application/pdf` - application/pdf
+    CouponOffer:
+      type: object
+      properties:
+        code:
+          type: string
+        title:
+          type: string
+        customer_line:
+          type: string
+        saving_paise:
+          type: integer
+      required:
+      - code
+      - customer_line
+      - saving_paise
+      - title
+    CouponOffers:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CouponOffer'
+      required:
+      - results
     CreateAssetRequest:
       type: object
       description: |-
@@ -31043,6 +31545,15 @@ components:
         notes:
           type: string
           default: ''
+        coupon_code:
+          type: string
+          maxLength: 20
+        coin_burn_amount:
+          type: integer
+          minimum: 0
+        expected_to_pay_paise:
+          type: integer
+          minimum: 0
       required:
       - asset_id
       - end_date
@@ -32981,6 +33492,24 @@ components:
       required:
       - server_now
       - slots
+    CustomerTransportActionRequest:
+      type: object
+      description: '`accept` and `switch-to-pickup` start the payment, so they take
+        a coupon and V Coins.'
+      properties:
+        note:
+          type: string
+          default: ''
+          maxLength: 480
+        coupon_code:
+          type: string
+          maxLength: 20
+        coin_burn_amount:
+          type: integer
+          minimum: 0
+        expected_to_pay_paise:
+          type: integer
+          minimum: 0
     CustomerVisitSlotChoiceRequest:
       type: object
       description: Exactly one signed grid token per estimate requested by the Customer.
@@ -33357,6 +33886,14 @@ components:
       description: |-
         * `CUSTOMER_REQUEST` - Customer request
         * `PARTNER_OFFER` - Partner offer
+    DiscountTypeEnum:
+      enum:
+      - FLAT
+      - PERCENT
+      type: string
+      description: |-
+        * `FLAT` - Flat amount off
+        * `PERCENT` - Percent off, up to a maximum
     DispatchAttempt:
       type: object
       properties:
@@ -36739,13 +37276,14 @@ components:
         * `SERVICE_AREA` - One service area
         * `SERVICE` - One service
         * `M2_PURCHASES` - New M2 purchases
-    Kind1c9Enum:
+    Kind6fdEnum:
       enum:
       - EARN_PROMISE
       - UNLOCK
       - RESERVE
       - BURN
       - RELEASE
+      - RETURN
       - EXPIRE
       - CANCEL
       - REVERSE
@@ -36757,6 +37295,7 @@ components:
         * `RESERVE` - Reserve
         * `BURN` - Burn
         * `RELEASE` - Release
+        * `RETURN` - Return
         * `EXPIRE` - Expire
         * `CANCEL` - Cancel
         * `REVERSE` - Reverse
@@ -41765,7 +42304,7 @@ components:
           format: uuid
           readOnly: true
         kind:
-          $ref: '#/components/schemas/Kind1c9Enum'
+          $ref: '#/components/schemas/Kind6fdEnum'
         status:
           $ref: '#/components/schemas/Status4a3Enum'
         amount:
@@ -41803,6 +42342,475 @@ components:
       - rule_name
       - source_id
       - source_type
+    OpsCoupon:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 20
+        title:
+          type: string
+          maxLength: 120
+        customer_line:
+          type: string
+          maxLength: 240
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status756Enum'
+          description: ENDED once the end date has passed.
+          readOnly: true
+        discount_type:
+          $ref: '#/components/schemas/DiscountTypeEnum'
+        flat_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        max_discount_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        min_amount_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        uses_per_customer:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        total_uses:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        budget_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        first_booking_only:
+          type: boolean
+        show_in_offers:
+          type: boolean
+        uses:
+          type: integer
+          readOnly: true
+          description: Held and used.
+        spent_paise:
+          type: integer
+          readOnly: true
+          description: Discount on held and used uses.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - created_at
+      - customer_line
+      - discount_type
+      - ends_at
+      - id
+      - spent_paise
+      - starts_at
+      - status
+      - title
+      - uses
+    OpsCouponBookingType:
+      type: object
+      properties:
+        booking_type:
+          type: string
+        label:
+          type: string
+        live:
+          type: boolean
+          description: 'False: show it greyed out, it takes no payments.'
+        payment_kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsCouponPaymentKindOption'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsCouponCategoryOption'
+      required:
+      - booking_type
+      - categories
+      - label
+      - live
+      - payment_kinds
+    OpsCouponCategoryOption:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
+    OpsCouponDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 20
+        title:
+          type: string
+          maxLength: 120
+        customer_line:
+          type: string
+          maxLength: 240
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status756Enum'
+          description: ENDED once the end date has passed.
+          readOnly: true
+        discount_type:
+          $ref: '#/components/schemas/DiscountTypeEnum'
+        flat_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          nullable: true
+        max_discount_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        min_amount_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        uses_per_customer:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        total_uses:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        budget_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        first_booking_only:
+          type: boolean
+        show_in_offers:
+          type: boolean
+        uses:
+          type: integer
+          readOnly: true
+          description: Held and used.
+        spent_paise:
+          type: integer
+          readOnly: true
+          description: Discount on held and used uses.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsCouponTarget'
+          readOnly: true
+        rules_locked:
+          type: boolean
+          readOnly: true
+          description: 'True once the coupon has any use: its discount and targets
+            can''t change.'
+      required:
+      - code
+      - created_at
+      - customer_line
+      - discount_type
+      - ends_at
+      - id
+      - rules_locked
+      - spent_paise
+      - starts_at
+      - status
+      - targets
+      - title
+      - uses
+    OpsCouponPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsCoupon'
+      required:
+      - next
+      - previous
+      - results
+    OpsCouponPaymentKindOption:
+      type: object
+      properties:
+        kind:
+          type: string
+        label:
+          type: string
+      required:
+      - kind
+      - label
+    OpsCouponTarget:
+      type: object
+      properties:
+        booking_type:
+          $ref: '#/components/schemas/BookingTypeEnum'
+        all_categories:
+          type: boolean
+          default: true
+        category_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        payment_kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentKindsEnum'
+      required:
+      - booking_type
+      - payment_kinds
+    OpsCouponTargetRequest:
+      type: object
+      properties:
+        booking_type:
+          $ref: '#/components/schemas/BookingTypeEnum'
+        all_categories:
+          type: boolean
+          default: true
+        category_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        payment_kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentKindsEnum'
+      required:
+      - booking_type
+      - payment_kinds
+    OpsCouponUse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/OpsCouponUseStatusEnum'
+        booking_type:
+          $ref: '#/components/schemas/BookingTypeEnum'
+        payment_kind:
+          $ref: '#/components/schemas/PaymentKindEnum'
+        base_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        discount_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        customer_id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer_name:
+          type: string
+          default: ''
+        customer_phone:
+          type: string
+        payment_attempt_id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference_kind:
+          type: string
+          nullable: true
+          readOnly: true
+          description: 'BOOKING_GROUP, BOOKING, REQUIREMENT or RENTAL_BOOKING: what
+            to link to.'
+        reference_id:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - base_paise
+      - booking_type
+      - created_at
+      - customer_id
+      - customer_phone
+      - discount_paise
+      - id
+      - payment_attempt_id
+      - payment_kind
+      - reference_id
+      - reference_kind
+    OpsCouponUsePage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsCouponUse'
+      required:
+      - next
+      - previous
+      - results
+    OpsCouponUseStatusEnum:
+      enum:
+      - HELD
+      - USED
+      - RELEASED
+      - RETURNED
+      type: string
+      description: |-
+        * `HELD` - Held
+        * `USED` - Used
+        * `RELEASED` - Released
+        * `RETURNED` - Returned
+    OpsCouponWriteRequest:
+      type: object
+      description: Create a coupon, or edit one when given the coupon as `instance`
+        with `partial=True`.
+      properties:
+        code:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9]{4,20}$
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        customer_line:
+          type: string
+          minLength: 1
+          maxLength: 240
+        discount_type:
+          $ref: '#/components/schemas/DiscountTypeEnum'
+        flat_paise:
+          type: integer
+          minimum: 1
+          nullable: true
+        percent:
+          type: integer
+          maximum: 100
+          minimum: 1
+          nullable: true
+        max_discount_paise:
+          type: integer
+          minimum: 1
+          nullable: true
+        min_amount_paise:
+          type: integer
+          minimum: 1
+          nullable: true
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        uses_per_customer:
+          type: integer
+          minimum: 1
+        total_uses:
+          type: integer
+          minimum: 1
+          nullable: true
+        budget_paise:
+          type: integer
+          minimum: 1
+          nullable: true
+        first_booking_only:
+          type: boolean
+        show_in_offers:
+          type: boolean
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsCouponTargetRequest'
+      required:
+      - code
+      - customer_line
+      - discount_type
+      - ends_at
+      - starts_at
+      - targets
+      - title
     OpsCreateStaySubscriptionPlanRequest:
       type: object
       properties:
@@ -48012,6 +49020,67 @@ components:
           type: boolean
         is_active:
           type: boolean
+    PatchedOpsCouponWriteRequest:
+      type: object
+      description: Create a coupon, or edit one when given the coupon as `instance`
+        with `partial=True`.
+      properties:
+        code:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9]{4,20}$
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        customer_line:
+          type: string
+          minLength: 1
+          maxLength: 240
+        discount_type:
+          $ref: '#/components/schemas/DiscountTypeEnum'
+        flat_paise:
+          type: integer
+          minimum: 1
+          nullable: true
+        percent:
+          type: integer
+          maximum: 100
+          minimum: 1
+          nullable: true
+        max_discount_paise:
+          type: integer
+          minimum: 1
+          nullable: true
+        min_amount_paise:
+          type: integer
+          minimum: 1
+          nullable: true
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        uses_per_customer:
+          type: integer
+          minimum: 1
+        total_uses:
+          type: integer
+          minimum: 1
+          nullable: true
+        budget_paise:
+          type: integer
+          minimum: 1
+          nullable: true
+        first_booking_only:
+          type: boolean
+        show_in_offers:
+          type: boolean
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsCouponTargetRequest'
     PatchedOpsDashboardPreferenceRequest:
       type: object
       properties:
@@ -48583,6 +49652,9 @@ components:
         coin_discount_paise:
           type: integer
           readOnly: true
+        coupon_discount_paise:
+          type: integer
+          readOnly: true
         razorpay_amount_paise:
           type: integer
           readOnly: true
@@ -48611,6 +49683,7 @@ components:
       - checkout_id
       - coin_discount_paise
       - coins_burned
+      - coupon_discount_paise
       - created_at
       - expires_at
       - failure_code
@@ -48643,6 +49716,12 @@ components:
           type: integer
           minimum: 0
           default: 0
+        coupon_code:
+          type: string
+          maxLength: 20
+        expected_to_pay_paise:
+          type: integer
+          minimum: 0
       required:
       - checkout_id
       - expected_checkout_version
@@ -48666,6 +49745,56 @@ components:
         * `EXPIRED` - Expired
         * `PARTIALLY_REFUNDED` - Partially refunded
         * `REFUNDED` - Refunded
+    PaymentFundingRequestRequest:
+      type: object
+      description: The coupon and V Coins fields every customer payment start accepts.
+        Both optional.
+      properties:
+        coupon_code:
+          type: string
+          maxLength: 20
+        coin_burn_amount:
+          type: integer
+          minimum: 0
+        expected_to_pay_paise:
+          type: integer
+          minimum: 0
+    PaymentKindEnum:
+      enum:
+      - BOOKING
+      - EXTRA_WORK
+      - BOOKING_FEE
+      - VISIT_PLAN
+      - STAGE_PAYMENT
+      - MATERIAL_ADVANCE
+      - RENT
+      type: string
+      description: |-
+        * `BOOKING` - Booking
+        * `EXTRA_WORK` - Extra work
+        * `BOOKING_FEE` - Booking fee
+        * `VISIT_PLAN` - Visit plan
+        * `STAGE_PAYMENT` - Stage payment
+        * `MATERIAL_ADVANCE` - Material advance
+        * `RENT` - Rent
+    PaymentKindsEnum:
+      enum:
+      - BOOKING
+      - EXTRA_WORK
+      - BOOKING_FEE
+      - VISIT_PLAN
+      - STAGE_PAYMENT
+      - MATERIAL_ADVANCE
+      - RENT
+      type: string
+      description: |-
+        * `BOOKING` - Booking
+        * `EXTRA_WORK` - Extra work
+        * `BOOKING_FEE` - Booking fee
+        * `VISIT_PLAN` - Visit plan
+        * `STAGE_PAYMENT` - Stage payment
+        * `MATERIAL_ADVANCE` - Material advance
+        * `RENT` - Rent
     PaymentMethodEnum:
       enum:
       - CASH_OR_UPI
@@ -48679,6 +49808,174 @@ components:
       description: |-
         * `SANDBOX` - SANDBOX
         * `CLOSED` - CLOSED
+    PaymentPreview:
+      type: object
+      properties:
+        amount_paise:
+          type: integer
+        price_paise:
+          type: integer
+        taxes_and_fee_paise:
+          type: integer
+        deposit_paise:
+          type: integer
+        payment_attempt_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Set when this payment was already started. The box then shows
+            what that payment holds, and the coupon and V Coins can't be changed until
+            it ends.
+        coupon:
+          allOf:
+          - $ref: '#/components/schemas/PaymentPreviewCoupon'
+          nullable: true
+        coupon_error:
+          allOf:
+          - $ref: '#/components/schemas/PaymentPreviewCouponError'
+          nullable: true
+        coins:
+          $ref: '#/components/schemas/PaymentPreviewCoins'
+        wallet:
+          $ref: '#/components/schemas/PaymentPreviewWallet'
+        to_pay_paise:
+          type: integer
+      required:
+      - amount_paise
+      - coins
+      - coupon
+      - coupon_error
+      - deposit_paise
+      - payment_attempt_id
+      - price_paise
+      - taxes_and_fee_paise
+      - to_pay_paise
+      - wallet
+    PaymentPreviewCoins:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        usable_coins:
+          type: integer
+          description: Coins the switch would use.
+        saving_paise:
+          type: integer
+          description: What those coins would take off.
+        applied_coins:
+          type: integer
+        discount_paise:
+          type: integer
+        spendable_coins:
+          type: integer
+        pending_coins:
+          type: integer
+        next_unlock_coins:
+          type: integer
+        next_unlock_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - allowed
+      - applied_coins
+      - discount_paise
+      - next_unlock_at
+      - next_unlock_coins
+      - pending_coins
+      - saving_paise
+      - spendable_coins
+      - usable_coins
+    PaymentPreviewCoupon:
+      type: object
+      properties:
+        code:
+          type: string
+        discount_paise:
+          type: integer
+      required:
+      - code
+      - discount_paise
+    PaymentPreviewCouponError:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      required:
+      - code
+      - message
+    PaymentPreviewRequestKindEnum:
+      enum:
+      - CHECKOUT
+      - SCOPE_AMENDMENT
+      - CREW_BOOKING_FEE
+      - QUOTE_UNLOCK
+      - VISIT_PLAN
+      - STAGE
+      - ENGAGEMENT_AMENDMENT
+      - RENTAL_BOOKING
+      - SELF_PICKUP_RENTAL
+      type: string
+      description: |-
+        * `CHECKOUT` - CHECKOUT
+        * `SCOPE_AMENDMENT` - SCOPE_AMENDMENT
+        * `CREW_BOOKING_FEE` - CREW_BOOKING_FEE
+        * `QUOTE_UNLOCK` - QUOTE_UNLOCK
+        * `VISIT_PLAN` - VISIT_PLAN
+        * `STAGE` - STAGE
+        * `ENGAGEMENT_AMENDMENT` - ENGAGEMENT_AMENDMENT
+        * `RENTAL_BOOKING` - RENTAL_BOOKING
+        * `SELF_PICKUP_RENTAL` - SELF_PICKUP_RENTAL
+    PaymentPreviewRequestRequest:
+      type: object
+      description: How a client names the payment it is about to make, for the preview
+        and the offers list.
+      properties:
+        kind:
+          $ref: '#/components/schemas/PaymentPreviewRequestKindEnum'
+        reference_id:
+          type: string
+          format: uuid
+        asset_id:
+          type: string
+          format: uuid
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        quantity:
+          type: integer
+          minimum: 1
+          default: 1
+        coupon_code:
+          type: string
+          default: ''
+          maxLength: 20
+        use_coins:
+          type: boolean
+          default: false
+        use_wallet:
+          type: boolean
+          default: false
+      required:
+      - kind
+    PaymentPreviewWallet:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        balance_paise:
+          type: integer
+        applied_paise:
+          type: integer
+      required:
+      - allowed
+      - applied_paise
+      - balance_paise
     PaymentStatusEnum:
       enum:
       - DUE
@@ -58785,6 +60082,13 @@ components:
         * `RESERVED` - Reserved
         * `CAPTURED` - Captured
         * `RELEASED` - Released
+    Status756Enum:
+      enum:
+      - DRAFT
+      - ACTIVE
+      - PAUSED
+      - ENDED
+      type: string
     Status8ebEnum:
       enum:
       - SUBMITTED
@@ -60478,13 +61782,6 @@ components:
       required:
       - amount_paise
       - stage_id
-    TransportNoteRequest:
-      type: object
-      properties:
-        note:
-          type: string
-          default: ''
-          maxLength: 480
     TransportQuoteRequest:
       type: object
       properties:

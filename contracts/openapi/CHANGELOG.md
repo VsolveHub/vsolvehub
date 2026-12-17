@@ -1,5 +1,49 @@
 # API Contract Changelog
 
+## 1.145.0 - Coupons, and V Coins on every payment (17 December 2026)
+
+Operations can create coupons, and a Customer can pay with a coupon and V Coins on every booking
+payment. Everything here is optional for a client: a payment started without the new fields is
+charged as it was in 1.140.0. (1.141.0 to 1.144.0 are taken by `feat/stays-monetisation`.)
+
+**The pay box**
+
+- **Added** `POST /customer/payment-preview/`: what one payment comes to with a coupon, V Coins and
+  the wallet. Name the payment with `kind` and `reference_id`; a self-pickup rental that has no
+  booking yet is named by `asset_id`, `start_date`, `end_date` and `quantity`. A refused coupon is
+  a `200` with `coupon_error` (`code`, `message`). Clients show these amounts and work out none of
+  their own. When `payment_attempt_id` is set the payment has already started, and its coupon and
+  V Coins can't be changed. Limited to 30 requests a minute per Customer.
+- **Added** `GET /customer/coupons/offers/`: the listed coupons that can be used on that payment,
+  biggest `saving_paise` first. Takes the same reference, as query parameters.
+
+**Starting a payment**
+
+- **Added** optional `coupon_code`, `coin_burn_amount` and `expected_to_pay_paise` to the requests
+  that start a fixed-price booking, extra work, crew booking fee, quote unlock (V Coins only),
+  visit plan, stage or material payment, project extra work and rental payment.
+- Send `expected_to_pay_paise` with the "To pay" the Customer was shown. If the payment would come
+  to anything else the answer is `409 payment_preview_changed`, with the fresh preview in
+  `details.preview`.
+- A payment the coupon and V Coins cover in full is paid at once, with no Razorpay order.
+- **Added** `coupon_discount_paise` to payment attempts, beside the coin and online amounts.
+- **Renamed** the schema `TransportNoteRequest` to `CustomerTransportActionRequest`, which adds the
+  three fields above. `note` is unchanged.
+
+**V Coins**
+
+- **Added** the `RETURN` kind to coin transactions: coins given back by a refund, with their
+  original expiry date.
+
+**Operations**
+
+- **Added** `GET` and `POST /ops/coupons/`, `GET` and `PATCH /ops/coupons/{id}/`,
+  `POST /ops/coupons/{id}/activate|pause|resume|end/`, `GET /ops/coupons/{id}/uses/` and
+  `GET /ops/coupons/booking-types/`. Create, edit, activate and resume need a recent step-up;
+  pause and end do not.
+- A refused change is a `409` with `coupon_wrong_status`, `coupon_rules_locked` or
+  `coupon_limit_below_used`.
+
 ## 1.140.0 - Pricing and GST: tax on top of the price (15 December 2026)
 
 Fixed-price home visits can now charge GST on top of the price, instead of inside it. A client

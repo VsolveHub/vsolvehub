@@ -68,6 +68,7 @@ function paymentAttempt(
     amount: money(250000),
     wallet_reserved_paise: 0,
     coins_burned: 0,
+    coupon_discount_paise: 0,
     coin_discount_paise: 0,
     razorpay_amount_paise: 250000,
     expires_at: null,

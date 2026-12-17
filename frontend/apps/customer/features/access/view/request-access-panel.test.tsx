@@ -105,6 +105,9 @@ function visitPlanState(
 const checkout: Schemas["AccessCheckout"] = {
   payment_attempt_id: "attempt-1",
   amount_paise: 9900,
+  coupon_discount_paise: 0,
+  coin_discount_paise: 0,
+  razorpay_amount_paise: 9900,
   currency: "INR",
   provider: "fake",
   provider_order_id: "fake_order_attempt_1",

@@ -106,6 +106,9 @@ function state(
 const checkout: Schemas["AccessCheckout"] = {
   payment_attempt_id: "attempt-new",
   amount_paise: 15_000,
+  coupon_discount_paise: 0,
+  coin_discount_paise: 0,
+  razorpay_amount_paise: 15_000,
   currency: "INR",
   provider: "fake",
   provider_order_id: "fake_order_attempt_new",
