@@ -26,6 +26,7 @@ import { crewLineOf } from "./crew-dispatch-panel";
 import { OfferHeldScreen } from "./offer-held-screen";
 import { RateTermsLink } from "./rate-terms-sheet";
 import { useCrewBookingTerms } from "./use-crew-booking-terms";
+import { feeAmountChangedNotice, useFeePayBox } from "./use-fee-pay-box";
 
 /**
  * A3 · 3 — the booking-fee checkout, as an addressable screen for the held offer.
@@ -56,6 +57,10 @@ export function BookCrewFeeScreen({ requirementId, requestHref: requestHrefProp 
   const booking = state?.booking ?? null;
   const phase = state === null ? null : bookingPhase(state);
   const holdCountdown = useServerCountdown(booking?.hold_expires_at ?? null);
+  const feeBox = useFeePayBox(
+    requirementId,
+    phase === "offer_held" && !(holdCountdown !== null && holdCountdown.isExpired),
+  );
 
   // Nothing is held and nothing confirmed: the request draws whatever is true now.
   const belongsOnRequest = state !== null && booking !== null && phase !== "offer_held" && phase !== "confirmed";
@@ -77,9 +82,14 @@ export function BookCrewFeeScreen({ requirementId, requestHref: requestHrefProp 
   }
 
   function payBookingFee() {
-    if (state === null || booking === null) return;
+    if (state === null || booking === null || feeBox.funding === null) return;
     checkout.mutate(
-      { requirementId, bookingId: booking.id, isRetryAfterFailure: bookingFeePhase(state) === "failed" },
+      {
+        requirementId,
+        bookingId: booking.id,
+        isRetryAfterFailure: bookingFeePhase(state) === "failed",
+        funding: feeBox.funding,
+      },
       {
         onSuccess: (started) => {
           // Paying under the terms notice is the acceptance; record exactly what it named.
@@ -89,7 +99,10 @@ export function BookCrewFeeScreen({ requirementId, requestHref: requestHrefProp 
           );
           void handOff(String(started.payment_attempt_id));
         },
-        onError: () => void rateQuery.refetch(),
+        onError: () => {
+          void rateQuery.refetch();
+          void feeBox.refresh();
+        },
       },
     );
   }
@@ -186,11 +199,16 @@ export function BookCrewFeeScreen({ requirementId, requestHref: requestHrefProp 
       }}
       onBack={goBack}
       termsNotice={<AcceptanceNotice action="paying" documents={termsDocuments} />}
+      payBox={feeBox.payBox}
+      payText={feeBox.label(moment, view.bookingFeeLabel)}
+      payDisabled={feeBox.funding === null}
       notice={
         // A refused checkout almost always means the hold moved on; the re-read already says so.
-        isBookingFeeNotChargeable(refusalError) ? null : (
-          <AccessRefusal error={refusalError} attempting="pay the booking fee" />
-        )
+        isBookingFeeNotChargeable(refusalError)
+          ? null
+          : (feeAmountChangedNotice(refusalError) ?? (
+              <AccessRefusal error={refusalError} attempting="pay the booking fee" />
+            ))
       }
     />
   );
