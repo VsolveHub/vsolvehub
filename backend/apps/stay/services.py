@@ -1,6 +1,6 @@
 import calendar
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
@@ -661,9 +661,8 @@ def create_property(
         latitude=pin[0] if pin else None,
         longitude=pin[1] if pin else None,
         moderation_status=Property.ModerationStatus.DRAFT,
-        # "Share my number when a customer unlocks" is on by default; the owner turns it off on
-        # the property, which pauses the listing until they turn it back on.
-        contact_consent_at=timezone.now(),
+        # Asked once, when the owner first publishes; later properties carry the same answer.
+        contact_consent_at=host_contact_consent(host),
         structured_fields=fields,
         managed_floors=["Ground floor", *[f"Floor {index}" for index in range(1, total_floors)]]
         if total_floors
@@ -1069,30 +1068,33 @@ def upcoming_booking_count(*, unit: Unit | None = None, prop: Property | None = 
     return int(reservations + offline + legacy)
 
 
-@transaction.atomic
-@transaction.atomic
-def set_contact_consent(*, prop: Property, host: Any, consent: bool) -> Property:
-    """The owner agrees, or stops agreeing, to share their contact with customers who unlock.
+def host_contact_consent(host: Any) -> datetime | None:
+    """When this owner agreed to share their number with customers who unlock, or ``None``.
 
-    Without it a listing cannot go live, so withdrawing it pauses a live listing. Customers who
-    already unlocked this owner keep what they were shown.
+    The owner is asked once. Every property of theirs, now and later, carries that answer.
+    """
+    return (
+        Property.objects.filter(host=host, contact_consent_at__isnull=False)
+        .order_by("contact_consent_at")
+        .values_list("contact_consent_at", flat=True)
+        .first()
+    )
+
+
+@transaction.atomic
+def share_host_contact(*, host: Any) -> None:
+    """The owner agrees, once and for all their properties, to share their number on unlock.
+
+    There is no way back from here for the owner: a listing only works when guests can call.
     """
     _require_stay_capability(host)
-    if prop.host_id != host.id:
-        raise PermissionError("Not your property.")
-    prop = Property.objects.select_for_update().get(id=prop.id)
-    updates = ["contact_consent_at", "updated_at"]
-    if consent:
-        prop.contact_consent_at = prop.contact_consent_at or timezone.now()
-    else:
-        prop.contact_consent_at = None
-        if prop.listing_status == Property.ListingStatus.LIVE:
-            prop.listing_status = Property.ListingStatus.PAUSED
-            updates.append("listing_status")
-    prop.save(update_fields=updates)
-    return prop
+    agreed_at = host_contact_consent(host) or timezone.now()
+    Property.objects.filter(host=host, contact_consent_at__isnull=True).update(
+        contact_consent_at=agreed_at
+    )
 
 
+@transaction.atomic
 def set_property_listing(*, prop: Property, host: Any, action: str) -> Property:
     """The host's own visibility switch: pause, resume, archive or restore.
 
@@ -3164,11 +3166,10 @@ _active_stay_subscription = active_stay_subscription
 
 
 def assert_stay_subscription_capacity(prop: Property) -> None:
-    """Free hosts may have a few active properties; Growth Host lifts the limit."""
+    """Free hosts may have a few active properties; paid plans raise the limit."""
     assert_property_capacity(prop)
 
 
-@transaction.atomic
 def plan_period_price(plan: StaySubscriptionPlan, period: str) -> tuple[int, int] | None:
     """(price before GST, days) of a plan for a period, or ``None`` when it is not sold so."""
     periods: dict[str, tuple[int | None, int]] = {
@@ -3211,13 +3212,13 @@ def start_stay_trial(*, host: PartnerProfile) -> StaySubscription:
 
     _require_stay_capability(host)
     PartnerProfile.objects.select_for_update().filter(pk=host.pk).first()
+    row = get_settings()
+    if row.trial_plan is None or not row.trial_days:
+        raise StayStateError("There is no free trial right now.", code="trial_unavailable")
     if not trial_available(host):
         raise StayStateError("The free trial has already been used.", code="trial_used")
     if active_stay_subscription(host) is not None:
         raise StayStateError("You already have a plan running.", code="plan_already_active")
-    row = get_settings()
-    if row.trial_plan is None:
-        raise StayStateError("There is no free trial right now.", code="trial_unavailable")
     now = timezone.now()
     sub = StaySubscription.objects.create(
         host=host,
@@ -3234,6 +3235,7 @@ def start_stay_trial(*, host: PartnerProfile) -> StaySubscription:
     return sub
 
 
+@transaction.atomic
 def start_stay_subscription_purchase(
     *,
     host: PartnerProfile,

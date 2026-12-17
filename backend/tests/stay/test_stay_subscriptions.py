@@ -50,10 +50,12 @@ FREE_LIMIT = 1
 GROWTH_PRICE = 39900
 GROWTH_TOTAL = 47082  # 39900 + 18% GST (7182)
 GROWTH_PROPERTIES = 3
-PREMIUM_SLOTS = 1
+GROWTH_SLOTS = 1
+PREMIUM_SLOTS = 3
 GRACE_DAYS = 0
-SLOT_PRICE = 29900
-SLOT_TOTAL = 35282  # 29900 + 18% GST (5382)
+SLOT_PRICE = 9900
+SLOT_TOTAL = 11682  # 9900 + 18% GST (1782)
+WEEK_TOTAL = 4602  # 3900 + 18% GST (702)
 
 
 def _growth() -> StaySubscriptionPlan:
@@ -76,7 +78,12 @@ def _draft(world, title: str) -> Property:
 
 
 def _live(world, title: str) -> Property:
-    return submit_property(prop=_draft(world, title), host=world["host"])
+    """Published, and approved: a host's first listing waits for Operations."""
+    prop = submit_property(prop=_draft(world, title), host=world["host"])
+    if prop.moderation_status == Property.ModerationStatus.PENDING:
+        prop.moderation_status = Property.ModerationStatus.APPROVED
+        prop.save(update_fields=("moderation_status", "updated_at"))
+    return prop
 
 
 def _subscribe(
@@ -127,9 +134,10 @@ def test_seeded_plans_match_the_client_terms():
     assert growth.max_properties == GROWTH_PROPERTIES
     assert growth.max_rooms == 30
     assert "priority_listing" in growth.capabilities
+    assert _growth().included_featured_slots == GROWTH_SLOTS
     assert _premium().included_featured_slots == PREMIUM_SLOTS
-    # The old Growth Host is retired: hidden from new owners, kept for current subscribers.
-    assert not StaySubscriptionPlan.objects.get(code="growth-host").is_active
+    # The old Growth Host was never bought here, so it is gone rather than only switched off.
+    assert not StaySubscriptionPlan.objects.filter(code="growth-host").exists()
 
 
 def test_free_host_lists_one_property_then_must_upgrade(world):
@@ -204,6 +212,24 @@ def test_premium_issues_its_included_featured_listing(world):
     assert {slot.ends_at for slot in included} == {sub.grace_ends_at}
 
 
+def test_moving_to_a_smaller_plan_keeps_only_its_slots(world):
+    _pay_growth(world, _premium())
+    assert _active_included(world).count() == PREMIUM_SLOTS
+
+    second = _pay_growth(world, _growth())
+
+    assert _active_included(world).count() == GROWTH_SLOTS
+    assert _active_included(world).get().subscription_id == second.id
+
+
+def _active_included(world):
+    return StayFeaturedSlot.objects.filter(
+        host=world["host"],
+        source=StayFeaturedSlot.Source.INCLUDED,
+        status=StayFeaturedSlot.Status.ACTIVE,
+    )
+
+
 def test_renewing_early_keeps_the_days_left_and_the_slots(world):
     first = _pay_growth(world, _premium())
     prop = _live(world, "Featured")
@@ -223,7 +249,9 @@ def test_renewing_early_keeps_the_days_left_and_the_slots(world):
 
 
 def test_inactive_plan_cannot_be_bought(world):
-    plan = StaySubscriptionPlan.objects.get(code="growth-host")
+    plan = _growth()
+    plan.is_active = False
+    plan.save(update_fields=("is_active",))
 
     with pytest.raises(StayStateError) as exc:
         start_stay_subscription_purchase(host=world["host"], plan=plan, idempotency_key="x")
@@ -313,6 +341,28 @@ def _active_slot(world) -> StayFeaturedSlot:
     complete_featured_slot_payment(payment_attempt_id=slot.payment_attempt_id)
     slot.refresh_from_db()
     return slot
+
+
+def test_a_week_slot_costs_less_and_ends_after_seven_days(world):
+    _live(world, "One")
+
+    slot = start_featured_slot_purchase(host=world["host"], idempotency_key="w1", days=7)
+    assert slot.payment_attempt.amount_paise == WEEK_TOTAL
+    complete_featured_slot_payment(payment_attempt_id=slot.payment_attempt_id)
+    slot.refresh_from_db()
+    assert slot.ends_at - slot.starts_at == timedelta(days=7)
+
+
+def test_leaving_the_month_payment_and_picking_a_week_charges_for_a_week(world):
+    _live(world, "One")
+    month = start_featured_slot_purchase(host=world["host"], idempotency_key="m1", days=30)
+
+    week = start_featured_slot_purchase(host=world["host"], idempotency_key="w1", days=7)
+    again = start_featured_slot_purchase(host=world["host"], idempotency_key="w2", days=7)
+
+    assert week.id != month.id
+    assert week.payment_attempt.amount_paise == WEEK_TOTAL
+    assert again.id == week.id
 
 
 def test_free_host_can_buy_one_slot_per_live_property(world):
@@ -416,9 +466,12 @@ def test_partner_plan_view_reports_usage_and_prices(world):
     assert body["featured_slot_price_paise"] == SLOT_PRICE
     assert [plan["code"] for plan in body["available_plans"]] == ["starter", "growth", "premium"]
     assert [option["days"] for option in body["featured_options"]] == [7, 30]
-    assert body["featured_options"][1]["total_paise"] == SLOT_TOTAL
-    assert body["trial_available"] is True
-    assert body["trial_plan_name"] == "Starter"
+    assert [option["total_paise"] for option in body["featured_options"]] == [
+        WEEK_TOTAL,
+        SLOT_TOTAL,
+    ]
+    assert body["trial_available"] is False
+    assert body["trial_plan_name"] == ""
     growth = next(plan for plan in body["available_plans"] if plan["code"] == "growth")
     assert [row["period"] for row in growth["period_prices"]] == ["MONTHLY", "QUARTERLY", "ANNUAL"]
     assert growth["period_prices"][0]["total_paise"] == GROWTH_TOTAL
@@ -512,6 +565,9 @@ def _captured(attempt: PaymentAttempt) -> None:
 def test_host_sees_what_they_paid_for_plans_and_slots(world):
     _live(world, "One")
     sub = _pay_growth(world)
+    # One property for Growth's own slot, one for the bought slot, one for the unpaid one.
+    _live(world, "Two")
+    _live(world, "Three")
     _captured(sub.payment_attempt)
     slot = _active_slot(world)
     _captured(slot.payment_attempt)
@@ -528,3 +584,14 @@ def test_host_sees_what_they_paid_for_plans_and_slots(world):
     assert plan_row["refunded_paise"] == 0
     assert plan_row["reference"].startswith("pay_")
     assert rows[0]["amount_paise"] == SLOT_TOTAL
+
+
+@pytest.mark.parametrize(
+    "purchase", [start_featured_slot_purchase, start_stay_subscription_purchase]
+)
+def test_purchases_open_their_own_transaction(purchase):
+    """The other tests already run inside one, so they cannot notice a missing decorator.
+
+    Without it the host row lock fails for every real request.
+    """
+    assert hasattr(purchase, "__wrapped__")

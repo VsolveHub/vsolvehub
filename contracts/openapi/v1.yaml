@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.143.0
+  version: 1.144.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -43883,8 +43883,8 @@ components:
           format: date-time
           readOnly: true
           nullable: true
-          description: When the owner agreed to share their contact on unlock. Required
-            to go live.
+          description: When the owner agreed to share their contact on unlock. Asked
+            once per owner and carried by all their properties. Required to go live.
       required:
       - amenities
       - area_latitude
@@ -48637,8 +48637,8 @@ components:
           format: date-time
           readOnly: true
           nullable: true
-          description: When the owner agreed to share their contact on unlock. Required
-            to go live.
+          description: When the owner agreed to share their contact on unlock. Asked
+            once per owner and carried by all their properties. Required to go live.
         managed_floors:
           type: array
           items:

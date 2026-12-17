@@ -35,7 +35,7 @@ from apps.stay.services import (
     complete_stay_subscription_payment,
     create_property,
     public_properties,
-    set_contact_consent,
+    share_host_contact,
     start_stay_subscription_purchase,
     start_stay_trial,
     submit_property,
@@ -60,7 +60,12 @@ def _draft(world, title: str = "Stay") -> Property:
 
 
 def _live(world, title: str = "Stay") -> Property:
-    return submit_property(prop=_draft(world, title), host=world["host"])
+    """Published, and approved: a host's first listing waits for Operations."""
+    prop = submit_property(prop=_draft(world, title), host=world["host"])
+    if prop.moderation_status == Property.ModerationStatus.PENDING:
+        prop.moderation_status = Property.ModerationStatus.APPROVED
+        prop.save(update_fields=("moderation_status", "updated_at"))
+    return prop
 
 
 def _unit(prop: Property) -> Unit:
@@ -147,7 +152,21 @@ def test_a_period_the_plan_is_not_sold_for_is_refused(world):
     assert exc.value.code == "period_unavailable"
 
 
+def _offer_trial() -> None:
+    """Operations turns the trial on in settings; it is off by default."""
+    StayMonetizationSettings.objects.filter(pk=1).update(trial_plan=_plan("starter"))
+
+
+def test_no_free_trial_is_offered(world):
+    assert trial_available(world["host"]) is False
+
+    with pytest.raises(StayStateError) as exc:
+        start_stay_trial(host=world["host"])
+    assert exc.value.code == "trial_unavailable"
+
+
 def test_the_free_trial_runs_once_per_owner(world):
+    _offer_trial()
     assert trial_available(world["host"]) is True
 
     sub = start_stay_trial(host=world["host"])
@@ -165,6 +184,7 @@ def test_the_free_trial_runs_once_per_owner(world):
 
 
 def test_no_trial_while_a_paid_plan_runs(world):
+    _offer_trial()
     sub = start_stay_subscription_purchase(
         host=world["host"], plan=_plan("growth"), idempotency_key=uuid.uuid4().hex
     )
@@ -176,6 +196,7 @@ def test_no_trial_while_a_paid_plan_runs(world):
 
 
 def test_trial_endpoint_starts_it_and_the_plan_view_stops_offering_it(world):
+    _offer_trial()
     client = _client(world["host_user"], "partner")
 
     started = client.post("/api/v1/partner/stays/subscription/trial")
@@ -225,64 +246,63 @@ def test_rooms_of_a_draft_do_not_count(world):
 # --- owner consent ----------------------------------------------------------------------------
 
 
-def test_a_new_listing_shares_the_number_by_default(world):
-    assert _draft(world).contact_consent_at is not None
-
-
-def test_a_listing_without_consent_cannot_go_live(world):
+@pytest.mark.contact_consent
+def test_a_first_listing_cannot_go_live_until_the_owner_agrees(world):
     prop = _draft(world)
-    Property.objects.filter(id=prop.id).update(contact_consent_at=None)
-    prop.refresh_from_db()
+    assert prop.contact_consent_at is None
 
     with pytest.raises(StayStateError) as exc:
         submit_property(prop=prop, host=world["host"])
     assert exc.value.code == "contact_consent_required"
 
 
-def test_withdrawing_consent_pauses_a_live_listing_and_giving_it_back_allows_resume(world):
-    prop = _live(world)
+@pytest.mark.contact_consent
+def test_agreeing_once_covers_every_property_now_and_later(world):
+    first, second = _draft(world, "One"), _draft(world, "Two")
 
-    paused = set_contact_consent(prop=prop, host=world["host"], consent=False)
+    share_host_contact(host=world["host"])
 
-    assert paused.contact_consent_at is None
-    assert paused.listing_status == Property.ListingStatus.PAUSED
-    given = set_contact_consent(prop=paused, host=world["host"], consent=True)
-    assert given.contact_consent_at is not None
-    assert given.listing_status == Property.ListingStatus.PAUSED
+    first.refresh_from_db()
+    second.refresh_from_db()
+    later = _draft(world, "Three")
+    assert first.contact_consent_at is not None
+    assert second.contact_consent_at == first.contact_consent_at
+    assert later.contact_consent_at == first.contact_consent_at
 
 
-def test_consent_endpoints_switch_it_for_the_owner_only(world):
-    prop = _live(world)
+@pytest.mark.contact_consent
+def test_the_owner_can_agree_but_not_switch_it_off(world):
+    prop = _draft(world)
     owner = _client(world["host_user"], "partner")
     stranger = User.objects.create(phone_number="+919955551002", full_name="Other Host")
+    url = f"/api/v1/partner/stays/properties/{prop.id}"
 
-    off = owner.post(f"/api/v1/partner/stays/properties/{prop.id}/stop-sharing-contact")
-    on = owner.post(f"/api/v1/partner/stays/properties/{prop.id}/share-contact")
-    other = _client(stranger, "partner").post(
-        f"/api/v1/partner/stays/properties/{prop.id}/stop-sharing-contact"
-    )
+    other = _client(stranger, "partner").post(f"{url}/share-contact")
+    on = owner.post(f"{url}/share-contact")
+    off = owner.post(f"{url}/stop-sharing-contact")
 
-    assert off.status_code == status.HTTP_200_OK
-    assert off.data["contact_consent_at"] is None
-    assert off.data["listing_status"] == "PAUSED"
-    assert on.data["contact_consent_at"] is not None
     assert other.status_code in {403, 404}
+    assert on.status_code == status.HTTP_200_OK
+    assert on.data["contact_consent_at"] is not None
+    assert off.status_code == status.HTTP_400_BAD_REQUEST
+    prop.refresh_from_db()
+    assert prop.contact_consent_at is not None
 
 
 # --- featured options -------------------------------------------------------------------------
 
 
-def test_a_seven_day_featured_listing_costs_the_short_price_plus_gst(world):
+def test_an_extra_featured_slot_costs_99_plus_gst_for_thirty_days(world):
     _live(world)
 
-    slot = start_featured_slot_purchase(host=world["host"], idempotency_key="f7", days=7)
+    slot = start_featured_slot_purchase(host=world["host"], idempotency_key="f30", days=30)
     assert slot.payment_attempt.amount_paise == 9900 + 1782
-    assert (slot.days, slot.base_paise, slot.gst_paise) == (7, 9900, 1782)
+    assert (slot.days, slot.base_paise, slot.gst_paise) == (30, 9900, 1782)
 
     complete_featured_slot_payment(payment_attempt_id=slot.payment_attempt_id)
     slot.refresh_from_db()
     assert slot.status == StayFeaturedSlot.Status.ACTIVE
-    assert slot.ends_at - slot.starts_at == timedelta(days=7)
+    assert slot.ends_at - slot.starts_at == timedelta(days=30)
 
 
 def test_a_featured_length_that_is_not_offered_is_refused(world):
@@ -299,13 +319,13 @@ def test_featured_purchase_endpoint_takes_the_days(world):
 
     response = client.post(
         "/api/v1/partner/stays/featured-slots",
-        {"days": 7},
+        {"days": 30},
         format="json",
-        HTTP_IDEMPOTENCY_KEY="f7-api",
+        HTTP_IDEMPOTENCY_KEY="f30-api",
     )
 
     assert response.status_code == status.HTTP_201_CREATED
-    assert response.data["days"] == 7
+    assert response.data["days"] == 30
 
 
 # --- Ops change history -----------------------------------------------------------------------

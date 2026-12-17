@@ -338,21 +338,23 @@ export function PropertyCard({
                 {t("stays.plans.unlocks30d", { n: property.unlocks_30d })}
               </p>
             ) : null}
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={Boolean(property.contact_consent_at)}
-                disabled={act.isPending}
-                onChange={(e) => act.mutate(e.target.checked ? "share-contact" : "stop-sharing-contact")}
-              />
-              <span>
-                <span className="font-semibold text-text">{t("stays.consent.label")}</span>
-                <span className="block text-xs text-text-secondary">
-                  {property.contact_consent_at ? t("stays.consent.onHelp") : t("stays.consent.offHelp")}
+            {/* Asked once per owner, normally at the first publish. Here only for an approved
+                listing whose owner has not agreed, which could not go live otherwise. */}
+            {approved && !archived && !property.contact_consent_at ? (
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={false}
+                  disabled={act.isPending}
+                  onChange={() => act.mutate("share-contact")}
+                />
+                <span>
+                  <span className="font-semibold text-text">{t("stays.consent.label")}</span>
+                  <span className="block text-xs text-text-secondary">{t("stays.consent.setupHelp")}</span>
                 </span>
-              </span>
-            </label>
+              </label>
+            ) : null}
             {(property.moderation_status === "REJECTED" || property.moderation_status === "REMOVED") &&
             property.moderation_reason ? (
               <p className="text-sm text-danger-text">{property.moderation_reason}</p>

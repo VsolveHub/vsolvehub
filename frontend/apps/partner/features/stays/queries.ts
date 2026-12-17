@@ -281,8 +281,7 @@ export type StayPropertyAction =
   | "resume"
   | "archive"
   | "restore"
-  | "share-contact"
-  | "stop-sharing-contact";
+  | "share-contact";
 
 export async function partnerStayPropertyAction(
   propertyId: string,

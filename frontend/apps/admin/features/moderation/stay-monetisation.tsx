@@ -16,30 +16,29 @@ import {
 import { useState, type FormEvent } from "react";
 
 import { rupeesToPaise } from "./model/bookings";
-import { fetchOpsStayPlans } from "./queries";
 import {
   CONTACT_PLANS_KEY,
   PRICING_HISTORY_KEY,
-  SETTINGS_KEY,
   SUBSCRIPTIONS_KEY,
   UNLOCKS_KEY,
   createContactPlan,
   fetchContactPlans,
   fetchPricingHistoryPage,
-  fetchSettings,
   fetchSubscriptionsPage,
   fetchUnlocksPage,
   replaceUnlockCredit,
   updateContactPlan,
-  updateSettings,
   type ContactPlanBody,
-  type MonetisationSettings,
   type OpsContactPlan,
 } from "./stay-monetisation-queries";
-
-function wholeNumber(raw: string): number | null {
-  return /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : null;
-}
+import { StayPlans } from "./stay-plans";
+import {
+  FreeListingRule,
+  GstRule,
+  GuestContactRules,
+  HostPlanRules,
+  wholeNumber,
+} from "./stay-rules";
 
 function dateText(value: string | null | undefined): string {
   return value
@@ -51,18 +50,38 @@ function dateText(value: string | null | undefined): string {
     : "—";
 }
 
-/**
- * Everything Ops tunes about Stays money besides host plans: the plans guests buy to see owner
- * contacts, the rule numbers, contacts guests reported as wrong, and who is paying.
- */
-export function StayMonetisation() {
+/** Guests: what they see free, what they can buy, and the numbers they reported as wrong. */
+export function GuestContacts() {
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
+      <p className="text-sm text-text-secondary">
+        Guests can see every property, but the owner&apos;s number stays hidden until they unlock it.
+      </p>
+      <GuestContactRules />
       <ContactPlans />
-      <Rules />
-      <PricingHistory />
-      <ReportedContacts />
+      <UnlockedContacts />
+    </div>
+  );
+}
+
+/** Owners: what is free, the plans they can buy, the rules around them, and who is paying. */
+export function HostPlans() {
+  return (
+    <div className="flex flex-col gap-6">
+      <FreeListingRule />
+      <StayPlans />
+      <HostPlanRules />
       <Subscriptions />
+    </div>
+  );
+}
+
+/** GST covers guests and owners alike, so it sits with the record of every change. */
+export function GstAndHistory() {
+  return (
+    <div className="flex flex-col gap-6">
+      <GstRule />
+      <PricingHistory />
     </div>
   );
 }
@@ -157,6 +176,7 @@ function ContactPlans() {
     onSuccess: () => {
       setEditing(null);
       void qc.invalidateQueries({ queryKey: CONTACT_PLANS_KEY });
+      void qc.invalidateQueries({ queryKey: PRICING_HISTORY_KEY });
     },
     onError: (err: unknown) => setError(friendlyErrorMessage(err)),
   });
@@ -174,11 +194,11 @@ function ContactPlans() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-navy-900">
-            Guest contact plans
+            Contact plans guests can buy
           </h2>
           <p className="text-sm text-text-secondary">
-            What guests pay to see owner numbers after their free contacts. A
-            new price applies to new purchases only.
+            For guests who have used their free contacts. A new price applies to
+            new purchases only.
           </p>
         </div>
         <Button variant="outline" onClick={() => open("new")}>
@@ -310,248 +330,6 @@ function ContactPlans() {
   );
 }
 
-// --- rules -------------------------------------------------------------------------------------
-
-export type RulesDraft = {
-  free: string;
-  daily: string;
-  properties: string;
-  rooms: string;
-  grace: string;
-  trialPlan: string;
-  trialDays: string;
-  gstOn: boolean;
-  gstRate: string;
-  slotPrice: string;
-  slotDays: string;
-  shortPrice: string;
-  shortDays: string;
-};
-
-type RulesBody = Partial<Omit<MonetisationSettings, "updated_at">>;
-
-function rulesFrom(settings: MonetisationSettings): RulesDraft {
-  return {
-    free: String(settings.free_contacts ?? 2),
-    daily: String(settings.daily_unlock_limit ?? 20),
-    properties: String(settings.free_property_limit ?? 1),
-    rooms: String(settings.free_room_limit ?? 2),
-    grace: String(settings.grace_days ?? 0),
-    trialPlan: settings.trial_plan ?? "",
-    trialDays: String(settings.trial_days ?? 30),
-    gstOn: settings.gst_enabled ?? true,
-    gstRate: String((settings.gst_rate_bps ?? 1800) / 100),
-    slotPrice: String((settings.featured_slot_price_paise ?? 0) / 100),
-    slotDays: String(settings.featured_slot_days ?? 30),
-    shortPrice: String((settings.featured_short_price_paise ?? 0) / 100),
-    shortDays: String(settings.featured_short_days ?? 0),
-  };
-}
-
-/** The rules form, checked and turned into the request body, or the first thing to fix. */
-export function validateRules(
-  draft: RulesDraft,
-): { body: RulesBody } | { error: string } {
-  const zeroOk = {
-    free_contacts: wholeNumber(draft.free),
-    free_property_limit: wholeNumber(draft.properties),
-    free_room_limit: wholeNumber(draft.rooms),
-    grace_days: wholeNumber(draft.grace),
-    trial_days: wholeNumber(draft.trialDays),
-  };
-  const aboveZero = {
-    daily_unlock_limit: wholeNumber(draft.daily),
-    featured_slot_price_paise: rupeesToPaise(draft.slotPrice),
-    featured_slot_days: wholeNumber(draft.slotDays),
-    featured_short_price_paise: rupeesToPaise(draft.shortPrice),
-    featured_short_days: wholeNumber(draft.shortDays),
-  };
-  if (Object.values(zeroOk).some((value) => value === null)) {
-    return { error: "Every number is a whole number, 0 or more. Prices are in rupees." };
-  }
-  if (Object.values(aboveZero).some((value) => value === null || value <= 0)) {
-    return {
-      error:
-        "The daily unlock limit and both featured options need a number above 0.",
-    };
-  }
-  const rate = Number(draft.gstRate.trim());
-  if (!/^\d+(\.\d{1,2})?$/.test(draft.gstRate.trim()) || rate > 50) {
-    return { error: "Type the GST rate in percent, for example 18." };
-  }
-  return {
-    body: {
-      ...(zeroOk as Record<keyof typeof zeroOk, number>),
-      ...(aboveZero as Record<keyof typeof aboveZero, number>),
-      gst_enabled: draft.gstOn,
-      gst_rate_bps: Math.round(rate * 100),
-      trial_plan: draft.trialPlan || null,
-    },
-  };
-}
-
-function Rules() {
-  const qc = useQueryClient();
-  const settings = useQuery({ queryKey: SETTINGS_KEY, queryFn: fetchSettings });
-  const plans = useQuery({ queryKey: ["ops-stay-plans"], queryFn: fetchOpsStayPlans });
-  const [draft, setDraft] = useState<RulesDraft | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const save = useMutation({
-    mutationFn: updateSettings,
-    onSuccess: (data) => {
-      qc.setQueryData(SETTINGS_KEY, data);
-      void qc.invalidateQueries({ queryKey: PRICING_HISTORY_KEY });
-      setDraft(null);
-      setSaved(true);
-    },
-    onError: (err: unknown) => setError(friendlyErrorMessage(err)),
-  });
-
-  if (!settings.data) {
-    return settings.error ? (
-      <p className="text-sm text-danger-text">
-        {friendlyErrorMessage(settings.error)}
-      </p>
-    ) : null;
-  }
-  const current = draft ?? rulesFrom(settings.data);
-  const set = (patch: Partial<RulesDraft>) => {
-    setSaved(false);
-    setDraft({ ...current, ...patch });
-  };
-
-  function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    const checked = validateRules(current);
-    if ("error" in checked) return setError(checked.error);
-    setError(null);
-    save.mutate(checked.body);
-  }
-
-  const groups: [string, [keyof RulesDraft, string, string][]][] = [
-    [
-      "Free use",
-      [
-        ["free", "Free owner contacts per customer", "Once, for life. 0 = none"],
-        ["daily", "Contacts a customer can unlock a day", "Stops scraping"],
-        ["properties", "Free properties per owner", "Live or in review"],
-        ["rooms", "Free rooms per owner", "Across live properties"],
-        ["grace", "Days after a plan ends before it drops to free", "0 = the same day"],
-      ],
-    ],
-    [
-      "Featured listing",
-      [
-        ["slotPrice", "Long option price (₹)", "Before GST"],
-        ["slotDays", "Long option days", "For example 30"],
-        ["shortPrice", "Short option price (₹)", "Before GST"],
-        ["shortDays", "Short option days", "For example 7"],
-      ],
-    ],
-  ];
-
-  return (
-    <section className="flex flex-col gap-3">
-      <div>
-        <h2 className="text-lg font-bold text-navy-900">Rules</h2>
-        <p className="text-sm text-text-secondary">
-          Changes apply from now on. Customers and owners keep what they already
-          paid for. Every change is kept in the change history below.
-        </p>
-      </div>
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
-        {groups.map(([title, fields]) => (
-          <fieldset key={title} className="flex flex-col gap-3">
-            <legend className="mb-2 text-sm font-semibold text-navy-900">
-              {title}
-            </legend>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {fields.map(([key, label, hint]) => (
-                <Field key={key} label={label} description={hint}>
-                  <Input
-                    inputMode="numeric"
-                    value={String(current[key])}
-                    onChange={(e) => set({ [key]: e.target.value })}
-                  />
-                </Field>
-              ))}
-            </div>
-          </fieldset>
-        ))}
-        <fieldset className="flex flex-col gap-3">
-          <legend className="mb-2 text-sm font-semibold text-navy-900">
-            Free trial for new owners
-          </legend>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Plan to try" description="Once per owner. None = no trial">
-              <select
-                className="h-10 rounded-md border border-border bg-surface px-3 text-sm"
-                value={current.trialPlan}
-                onChange={(e) => set({ trialPlan: e.target.value })}
-              >
-                <option value="">No trial</option>
-                {plans.data
-                  ?.filter((plan) => plan.is_active)
-                  .map((plan) => (
-                    <option key={plan.id} value={plan.id}>
-                      {plan.name}
-                    </option>
-                  ))}
-              </select>
-            </Field>
-            <Field label="Trial days" description="For example 30">
-              <Input
-                inputMode="numeric"
-                value={current.trialDays}
-                onChange={(e) => set({ trialDays: e.target.value })}
-              />
-            </Field>
-          </div>
-        </fieldset>
-        <fieldset className="flex flex-col gap-3">
-          <legend className="mb-2 text-sm font-semibold text-navy-900">GST</legend>
-          <div className="grid items-end gap-3 sm:grid-cols-3">
-            <label className="flex h-10 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={current.gstOn}
-                onChange={(e) => set({ gstOn: e.target.checked })}
-              />
-              Add GST to every Stays charge
-            </label>
-            <Field label="GST rate (%)" description="Shown to buyers before they pay">
-              <Input
-                inputMode="decimal"
-                value={current.gstRate}
-                disabled={!current.gstOn}
-                onChange={(e) => set({ gstRate: e.target.value })}
-              />
-            </Field>
-          </div>
-        </fieldset>
-        <div className="flex items-center gap-3">
-          <Button
-            type="submit"
-            loading={save.isPending}
-            disabled={draft === null}
-          >
-            Save rules
-          </Button>
-          {saved ? (
-            <span className="text-sm text-success-text">Saved</span>
-          ) : null}
-          {error ? (
-            <span role="alert" className="text-sm text-danger-text">
-              {error}
-            </span>
-          ) : null}
-        </div>
-      </form>
-    </section>
-  );
-}
-
 // --- change history ----------------------------------------------------------------------------
 
 const FIELD_LABELS: Record<string, string> = {
@@ -562,18 +340,18 @@ const FIELD_LABELS: Record<string, string> = {
   max_rooms: "Rooms",
   included_featured_slots: "Featured slots",
   free_contacts: "Free contacts",
-  daily_unlock_limit: "Daily unlock limit",
+  daily_unlock_limit: "Daily limit",
   free_property_limit: "Free properties",
   free_room_limit: "Free rooms",
-  grace_days: "Grace days",
+  grace_days: "Extra days after a plan ends",
   trial_plan: "Trial plan",
   trial_days: "Trial days",
   gst_enabled: "GST on",
   gst_rate_bps: "GST rate",
-  featured_slot_price_paise: "Featured long price",
-  featured_slot_days: "Featured long days",
-  featured_short_price_paise: "Featured short price",
-  featured_short_days: "Featured short days",
+  featured_slot_price_paise: "Featured price",
+  featured_slot_days: "Featured days",
+  featured_short_price_paise: "Featured second price",
+  featured_short_days: "Featured second days",
   credits: "Contacts",
   validity_days: "Days",
   is_active: "Offered",
@@ -643,9 +421,9 @@ function PricingHistory() {
   );
 }
 
-// --- reported contacts -------------------------------------------------------------------------
+// --- unlocked contacts -------------------------------------------------------------------------
 
-function ReportedContacts() {
+function UnlockedContacts() {
   const qc = useQueryClient();
   const [flagged, setFlagged] = useState(true);
   const rows = usePagedList([...UNLOCKS_KEY, flagged], (cursor) =>
@@ -772,7 +550,7 @@ function Subscriptions() {
       <div>
         <h2 className="text-lg font-bold text-navy-900">Host subscriptions</h2>
         <p className="text-sm text-text-secondary">
-          Paid host plans, newest first.
+          Every plan owners have taken, current and ended, newest first.
         </p>
       </div>
       {rows.error ? (

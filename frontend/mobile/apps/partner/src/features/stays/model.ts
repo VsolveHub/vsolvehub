@@ -133,6 +133,7 @@ export interface StayProperty {
   house_rules?: string;
   structured_fields?: Record<string, unknown>;
   visits_enabled?: boolean;
+  contact_consent_at?: string | null;
   visit_slots?: VisitSlotRow[];
   visit_blocked_dates?: string[];
   reviews?: { rating?: number }[];
@@ -259,7 +260,7 @@ export const STAY_SECTIONS = [
 ] as const;
 export type StaySectionId = (typeof STAY_SECTIONS)[number]["id"];
 
-export type StayPropertyAction = "publish" | "pause" | "resume" | "archive" | "restore";
+export type StayPropertyAction = "publish" | "pause" | "resume" | "archive" | "restore" | "share-contact";
 
 export function formatPaise(paise?: number | null): string {
   if (paise == null) return "₹0";

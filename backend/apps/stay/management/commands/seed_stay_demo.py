@@ -28,7 +28,13 @@ from apps.stay.models import (
     StaySubscriptionPlan,
 )
 from apps.stay.monetisation import _issue_included_slots, get_settings
-from apps.stay.services import create_enquiry, create_property, moderate_property, submit_property
+from apps.stay.services import (
+    create_enquiry,
+    create_property,
+    moderate_property,
+    share_host_contact,
+    submit_property,
+)
 
 User = get_user_model()
 
@@ -340,19 +346,19 @@ class Command(BaseCommand):
             },
         )
 
-        # The demo host is on Growth Host (migration stay.0032 seeds it), so every demo property
-        # can be live and the plan's featured slots are there to try.
-        growth = StaySubscriptionPlan.objects.get(code="growth-host")
+        # The demo host is on Premium, so every demo property can be live and the plan's featured
+        # slots are there to try.
+        premium = StaySubscriptionPlan.objects.get(code="premium")
         now = timezone.now()
         subscription, _ = StaySubscription.objects.update_or_create(
             host=profile,
             status=StaySubscription.Status.ACTIVE,
             defaults={
-                "plan": growth,
+                "plan": premium,
                 "starts_at": now - timedelta(days=1),
-                "ends_at": now + timedelta(days=growth.duration_days - 1),
+                "ends_at": now + timedelta(days=premium.duration_days - 1),
                 "grace_ends_at": now
-                + timedelta(days=growth.duration_days - 1 + get_settings().grace_days),
+                + timedelta(days=premium.duration_days - 1 + get_settings().grace_days),
             },
         )
         _issue_included_slots(subscription)
@@ -372,6 +378,8 @@ class Command(BaseCommand):
                     "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?q=80&w=1200&fit=crop"
                 ],
             )
+            share_host_contact(host=profile)
+            prop.refresh_from_db()
             prop.structured_fields = {
                 "ac": True,
                 "food": True,

@@ -50,7 +50,7 @@ function dateTimeText(value: string | null | undefined): string {
 /**
  * The owner's plan, how much of it is used, the plans to move to (monthly, 3 months or a year),
  * the one free trial and featured listings. Every price, limit and option comes from the server;
- * prices show their GST before the owner pays.
+ * prices show "+ GST"; checkout shows the full amount.
  */
 export function PlanPanel({ properties }: { properties: StayProperty[] }) {
   const t = useT();
@@ -220,7 +220,7 @@ export function PlanPanel({ properties }: { properties: StayProperty[] }) {
             >
               {t("stays.plans.buySlotGst", {
                 days: option.days,
-                price: formatMoney(option.total_paise),
+                price: plusGst(option, t),
               })}
             </Button>
           ))}
@@ -344,7 +344,7 @@ export function PlanStrip() {
           <p className="mt-0.5 text-xs font-semibold text-text">
             {data.trial_available && data.trial_plan_name
               ? t("stays.plans.trialPitch", { plan: data.trial_plan_name, days: data.trial_days })
-              : t("stays.plans.plansFrom", { price: formatMoney(cheapest) })}{" "}
+              : t("stays.plans.plansFrom", { price: plusGst(cheapest, t) })}{" "}
             <Link href={PLAN_TAB_HREF} className="text-text-link underline">
               {t("stays.plans.benefit.seeAll")}
             </Link>
@@ -401,11 +401,17 @@ export function offeredPeriods(plans: Plan[]): PlanPeriod[] {
   return PERIODS.filter((period) => plans.some((plan) => priceFor(plan, period)));
 }
 
-function cheapestMonthly(data: PlanData): number | null {
-  const totals = data.available_plans
-    .map((plan) => priceFor(plan, "MONTHLY")?.total_paise)
-    .filter((total): total is number => typeof total === "number");
-  return totals.length ? Math.min(...totals) : null;
+function cheapestMonthly(data: PlanData): PeriodPrice | null {
+  const prices = data.available_plans
+    .map((plan) => priceFor(plan, "MONTHLY"))
+    .filter((price): price is PeriodPrice => price !== undefined);
+  return prices.sort((a, b) => a.base_paise - b.base_paise)[0] ?? null;
+}
+
+/** "₹99 + GST": the price before GST, with no GST amount or rate (owner decision, 17 December 2026). */
+export function plusGst(price: { base_paise: number; gst_paise: number }, t: Translate): string {
+  const base = formatMoney(price.base_paise);
+  return price.gst_paise > 0 ? `${base} ${t("stays.plans.gstNote")}` : base;
 }
 
 /** What one plan gives, in the owner's words. */
@@ -432,7 +438,7 @@ export function planItems(plan: Plan, t: Translate): string[] {
 
 /**
  * Free and every plan side by side, for the period the owner picks, so they see what they get
- * and the full price with GST before paying.
+ * and its price plus GST.
  */
 function PlanPicker({
   data,
@@ -450,6 +456,8 @@ function PlanPicker({
   if (plans.length === 0) return null;
   const chosen = periods.includes(period) ? period : (periods[0] ?? "MONTHLY");
   const currentId = data.subscription?.plan.id;
+  // The plan with the most featured slots stands out.
+  const mostSlots = Math.max(...plans.map((plan) => plan.included_featured_slots ?? 0));
   const free = [
     t("stays.plans.benefit.freeProperties", { n: data.free_property_limit }),
     t("stays.plans.benefit.freeRooms", { n: data.free_room_limit }),
@@ -491,20 +499,16 @@ function PlanPicker({
             <PlanColumn
               key={plan.id}
               name={plan.name}
-              price={price ? `${formatMoney(price.total_paise)} ${t(PER_KEY[chosen])}` : t("stays.plans.notSold")}
+              price={price ? `${formatMoney(price.base_paise)} ${t(PER_KEY[chosen])}` : t("stays.plans.notSold")}
               note={
                 price && price.gst_paise > 0
-                  ? t("stays.plans.gstNote", {
-                      base: formatMoney(price.base_paise),
-                      gst: formatMoney(price.gst_paise),
-                      rate: price.gst_rate_bps / 100,
-                    })
+                  ? t("stays.plans.gstNote")
                   : undefined
               }
               items={planItems(plan, t)}
               current={plan.id === currentId}
               currentLabel={t("stays.plans.benefit.current")}
-              highlight={plan.included_featured_slots ? true : false}
+              highlight={mostSlots > 0 && plan.included_featured_slots === mostSlots}
               action={
                 price ? (
                   <Button

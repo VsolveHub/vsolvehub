@@ -67,7 +67,7 @@ it("saves a floor as soon as it is tapped", async () => {
 
 it("publishes only after the host confirms the details", async () => {
   mockAction.mockResolvedValue({ ...ready, moderation_status: "PENDING" });
-  await open(ready, "review");
+  await open({ ...ready, contact_consent_at: "2026-12-01T00:00:00Z" }, "review");
 
   const publish = await screen.findByRole("button", { name: /Publish/ });
   await fireEvent.press(publish);
@@ -78,6 +78,22 @@ it("publishes only after the host confirms the details", async () => {
 
   await waitFor(() => expect(mockAction).toHaveBeenCalledWith("p1", "publish"));
   await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/stays/properties/p1/setup?step=done"));
+});
+
+it("asks to share the number on the first publish, for a host who has not agreed", async () => {
+  mockAction.mockResolvedValue({ ...ready, moderation_status: "PENDING" });
+  await open(ready, "review");
+
+  await screen.findByRole("button", { name: /Publish/ });
+  await fireEvent.press(screen.getAllByRole("checkbox")[0]!);
+  await fireEvent.press(screen.getByRole("button", { name: /Publish/ }));
+  expect(mockAction).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getAllByRole("checkbox")[1]!);
+  await fireEvent.press(screen.getByRole("button", { name: /Publish/ }));
+
+  await waitFor(() => expect(mockAction).toHaveBeenLastCalledWith("p1", "publish"));
+  expect(mockAction).toHaveBeenNthCalledWith(1, "p1", "share-contact");
 });
 
 it("saves only what the name page shows", async () => {
