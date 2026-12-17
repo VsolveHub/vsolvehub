@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.145.0)
- * Checksum: 821535a43243ccc5
+ * Checksum: 4910ca2b3d4f50f4
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -49888,7 +49888,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PaymentFundingRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentFundingRequestRequest"];
+                "multipart/form-data": components["schemas"]["PaymentFundingRequestRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {

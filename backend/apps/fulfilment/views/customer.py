@@ -309,7 +309,7 @@ class CustomerAmendmentApproveView(CustomerAmendmentDecisionView):
         tags=[FULFILMENT_TAG],
         operation_id="scope_amendment_approve",
         parameters=[IDEMPOTENCY_KEY_HEADER],
-        request=None,
+        request=PaymentFundingRequestSerializer,
         responses={200: AmendmentApprovalResultSerializer, **_ERRORS_4XX},
     )
     def post(self, request: Request, amendment_id: UUID) -> Response:

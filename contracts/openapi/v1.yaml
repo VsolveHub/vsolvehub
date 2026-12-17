@@ -25868,6 +25868,17 @@ paths:
         required: true
       tags:
       - Fulfilment
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentFundingRequestRequest'
       security:
       - cookieAuth: []
       responses:
