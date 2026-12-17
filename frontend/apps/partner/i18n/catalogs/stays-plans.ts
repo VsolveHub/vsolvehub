@@ -29,8 +29,6 @@ const en: Catalog = {
   "stays.plans.renewsOn": "Ends on {date}",
   "stays.plans.renew": "Renew · {price}",
   "stays.plans.upgrade": "Upgrade · {price}/month",
-  "stays.plans.growthPitch":
-    "Growth Host: list unlimited properties and get {slots} featured slots that show first to guests.",
   "stays.plans.featuredHeading": "Featured properties",
   "stays.plans.buySlot": "Add a slot · {price} for {days} days",
   "stays.plans.featuredHelp":
@@ -76,7 +74,7 @@ const en: Catalog = {
   "stays.plans.trialBadge": "Free trial",
   "stays.plans.trialStart": "Try {plan} free for {days} days",
   "stays.plans.trialPitch": "Try {plan} free for {days} days.",
-  "stays.plans.plansFrom": "Plans from {price} a month, GST included.",
+  "stays.plans.plansFrom": "Plans from {price} a month.",
   "stays.plans.seePlans": "See plans",
   "stays.plans.renewShort": "Renew",
   "stays.plans.buySlotGst": "Feature for {days} days · {price}",
@@ -90,7 +88,7 @@ const en: Catalog = {
   "stays.plans.per.quarterly": "/ 3 months",
   "stays.plans.per.annual": "/ year",
   "stays.plans.notSold": "Not sold for this period",
-  "stays.plans.gstNote": "{base} + {gst} GST ({rate}%)",
+  "stays.plans.gstNote": "+ GST",
   "stays.plans.choose": "Choose {plan}",
   "stays.plans.benefit.rooms": "Up to {n} rooms",
   "stays.plans.benefit.unlimitedRooms": "As many rooms as you want",
@@ -101,9 +99,7 @@ const en: Catalog = {
   "stays.plans.benefit.whenEndsFree": "When a plan ends you are back on Free: listings above {n} property and {rooms} rooms are paused, not deleted, and featured listings stop.",
   "stays.plans.roomLimitReached": "Your plan's room limit is reached. Choose a bigger plan on the Plan & featured tab, or pause a property first.",
   "stays.consent.label": "Share my number when a customer unlocks",
-  "stays.consent.onHelp": "Customers who unlock see your number. Turn this off to stop, and the listing is paused.",
-  "stays.consent.offHelp": "Turned off, so this listing cannot be live. Turn it on to put it live.",
-  "stays.consent.setupHelp": "Needed to go live. Customers who unlock your contact can call you.",
+  "stays.consent.setupHelp": "We ask this only once, for all your properties. Customers who unlock your contact can call you.",
   "stays.consent.required": "Turn on ‘Share my number when a customer unlocks’ to put this listing live.",
 };
 
@@ -131,8 +127,6 @@ const te: Catalog = {
   "stays.plans.renewsOn": "{date} న ముగుస్తుంది",
   "stays.plans.renew": "రీన్యూ · {price}",
   "stays.plans.upgrade": "అప్‌గ్రేడ్ · {price}/నెల",
-  "stays.plans.growthPitch":
-    "గ్రోత్ హోస్ట్: అపరిమిత ప్రాపర్టీలు, అతిథులకు ముందుగా కనిపించే {slots} ఫీచర్డ్ స్లాట్‌లు.",
   "stays.plans.featuredHeading": "ఫీచర్డ్ ప్రాపర్టీలు",
   "stays.plans.buySlot": "స్లాట్ జోడించండి · {days} రోజులకు {price}",
   "stays.plans.featuredHelp":
@@ -176,7 +170,7 @@ const te: Catalog = {
   "stays.plans.trialBadge": "ఉచిత ట్రయల్",
   "stays.plans.trialStart": "{plan} ను {days} రోజులు ఉచితంగా ప్రయత్నించండి",
   "stays.plans.trialPitch": "{plan} ను {days} రోజులు ఉచితంగా ప్రయత్నించండి.",
-  "stays.plans.plansFrom": "ప్లాన్లు నెలకు {price} నుండి, GST తో కలిపి.",
+  "stays.plans.plansFrom": "ప్లాన్లు నెలకు {price} నుండి.",
   "stays.plans.seePlans": "ప్లాన్లు చూడండి",
   "stays.plans.renewShort": "రెన్యూ చేయండి",
   "stays.plans.buySlotGst": "{days} రోజులు ఫీచర్ చేయండి · {price}",
@@ -190,7 +184,7 @@ const te: Catalog = {
   "stays.plans.per.quarterly": "/ 3 నెలలు",
   "stays.plans.per.annual": "/ సంవత్సరం",
   "stays.plans.notSold": "ఈ కాలానికి అందుబాటులో లేదు",
-  "stays.plans.gstNote": "{base} + {gst} GST ({rate}%)",
+  "stays.plans.gstNote": "+ GST",
   "stays.plans.choose": "{plan} ఎంచుకోండి",
   "stays.plans.benefit.rooms": "{n} గదుల వరకు",
   "stays.plans.benefit.unlimitedRooms": "మీకు కావలసినన్ని గదులు",
@@ -201,9 +195,7 @@ const te: Catalog = {
   "stays.plans.benefit.whenEndsFree": "ప్లాన్ ముగిసినప్పుడు మీరు ఉచిత ప్లాన్‌కు వస్తారు: {n} ప్రాపర్టీ మరియు {rooms} గదులకు మించినవి పాజ్ అవుతాయి, తొలగించబడవు, ఫీచర్డ్ లిస్టింగ్‌లు ఆగిపోతాయి.",
   "stays.plans.roomLimitReached": "మీ ప్లాన్ గదుల పరిమితి చేరుకుంది. ప్లాన్ & ఫీచర్డ్ ట్యాబ్‌లో పెద్ద ప్లాన్ ఎంచుకోండి, లేదా ముందుగా ఒక ప్రాపర్టీని పాజ్ చేయండి.",
   "stays.consent.label": "కస్టమర్ అన్‌లాక్ చేసినప్పుడు నా నంబర్ షేర్ చేయండి",
-  "stays.consent.onHelp": "అన్‌లాక్ చేసిన కస్టమర్లు మీ నంబర్ చూస్తారు. ఆపడానికి దీన్ని ఆఫ్ చేయండి, లిస్టింగ్ పాజ్ అవుతుంది.",
-  "stays.consent.offHelp": "ఆఫ్‌లో ఉంది, కాబట్టి ఈ లిస్టింగ్ లైవ్‌లో ఉండదు. లైవ్ చేయడానికి ఆన్ చేయండి.",
-  "stays.consent.setupHelp": "లైవ్ కావడానికి అవసరం. మీ కాంటాక్ట్ అన్‌లాక్ చేసిన కస్టమర్లు మీకు కాల్ చేయగలరు.",
+  "stays.consent.setupHelp": "ఇది ఒక్కసారే అడుగుతాం, మీ అన్ని ప్రాపర్టీలకు వర్తిస్తుంది. మీ కాంటాక్ట్ అన్‌లాక్ చేసిన కస్టమర్లు మీకు కాల్ చేయగలరు.",
   "stays.consent.required": "ఈ లిస్టింగ్ లైవ్ చేయడానికి ‘కస్టమర్ అన్‌లాక్ చేసినప్పుడు నా నంబర్ షేర్ చేయండి’ ఆన్ చేయండి.",
 };
 
@@ -231,8 +223,6 @@ const hi: Catalog = {
   "stays.plans.renewsOn": "{date} को ख़त्म होगा",
   "stays.plans.renew": "रिन्यू · {price}",
   "stays.plans.upgrade": "अपग्रेड · {price}/महीना",
-  "stays.plans.growthPitch":
-    "ग्रोथ होस्ट: अनलिमिटेड प्रॉपर्टी और {slots} फ़ीचर्ड स्लॉट जो मेहमानों को सबसे पहले दिखते हैं।",
   "stays.plans.featuredHeading": "फ़ीचर्ड प्रॉपर्टी",
   "stays.plans.buySlot": "स्लॉट जोड़ें · {days} दिन के लिए {price}",
   "stays.plans.featuredHelp":
@@ -277,7 +267,7 @@ const hi: Catalog = {
   "stays.plans.trialBadge": "मुफ़्त ट्रायल",
   "stays.plans.trialStart": "{plan} को {days} दिन मुफ़्त आज़माएँ",
   "stays.plans.trialPitch": "{plan} को {days} दिन मुफ़्त आज़माएँ।",
-  "stays.plans.plansFrom": "प्लान {price} प्रति माह से, GST सहित।",
+  "stays.plans.plansFrom": "प्लान {price} प्रति माह से।",
   "stays.plans.seePlans": "प्लान देखें",
   "stays.plans.renewShort": "रिन्यू करें",
   "stays.plans.buySlotGst": "{days} दिन फ़ीचर करें · {price}",
@@ -291,7 +281,7 @@ const hi: Catalog = {
   "stays.plans.per.quarterly": "/ 3 महीने",
   "stays.plans.per.annual": "/ साल",
   "stays.plans.notSold": "इस अवधि के लिए उपलब्ध नहीं",
-  "stays.plans.gstNote": "{base} + {gst} GST ({rate}%)",
+  "stays.plans.gstNote": "+ GST",
   "stays.plans.choose": "{plan} चुनें",
   "stays.plans.benefit.rooms": "{n} कमरों तक",
   "stays.plans.benefit.unlimitedRooms": "जितने चाहें उतने कमरे",
@@ -302,9 +292,7 @@ const hi: Catalog = {
   "stays.plans.benefit.whenEndsFree": "प्लान ख़त्म होने पर आप मुफ़्त प्लान पर आ जाते हैं: {n} प्रॉपर्टी और {rooms} कमरों से ऊपर की लिस्टिंग रुक जाती हैं, हटती नहीं, और फ़ीचर्ड लिस्टिंग बंद हो जाती हैं।",
   "stays.plans.roomLimitReached": "आपके प्लान की कमरों की सीमा पूरी हो गई। प्लान और फ़ीचर्ड टैब पर बड़ा प्लान चुनें, या पहले कोई प्रॉपर्टी रोकें।",
   "stays.consent.label": "ग्राहक अनलॉक करे तो मेरा नंबर दिखाएँ",
-  "stays.consent.onHelp": "अनलॉक करने वाले ग्राहक आपका नंबर देखते हैं। रोकने के लिए इसे बंद करें, लिस्टिंग रुक जाएगी।",
-  "stays.consent.offHelp": "बंद है, इसलिए यह लिस्टिंग लाइव नहीं हो सकती। लाइव करने के लिए चालू करें।",
-  "stays.consent.setupHelp": "लाइव होने के लिए ज़रूरी। आपका संपर्क अनलॉक करने वाले ग्राहक आपको कॉल कर सकते हैं।",
+  "stays.consent.setupHelp": "यह हम सिर्फ़ एक बार पूछते हैं, आपकी सभी प्रॉपर्टी के लिए। आपका संपर्क अनलॉक करने वाले ग्राहक आपको कॉल कर सकते हैं।",
   "stays.consent.required": "यह लिस्टिंग लाइव करने के लिए ‘ग्राहक अनलॉक करे तो मेरा नंबर दिखाएँ’ चालू करें।",
 };
 

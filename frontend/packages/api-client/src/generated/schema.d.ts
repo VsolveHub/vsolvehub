@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.143.0)
- * Checksum: ffecbed7434c23b5
+ * Source:   contracts/openapi/v1.yaml (version 1.144.0)
+ * Checksum: 0248dc39206833b8
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -17960,7 +17960,7 @@ export interface components {
             readonly unlocks_30d: number;
             /**
              * Format: date-time
-             * @description When the owner agreed to share their contact on unlock. Required to go live.
+             * @description When the owner agreed to share their contact on unlock. Asked once per owner and carried by all their properties. Required to go live.
              */
             readonly contact_consent_at: string | null;
         };
@@ -19712,7 +19712,7 @@ export interface components {
             readonly unlocks_30d: number;
             /**
              * Format: date-time
-             * @description When the owner agreed to share their contact on unlock. Required to go live.
+             * @description When the owner agreed to share their contact on unlock. Asked once per owner and carried by all their properties. Required to go live.
              */
             readonly contact_consent_at: string | null;
             readonly managed_floors: string[];

@@ -777,7 +777,10 @@ class OpsPropertySerializer(PropertySerializer):
     contact_consent_at = serializers.DateTimeField(
         read_only=True,
         allow_null=True,
-        help_text="When the owner agreed to share their contact on unlock. Required to go live.",
+        help_text=(
+            "When the owner agreed to share their contact on unlock. Asked once per owner and "
+            "carried by all their properties. Required to go live."
+        ),
     )
 
     class Meta(PropertySerializer.Meta):

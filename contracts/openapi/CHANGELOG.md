@@ -1,5 +1,14 @@
 # API Contract Changelog
 
+## 1.144.0 - Stays: the owner agrees to share their number once (17 December 2026)
+
+- `POST /partner/stays/properties/{id}/share-contact` now covers every property of the owner, now
+  and later; a new property starts with the owner's earlier answer in `contact_consent_at`, or null
+  if they have never agreed. A first listing is refused with `contact_consent_required` until then.
+- Removed `/stop-sharing-contact`: owners cannot switch it off.
+- Growth now includes one featured slot and Premium three. `featured_options` offers an extra
+  slot for 7 days at 3900 paise or 30 days at 9900 paise, before GST. Moving to a plan with fewer slots ends the extra ones.
+
 ## 1.143.0 - Rooms / PG / Hostel pricing: owner plans, contact packages, GST, consent (15 December 2026)
 
 - Owner plans: `StaySubscriptionPlan` adds `quarterly_price_paise`, `annual_price_paise`,

@@ -2,6 +2,7 @@
 
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
+from django.utils import timezone
 from pytest_django.fixtures import SettingsWrapper
 
 #: Wider than the furthest bookable visit (`M1_SCHEDULED_MAX_DAYS`) plus slack.
@@ -61,3 +62,16 @@ def _stay_plan_limits_off(request: pytest.FixtureRequest, monkeypatch: MonkeyPat
         return (None, None)
 
     monkeypatch.setattr("apps.stay.monetisation._plan_limits", _no_limits)
+
+
+@pytest.fixture(autouse=True)
+def _stay_contact_consent_given(request: pytest.FixtureRequest, monkeypatch: MonkeyPatch) -> None:
+    """Let Stays tests publish without first agreeing to share the owner's number.
+
+    An owner agrees once, on their first publish. Tests of that permission are marked
+    ``@pytest.mark.contact_consent`` and keep it on (`tests/stay/test_stay_pricing.py`).
+    """
+    if request.node.get_closest_marker("contact_consent"):
+        return
+
+    monkeypatch.setattr("apps.stay.services.host_contact_consent", lambda _host: timezone.now())

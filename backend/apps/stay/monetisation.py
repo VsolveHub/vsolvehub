@@ -3,7 +3,7 @@ for hosts.
 
 Customers see every property, but not *who* or *exactly where*, until they unlock it. Each
 customer has a few free unlocks; after that they buy a contact plan. Hosts list a few
-properties free; Growth Host lifts the limit and includes featured slots; anyone can buy more
+properties free; paid plans raise the limit and some include featured slots; anyone can buy more
 slots. Everything is decided here, in paise, on the server.
 """
 
@@ -601,6 +601,12 @@ def _issue_included_slots(sub: StaySubscription) -> None:
             subscription=sub, status=StayFeaturedSlot.Status.ACTIVE
         )
     )
+    # Moving to a plan with fewer slots ends the extra ones, empty slots first.
+    current.sort(key=lambda slot: (slot.property_id is None, slot.created_at))
+    current, extra = current[:wanted], current[wanted:]
+    StayFeaturedSlot.objects.filter(id__in=[s.id for s in extra]).update(
+        status=StayFeaturedSlot.Status.EXPIRED, property=None, updated_at=timezone.now()
+    )
     StayFeaturedSlot.objects.filter(id__in=[s.id for s in current]).update(
         ends_at=ends_at, updated_at=timezone.now()
     )
@@ -622,7 +628,6 @@ def move_included_slots(*, old: StaySubscription, new: StaySubscription) -> None
     )
 
 
-@transaction.atomic
 def featured_options() -> list[dict[str, int]]:
     """The featured listings a host can buy, shortest first, with GST shown."""
     row = get_settings()
@@ -633,6 +638,7 @@ def featured_options() -> list[dict[str, int]]:
     return [{"days": days, **gst_breakup(price)} for days, price in sorted(set(options))]
 
 
+@transaction.atomic
 def start_featured_slot_purchase(
     *, host: PartnerProfile, idempotency_key: str, days: int | None = None
 ) -> StayFeaturedSlot:
@@ -641,30 +647,37 @@ def start_featured_slot_purchase(
 
     _require_stay_capability(host)
     PartnerProfile.objects.select_for_update().filter(pk=host.pk).first()
-    now = timezone.now()
-    held = StayFeaturedSlot.objects.filter(host=host).filter(
-        models.Q(status=StayFeaturedSlot.Status.ACTIVE, ends_at__gt=now)
-        | models.Q(
-            status=StayFeaturedSlot.Status.PENDING, payment_attempt__status__in=_LIVE_PAYMENT
-        )
-    )
-    in_flight = held.filter(status=StayFeaturedSlot.Status.PENDING).first()
+    options = {option["days"]: option for option in featured_options()}
+    chosen = options.get(int(days)) if days is not None else options[max(options)]
+    if chosen is None:
+        raise _state_error("Choose one of the featured options.", "featured_option_invalid")
+    pending = StayFeaturedSlot.objects.filter(host=host, status=StayFeaturedSlot.Status.PENDING)
+    # Only the same length at the same price is the same purchase. Someone who left the 30-day
+    # payment and picked 7 days must not be handed the 30-day one.
+    in_flight = pending.filter(
+        days=chosen["days"],
+        payment_attempt__amount_paise=chosen["total_paise"],
+        payment_attempt__status__in=_LIVE_PAYMENT,
+    ).first()
     if in_flight is not None:
         return in_flight
+    # An unpaid choice they moved on from does not use up a property; one being paid for does.
+    held = (
+        StayFeaturedSlot.objects.filter(
+            host=host, status=StayFeaturedSlot.Status.ACTIVE, ends_at__gt=timezone.now()
+        ).count()
+        + pending.filter(payment_attempt__status=PaymentAttempt.Status.AUTHORIZED).count()
+    )
     eligible = sum(
         1
         for prop in active_properties(host).prefetch_related("units")
         if _eligible_for_featuring(prop)
     )
-    if held.count() >= eligible:
+    if held >= eligible:
         raise _state_error(
             "You already have a featured slot for every live property.",
             "featured_slot_limit_reached",
         )
-    options = {option["days"]: option for option in featured_options()}
-    chosen = options.get(int(days)) if days is not None else options[max(options)]
-    if chosen is None:
-        raise _state_error("Choose one of the featured options.", "featured_option_invalid")
     attempt = initiate_standalone_payment_attempt(
         purpose=PaymentAttempt.Purpose.A9_STAY_FEATURED_SLOT,
         amount_paise=chosen["total_paise"],

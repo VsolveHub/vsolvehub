@@ -48,14 +48,19 @@ import { ServiceTabs, useServiceTab } from "@/features/money/service-tabs";
 const MoneyTab = dynamic(() => import("@/features/money/money-tab").then((m) => m.MoneyTab), {
   loading: TabLoading,
 });
-const StayPlans = dynamic(() => import("./stay-plans").then((m) => m.StayPlans), { loading: TabLoading });
+const HostPlans = dynamic(() => import("./stay-monetisation").then((m) => m.HostPlans), {
+  loading: TabLoading,
+});
 const StayBookings = dynamic(() => import("./stay-bookings").then((m) => m.StayBookings), {
   loading: TabLoading,
 });
 const StayReviewModeration = dynamic(() => import("./stay-bookings").then((m) => m.StayReviewModeration), {
   loading: TabLoading,
 });
-const StayMonetisation = dynamic(() => import("./stay-monetisation").then((m) => m.StayMonetisation), {
+const GuestContacts = dynamic(() => import("./stay-monetisation").then((m) => m.GuestContacts), {
+  loading: TabLoading,
+});
+const GstAndHistory = dynamic(() => import("./stay-monetisation").then((m) => m.GstAndHistory), {
   loading: TabLoading,
 });
 
@@ -66,8 +71,9 @@ const TABS = [
   { key: "bookings", label: "Bookings" },
   { key: "reviews", label: "Reviews" },
   { key: "money", label: "Money" },
+  { key: "contacts", label: "Guest contacts" },
   { key: "plans", label: "Host plans" },
-  { key: "contacts", label: "Contacts & rules" },
+  { key: "gst", label: "GST & history" },
 ] as const;
 type StatusFilter = "ALL" | "ACTIVE" | "REMOVED" | "PENDING";
 
@@ -284,8 +290,9 @@ export function StaysOperationsWorkspace() {
       <ServiceTabs tabs={TABS} active={activeTab} onChange={setActiveTab} label="Stays sections" />
 
       {activeTab === "money" ? <MoneyTab service="stays" /> : null}
-      {activeTab === "plans" ? <StayPlans /> : null}
-      {activeTab === "contacts" ? <StayMonetisation /> : null}
+      {activeTab === "plans" ? <HostPlans /> : null}
+      {activeTab === "contacts" ? <GuestContacts /> : null}
+      {activeTab === "gst" ? <GstAndHistory /> : null}
       {activeTab === "bookings" ? <StayBookings /> : null}
       {activeTab === "reviews" ? <StayReviewModeration /> : null}
 

@@ -13,6 +13,7 @@ import {
   type OpsStaySubscriptionPlan,
   type StayPlanDraft,
 } from "./queries";
+import { PRICING_HISTORY_KEY } from "./stay-monetisation-queries";
 
 export type Draft = {
   code: string;
@@ -137,6 +138,7 @@ export function StayPlans() {
     onSuccess: () => {
       setEditing(null);
       void qc.invalidateQueries({ queryKey: ["ops-stay-plans"] });
+      void qc.invalidateQueries({ queryKey: PRICING_HISTORY_KEY });
     },
     onError: (err: unknown) => setError(friendlyErrorMessage(err)),
   });
@@ -154,12 +156,13 @@ export function StayPlans() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-text-secondary">
-          Every owner lists their first property and rooms free (see Contacts &amp; rules). The
-          plans here are what they upgrade to, monthly, for 3 months or yearly. Prices are before
-          GST. Turning a plan off hides it from new owners; current subscribers keep it until it
-          runs out. Every change is kept in the change history.
-        </p>
+        <div className="min-w-0 flex-1 basis-64">
+          <h2 className="text-lg font-bold text-navy-900">Plans owners can buy</h2>
+          <p className="text-sm text-text-secondary">
+            Prices are before GST. Turning a plan off hides it from new owners; current owners keep it
+            until it ends.
+          </p>
+        </div>
         <Button onClick={() => open("new")}>New plan</Button>
       </div>
 
@@ -169,7 +172,7 @@ export function StayPlans() {
         <EmptyState title="No plans yet" description="Create the first plan hosts can subscribe to." />
       ) : null}
 
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {plans.data?.map((plan) => (
           <li key={plan.id}>
             <Card className="flex h-full flex-col gap-2">
@@ -194,9 +197,9 @@ export function StayPlans() {
                 </p>
               ) : null}
               <p className="text-sm text-text-secondary">
-                {plan.max_properties ? `Up to ${plan.max_properties} properties` : "Unlimited properties"}
+                {plan.max_properties ? `Up to ${plan.max_properties} ${plan.max_properties === 1 ? "property" : "properties"}` : "Unlimited properties"}
                 {plan.max_rooms ? ` · ${plan.max_rooms} rooms` : " · unlimited rooms"}
-                {plan.included_featured_slots ? ` · ${plan.included_featured_slots} featured slots` : ""}
+                {plan.included_featured_slots ? ` · ${plan.included_featured_slots} featured ${plan.included_featured_slots === 1 ? "slot" : "slots"}` : ""}
               </p>
               {plan.details ? <p className="text-sm">{plan.details}</p> : null}
               <div className="mt-auto pt-2">

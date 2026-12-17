@@ -66,7 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale} className={appFont.variable}>
       <body className="antialiased">
         <PartnerI18nProvider initialLocale={locale}>
-          <QueryProvider>
+          <QueryProvider signInPath={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/login`}>
             <SessionSync />
             {/* The offer inbox announces a live offer through `useToast`, which
                 throws without this. Mounted at the root so the live region exists

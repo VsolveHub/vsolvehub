@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { offeredPeriods, planItems, priceFor, usageText } from "./plan-panel";
+import { offeredPeriods, planItems, plusGst, priceFor, usageText } from "./plan-panel";
 
 const t = (key: string, params?: Record<string, unknown>) =>
   params ? `${key} ${JSON.stringify(params)}` : key;
@@ -61,5 +61,11 @@ describe("owner plan picker", () => {
     );
     expect(text).toContain("stays.plans.usageLimited");
     expect(text).toContain("stays.plans.roomsUnlimited");
+  });
+
+  it("shows the price before GST with + GST, never the GST amount or rate", () => {
+    const say = ((key: string) => (key === "stays.plans.gstNote" ? "+ GST" : key)) as never;
+    expect(plusGst(price("MONTHLY", 9900, 7), say)).toBe("₹99 + GST");
+    expect(plusGst({ base_paise: 9900, gst_paise: 0 }, say)).toBe("₹99");
   });
 });

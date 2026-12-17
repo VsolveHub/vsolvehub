@@ -1046,10 +1046,11 @@ class StayMonetizationSettings(models.Model):
     #: GST added to every Stays purchase, in basis points (1800 = 18%). Set after CA review.
     gst_enabled = models.BooleanField(default=True)
     gst_rate_bps = models.PositiveSmallIntegerField(default=1800)
-    #: The two featured options a host can buy: a long one and a short one. Prices before GST.
-    featured_slot_price_paise = models.PositiveIntegerField(default=29900)
+    #: The featured options a host can buy: 30 days and 7 days. Prices before GST. Set both
+    #: the same and owners are offered a single option.
+    featured_slot_price_paise = models.PositiveIntegerField(default=9900)
     featured_slot_days = models.PositiveSmallIntegerField(default=30)
-    featured_short_price_paise = models.PositiveIntegerField(default=9900)
+    featured_short_price_paise = models.PositiveIntegerField(default=3900)
     featured_short_days = models.PositiveSmallIntegerField(default=7)
     updated_at = models.DateTimeField(auto_now=True)
 

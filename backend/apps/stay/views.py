@@ -120,8 +120,8 @@ from apps.stay.services import (
     remove_unit_media,
     rename_look,
     respond_enquiry,
-    set_contact_consent,
     set_property_listing,
+    share_host_contact,
     start_stay_subscription_purchase,
     store_stay_photo,
     store_stay_review_photo,
@@ -559,10 +559,9 @@ class PartnerPropertyActionView(APIView):
                 prop = submit_property(prop=prop, host=partner)
             elif action in ("pause", "resume", "archive", "restore"):
                 prop = set_property_listing(prop=prop, host=partner, action=action)
-            elif action in ("share-contact", "stop-sharing-contact"):
-                prop = set_contact_consent(
-                    prop=prop, host=partner, consent=action == "share-contact"
-                )
+            elif action == "share-contact":
+                share_host_contact(host=partner)
+                prop.refresh_from_db()
             else:
                 raise StayStateError("Unknown action.")
         except (StayStateError, PermissionError) as exc:
@@ -1528,8 +1527,8 @@ class PartnerStaySubscriptionView(APIView):
         usage = plan_usage(partner)
         settings_row = get_settings()
         data = {
-            "subscription": StaySubscriptionSerializer(sub).data if sub else None,
-            "available_plans": StaySubscriptionPlanSerializer(plans, many=True).data,
+            "subscription": sub,
+            "available_plans": plans,
             "live_properties_count": usage["active_properties"],
             "max_properties": usage["property_limit"] or 0,
             "usage": usage,

@@ -275,6 +275,7 @@ function ReviewStep({
   const qc = useQueryClient();
   const router = useRouter();
   const [confirmed, setConfirmed] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const units = property.units ?? [];
   const rooms = allRooms(property);
@@ -283,8 +284,13 @@ function ReviewStep({
   const canPublish =
     property.listing_status !== "ARCHIVED" &&
     (property.moderation_status === "DRAFT" || property.moderation_status === "REJECTED");
+  // Asked once, at the owner's first publish; every later property already carries the answer.
+  const askConsent = canPublish && !property.contact_consent_at;
   const publish = useMutation({
-    mutationFn: () => partnerStayPropertyAction(property.id, "publish"),
+    mutationFn: async () => {
+      if (askConsent) await partnerStayPropertyAction(property.id, "share-contact");
+      return partnerStayPropertyAction(property.id, "publish");
+    },
     onSuccess: async () => {
       await Promise.all([refreshRooms(qc), qc.invalidateQueries({ queryKey: ["partner-stay-properties"] })]);
       onPublished();
@@ -312,7 +318,7 @@ function ReviewStep({
           onBack={frame.onBack}
           error={publish.isError ? roomError(publish.error) : null}
           label={canPublish ? t("stays.setup.review.publish") : t("stays.setup.done.home")}
-          disabled={canPublish && (!confirmed || !rooms.length)}
+          disabled={canPublish && (!confirmed || (askConsent && !consent) || !rooms.length)}
           loading={publish.isPending}
           onPress={() => (canPublish ? publish.mutate() : router.replace("/stays"))}
         />
@@ -365,6 +371,22 @@ function ReviewStep({
               {confirmed ? <Text className="text-xs font-bold text-white">✓</Text> : null}
             </View>
             <Text className="min-w-0 flex-1 text-sm text-text">{t("stays.setup.review.confirm")}</Text>
+          </Pressable>
+        ) : null}
+        {askConsent ? (
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: consent }}
+            onPress={() => setConsent((on) => !on)}
+            className="flex-row items-start gap-3 rounded-card border border-line bg-surface p-4"
+          >
+            <View className={cn("size-5 items-center justify-center rounded border", consent ? "border-navy-900 bg-navy-900" : "border-line-strong bg-surface")}>
+              {consent ? <Text className="text-xs font-bold text-white">✓</Text> : null}
+            </View>
+            <View className="min-w-0 flex-1">
+              <Text className="text-sm font-semibold text-text">{t("stays.consent.label")}</Text>
+              <Text className="text-xs text-text-secondary">{t("stays.consent.setupHelp")}</Text>
+            </View>
           </Pressable>
         ) : null}
         {canPublish && "review_on_publish" in property && property.review_on_publish === true ? (
