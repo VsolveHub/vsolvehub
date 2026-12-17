@@ -253,6 +253,9 @@ REST_FRAMEWORK = {
         # "Yes, I will wait" from the status link: one tap per visit, so a tight limit.
         "booking_status_answer": "10/min",
         "geocoding": "30/min",
+        # The pay box (`commerce.views.PaymentPreviewView`), keyed per customer. Far above anyone
+        # flipping switches on a pay screen; low enough that coupon codes cannot be guessed.
+        "payment_preview": "30/min",
         "serviceability": "60/min",
         # M2 abuse controls (`M2-BE-803`), enforced by `common.throttling.ScopedWriteThrottle`
         # and keyed per authenticated user.

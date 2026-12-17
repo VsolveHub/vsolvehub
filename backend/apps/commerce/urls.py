@@ -10,6 +10,7 @@ from apps.commerce.views import (
     PaymentAttemptCollectionView,
     PaymentAttemptDetailView,
     PaymentAttemptReconcileView,
+    PaymentPreviewView,
     PublishedCancellationPolicyView,
     RazorpayWebhookView,
     RefundDetailView,
@@ -29,6 +30,7 @@ urlpatterns = [
     # Public: what the Refund & Cancellation page states, and the receipt reviewers ask to see.
     path("legal/cancellation-policy/", PublishedCancellationPolicyView.as_view()),
     path("legal/sample-receipt/", SampleReceiptView.as_view()),
+    path("customer/payment-preview/", PaymentPreviewView.as_view()),
     path("payment-attempts/", PaymentAttemptCollectionView.as_view()),
     path("payment-attempts/<uuid:attempt_id>/", PaymentAttemptDetailView.as_view()),
     path(

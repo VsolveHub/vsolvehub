@@ -1,6 +1,7 @@
 """Typed public projections for group payments, refunds and financial documents."""
 
 from collections.abc import Mapping
+from datetime import date
 from typing import Any, cast
 
 from django.conf import settings
@@ -19,7 +20,7 @@ from apps.commerce.models import (
     TaxDocument,
     TaxDocumentLine,
 )
-from apps.commerce.services.customer_payments import FundingRequest
+from apps.commerce.services.customer_payments import FundingRequest, ReferenceKind
 from common.serializers import MoneySerializer
 
 
@@ -30,6 +31,7 @@ class PaymentAttemptCreateSerializer(serializers.Serializer[dict[str, object]]):
     coin_burn_amount = serializers.IntegerField(min_value=0, default=0, required=False)
     # No default, so a request without a coupon hashes as it did before coupons existed.
     coupon_code = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    expected_to_pay_paise = serializers.IntegerField(min_value=0, required=False)
 
 
 class PaymentFundingRequestSerializer(serializers.Serializer[dict[str, object]]):
@@ -37,12 +39,16 @@ class PaymentFundingRequestSerializer(serializers.Serializer[dict[str, object]])
 
     coupon_code = serializers.CharField(max_length=20, required=False, allow_blank=True)
     coin_burn_amount = serializers.IntegerField(min_value=0, required=False)
+    #: `to_pay_paise` from the payment preview the customer saw. When sent and no longer true,
+    #: the payment is refused with 409 `payment_preview_changed` and the fresh preview.
+    expected_to_pay_paise = serializers.IntegerField(min_value=0, required=False)
 
 
 def funding_from_validated(data: Mapping[str, Any]) -> FundingRequest:
     return FundingRequest(
         coupon_code=str(data.get("coupon_code", "")).strip().upper(),
         coin_burn_amount=int(data.get("coin_burn_amount", 0)),
+        expected_to_pay_paise=data.get("expected_to_pay_paise"),
     )
 
 
@@ -50,6 +56,74 @@ def funding_from_request(data: object) -> FundingRequest:
     serializer = PaymentFundingRequestSerializer(data=data)
     serializer.is_valid(raise_exception=True)
     return funding_from_validated(serializer.validated_data)
+
+
+SELF_PICKUP_RENTAL = "SELF_PICKUP_RENTAL"
+
+
+class PaymentPreviewRequestSerializer(serializers.Serializer[dict[str, object]]):
+    kind = serializers.ChoiceField(
+        choices=[*(kind.value for kind in ReferenceKind), SELF_PICKUP_RENTAL]
+    )
+    reference_id = serializers.UUIDField(required=False)
+    # A self-pickup rental has no booking yet, so it is named by the fields `rentals/book` takes.
+    asset_id = serializers.UUIDField(required=False)
+    start_date = serializers.DateField(required=False)
+    end_date = serializers.DateField(required=False)
+    quantity = serializers.IntegerField(min_value=1, required=False, default=1)
+    coupon_code = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    use_coins = serializers.BooleanField(required=False, default=False)
+    use_wallet = serializers.BooleanField(required=False, default=False)
+
+    def validate(self, attrs: dict[str, object]) -> dict[str, object]:
+        rental = attrs["kind"] == SELF_PICKUP_RENTAL
+        needed = ("asset_id", "start_date", "end_date") if rental else ("reference_id",)
+        missing = {name: "This field is required." for name in needed if name not in attrs}
+        if missing:
+            raise serializers.ValidationError(missing)
+        if rental and cast(date, attrs["end_date"]) <= cast(date, attrs["start_date"]):
+            raise serializers.ValidationError({"end_date": "End date must be after start date."})
+        return attrs
+
+
+class PaymentPreviewCouponSerializer(serializers.Serializer[dict[str, object]]):
+    code = serializers.CharField()
+    discount_paise = serializers.IntegerField()
+
+
+class PaymentPreviewCouponErrorSerializer(serializers.Serializer[dict[str, object]]):
+    code = serializers.CharField()
+    message = serializers.CharField()
+
+
+class PaymentPreviewCoinsSerializer(serializers.Serializer[dict[str, object]]):
+    allowed = serializers.BooleanField()
+    usable_coins = serializers.IntegerField(help_text="Coins the switch would use.")
+    saving_paise = serializers.IntegerField(help_text="What those coins would take off.")
+    applied_coins = serializers.IntegerField()
+    discount_paise = serializers.IntegerField()
+    spendable_coins = serializers.IntegerField()
+    pending_coins = serializers.IntegerField()
+    next_unlock_coins = serializers.IntegerField()
+    next_unlock_at = serializers.DateTimeField(allow_null=True)
+
+
+class PaymentPreviewWalletSerializer(serializers.Serializer[dict[str, object]]):
+    allowed = serializers.BooleanField()
+    balance_paise = serializers.IntegerField()
+    applied_paise = serializers.IntegerField()
+
+
+class PaymentPreviewSerializer(serializers.Serializer[dict[str, object]]):
+    amount_paise = serializers.IntegerField()
+    price_paise = serializers.IntegerField()
+    taxes_and_fee_paise = serializers.IntegerField()
+    deposit_paise = serializers.IntegerField()
+    coupon = PaymentPreviewCouponSerializer(allow_null=True)
+    coupon_error = PaymentPreviewCouponErrorSerializer(allow_null=True)
+    coins = PaymentPreviewCoinsSerializer()
+    wallet = PaymentPreviewWalletSerializer()
+    to_pay_paise = serializers.IntegerField()
 
 
 class PaymentAllocationSerializer(serializers.ModelSerializer[PaymentAllocation]):

@@ -6,6 +6,7 @@ from typing import cast
 from uuid import UUID
 
 from django.conf import settings
+from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Prefetch
 from django.db.models.query import QuerySet
 from django.http import HttpResponse
@@ -24,9 +25,12 @@ from apps.commerce.exceptions import PaymentConflictError, PaymentProviderUnavai
 from apps.commerce.models import Order, PaymentAttempt, Refund, TaxDocument
 from apps.commerce.providers import PaymentProviderError, get_payment_provider
 from apps.commerce.serializers import (
+    SELF_PICKUP_RENTAL,
     OrderSerializer,
     PaymentAttemptCreateSerializer,
     PaymentAttemptSerializer,
+    PaymentPreviewRequestSerializer,
+    PaymentPreviewSerializer,
     PublishedCancellationPolicySerializer,
     RefundCreateSerializer,
     RefundPageSerializer,
@@ -42,6 +46,12 @@ from apps.commerce.services import (
     record_verified_webhook,
     request_unit_refund,
 )
+from apps.commerce.services.customer_payments import (
+    ReferenceKind,
+    load_customer_payment,
+    load_self_pickup_rental_payment,
+)
+from apps.commerce.services.payment_preview import build_payment_preview
 from apps.foundation.services import execute_idempotent
 from apps.identity.models import User
 from apps.partners.permissions import (
@@ -53,6 +63,7 @@ from apps.pricing.selectors import current_cancellation_policy
 from common.errors.serializers import ApiErrorSerializer
 from common.pagination import OperationsNewestFirstPagination
 from common.schema import IDEMPOTENCY_KEY_HEADER
+from common.throttling import ThrottledWriteMixin
 
 RAZORPAY_SIGNATURE_HEADER = OpenApiParameter(
     name="X-Razorpay-Signature",
@@ -122,6 +133,7 @@ class PaymentAttemptCollectionView(APIView):
                     wallet_amount_paise=serializer.validated_data.get("wallet_amount_paise", 0),
                     coin_burn_amount=serializer.validated_data.get("coin_burn_amount", 0),
                     coupon_code=serializer.validated_data.get("coupon_code", ""),
+                    expected_to_pay_paise=serializer.validated_data.get("expected_to_pay_paise"),
                 )
             except (PaymentAttempt.DoesNotExist, ValueError) as exc:
                 raise PaymentConflictError(str(exc)) from exc
@@ -141,6 +153,56 @@ class PaymentAttemptCollectionView(APIView):
         if result.replayed:
             response["Idempotent-Replay"] = "true"
         return response
+
+
+class PaymentPreviewView(ThrottledWriteMixin, APIView):
+    """What a payment would come to with a coupon, V Coins and the wallet. Changes nothing."""
+
+    permission_classes = (IsAuthenticated,)
+    # Limited per customer, because a secret coupon code could otherwise be guessed here.
+    throttle_scope = "payment_preview"
+
+    @extend_schema(
+        tags=["Payments"],
+        request=PaymentPreviewRequestSerializer,
+        responses={
+            200: PaymentPreviewSerializer,
+            400: ApiErrorSerializer,
+            404: ApiErrorSerializer,
+            409: ApiErrorSerializer,
+        },
+    )
+    def post(self, request: Request) -> Response:
+        serializer = PaymentPreviewRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = cast(User, request.user)
+        try:
+            if data["kind"] == SELF_PICKUP_RENTAL:
+                payment = load_self_pickup_rental_payment(
+                    asset_id=cast(UUID, data["asset_id"]),
+                    start_date=data["start_date"],
+                    end_date=data["end_date"],
+                    quantity=cast(int, data["quantity"]),
+                )
+            else:
+                payment = load_customer_payment(
+                    kind=ReferenceKind(cast(str, data["kind"])),
+                    reference_id=cast(UUID, data["reference_id"]),
+                    customer=user,
+                )
+            preview = build_payment_preview(
+                customer=user,
+                payment=payment,
+                coupon_code=cast(str, data["coupon_code"]),
+                use_coins=bool(data["use_coins"]),
+                use_wallet=bool(data["use_wallet"]),
+            )
+        except ObjectDoesNotExist as exc:
+            raise NotFound() from exc
+        except ValueError as exc:
+            raise PaymentConflictError(str(exc)) from exc
+        return Response(PaymentPreviewSerializer(preview).data)
 
 
 class PaymentAttemptDetailView(APIView):

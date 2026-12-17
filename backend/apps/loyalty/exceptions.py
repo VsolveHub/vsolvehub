@@ -1,6 +1,8 @@
 """Why a coupon was refused, rendered through the shared error envelope."""
 
+from collections.abc import Mapping
 from datetime import datetime
+from typing import Any
 
 from django.utils import timezone
 from rest_framework import status
@@ -18,6 +20,8 @@ class CouponError(APIException):
     default_code = "coupon_error"
     error_code = "coupon_error"
     retryable = False
+    #: Sent as the error's `details` when set. See `common.errors.handler`.
+    api_details: Mapping[str, Any] | None = None
 
     def __init__(
         self, *, code: str, message: str, status_code: int = status.HTTP_409_CONFLICT
@@ -89,6 +93,16 @@ def self_booking() -> CouponError:
 def funding_refused(message: str) -> CouponError:
     """The coins, or the combination of coupon and coins, cannot be used on this payment."""
     return CouponError(code="payment_funding_refused", message=message)
+
+
+def preview_changed(preview: Mapping[str, Any]) -> CouponError:
+    """The payment would no longer come to what the customer was shown."""
+    error = CouponError(
+        code="payment_preview_changed",
+        message="The amount to pay has changed. Check it and try again.",
+    )
+    error.api_details = {"preview": preview}
+    return error
 
 
 def payment_already_started() -> CouponError:

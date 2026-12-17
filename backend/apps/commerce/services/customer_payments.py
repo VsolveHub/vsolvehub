@@ -36,6 +36,9 @@ class FundingRequest:
 
     coupon_code: str = ""
     coin_burn_amount: int = 0
+    #: The "To pay" the client showed the customer, from the payment preview. Not a way to pay,
+    #: so it does not make the request truthy.
+    expected_to_pay_paise: int | None = None
 
     def __bool__(self) -> bool:
         return bool(self.coupon_code or self.coin_burn_amount)
@@ -43,9 +46,12 @@ class FundingRequest:
     def idempotency_payload(self) -> dict[str, object]:
         """Added to a command's idempotency payload. Empty when neither was asked for, so
         requests from clients that predate coupons hash as they always did."""
-        if not self:
-            return {}
-        return {"coupon_code": self.coupon_code, "coin_burn_amount": self.coin_burn_amount}
+        payload: dict[str, object] = {}
+        if self:
+            payload = {"coupon_code": self.coupon_code, "coin_burn_amount": self.coin_burn_amount}
+        if self.expected_to_pay_paise is not None:
+            payload["expected_to_pay_paise"] = self.expected_to_pay_paise
+        return payload
 
 
 NO_FUNDING = FundingRequest()
@@ -383,6 +389,9 @@ def load_self_pickup_rental_payment(
     if end_date <= start_date or quantity < 1:
         raise ValueError("A rental needs an end date after its start date and a quantity.")
     asset = RentalAsset.objects.get(id=asset_id)
+    if asset.public_state != "PUBLISHED":
+        # An item nobody can book has no price to show.
+        raise RentalAsset.DoesNotExist
     rent_paise = asset.daily_rate_paise * (end_date - start_date).days * quantity
     fee_paise = rental_platform_fee_paise(rent_paise, current_platform_fee_percent())
     deposit_paise = asset.deposit_paise * quantity

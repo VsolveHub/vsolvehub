@@ -101,6 +101,7 @@ def initiate_payment_attempt(
     wallet_amount_paise: int = 0,
     coin_burn_amount: int = 0,
     coupon_code: str = "",
+    expected_to_pay_paise: int | None = None,
 ) -> PaymentAttempt:
     checkout, group, units, reservations = _locked_payment_context(
         checkout_id=checkout_id,
@@ -119,13 +120,11 @@ def initiate_payment_attempt(
             return active_attempt
         raise ValueError("A payment attempt is already active for this checkout.")
 
-    from .loyalty_funding import (  # noqa: PLC0415 - capture imports this module
-        quote_payment_funding,
-        reserve_payment_funding,
-    )
+    from .loyalty_funding import reserve_payment_funding  # noqa: PLC0415 - import cycle
+    from .payment_preview import quote_expected_funding  # noqa: PLC0415 - import cycle
 
     order_total = checkout.quote.total_paise
-    if coupon_code:
+    if coupon_code or expected_to_pay_paise is not None:
         payment = load_customer_payment(
             kind=ReferenceKind.CHECKOUT, reference_id=checkout.id, customer=checkout.customer
         )
@@ -138,12 +137,13 @@ def initiate_payment_attempt(
             discount_parts=(),
             partner_phones=frozenset(),
         )
-    funding = quote_payment_funding(
+    funding = quote_expected_funding(
         customer=checkout.customer,
         payment=payment,
         coupon_code=coupon_code,
         wallet_amount_paise=wallet_amount_paise,
         coin_burn_amount=coin_burn_amount,
+        expected_to_pay_paise=expected_to_pay_paise,
     )
     attempt = PaymentAttempt.objects.create(
         checkout=checkout,
@@ -208,6 +208,9 @@ def ensure_same_funding(attempt: PaymentAttempt, funding: FundingRequest) -> Non
     Asking for nothing new resumes it as it is. Asking for a different coupon or coin amount is
     refused: returning the old attempt would charge an amount the customer did not agree to.
     """
+    expected = funding.expected_to_pay_paise
+    if expected is not None and expected != attempt.gateway_amount_paise:
+        raise loyalty_exceptions.payment_already_started()
     if not funding:
         return
     held_code = (
@@ -216,7 +219,7 @@ def ensure_same_funding(attempt: PaymentAttempt, funding: FundingRequest) -> Non
         .first()
         or ""
     )
-    if funding != FundingRequest(coupon_code=held_code, coin_burn_amount=attempt.coins_burned):
+    if (funding.coupon_code, funding.coin_burn_amount) != (held_code, attempt.coins_burned):
         raise loyalty_exceptions.payment_already_started()
 
 
@@ -257,8 +260,8 @@ def initiate_standalone_payment_attempt(
 
         require_sandbox_provider()
     funding = None
-    if funding_request:
-        from .loyalty_funding import quote_payment_funding  # noqa: PLC0415 - import cycle
+    if funding_request or funding_request.expected_to_pay_paise is not None:
+        from .payment_preview import quote_expected_funding  # noqa: PLC0415 - import cycle
 
         if customer is None or reference is None:
             raise ValueError("A coupon or V Coins needs the customer and the payment reference.")
@@ -267,11 +270,12 @@ def initiate_standalone_payment_attempt(
         if (payment.purpose, payment.amount_paise) != (purpose, amount_paise):
             raise ValueError("The payment reference does not match the charge being started.")
         try:
-            funding = quote_payment_funding(
+            funding = quote_expected_funding(
                 customer=customer,
                 payment=payment,
                 coupon_code=funding_request.coupon_code,
                 coin_burn_amount=funding_request.coin_burn_amount,
+                expected_to_pay_paise=funding_request.expected_to_pay_paise,
             )
         except ValueError as exc:
             raise loyalty_exceptions.funding_refused(str(exc)) from exc
