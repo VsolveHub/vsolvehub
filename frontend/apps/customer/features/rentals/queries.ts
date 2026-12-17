@@ -1,7 +1,7 @@
 "use client";
 
 import { request, type Schemas } from "@vsolve/api-client";
-import type { Page } from "@vsolve/query";
+import type { Page, PaymentFunding } from "@vsolve/query";
 
 import { getApiClient } from "@/lib/api/browser";
 import type { RentalFilterParams } from "./model";
@@ -86,6 +86,8 @@ export function bookRental(payload: {
   delivery_note?: string;
   notes?: string;
   quantity?: number;
+  /** The coupon, V Coins and "To pay" the Customer was shown. Self pickup only. */
+  funding?: PaymentFunding;
 }) {
   const mode = payload.pickup_or_delivery_mode ?? "PICKUP";
   return request(() =>
@@ -99,6 +101,7 @@ export function bookRental(payload: {
         ...(mode === "DELIVERY" ? { delivery_address: payload.delivery_address } : {}),
         delivery_note: mode === "DELIVERY" ? (payload.delivery_note ?? "") : "",
         notes: payload.notes ?? "",
+        ...payload.funding,
       },
     }),
   );
@@ -114,11 +117,13 @@ export function rentalTransportAction(
   bookingId: string,
   action: "accept" | "reject" | "switch-to-pickup",
   note = "",
+  /** For `accept` and `switch-to-pickup`, which start the payment. */
+  funding?: PaymentFunding,
 ) {
   return request(() =>
     getApiClient().POST("/api/v1/me/rentals/{booking_id}/transport/{action}", {
       params: { path: { booking_id: bookingId, action } },
-      body: { note },
+      body: { note, ...funding },
     }),
   );
 }

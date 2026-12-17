@@ -348,14 +348,27 @@ def _engagement_amendment(reference_id: UUID, customer: User) -> CustomerPayment
 
 
 def _rental_booking(reference_id: UUID, customer: User) -> CustomerPayment:
+    from apps.rental.models import RentalTransportRequest  # noqa: PLC0415
     from apps.rental.services import booking_amount_due  # noqa: PLC0415
 
     booking = RentalBooking.objects.select_related("asset", "deposit").get(
         id=reference_id, customer=customer
     )
+    amount_paise = booking_amount_due(booking)
+    if booking.status == RentalBooking.Status.AWAITING_TRANSPORT_QUOTE:
+        # The owner's price joins the booking only on accept, but the customer is shown the
+        # total they would pay by accepting it.
+        quote_paise = (
+            RentalTransportRequest.objects.filter(
+                booking_id=booking.id, status=RentalTransportRequest.Status.QUOTED
+            )
+            .values_list("quote_paise", flat=True)
+            .first()
+        )
+        amount_paise += int(quote_paise or 0)
     return CustomerPayment(
         purpose=PaymentAttempt.Purpose.A7_RENTAL_BOOKING,
-        amount_paise=booking_amount_due(booking),
+        amount_paise=amount_paise,
         deposit_paise=int(booking.deposit.amount_paise) if booking.deposit_id else 0,
         discount_parts=_whole_amount(int(booking.price_paise), booking.asset.variant_id),
         partner_phones=_phones([booking.asset.partner_id]),

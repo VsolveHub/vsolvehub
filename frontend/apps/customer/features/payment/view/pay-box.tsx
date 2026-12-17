@@ -59,6 +59,8 @@ function CouponSheet({
         className="flex gap-2"
         onSubmit={(event) => {
           event.preventDefault();
+          // React bubbles this through the dialog. The pay box can sit inside a booking form.
+          event.stopPropagation();
           if (code.trim()) box.applyCoupon(code);
         }}
       >

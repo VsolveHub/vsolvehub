@@ -104,6 +104,21 @@ describe("PayBox", () => {
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 
+  it("applying a code does not submit a form the box is inside", () => {
+    const value = box(preview());
+    const onSubmit = vi.fn();
+    render(
+      <form onSubmit={onSubmit}>
+        <PayBox box={value} reference={reference} />
+      </form>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Apply coupon" }));
+    fireEvent.change(screen.getByLabelText("Coupon code"), { target: { value: "flat50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(value.applyCoupon).toHaveBeenCalledWith("FLAT50");
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it("changes nothing once the payment has started", () => {
     show(
       box(
