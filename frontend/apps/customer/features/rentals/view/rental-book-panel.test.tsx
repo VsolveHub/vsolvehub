@@ -222,12 +222,15 @@ describe("RentalBookPanel", () => {
 
   it("shows the platform fee on top of the rental and adds it to the total", async () => {
     client.GET.mockResolvedValue(ok({ percent: 10 }));
+    // The total comes from the server's payment preview, as it does in the pay box.
+    answerPosts(ok({}), 310000);
 
     render(<RentalBookPanel asset={mockAsset()} />, { wrapper });
 
     expect(await screen.findByText("Platform fee (10%)")).toBeInTheDocument();
     // Two days at ₹500, plus 10% (₹100), plus the ₹2,000 deposit.
-    expect(screen.getByText("₹3,100")).toBeInTheDocument();
+    // The total, and the pay box's To pay: the same with no coupon or V Coins.
+    expect((await screen.findAllByText("₹3,100")).length).toBeGreaterThan(0);
   });
 
   it("shows permanently out of stock banner and disables button when quantity_available is 0", () => {

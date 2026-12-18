@@ -214,7 +214,9 @@ describe("request-detail crew payment", () => {
         }),
       ),
     );
-    client.POST.mockResolvedValue(ok({}));
+    client.POST.mockImplementation((path: string) =>
+      Promise.resolve(ok(path === PREVIEW_PATH ? preview() : {})),
+    );
     renderPanel();
 
     expect(screen.queryByRole("button", { name: "Mark as paid" })).toBeNull();

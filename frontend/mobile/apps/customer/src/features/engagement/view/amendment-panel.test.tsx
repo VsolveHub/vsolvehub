@@ -207,7 +207,8 @@ describe("AmendmentPanel", () => {
     );
     mockClient.POST.mockResolvedValueOnce({
       data: undefined,
-      error: { code: "payment_preview_changed", message: "The amount changed." },
+      // The API's error envelope, as `apps.loyalty.exceptions` sends it.
+      error: { error: { code: "payment_preview_changed", message: "The amount changed.", details: null } },
       response: new Response(null, { status: 409 }),
     });
 
