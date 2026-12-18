@@ -202,44 +202,7 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
                     />
                   </View>
 
-                  {/* Help and legal: the web's footer links. These pages open on the website. */}
-                  <View className="overflow-hidden rounded-2xl border border-line bg-white shadow-xs">
-                    <MenuItemRow
-                      icon={<LifeBuoy size={20} color={COLOR_TOKENS.actionStrong} />}
-                      title="Contact us"
-                      subtitle="Help with a booking or your account"
-                      onPress={() => openWebPage("/contact")}
-                      showDivider
-                    />
-                    <MenuItemRow
-                      icon={<FileText size={20} color={COLOR_TOKENS.actionStrong} />}
-                      title="Terms & Conditions"
-                      subtitle="The terms for using V Solve Hub"
-                      onPress={() => openWebPage("/terms")}
-                      showDivider
-                    />
-                    <MenuItemRow
-                      icon={<ShieldCheck size={20} color={COLOR_TOKENS.actionStrong} />}
-                      title="Privacy Policy"
-                      subtitle="How we handle your data"
-                      onPress={() => openWebPage("/privacy")}
-                      showDivider
-                    />
-                    <MenuItemRow
-                      icon={<RotateCcw size={20} color={COLOR_TOKENS.actionStrong} />}
-                      title="Cancellation & Refund Policy"
-                      subtitle="Cancellations and refunds"
-                      onPress={() => openWebPage("/refund-policy")}
-                      showDivider
-                    />
-                    <MenuItemRow
-                      icon={<Scale size={20} color={COLOR_TOKENS.actionStrong} />}
-                      title="Legal & Policies"
-                      subtitle="Every term and policy, and how to complain"
-                      onPress={() => openWebPage("/legal")}
-                      showDivider={false}
-                    />
-                  </View>
+                  <HelpAndLegalCard />
 
                   {/* 3. Signed in as + Sign Out Row */}
                   <View className="flex-row items-center justify-between rounded-xl border border-line bg-white p-4">
@@ -493,6 +456,10 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
           />
         </View>
 
+        <View className="mt-5">
+          <HelpAndLegalCard />
+        </View>
+
         {/* Signed in as + Sign out, as the website's profile page */}
         <View className="mt-5 flex-row items-center justify-between rounded-xl border border-line bg-white p-4">
           {person.phone_number || person.email ? (
@@ -506,6 +473,48 @@ export function AccountHome({ initialSection = "profile" }: { initialSection?: A
           <LogoutButton variant="ghost" />
         </View>
       </ScrollView>
+    </View>
+  );
+}
+
+function HelpAndLegalCard() {
+  return (
+    <View className="overflow-hidden rounded-2xl border border-line bg-white shadow-xs">
+      <MenuItemRow
+        icon={<LifeBuoy size={20} color={COLOR_TOKENS.actionStrong} />}
+        title="Contact us"
+        subtitle="Help with a booking or your account"
+        onPress={() => openWebPage("/contact")}
+        showDivider
+      />
+      <MenuItemRow
+        icon={<FileText size={20} color={COLOR_TOKENS.actionStrong} />}
+        title="Terms & Conditions"
+        subtitle="The terms for using V Solve Hub"
+        onPress={() => openWebPage("/terms")}
+        showDivider
+      />
+      <MenuItemRow
+        icon={<ShieldCheck size={20} color={COLOR_TOKENS.actionStrong} />}
+        title="Privacy Policy"
+        subtitle="How we handle your data"
+        onPress={() => openWebPage("/privacy")}
+        showDivider
+      />
+      <MenuItemRow
+        icon={<RotateCcw size={20} color={COLOR_TOKENS.actionStrong} />}
+        title="Cancellation & Refund Policy"
+        subtitle="Cancellations and refunds"
+        onPress={() => openWebPage("/refund-policy")}
+        showDivider
+      />
+      <MenuItemRow
+        icon={<Scale size={20} color={COLOR_TOKENS.actionStrong} />}
+        title="Legal & Policies"
+        subtitle="Every term and policy, and how to complain"
+        onPress={() => openWebPage("/legal")}
+        showDivider={false}
+      />
     </View>
   );
 }
