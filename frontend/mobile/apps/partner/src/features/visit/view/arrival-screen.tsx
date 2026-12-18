@@ -28,9 +28,9 @@ export function ArrivalScreen({ invitationId }: { invitationId: string }) {
     const forbidden = isEnquiryForbidden(enquiry.error);
     return (
       <ErrorState
-        title={forbidden ? "This visit is not yours" : "We could not load this visit"}
-        message={forbidden ? "Vsolve has no visit with this reference on your account." : "Check your connection and try again."}
-        actionLabel={forbidden ? undefined : "Try again"}
+        title={forbidden ? t("visit.arrival.forbidden.title") : t("visit.arrival.loadError.title")}
+        message={forbidden ? t("visit.arrival.forbidden.message") : t("visit.arrival.loadError.message")}
+        actionLabel={forbidden ? undefined : t("common.tryAgain")}
         onAction={forbidden ? undefined : () => void enquiry.refetch()}
       />
     );
@@ -60,8 +60,8 @@ function ArrivalEntry({
     return (
       <ErrorState
         title={t("visit.arrival.notWaiting.title")}
-        message={visit === null ? "There is no booked visit on this enquiry." : "It has either already started, or it is not one Vsolve can start yet."}
-        actionLabel={t("proposal.tap.composer.backToEnquiry")}
+        message={visit === null ? t("visit.arrival.notWaiting.noVisit") : t("visit.arrival.notWaiting.notStartable")}
+        actionLabel={t("visit.arrival.backToEnquiry")}
         onAction={() => router.replace(back as never)}
       />
     );
@@ -89,9 +89,10 @@ function ArrivalEntry({
     <View className="flex-1 gap-4 bg-canvas px-4 py-6">
       <Card className="gap-4 p-5">
         <Text className="text-xl font-extrabold text-text">
-          {t("screens.ask")}{" "}{record.customerName ?? "the customer"} {t("screens.forTheirArrivalCode")}
+          {record.customerName
+            ? t("visit.arrival.askNamed", { name: record.customerName })
+            : t("visit.arrival.askCustomer")}
         </Text>
-        <Text className="text-sm text-text-secondary">{t("visit.arrival.codeDescription")}</Text>
         <CodeBoxes
           length={codeLength}
           value={code}
@@ -112,7 +113,7 @@ function ArrivalEntry({
             ? wrongCodeMessage(t, codeAttemptsRemaining(arrival.error))
             : arrival.error
               ? describeError(arrival.error, "mutation").message
-              : t("work.jobCode.hint")}
+              : t("visit.arrival.codeDescription")}
         </Text>
         <Button
           disabled={code.length !== codeLength}
