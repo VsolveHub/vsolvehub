@@ -182,6 +182,8 @@ def test_rooms_are_not_added_through_the_old_inventory_call(inventory):
         platform.add_inventory(prop=inventory["prop"], host=inventory["host"], data={})
     assert refused.value.code == "rooms_use_unit_endpoint"
     assert inventory["prop"].rooms.count() == 1
+
+
 def test_a_room_gains_beds_when_its_type_does_without_changing_identity(inventory):
     room = inventory["beds"][0].room
     unit = room.unit

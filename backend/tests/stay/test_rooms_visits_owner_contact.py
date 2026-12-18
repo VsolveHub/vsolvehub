@@ -649,8 +649,6 @@ def test_accepting_a_visit_tells_the_guest_and_shows_the_unlocked_owners_number(
     visit = accept_visit(visit=visit, host=world["host"])
 
     assert visit.status == StayVisit.Status.ACCEPTED
-    assert StayVisitSerializer(visit).data["host_phone"] == ""
-    unlock_contact(customer=world["guest"], prop=prop)
     assert StayVisitSerializer(visit).data["host_phone"] == HOST_PHONE
     assert NotificationIntent.objects.filter(
         template_code="stay_visit_accepted", recipient_id=world["guest"].id

@@ -450,3 +450,32 @@ def test_removing_a_room_removes_its_priced_spaces_too(world, inventory):
     assert not Room.objects.filter(id=extra.id).exists()
     assert not StaySpace.objects.filter(room_id=extra.id).exists()
     assert Room.objects.filter(unit=root).count() == 1
+
+
+@pytest.mark.django_db
+def test_a_room_can_move_again_once_its_booking_is_cancelled(world, inventory):
+    from apps.stay.bookings import cancel  # noqa: PLC0415
+    from apps.stay.inventory import active_holds  # noqa: PLC0415
+
+    prop, root = inventory
+    ac = _ac_configuration(world, prop, root)
+    room = root.rooms.get(number="101")
+    services.mark_room_booked(
+        room=room,
+        host=world["host"],
+        check_in=timezone.localdate() + timedelta(days=10),
+        check_out=None,
+        occupant_name="Future guest",
+        guest_phone="9876543210",
+    )
+    # A booking that starts later still holds the room.
+    with pytest.raises(StayStateError) as booked:
+        update_room_details(room=room, host=world["host"], changes={"unit_id": ac.id})
+    assert booked.value.code == "room_booked"
+
+    cancel(
+        hold=active_holds(room=room).get(), actor=world["host"].user, reason="Guest changed plans"
+    )
+
+    moved = update_room_details(room=room, host=world["host"], changes={"unit_id": ac.id})
+    assert moved.unit_id == ac.id

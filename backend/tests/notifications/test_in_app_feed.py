@@ -181,6 +181,14 @@ def test_every_registered_template_renders_from_its_documented_context() -> None
         "visit_date": "Sat, 8 Nov",
         "visit_time": "11:00 am",
         "reason_text": "The owner is travelling.",
+        # Stays plans (`apps.stay.services._notify_subscription`, contact credit reminders).
+        "plan_name": "Growth",
+        "credits": "3",
+        "ends_on": "Mon, 1 Dec",
+        # Stay booking notices (`apps.stay.bookings`).
+        "check_out": "Mon, 8 Dec",
+        "room": "Room 101",
+        "change": "Your move-in date is now Tue, 2 Dec.",
         # Jobs board (`apps.listings`).
         "job_title": "Site supervisor",
         "place": "Gachibowli",

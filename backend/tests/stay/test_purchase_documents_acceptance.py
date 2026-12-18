@@ -206,3 +206,34 @@ def test_refunded_stays_invoice_reconciles_with_the_money_dashboard(world):
     totals = {row["key"]: row["value"] for row in _get("/api/v1/ops/stays/money").json()["totals"]}
     gst_kept = invoice.cgst_paise + invoice.sgst_paise - note.cgst_paise - note.sgst_paise
     assert totals["gst"] == gst_kept
+
+
+def test_weekly_featured_slot_paid_through_the_gateway_is_billed_once(world):
+    from apps.commerce.providers import ProviderPayment  # noqa: PLC0415
+    from apps.commerce.services import (  # noqa: PLC0415
+        apply_provider_payment,
+        create_provider_order,
+    )
+
+    _live(world)
+    slot = start_featured_slot_purchase(host=world["host"], idempotency_key="f-gw", days=7)
+    attempt = create_provider_order(attempt_id=slot.payment_attempt_id)
+    # ₹39 a week plus 18% GST.
+    assert attempt.amount_paise == 3900 + 702
+    paid = ProviderPayment(
+        provider_payment_id="pay_slot",
+        provider_order_id=attempt.provider_order_id,
+        amount_paise=attempt.gateway_amount_paise,
+        currency=attempt.currency,
+        status="captured",
+    )
+    apply_provider_payment(provider_code=attempt.provider, payment=paid)
+    apply_provider_payment(provider_code=attempt.provider, payment=paid)
+
+    slot.refresh_from_db()
+    attempt.refresh_from_db()
+    assert attempt.status == PaymentAttempt.Status.CAPTURED
+    assert slot.status == "ACTIVE"
+    assert slot.ends_at is not None
+    assert (slot.ends_at - slot.starts_at).days == 7
+    assert StayDocument.objects.filter(payment_attempt=attempt).count() == 1

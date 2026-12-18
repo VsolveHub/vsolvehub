@@ -33,6 +33,8 @@ function show(balance: object) {
       ok(
         path.endsWith("contact-plans")
           ? [PLAN]
+          : path.endsWith("contact-packages")
+            ? []
           : path.endsWith("balance")
             ? { free_remaining: 0, plan_credits_remaining: 0, plan_name: "", plan_ends_at: null, ...balance }
             : { next: null, previous: null, results: [UNLOCK] },

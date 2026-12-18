@@ -461,3 +461,120 @@ def test_visit_requires_unlock_and_serializer_checks_existing_record(world):
     assert StayVisitSerializer(visit).data["host_phone"] == HOST_PHONE
     unlock.delete()
     assert StayVisitSerializer(visit).data["host_phone"] == ""
+
+
+# --- the plan payment through the shared payment flow ----------------------------------------
+
+
+def _gateway(attempt: PaymentAttempt, *, payment_id: str, status: str, reason: str = "") -> None:
+    from apps.commerce.providers import ProviderPayment  # noqa: PLC0415
+    from apps.commerce.services import apply_provider_payment  # noqa: PLC0415
+
+    apply_provider_payment(
+        provider_code=attempt.provider,
+        payment=ProviderPayment(
+            provider_payment_id=payment_id,
+            provider_order_id=attempt.provider_order_id,
+            amount_paise=attempt.gateway_amount_paise,
+            currency=attempt.currency,
+            status=status,
+            failure_reason=reason,
+        ),
+    )
+    attempt.refresh_from_db()
+
+
+def _plan_payment(world, key: str = "gw"):
+    from apps.commerce.services import create_provider_order  # noqa: PLC0415
+
+    StayMonetizationSettings.objects.filter(pk=1).update(free_contacts=0)
+    guest = _guest()
+    prop = _live(world)
+    contact_pass = start_contact_plan_purchase(
+        customer=guest, plan=_basic_plan(), prop=prop, idempotency_key=key
+    )
+    attempt = create_provider_order(attempt_id=contact_pass.payment_attempt_id)
+    return guest, prop, contact_pass, attempt
+
+
+def test_a_captured_plan_payment_activates_the_plan_once_even_when_replayed(world):
+    guest, prop, contact_pass, attempt = _plan_payment(world)
+
+    _gateway(attempt, payment_id="pay_ok", status="captured")
+    _gateway(attempt, payment_id="pay_ok", status="captured")
+
+    contact_pass.refresh_from_db()
+    assert attempt.status == PaymentAttempt.Status.CAPTURED
+    assert contact_pass.status == StayContactPass.Status.ACTIVE
+    assert contact_pass.credits_used == 1
+    assert unlock_state(guest, prop)["is_unlocked"] is True
+    assert unlock_state(guest, _elsewhere(world, "Next"))["plan_credits_remaining"] == (
+        BASIC_CREDITS - 1
+    )
+
+
+def test_a_late_failure_after_the_plan_was_paid_changes_nothing(world):
+    guest, prop, contact_pass, attempt = _plan_payment(world)
+    _gateway(attempt, payment_id="pay_ok", status="captured")
+
+    _gateway(attempt, payment_id="pay_declined", status="failed", reason="Card declined")
+
+    contact_pass.refresh_from_db()
+    # Refunds go to this id, so a stale failure must not replace it.
+    assert attempt.provider_payment_id == "pay_ok"
+    assert attempt.status == PaymentAttempt.Status.CAPTURED
+    assert attempt.failure_reason == ""
+    assert contact_pass.status == StayContactPass.Status.ACTIVE
+    assert unlock_state(guest, prop)["is_unlocked"] is True
+
+
+def test_a_declined_plan_payment_unlocks_nothing_and_keeps_the_reason(world):
+    guest, prop, contact_pass, attempt = _plan_payment(world)
+
+    _gateway(attempt, payment_id="pay_declined", status="failed", reason="Card declined by bank")
+    _gateway(attempt, payment_id="pay_declined", status="failed", reason="Card declined by bank")
+
+    contact_pass.refresh_from_db()
+    assert attempt.status == PaymentAttempt.Status.FAILED
+    assert attempt.failure_reason == "Card declined by bank"
+    assert contact_pass.status != StayContactPass.Status.ACTIVE
+    assert unlock_state(guest, prop)["is_unlocked"] is False
+
+
+def test_a_new_try_after_a_declined_plan_payment_can_still_be_paid(world):
+    guest, prop, _first, attempt = _plan_payment(world, key="try-1")
+    _gateway(attempt, payment_id="pay_declined", status="failed")
+
+    from apps.commerce.services import create_provider_order  # noqa: PLC0415
+
+    retry = start_contact_plan_purchase(
+        customer=guest, plan=_basic_plan(), prop=prop, idempotency_key="try-2"
+    )
+    assert retry.payment_attempt_id != attempt.id
+    second = create_provider_order(attempt_id=retry.payment_attempt_id)
+    _gateway(second, payment_id="pay_ok", status="captured")
+
+    retry.refresh_from_db()
+    assert retry.status == StayContactPass.Status.ACTIVE
+    assert unlock_state(guest, prop)["is_unlocked"] is True
+
+
+def test_a_payment_for_a_different_amount_unlocks_nothing(world):
+    from apps.commerce.providers import ProviderPayment  # noqa: PLC0415
+    from apps.commerce.services import apply_provider_payment  # noqa: PLC0415
+
+    guest, prop, contact_pass, attempt = _plan_payment(world)
+    apply_provider_payment(
+        provider_code=attempt.provider,
+        payment=ProviderPayment(
+            provider_payment_id="pay_short",
+            provider_order_id=attempt.provider_order_id,
+            amount_paise=attempt.gateway_amount_paise - 100,
+            currency=attempt.currency,
+            status="captured",
+        ),
+    )
+
+    contact_pass.refresh_from_db()
+    assert contact_pass.status != StayContactPass.Status.ACTIVE
+    assert unlock_state(guest, prop)["is_unlocked"] is False
