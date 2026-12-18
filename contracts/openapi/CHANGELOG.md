@@ -8,6 +8,15 @@
 - Stays purchases issue invoices and refunds issue credit notes with buyer downloads.
 - `GET /me/stays/contact-packages` rows add `expires_at` and `is_usable`; `contacts_left` counts only credits that can still be used (0 once a package has expired).
 - Operations financial alert `parties` also lists `customers` and `bookings`, and each order carries its status and total.
+- `POST /partner/stays/properties/{id}/share-contact` now covers every property of the owner, now
+  and later; a new property starts with the owner's earlier answer in `contact_consent_at`, or null
+  if they have never agreed. A first listing is refused with `contact_consent_required` until then.
+- Removed `/stop-sharing-contact`: owners cannot switch it off.
+- On a guest's own `StayEnquiry` and `StayVisit`, `host_phone` is empty, `host_name` is
+  "Verified owner" and `property_title` is the public title until the guest unlocks that owner.
+  Partner and Operations responses are unchanged. No field was added or removed.
+- Growth now includes one featured slot and Premium three. `featured_options` offers an extra
+  slot for 7 days at 3900 paise or 30 days at 9900 paise, before GST. Moving to a plan with fewer slots ends the extra ones.
 
 ## 1.151.0 - Rooms / PG / Hostel pricing: owner plans, contact packages, GST, consent (15 December 2026) (was 1.145.0 on `feat/stays-monetisation`)
 

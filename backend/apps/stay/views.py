@@ -51,6 +51,7 @@ from apps.stay.serializers import (
     OpsCancelStayReservationSerializer,
     OpsCreateStaySubscriptionPlanSerializer,
     OpsPropertySerializer,
+    OpsStayEnquirySerializer,
     OpsUpdateStaySubscriptionPlanSerializer,
     PartnerPropertySerializer,
     PartnerReservationActionSerializer,
@@ -399,7 +400,7 @@ class MyStayEnquiriesView(APIView):
     )
     def get(self, request: Any) -> Response:
         rows = StayEnquiry.objects.filter(customer=request.user).select_related(
-            "property__host__user", "unit"
+            "customer", "property__host__user", "property__variant__service", "unit"
         )
         return paginated(request, self, rows, StayEnquirySerializer)
 
@@ -989,9 +990,13 @@ class OpsStayEnquiriesView(APIView):
         responses=page_serializer(StayEnquirySerializer, "OpsStayEnquiryPage"),
     )
     def get(self, request: Any) -> Response:
-        rows = StayEnquiry.objects.all().select_related("property", "unit")
+        rows = StayEnquiry.objects.all().select_related("property__host__user", "unit", "look")
         return paginated(
-            request, self, rows, StayEnquirySerializer, pagination=OperationsNewestFirstPagination
+            request,
+            self,
+            rows,
+            OpsStayEnquirySerializer,
+            pagination=OperationsNewestFirstPagination,
         )
 
 
@@ -1359,7 +1364,7 @@ class MyStayVisitsView(APIView):
     )
     def get(self, request: Any) -> Response:
         rows = StayVisit.objects.filter(customer=request.user).select_related(
-            "property__host__user", "unit"
+            "customer", "property__host__user", "property__variant__service", "unit"
         )
         return paginated(request, self, rows, StayVisitSerializer)
 

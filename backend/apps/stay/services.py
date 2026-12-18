@@ -53,6 +53,7 @@ from apps.stay.monetisation import (
     assert_property_capacity,
     assert_room_capacity,
     gst_breakup,
+    names_for_guest,
     require_unlocked,
     with_featured,
 )
@@ -1508,8 +1509,11 @@ def _notify_enquiry(
             ),
             template_code=template_code,
             context={
-                "property_title": prop.title,
-                "host_name": str(getattr(prop.host, "display_name", "") or "The host"),
+                **(
+                    {"property_title": prop.title}
+                    if to_host
+                    else names_for_guest(enquiry.customer, prop)
+                ),
                 "guest_name": guest_name,
                 "check_in": enquiry.check_in.strftime("%d %b %Y"),
                 **(context or {}),
@@ -1930,8 +1934,7 @@ def respond_enquiry(
                 channel=NotificationIntent.Channel.IN_APP,
                 template_code="stay_enquiry_responded",
                 context={
-                    "property_title": enquiry.property.title,
-                    "host_name": str(getattr(enquiry.property.host, "display_name", "Host")),
+                    **names_for_guest(enquiry.customer, enquiry.property),
                     "response_text": (enquiry.host_response or "")[:120],
                 },
                 idempotency_key=f"stay-enq-resp:{enquiry.id}:{resp_time}",

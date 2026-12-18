@@ -8,7 +8,7 @@ import { mockProperty } from "./stay-test-data";
 
 let mockParams: Record<string, string> = {};
 let mockProp: StayProperty;
-const mockReviews = jest.fn();
+const mockReviewPage = jest.fn();
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }),
@@ -21,7 +21,7 @@ jest.mock("@/lib/responsive", () => ({ useIsDesktop: () => false }));
 jest.mock("../queries", () => ({
   fetchStayProperty: () => Promise.resolve(mockProp),
   fetchStays: () => Promise.resolve([]),
-  fetchStayReviewsPage: (...args: unknown[]) => mockReviews(...args),
+  fetchStayReviewsPage: (...args: unknown[]) => mockReviewPage(...args),
 }));
 jest.mock("./area-map", () => ({
   AreaMap: ({ title }: { title: string }) => {
@@ -173,19 +173,30 @@ describe("StayDetailScreen", () => {
     await waitFor(() => expect(screen.getByText(/^map:/)).toBeTruthy());
   });
 
-  it("waits for Show more reviews, follows the cursor and skips duplicate reviews", async () => {
-    const latest = { id: "r1", rating: 5, comment: "Nice", customer_name: "Asha", image_urls: [] };
-    const property = twoRooms({ reviews: [latest], review_count: 3 } as unknown as Partial<StayProperty>);
-    mockReviews.mockResolvedValueOnce({ next: "https://example.org/?cursor=older", results: [latest, { ...latest, id: "r2", comment: "Quiet" }] })
-      .mockResolvedValueOnce({ next: null, results: [{ ...latest, id: "r3", comment: "Clean" }] });
-    await renderScreen(property);
-    expect(mockReviews).not.toHaveBeenCalled();
+  it("counts every review from the server and loads older ones on request", async () => {
+    const reviews = Array.from({ length: 12 }, (_, i) => ({
+      id: `r${i + 1}`,
+      rating: 5,
+      comment: `Review ${i + 1}`,
+      customer_name: "Ravi K.",
+      image_urls: [],
+    }));
+    mockReviewPage.mockImplementation((_id: string, cursor?: string) =>
+      Promise.resolve(
+        cursor
+          ? { next: null, results: reviews.slice(10) }
+          : { next: "https://api.test/reviews?cursor=older", results: reviews.slice(0, 10) },
+      ),
+    );
+    await renderScreen(
+      twoRooms({ reviews: reviews.slice(0, 10), review_count: 12, average_rating: "4.2" } as never),
+    );
+    expect(screen.getByText("4.2 · 12 Reviews")).toBeTruthy();
+    expect(screen.queryByText("Review 11")).toBeNull();
+
     await fireEvent.press(screen.getByText("Show more reviews"));
-    expect(await screen.findByText("Quiet")).toBeTruthy();
-    expect(screen.getAllByText("Nice")).toHaveLength(1);
-    await fireEvent.press(screen.getByText("Show more reviews"));
-    expect(await screen.findByText("Clean")).toBeTruthy();
-    expect(mockReviews).toHaveBeenLastCalledWith(property.id, "older");
+    await screen.findByText("Review 12");
+    expect(screen.getAllByText("Review 1")).toHaveLength(1);
     expect(screen.queryByText("Show more reviews")).toBeNull();
   });
 

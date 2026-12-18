@@ -20,10 +20,12 @@ import {
   fetchMyUnlocksPage,
   flagUnlock,
   useContactBalance,
+  useContactPlans,
   type MyStayUnlock,
 } from "../contact-queries";
 import { formatPhone } from "../model";
 import { ContactPackages } from "./contact-packages";
+import { gstLine } from "./contact-owner-card";
 
 function dateText(value: string | null | undefined): string {
   if (!value) return "";
@@ -38,6 +40,9 @@ export function UnlockedContacts({ enabled }: { enabled: boolean }) {
   const balance = useContactBalance(enabled);
   const list = usePagedList(MY_UNLOCKS_KEY, fetchMyUnlocksPage, { enabled });
   const [flagging, setFlagging] = useState<MyStayUnlock | null>(null);
+  // Someone with contacts left came for their owners; everyone else needs to know what a plan costs.
+  const hasPlan = (balance.data?.plan_credits_remaining ?? 0) > 0;
+  const plans = <ContactPlans enabled={enabled} />;
 
   return (
     <div className="space-y-4">
@@ -57,11 +62,15 @@ export function UnlockedContacts({ enabled }: { enabled: boolean }) {
             </p>
           ) : (
             <p className="text-xs text-text-secondary">
-              When these run out, pick a plan from any property page.
+              {balance.data.free_remaining > 0
+                ? "Your free contacts are used first. After that, pick a plan."
+                : "Pick a plan to see more owners' numbers."}
             </p>
           )}
         </div>
       ) : null}
+
+      {hasPlan ? null : plans}
 
       {list.error ? (
         <ErrorState
@@ -94,8 +103,69 @@ export function UnlockedContacts({ enabled }: { enabled: boolean }) {
           label="Show more"
         />
       ) : null}
+      {hasPlan ? plans : null}
       <FlagDialog unlock={flagging} onClose={() => setFlagging(null)} />
     </div>
+  );
+}
+
+/**
+ * What each plan costs, before anyone runs out of free contacts. A plan is bought while unlocking
+ * an owner, so there is one way on from here: choose a property.
+ */
+function ContactPlans({ enabled }: { enabled: boolean }) {
+  const plans = useContactPlans(enabled);
+  if (plans.isLoading) return <Skeleton className="h-40 w-full" />;
+  if (plans.isError) {
+    return (
+      <ErrorState
+        title="Could not load the contact plans"
+        message="Try again in a moment."
+        actionLabel="Retry"
+        onAction={() => plans.refetch()}
+      />
+    );
+  }
+  if (!plans.data?.length) return null;
+  return (
+    <section
+      aria-labelledby="contact-plans-heading"
+      className="rounded-[var(--radius-card)] border border-line bg-surface p-4"
+    >
+      <h2
+        id="contact-plans-heading"
+        className="text-base font-bold text-text"
+      >
+        Contact plans
+      </h2>
+      <p className="mt-0.5 text-sm text-text-secondary">
+        See more owners&apos; numbers, WhatsApp and exact addresses.
+      </p>
+      <ul className="mt-3 grid gap-3 sm:grid-cols-3">
+        {plans.data.map((plan) => (
+          <li key={plan.id} className="rounded-control border border-line p-3">
+            <p className="text-sm font-bold text-text">{plan.name}</p>
+            <p className="mt-1 text-lg font-extrabold text-text">
+              {gstLine(plan.price)}
+            </p>
+            <p className="text-xs text-text-secondary">
+              {plan.credits} {plan.credits === 1 ? "owner" : "owners"} · valid{" "}
+              {plan.validity_days} days
+            </p>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs text-text-secondary">
+        To buy one, open a property and tap Contact Owner once your free
+        contacts are used.
+      </p>
+      <Link
+        href="/stays"
+        className="mt-2 inline-flex min-h-11 items-center rounded-control bg-action px-4 text-sm font-bold text-action-text"
+      >
+        Find a property
+      </Link>
+    </section>
   );
 }
 

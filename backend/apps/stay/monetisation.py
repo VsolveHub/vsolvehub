@@ -35,6 +35,7 @@ from apps.stay.models import (
     StayFeaturedSlot,
     StayMonetizationSettings,
     StaySubscription,
+    public_title,
 )
 
 logger = logging.getLogger(__name__)
@@ -186,6 +187,19 @@ def has_unlocked(customer: Any, prop: Property) -> bool:
     if prop.host.user_id == customer.id:
         return True
     return _owner_unlock(customer, prop) is not None
+
+
+def names_for_guest(customer: Any, prop: Property) -> dict[str, str]:
+    """The property and owner names a notice to this guest may use.
+
+    Both are private until the guest unlocks the owner, the same as on the listing.
+    """
+    if has_unlocked(customer, prop):
+        return {
+            "property_title": prop.title,
+            "host_name": str(prop.host.display_name or "") or "The owner",
+        }
+    return {"property_title": public_title(prop), "host_name": "The owner"}
 
 
 def require_unlocked(customer: Any, prop: Property) -> None:
@@ -387,6 +401,8 @@ def start_contact_plan_purchase(
 def complete_contact_plan_payment(*, payment_attempt_id: UUID | str) -> None:
     """Commerce calls this on capture. Running it twice changes nothing."""
     contact_pass = (
+        # Lock the pass alone: its plan and property are optional, and Postgres refuses to lock
+        # the optional side of a join.
         StayContactPass.objects.select_for_update(of=("self",))
         .select_related("plan", "unlock_property__host")
         .filter(payment_attempt_id=UUID(str(payment_attempt_id)))

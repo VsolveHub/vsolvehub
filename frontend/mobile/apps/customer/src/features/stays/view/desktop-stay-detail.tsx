@@ -17,12 +17,14 @@ import {
   type StayProperty,
   type StayReview,
 } from "../model";
-import { fetchStayReviewsPage, fetchStays } from "../queries";
+import { fetchStays } from "../queries";
+import { useStayReviews } from "../use-stay-reviews";
 import { StayActionPanel, type StayActionMode } from "./stay-action-panel";
 import { getAmenityIcon } from "./amenity-icon";
 import { StayCard } from "./stay-card";
 import { StayReviewSheet } from "./stay-review-sheet";
 import { LookSwitcher } from "./look-switcher";
+import { MoreReviews } from "./more-reviews";
 import { NoStayPhotos } from "./no-stay-photos";
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { pickLook, visibleLooks } from "../looks";
@@ -73,11 +75,8 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
 
   const amenities = property.amenities ?? [];
   const highlights = property.highlights ?? [];
-  const pages=usePagedList(["stay-reviews",property.id],cursor=>fetchStayReviewsPage(property.id,cursor),{enabled:property.review_count > (property.reviews?.length??0)});
-  const latest = property.reviews ?? [];
-  const reviews = [...latest,...pages.items.filter(item=>!latest.some(review=>review.id===item.id))];
-  const reviewCount=property.review_count ?? reviews.length;
-  const averageRating=property.average_rating != null ? Number(property.average_rating).toFixed(1) : null;
+  const reviewList = useStayReviews(property);
+  const reviews = reviewList.items;
 
 
   // Similar Stays Query
@@ -381,10 +380,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                 <View className="flex-row items-center gap-2">
                   <Star size={18} color="#F59E0B" fill="#F59E0B" />
                   <Text className="text-sm font-extrabold text-navy-900">
-                    {averageRating
-                      ? `${averageRating} · ${reviewCount} Review${reviewCount === 1 ? "" : "s"
-                      }`
-                      : "Guest Reviews"}
+                    {reviewList.heading}
                   </Text>
                 </View>
 
@@ -451,7 +447,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                   No guest reviews yet.
                 </Text>
               )}
-          {pages.error ? <Text accessibilityRole="button" onPress={()=>void pages.refetch()} className="py-3 text-danger-text">Could not load reviews. Retry</Text> : pages.hasMore ? <Text accessibilityRole="button" onPress={()=>{if(!pages.loadingMore)void pages.loadMore()}} className="py-3 text-center font-semibold text-action">{pages.loadingMore?"Loading…":"Show more reviews"}</Text>:null}
+              <MoreReviews list={reviewList} />
             </View>
           </View>
 

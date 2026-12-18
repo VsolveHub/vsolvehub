@@ -1,14 +1,15 @@
 // Ported from frontend/apps/customer/features/stays/view/owner-contact.tsx
 import { COLOR_TOKENS, Text } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
-import { Building2, Phone } from "lucide-react-native";
+import { Building2, Lock, Phone } from "lucide-react-native";
 import { Linking, Pressable, View } from "react-native";
 
 import { formatPhone } from "../model";
 
 /**
  * The owner's name and number with the two things a guest does next: call, or look at the
- * property again. Shown after enquiring and on accepted visits.
+ * property again. Shown after enquiring and on accepted visits. The server sends the number only
+ * once the guest has unlocked the owner; the app has no way to unlock yet, so it only says so.
  */
 export function OwnerContact({
   hostName,
@@ -23,7 +24,17 @@ export function OwnerContact({
   onViewProperty?: () => void;
 }) {
   const router = useRouter();
-  if (!hostPhone) return null;
+  if (!hostPhone) {
+    return (
+      <View className="rounded-control border border-line bg-surface-sunken p-3.5">
+        <View className="flex-row items-center gap-2">
+          <Lock size={16} color={COLOR_TOKENS.textSecondary} />
+          <Text className="flex-1 text-sm font-bold text-text">Owner&apos;s number is hidden</Text>
+        </View>
+        <Text className="mt-0.5 text-xs text-text-secondary">The owner has your number and can call you.</Text>
+      </View>
+    );
+  }
   const call = () => void Linking.openURL(`tel:${hostPhone}`);
   const view = onViewProperty ?? (propertySlug ? () => router.push(`/stays/${propertySlug}` as never) : null);
   return (

@@ -57,13 +57,12 @@ function whatsappHref(phone: string): string {
   return `https://wa.me/${phone.replace(/[^\d]/g, "")}`;
 }
 
-/** "₹99 + ₹17.82 GST (18%)": what the price is made of, shown before paying. */
+/** "₹99 + GST". The exact total is on the Pay button, so the tax is not broken down again. */
 export function gstLine(price: {
   base_paise: number;
   gst_paise: number;
-  gst_rate_bps: number;
 }): string {
-  return `${formatPaise(price.base_paise)} + ${formatPaise(price.gst_paise)} GST (${price.gst_rate_bps / 100}%)`;
+  return `${formatPaise(price.base_paise)}${price.gst_paise > 0 ? " + GST" : ""}`;
 }
 
 /**
@@ -92,6 +91,9 @@ export function ContactOwnerCard({
     });
     void queryClient.invalidateQueries({ queryKey: CONTACT_BALANCE_KEY });
     void queryClient.invalidateQueries({ queryKey: MY_UNLOCKS_KEY });
+    // These show the owner's name and number once unlocked.
+    void queryClient.invalidateQueries({ queryKey: ["my-stay-enquiries"] });
+    void queryClient.invalidateQueries({ queryKey: ["my-stay-visits"] });
   };
 
   const unlock = useMutation({

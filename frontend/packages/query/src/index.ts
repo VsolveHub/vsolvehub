@@ -46,6 +46,7 @@ export {
   nextBrowseOffset,
   useBrowseList,
   usePagedList,
+  useRestOfList,
 } from "./paged-list";
 export type { Page } from "./paged-list";
 

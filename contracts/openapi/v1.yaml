@@ -50839,6 +50839,7 @@ components:
         property_title:
           type: string
           readOnly: true
+          description: The public title until the guest unlocks this owner.
         unit:
           type: string
           format: uuid
@@ -50909,9 +50910,11 @@ components:
         host_name:
           type: string
           readOnly: true
+          description: '"Verified owner" until the guest unlocks this owner.'
         host_phone:
           type: string
           readOnly: true
+          description: Empty until the guest unlocks this owner.
         customer_name:
           type: string
           readOnly: true
@@ -50988,6 +50991,7 @@ components:
         property_title:
           type: string
           readOnly: true
+          description: The public title until the guest unlocks this owner.
         property_slug:
           type: string
           readOnly: true
@@ -51026,9 +51030,11 @@ components:
         host_name:
           type: string
           readOnly: true
+          description: '"Verified owner" until the guest unlocks this owner.'
         host_phone:
           type: string
           readOnly: true
+          description: Empty until the guest unlocks this owner.
         responded_at:
           type: string
           format: date-time
@@ -63873,6 +63879,11 @@ components:
       - total_paise
     StayEnquiry:
       type: object
+      description: |-
+        The guest's view of their enquiry.
+
+        The guest's details go to the owner the moment they enquire, so the owner can call. The
+        owner's own number shows here only once the guest has unlocked it.
       properties:
         id:
           type: string
@@ -63884,6 +63895,7 @@ components:
         property_title:
           type: string
           readOnly: true
+          description: The public title until the guest unlocks this owner.
         unit:
           type: string
           format: uuid
@@ -63954,9 +63966,11 @@ components:
         host_name:
           type: string
           readOnly: true
+          description: '"Verified owner" until the guest unlocks this owner.'
         host_phone:
           type: string
           readOnly: true
+          description: Empty until the guest unlocks this owner.
       required:
       - adults
       - check_in
@@ -65004,8 +65018,9 @@ components:
     StayVisit:
       type: object
       description: |-
-        The guest's view of a visit. The owner's number appears once the visit is accepted;
-        a reason for a declined visit appears only when the owner chose one.
+        The guest's view of a visit. The owner's number appears once the visit is accepted and
+        the guest has unlocked the owner; a reason for a declined visit appears only when the owner
+        chose one.
       properties:
         id:
           type: string
@@ -65017,6 +65032,7 @@ components:
         property_title:
           type: string
           readOnly: true
+          description: The public title until the guest unlocks this owner.
         property_slug:
           type: string
           readOnly: true
@@ -65055,9 +65071,11 @@ components:
         host_name:
           type: string
           readOnly: true
+          description: '"Verified owner" until the guest unlocks this owner.'
         host_phone:
           type: string
           readOnly: true
+          description: Empty until the guest unlocks this owner.
         responded_at:
           type: string
           format: date-time

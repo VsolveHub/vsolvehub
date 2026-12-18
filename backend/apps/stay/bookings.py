@@ -35,6 +35,7 @@ from apps.stay.models import (
     StayVisit,
     Unit,
 )
+from apps.stay.monetisation import names_for_guest
 
 logger = logging.getLogger(__name__)
 
@@ -605,7 +606,7 @@ def request_reviews() -> int:
             partner=False,
             template_code="stay_review_request",
             purpose="stay.review.request",
-            context={"property_title": hold.property.title},
+            context={"property_title": names_for_guest(guest, hold.property)["property_title"]},
             key=f"stay.review.request:{hold.id}",
         )
         StayInventoryHold.objects.filter(id=hold.id).update(review_requested_at=timezone.now())

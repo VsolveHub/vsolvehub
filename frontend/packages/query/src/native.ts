@@ -74,7 +74,7 @@ export type { Countdown } from "./countdown";
 
 export { shouldRetryQuery, shouldRetryMutation, queryRetryDelay } from "./retry";
 
-export { describeError, isFieldError, categorizeError, isPendingCategory } from "./error-presentation";
+export { describeError, friendlyErrorMessage, isFieldError, categorizeError, isPendingCategory } from "./error-presentation";
 export type {
   ErrorCategory,
   ErrorPresentation,
@@ -642,7 +642,7 @@ export type {
 } from "./m2-ops";
 
 
-export { usePagedList, flattenPages } from "./paged-list";
+export { usePagedList, useRestOfList, flattenPages } from "./paged-list";
 export type { Page } from "./paged-list";
 
 export {

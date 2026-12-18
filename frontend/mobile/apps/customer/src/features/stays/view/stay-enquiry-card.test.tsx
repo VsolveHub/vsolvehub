@@ -104,11 +104,11 @@ describe("StayEnquiryCard", () => {
     expect(mockPush).toHaveBeenCalledWith("/stays/green-villa");
   });
 
-  it("SUBMITTED without a number: the owner will call, and there is no contact box", async () => {
-    await renderCard({ status: "SUBMITTED", host_phone: "" });
-    expect(screen.getByText("The owner will call you shortly.")).toBeTruthy();
-    expect(screen.queryByText("Owner")).toBeNull();
-    expect(screen.queryByText("Direct payment to owner.")).toBeNull();
+  it("SUBMITTED before unlocking: says the number is hidden and offers no call", async () => {
+    await renderCard({ status: "SUBMITTED", host_phone: "", host_name: "Verified owner" });
+    expect(screen.getByText("Owner's number is hidden")).toBeTruthy();
+    expect(screen.getByText("The owner has your number and can call you.")).toBeTruthy();
+    expect(screen.queryByLabelText("Call")).toBeNull();
   });
 
   it("RESPONDED: shows the host's message with its date and can be withdrawn", async () => {

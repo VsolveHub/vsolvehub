@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { Badge, Button, Dialog, ErrorState, Sheet, Skeleton, Textarea, formatDate } from "@vsolve/ui";
 import { MapEmbed } from "@vsolve/ui/map-embed";
-import { cursorFromNextUrl } from "@vsolve/query";
+import { friendlyErrorMessage, useRestOfList } from "@vsolve/query";
 
 import {
   MAX_PHOTO_BYTES,
@@ -50,8 +50,6 @@ import { STAYS_HREF } from "@/lib/routes";
 import { useCanonicalSlug } from "@/lib/use-canonical-slug";
 
 
-type StayDetail = Awaited<ReturnType<typeof fetchStayProperty>>;
-
 export default function StayDetailPage() {
   // The page slug; links shared before slugs carry the property id, which still resolves.
   const params = useParams<{ slug: string }>();
@@ -67,9 +65,6 @@ export default function StayDetailPage() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewPhotos, setReviewPhotos] = useState<string[]>([]);
   const [photoUploading, setPhotoUploading] = useState(false);
-  const [moreReviews, setMoreReviews] = useState<NonNullable<StayDetail["reviews"]>>([]);
-  const [reviewCursor, setReviewCursor] = useState<string | null>(null);
-  const [loadingReviews, setLoadingReviews] = useState(false);
   // A search card opens the page on its room type and look: ?room=<unit>&look=<look>.
   const [selectedUnitId, setSelectedUnitId] = useState<string>(() => searchParams?.get("room") ?? "");
   const [selectedLookId, setSelectedLookId] = useState<string>(() => searchParams?.get("look") ?? "");
@@ -86,6 +81,13 @@ export default function StayDetailPage() {
   });
   useCanonicalSlug(STAYS_HREF, pageKey, property?.slug, () =>
     queryClient.setQueryData(["stay-property", property?.slug], property),
+  );
+
+  // The page carries the newest reviews; older ones page in.
+  const reviewList = useRestOfList(
+    ["stay-property-reviews", property?.id],
+    { rows: property?.reviews ?? [], total: property?.review_count ?? 0 },
+    (cursor) => fetchStayReviewsPage(property?.id ?? "", cursor),
   );
 
   const reviewMutation = useMutation({
@@ -169,22 +171,10 @@ export default function StayDetailPage() {
   const amenities = property.amenities ?? [];
   const highlights = property.highlights ?? [];
 
-  // The page carries the newest reviews; older ones page in. Count and average come from the
-  // server, over every published review.
-  const reviews = [...(property.reviews ?? []), ...moreReviews.filter((row) => !(property.reviews ?? []).some((r) => r.id === row.id))];
+  // Count and average come from the server, over every published review.
+  const reviews = reviewList.items;
   const reviewCount = property.review_count ?? reviews.length;
   const averageRating = property.average_rating != null ? Number(property.average_rating).toFixed(1) : null;
-  const loadMoreReviews = async () => {
-    setLoadingReviews(true);
-    try {
-      const page = await fetchStayReviewsPage(property.id, reviewCursor ?? undefined);
-      setMoreReviews((rows) => [...rows, ...page.results]);
-      setReviewCursor(cursorFromNextUrl(page.next ?? null) ?? null);
-    } finally {
-      setLoadingReviews(false);
-    }
-  };
-  const hasMoreReviews = reviews.length < reviewCount;
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 pb-32 lg:pb-8">
@@ -449,8 +439,13 @@ export default function StayDetailPage() {
                 No guest reviews yet.
               </p>
             )}
-            {hasMoreReviews ? (
-              <Button size="sm" variant="ghost" loading={loadingReviews} onClick={() => void loadMoreReviews()}>
+            {reviewList.error ? (
+              <p role="alert" className="text-xs text-danger-text">
+                {friendlyErrorMessage(reviewList.error)}
+              </p>
+            ) : null}
+            {reviewList.hasMore ? (
+              <Button size="sm" variant="ghost" loading={reviewList.loadingMore} onClick={reviewList.loadMore}>
                 Show more reviews
               </Button>
             ) : null}

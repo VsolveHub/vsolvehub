@@ -37,10 +37,12 @@ import {
 } from "../model";
 import { fetchStayProperty, fetchStayReviewsPage, fetchStays } from "../queries";
 import { THEME_COLORS } from "../theme-colors";
+import { useStayReviews } from "../use-stay-reviews";
 import { AreaMap } from "./area-map";
 import { getAmenityIcon } from "./amenity-icon";
 import { DesktopStayDetail } from "./desktop-stay-detail";
 import { LookSwitcher } from "./look-switcher";
+import { MoreReviews } from "./more-reviews";
 import { StayActionSheet, type StayActionMode } from "./stay-action-panel";
 import { StayCard } from "./stay-card";
 import { StayImageGallery } from "./stay-image-gallery";
@@ -130,18 +132,8 @@ function StayDetailLoaded({
 
   const amenities = property.amenities ?? [];
   const highlights = property.highlights ?? [];
-  const pages = useInfiniteQuery({
-    queryKey: ["stay-reviews", property.id],
-    enabled: false,
-    initialPageParam: "",
-    queryFn: ({ pageParam }) => fetchStayReviewsPage(property.id, pageParam || undefined),
-    getNextPageParam: (page) => page.next ? cursorFromNextUrl(page.next) : undefined,
-  });
-  const latest = property.reviews ?? [];
-  const older = pages.data?.pages.flatMap((page) => page.results) ?? [];
-  const reviews = [...latest, ...older.filter((row) => !latest.some((item) => item.id === row.id))];
-  const reviewCount = property.review_count ?? reviews.length;
-  const averageRating = property.average_rating != null ? Number(property.average_rating).toFixed(1) : null;
+  const reviewList = useStayReviews(property);
+  const reviews = reviewList.items;
 
   const currentUnit = property.units.find((unit) => unit.id === selectedUnitId) ?? property.units[0];
   const currentLook = pickLook(currentUnit, selectedLookId);
@@ -391,9 +383,7 @@ function StayDetailLoaded({
             <View className="flex-row items-center gap-2">
               <Star size={20} color={SITE_COLORS["review-star"]} fill={SITE_COLORS["review-star"]} />
               <Text accessibilityRole="header" className="text-base font-extrabold text-text">
-                {averageRating
-                  ? `${averageRating} · ${reviewCount} Review${reviewCount === 1 ? "" : "s"}`
-                  : "Guest Reviews"}
+                {reviewList.heading}
               </Text>
             </View>
             {property.can_review ? (
@@ -462,16 +452,7 @@ function StayDetailLoaded({
           ) : (
             <Text className="py-2 text-xs text-text-secondary">No guest reviews yet.</Text>
           )}
-          {reviews.length < reviewCount && (!pages.data || pages.hasNextPage) ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              loading={pages.isFetching}
-              onPress={() => void pages.fetchNextPage()}
-            >
-              {pages.error ? "Could not load reviews. Retry" : "Show more reviews"}
-            </Button>
-          ) : null}
+          <MoreReviews list={reviewList} />
         </View>
 
         {/* Similar stays */}

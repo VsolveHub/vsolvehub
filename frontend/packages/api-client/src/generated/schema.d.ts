@@ -2,7 +2,7 @@
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
  * Source:   contracts/openapi/v1.yaml (version 1.152.0)
- * Checksum: 49b71e94abd7b327
+ * Checksum: 32a88dfb16761baa
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -20684,6 +20684,7 @@ export interface components {
             readonly id: string;
             /** Format: uuid */
             property: string;
+            /** @description The public title until the guest unlocks this owner. */
             readonly property_title: string;
             /** Format: uuid */
             unit?: string | null;
@@ -20713,7 +20714,9 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
             readonly property_slug: string;
+            /** @description "Verified owner" until the guest unlocks this owner. */
             readonly host_name: string;
+            /** @description Empty until the guest unlocks this owner. */
             readonly host_phone: string;
             readonly customer_name: string;
             readonly customer_phone: string;
@@ -20738,6 +20741,7 @@ export interface components {
             readonly id: string;
             /** Format: uuid */
             property: string;
+            /** @description The public title until the guest unlocks this owner. */
             readonly property_title: string;
             readonly property_slug: string;
             /** Format: uuid */
@@ -20756,7 +20760,9 @@ export interface components {
             readonly reason_text: string;
             /** Format: date-time */
             readonly booked_at: string | null;
+            /** @description "Verified owner" until the guest unlocks this owner. */
             readonly host_name: string;
+            /** @description Empty until the guest unlocks this owner. */
             readonly host_phone: string;
             /** Format: date-time */
             responded_at?: string | null;
@@ -25979,11 +25985,18 @@ export interface components {
             /** Format: date-time */
             issued_at?: string;
         };
+        /**
+         * @description The guest's view of their enquiry.
+         *
+         *     The guest's details go to the owner the moment they enquire, so the owner can call. The
+         *     owner's own number shows here only once the guest has unlocked it.
+         */
         StayEnquiry: {
             /** Format: uuid */
             readonly id: string;
             /** Format: uuid */
             property: string;
+            /** @description The public title until the guest unlocks this owner. */
             readonly property_title: string;
             /** Format: uuid */
             unit?: string | null;
@@ -26013,7 +26026,9 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
             readonly property_slug: string;
+            /** @description "Verified owner" until the guest unlocks this owner. */
             readonly host_name: string;
+            /** @description Empty until the guest unlocks this owner. */
             readonly host_phone: string;
         };
         StayEnquiryPage: {
@@ -26435,14 +26450,16 @@ export interface components {
          */
         StayUnlockStateNextActionEnum: "UNLOCKED" | "UNAVAILABLE" | "SIGN_IN" | "USE_FREE" | "USE_PLAN" | "BUY_PLAN";
         /**
-         * @description The guest's view of a visit. The owner's number appears once the visit is accepted;
-         *     a reason for a declined visit appears only when the owner chose one.
+         * @description The guest's view of a visit. The owner's number appears once the visit is accepted and
+         *     the guest has unlocked the owner; a reason for a declined visit appears only when the owner
+         *     chose one.
          */
         StayVisit: {
             /** Format: uuid */
             readonly id: string;
             /** Format: uuid */
             property: string;
+            /** @description The public title until the guest unlocks this owner. */
             readonly property_title: string;
             readonly property_slug: string;
             /** Format: uuid */
@@ -26461,7 +26478,9 @@ export interface components {
             readonly reason_text: string;
             /** Format: date-time */
             readonly booked_at: string | null;
+            /** @description "Verified owner" until the guest unlocks this owner. */
             readonly host_name: string;
+            /** @description Empty until the guest unlocks this owner. */
             readonly host_phone: string;
             /** Format: date-time */
             responded_at?: string | null;

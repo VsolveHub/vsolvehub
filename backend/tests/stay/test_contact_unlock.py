@@ -35,7 +35,13 @@ from apps.stay.monetisation import (
     unlock_state,
 )
 from apps.stay.serializers import StayVisitSerializer
-from apps.stay.services import StayStateError, create_enquiry, create_property, submit_property
+from apps.stay.services import (
+    StayStateError,
+    create_enquiry,
+    create_property,
+    moderate_property,
+    submit_property,
+)
 from apps.stay.visits import request_visit
 from tests.helpers import force_role_client
 
@@ -81,7 +87,12 @@ def _live(
         image_urls=[COVER],
         address="Plot 12, Road 4, Gachibowli",
     )
-    return submit_property(prop=prop, host=owner)
+    submit_property(prop=prop, host=owner)
+    # Approved by Operations: a submitted listing waits for review.
+    prop.refresh_from_db()
+    moderate_property(prop=prop, actor=owner.user, action="APPROVE", reason="Looks good")
+    prop.refresh_from_db()
+    return prop
 
 
 def _elsewhere(world, title: str) -> Property:
@@ -120,7 +131,7 @@ def test_search_and_detail_hide_the_owner_and_property_name(world):
     for body in (next(row for row in listing if row["id"] == str(prop.id)), detail):
         assert "Sri Sai" not in body["title"]
         assert body["host_name"] == "Verified owner"
-        assert body.get("host_phone", "") == ""  # the list row carries no number at all
+        assert not body.get("host_phone")
         assert "address" not in body
     assert detail["host_phone"] == ""
     assert "sri-sai" not in prop.slug
@@ -419,7 +430,8 @@ def test_enquire_endpoint_refuses_a_customer_who_has_not_unlocked(world):
         {
             "property_id": str(prop.id),
             "check_in": str(timezone.localdate() + timedelta(days=7)),
-            "length": 3,
+            "price_period": "MONTH",
+            "stay_length": 3,
         },
         format="json",
     )
