@@ -35,9 +35,9 @@ from apps.stay.services import (
     get_stay_taxonomy,
     public_properties,
     respond_enquiry,
-    submit_property,
 )
 from tests.helpers import force_role_client
+from tests.stay.live import publish_live
 
 User = get_user_model()
 
@@ -108,7 +108,7 @@ def _live(world, key: str, *, rate: int, min_stay: int = 1):
         min_stay_nights=min_stay,
         image_urls=["https://cdn.example.com/cover.jpg"],
     )
-    submit_property(prop=prop, host=world["host"])
+    publish_live(prop=prop, host=world["host"])
     prop.refresh_from_db()
     return prop
 

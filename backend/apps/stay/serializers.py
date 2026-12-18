@@ -983,6 +983,9 @@ class UpdateRoomSerializer(serializers.Serializer[dict[str, Any]]):
     number = serializers.CharField(max_length=40, required=False)
     #: Move the room to another look of its type.
     look_id = serializers.UUIDField(required=False)
+    #: Move the room to another configuration of its room type. With ``look_id`` it takes that
+    #: look of the new configuration; otherwise the first.
+    unit_id = serializers.UUIDField(required=False)
     #: The ON / OFF switch. Not for booked rooms: use the "release" action.
     available = serializers.BooleanField(required=False)
 

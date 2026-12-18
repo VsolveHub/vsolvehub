@@ -34,7 +34,7 @@ export function SchemaQuestions({
   if (keys.length === 0) return null;
 
   return (
-    <View className="gap-4">
+    <View className="gap-6">
       {keys.map((key) => {
         const spec = props[key] ?? {};
         const enums = Array.isArray(spec.enum) ? spec.enum.map(String) : null;
@@ -52,7 +52,7 @@ export function SchemaQuestions({
           return (
             <Field key={key} label={label} required={required.has(key)} showOptional={false}>
               {options.length <= MAX_CHIP_OPTIONS ? (
-                <ChoiceChips name={`${idPrefix}-${key}`} label={label} options={options} value={answers[key] ?? null} onChange={set} />
+                <ChoiceChips appearance="pill" name={`${idPrefix}-${key}`} label={label} options={options} value={answers[key] ?? null} onChange={set} />
               ) : (
                 <Select placeholder={label} value={answers[key] ?? ""} options={[{ value: "", label: t("stays.schema.select") }, ...options]} onChange={(e) => set(e.target.value)} />
               )}

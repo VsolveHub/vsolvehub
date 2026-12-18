@@ -538,6 +538,17 @@ def split_stay_schema(
 def _validate_against(schema: dict[str, Any], instance: dict[str, Any], *, label: str) -> None:
     if not schema or not instance:
         return
+    # Older category schemas spell out "Attached bathroom"; room configurations
+    # use the shorter "Attached". Validate the equivalent category value while
+    # retaining the canonical configuration value in storage.
+    if label == "room details":
+        instance = dict(instance)
+        bathroom = instance.get("bathroom")
+        choices = schema.get("properties", {}).get("bathroom", {}).get("enum", [])
+        if bathroom in ("Attached", "Shared") and bathroom not in choices:
+            category_value = f"{bathroom} bathroom"
+            if category_value in choices:
+                instance["bathroom"] = category_value
     try:
         jsonschema.validate(instance=instance, schema=schema)
     except JsonSchemaValidationError as e:
@@ -777,6 +788,12 @@ def create_unit(  # noqa: PLR0912
         sharing_count=sharing_count,
         max_guests=resolved_max_guests,
     )
+    _assert_price_basis_fits(
+        prop=prop,
+        price_basis=price_basis,
+        sharing_count=sharing_count,
+        max_guests=resolved_max_guests,
+    )
     _property_schema, room_schema, _names = split_stay_schema(config.property_schema)
     _validate_against(room_schema, attributes or {}, label="room details")
     if configuration_name:
@@ -816,6 +833,24 @@ def create_unit(  # noqa: PLR0912
     return sync_unit_rooms(unit)
 
 
+def _assert_price_basis_fits(
+    *, prop: Property, price_basis: str, sharing_count: int, max_guests: int
+) -> None:
+    """Per-bed pricing needs a bed for every guest the room takes, and a room that has beds."""
+    if price_basis != "PER_BED":
+        return
+    if room_style_for_property(prop) == ROOM_STYLE_PRIVATE:
+        raise StayStateError(
+            "Private rooms are priced per room, not per bed.", code="price_basis_invalid"
+        )
+    if max_guests > sharing_count:
+        raise StayStateError(
+            "Per-bed pricing needs a bed for every guest. Raise the number of people sharing "
+            "or price per room.",
+            code="price_basis_invalid",
+        )
+
+
 def _validate_room_numbers(
     *, sharing_count: int | None, quantity: int | None, max_guests: int | None
 ) -> None:
@@ -825,6 +860,41 @@ def _validate_room_numbers(
         raise StayStateError("Number of rooms must be at least 1.", code="quantity_invalid")
     if max_guests is not None and max_guests < 1:
         raise StayStateError("A room must fit at least 1 guest.", code="max_guests_invalid")
+
+
+def _assert_capacity_change_allowed(*, unit: Unit, new_sharing: int, new_max: int) -> None:
+    """Shrinking a room type must not strand rooms already booked or guests already asking."""
+    new_sharing, new_max = _normalize_room_numbers(
+        style=room_style_for_property(unit.property), sharing_count=new_sharing, max_guests=new_max
+    )
+    shrinking = new_sharing < unit.sharing_count or new_max < unit.max_guests
+    if not shrinking:
+        return
+    family = Unit.objects.filter(models.Q(id=unit.id) | models.Q(room_type_id=unit.id))
+    booked = list(
+        Room.objects.filter(unit__in=family, status=Room.Status.BOOKED)
+        .order_by("number")
+        .values_list("number", flat=True)[:3]
+    )
+    if booked:
+        raise StayStateError(
+            f"{', '.join(booked)} {'is' if len(booked) == 1 else 'are'} booked. "
+            "Release booked rooms before lowering the guest capacity.",
+            code="capacity_has_bookings",
+        )
+    if (
+        new_max < unit.max_guests
+        and StayEnquiry.objects.filter(
+            unit__in=family,
+            status__in=(StayEnquiry.Status.SUBMITTED, StayEnquiry.Status.RESPONDED),
+            guest_count__gt=new_max,
+        ).exists()
+    ):
+        raise StayStateError(
+            "Open enquiries ask for more guests than this. Answer them before lowering the "
+            "guest capacity.",
+            code="capacity_has_enquiries",
+        )
 
 
 @transaction.atomic
@@ -855,6 +925,7 @@ def update_unit(  # noqa: PLR0912, PLR0915
     if unit.property.host_id != host.id:
         raise PermissionError("Not your property.")
     Property.objects.select_for_update().get(id=unit.property_id)
+    was_basis, was_beds, was_guests = unit.price_basis, unit.sharing_count, unit.max_guests
     if unit.room_type_id:
         root = Unit.objects.get(id=unit.room_type_id)
         if (
@@ -864,6 +935,12 @@ def update_unit(  # noqa: PLR0912, PLR0915
         ):
             raise StayStateError("Edit the shared room type to change its name or guest capacity.")
     _validate_room_numbers(sharing_count=sharing_count, quantity=quantity, max_guests=max_guests)
+    if unit.room_type_id is None and (sharing_count is not None or max_guests is not None):
+        _assert_capacity_change_allowed(
+            unit=unit,
+            new_sharing=sharing_count if sharing_count is not None else unit.sharing_count,
+            new_max=max_guests if max_guests is not None else unit.max_guests,
+        )
     updates: list[str] = []
     if prices is not None:
         unit.prices = clean_prices(prices)
@@ -941,9 +1018,27 @@ def update_unit(  # noqa: PLR0912, PLR0915
                 if key in updates
             }
             if shared:
-                unit.configurations.update(**shared)
+                unit.configurations.update(**shared, updated_at=timezone.now())
                 for configuration in unit.configurations.all():
+                    if (unit.sharing_count, unit.max_guests) != (was_beds, was_guests):
+                        _assert_price_basis_fits(
+                            prop=unit.property,
+                            price_basis=configuration.price_basis,
+                            sharing_count=configuration.sharing_count,
+                            max_guests=configuration.max_guests,
+                        )
                     sync_spaces(configuration)
+    # Only a change to the basis or the capacity is held to the rule: a room saved before it
+    # existed can still have its price or facilities edited as it is.
+    if (price_basis is not None and price_basis != was_basis) or (
+        (unit.sharing_count, unit.max_guests) != (was_beds, was_guests)
+    ):
+        _assert_price_basis_fits(
+            prop=unit.property,
+            price_basis=unit.price_basis,
+            sharing_count=unit.sharing_count,
+            max_guests=unit.max_guests,
+        )
     # Counts and the on/off switch live on the numbered rooms; the type follows them.
     if quantity is not None:
         _resize_unit_rooms(unit=unit, quantity=quantity)
@@ -1092,6 +1187,42 @@ def set_property_listing(*, prop: Property, host: Any, action: str) -> Property:
     return prop
 
 
+def assert_rooms_have_photos(prop: Property) -> None:
+    """Guests search by room photo: every look that has rooms needs one before it goes live."""
+    looks = list(
+        RoomLook.objects.filter(unit__property=prop, rooms__isnull=False, media__isnull=True)
+        .select_related("unit")
+        .distinct()
+    )
+    if looks:
+        names = sorted({look_display_name(unit=look.unit, look=look) for look in looks})
+        raise StayStateError(
+            f"Add a room photo to {', '.join(names[:3])} before publishing.",
+            code="room_photo_required",
+        )
+
+
+def _requote_enquiry(*, enquiry: StayEnquiry, unit: Unit) -> None:
+    """Price the enquiry again for the room type the host booked it into.
+
+    The guest's length and billing period stay as asked; the rate and the per-bed multiplier come
+    from the new room type. An enquiry from before lengths were recorded keeps its estimate.
+    """
+    if not enquiry.price_period or not enquiry.stay_length:
+        return
+    offered = next(
+        (p for p in clean_prices(unit.prices) if p["period"] == enquiry.price_period), None
+    )
+    if offered is None:
+        raise StayStateError(
+            "That room does not offer the billing period the guest asked for. "
+            "Choose a room that does.",
+            code="price_period_not_offered",
+        )
+    guests = enquiry.guest_count if unit.price_basis == "PER_BED" else 1
+    enquiry.total_quote_paise = int(offered["amount_paise"]) * enquiry.stay_length * guests
+
+
 @transaction.atomic
 def confirm_enquiry(  # noqa: PLR0912, PLR0915
     *, enquiry: StayEnquiry, host: Any, room_id: UUID | str | None = None
@@ -1125,6 +1256,7 @@ def confirm_enquiry(  # noqa: PLR0912, PLR0915
         raise StayStateError("Enquiry cannot be confirmed from this state.")
 
     room: Room | None = None
+    previous_unit_id: UUID | None = None
     if room_id is not None:
         room = (
             Room.objects.select_for_update()
@@ -1135,11 +1267,21 @@ def confirm_enquiry(  # noqa: PLR0912, PLR0915
             raise StayStateError("Choose a room in this property.", code="room_not_found")
         if room.status == Room.Status.BOOKED:
             raise StayStateError(f"{room.number} is already booked.", code="room_already_booked")
+        previous_unit_id = enquiry.unit_id
         enquiry.unit_id = room.unit_id
 
     unit = None
     if enquiry.unit_id is not None:
         unit = Unit.objects.select_for_update().get(id=enquiry.unit_id)
+        if room is not None:
+            # Another room type than the guest asked about must fit their party, and the
+            # estimate they were shown follows the room they end up in. A room of the type they
+            # asked about was already checked when they enquired.
+            if previous_unit_id != unit.id:
+                _enforce_guest_count(unit=unit, guest_count=enquiry.guest_count)
+                if previous_unit_id is not None:
+                    _requote_enquiry(enquiry=enquiry, unit=unit)
+            enquiry.look = room.look
     else:
         unit = (
             Unit.objects.select_for_update()
@@ -1204,7 +1346,16 @@ def confirm_enquiry(  # noqa: PLR0912, PLR0915
         enquiry.unit_reservation = None
 
     enquiry.status = StayEnquiry.Status.CONFIRMED
-    enquiry.save(update_fields=("status", "unit", "unit_reservation", "updated_at"))
+    enquiry.save(
+        update_fields=(
+            "status",
+            "unit",
+            "look",
+            "total_quote_paise",
+            "unit_reservation",
+            "updated_at",
+        )
+    )
     if room is not None:
         _book_room(
             room=room,
@@ -2343,7 +2494,12 @@ def add_unit_media(*, unit: Unit, host: Any, url: str, look: RoomLook | None = N
     cleaned_url = url.strip()
     if not cleaned_url:
         raise StayStateError("Image URL is required.")
-    if not partner_owns_stay_photo(partner=host, url=cleaned_url):
+    # Existing property room photos can predate upload tracking (including imports).
+    # Reusing an exact attached URL on this owned property is valid for a copy.
+    existing_photo = UnitMedia.objects.filter(
+        unit__property_id=unit.property_id, url=cleaned_url
+    ).exists()
+    if not existing_photo and not partner_owns_stay_photo(partner=host, url=cleaned_url):
         raise StayStateError(
             "Upload photos from this form instead of pasting links.",
             code="photo_not_uploaded",
@@ -3006,7 +3162,14 @@ def delete_room(*, room: Room, host: Any) -> None:
             "A room type needs at least one room. Switch it off instead.",
             code="last_room_of_type",
         )
+    spaces = StaySpace.objects.filter(room=room)
+    if StayReservation.objects.filter(space__in=spaces).exists():
+        raise StayStateError(
+            f"{room.number} has booking history. Switch it off instead of removing it.",
+            code="room_has_bookings",
+        )
     unit = room.unit
+    spaces.delete()
     room.delete()
     sync_unit_rooms(unit)
 

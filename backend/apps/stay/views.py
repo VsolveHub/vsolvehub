@@ -87,6 +87,7 @@ from apps.stay.services import (
     _active_stay_subscription,
     add_property_media,
     add_unit_media,
+    assert_rooms_have_photos,
     calculate_stay_quote,
     cancel_enquiry,
     cancel_reservation,
@@ -460,6 +461,7 @@ class PartnerPropertyActionView(APIView):
         prop = get_object_or_404(Property, id=property_id, host=partner)
         try:
             if action in ("submit", "publish"):
+                assert_rooms_have_photos(prop)
                 prop = submit_property(prop=prop, host=partner)
             elif action in ("pause", "resume", "archive", "restore"):
                 prop = set_property_listing(prop=prop, host=partner, action=action)

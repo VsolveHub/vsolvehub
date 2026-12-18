@@ -590,10 +590,10 @@ export async function addPartnerStayRooms(
   );
 }
 
-/** `look_id` moves the room to another look of its type. */
+/** `look_id` moves the room to another look of its type; `unit_id` to another configuration of it. */
 export async function updatePartnerStayRoom(
   roomId: string,
-  input: { number?: string; available?: boolean; look_id?: string; floor?: string },
+  input: { number?: string; available?: boolean; look_id?: string; floor?: string; unit_id?: string },
 ): Promise<StayRoom> {
   return request(() =>
     getApiClient().PATCH("/api/v1/partner/stays/rooms/{room_id}", {

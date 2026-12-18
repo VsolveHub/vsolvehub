@@ -19,7 +19,7 @@ import {
 } from "../room-management-queries";
 import { GuestPreview } from "./guest-preview";
 import { PropertyDetailsEditor } from "./property-create-form";
-import { configName, roomGroups } from "./room-management-model";
+import { configName, configurationsWithoutPhoto, roomGroups } from "./room-management-model";
 import { FloorPicker, RoomEditor } from "./room-management-sheets";
 import { roomError } from "./room-management-ui";
 import { SAVED_STEPS, firstOpenStep, savedStepDone, stepPath, type FlowStep, type SavedStep } from "./setup-status";
@@ -168,7 +168,7 @@ function UnitPhoto({ unit }: { unit: StayUnit }) {
 function RoomsStep({ property, frame, onNext }: { property: StayProperty; frame: Frame; onNext: () => void }) {
   const t = useT();
   const router = useRouter();
-  const [addTo, setAddTo] = useState<string | null>(null);
+  const [addTo, setAddTo] = useState<{ rootId: string; unitId: string } | null>(null);
   const groups = roomGroups(property.units ?? []);
   const newType = `${roomsPath(property.id)}/new?from=setup`;
   const addType = () => router.push(newType);
@@ -205,7 +205,7 @@ function RoomsStep({ property, frame, onNext }: { property: StayProperty; frame:
                       </Text>
                     </View>
                     <View className="flex-row gap-2">
-                      <Button size="sm" variant={count ? "outline" : "primary"} icon={<Plus size={16} color={COLOR_TOKENS.text} />} onPress={() => setAddTo(root.id)}>
+                      <Button size="sm" variant={count ? "outline" : "primary"} icon={<Plus size={16} color={COLOR_TOKENS.text} />} onPress={() => setAddTo({ rootId: root.id, unitId: unit.id })}>
                         {t("stays.setup.rooms.addRooms")}
                       </Button>
                       <Pressable
@@ -227,7 +227,7 @@ function RoomsStep({ property, frame, onNext }: { property: StayProperty; frame:
           </View>
         )}
       </StayStepPage>
-      {addTo ? <RoomEditor property={property} rootId={addTo} onClose={() => setAddTo(null)} /> : null}
+      {addTo ? <RoomEditor property={property} rootId={addTo.rootId} initialUnitId={addTo.unitId} onClose={() => setAddTo(null)} /> : null}
     </StaySetupChrome>
   );
 }
@@ -279,6 +279,7 @@ function ReviewStep({
   const units = property.units ?? [];
   const rooms = allRooms(property);
   const photos = (property.media?.length ?? 0) + units.reduce((n, unit) => n + (unit.media?.length ?? 0), 0);
+  const unphotographed = configurationsWithoutPhoto(units);
   const status = stayListingStatus(property, t);
   const canPublish =
     property.listing_status !== "ARCHIVED" &&
@@ -312,7 +313,7 @@ function ReviewStep({
           onBack={frame.onBack}
           error={publish.isError ? roomError(publish.error) : null}
           label={canPublish ? t("stays.setup.review.publish") : t("stays.setup.done.home")}
-          disabled={canPublish && (!confirmed || !rooms.length)}
+          disabled={canPublish && (!confirmed || !rooms.length || unphotographed.length > 0)}
           loading={publish.isPending}
           onPress={() => (canPublish ? publish.mutate() : router.replace("/stays"))}
         />
@@ -354,6 +355,11 @@ function ReviewStep({
           ))}
         </View>
 
+        {unphotographed.length ? (
+          <Text accessibilityRole="alert" className="rounded-control border border-danger-line bg-danger-surface p-3 text-sm text-danger-text">
+            {t("stays.setup.review.needPhoto", { names: unphotographed.join(", ") })}
+          </Text>
+        ) : null}
         {canPublish ? (
           <Pressable
             accessibilityRole="checkbox"

@@ -169,7 +169,8 @@ def validate_configuration(attributes: dict[str, Any]) -> None:
         raise StayStateError("Room details must be an object.", code="configuration_invalid")
     choices = {
         "ac": {"AC", "Non AC", "Non-AC"},
-        "bathroom": {"Attached", "Shared"},
+        # Rooms saved before configurations spelled it "Attached bathroom".
+        "bathroom": {"Attached", "Shared", "Attached bathroom", "Shared bathroom"},
         "balcony": {"None", "Private", "Shared"},
         "furnishing": {"Furnished", "Semi-furnished", "Unfurnished"},
     }
@@ -257,13 +258,79 @@ def update_room_details(*, room: Room, host: Any, changes: dict[str, Any]) -> Ro
     _own_room(room=room, host=host)
     prop = Property.objects.select_for_update().get(id=room.property_id)
     floor = validate_floor(prop, changes["floor"]) if "floor" in changes else room.floor
+    reconfigured = "unit_id" in changes and str(changes["unit_id"]) != str(room.unit_id)
+    if reconfigured:
+        room = move_room_to_configuration(
+            room=room, host=host, unit_id=changes["unit_id"], look_id=changes.get("look_id")
+        )
     if "number" in changes:
         room = rename_room(room=room, host=host, number=changes["number"])
     if "available" in changes:
         room = set_room_available(room=room, host=host, available=changes["available"])
-    if "look_id" in changes:
+    if "look_id" in changes and not reconfigured:
         room = move_room(room=room, host=host, look_id=changes["look_id"])
     if "floor" in changes:
         room.floor = floor
         room.save(update_fields=("floor", "updated_at"))
+    return room
+
+
+#: Reservation states that still tie a room's beds to a guest.
+_ACTIVE_RESERVATIONS = ("AWAITING_APPROVAL", "HELD", "PAYMENT_PENDING", "CONFIRMED", "CHECKED_IN")
+
+
+@transaction.atomic
+def move_room_to_configuration(
+    *, room: Room, host: Any, unit_id: UUID | str, look_id: UUID | str | None = None
+) -> Room:
+    """Move a room to another configuration of its own room type (Non-AC to AC, say).
+
+    The room keeps its number, floor and status. It takes the new configuration's price and
+    facilities, a look of that configuration (its first unless ``look_id`` names one), and beds
+    rebuilt for the new price basis. A booked room, or one with a live online booking, stays put.
+    """
+    from apps.stay.services import (  # noqa: PLC0415
+        StayStateError,
+        _as_uuid,
+        _locked_room,
+        _look_of,
+        _own_room,
+        first_look,
+        sync_unit_rooms,
+    )
+
+    _own_room(room=room, host=host)
+    room = _locked_room(room)
+    target = (
+        Unit.objects.select_for_update()
+        .filter(id=_as_uuid(unit_id), property_id=room.property_id)
+        .first()
+    )
+    if target is None:
+        raise StayStateError("Choose a configuration in this property.", code="room_type_invalid")
+    source = room.unit
+    if target.id == source.id:
+        return room
+    if (target.room_type_id or target.id) != (source.room_type_id or source.id):
+        raise StayStateError(
+            "A room can only move to another configuration of its own room type.",
+            code="room_type_invalid",
+        )
+    if room.status == Room.Status.BOOKED:
+        raise StayStateError(
+            f"{room.number} is booked. Release it before changing its configuration.",
+            code="room_booked",
+        )
+    if StayReservation.objects.filter(space__room=room, status__in=_ACTIVE_RESERVATIONS).exists():
+        raise StayStateError(
+            f"{room.number} has online bookings. Manage them from Bookings first.",
+            code="room_has_bookings",
+        )
+    look = _look_of(unit=target, look_id=look_id) if look_id else first_look(target)
+    room.unit = target
+    room.look = look
+    room.save(update_fields=("unit", "look", "updated_at"))
+    sync_spaces(target)
+    sync_unit_rooms(source)
+    sync_unit_rooms(target)
     return room

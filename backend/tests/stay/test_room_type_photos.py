@@ -13,6 +13,7 @@ from apps.stay.services import (
     public_properties,
     remove_unit_media,
 )
+from tests.stay.live import publish_live
 from tests.stay.test_publish_review_rules import _partner_client, _property
 
 ROOM_PHOTO = "https://cdn.example.com/rooms/deluxe.jpg"
@@ -93,7 +94,7 @@ def test_partner_adds_and_removes_room_photos_over_http(world, uploaded):  # noq
 @pytest.mark.django_db
 def test_guests_see_room_photos(world, uploaded):  # noqa: ARG001
     prop = _property(world, "enquiry")
-    services.submit_property(prop=prop, host=world["host"])
+    publish_live(prop=prop, host=world["host"])
     unit = prop.units.get()
     add_unit_media(unit=unit, host=world["host"], url=ROOM_PHOTO)
 
@@ -116,7 +117,7 @@ def test_property_with_only_a_room_photo_can_publish(world, uploaded):  # noqa: 
     )
     add_unit_media(unit=prop.units.get(), host=world["host"], url=ROOM_PHOTO)
 
-    services.submit_property(prop=prop, host=world["host"])
+    publish_live(prop=prop, host=world["host"])
 
     prop.refresh_from_db()
     assert prop.public_state == "PUBLISHED"
@@ -126,7 +127,7 @@ def test_property_with_only_a_room_photo_can_publish(world, uploaded):  # noqa: 
 def test_live_property_may_drop_its_building_photo_when_rooms_have_photos(world, uploaded):  # noqa: ARG001
     prop = _property(world, "enquiry")
     add_unit_media(unit=prop.units.get(), host=world["host"], url=ROOM_PHOTO)
-    services.submit_property(prop=prop, host=world["host"])
+    publish_live(prop=prop, host=world["host"])
     cover = prop.media.get()
 
     services.remove_property_media(prop=prop, host=world["host"], media_id=cover.id)

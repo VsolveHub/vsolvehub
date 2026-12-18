@@ -1,4 +1,5 @@
 // Ported from frontend/apps/partner/features/stays/view/configuration-editor.tsx
+import { configName, configurationBathroom, configurationPhotoSets, copyName, seedFacilities, uniqueConfigName } from "./room-management-model";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, ChoiceChips, Dialog, Text, useT } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -31,12 +32,14 @@ import {
   type StayUnit,
 } from "../room-management-queries";
 import { CustomChips } from "./amenity-checklist";
+import { ConfigurationStartDialog } from "./configuration-start-dialog";
 import { stepPath } from "./setup-status";
 import { RoomPhotos } from "./configuration-photos";
 import {
   buildRoomInventory,
   configurationFacilities,
   missingRoomBatches,
+  roomNumberCount,
   roomTypeSuggestions,
   type InitialRoomGroup,
 } from "./room-management-model";
@@ -130,38 +133,46 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
   const editingType = !!editing && search.get("type") === "1";
   const configuration = !!search.get("roomType") || (!!editing && !editingType);
   const suggestions = roomTypeSuggestions(property, variant?.room_name_suggestions);
-  const a = (editing?.attributes ?? {}) as Record<string, unknown>;
-  const [type, setType] = useState(editing ? (suggestions.includes(editing.name) ? editing.name : "__other__") : "");
-  const [customType, setCustomType] = useState(editing?.name ?? "");
-  const [capacity, setCapacity] = useState(String(editing?.max_guests ?? root?.max_guests ?? 1));
+  const source = units.find((unit) => unit.id === search.get("copyFrom") && (unit.room_type || unit.id) === root?.id);
+  // Only editing is allowed to write to an existing unit or its live photos.
+  const seed = editing ?? source;
+  const [photoSets] = useState(() => configurationPhotoSets(source));
+  const a = (seed?.attributes ?? {}) as Record<string, unknown>;
+  const [type, setType] = useState(seed ? (suggestions.includes(seed.name) ? seed.name : "__other__") : "");
+  const [customType, setCustomType] = useState(seed?.name ?? "");
+  const [capacity, setCapacity] = useState(String(seed?.max_guests ?? root?.max_guests ?? 1));
   const [cooling, setCooling] = useState(a.ac === "AC" ? "AC" : "Non-AC");
   const [balcony, setBalcony] = useState(typeof a.balcony === "string" ? a.balcony : "None");
-  const [bathroom, setBathroom] = useState(typeof a.bathroom === "string" ? a.bathroom : "Attached");
+  const [bathroom, setBathroom] = useState<string>(configurationBathroom(a.bathroom));
   const [furnishing, setFurnishing] = useState(typeof a.furnishing === "string" ? a.furnishing : "Furnished");
-  const [extras, setExtras] = useState<string[]>(Array.isArray(a.facilities) ? a.facilities.filter((f): f is string => typeof f === "string") : []);
+  const [seeded] = useState(() => seedFacilities(a, seed ? unitCustomFeatures(seed) : []));
+  const [extras, setExtras] = useState<string[]>(seeded.extras);
   const [size, setSize] = useState(a.size_sqft ? String(a.size_sqft) : "");
   const [view, setView] = useState(typeof a.view === "string" ? a.view : "");
-  const [samePrice, setSamePrice] = useState(!editing && configuration);
+  const [samePrice, setSamePrice] = useState(!seed && configuration);
   const [priceRows, setPriceRows] = useState<PriceDraft[]>(() => {
-    const saved = editing ?? root;
+    const saved = seed ?? root;
     return saved
       ? draftsFrom(unitPrices(saved, property.price_period))
       : [{ key: 0, period: property.price_period === "NIGHT" ? "NIGHT" : "MONTH", amount: "" }];
   });
   const [basis, setBasis] = useState<PriceBasis>(() => {
-    const saved = editing ?? root;
+    const saved = seed ?? root;
     return saved ? unitPriceBasis(saved) : property.room_style === "SHARED" ? "PER_BED" : "PER_ROOM";
   });
   const [deposit, setDeposit] = useState(() => {
-    const saved = editing ?? root;
+    const saved = seed ?? root;
     const amount = saved ? unitDeposit(saved) : 0;
     return amount ? paiseToRupeeInput(amount) : "";
   });
-  const [customFeatures, setCustomFeatures] = useState<string[]>(() => (editing ? unitCustomFeatures(editing) : []));
-  const [nameChoice, setNameChoice] = useState(editing?.configuration_name ? "__custom__" : "__auto__");
-  const [customName, setCustomName] = useState(editing?.configuration_name ?? "");
-  const [confirmName, setConfirmName] = useState(!!editing?.configuration_name);
-  const [photos, setPhotos] = useState<string[]>([]);
+  const [customFeatures, setCustomFeatures] = useState<string[]>(seeded.custom);
+  const [nameChoice, setNameChoice] = useState(source || editing?.configuration_name ? "__custom__" : "__auto__");
+  const [customName, setCustomName] = useState(() => source ? copyName(source, units) : editing?.configuration_name ?? "");
+  // A copy's name follows its facilities until the host types or picks one themselves.
+  const [nameEdited, setNameEdited] = useState(false);
+  const [facilityChanged, setFacilityChanged] = useState(false);
+  const [confirmName, setConfirmName] = useState(!!source || !!editing?.configuration_name);
+  const [photos, setPhotos] = useState<string[]>(() => photoSets[0]?.urls ?? []);
   const [uploading, setUploading] = useState(false);
   const [groups, setGroups] = useState<InitialRoomGroup[]>([{ id: 1, floor: search.get("floor") || (property.managed_floors?.[0] ?? ""), mode: "numbers", numbers: search.get("number") ?? "", quantity: "1" }]);
   const [floorsOpen, setFloorsOpen] = useState(false);
@@ -181,29 +192,38 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
     [cooling, balcony !== "None" ? `${balcony.toLowerCase()} balcony` : null, `${bathroom.toLowerCase()} bathroom`].filter(Boolean).join(" · "),
     `${cooling} · ${furnishing.toLowerCase()}`,
   ])];
-  const displayName = nameChoice === "__custom__" ? customName.trim() : names.includes(nameChoice) ? nameChoice : names[0]!;
+  const followsFacilities = !!source && facilityChanged && !nameEdited;
+  const shownCustomName = followsFacilities ? uniqueConfigName(names[0]!, units, root?.id ?? "") : customName;
+  const displayName = nameChoice === "__custom__" ? shownCustomName.trim() : names.includes(nameChoice) ? nameChoice : names[0]!;
   const roomName = configuration ? (root?.name ?? "") : type === "__other__" ? customType.trim() : type;
   const attrs = { ...a, ac: cooling === "AC" ? "AC" : "Non AC", balcony, bathroom, furnishing, facilities: extras, ...(size ? { size_sqft: Number(size) } : {}), view };
   if (!size) delete attrs.size_sqft;
   const prices = samePrice && root ? unitPrices(root, property.price_period) : pricesFrom(priceRows);
   const rate = prices?.[0]?.amount_paise ?? null;
   const depositPaise = deposit.trim() ? rupeesToPaise(deposit) : 0;
-  const shared = Number(capacity) > 1 || (configuration && (root?.max_guests ?? 1) > 1);
+  // Private rooms are always priced per room; only shared and mixed stay types can price per bed.
+  // A configuration shares its room type's beds, so it can price per bed only if the type has one per guest.
+  const bedsFit = !configuration || (root?.sharing_count ?? 1) >= (root?.max_guests ?? 1);
+  const shared = property.room_style !== "PRIVATE" && bedsFit && (Number(capacity) > 1 || (configuration && (root?.max_guests ?? 1) > 1));
   const pricing = prices
     ? { prices, price_basis: shared ? basis : ("PER_ROOM" as const), deposit_paise: depositPaise ?? 0, custom_features: customFeatures }
     : null;
+  // A bed-priced room needs a bed for every guest, so its sharing count follows the capacity.
+  const bedPriced = property.room_style !== "PRIVATE" && (editingType && editing ? unitPriceBasis(editing) === "PER_BED" : pricing?.price_basis === "PER_BED");
+  const sharing = property.room_style === "SHARED" || bedPriced ? Number(capacity) : 1;
   const duplicate = !configuration ? units.find((u) => !u.room_type && u.id !== editing?.id && u.name.toLocaleLowerCase() === roomName.toLocaleLowerCase()) : null;
-  const savedPhoto = editing?.media?.[0]?.url ?? root?.media?.[0]?.url;
+  const savedPhoto = source ? undefined : editing?.media?.[0]?.url ?? root?.media?.[0]?.url;
 
   const save = useMutation({
     mutationFn: async () => {
       if (!roomName) throw new Error("Select a room type, or choose Other and enter a name.");
       if (duplicate && !created) throw new Error("This room type already exists. Add rooms or configurations under it.");
       if (!Number.isInteger(Number(capacity)) || Number(capacity) < 1 || Number(capacity) > 50) throw new Error("Enter a guest capacity between 1 and 50.");
-      const sharing = property.room_style === "SHARED" ? Number(capacity) : 1;
       if (editingType && editing) return updateRoomConfiguration(editing.id, { name: roomName, max_guests: Number(capacity), sharing_count: sharing });
       if (!displayName || displayName.length > 60) throw new Error("Select a configuration name of 1–60 characters.");
       if (nameChoice === "__custom__" && !confirmName) throw new Error("Confirm that the custom name matches the selected facilities.");
+      const wanted = displayName.trim().replace(/\s+/g, " ").toLowerCase();
+      if (configuration && units.some((u) => (u.room_type || u.id) === root?.id && u.id !== editing?.id && configName(u).trim().replace(/\s+/g, " ").toLowerCase() === wanted)) throw new Error("A configuration with this name already exists. Choose a different name.");
       if (!pricing || !rate) throw new Error(t("stays.price.invalid"));
       if (depositPaise === null) throw new Error(t("stays.price.depositInvalid"));
       if (size && (!Number.isInteger(Number(size)) || Number(size) < 1)) throw new Error("Room size must be a positive whole number.");
@@ -251,7 +271,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
     },
   });
 
-  if ((search.has("edit") && !editing) || (configuration && !root) || (search.has("roomType") && root?.room_type)) {
+  if ((search.has("copyFrom") && (!source || search.has("edit") || search.has("type"))) || (search.has("edit") && !editing) || (configuration && !root) || (search.has("roomType") && root?.room_type)) {
     return (
       <RoomPage>
         <Help>{t("stays.rooms.thisRoomTypeCouldNotBeFound1")}</Help>
@@ -260,11 +280,29 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
     );
   }
 
-  const changeFacility = (setter: (value: string) => void) => (value: string) => { setter(value); setConfirmName(false); };
+  if (root && search.has("roomType") && !editing && !source && !search.has("fresh")) {
+    const select = (id?: string) => {
+      const query = new URLSearchParams({ roomType: root.id });
+      for (const key of ["number", "floor", "from"]) {
+        const value = search.get(key);
+        if (value !== null) query.set(key, value);
+      }
+      if (id) query.set("copyFrom", id);
+      else query.set("fresh", "1");
+      router.replace(`${roomsPath(property.id)}/new?${query.toString()}`);
+    };
+    return <RoomPage><ConfigurationStartDialog open property={property} rootName={root.name} options={units.filter(u => (u.room_type || u.id) === root.id)} onClose={() => router.replace(cancelHref)} onChoose={select} /></RoomPage>;
+  }
+
+  const changeFacility = (setter: (value: string) => void) => (value: string) => {
+    setter(value);
+    // A name made from the facilities is accurate by construction; a typed one needs confirming again.
+    if (source && !nameEdited) { setFacilityChanged(true); setConfirmName(true); } else setConfirmName(false);
+  };
   const updateGroup = (id: number, patch: Partial<InitialRoomGroup>) => setGroups(groups.map((g) => (g.id === id ? { ...g, ...patch } : g)));
   const previewCapacity = configuration ? (root?.max_guests ?? 1) : Number(capacity) || 1;
   const roomCount = groups.reduce((total, group) => total + (group.mode === "numbers"
-    ? group.numbers.split(",").filter((number) => number.trim()).length
+    ? roomNumberCount(group.numbers)
     : Math.max(0, Number(group.quantity) || 0)), 0);
   const submitLabel = uploading ? "Uploading photos…" : save.isPending ? "Saving…" : editingType ? "Save room type" : editing ? "Save configuration" : pendingRoom && addInitial ? "Save configuration & room" : configuration ? "Create configuration" : "Create room type";
   const wide = width >= 1280;
@@ -311,6 +349,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
         ) : null}
       </View>
 
+      {source && <View className="rounded-card border border-selected-line bg-selected-surface p-4"><Text className="text-sm font-semibold text-navy-900">{t("stays.copy.source", { name: configName(source) })}</Text><Help>{t("stays.copy.independent")}</Help></View>}
       <View style={{ flexDirection: wide ? "row" : "column" }} className="items-start gap-6">
         <View className="w-full min-w-0 flex-1 gap-5">
           {!configuration && (
@@ -380,7 +419,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
               </Section>
 
               <Section number={configuration ? 2 : 3} title={t("stays.price.heading")} description={t("stays.price.hint")}>
-                {configuration && root && (
+                {!source && configuration && root && (
                   <View accessibilityRole="radiogroup" className="gap-3">
                     {[true, false].map((same) => (
                       <Pressable key={String(same)} accessibilityRole="radio" accessibilityState={{ checked: samePrice === same }} onPress={() => setSamePrice(same)} className={`rounded-control border p-4 ${samePrice === same ? "border-selected bg-selected-surface" : "border-line bg-surface"}`}>
@@ -395,6 +434,7 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                   </View>
                 )}
                 {!samePrice && <PriceRows rows={priceRows} onChange={setPriceRows} />}
+                {!shared && !!editing && !editingType && unitPriceBasis(editing) === "PER_BED" ? <Help>{t("stays.price.perRoomOnly")}</Help> : null}
                 {shared && (
                   <Choices
                     label={t("stays.price.basisLabel")}
@@ -418,21 +458,21 @@ export function ConfigurationEditor({ property, variant }: { property: StayPrope
                       { value: "__custom__", label: t("stays.editor.other") },
                     ]}
                     value={nameChoice === "__custom__" ? "__custom__" : displayName}
-                    onChange={(value) => { setNameChoice(value); setConfirmName(false); }}
+                    onChange={(value) => { if (followsFacilities) setCustomName(shownCustomName); setNameEdited(true); setNameChoice(value); setConfirmName(false); }}
                   />
                 </FormField>
                 {nameChoice === "__custom__" && (
                   <>
                     <FormField label={t("stays.rooms.customConfigurationName29")} required>
-                      <Input accessibilityLabel={t("stays.rooms.customConfigurationName29")} maxLength={60} value={customName} onChangeText={(v) => { setCustomName(v); setConfirmName(false); }} />
+                      <Input accessibilityLabel={t("stays.rooms.customConfigurationName29")} maxLength={60} value={shownCustomName} onChangeText={(v) => { setNameEdited(true); setCustomName(v); setConfirmName(false); }} />
                     </FormField>
                     <Toggle label={t("stays.rooms.thisNameAccuratelyDescribesTheSelectedFacilities30")} checked={confirmName} onChange={() => setConfirmName(!confirmName)} />
                   </>
                 )}
                 <Divided>
                   {editing && <Help>{t("stays.rooms.photoChangesSaveImmediatelyOtherDetailsSaveWithTheButtonBelow31")}</Help>}
-                  <RoomPhotos unit={editing} urls={photos} onChange={setPhotos} onBusyChange={setUploading} />
-                  {root && !editing && (
+                  {source && photoSets.map((set, index) => <Button key={set.id} onPress={() => setPhotos([...set.urls])} variant="outline">{photoSets.length === 1 ? t("stays.copy.restore") : t("stays.copy.set", { name: set.name || String(index + 1) })}</Button>)}<RoomPhotos unit={editing} urls={photos} onChange={setPhotos} onBusyChange={setUploading} />
+                  {!source && root && !editing && (
                     <Button variant="outline" onPress={() => setPhotos((root.looks?.[0]?.media ?? root.media ?? []).map((m) => m.url).filter(Boolean))}>
                       {t("stays.rooms.useStandardConfigurationPhotos32")}
                     </Button>

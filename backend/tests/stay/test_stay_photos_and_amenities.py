@@ -32,10 +32,10 @@ from apps.stay.services import (
     property_amenities,
     split_stay_schema,
     store_stay_review_photo,
-    submit_property,
     update_property_ad,
 )
 from tests.helpers import force_role_client
+from tests.stay.live import publish_live
 
 User = get_user_model()
 
@@ -113,7 +113,7 @@ def _property(world, **fields):
         nightly_rate_paise=RATE,
         attributes={"ac": "Non AC"},
     )
-    submit_property(prop=prop, host=world["host"])
+    publish_live(prop=prop, host=world["host"])
     prop.refresh_from_db()
     return prop
 

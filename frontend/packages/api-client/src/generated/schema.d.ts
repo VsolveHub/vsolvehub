@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.140.0)
- * Checksum: 10d64ab4d0d2c82e
+ * Source:   contracts/openapi/v1.yaml (version 1.141.0)
+ * Checksum: 53cc1bfe3a29fa09
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -19700,6 +19700,8 @@ export interface components {
             number?: string;
             /** Format: uuid */
             look_id?: string;
+            /** Format: uuid */
+            unit_id?: string;
             available?: boolean;
         };
         PatchedUpdateUnitRequest: {

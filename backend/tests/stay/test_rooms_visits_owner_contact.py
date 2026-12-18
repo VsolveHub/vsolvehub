@@ -24,7 +24,7 @@ from apps.catalog.models import (
 from apps.identity.models import Role, UserRole
 from apps.notifications.models import NotificationIntent
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
-from apps.stay.models import Room, StayEnquiry, StayVisit, Unit
+from apps.stay.models import Property, Room, StayEnquiry, StayVisit, Unit
 from apps.stay.serializers import StayEnquirySerializer, StayVisitSerializer
 from apps.stay.services import (
     StayStateError,
@@ -40,7 +40,6 @@ from apps.stay.services import (
     public_properties,
     release_room,
     set_room_available,
-    submit_property,
     update_unit,
 )
 from apps.stay.visits import (
@@ -53,6 +52,7 @@ from apps.stay.visits import (
     visit_availability,
 )
 from tests.helpers import force_role_client
+from tests.stay.live import publish_live
 
 User = get_user_model()
 
@@ -123,7 +123,7 @@ def _live(world):
         nightly_rate_paise=RENT,
         room_numbers=["101", "102", "103"],
     )
-    submit_property(prop=prop, host=world["host"])
+    publish_live(prop=prop, host=world["host"])
     prop.refresh_from_db()
     return prop, unit
 
@@ -160,12 +160,13 @@ def test_enquiry_response_carries_the_owners_name_and_number(world):
         {
             "property_id": str(prop.id),
             "check_in": str(timezone.localdate() + timedelta(days=7)),
-            "length": 3,
+            "price_period": "MONTH",
+            "stay_length": 3,
         },
         format="json",
     )
 
-    assert response.status_code == 201
+    assert response.status_code == 201, response.data
     assert response.data["host_name"] == "Sri Sai PG"
     assert response.data["host_phone"] == HOST_PHONE
     assert response.data["property_slug"] == prop.slug
@@ -683,7 +684,10 @@ def test_owner_api_sets_hours_manages_rooms_and_answers_visits(world):
         f"/api/v1/partner/stays/rooms/{_room(unit, '102').id}", {"available": False}, format="json"
     )
     assert off.data["status"] == "UNAVAILABLE"
-    added = owner.post(f"/api/v1/partner/stays/units/{unit.id}/rooms", {"number": "104"})
+    Property.objects.filter(id=unit.property_id).update(managed_floors=["Ground"])
+    added = owner.post(
+        f"/api/v1/partner/stays/units/{unit.id}/rooms", {"numbers": ["104"], "floor": "Ground"}
+    )
     assert added.status_code == 201
 
     summary = owner.get("/api/v1/partner/stays/summary").data

@@ -179,26 +179,11 @@ def test_monthly_window_clamps_month_end():
 
 
 @pytest.mark.django_db
-def test_existing_room_can_gain_beds_without_changing_its_identity(inventory):
-    room = inventory["beds"][0].room
-    StaySpace.objects.filter(room=room).delete()
-    platform.add_inventory(
-        prop=inventory["prop"],
-        host=inventory["host"],
-        data={
-            "floor": "1st floor",
-            "number": "101",
-            "room_type": room.unit.name,
-            "kind": "BED",
-            "beds": 3,
-            "capacity": 1,
-            "furnishing": "Furnished",
-            "rates": {"MONTH": 850000},
-            "image_urls": [],
-        },
-    )
+def test_rooms_are_not_added_through_the_old_inventory_call(inventory):
+    with pytest.raises(StayStateError) as refused:
+        platform.add_inventory(prop=inventory["prop"], host=inventory["host"], data={})
+    assert refused.value.code == "rooms_use_unit_endpoint"
     assert inventory["prop"].rooms.count() == 1
-    assert StaySpace.objects.filter(room_id=room.id).count() == 3
 
 
 @pytest.mark.django_db
@@ -259,25 +244,27 @@ def test_checkout_records_deduction_and_refunds_residual(inventory, monkeypatch)
 
 @pytest.mark.django_db
 def test_room_price_edit_updates_online_monthly_bed_rates(inventory):
-    prop = inventory["prop"]
-    prop.structured_fields["stay_platform"]["display_period"] = "MONTH"
-    prop.save(update_fields=("structured_fields",))
-    bed = inventory["beds"][0]
-    update_unit(unit=bed.room.unit, host=inventory["host"], nightly_rate_paise=1200000)
-    for space in inventory["beds"]:
-        space.refresh_from_db()
-        assert space.rates["MONTH"] == 1200000
-        assert space.rates["HOUR"] == 10000
+    unit = inventory["beds"][0].room.unit
+    update_unit(
+        unit=unit,
+        host=inventory["host"],
+        price_basis="PER_BED",
+        prices=[{"period": "MONTH", "amount_paise": 1200000}],
+    )
+    spaces = StaySpace.objects.filter(room__unit=unit).order_by("label")
+    assert [space.label for space in spaces] == ["Bed 1", "Bed 2"]
+    assert all(space.rates == {"MONTH": 1200000} for space in spaces)
 
 
 @pytest.mark.django_db
-def test_individual_bed_price_edit_preserves_other_bed(inventory):
+def test_individual_bed_price_edit_is_refused_and_leaves_both_beds(inventory):
     first, second = inventory["beds"]
-    platform.update_space(space=first, host=inventory["host"], rates={"MONTH": 1100000})
+    with pytest.raises(StayStateError) as refused:
+        platform.update_space(space=first, host=inventory["host"], rates={"MONTH": 1100000})
+    assert refused.value.code == "prices_use_unit_endpoint"
     first.refresh_from_db()
     second.refresh_from_db()
-    assert first.rates == {"MONTH": 1100000}
-    assert second.rates["MONTH"] == 900000
+    assert first.rates["MONTH"] == second.rates["MONTH"] == 900000
 
 
 @pytest.mark.django_db
@@ -296,37 +283,18 @@ def test_search_does_not_remove_property_while_another_bed_is_free(inventory):
 @pytest.mark.django_db
 def test_another_room_of_a_type_joins_it_instead_of_duplicating_it(inventory):
     prop = inventory["prop"]
-    data = {
-        "floor": "1st floor",
-        "number": "102",
-        "room_type": "double sharing",
-        "kind": "BED",
-        "beds": 2,
-        "capacity": 1,
-        "furnishing": "Furnished",
-        "rates": {"MONTH": 900000},
-        "image_urls": [],
-    }
-    platform.add_inventory(prop=prop, host=inventory["host"], data=data)
+    add_room(unit=prop.units.get(), host=inventory["host"], number="102", floor="1st floor")
     assert prop.units.count() == 1
     assert prop.units.get().rooms.count() == 2
 
-    for changes, code in (
-        ({"number": "103", "beds": 3}, "room_type_mismatch"),
-        ({"number": "104", "room_type": "Deluxe"}, "photo_required"),
-    ):
-        with pytest.raises(StayStateError) as refused:
-            platform.add_inventory(prop=prop, host=inventory["host"], data={**data, **changes})
-        assert refused.value.code == code
-    assert prop.rooms.count() == 2
 
-
-def test_host_view_counts_priced_spaces_so_unfinished_rooms_show(inventory):
+@pytest.mark.django_db
+def test_host_view_counts_each_rooms_priced_spaces(inventory):
     prop, host = inventory["prop"], inventory["host"]
     add_room(unit=prop.units.get(), host=host, number="105", floor="1st floor")
 
     units = PartnerPropertySerializer(prop).data["units"]
     counts = {room["number"]: room["space_count"] for unit in units for room in unit["rooms"]}
 
-    assert counts.pop("105") == 0
-    assert list(counts.values()) == [2]
+    assert counts.pop("105") == 1
+    assert list(counts.values()) == [1]

@@ -1,5 +1,22 @@
 # API Contract Changelog
 
+## 1.141.0 - Stays: move a room to another configuration (18 December 2026)
+
+A Partner can now move a numbered room between the configurations of its room type, such as a
+Non-AC room that gained air conditioning.
+
+- **Added** an optional `unit_id` to `PATCH /api/v1/partner/stays/rooms/{room_id}`. It must be
+  another configuration of the room's own room type. With `look_id` the room takes that look of
+  the new configuration; otherwise its first. A booked room, or one with a live online booking, is
+  refused (`room_booked`, `room_has_bookings`).
+- New refusal codes on stay saves: `price_basis_invalid` (per-bed pricing on a private room, or
+  fewer beds than guests), `capacity_has_bookings` and `capacity_has_enquiries` (lowering guest
+  capacity while rooms are booked or enquiries ask for more guests), and `too_many_guests` when an
+  enquiry is booked into a room that fits fewer guests. Booking an enquiry into a room of another
+  configuration now re-prices its estimate (`total_quote_paise`) for that configuration.
+- `POST /api/v1/partner/stays/properties/{property_id}/submit` and `.../publish` now refuse with
+  `room_photo_required` while any photo set that has rooms has no photo.
+
 ## 1.140.0 - Pricing and GST: tax on top of the price (15 December 2026)
 
 Fixed-price home visits can now charge GST on top of the price, instead of inside it. A client

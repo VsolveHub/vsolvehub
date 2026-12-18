@@ -393,19 +393,19 @@ def test_max_stay_nights_exceeded(stay_env):
 def test_stay_sorting_price_and_rating(stay_env, client):
     # Prop 1: rate 3000, 1 review of rating 3
     prop1 = _create_published_prop(
-        stay_env["variant_res"], stay_env["partner"], title="Stay Low Price"
+        stay_env["variant_res"],
+        stay_env["partner"],
+        title="Stay Low Price",
+        nightly_rate_paise=300000,
     )
-    unit1 = prop1.units.first()
-    unit1.nightly_rate_paise = 300000
-    unit1.save()
 
     # Prop 2: rate 8000, 1 review of rating 5
     prop2 = _create_published_prop(
-        stay_env["variant_res"], stay_env["partner"], title="Stay High Price"
+        stay_env["variant_res"],
+        stay_env["partner"],
+        title="Stay High Price",
+        nightly_rate_paise=800000,
     )
-    unit2 = prop2.units.first()
-    unit2.nightly_rate_paise = 800000
-    unit2.save()
 
     # Ratings
     StayReview.objects.create(

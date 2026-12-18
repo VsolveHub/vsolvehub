@@ -130,8 +130,8 @@ def test_submit_property_requires_active_unit(stay_world):
         nightly_rate_paise=70000,
     )
     submitted = submit_property(prop=prop, host=stay_world["host"])
-    # Enquiry-mode properties go live on publish; only a first paid property waits for review.
-    assert submitted.moderation_status == "APPROVED"
+    # A host's first listing goes to Operations before it is shown to guests.
+    assert submitted.moderation_status == "PENDING"
 
 
 @pytest.mark.django_db
@@ -209,6 +209,8 @@ def test_partner_units_http_collection(stay_world):
         {
             "name": "Corner room",
             "nightly_rate_paise": 85000,
+            "prices": [{"period": "NIGHT", "amount_paise": 85000}],
+            "price_basis": "PER_ROOM",
             "sharing_count": 1,
         },
         format="json",
@@ -272,7 +274,8 @@ def test_enquire_http_min_stay_code(stay_world):
         {
             "property_id": str(prop.id),
             "check_in": str(today + timedelta(days=10)),
-            "check_out": str(today + timedelta(days=12)),
+            "price_period": "NIGHT",
+            "stay_length": 2,
         },
         format="json",
     )
@@ -284,7 +287,8 @@ def test_enquire_http_min_stay_code(stay_world):
         {
             "property_id": str(prop.id),
             "check_in": str(today + timedelta(days=1)),
-            "check_out": str(today + timedelta(days=10)),
+            "price_period": "NIGHT",
+            "stay_length": 9,
         },
         format="json",
     )

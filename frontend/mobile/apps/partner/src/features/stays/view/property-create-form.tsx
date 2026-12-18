@@ -149,6 +149,7 @@ function AboutPage({ draft, patch, variant }: { draft: PropertyDraft; patch: Pat
         <Field label={t("stays.property.tenantLabel")} showOptional>
           <ChoiceChips
             name="stay-tenant"
+            appearance="pill"
             label={t("stays.property.tenantLabel")}
             options={TENANT_OPTIONS.map(([value, key]) => ({ value, label: t(key) }))}
             value={draft.tenantPreference}

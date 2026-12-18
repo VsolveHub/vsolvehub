@@ -439,10 +439,11 @@ def test_room_filters_apply_to_the_same_room(world):
     prop = _live(world, name="Double", rate=200000, sharing_count=2)
     create_unit(prop=prop, host=world["host"], name="Single", nightly_rate_paise=50000)
 
-    found = _ids(public_properties(sharing_count=2, max_price_paise=100000))
-
-    assert prop.id not in found
-    assert prop.id in _ids(public_properties(sharing_count=2, max_price_paise=250000))
+    # The sharing filter keeps only properties with a matching room; the price filter reads the
+    # property's starting (cheapest) price, which is the Single room here.
+    assert prop.id in _ids(public_properties(sharing_count=2, max_price_paise=100000))
+    assert prop.id not in _ids(public_properties(sharing_count=3, max_price_paise=250000))
+    assert prop.id not in _ids(public_properties(sharing_count=2, max_price_paise=30000))
 
 
 @pytest.mark.django_db

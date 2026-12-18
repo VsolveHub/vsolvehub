@@ -40,8 +40,17 @@ const draft = {
 const ready = {
   ...draft,
   managed_floors: ["Ground floor"],
-  units: [{ id: "u1", name: "Single", nightly_rate_paise: 700000, rooms: [{ id: "r1", number: "101", floor: "Ground floor" }] }],
+  units: [
+    {
+      id: "u1",
+      name: "Single",
+      nightly_rate_paise: 700000,
+      media: [{ id: "m1", url: "https://example.com/room.jpg" }],
+      rooms: [{ id: "r1", number: "101", floor: "Ground floor" }],
+    },
+  ],
 };
+const withoutPhoto = { ...ready, units: [{ ...ready.units[0], media: [] }] };
 
 async function open(property: unknown, step: string) {
   mockParams = { propertyId: "p1", step };
@@ -78,6 +87,16 @@ it("publishes only after the host confirms the details", async () => {
 
   await waitFor(() => expect(mockAction).toHaveBeenCalledWith("p1", "publish"));
   await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/stays/properties/p1/setup?step=done"));
+});
+
+it("will not publish while a room type with rooms has no photo", async () => {
+  await open(withoutPhoto, "review");
+
+  expect(await screen.findByText(/Single has no room photo yet/)).toBeTruthy();
+  await fireEvent.press(screen.getByRole("checkbox"));
+  await fireEvent.press(screen.getByRole("button", { name: /Publish/ }));
+
+  expect(mockAction).not.toHaveBeenCalled();
 });
 
 it("saves only what the name page shows", async () => {

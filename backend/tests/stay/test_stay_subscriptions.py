@@ -162,9 +162,9 @@ def test_ops_stay_subscription_plan_crud(stays_sub_setup):
 def test_stay_property_capacity_gating(stays_sub_setup):
     host = stays_sub_setup["host"]
     variant = stays_sub_setup["variant"]
-    basic_plan = stays_sub_setup["basic_plan"]
 
-    # 1. Host has NO active subscription: submitting property fails closed
+    # Publishing is not gated by a subscription any more; only resuming a paused property is
+    # (see test_resuming_paused_property_respects_capacity).
     p1 = create_property(
         host=host,
         variant_id=variant.id,
@@ -172,49 +172,8 @@ def test_stay_property_capacity_gating(stays_sub_setup):
         image_urls=["https://cdn.example.com/cover.jpg"],
         nightly_rate_paise=1500000,
     )
-    with pytest.raises(StayPlanCapError, match="active subscription plan is required"):
-        submit_property(prop=p1, host=host)
-
-    # 2. Host purchases Basic plan (limit: 2)
-    now = timezone.now()
-    StaySubscription.objects.create(
-        host=host,
-        plan=basic_plan,
-        status=StaySubscription.Status.ACTIVE,
-        starts_at=now,
-        ends_at=now + timedelta(days=30),
-        grace_ends_at=now + timedelta(days=33),
-    )
-
-    # Now p1 submit succeeds
-    submit_property(prop=p1, host=host)
-    p1.moderation_status = Property.ModerationStatus.APPROVED
-    p1.listing_status = Property.ListingStatus.LIVE
-    p1.save(update_fields=("moderation_status", "listing_status"))
-
-    # Property 2 submit succeeds
-    p2 = create_property(
-        host=host,
-        variant_id=variant.id,
-        title="Host Property 2",
-        image_urls=["https://cdn.example.com/cover.jpg"],
-        nightly_rate_paise=1800000,
-    )
-    submit_property(prop=p2, host=host)
-    p2.moderation_status = Property.ModerationStatus.APPROVED
-    p2.listing_status = Property.ListingStatus.LIVE
-    p2.save(update_fields=("moderation_status", "listing_status"))
-
-    # Property 3 submit reaches cap (2 properties)
-    p3 = create_property(
-        host=host,
-        variant_id=variant.id,
-        title="Host Property 3",
-        image_urls=["https://cdn.example.com/cover.jpg"],
-        nightly_rate_paise=2200000,
-    )
-    with pytest.raises(StayPlanCapError, match="allows at most 2 live properties"):
-        submit_property(prop=p3, host=host)
+    submitted = submit_property(prop=p1, host=host)
+    assert submitted.moderation_status == Property.ModerationStatus.PENDING
 
 
 def test_resuming_paused_property_respects_capacity(stays_sub_setup):
@@ -333,7 +292,8 @@ def test_partner_stay_subscription_dashboard_view(stays_sub_setup):
     assert resp.data["subscription"] is None
     assert resp.data["live_properties_count"] == 0
     assert resp.data["max_properties"] == 0
-    assert len(resp.data["available_plans"]) >= TWO_PROPERTIES
+    # Host plans are not offered while stays launch enquiry-first.
+    assert resp.data["available_plans"] == []
 
     # Purchase via endpoint
     buy_resp = client.post(

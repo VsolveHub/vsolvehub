@@ -253,6 +253,7 @@ def test_publish_requires_room_and_photo(world, inventory):
 def test_online_booking_stays_closed_even_with_old_enabled_policy(world, inventory, settings):
     prop, unit = inventory
     _open(world, prop, unit)
+    settings.STAY_ENQUIRY_ONLY_LAUNCH = True
     settings.STAY_PAID_RESERVATIONS_ENABLED = True
     settings.STAY_SANDBOX_RESERVATIONS_ENABLED = True
     assert not stay_payments_enabled()
@@ -341,7 +342,8 @@ def test_enquiry_refuses_unoffered_period_and_quote_agrees(world, inventory):
     assert quote["total_quote_paise"] == 400_000
 
 
-def test_subscription_without_plan_is_200_and_purchase_is_closed(world):
+def test_subscription_without_plan_is_200_and_purchase_is_closed(world, settings):
+    settings.STAY_ENQUIRY_ONLY_LAUNCH = True
     client = _partner_client(world["host_user"])
     result = client.get("/api/v1/partner/stays/subscription")
     assert result.status_code == 200

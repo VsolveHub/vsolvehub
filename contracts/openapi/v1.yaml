@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.140.0
+  version: 1.141.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -48402,6 +48402,9 @@ components:
           minLength: 1
           maxLength: 40
         look_id:
+          type: string
+          format: uuid
+        unit_id:
           type: string
           format: uuid
         available:

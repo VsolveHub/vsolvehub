@@ -283,7 +283,11 @@ def test_full_stay_refund_cancels_reservation_and_releases_unit() -> None:
         moderation_status=Property.ModerationStatus.APPROVED,
     )
     unit = Unit.objects.create(
-        property=prop, name="Room T5", nightly_rate_paise=200000, is_active=True
+        property=prop,
+        name="Room T5",
+        nightly_rate_paise=200000,
+        prices=[{"period": "NIGHT", "amount_paise": 200000}],
+        is_active=True,
     )
     check_in = date.today() + timedelta(days=5)
     res = create_reservation(

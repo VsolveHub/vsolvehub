@@ -36,7 +36,7 @@ export function SchemaQuestions({
   schema: Record<string, unknown> | undefined;
   answers: Record<string, string>;
   onChange: (next: Record<string, string>) => void;
-  columns?: 2 | 3;
+  columns?: 1 | 2 | 3;
 }) {
   const t = useT();
   const props = schemaPropertyMap(schema);
@@ -45,7 +45,7 @@ export function SchemaQuestions({
   if (keys.length === 0) return null;
 
   return (
-    <section className={`grid min-w-0 gap-4 ${columns === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+    <section className={`grid min-w-0 items-start gap-x-6 gap-y-6 ${columns === 3 ? "sm:grid-cols-3" : columns === 1 ? "" : "sm:grid-cols-2"}`}>
       {keys.map((key) => {
         const spec = props[key] ?? {};
         const enums = Array.isArray(spec.enum) ? spec.enum.map(String) : null;
@@ -67,6 +67,7 @@ export function SchemaQuestions({
               {options.length <= MAX_CHIP_OPTIONS ? (
                 <ChoiceChips
                   name={id}
+                  appearance="pill"
                   label={labelFor(key, t)}
                   options={options}
                   value={answers[key] ?? null}
