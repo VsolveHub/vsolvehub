@@ -256,7 +256,7 @@ function scheduledVisit(id: string): Schemas["SiteVisit"] {
       display_name: "M2 Demo Vendor 1",
       business_type: "INDIVIDUAL",
       is_verified: true,
-      experience_years: 6,
+      experience_band: "", experience_years: 6,
       photo_url: null,
     },
     fee_paise: 4950,

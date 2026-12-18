@@ -14,7 +14,7 @@ import pytest
 from django.db.models import Sum
 from django.utils import timezone
 
-from apps.assignments.ranking import ExclusionReason, _exclusions_for
+from apps.assignments.ranking import ExclusionReason
 from apps.cases.models import OperationsCase
 from apps.commerce.models import Booking, Refund
 from apps.fulfilment.cancellation.cancel import cancel_booking
@@ -32,6 +32,7 @@ from apps.fulfilment.visit_clock import (
     settle_partner_no_show,
 )
 from apps.notifications.models import NotificationIntent
+from apps.partners.dispatch import instant_status
 from apps.partners.models import PartnerProfile, PartnerStandingEvent
 from apps.partners.standing import record_event, visit_no_show_consequence
 from tests.fulfilment.conftest import BookedGroup, create_booked_group
@@ -292,27 +293,13 @@ def test_a_fifth_miss_in_a_row_pauses_the_partner_and_opens_a_review() -> None:
 
 def test_a_paused_partner_is_offered_no_instant_or_same_day_work() -> None:
     booked = create_booked_group(key_prefix="clock-paused")
-    partner = (
-        PartnerProfile.objects.select_related("application")
-        .prefetch_related("service_links")
-        .get(id=booked.partner.id)
-    )
-    required = frozenset(str(link.variant_id) for link in partner.service_links.all())
+    partner = PartnerProfile.objects.get(id=booked.partner.id)
 
     def exclusions() -> tuple[str, ...]:
-        return _exclusions_for(
-            candidate=partner,
-            required=required,
-            attempted=frozenset(),
-            online_partner_ids=frozenset({partner.id}),
-            require_online=True,
-            feature_push_gated=False,
-            active_shift_ids=frozenset(),
-            push_capable_ids=frozenset(),
-            fresh_location_ids=frozenset(),
-            schedule_available_ids=frozenset({partner.id}),
-            booked_ids=frozenset(),
-        )
+        # The instant check `evaluate_unit_candidates` applies to every same-day candidate,
+        # here for a partner who is online.
+        reason = instant_status(partner, online=True)
+        return () if reason is None else (reason,)
 
     assert ExclusionReason.INSTANT_PAUSED not in exclusions()
     partner.instant_paused_until = timezone.now() + timedelta(days=7)

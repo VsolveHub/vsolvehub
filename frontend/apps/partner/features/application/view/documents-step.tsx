@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ApiRequestError, type Schemas } from "@vsolve/api-client";
 import { Button, ErrorState, Skeleton, buttonStyles, useT, type Translator } from "@vsolve/ui";
 import Link from "next/link";
@@ -82,6 +83,7 @@ function slotProps(
  */
 export function DocumentsStep() {
   const t = useT();
+  const [optional, setOptional] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
   const query = usePartnerApplication();
@@ -125,7 +127,7 @@ export function DocumentsStep() {
           <p className="text-sm text-text-secondary">{t("apply.documents.startFirst")}</p>
         ) : (
           <div className="flex flex-col gap-3">
-            {kinds.map((kind) => (
+            {kinds.filter(kind => application.track !== "SERVICES" || required.has(kind) || optional || application.documents.some(doc => doc.kind === kind)).map((kind) => (
               <DocumentSlot
                 key={kind}
                 application={application}
@@ -134,6 +136,8 @@ export function DocumentsStep() {
                 {...slotProps(application, kind, t)}
               />
             ))}
+            {application.track === "SERVICES" && !optional && kinds.some(kind => !required.has(kind) && !application.documents.some(doc => doc.kind === kind)) &&
+              <Button variant="outline" onClick={() => setOptional(true)}>{t("prefs.optional")}</Button>}
           </div>
         )}
       </StepFrame>

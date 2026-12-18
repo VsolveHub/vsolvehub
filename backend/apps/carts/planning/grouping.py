@@ -28,7 +28,7 @@ from django.db import models
 from django.utils import timezone
 
 from apps.carts.models import Cart, ServiceCompatibilityRule
-from apps.locations.models import ServiceArea
+from apps.locations.models import Address, ServiceArea
 
 from .base import (
     MIN_PARALLEL_UNITS,
@@ -106,6 +106,8 @@ def _build_sequential_groups(
     area: ServiceArea | None,
     starts_at: datetime,
     require_capacity: bool = True,
+    destination: Address | None = None,
+    instant: bool = False,
 ) -> tuple[tuple[PlanningItem, ...], ...]:
     """Merges work that one Partner may do in sequence.
 
@@ -143,6 +145,8 @@ def _build_sequential_groups(
                     or not require_capacity
                     or _eligible_partner_ids(
                         items=candidate,
+                        destination=destination,
+                        instant=instant,
                         area=area,
                         starts_at=starts_at,
                         duration_minutes=duration,
@@ -180,6 +184,8 @@ def _candidate_alternatives(
     rules: dict[frozenset[UUID], ServiceCompatibilityRule],
     area: ServiceArea,
     preferred_start: datetime,
+    destination: Address | None = None,
+    instant: bool = False,
 ) -> tuple[ProposedAlternative, ...]:
     items = _order_items_by_dependencies(items, rules=rules)
     grouped = _build_sequential_groups(
@@ -187,6 +193,8 @@ def _candidate_alternatives(
         rules=rules,
         area=area,
         starts_at=preferred_start,
+        destination=destination,
+        instant=instant,
     )
     proposals: list[ProposedAlternative] = []
     if len(grouped) == 1:

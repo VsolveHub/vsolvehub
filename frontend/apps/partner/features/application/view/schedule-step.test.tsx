@@ -7,6 +7,12 @@ vi.mock("../queries", () => ({
   usePartnerApplication: () => ({ data: { service_area_ids: ["area"] }, refetch: mocks.applicationRetry }),
   usePartnerAvailability: () => ({ data: { rules: [], exceptions: [] }, refetch: mocks.availabilityRetry }),
   useUpdateAvailability: () => ({ mutate: vi.fn() }),
+  // Saving the work choice and taking days off, on the same screen since the hours step gained them.
+  useUpdateApplication: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
+  useTimeOff: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false, error: null }),
+}));
+vi.mock("../../profile/queries", () => ({
+  useUpdatePartnerProfile: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
 }));
 vi.mock("../reference-queries", () => ({ useApplicationReference: () => ({ serviceAreas: [], isError: true, refetch: mocks.referenceRetry }) }));
 vi.mock("./availability-editor", () => ({ AvailabilityEditor: () => <div>Hours form</div> }));

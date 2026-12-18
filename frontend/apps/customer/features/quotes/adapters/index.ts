@@ -379,7 +379,8 @@ export interface VendorTrustView {
   ratingAverage: number | null;
   ratingCount: number;
   jobsCompleted: number;
-  experienceYears: number;
+  experienceYears: number | null;
+  experienceBand?: string;
   /** "since 2017", or null when the payload predates the field. */
   activeSinceLabel: string | null;
 }
@@ -538,6 +539,7 @@ export function toQuoteCard(proposal: CustomerProposal, serverNow: string): Quot
       ratingAverage: identity.ratingAverage,
       ratingCount: identity.ratingCount,
       jobsCompleted: identity.jobsCompleted,
+      experienceBand: identity.experienceBand,
       experienceYears: identity.experienceYears,
       activeSinceLabel: activeSinceLabel(identity.activeSince),
     },

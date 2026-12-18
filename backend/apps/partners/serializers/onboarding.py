@@ -12,6 +12,7 @@ crew contracts live in `m2`.
 """
 
 import re
+from datetime import datetime
 from typing import Any
 
 from drf_spectacular.utils import extend_schema_field
@@ -23,6 +24,7 @@ from apps.partners.capabilities import (
     work_kind_for,
     work_requests_for,
 )
+from apps.partners.coverage import confirm_pin
 from apps.partners.gstin import GstinInvalidError
 from apps.partners.gstin import validate_gstin as parse_gstin
 from apps.partners.models import (
@@ -72,6 +74,32 @@ class PartnerWorkRequestInputSerializer(serializers.Serializer[dict[str, object]
     registration_answers = serializers.DictField(required=False, default=dict)
 
 
+class WorkBaseSerializer(serializers.Serializer[dict[str, object]]):
+    """With a confirmed PIN the server derives coverage. Older clients keep explicit areas."""
+
+    base_postal_code = serializers.RegexField(r"^[1-9][0-9]{5}$", required=False)
+
+    base_latitude = serializers.DecimalField(
+        max_digits=9, decimal_places=6, min_value=-90, max_value=90
+    )
+    base_longitude = serializers.DecimalField(
+        max_digits=9, decimal_places=6, min_value=-180, max_value=180
+    )
+    travel_radius_km = serializers.ChoiceField(choices=PartnerProfile.TRAVEL_RADII_KM)
+
+    def validate(self, attrs: dict[str, object]) -> dict[str, object]:
+        if not {"base_latitude", "base_longitude", "travel_radius_km"}.issubset(attrs):
+            raise serializers.ValidationError("Confirm both coordinates and the travel distance.")
+        if "base_postal_code" in attrs:
+            confirm_pin(attrs)
+        return attrs
+
+
+class CoveragePreviewSerializer(serializers.Serializer[dict[str, object]]):
+    areas = serializers.ListField(child=serializers.CharField(), read_only=True)
+    pending = serializers.BooleanField(read_only=True)
+
+
 class PartnerApplicationUpdateSerializer(serializers.Serializer[dict[str, object]]):
     expected_version = serializers.IntegerField(required=False, min_value=1)
     #: ``STAY_HOST`` for partners who list their own property; they skip trades, areas and hours.
@@ -79,6 +107,14 @@ class PartnerApplicationUpdateSerializer(serializers.Serializer[dict[str, object
     display_name = serializers.CharField(required=False, max_length=120, trim_whitespace=True)
     biography = serializers.CharField(required=False, allow_blank=True, max_length=2000)
     experience_years = serializers.IntegerField(required=False, min_value=0, max_value=80)
+    experience_band = serializers.ChoiceField(
+        choices=PartnerProfile.ExperienceBand.choices, required=False
+    )
+    work_base = WorkBaseSerializer(required=False)
+    instant_only = serializers.BooleanField(required=False)
+    #: True records the partner's own opt-in to scheduled jobs being assigned during their
+    #: hours, even when offline (`dispatch.SCHEDULED_CONSENT_PURPOSE`). Never pre-ticked.
+    scheduled_consent = serializers.BooleanField(required=False, write_only=True)
     skill_codes = serializers.ListField(
         child=serializers.SlugField(max_length=100),
         required=False,
@@ -110,6 +146,14 @@ class PartnerApplicationUpdateSerializer(serializers.Serializer[dict[str, object
     )
 
     def validate(self, attrs: dict[str, object]) -> dict[str, object]:
+        if "experience_band" in attrs and "experience_years" in attrs:
+            raise serializers.ValidationError(
+                {"experience_band": "Choose a band or enter exact years."}
+            )
+        if attrs.get("scheduled_consent") is False:
+            raise serializers.ValidationError(
+                {"scheduled_consent": "Choose instant jobs only to stop scheduled jobs."}
+            )
         for field in ("skill_codes", "service_variant_ids", "service_area_ids"):
             values = attrs.get(field)
             if isinstance(values, list) and len(values) != len(set(values)):
@@ -563,6 +607,16 @@ class PartnerProfileUpdateSerializer(serializers.Serializer[dict[str, object]]):
     reviewed them, and a field here would silently reopen a reviewed decision.
     """
 
+    work_base = WorkBaseSerializer(required=False)
+    biography = serializers.CharField(max_length=2000, required=False, allow_blank=True)
+    instant_only = serializers.BooleanField(required=False)
+    scheduled_paused = serializers.BooleanField(required=False)
+    #: The same opt-in as on the application. Required before scheduled jobs are switched on
+    #: for a partner who has not agreed to the current version yet.
+    scheduled_consent = serializers.BooleanField(required=False, write_only=True)
+    device_identifier = serializers.CharField(
+        required=False, allow_blank=True, max_length=128, write_only=True
+    )
     default_location_text = serializers.CharField(
         max_length=240, required=False, allow_blank=True, trim_whitespace=True
     )
@@ -570,6 +624,12 @@ class PartnerProfileUpdateSerializer(serializers.Serializer[dict[str, object]]):
     @staticmethod
     def validate_default_location_text(value: str) -> str:
         return value.strip()
+
+    @staticmethod
+    def validate_scheduled_consent(value: bool) -> bool:
+        if not value:
+            raise serializers.ValidationError("Choose instant jobs only to stop scheduled jobs.")
+        return value
 
 
 class PartnerProfileSerializer(serializers.ModelSerializer[PartnerProfile]):
@@ -596,6 +656,7 @@ class PartnerProfileSerializer(serializers.ModelSerializer[PartnerProfile]):
     service_areas = serializers.SerializerMethodField()
     member_since = serializers.DateTimeField(source="created_at", read_only=True)
     has_payout_account = serializers.SerializerMethodField()
+    scheduled_consent_at = serializers.SerializerMethodField()
 
     class Meta:
         model = PartnerProfile
@@ -605,6 +666,14 @@ class PartnerProfileSerializer(serializers.ModelSerializer[PartnerProfile]):
             "phone_number",
             "biography",
             "experience_years",
+            "experience_band",
+            "base_postal_code",
+            "base_latitude",
+            "base_longitude",
+            "travel_radius_km",
+            "instant_only",
+            "scheduled_paused",
+            "scheduled_consent_at",
             "approval_status",
             "skills",
             "service_areas",
@@ -614,6 +683,15 @@ class PartnerProfileSerializer(serializers.ModelSerializer[PartnerProfile]):
             "instant_paused_until",
         )
         read_only_fields = fields
+
+    @staticmethod
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_scheduled_consent_at(profile: PartnerProfile) -> datetime | None:
+        """When the partner agreed to the current scheduled-assignment terms, or null."""
+        from apps.partners.services.schedule import scheduled_consent  # noqa: PLC0415
+
+        receipt = scheduled_consent(profile)
+        return None if receipt is None else receipt.accepted_at
 
     @staticmethod
     @extend_schema_field(serializers.CharField(allow_null=True))
@@ -847,8 +925,53 @@ class PartnerApplicationSerializer(serializers.ModelSerializer[PartnerApplicatio
     biography = serializers.CharField(source="partner.biography", read_only=True)
     experience_years = serializers.IntegerField(
         source="partner.experience_years",
+        allow_null=True,
         read_only=True,
     )
+    experience_band = serializers.ChoiceField(
+        source="partner.experience_band",
+        choices=PartnerProfile.ExperienceBand.choices,
+        allow_blank=True,
+        read_only=True,
+    )
+    base_postal_code = serializers.CharField(
+        source="partner.base_postal_code", read_only=True, allow_blank=True
+    )
+    base_latitude = serializers.DecimalField(
+        source="partner.base_latitude",
+        max_digits=9,
+        decimal_places=6,
+        allow_null=True,
+        read_only=True,
+    )
+    base_longitude = serializers.DecimalField(
+        source="partner.base_longitude",
+        max_digits=9,
+        decimal_places=6,
+        allow_null=True,
+        read_only=True,
+    )
+    travel_radius_km = serializers.IntegerField(
+        source="partner.travel_radius_km", allow_null=True, read_only=True
+    )
+    instant_only = serializers.BooleanField(source="partner.instant_only", read_only=True)
+    scheduled_paused = serializers.BooleanField(source="partner.scheduled_paused", read_only=True)
+    working_hours_required = serializers.SerializerMethodField()
+    scheduled_consent_at = serializers.SerializerMethodField()
+
+    def get_working_hours_required(self, app: PartnerApplication) -> bool:
+        from apps.partners.services.schedule import requires_hours  # noqa: PLC0415
+
+        return requires_hours(app)
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_scheduled_consent_at(self, app: PartnerApplication) -> datetime | None:
+        """When the partner agreed to the current scheduled-assignment terms, or null."""
+        from apps.partners.services.schedule import scheduled_consent  # noqa: PLC0415
+
+        receipt = scheduled_consent(app.partner)
+        return None if receipt is None else receipt.accepted_at
+
     skill_codes = serializers.SerializerMethodField()
     service_variant_ids = serializers.SerializerMethodField()
     service_area_ids = serializers.SerializerMethodField()
@@ -878,6 +1001,15 @@ class PartnerApplicationSerializer(serializers.ModelSerializer[PartnerApplicatio
             "display_name",
             "biography",
             "experience_years",
+            "experience_band",
+            "base_postal_code",
+            "base_latitude",
+            "base_longitude",
+            "travel_radius_km",
+            "instant_only",
+            "scheduled_paused",
+            "working_hours_required",
+            "scheduled_consent_at",
             "skill_codes",
             "service_variant_ids",
             "service_area_ids",

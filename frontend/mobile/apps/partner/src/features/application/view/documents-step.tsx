@@ -1,6 +1,6 @@
 // Ported from frontend/apps/partner/features/application/view/documents-step.tsx
 import { ApiRequestError, type Schemas } from "@vsolve/api-client";
-import { ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
+import { Button, ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { AlertCircle, CreditCard, FileText, RotateCw } from "lucide-react-native";
@@ -87,6 +87,7 @@ function currentDocument(application: Application, kind: DocumentKind): Schemas[
 
 export function DocumentsStep() {
   const t = useT();
+  const [optional, setOptional] = useState(false);
   const query = usePartnerApplication();
   const router = useRouter();
   const { registerDock } = useApplyDock();
@@ -116,11 +117,6 @@ export function DocumentsStep() {
 
   const application = query.data ?? null;
   const required = requiredDocumentKinds(application);
-  const allUploaded = required.every((kind) => {
-    const document = application ? currentDocument(application, kind) : null;
-    // A file that failed the security scan is rejected too, as on the website.
-    return document !== null && !isDocumentRejected(document);
-  });
   const offered = offeredDocumentKinds(application);
 
   // Ride captains go on to their vehicle; everyone else to the agreements.
@@ -185,6 +181,7 @@ export function DocumentsStep() {
     >
       <View style={styles.cardsContainer}>
         {[...offered]
+          .filter(kind => application?.track !== "SERVICES" || optional || required.includes(kind) || (application && currentDocument(application, kind)))
           .sort((a, b) => Number(required.includes(b)) - Number(required.includes(a)))
           .map((kind) => {
           const { label, hint, notes } = slotText(application, kind, t);
@@ -194,7 +191,6 @@ export function DocumentsStep() {
           const isReplacing = replacingKind === item.kind;
           const isApproved = document?.status === "APPROVED";
           const isRejected = document !== null && isDocumentRejected(document);
-          const isPending = document?.status === "PENDING";
           // Replaceable only when the server says so: a declined application refuses it with a 409.
           const canReplace = document?.can_replace ?? false;
           const isReplaceState = isRejected && canReplace;
@@ -337,6 +333,8 @@ export function DocumentsStep() {
             </View>
           );
         })}
+        {application?.track === "SERVICES" && !optional && offered.some(kind => !required.includes(kind) && !(application && currentDocument(application, kind))) &&
+          <Button variant="outline" onPress={() => setOptional(true)}>{t("prefs.optional")}</Button>}
         {accessError ? (
           <Text accessibilityRole="alert" style={{ fontSize: 12, fontWeight: "600", color: "#be123c" }}>
             {accessError}

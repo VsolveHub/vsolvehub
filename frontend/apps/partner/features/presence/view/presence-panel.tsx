@@ -18,7 +18,9 @@ import {
 import { announceHeartbeat, claimRecurringHeartbeat } from "../model/heartbeat-lease";
 import { clearStoredSession, readStoredSession, writeStoredSession } from "../model/stored-session";
 import { prepareBookingAlertsFromGesture } from "@/features/notifications/view/booking-alert-audio";
-import { useGoOffline, useGoOnline, useHeartbeat } from "../queries";
+import { measuredAccuracy, presenceMessage } from "@vsolve/query/partner-preferences";
+import { useGoOffline, useGoOnline, useHeartbeat, usePresenceSnapshot } from "../queries";
+import { rememberLocationConsent } from "../model/location-refresh";
 
 /**
  * Going online, and staying honest about whether it worked.
@@ -194,11 +196,11 @@ export function PresencePanel({
         const position = await currentPosition().catch(() => null);
         await heartbeat.mutateAsync({
           session_id: id,
-          ...(position && consentVersion
+          ...(position && consentVersion && measuredAccuracy(position.coords.accuracy)
             ? {
                 latitude: position.coords.latitude.toFixed(6),
                 longitude: position.coords.longitude.toFixed(6),
-                accuracy_m: Math.round(position.coords.accuracy),
+                accuracy_m: Math.ceil(position.coords.accuracy),
                 consent_version: consentVersion,
               }
             : {}),
@@ -213,6 +215,11 @@ export function PresencePanel({
     },
     [heartbeat, consentVersion],
   );
+
+  // The app-wide keep-alive sends the same location consent when this panel is off screen.
+  useEffect(() => {
+    rememberLocationConsent(consentVersion);
+  }, [consentVersion]);
 
   const sendHeartbeatRef = useRef(sendHeartbeat);
   useEffect(() => {
@@ -297,6 +304,7 @@ export function PresencePanel({
     let position: GeolocationPosition;
     try {
       position = await currentPosition();
+      if (!measuredAccuracy(position.coords.accuracy)) throw new Error("accuracy");
     } catch {
       setLocationDenied(true);
       return;
@@ -309,7 +317,7 @@ export function PresencePanel({
       .mutateAsync({
         latitude: position.coords.latitude.toFixed(6),
         longitude: position.coords.longitude.toFixed(6),
-        accuracy_m: Math.round(position.coords.accuracy),
+        accuracy_m: Math.ceil(position.coords.accuracy),
         consent_version: consentVersion,
       })
       .catch(() => null);
@@ -352,7 +360,12 @@ export function PresencePanel({
     clearStoredSession();
   }
 
-  const copy = presenceCopy(status, t);
+  const baseCopy = presenceCopy(status, t);
+  const snapshot = usePresenceSnapshot(sessionId);
+  const notice = presenceMessage(snapshot, t);
+  const copy = status !== "online" || !notice ? baseCopy : snapshot?.instant_block_reason
+    ? { ...baseCopy, label: t("prefs.blocked"), detail: notice, tone: "warning" as const }
+    : { ...baseCopy, detail: notice };
   const canGoOnline = areas.length > 0 && consentVersion !== null && !goOnline.isPending;
   const isOnline = sessionId !== null && (status === "online" || status === "stale");
 

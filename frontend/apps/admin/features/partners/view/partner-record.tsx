@@ -1,5 +1,6 @@
 "use client";
 
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import { Badge, EmptyState, ErrorState, Spinner } from "@vsolve/ui";
 
 import { usePartnerRecord } from "@/features/partners/queries";
@@ -106,7 +107,7 @@ export function PartnerRecord({ partnerId }: { partnerId: string | null }) {
         <div>
           <h2 className="text-xl font-bold text-text">{partner.display_name}</h2>
           <p className="mt-1 text-sm text-text-secondary">
-            {partner.experience_years} years of experience
+            {experienceLabel(partner) && experienceLabel(partner) + " of experience"}
           </p>
         </div>
         <Badge tone={STATUS_TONE[partner.application_status] ?? "neutral"}>

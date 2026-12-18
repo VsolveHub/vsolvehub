@@ -11,10 +11,10 @@ vi.mock("./apply-shell", () => ({ ApplyDock: ({ children }: { children: ReactNod
 it("preserves edited profile hours when the query refetches", async () => {
   const save = vi.fn();
   const initial: DraftPeriod = { key: "mon", weekday: 0, serviceAreaId: "area", startsAt: "09:00", endsAt: "18:00", endsNextDay: false };
-  const ui = (period: DraftPeriod) => withI18n(<AvailabilityEditor areas={[{ id: "area", label: "Area" }]} initialPeriods={[period]} onSave={save} backHref="/me/profile" nextHref="/me/profile" autoSaveOnLeave={false} />);
+  const ui = (period: DraftPeriod) => withI18n(<AvailabilityEditor agreed areas={[{ id: "area", label: "Area" }]} initialPeriods={[period]} onSave={save} backHref="/me/profile" nextHref="/me/profile" />);
   const view = render(ui(initial));
-  fireEvent.click(screen.getByRole("button", { name: "Clear Monday" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sunday" }));
   view.rerender(ui({ ...initial, startsAt: "10:00" }));
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save Hours" })); });
-  expect(save).toHaveBeenCalledWith([]);
+  expect(save).toHaveBeenCalledWith([initial, expect.objectContaining({ weekday: 6, startsAt: "09:00" })], false, true, false);
 });

@@ -23,6 +23,7 @@ from apps.partners.capabilities import (
     replace_draft_work_requests,
     send_draft_work_requests,
 )
+from apps.partners.coverage import nearby_areas
 from apps.partners.exceptions import (
     PartnerApplicationIncompleteError,
     PartnerDomainError,
@@ -35,6 +36,7 @@ from apps.partners.exceptions import (
 from apps.partners.models import (
     PartnerApplication,
     PartnerAreaRequest,
+    PartnerAvailabilityException,
     PartnerAvailabilityRule,
     PartnerConsent,
     PartnerConsentDocument,
@@ -55,6 +57,7 @@ from .base import (
     _notify_application_event,
     _record_transition,
 )
+from .schedule import assert_schedule_ready, record_scheduled_consent
 
 
 def assert_partner_signup_allowed(user: User) -> None:
@@ -119,6 +122,97 @@ def _set_active_service_areas(
             service_area=area,
             defaults={"is_active": True},
         )
+
+
+def _common_calendar[Row: tuple[object, ...]](
+    areas: set[uuid.UUID], rows: Iterable[tuple[uuid.UUID, Row]]
+) -> set[Row]:
+    by_area: dict[uuid.UUID, set[Row]] = {area: set() for area in areas}
+    for area, values in rows:
+        by_area[area].add(values)
+    common = next(iter(by_area.values()))
+    if any(values != common for values in by_area.values()):
+        raise PartnerApplicationIncompleteError(
+            "Your schedules differ. Review your hours before changing coverage."
+        )
+    return common
+
+
+def _set_radius_areas(
+    partner: PartnerProfile, areas: Sequence[ServiceArea], *, retire: bool = True
+) -> None:
+    """Keep review links and the confirmed common schedule together on a move.
+
+    Inactive links are Operations exclusions. Retire superseded radius links instead
+    of turning them into permanent exclusions. Never invent a schedule for a move.
+    `retire=False` when the nearby-area calculation was incomplete (a geocoding failure or a
+    cold cache): it may add areas but never removes a saved one on the strength of a gap.
+    """
+    selected = {area.id for area in areas}
+    active = PartnerServiceArea.objects.filter(partner=partner, is_active=True)
+    old = set(active.values_list("service_area_id", flat=True))
+    additions = selected - old
+    if old:
+        rules = PartnerAvailabilityRule.objects.filter(partner=partner)
+        exceptions = PartnerAvailabilityException.objects.filter(partner=partner)
+        week = _common_calendar(
+            old,
+            (
+                (r.service_area_id, (r.weekday, r.starts_at, r.ends_at, r.ends_next_day))
+                for r in rules.filter(service_area_id__in=old, is_active=True)
+            ),
+        )
+        dates = _common_calendar(
+            old,
+            (
+                (
+                    e.service_area_id,
+                    (e.date, e.is_available, e.starts_at, e.ends_at, e.ends_next_day, e.reason),
+                )
+                for e in exceptions.filter(service_area_id__in=old)
+            ),
+        )
+        if additions:
+            rules.filter(service_area_id__in=additions).delete()
+            exceptions.filter(service_area_id__in=additions).delete()
+            PartnerAvailabilityRule.objects.bulk_create(
+                [
+                    PartnerAvailabilityRule(
+                        partner=partner,
+                        service_area_id=area_id,
+                        weekday=day,
+                        starts_at=start,
+                        ends_at=end,
+                        ends_next_day=overnight,
+                    )
+                    for area_id in additions
+                    for day, start, end, overnight in week
+                ]
+            )
+            PartnerAvailabilityException.objects.bulk_create(
+                [
+                    PartnerAvailabilityException(
+                        partner=partner,
+                        service_area_id=area_id,
+                        date=day,
+                        is_available=available,
+                        starts_at=start,
+                        ends_at=end,
+                        ends_next_day=overnight,
+                        reason=reason,
+                    )
+                    for area_id in additions
+                    for day, available, start, end, overnight, reason in dates
+                ]
+            )
+    retired = old - selected if retire else set()
+    active.filter(service_area_id__in=retired).delete()
+    PartnerAvailabilityRule.objects.filter(partner=partner, service_area_id__in=retired).update(
+        is_active=False
+    )
+    PartnerServiceArea.objects.bulk_create(
+        [PartnerServiceArea(partner=partner, service_area_id=area_id) for area_id in additions]
+    )
 
 
 def _validate_service_configuration(
@@ -278,33 +372,19 @@ def _resolve_application_service_areas(
     return service_areas
 
 
-def _update_partner_profile(
-    *,
-    partner: PartnerProfile,
-    display_name: str | None,
-    biography: str | None,
-    experience_years: int | None,
-) -> None:
-    updated_fields: list[str] = []
-    for field, value in (
-        ("display_name", display_name),
-        ("biography", biography),
-        ("experience_years", experience_years),
-    ):
-        if value is not None:
-            setattr(partner, field, value)
-            updated_fields.append(field)
-    if updated_fields:
-        partner.save(update_fields=(*updated_fields, "updated_at"))
-
-
 def _record_partner_consents(
     *,
     partner: PartnerProfile,
     consents: Sequence[dict[str, str]] | None,
     request_ip: str,
     device_identifier: str,
+    scheduled: bool = False,
 ) -> None:
+    """Every agreement given in this request: published documents, and the scheduled opt-in."""
+    if scheduled:
+        record_scheduled_consent(
+            partner=partner, request_ip=request_ip, device_identifier=device_identifier
+        )
     request_ip_hash = keyed_hash(request_ip)
     device_hash = keyed_hash(device_identifier) if device_identifier else ""
     for consent in consents or ():
@@ -404,6 +484,107 @@ def _set_requested_postal_codes(
             )
 
 
+def _update_partner_profile(
+    partner: PartnerProfile,
+    *,
+    display_name: str | None = None,
+    experience_years: int | None = None,
+    experience_band: str | None = None,
+    work_base: dict[str, object] | None = None,
+    instant_only: bool | None = None,
+    scheduled_paused: bool | None = None,
+    biography: str | None = None,
+    default_location_text: str | None = None,
+) -> None:
+    changes: dict[str, object] = {}
+    if experience_band is not None:
+        if (
+            experience_years is not None
+            or experience_band not in PartnerProfile.ExperienceBand.values
+        ):
+            raise PartnerApplicationIncompleteError("Choose one experience band.")
+        changes.update(experience_years=None, experience_band=experience_band)
+    elif experience_years is not None:
+        changes.update(experience_years=experience_years, experience_band="")
+    if work_base is not None:
+        fields = {"base_latitude", "base_longitude", "travel_radius_km"}
+        if (
+            set(work_base) - {"base_postal_code"} != fields
+            or work_base["travel_radius_km"] not in PartnerProfile.TRAVEL_RADII_KM
+        ):
+            raise PartnerApplicationIncompleteError(
+                "Confirm your working location and travel distance."
+            )
+        if partner.base_postal_code and not work_base.get("base_postal_code"):
+            raise PartnerApplicationIncompleteError(
+                "Confirm the starting PIN before changing coverage."
+            )
+        changes.update(work_base)
+    changes.update(
+        {
+            key: value
+            for key, value in (
+                ("display_name", display_name),
+                ("instant_only", instant_only),
+                ("scheduled_paused", scheduled_paused),
+                ("biography", biography),
+                ("default_location_text", default_location_text),
+            )
+            if value is not None
+        }
+    )
+    if changes:
+        for key, value in changes.items():
+            setattr(partner, key, value)
+        partner.save(update_fields=(*changes, "updated_at"))
+
+
+@transaction.atomic
+def update_work_preferences(
+    *,
+    user: User,
+    work_base: dict[str, object] | None = None,
+    instant_only: bool | None = None,
+    scheduled_paused: bool | None = None,
+    scheduled_consent: bool | None = None,
+    biography: str | None = None,
+    default_location_text: str | None = None,
+    request_ip: str = "",
+    device_identifier: str = "",
+) -> None:
+    application = _application_for_update(user)
+    if (
+        application.track != PartnerApplication.Track.SERVICES
+        or application.status != PartnerApplication.Status.APPROVED
+    ):
+        raise PartnerTransitionError(
+            "Only approved service partners can change work preferences here."
+        )
+    _update_partner_profile(
+        application.partner,
+        work_base=work_base,
+        instant_only=instant_only,
+        scheduled_paused=scheduled_paused,
+        biography=biography,
+        default_location_text=default_location_text,
+    )
+    if work_base and work_base.get("base_postal_code"):
+        areas, incomplete = nearby_areas(work_base, partner=application.partner)
+        if not areas:
+            raise PartnerApplicationIncompleteError(
+                "No open service area found near this location."
+            )
+        _set_radius_areas(application.partner, areas, retire=not incomplete)
+    if scheduled_consent:
+        record_scheduled_consent(
+            partner=application.partner,
+            request_ip=request_ip,
+            device_identifier=device_identifier,
+        )
+    if instant_only is False or scheduled_paused is False or scheduled_consent:
+        assert_schedule_ready(application)
+
+
 def _require_rides_open_for_captain(user: User, application: PartnerApplication) -> None:
     """Captains join only while Rides is open to them (`RIDES_ACCESS`): before launch, testers.
     Raised inside the caller's transaction, so a refused first save leaves no profile behind."""
@@ -432,6 +613,10 @@ def update_partner_application(
     device_identifier: str,
     track: str | None = None,
     work_requests: Sequence[WorkRequestInput] | None = None,
+    work_base: dict[str, object] | None = None,
+    experience_band: str | None = None,
+    instant_only: bool | None = None,
+    scheduled_consent: bool | None = None,
 ) -> PartnerApplication:
     partner, application = _draft_application_for_update(
         user=user,
@@ -448,27 +633,50 @@ def update_partner_application(
         partner=partner,
         variant_ids=service_variant_ids,
     )
-    service_areas = _resolve_application_service_areas(
-        partner=partner,
-        service_area_ids=service_area_ids,
-    )
+    automatic = bool(work_base and work_base.get("base_postal_code"))
+    if (automatic or partner.base_postal_code) and service_area_ids is not None:
+        raise PartnerApplicationIncompleteError(
+            "Your starting point determines your service areas."
+        )
+    complete = True
+    if automatic and work_base is not None:
+        service_areas, incomplete = nearby_areas(work_base, partner=partner)
+        complete = not incomplete
+        if not service_areas:
+            raise PartnerApplicationIncompleteError("No open service area found. Request your PIN.")
+    else:
+        service_areas = _resolve_application_service_areas(
+            partner=partner, service_area_ids=service_area_ids
+        )
     _validate_service_configuration(
         skills=skills,
         variants=variants,
         service_areas=service_areas,
     )
 
+    if (
+        experience_band is not None
+        or work_base is not None
+        or instant_only is not None
+        or scheduled_consent is not None
+    ) and application.track != PartnerApplication.Track.SERVICES:
+        raise PartnerTransitionError("Work preferences are for service partners only.")
     _update_partner_profile(
-        partner=partner,
+        partner,
         display_name=display_name,
         biography=biography,
         experience_years=experience_years,
+        experience_band=experience_band,
+        work_base=work_base,
+        instant_only=instant_only,
     )
     if skill_codes is not None:
         _set_active_skills(partner=partner, skills=skills)
     if service_variant_ids is not None:
         _set_active_services(partner=partner, variants=variants)
-    if service_area_ids is not None:
+    if automatic:
+        _set_radius_areas(partner, service_areas, retire=complete)
+    elif service_area_ids is not None:
         _set_active_service_areas(partner=partner, service_areas=service_areas)
     if work_requests is not None:
         replace_draft_work_requests(partner=partner, requests=work_requests, actor=user)
@@ -483,6 +691,7 @@ def update_partner_application(
         consents=consents,
         request_ip=request_ip,
         device_identifier=device_identifier,
+        scheduled=bool(scheduled_consent),
     )
 
     application.version += 1
@@ -552,7 +761,7 @@ def submit_partner_application(
         # The apps already refuse to continue past "About you" without it; the server says the
         # same, so a client that skips the screen cannot send an application the review expects
         # to read experience from.
-        if partner.experience_years < 1:
+        if not partner.experience_band and not partner.experience_years:
             raise PartnerApplicationIncompleteError(
                 "Tell us how many years of experience you have before submitting.",
             )
@@ -565,15 +774,7 @@ def submit_partner_application(
             allow_area_requests=has_requests,
             has_other_work=has_work_requests(partner),
         )
-        for area in service_areas:
-            if not PartnerAvailabilityRule.objects.filter(
-                partner=partner,
-                service_area=area,
-                is_active=True,
-            ).exists():
-                raise PartnerApplicationIncompleteError(
-                    "Set your weekly working hours for each service area before submitting.",
-                )
+        assert_schedule_ready(application)
     if application.track == PartnerApplication.Track.EMPLOYER:
         missing = employer_missing_fields(partner)
         if missing:

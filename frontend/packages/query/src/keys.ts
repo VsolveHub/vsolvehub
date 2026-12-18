@@ -335,6 +335,7 @@ export const queryKeys = {
      */
     application: () => [...queryKeys.partner.all, "application"] as const,
     /** Weekly availability rules and dated exceptions. */
+    presence: (id: string | null) => [...queryKeys.partner.all, "presence", id] as const,
     availability: () => [...queryKeys.partner.all, "availability"] as const,
 
     /**

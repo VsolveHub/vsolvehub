@@ -1,17 +1,20 @@
 """Celery maintenance tasks for Partner presence and private uploads."""
 
 from celery import shared_task
-from django.conf import settings
-from django.utils import timezone
 
-from apps.assignments.models import DispatchOffer
-from apps.partners.models import PartnerShift
+from apps.partners.coverage import locate_postal_codes
 from apps.partners.services import (
     cleanup_stale_partner_document_uploads,
     expire_expired_shifts,
     expire_missing_presence_sessions,
+    remind_partners_to_refresh_location,
 )
 from apps.partners.storage import DocumentStorageError
+
+
+@shared_task(ignore_result=True)
+def refresh_postal_codes(codes: list[str]) -> None:
+    locate_postal_codes(codes)
 
 
 @shared_task(
@@ -22,6 +25,12 @@ from apps.partners.storage import DocumentStorageError
 )
 def reconcile_partner_presence_sessions() -> int:
     return expire_missing_presence_sessions()
+
+
+@shared_task(name="apps.partners.tasks.remind_partners_to_refresh_location", ignore_result=True)
+def remind_partners_to_refresh_location_task() -> int:
+    """Beat sweep: one "Refresh your location" notice when a background phone goes quiet."""
+    return remind_partners_to_refresh_location()
 
 
 @shared_task(
@@ -43,29 +52,7 @@ def cleanup_partner_document_uploads() -> int:
 def reconcile_partner_shifts() -> int:
     """Periodic Celery Beat sweep: expire finished shifts and handle missed offer thresholds."""
 
-    reconciled = expire_expired_shifts()
-
-    max_missed = getattr(settings, "MAX_CONSECUTIVE_MISSED_OFFERS", 3)
-    active_shifts = list(
-        PartnerShift.objects.filter(ended_at__isnull=True).select_related("partner")
-    )
-
-    for shift in active_shifts:
-        recent_offers = list(
-            DispatchOffer.objects.filter(partner=shift.partner)
-            .order_by("-created_at")
-            .values_list("status", flat=True)[:max_missed]
-        )
-        if len(recent_offers) >= max_missed and all(
-            s in (DispatchOffer.Status.EXPIRED, DispatchOffer.Status.DECLINED)
-            for s in recent_offers
-        ):
-            shift.ended_at = timezone.now()
-            shift.end_reason = PartnerShift.EndReason.MISSED_OFFERS
-            shift.save(update_fields=("ended_at", "end_reason", "updated_at"))
-            reconciled += 1
-
-    return reconciled
+    return expire_expired_shifts()
 
 
 @shared_task

@@ -1,5 +1,5 @@
 import appConfig from "../../../../app.config";
-import { inServerTime, offsetFrom } from "./clock";
+import { inServerTime, offsetFrom } from "@/features/location/clock";
 import {
   batterySteps,
   locationAccess,

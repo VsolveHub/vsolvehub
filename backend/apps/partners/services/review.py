@@ -43,6 +43,7 @@ from .base import (
     _notify_application_event,
     _record_transition,
 )
+from .schedule import assert_schedule_ready
 
 logger = logging.getLogger(__name__)
 
@@ -256,28 +257,22 @@ def _seed_default_availability_if_missing(
     return seeded
 
 
-def _assert_working_hours_set(application: PartnerApplication) -> None:
-    """A services Partner is approved with the hours they set, never with hours we invent.
+_SUSPENDED = PartnerApplication.Status.SUSPENDED
 
-    Submission already requires weekly hours in every service area; this refuses an approval
-    if hours were cleared since, rather than quietly filling them in.
-    """
-    if application.track != PartnerApplication.Track.SERVICES:
-        return
-    partner = application.partner
-    area_ids = set(
-        partner.service_area_links.filter(is_active=True).values_list("service_area_id", flat=True)
-    )
-    covered = set(
-        PartnerAvailabilityRule.objects.filter(
-            partner=partner, service_area_id__in=area_ids, is_active=True
-        ).values_list("service_area_id", flat=True)
-    )
-    if area_ids - covered:
+
+def _assert_approvable(application: PartnerApplication, *, first_approval: bool) -> None:
+    if not _base_application_is_complete(application):
+        raise PartnerApplicationIncompleteError("The application is not complete.")
+    if not _latest_required_documents_are_approved(application):
         raise PartnerApplicationIncompleteError(
-            "The Partner has no working hours for one or more service areas. "
-            "Request changes so they can set them."
+            "Approve the latest required documents before approving this application.",
         )
+    if first_approval:
+        # Reinstating a suspended partner restores the account as it was: a suspended partner
+        # cannot set hours or agree themselves, and matching already refuses scheduled work
+        # without both (`accepts_scheduled`, `_schedule_allows`).
+        assert_schedule_ready(application)
+    _assert_employer_checks_passed(application)
 
 
 def _assert_employer_checks_passed(application: PartnerApplication) -> None:
@@ -369,14 +364,7 @@ def transition_partner_application(
         )
     _assert_transition_reason(target_status=target_status, reason=reason)
     if target_status == PartnerApplication.Status.APPROVED:
-        if not _base_application_is_complete(application):
-            raise PartnerApplicationIncompleteError("The application is not complete.")
-        if not _latest_required_documents_are_approved(application):
-            raise PartnerApplicationIncompleteError(
-                "Approve the latest required documents before approving this application.",
-            )
-        _assert_working_hours_set(application)
-        _assert_employer_checks_passed(application)
+        _assert_approvable(application, first_approval=previous_status != _SUSPENDED)
 
     application.status = target_status
     application.reviewed_by = reviewer

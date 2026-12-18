@@ -428,3 +428,30 @@ describe("asked PINs (FLOW.md Step 3)", () => {
     expect(met(withRequest("NOT_VALID"))).toBe(false);
   });
 });
+
+describe("service scheduling decisions", () => {
+  it("accepts the under-one-year band and the server's hours exemption", () => {
+    const draft = completeApplication({ experience_band: "NEW", experience_years: null,
+      instant_only: true, working_hours_required: false });
+    const missing = outstandingRequirements(draft, null).map(item => item.code);
+    expect(missing).not.toContain("EXPERIENCE_YEARS");
+    expect(missing).not.toContain("WORKING_HOURS");
+  });
+
+  it("requires hours for mixed work when requested by the server", () => {
+    const draft = completeApplication({ working_hours_required: true, service_area_ids: ["a"] });
+    expect(outstandingRequirements(draft, null).map(item => item.code)).toContain("WORKING_HOURS");
+  });
+
+  it("asks for the scheduled agreement only when scheduled work needs hours", () => {
+    const codes = (app: Application) => outstandingRequirements(app, null).map(item => item.code);
+    const base = { working_hours_required: true, service_area_ids: ["a"] };
+    expect(codes(completeApplication({ ...base, scheduled_consent_at: null })))
+      .toContain("SCHEDULED_CONSENT");
+    expect(codes(completeApplication({ ...base, scheduled_consent_at: "2026-12-18T10:00:00Z" })))
+      .not.toContain("SCHEDULED_CONSENT");
+    expect(codes(completeApplication({ instant_only: true, working_hours_required: false })))
+      .not.toContain("SCHEDULED_CONSENT");
+    expect(outstandingRequirements(null).map(item => item.code)).toContain("SCHEDULED_CONSENT");
+  });
+});

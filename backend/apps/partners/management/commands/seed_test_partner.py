@@ -40,6 +40,7 @@ from apps.partners.models import (
     PartnerSkill,
     Skill,
 )
+from apps.partners.services.schedule import record_scheduled_consent
 
 PHONE_NUMBER = "+919900000099"
 DISPLAY_NAME = "Test Partner (all trades)"
@@ -146,6 +147,9 @@ class Command(BaseCommand):
                 document_version=document.document_version,
                 defaults={"document": document, "withdrawn_at": None},
             )
+        # Hours alone do not make a fixture assignable for scheduled jobs; its agreement to
+        # automatic scheduled assignment is recorded the same way the app records it.
+        record_scheduled_consent(partner=partner, request_ip="", device_identifier="")
 
     @staticmethod
     def _approve_required_documents(application: PartnerApplication) -> None:

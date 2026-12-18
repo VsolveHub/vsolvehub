@@ -207,7 +207,8 @@ class VisitVendorSerializer(serializers.Serializer[dict[str, Any]]):
     business_type = serializers.CharField(allow_blank=True)
     #: The badge, from the only thing that verifies a Partner: an approved application.
     is_verified = serializers.BooleanField()
-    experience_years = serializers.IntegerField()
+    experience_years = serializers.IntegerField(allow_null=True)
+    experience_band = serializers.CharField(allow_blank=True)
     #: A short-lived signed link, or null. Null covers every honest case at once — no photograph,
     #: one still in review, one refused, and storage being unreachable — because the client renders
     #: all four identically, as the vendor's initials. See `PartnerProfile.has_publishable_photo`.
@@ -299,6 +300,7 @@ class SiteVisitSerializer(serializers.ModelSerializer[SiteVisit]):
             "business_type": vendor_business_type(partner),
             "is_verified": partner.id in verified_partner_ids([partner.id]),
             "experience_years": partner.experience_years,
+            "experience_band": partner.experience_band,
             "photo_url": partner_photo_url(partner),
         }
 

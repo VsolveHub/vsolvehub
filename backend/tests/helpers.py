@@ -4,6 +4,7 @@ from rest_framework.test import APIClient
 
 from apps.identity.hashing import keyed_hash
 from apps.identity.models import Role, User, UserRole, UserSession
+from apps.partners.models import PartnerProfile
 
 
 def force_role_client(*, user: User, role_code: str) -> APIClient:
@@ -30,3 +31,17 @@ def force_role_client(*, user: User, role_code: str) -> APIClient:
     )
     client.force_authenticate(user=user)
     return client
+
+
+def grant_scheduled_consent(*partners: PartnerProfile) -> None:
+    """Record each Partner's own agreement to scheduled auto-assignment, as the app does.
+
+    Weekly hours alone no longer make a Partner assignable for scheduled jobs: the server
+    also needs a current `PartnerConsent` receipt (`apps.partners.dispatch.accepts_scheduled`).
+    Tests about something else call this explicitly, so a reader sees the precondition.
+    """
+
+    from apps.partners.services.schedule import record_scheduled_consent  # noqa: PLC0415
+
+    for partner in partners:
+        record_scheduled_consent(partner=partner, request_ip="", device_identifier="")

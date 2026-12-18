@@ -5,9 +5,7 @@ never why that candidate was first, nor why the Partners in the same service are
 not offered were passed over. An Operations agent answering "why did this Partner get this
 job" had only a UUID sort buried in a queryset to point at.
 
-There is no business ranking in M1 and these tests do not invent one. They hold that the
-order which *does* run is recorded honestly: the policy that ran, the pool it considered,
-the single factor that decided it, and a named reason for every Partner it passed over.
+The ranked entries record travel, workload and rotation without exposing coordinates.
 """
 
 from http import HTTPStatus
@@ -16,7 +14,7 @@ import pytest
 from django.core.management import call_command
 from rest_framework.test import APIClient
 
-from apps.assignments.models import AssignmentAttempt, PartnerOffer
+from apps.assignments.models import AssignmentAttempt
 from apps.assignments.ranking import (
     RANKING_POLICY,
     RANKING_POLICY_VERSION,
@@ -97,9 +95,12 @@ def test_the_provenance_document_records_the_policy_pool_and_factors() -> None:
     assert snapshot["selected"]["rank"] == 1
     ranked = snapshot["ranked"]
     assert [entry["rank"] for entry in ranked] == list(range(1, len(ranked) + 1))
-    # The order has exactly one input today, and the document says so rather than
-    # publishing a score that no code computes.
-    assert ranked[0]["factors"] == {"tiebreak_partner_id": str(attempt.candidate_id)}
+    assert ranked[0]["factors"] == {
+        "tiebreak_partner_id": str(attempt.candidate_id),
+        "distance_band": None,
+        "booked_minutes": 0,
+        "last_attempt_at": None,
+    }
 
 
 def test_operations_can_read_why_each_candidate_was_ordered() -> None:
@@ -107,7 +108,7 @@ def test_operations_can_read_why_each_candidate_was_ordered() -> None:
     _first = _partner(suffix="84", variant_slugs=("switch-socket-repair",))
     _excluded = _partner(suffix="85", variant_slugs=("fan-installation",))
     unit = _dispatched_unit(phone=CUSTOMER, key="ops-read")
-    offer = PartnerOffer.objects.get(fulfilment_unit=unit)
+    selected = AssignmentAttempt.objects.get(fulfilment_unit=unit)
 
     response = _operations_client(phone="+919812340084").get(
         f"/api/v1/operations/fulfilment-units/{unit.id}/dispatch-explanation/"
@@ -119,9 +120,8 @@ def test_operations_can_read_why_each_candidate_was_ordered() -> None:
     assert body["policy"] == RANKING_POLICY
     attempt = body["attempts"][0]
     assert attempt["rank"] == 1
-    assert attempt["partner_id"] == str(offer.partner_id)
-    assert attempt["offer_status"] == PartnerOffer.Status.OFFERED
-    assert attempt["ranked"][0]["factors"] == {"tiebreak_partner_id": str(offer.partner_id)}
+    assert attempt["partner_id"] == str(selected.candidate_id)
+    assert attempt["ranked"][0]["factors"] == selected.ranking_snapshot["ranked"][0]["factors"]
     assert any(
         entry["reasons"] == [ExclusionReason.VARIANT_NOT_OFFERED] for entry in attempt["excluded"]
     )

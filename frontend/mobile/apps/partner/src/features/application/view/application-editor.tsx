@@ -1,4 +1,5 @@
 // Ported from frontend/apps/partner/features/application/view/application-editor.tsx
+import { retainChanges } from "@vsolve/query/partner-preferences";
 import { ApiRequestError, type Schemas } from "@vsolve/api-client";
 import { ErrorState, Skeleton, Text, useT } from "@vsolve/mobile-ui";
 import { usePathname, useRouter } from "expo-router";
@@ -98,7 +99,7 @@ export function ApplicationEditor(props: ApplicationEditorProps) {
 
   const application = query.data ?? null;
 
-  return <Editor key={application?.version ?? "new"} application={application} {...props} />;
+  return <Editor key={application?.track === "SERVICES" ? application.id : application?.version ?? "new"} application={application} {...props} />;
 }
 
 function Editor({
@@ -113,6 +114,14 @@ function Editor({
   const [draft, setDraft] = useState(() => draftFromApplication(application));
   const [childProceedDisabled, setChildProceedDisabled] = useState(false);
   const save = useUpdateApplication();
+  const [source, setSource] = useState(application);
+  if (application?.version !== source?.version) {
+    const fresh = draftFromApplication(application);
+    setDraft(isVersionConflict(save.error) && application && isEditable(application)
+      ? retainChanges(draftFromApplication(source), draft, fresh)
+      : fresh);
+    setSource(application);
+  }
   const t = useT();
   const reference = useApplicationReference();
   const referenceRefetch = reference.refetch;
@@ -125,7 +134,7 @@ function Editor({
   const isReadOnly = application !== null && !isEditable(application);
   const dirty = isDirty(draft, application);
   const currentVersion = useCurrentVersion();
-  const refusal = describeRefusal(save.error, t, removedAreaNames);
+  const refusal = useMemo(() => describeRefusal(save.error, t, removedAreaNames), [save.error, t, removedAreaNames]);
 
   // Case G: a ticked area stopped taking partners before the save. Drop only that area, name it,
   // and refresh the list so it is not offered again. The other areas are kept.
@@ -250,11 +259,10 @@ function Editor({
     isProceedBlocked,
     isSaved,
     isConflict,
-    refusal?.title,
-    refusal?.message,
+    refusal,
     isFailed,
     requestId,
-    fieldMessagesStr,
+    fieldMessages,
     registerDock,
   ]);
 

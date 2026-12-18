@@ -355,6 +355,7 @@ class CustomerProposalSerializer(serializers.ModelSerializer[Proposal]):
             "rating_count": trust.rating_count,
             "jobs_completed": trust.jobs_completed,
             "experience_years": trust.experience_years,
+            "experience_band": trust.experience_band,
             "active_since": trust.active_since.isoformat(),
         }
 

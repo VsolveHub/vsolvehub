@@ -7,6 +7,11 @@ jest.mock("../queries", () => ({
   usePartnerApplication: () => ({ data: { service_area_ids: ["area"] }, refetch: mockApplicationRetry }),
   usePartnerAvailability: () => ({ data: { rules: [], exceptions: [] }, refetch: mockAvailabilityRetry }),
   useUpdateAvailability: () => ({ mutate: jest.fn() }),
+  useUpdateApplication: () => ({ mutateAsync: jest.fn(), isPending: false, error: null }),
+  useTimeOff: () => ({ mutate: jest.fn(), mutateAsync: jest.fn(), isPending: false, error: null }),
+}));
+jest.mock("../../profile/queries", () => ({
+  useUpdatePartnerProfile: () => ({ mutateAsync: jest.fn(), isPending: false, error: null }),
 }));
 jest.mock("../reference-queries", () => ({ useApplicationReference: () => ({ serviceAreas: [], isError: true, refetch: mockReferenceRetry }) }));
 jest.mock("./availability-editor", () => {

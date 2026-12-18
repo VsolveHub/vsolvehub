@@ -66,6 +66,7 @@ from apps.partners.views.operations_capabilities import (
     OperationsCapabilityDecisionView,
     OperationsCapabilityRequestListView,
 )
+from apps.partners.views.partner_application import CoveragePreviewView
 
 urlpatterns = [
     path("service-areas/", ApplicantServiceAreaListView.as_view(), name="partner-service-areas"),
@@ -77,6 +78,9 @@ urlpatterns = [
         "partner/required-consents/",
         RequiredPartnerConsentListView.as_view(),
         name="partner-required-consents",
+    ),
+    path(
+        "partner/coverage-preview/", CoveragePreviewView.as_view(), name="partner-coverage-preview"
     ),
     path("partner/application/", PartnerApplicationView.as_view(), name="partner-application"),
     path(

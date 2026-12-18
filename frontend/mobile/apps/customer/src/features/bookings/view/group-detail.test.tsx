@@ -214,7 +214,7 @@ test("booked: the real professional, when they arrive, paid and the receipt; no 
           status: "BOOKED",
           booking_id: "booking-1",
           booking_status: "CONFIRMED",
-          professional: { display_name: "Ravi Kumar", headline: "Carpenter", experience_years: 6 },
+          professional: { display_name: "Ravi Kumar", headline: "Carpenter", experience_band: "", experience_years: 6 },
         }),
       ],
     }),
@@ -326,7 +326,7 @@ describe("work reported done", () => {
           status: "BOOKED",
           booking_id: "booking-1",
           booking_status: bookingStatus,
-          professional: { display_name: "Ravi Kumar", headline: "Carpenter", experience_years: 6 },
+          professional: { display_name: "Ravi Kumar", headline: "Carpenter", experience_band: "", experience_years: 6 },
         }),
       ],
     });

@@ -945,7 +945,8 @@ class AssignedProfessionalSerializer(serializers.Serializer[dict[str, object]]):
     display_name = serializers.CharField()
     #: What they are approved to do, for a one-line credential under the name.
     headline = serializers.CharField(allow_blank=True)
-    experience_years = serializers.IntegerField()
+    experience_years = serializers.IntegerField(allow_null=True)
+    experience_band = serializers.CharField(allow_blank=True)
 
 
 class FulfilmentUnitSerializer(serializers.ModelSerializer[FulfilmentUnit]):
@@ -1020,6 +1021,7 @@ class FulfilmentUnitSerializer(serializers.ModelSerializer[FulfilmentUnit]):
             "display_name": partner.display_name,
             "headline": _professional_headline(partner),
             "experience_years": partner.experience_years,
+            "experience_band": partner.experience_band,
         }
 
     @staticmethod

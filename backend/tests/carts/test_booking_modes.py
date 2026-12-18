@@ -23,6 +23,7 @@ from apps.partners.models import (
     PartnerServiceArea,
 )
 from tests.carts.test_fulfilment_planning import _add_item, _customer_context
+from tests.helpers import grant_scheduled_consent
 
 FROZEN_NOW = datetime(2026, 8, 10, 4, 30, tzinfo=UTC)  # 10:00 AM IST Monday
 NIGHT_NOW = datetime(2026, 8, 10, 18, 0, tzinfo=UTC)  # 11:30 PM IST Monday
@@ -44,6 +45,7 @@ def _create_online_partner(
             starts_at=time(8),
             ends_at=time(20),
         )
+    grant_scheduled_consent(partner)
     PartnerLocation.objects.create(
         partner=partner,
         service_area=area,
@@ -73,6 +75,7 @@ def _create_offline_partner(
             starts_at=time(8),
             ends_at=time(20),
         )
+    grant_scheduled_consent(partner)
     PartnerLocation.objects.create(
         partner=partner,
         service_area=area,

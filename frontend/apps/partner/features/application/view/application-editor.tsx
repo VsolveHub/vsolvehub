@@ -1,5 +1,6 @@
 "use client";
 
+import { retainChanges } from "@vsolve/query/partner-preferences";
 import { ApiRequestError, type Schemas } from "@vsolve/api-client";
 import { Button, buttonStyles, ErrorState, Skeleton, useT, type Translator } from "@vsolve/ui";
 import Link from "next/link";
@@ -229,9 +230,7 @@ export function ApplicationEditor(props: ApplicationEditorProps) {
 
   return (
     <Editor
-      // Re-seeds the draft whenever the server's version moves — after a save,
-      // and after a reviewer's change is picked up by a conflict refetch.
-      key={application?.version ?? "new"}
+      key={application?.track === "SERVICES" ? application.id : application?.version ?? "new"}
       application={application}
       {...props}
     />
@@ -263,6 +262,14 @@ function Editor({
     });
   }, []);
   const save = useUpdateApplication();
+  const [source, setSource] = useState(application);
+  if (application?.version !== source?.version) {
+    const fresh = draftFromApplication(application);
+    setDraft(isVersionConflict(save.error) && application && isEditable(application)
+      ? retainChanges(draftFromApplication(source), draft, fresh)
+      : fresh);
+    setSource(application);
+  }
   const reference = useApplicationReference();
   const referenceRefetch = reference.refetch;
   const [removedAreaNames, setRemovedAreaNames] = useState<readonly string[]>([]);

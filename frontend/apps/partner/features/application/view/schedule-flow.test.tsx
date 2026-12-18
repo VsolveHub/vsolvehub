@@ -26,6 +26,15 @@ const mockApplication: { data: Schemas["PartnerApplication"] } = {
     display_name: "Ravi Kumar",
     biography: "Certified technician",
     experience_years: 5,
+    experience_band: "",
+    base_postal_code: "",
+    base_latitude: null,
+    base_longitude: null,
+    travel_radius_km: null,
+    scheduled_paused: false,
+    instant_only: false,
+    scheduled_consent_at: null,
+    working_hours_required: true,
     skill_codes: ["electrician"],
     service_variant_ids: ["v-1"],
     service_area_ids: ["area-1"],
@@ -165,8 +174,9 @@ describe("Schedule auto-save behavior", () => {
 
     renderWithClient(
       <AvailabilityEditor
+        agreed
         areas={areas}
-        initialPeriods={[]}
+        initialPeriods={[{ key: "sun", weekday: 6, serviceAreaId: "area-1", startsAt: "09:00", endsAt: "18:00", endsNextDay: false }]}
         onSave={onSave}
         backHref="/apply/work"
         nextHref="/apply/documents"
@@ -179,6 +189,18 @@ describe("Schedule auto-save behavior", () => {
       expect(push).toHaveBeenCalledWith("/apply/documents");
     });
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("requires confirmation of suggested hours or an explicit instant-only choice", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    renderWithClient(<AvailabilityEditor areas={areas} initialPeriods={[]} missing onSave={onSave}
+      backHref="/apply/areas" nextHref="/apply/documents" />);
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Instant only" }));
+    fireEvent.click(screen.getByRole("button", { name: /Save and Continue/i }));
+    // Instant only asks for no agreement, and none is sent.
+    expect(screen.queryByRole("checkbox", { name: /I agree that VSolveHub/ })).toBeNull();
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.any(Array), true, true, false));
   });
 
   it("saves edited hours before continuing", async () => {
@@ -194,17 +216,61 @@ describe("Schedule auto-save behavior", () => {
       />
     );
 
-    const [mondaySetShift] = screen.getAllByRole("button", { name: /Set Shift/i });
-    expect(mondaySetShift).toBeDefined();
-    fireEvent.click(mondaySetShift as HTMLElement);
-    fireEvent.click(screen.getByRole("button", { name: /Save Shift/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Sunday" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /I agree that VSolveHub/ }));
 
     fireEvent.click(screen.getByRole("button", { name: /Save and Continue/i }));
 
     await waitFor(() => {
-      expect(onSave).toHaveBeenCalled();
+      expect(onSave).toHaveBeenCalledWith(expect.any(Array), false, true, true);
       expect(push).toHaveBeenCalledWith("/apply/documents");
     });
+  });
+
+  it("never pre-ticks the scheduled agreement and waits for the partner to tick it", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    renderWithClient(
+      <AvailabilityEditor
+        areas={areas}
+        initialPeriods={[{ key: "mon", weekday: 0, serviceAreaId: "area-1", startsAt: "09:00", endsAt: "18:00", endsNextDay: false }]}
+        onSave={onSave}
+        backHref="/apply/areas"
+        nextHref="/apply/documents"
+      />
+    );
+
+    const agreement = screen.getByRole("checkbox", { name: /I agree that VSolveHub/ });
+    expect(agreement).not.toBeChecked();
+    expect(screen.getByText(/Tick the box to get scheduled jobs/)).toBeInTheDocument();
+    const next = screen.getByRole("button", { name: /Save and Continue/i });
+    expect(next).toBeDisabled();
+    fireEvent.click(next);
+    expect(onSave).not.toHaveBeenCalled();
+
+    fireEvent.click(agreement);
+    expect(next).not.toBeDisabled();
+    fireEvent.click(next);
+
+    // Hours unchanged, so only the agreement is sent.
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.any(Array), false, false, true));
+    expect(push).toHaveBeenCalledWith("/apply/documents");
+  });
+
+  it("does not ask again once the partner has agreed", () => {
+    renderWithClient(
+      <AvailabilityEditor
+        agreed
+        areas={areas}
+        initialPeriods={[{ key: "mon", weekday: 0, serviceAreaId: "area-1", startsAt: "09:00", endsAt: "18:00", endsNextDay: false }]}
+        onSave={vi.fn()}
+        backHref="/apply/areas"
+        nextHref="/apply/documents"
+      />
+    );
+
+    expect(screen.queryByRole("checkbox", { name: /I agree that VSolveHub/ })).toBeNull();
+    expect(screen.getByText(/agreed to automatic scheduled jobs/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Continue$/i })).not.toBeDisabled();
   });
 });
 
@@ -229,6 +295,11 @@ describe("ReviewStep working hours summary", () => {
 
     expect(screen.getByText(/Hours set for 1 of 1 areas/i)).toBeDefined();
     expect(screen.getAllByText(/West Hyderabad/i).length).toBeGreaterThanOrEqual(1);
+    // Scheduled work without the agreement is named as still needed, with a way back to it.
+    expect(screen.getAllByText(/Agree to automatic scheduled jobs, or choose Instant only/).length)
+      .toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("link", { name: /Agree to automatic scheduled jobs/ }))
+      .toHaveAttribute("href", "/apply/schedule");
   });
 
   it("names missing hours as still needed and keeps Send disabled", () => {

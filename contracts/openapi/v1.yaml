@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.140.0
+  version: 1.144.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -15890,6 +15890,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
+    patch:
+      operationId: partner_availability_partial_update
+      tags:
+      - Partner availability
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPartnerLeaveRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPartnerLeaveRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPartnerLeaveRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerSchedule'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/partner/bookings/:
     get:
       operationId: partner_booking_list
@@ -17215,6 +17251,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/partner/coverage-preview/:
+    post:
+      operationId: partner_coverage_preview_create
+      tags:
+      - Partner application
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkBaseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WorkBaseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WorkBaseRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoveragePreview'
           description: ''
   /api/v1/partner/crew/:
     get:
@@ -19305,6 +19367,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PartnerPresence'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
           description: ''
         '409':
           content:
@@ -27381,8 +27449,12 @@ components:
           type: string
         experience_years:
           type: integer
+          nullable: true
+        experience_band:
+          type: string
       required:
       - display_name
+      - experience_band
       - experience_years
       - headline
     AssistantAction:
@@ -30931,6 +31003,20 @@ components:
         * `image/jpeg` - image/jpeg
         * `image/png` - image/png
         * `application/pdf` - application/pdf
+    CoveragePreview:
+      type: object
+      properties:
+        areas:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        pending:
+          type: boolean
+          readOnly: true
+      required:
+      - areas
+      - pending
     CreateAssetRequest:
       type: object
       description: |-
@@ -35040,6 +35126,20 @@ components:
           minimum: 1
       required:
       - expected_version
+    ExperienceBandEnum:
+      enum:
+      - NEW
+      - ONE_TWO
+      - THREE_FIVE
+      - SIX_TEN
+      - ELEVEN_PLUS
+      type: string
+      description: |-
+        * `NEW` - Under one year
+        * `ONE_TWO` - 1-2 years
+        * `THREE_FIVE` - 3-5 years
+        * `SIX_TEN` - 6-10 years
+        * `ELEVEN_PLUS` - 11+ years
     FareLine:
       type: object
       properties:
@@ -40300,6 +40400,45 @@ components:
         experience_years:
           type: integer
           readOnly: true
+          nullable: true
+        experience_band:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/ExperienceBandEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        base_postal_code:
+          type: string
+          readOnly: true
+        base_latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          readOnly: true
+          nullable: true
+        base_longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          readOnly: true
+          nullable: true
+        travel_radius_km:
+          type: integer
+          readOnly: true
+          nullable: true
+        instant_only:
+          type: boolean
+          readOnly: true
+        scheduled_paused:
+          type: boolean
+          readOnly: true
+        working_hours_required:
+          type: boolean
+          readOnly: true
+        scheduled_consent_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
         skill_codes:
           type: array
           items:
@@ -40423,6 +40562,9 @@ components:
       required:
       - area_details
       - area_requests
+      - base_latitude
+      - base_longitude
+      - base_postal_code
       - biography
       - business_details_complete
       - can_edit
@@ -40435,8 +40577,10 @@ components:
       - employer
       - employer_checks
       - employer_hints
+      - experience_band
       - experience_years
       - id
+      - instant_only
       - offered_document_kinds
       - partner_id
       - requested_postal_codes
@@ -40444,6 +40588,8 @@ components:
       - review_assigned_at
       - review_assigned_to_id
       - reviewed_at
+      - scheduled_consent_at
+      - scheduled_paused
       - service_area_ids
       - service_variant_ids
       - services_not_offered
@@ -40452,9 +40598,11 @@ components:
       - submitted_at
       - track
       - transitions
+      - travel_radius_km
       - updated_at
       - version
       - work_requests
+      - working_hours_required
     OperationsPartnerBalance:
       type: object
       properties:
@@ -40503,6 +40651,11 @@ components:
           readOnly: true
         experience_years:
           type: integer
+          readOnly: true
+          nullable: true
+        experience_band:
+          allOf:
+          - $ref: '#/components/schemas/ExperienceBandEnum'
           readOnly: true
         application_id:
           type: string
@@ -40569,6 +40722,7 @@ components:
       - created_at
       - display_name
       - documents
+      - experience_band
       - experience_years
       - id
       - phone_number
@@ -40599,6 +40753,11 @@ components:
           readOnly: true
         experience_years:
           type: integer
+          readOnly: true
+          nullable: true
+        experience_band:
+          allOf:
+          - $ref: '#/components/schemas/ExperienceBandEnum'
           readOnly: true
         application_id:
           type: string
@@ -40635,6 +40794,7 @@ components:
       - application_status
       - created_at
       - display_name
+      - experience_band
       - experience_years
       - id
       - phone_number
@@ -43740,6 +43900,45 @@ components:
         experience_years:
           type: integer
           readOnly: true
+          nullable: true
+        experience_band:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/ExperienceBandEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        base_postal_code:
+          type: string
+          readOnly: true
+        base_latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          readOnly: true
+          nullable: true
+        base_longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          readOnly: true
+          nullable: true
+        travel_radius_km:
+          type: integer
+          readOnly: true
+          nullable: true
+        instant_only:
+          type: boolean
+          readOnly: true
+        scheduled_paused:
+          type: boolean
+          readOnly: true
+        working_hours_required:
+          type: boolean
+          readOnly: true
+        scheduled_consent_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
         skill_codes:
           type: array
           items:
@@ -43853,6 +44052,9 @@ components:
       required:
       - area_details
       - area_requests
+      - base_latitude
+      - base_longitude
+      - base_postal_code
       - biography
       - business_details_complete
       - can_edit
@@ -43863,8 +44065,10 @@ components:
       - display_name
       - documents
       - employer
+      - experience_band
       - experience_years
       - id
+      - instant_only
       - offered_document_kinds
       - partner_id
       - requested_postal_codes
@@ -43872,6 +44076,8 @@ components:
       - review_assigned_at
       - review_assigned_to_id
       - reviewed_at
+      - scheduled_consent_at
+      - scheduled_paused
       - service_area_ids
       - service_variant_ids
       - services_not_offered
@@ -43880,9 +44086,11 @@ components:
       - submitted_at
       - track
       - transitions
+      - travel_radius_km
       - updated_at
       - version
       - work_requests
+      - working_hours_required
     PartnerApplicationAreaDetail:
       type: object
       properties:
@@ -45212,6 +45420,13 @@ components:
           type: string
           minLength: 1
           maxLength: 80
+        captured_at:
+          type: string
+          format: date-time
+          description: When the device took this fix, in server time. Omitted by older
+            clients, whose fix is then taken as read just now. A fix older than the
+            freshness window, or ahead of the server clock, is never recorded as the
+            live location.
       required:
       - accuracy_m
       - consent_version
@@ -46107,13 +46322,22 @@ components:
           type: string
           format: date-time
           readOnly: true
+        instant_block_reason:
+          type: string
+          nullable: true
+          readOnly: true
+        background_reachable:
+          type: boolean
+          readOnly: true
         instant_paused_until:
           type: string
           format: date-time
           readOnly: true
           nullable: true
       required:
+      - background_reachable
       - id
+      - instant_block_reason
       - instant_paused_until
       - last_persisted_heartbeat_at
       - server_now
@@ -46141,6 +46365,13 @@ components:
           type: string
           minLength: 1
           maxLength: 80
+        captured_at:
+          type: string
+          format: date-time
+          description: When the device took this fix, in server time. Omitted by older
+            clients, whose fix is then taken as read just now. A fix older than the
+            freshness window, or ahead of the server clock, is never recorded as the
+            live location. Only with a location refresh.
       required:
       - session_id
     PartnerPresenceSessionRequestRequest:
@@ -46186,6 +46417,41 @@ components:
         experience_years:
           type: integer
           readOnly: true
+          nullable: true
+        experience_band:
+          allOf:
+          - $ref: '#/components/schemas/ExperienceBandEnum'
+          readOnly: true
+        base_postal_code:
+          type: string
+          readOnly: true
+        base_latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          readOnly: true
+          nullable: true
+        base_longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          readOnly: true
+          nullable: true
+        travel_radius_km:
+          type: integer
+          readOnly: true
+          nullable: true
+        instant_only:
+          type: boolean
+          readOnly: true
+        scheduled_paused:
+          type: boolean
+          readOnly: true
+        scheduled_consent_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
         approval_status:
           type: string
           nullable: true
@@ -46217,17 +46483,25 @@ components:
           nullable: true
       required:
       - approval_status
+      - base_latitude
+      - base_longitude
+      - base_postal_code
       - biography
       - default_location_text
       - display_name
+      - experience_band
       - experience_years
       - has_payout_account
       - id
+      - instant_only
       - instant_paused_until
       - member_since
       - phone_number
+      - scheduled_consent_at
+      - scheduled_paused
       - service_areas
       - skills
+      - travel_radius_km
     PartnerProperty:
       type: object
       description: |-
@@ -48129,6 +48403,15 @@ components:
           type: integer
           maximum: 80
           minimum: 0
+        experience_band:
+          $ref: '#/components/schemas/ExperienceBandEnum'
+        work_base:
+          $ref: '#/components/schemas/WorkBaseRequest'
+        instant_only:
+          type: boolean
+        scheduled_consent:
+          type: boolean
+          writeOnly: true
         skill_codes:
           type: array
           items:
@@ -48164,6 +48447,19 @@ components:
           type: string
           writeOnly: true
           maxLength: 128
+    PatchedPartnerLeaveRequest:
+      type: object
+      description: Inclusive local dates, across all working areas. Clear removes
+        only days off.
+      properties:
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+        on_leave:
+          type: boolean
     PatchedPartnerProfileUpdateRequest:
       type: object
       description: |-
@@ -48185,6 +48481,22 @@ components:
         Skills and service areas are absent for a different reason: Operations
         reviewed them, and a field here would silently reopen a reviewed decision.
       properties:
+        work_base:
+          $ref: '#/components/schemas/WorkBaseRequest'
+        biography:
+          type: string
+          maxLength: 2000
+        instant_only:
+          type: boolean
+        scheduled_paused:
+          type: boolean
+        scheduled_consent:
+          type: boolean
+          writeOnly: true
+        device_identifier:
+          type: string
+          writeOnly: true
+          maxLength: 128
         default_location_text:
           type: string
           maxLength: 240
@@ -60500,6 +60812,18 @@ components:
       required:
       - amount_paise
       - trip
+    TravelRadiusKmEnum:
+      enum:
+      - 5
+      - 10
+      - 15
+      - 20
+      type: integer
+      description: |-
+        * `5` - 5
+        * `10` - 10
+        * `15` - 15
+        * `20` - 20
     TripPointRequest:
       type: object
       properties:
@@ -61588,6 +61912,9 @@ components:
           type: boolean
         experience_years:
           type: integer
+          nullable: true
+        experience_band:
+          type: string
         photo_url:
           type: string
           format: uri
@@ -61595,6 +61922,7 @@ components:
       required:
       - business_type
       - display_name
+      - experience_band
       - experience_years
       - is_verified
       - photo_url
@@ -61854,6 +62182,29 @@ components:
       description: |-
         * `first_payout_to_account` - first_payout_to_account
         * `over_maximum` - over_maximum
+    WorkBaseRequest:
+      type: object
+      description: With a confirmed PIN the server derives coverage. Older clients
+        keep explicit areas.
+      properties:
+        base_postal_code:
+          type: string
+          minLength: 1
+          pattern: ^[1-9][0-9]{5}$
+        base_latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        base_longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        travel_radius_km:
+          $ref: '#/components/schemas/TravelRadiusKmEnum'
+      required:
+      - base_latitude
+      - base_longitude
+      - travel_radius_km
     WorkEvidence:
       type: object
       description: |-

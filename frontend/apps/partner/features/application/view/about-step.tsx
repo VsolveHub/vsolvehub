@@ -2,7 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { request } from "@vsolve/api-client";
-import { Field, Input, Textarea, useT } from "@vsolve/ui";
+import { useTranslator, Field, Input, Textarea, useT } from "@vsolve/ui";
+import { bandForYears, bands, experienceLabel } from "@vsolve/query/partner-preferences";
+import { Choice } from "./choice";
 import { useEffect } from "react";
 
 import { getApiClient } from "@/lib/api/browser";
@@ -35,14 +37,15 @@ export function AboutStep() {
   const isNameInvalid =
     draft.displayName.trim().length > 0 && draft.displayName.trim().length < 2;
   // Years of experience is for people who travel to do work; a host lists a property.
-  const isExperienceMissing = !isListing && draft.experienceYears <= 0;
+  const { locale } = useTranslator();
+  const selected = draft.experienceBand || bandForYears(draft.experienceYears);
+  const isExperienceMissing = !isListing && !selected;
 
   useProceedDisabled(draft.displayName.trim().length < 2 || isExperienceMissing);
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Two-column on desktop for short fields */}
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-5">
         {/* Full Name */}
         <Field
           required
@@ -62,28 +65,19 @@ export function AboutStep() {
 
         {isListing ? null : (
           <Field required label={t("apply.about.experience.label")}>
-            <Input
-              name="experience_years"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={80}
-              placeholder={t("apply.about.experience.placeholder")}
-              value={draft.experienceYears === 0 ? "" : String(draft.experienceYears)}
-              disabled={isReadOnly}
-              onChange={(event) => {
-                const parsed = Number.parseInt(event.target.value, 10);
-                update({
-                  experienceYears: Number.isNaN(parsed) ? 0 : Math.min(80, Math.max(0, parsed)),
-                });
-              }}
-            />
+            <div className="flex flex-row flex-wrap gap-2">
+              {bands.map(band => (
+                <Choice key={band} selected={selected === band} disabled={isReadOnly}
+                  label={experienceLabel({ experience_band: band, experience_years: null }, locale)}
+                  onPress={() => update({ experienceBand: band })} />
+              ))}
+            </div>
           </Field>
         )}
       </div>
 
       {/* Bio / About Your Work */}
-      <Field label={isListing ? t("apply.about.bioListing.label") : t("apply.about.bio.label")}>
+      {isListing && <Field label={t("apply.about.bioListing.label")}>
         <Textarea
           name="biography"
           maxLength={2000}
@@ -102,7 +96,7 @@ export function AboutStep() {
         <div className="flex justify-end text-[11px] text-text-muted mt-1">
           <span>{draft.biography.length} / 2000</span>
         </div>
-      </Field>
+      </Field>}
     </div>
   );
 }

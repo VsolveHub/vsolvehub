@@ -30,6 +30,8 @@ function mount(props: Partial<React.ComponentProps<typeof AvailabilityEditor>> =
         backHref="/apply/areas"
         nextHref="/apply/documents"
         nextStepName="Documents"
+        // Most cases here are about the dock; the agreement has its own cases below.
+        agreed
         {...props}
       />
     </ApplyDockContext.Provider>
@@ -62,7 +64,7 @@ describe("AvailabilityEditor", () => {
   });
 
   it("goes straight to the next step when nothing has changed", async () => {
-    const onSave = jest.fn();
+    const onSave = jest.fn<Promise<void>, [readonly DraftPeriod[], boolean, boolean, boolean]>().mockResolvedValue(undefined);
     const { ui, docks } = mount({ onSave });
     await render(ui);
     await act(async () => lastDock(docks).onCommit());
@@ -71,44 +73,67 @@ describe("AvailabilityEditor", () => {
   });
 
   it("saves the changed hours first and moves on only once the server accepted them", async () => {
-    const onSave = jest.fn();
+    let finish!: () => void;
+    const onSave = jest.fn(() => new Promise<void>(resolve => { finish = resolve; }));
     const { ui, docks } = mount({ onSave });
     const view = await render(ui);
-    await fireEvent.press(view.getByLabelText("Clear Monday"));
+    await fireEvent.press(view.getByText("Sunday"));
 
-    expect(lastDock(docks).label).toBe("Save and continue");
+    expect(lastDock(docks).label).toBe("Save and Continue");
     await act(async () => lastDock(docks).onCommit());
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(mockPush).not.toHaveBeenCalled();
 
-    const onSaved = onSave.mock.calls[0][1] as () => void;
-    await act(async () => onSaved());
+    await act(async () => finish());
     expect(mockPush).toHaveBeenCalledWith("/apply/documents");
   });
 
-  it("a preset gives hours to every selected area, which Django needs before it accepts the application", async () => {
-    // Regression: the presets filled only the first area, so five areas meant four to do by hand.
-    const onSave = jest.fn();
-    const { ui, docks } = mount({
-      onSave,
-      initialPeriods: [],
-      areas: [
-        { id: "area-1", label: "Madhapur" },
-        { id: "area-2", label: "Gachibowli" },
-        { id: "area-3", label: "Kondapur" },
-      ],
+  it("sends a single week to the parent even for multiple areas", async () => {
+    const onSave = jest.fn<Promise<void>, [readonly DraftPeriod[], boolean, boolean, boolean]>().mockResolvedValue(undefined);
+    const { ui, docks } = mount({ onSave, initialPeriods: [],
+      areas: [{ id: "area-1", label: "Madhapur" }, { id: "area-2", label: "Kondapur" }],
     });
     const view = await render(ui);
-    await fireEvent.press(view.getByText("Mon – Fri (9 AM – 6 PM)"));
-
+    expect(onSave).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByText("Saturday"));
     await act(async () => lastDock(docks).onCommit());
-    const saved = onSave.mock.calls[0][0] as DraftPeriod[];
-    expect(saved).toHaveLength(15);
-    for (const area of ["area-1", "area-2", "area-3"]) {
-      expect(saved.filter((period) => period.serviceAreaId === area).map((period) => period.weekday)).toEqual([
-        0, 1, 2, 3, 4,
-      ]);
-    }
+    expect(onSave.mock.calls[0]![0].map(p => p.weekday)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it("asks for the scheduled agreement, never pre-ticked, before scheduled hours are sent", async () => {
+    const onSave = jest.fn<Promise<void>, [readonly DraftPeriod[], boolean, boolean, boolean]>().mockResolvedValue(undefined);
+    const { ui, docks } = mount({ onSave, agreed: false });
+    const view = await render(ui);
+    const box = view.getByRole("checkbox", { name: /I agree that VSolveHub/ });
+    expect(box.props.accessibilityState?.checked).toBe(false);
+    expect(view.getByText(/Tick the box to get scheduled jobs/)).toBeTruthy();
+    expect(lastDock(docks).proceedDisabled).toBe(true);
+    await act(async () => lastDock(docks).onCommit());
+    expect(onSave).not.toHaveBeenCalled();
+
+    await fireEvent.press(box);
+    expect(lastDock(docks).proceedDisabled).toBe(false);
+    await act(async () => lastDock(docks).onCommit());
+    // Hours unchanged, so only the agreement goes to the server.
+    expect(onSave).toHaveBeenCalledWith([monday], false, false, true);
+    expect(mockPush).toHaveBeenCalledWith("/apply/documents");
+  });
+
+  it("needs no agreement for instant jobs only", async () => {
+    const onSave = jest.fn<Promise<void>, [readonly DraftPeriod[], boolean, boolean, boolean]>().mockResolvedValue(undefined);
+    const { ui, docks } = mount({ onSave, agreed: false });
+    const view = await render(ui);
+    await fireEvent.press(view.getByText("Instant only"));
+    expect(view.queryByRole("checkbox", { name: /I agree that VSolveHub/ })).toBeNull();
+    await act(async () => lastDock(docks).onCommit());
+    expect(onSave).toHaveBeenCalledWith([monday], true, false, false);
+  });
+
+  it("does not ask again once the partner has agreed", async () => {
+    const { ui } = mount();
+    const view = await render(ui);
+    expect(view.queryByRole("checkbox", { name: /I agree that VSolveHub/ })).toBeNull();
+    expect(view.getByText(/agreed to automatic scheduled jobs/)).toBeTruthy();
   });
 
   it("clears the dock when the screen goes away", async () => {
@@ -129,24 +154,22 @@ describe("AvailabilityEditor", () => {
 });
 
 it("saves profile hours without depending on the onboarding dock", async () => {
-  const onSave = jest.fn();
+  const onSave = jest.fn<Promise<void>, [readonly DraftPeriod[], boolean, boolean, boolean]>().mockResolvedValue(undefined);
   const { ui, docks } = mount({ standalone: true, onSave, nextHref: "/me/profile" });
   const view = await render(ui);
   expect(docks.filter(Boolean)).toHaveLength(0);
-  await fireEvent.press(view.getByLabelText("Clear Monday"));
+  await fireEvent.press(view.getByText("Sunday"));
   await fireEvent.press(view.getByText("Save and Continue"));
   expect(onSave).toHaveBeenCalledTimes(1);
-  expect(mockPush).not.toHaveBeenCalled();
-  await act(async () => onSave.mock.calls[0][1]());
   expect(mockPush).toHaveBeenCalledWith("/me/profile");
 });
 
 it("retains a dirty hours draft when a refetch supplies different initial periods", async () => {
-  const onSave = jest.fn();
+  const onSave = jest.fn<Promise<void>, [readonly DraftPeriod[], boolean, boolean, boolean]>().mockResolvedValue(undefined);
   const original = mount({ standalone: true, onSave });
   const view = await render(original.ui);
-  await fireEvent.press(view.getByLabelText("Clear Monday"));
+  await fireEvent.press(view.getByText("Sunday"));
   await view.rerender(mount({ standalone: true, onSave, initialPeriods: [{ ...monday, startsAt: "10:00" }] }).ui);
   await fireEvent.press(view.getByText("Save and Continue"));
-  expect(onSave.mock.calls[0][0]).toEqual([]);
+  expect(onSave.mock.calls[0]![0]).toEqual([monday, expect.objectContaining({ weekday: 6 })]);
 });

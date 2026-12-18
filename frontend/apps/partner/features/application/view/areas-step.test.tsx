@@ -1,10 +1,20 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Schemas } from "@vsolve/api-client";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { withI18n } from "@/i18n/test-utils";
 import { AreasStep } from "./areas-step";
+
+const post = vi.fn();
+const getPlaces = vi.fn();
+vi.mock("@/lib/api/browser", () => ({
+  getApiClient: () => ({ POST: post, GET: getPlaces }),
+}));
+
+function ok(data: unknown) {
+  return { data, response: { ok: true, headers: { get: () => null } } };
+}
 
 const mockAreas = [
   {
@@ -70,7 +80,10 @@ function renderStep() {
 }
 
 describe("AreasStep", () => {
+  afterEach(() => vi.unstubAllGlobals());
   beforeEach(() => {
+    post.mockReset();
+    getPlaces.mockReset().mockResolvedValue(ok({ results: [] }));
     referenceServiceAreas = mockAreas;
     isReferencePending = false;
     isReferenceError = false;
@@ -87,182 +100,67 @@ describe("AreasStep", () => {
     isReadOnly = false;
   });
 
-  it("renders open service areas as checkboxes", () => {
-    renderStep();
-
-    expect(screen.getByText("Mahbubnagar Town")).toBeInTheDocument();
-    expect(screen.getByText("Jadcherla")).toBeInTheDocument();
-  });
-
-  it("toggling an area updates serviceAreaIds", () => {
-    renderStep();
-
-    const jadcherlaCheckbox = screen.getByRole("checkbox", { name: /jadcherla/i });
-    fireEvent.click(jadcherlaCheckbox);
-
-    expect(updateMock).toHaveBeenCalledWith({
-      serviceAreaIds: ["area-2"],
+  it("requires a distance, then saves just the starting point and radius", async () => {
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (done: (fix: unknown) => void) =>
+        done({ coords: { latitude: 17.4, longitude: 78.3, accuracy: 20 } }) },
     });
-  });
-
-  it("typing a matching PIN ticks the covering open area and shows matched notice", () => {
+    post.mockResolvedValueOnce(ok({ postal_code: "509001", locality: "Town" }))
+      .mockResolvedValueOnce(ok({ areas: ["Town", "Jadcherla"], pending: false }));
     renderStep();
-
-    // Click "My area is not listed"
-    fireEvent.click(screen.getByRole("button", { name: /\+ my area is not listed/i }));
-
-    const pinInput = screen.getByPlaceholderText(/509216/i);
-    fireEvent.change(pinInput, { target: { value: "509001" } });
-    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
-
-    expect(updateMock).toHaveBeenCalledWith({
-      serviceAreaIds: ["area-1"],
-    });
-    expect(
-      screen.getByText(/509001 is in Mahbubnagar Town. We ticked it for you./i),
-    ).toBeInTheDocument();
-  });
-
-  it("a PIN covered by two open areas ticks both of them", () => {
-    referenceServiceAreas = [
-      ...mockAreas,
-      {
-        id: "area-3",
-        name: "Shadnagar",
-        slug: "shadnagar",
-        timezone: "Asia/Kolkata",
-        is_accepting_partners: true,
-        postal_codes: ["509001"],
-      },
-    ];
-    renderStep();
-
-    fireEvent.click(screen.getByRole("button", { name: /\+ my area is not listed/i }));
-    fireEvent.change(screen.getByPlaceholderText(/509216/i), { target: { value: "509001" } });
-    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
-
-    expect(updateMock).toHaveBeenCalledWith({ serviceAreaIds: ["area-1", "area-3"] });
-    expect(screen.getByText(/509001 is in Mahbubnagar Town, Shadnagar/i)).toBeInTheDocument();
-  });
-
-  it("typing an unmatched PIN adds it to requested postal codes", () => {
-    renderStep();
-
-    fireEvent.click(screen.getByRole("button", { name: /\+ my area is not listed/i }));
-
-    const pinInput = screen.getByPlaceholderText(/509216/i);
-    fireEvent.change(pinInput, { target: { value: "509216" } });
-    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
-
-    expect(updateMock).toHaveBeenCalledWith({
-      requestedPostalCodes: ["509216"],
-    });
-  });
-
-  it("shows invalid error for malformed PIN", () => {
-    renderStep();
-
-    fireEvent.click(screen.getByRole("button", { name: /\+ my area is not listed/i }));
-
-    const pinInput = screen.getByPlaceholderText(/509216/i);
-    fireEvent.change(pinInput, { target: { value: "123" } });
-    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
-
-    expect(screen.getByText(/enter a valid 6-digit indian pin code/i)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText("Jadcherla")).toBeNull();
+    fireEvent.click(screen.getByText("Find my area"));
+    const distance = await screen.findByText("10 km");
     expect(updateMock).not.toHaveBeenCalled();
-  });
-
-  it("displays server status badge for requested PINs", () => {
-    mockDraft.requestedPostalCodes = ["509216"];
-    mockApplication = {
-      area_requests: [
-        {
-          id: "req-1",
-          postal_code: "509216",
-          status: "WAITING",
-          place: "Devarkadra",
-          covering_area_id: null,
-          covering_area_name: null,
-          created_at: "2026-11-19T10:00:00Z",
-          notified_at: null,
-          dismissed_at: null,
-        },
-      ],
-    };
-
-    renderStep();
-
-    expect(screen.getByText("509216")).toBeInTheDocument();
-    expect(screen.getByText("Waiting")).toBeInTheDocument();
-  });
-
-  it("allows ticking an area that has become READY", () => {
-    mockDraft.requestedPostalCodes = ["509216"];
-    mockApplication = {
-      area_requests: [
-        {
-          id: "req-1",
-          postal_code: "509216",
-          status: "READY",
-          place: "Devarkadra",
-          covering_area_id: "area-new",
-          covering_area_name: "Devarkadra Rural",
-          created_at: "2026-11-19T10:00:00Z",
-          notified_at: null,
-          dismissed_at: null,
-        },
-      ],
-    };
-
-    renderStep();
-
-    expect(screen.getByText(/Ready · now in Devarkadra Rural/i)).toBeInTheDocument();
-    const tickBtn = screen.getByRole("button", { name: "Tick it" });
-    fireEvent.click(tickBtn);
-
-    expect(updateMock).toHaveBeenCalledWith({
-      serviceAreaIds: ["area-new"],
+    fireEvent.click(distance);
+    await waitFor(() => expect(updateMock).toHaveBeenCalledWith({
       requestedPostalCodes: [],
-    });
+      workBase: { base_postal_code: "509001", base_latitude: "17.400000",
+        base_longitude: "78.300000", travel_radius_km: 10 },
+    }));
+    expect(post.mock.calls[1]?.[0]).toBe("/api/v1/partner/coverage-preview/");
   });
 
-  it("renders Case F directly when 0 open areas exist in system", () => {
-    referenceServiceAreas = [];
-    renderStep();
-
-    expect(
-      screen.getByText(
-        /we're not active in your city yet. tell us your pin code and we'll notify you when we open/i,
-      ),
-    ).toBeInTheDocument();
-    // PIN input should be directly visible without clicking a toggle button
-    expect(screen.getByPlaceholderText(/509216/i)).toBeInTheDocument();
-  });
-
-  it("filters the list by area name or PIN", () => {
-    renderStep();
-    const search = screen.getByRole("textbox", { name: /search area or pin code/i });
-
-    fireEvent.change(search, { target: { value: "5093" } });
-    expect(screen.getByText("Jadcherla")).toBeInTheDocument();
-    expect(screen.queryByText("Mahbubnagar Town")).not.toBeInTheDocument();
-
-    fireEvent.change(search, { target: { value: "zzz" } });
-    expect(screen.getByText(/no area matches your search/i)).toBeInTheDocument();
-  });
-
-  it("says so when location permission is refused", async () => {
-    vi.stubGlobal("navigator", {
-      geolocation: {
-        getCurrentPosition: (_ok: unknown, fail: (error: { code: number }) => void) => fail({ code: 1 }),
-      },
+  it("keeps search available after GPS denial and only requests an uncovered PIN", async () => {
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (_ok: unknown, fail: (error: unknown) => void) => fail({ code: 1 }) },
     });
     renderStep();
+    fireEvent.click(screen.getByText("Find my area"));
+    await screen.findByText(/permission is off/);
+    const input = screen.getByPlaceholderText("Search area or PIN code");
+    fireEvent.change(input, { target: { value: "509001" } });
+    expect(screen.queryByText("Request PIN 509001")).toBeNull();
+    fireEvent.change(input, { target: { value: "500099" } });
+    fireEvent.click(screen.getByText("Request PIN 500099"));
+    expect(updateMock).toHaveBeenCalledWith({ requestedPostalCodes: ["500099"] });
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: /use my current location/i }));
-
-    expect(await screen.findByText(/location permission is off/i)).toBeInTheDocument();
+  it("resolves a typed place before showing distances and blocks an empty preview", async () => {
+    const place = { label: "Jadcherla, Telangana", latitude: "16.760000", longitude: "78.140000" };
+    getPlaces.mockResolvedValueOnce(ok({ results: [place] }));
+    post.mockResolvedValueOnce(ok({ postal_code: "509301", locality: "Jadcherla" }))
+      .mockResolvedValueOnce(ok({ areas: [], pending: false }));
+    renderStep();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Jadcherla" } });
+    fireEvent.click(await screen.findByText(place.label));
+    fireEvent.click(await screen.findByText("5 km"));
+    expect(await screen.findByText("No open areas nearby.")).toBeTruthy();
     expect(updateMock).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
+  });
+
+  it("keeps existing coverage until the partner confirms a change", () => {
+    mockDraft.serviceAreaIds = ["area-1"];
+    renderStep();
+    expect(screen.getByText(/saved areas stay active/)).toBeTruthy();
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it("limits requests to five", () => {
+    mockDraft.requestedPostalCodes = ["510001", "510002", "510003", "510004", "510005"];
+    renderStep();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "510006" } });
+    fireEvent.click(screen.getByText("Request PIN 510006"));
+    expect(screen.getByText(/up to 5 PIN codes/)).toBeTruthy();
+    expect(updateMock).not.toHaveBeenCalled();
   });
 });

@@ -1,56 +1,28 @@
 // Ported from frontend/apps/partner/features/application/view/schedule-step.tsx
+import { scheduleUpdate } from "@vsolve/query/partner-hours";
+import { TimeOff } from "./time-off";
+import { useUpdatePartnerProfile } from "../../profile/queries";
 import { ApiRequestError } from "@vsolve/api-client";
 import { ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
-import { collapseToWeeklySet, expandExceptions, expandWeeklySet } from "@vsolve/query/native";
-import { useEffect, useMemo, useRef } from "react";
+import { collapseToWeeklySet } from "@vsolve/query/native";
+import { useMemo } from "react";
 import { View } from "react-native";
 
 import { nextStep } from "../model/steps";
 import { previousStep } from "../model/progress";
-import { toRuleInputs, type DraftPeriod } from "../model/schedule";
-import { usePartnerApplication, usePartnerAvailability, useUpdateAvailability } from "../queries";
+import type { DraftPeriod } from "../model/schedule";
+import { usePartnerApplication, usePartnerAvailability, useUpdateAvailability, useUpdateApplication } from "../queries";
 import { useApplicationReference } from "../reference-queries";
 import { AvailabilityEditor, type ServiceAreaOption } from "./availability-editor";
-
-type SavedException = {
-  service_area_id: string;
-  date: string;
-  is_available: boolean;
-  starts_at?: string | null;
-  ends_at?: string | null;
-  ends_next_day?: boolean;
-  reason?: string | null;
-};
-
-/** The saved dated exceptions, copied to every area exactly as the weekly set is. */
-function exceptionsForAreas(saved: readonly SavedException[], areaIds: readonly string[]) {
-  return expandExceptions(
-    saved.map((exception) => ({
-      serviceAreaId: exception.service_area_id,
-      date: exception.date,
-      isAvailable: exception.is_available,
-      startsAt: exception.starts_at ?? null,
-      endsAt: exception.ends_at ?? null,
-      endsNextDay: exception.ends_next_day ?? false,
-      reason: exception.reason ?? null,
-    })),
-    areaIds,
-  ).map((e) => ({
-    service_area_id: e.serviceAreaId,
-    date: e.date,
-    is_available: e.isAvailable ?? true,
-    starts_at: e.startsAt ?? null,
-    ends_at: e.endsAt ?? null,
-    ends_next_day: e.endsNextDay ?? false,
-    reason: e.reason ?? undefined,
-  }));
-}
 
 export function ScheduleStep({ profileMode = false }: { profileMode?: boolean } = {}) {
   const t = useT();
   const application = usePartnerApplication();
   const availability = usePartnerAvailability();
   const save = useUpdateAvailability();
+  const draft = useUpdateApplication();
+  const profile = useUpdatePartnerProfile();
+  const instantOnly = application.data?.instant_only === true;
   const reference = useApplicationReference();
 
   const areas = useMemo<ServiceAreaOption[]>(() => {
@@ -71,7 +43,7 @@ export function ScheduleStep({ profileMode = false }: { profileMode?: boolean } 
     () =>
       collapseToWeeklySet(
         (availability.data?.rules ?? [])
-          .filter((rule) => rule.is_active)
+          .filter((rule) => rule.is_active && areas.some(area => area.id === rule.service_area_id))
           .map((rule) => ({
             serviceAreaId: rule.service_area_id,
             weekday: rule.weekday,
@@ -80,7 +52,7 @@ export function ScheduleStep({ profileMode = false }: { profileMode?: boolean } 
             endsNextDay: rule.ends_next_day,
           })),
       ),
-    [availability.data?.rules],
+    [availability.data?.rules, areas],
   );
 
   const initialPeriods = useMemo<DraftPeriod[]>(() => {
@@ -95,25 +67,8 @@ export function ScheduleStep({ profileMode = false }: { profileMode?: boolean } 
     }));
   }, [shifts, areas]);
 
-  // An area was added in Step 3 after hours were set: give it the same weekly set, so submit
-  // does not stop on "hours for each area" for a partner who already did the work.
-  const autoCopied = useRef(false);
-  const savedRules = availability.data?.rules;
-  const savedExceptions = availability.data?.exceptions;
-  const mutateAvailability = save.mutate;
-  useEffect(() => {
-    if (profileMode || autoCopied.current || availability.isPending || !savedRules || areas.length === 0) return;
-    const covered = new Set(
-      savedRules.filter((rule) => rule.is_active).map((rule) => rule.service_area_id),
-    );
-    if (!areas.some((area) => !covered.has(area.id)) || initialPeriods.length === 0) return;
-    autoCopied.current = true;
-    const areaIds = areas.map((area) => area.id);
-    mutateAvailability({
-      rules: toRuleInputs(expandWeeklySet(initialPeriods, areaIds)),
-      exceptions: exceptionsForAreas(savedExceptions ?? [], areaIds),
-    });
-  }, [profileMode, areas, availability.isPending, savedRules, savedExceptions, initialPeriods, mutateAvailability]);
+  const missing = areas.some(area => !availability.data?.rules.some(rule => rule.is_active && rule.service_area_id === area.id));
+  const error = save.error ?? draft.error ?? profile.error;
 
   if (availability.isPending || application.isPending || reference.isPending) {
     return (
@@ -141,8 +96,17 @@ export function ScheduleStep({ profileMode = false }: { profileMode?: boolean } 
         <ErrorState title={t("apply.schedule.loadError.title")} message={t("apply.schedule.loadError.message")}
           actionLabel={t("common.tryAgain")} onAction={() => { void availability.refetch(); void application.refetch(); reference.refetch(); }} />
       )}
+    {profileMode && areas.length > 0 && application.data?.track === "SERVICES" && availability.data && (
+      <TimeOff schedule={availability.data} paused={application.data.scheduled_paused}
+        scheduled={!instantOnly && application.data.working_hours_required} disabled={save.isPending || profile.isPending}
+        agreed={Boolean(application.data.scheduled_consent_at)} />
+    )}
     <AvailabilityEditor
-      key={profileMode ? "profile-hours" : availability.dataUpdatedAt}
+      key={application.data?.id}
+      instantOnly={instantOnly}
+      agreed={Boolean(application.data?.scheduled_consent_at)}
+      exempt={application.data?.working_hours_required === false && !(instantOnly && application.data.service_variant_ids.length)}
+      missing={missing}
       areas={areas}
       differed={differed}
       initialPeriods={initialPeriods}
@@ -150,23 +114,28 @@ export function ScheduleStep({ profileMode = false }: { profileMode?: boolean } 
       backHref={profileMode ? "/me/profile" : preceding?.href ?? "/apply/areas"}
       nextHref={profileMode ? "/me/profile" : following?.href ?? "/apply/documents"}
       nextStepName={following?.label ?? null}
-      isSaving={save.isPending}
+      isSaving={save.isPending || draft.isPending || profile.isPending}
       saveError={
-        save.isError
-          ? save.error instanceof ApiRequestError
+        error
+          ? error instanceof ApiRequestError
             ? t("apply.schedule.saveFailed.contract")
             : t("apply.schedule.saveFailed.generic")
           : null
       }
-      onSave={(periods, onSaved) => {
-        const areaIds = areas.map((area) => area.id);
-        save.mutate(
-          {
-            rules: toRuleInputs(expandWeeklySet(periods, areaIds)),
-            exceptions: profileMode ? availability.data?.exceptions ?? [] : exceptionsForAreas(availability.data?.exceptions ?? [], areaIds),
-          },
-          { onSuccess: () => onSaved?.() },
-        );
+      onSave={async (periods, onlyInstant, edited, agreeing) => {
+        // Hours first: switching scheduled work on is refused until every area has hours.
+        if (!onlyInstant && (edited || missing)) {
+          await save.mutateAsync(scheduleUpdate(availability.data, areas.map(area => area.id), periods, edited));
+        }
+        const patch = {
+          ...(instantOnly !== onlyInstant ? { instant_only: onlyInstant } : {}),
+          // Only what the partner ticked in this form; the server keeps the receipt.
+          ...(agreeing ? { scheduled_consent: true } : {}),
+        };
+        if (Object.keys(patch).length > 0) {
+          if (profileMode) await profile.mutateAsync(patch);
+          else await draft.mutateAsync(patch);
+        }
       }}
     />
     </>

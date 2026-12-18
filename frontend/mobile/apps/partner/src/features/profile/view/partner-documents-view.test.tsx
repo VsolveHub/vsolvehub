@@ -40,7 +40,7 @@ it("shows the website's sections, wording and dd/mm/yyyy dates", async () => {
   expect(screen.getByText("Locked after approval")).toBeTruthy();
   expect(screen.getByText("Stays • Reference #AA987D6B")).toBeTruthy();
   expect(screen.getByText("08/10/2026")).toBeTruthy();
-  expect(screen.getByText("5 Years")).toBeTruthy();
+  expect(screen.getByText("5 years")).toBeTruthy();
   expect(screen.getByText("Documents (2)")).toBeTruthy();
   expect(screen.getByText("Verified on Record")).toBeTruthy();
   expect(screen.getByText("Review Note:")).toBeTruthy();

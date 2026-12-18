@@ -30,6 +30,7 @@ export type RequirementCode =
   | "SERVICES"
   | "SERVICE_AREAS"
   | "WORKING_HOURS"
+  | "SCHEDULED_CONSENT"
   | "GOVERNMENT_ID"
   | "ADDRESS_PROOF"
   | "DRIVING_LICENCE"
@@ -152,7 +153,7 @@ export function requirements(
             code: "EXPERIENCE_YEARS",
             label: "Years of experience",
             href: "/apply/about",
-            isMet: application.experience_years > 0,
+            isMet: Boolean(application?.experience_band) || (application?.experience_years ?? 0) > 0,
           },
           // A crew lead or a project firm may have no fixed-price job and so no trade: their
           // team or project work is what they do (contract 1.138.0).
@@ -184,13 +185,13 @@ export function requirements(
             }),
           },
           {
-            // The server refuses to send an application without hours for every chosen area,
-            // so the checklist says so first, as the website does.
+            // Honour the server exemption, including instant-only and project-only work.
             code: "WORKING_HOURS",
             label: "Your hours",
             href: "/apply/schedule",
             isMet:
-              availability === undefined ||
+              application.working_hours_required === false ||
+              (availability === undefined && application.working_hours_required === undefined) ||
               (Boolean(availability) &&
                 isWorkingHoursRequirementMet({
                   serviceAreaIds: application.service_area_ids,
@@ -198,6 +199,17 @@ export function requirements(
                   areaRequestsCount: openAreaRequestCount(application),
                   availabilityRules: availability?.rules ?? [],
                 })),
+          },
+          {
+            // Scheduled jobs are assigned automatically during the partner's hours, so the server
+            // asks for their own agreement before it accepts such an application (contract
+            // 1.143.0). Instant-only partners and crew or project work need none.
+            code: "SCHEDULED_CONSENT",
+            label: "Scheduled jobs agreement",
+            href: "/apply/schedule",
+            isMet:
+              application.working_hours_required !== true ||
+              Boolean(application.scheduled_consent_at),
           },
         ] satisfies Requirement[])
       : []),

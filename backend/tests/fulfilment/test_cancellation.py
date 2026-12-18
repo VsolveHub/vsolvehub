@@ -1,6 +1,7 @@
 """Customer cancel / reschedule / address-change: fee ladder, refunds, typed conflicts."""
 
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 from http import HTTPStatus
 from zoneinfo import ZoneInfo
 
@@ -373,3 +374,48 @@ def test_address_change_requires_group_to_be_booked() -> None:
             new_address_id=booked.group.address_id,
             idempotency_key="address-change-not-booked-key",
         )
+
+
+def test_pause_prevents_reusing_original_partner_on_reschedule() -> None:
+    booked = create_booked_group(key_prefix="reschedule-paused")
+    unit = booked.unit
+    unit.requested_start += timedelta(days=14)
+    unit.save(update_fields=("requested_start",))
+    partner = booked.partner
+    partner.scheduled_paused = True
+    partner.save(update_fields=("scheduled_paused",))
+    booking = booked.booking
+    with pytest.raises(PartnerUnavailableApiError):
+        reschedule_booking(
+            booking_id=booking.pk,
+            customer_id=booked.customer.pk,
+            expected_version=booking.version,
+            new_requested_start=unit.requested_start + timedelta(days=7),
+            idempotency_key="reschedule-paused-key",
+        )
+
+
+def test_same_pin_change_outside_agreed_radius_preserves_original_address() -> None:
+    booked = create_booked_group(key_prefix="address-change-radius")
+    partner = booked.partner
+    partner.base_latitude = booked.group.address.latitude
+    partner.base_longitude = booked.group.address.longitude
+    partner.travel_radius_km = 5
+    partner.save()
+    original = booked.group.address_id
+    address = booked.group.address
+    address.pk = None
+    address.is_default = False
+    address.latitude += Decimal("0.1")
+    address.label = "Another office"
+    address.save()
+    with pytest.raises(OutsideServiceableAreaApiError):
+        change_booking_group_address(
+            group_id=booked.group.pk,
+            customer_id=booked.customer.pk,
+            expected_version=booked.group.version,
+            new_address_id=address.id,
+            idempotency_key="address-change-radius-key",
+        )
+    booked.group.refresh_from_db()
+    assert booked.group.address_id == original

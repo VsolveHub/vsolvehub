@@ -309,25 +309,27 @@ export function describeRegistrationPlan(
   steps.push(
     step(
       "EXPERIENCE",
-      (application?.experience_years ?? 0) > 0 ? "DONE" : "LATER",
+      Boolean(application?.experience_band) || (application?.experience_years ?? 0) > 0 ? "DONE" : "LATER",
       t("me.capability.plan.experience.title"),
       t("me.capability.plan.experience.why"),
       { href: "/apply/about", label: t("me.capability.plan.experience.action") },
     ),
   );
 
-  // Only once something is approved. Hours matter when work can actually be
-  // offered; asking before then is a form filled in against nothing.
-  const hasHours = schedule !== null && schedule.rules.length > 0;
+  // Enquiries do not depend on scheduled availability.
+  const needsHours = application?.working_hours_required;
+  const hasHours = needsHours === false || (schedule !== null && (needsHours
+    ? application.service_area_ids.every(id => schedule.rules.some(rule => rule.is_active && rule.service_area_id === id))
+    : schedule.rules.length > 0));
   steps.push(
     step(
       "AVAILABILITY",
-      hasHours ? "DONE" : approved.length > 0 ? "NOW" : "LATER",
+      hasHours ? "DONE" : needsHours || approved.length > 0 ? "NOW" : "LATER",
       t("me.capability.plan.availability.title"),
-      approved.length > 0
-        ? t("me.capability.plan.availability.whyApproved")
-        : t("me.capability.plan.availability.whyDefault"),
-      { href: "/availability", label: t("me.capability.plan.availability.action") },
+      t(application?.instant_only ? "prefs.instantNote" : needsHours === false
+        ? (application?.service_area_ids.length ? "prefs.exempt" : "apply.schedule.noHoursNeededYet")
+        : "apply.schedule.pageDescription"),
+      { href: application?.status === "APPROVED" ? "/me/hours" : "/apply/schedule", label: t("me.capability.plan.availability.action") },
     ),
   );
 

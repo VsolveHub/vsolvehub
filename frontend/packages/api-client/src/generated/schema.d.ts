@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.140.0)
- * Checksum: 10d64ab4d0d2c82e
+ * Source:   contracts/openapi/v1.yaml (version 1.144.0)
+ * Checksum: b31d33e0532d69ae
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -6588,7 +6588,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["partner_availability_partial_update"];
         trace?: never;
     };
     "/api/v1/partner/bookings/": {
@@ -7015,6 +7015,22 @@ export interface paths {
         get: operations["m2_partner_capability_option_list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/coverage-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["partner_coverage_preview_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11472,7 +11488,8 @@ export interface components {
         AssignedProfessional: {
             display_name: string;
             headline: string;
-            experience_years: number;
+            experience_years: number | null;
+            experience_band: string;
         };
         /** @description A card under a message. `message` is the text to send when a reply chip is tapped. */
         AssistantAction: {
@@ -12896,6 +12913,10 @@ export interface components {
          * @enum {string}
          */
         ContentTypeEnum: "image/jpeg" | "image/png" | "application/pdf";
+        CoveragePreview: {
+            readonly areas: string[];
+            readonly pending: boolean;
+        };
         /**
          * @description The owner's map pin for the pickup address.
          *
@@ -14543,6 +14564,15 @@ export interface components {
         ExpectedVersionRequest: {
             expected_version: number;
         };
+        /**
+         * @description * `NEW` - Under one year
+         *     * `ONE_TWO` - 1-2 years
+         *     * `THREE_FIVE` - 3-5 years
+         *     * `SIX_TEN` - 6-10 years
+         *     * `ELEVEN_PLUS` - 11+ years
+         * @enum {string}
+         */
+        ExperienceBandEnum: "NEW" | "ONE_TWO" | "THREE_FIVE" | "SIX_TEN" | "ELEVEN_PLUS";
         FareLine: {
             /** @description FARE, PACKAGE, WAITING, EXTRA_KM or EXTRA_TIME. */
             code: string;
@@ -16679,7 +16709,19 @@ export interface components {
             readonly version: number;
             readonly display_name: string;
             readonly biography: string;
-            readonly experience_years: number;
+            readonly experience_years: number | null;
+            readonly experience_band: components["schemas"]["ExperienceBandEnum"] | components["schemas"]["BlankEnum"];
+            readonly base_postal_code: string;
+            /** Format: decimal */
+            readonly base_latitude: string | null;
+            /** Format: decimal */
+            readonly base_longitude: string | null;
+            readonly travel_radius_km: number | null;
+            readonly instant_only: boolean;
+            readonly scheduled_paused: boolean;
+            readonly working_hours_required: boolean;
+            /** Format: date-time */
+            readonly scheduled_consent_at: string | null;
             readonly skill_codes: string[];
             readonly service_variant_ids: string[];
             readonly service_area_ids: string[];
@@ -16733,7 +16775,8 @@ export interface components {
             readonly display_name: string;
             readonly phone_number: string;
             readonly biography: string;
-            readonly experience_years: number;
+            readonly experience_years: number | null;
+            readonly experience_band: components["schemas"]["ExperienceBandEnum"];
             /** Format: uuid */
             readonly application_id: string;
             readonly application_status: string;
@@ -16764,7 +16807,8 @@ export interface components {
             readonly id: string;
             readonly display_name: string;
             readonly phone_number: string;
-            readonly experience_years: number;
+            readonly experience_years: number | null;
+            readonly experience_band: components["schemas"]["ExperienceBandEnum"];
             /** Format: uuid */
             readonly application_id: string;
             readonly application_status: string;
@@ -17896,7 +17940,19 @@ export interface components {
             readonly version: number;
             readonly display_name: string;
             readonly biography: string;
-            readonly experience_years: number;
+            readonly experience_years: number | null;
+            readonly experience_band: components["schemas"]["ExperienceBandEnum"] | components["schemas"]["BlankEnum"];
+            readonly base_postal_code: string;
+            /** Format: decimal */
+            readonly base_latitude: string | null;
+            /** Format: decimal */
+            readonly base_longitude: string | null;
+            readonly travel_radius_km: number | null;
+            readonly instant_only: boolean;
+            readonly scheduled_paused: boolean;
+            readonly working_hours_required: boolean;
+            /** Format: date-time */
+            readonly scheduled_consent_at: string | null;
             readonly skill_codes: string[];
             readonly service_variant_ids: string[];
             readonly service_area_ids: string[];
@@ -18435,6 +18491,11 @@ export interface components {
             longitude: string;
             accuracy_m: number;
             consent_version: string;
+            /**
+             * Format: date-time
+             * @description When the device took this fix, in server time. Omitted by older clients, whose fix is then taken as read just now. A fix older than the freshness window, or ahead of the server clock, is never recorded as the live location.
+             */
+            captured_at?: string;
         };
         PartnerImportCellError: {
             column: string;
@@ -18787,6 +18848,8 @@ export interface components {
             readonly last_persisted_heartbeat_at: string;
             /** Format: date-time */
             readonly server_now: string;
+            readonly instant_block_reason: string | null;
+            readonly background_reachable: boolean;
             /** Format: date-time */
             readonly instant_paused_until: string | null;
         };
@@ -18799,6 +18862,11 @@ export interface components {
             longitude?: string;
             accuracy_m?: number;
             consent_version?: string;
+            /**
+             * Format: date-time
+             * @description When the device took this fix, in server time. Omitted by older clients, whose fix is then taken as read just now. A fix older than the freshness window, or ahead of the server clock, is never recorded as the live location. Only with a location refresh.
+             */
+            captured_at?: string;
         };
         PartnerPresenceSessionRequestRequest: {
             /** Format: uuid */
@@ -18827,7 +18895,18 @@ export interface components {
             readonly display_name: string;
             readonly phone_number: string;
             readonly biography: string;
-            readonly experience_years: number;
+            readonly experience_years: number | null;
+            readonly experience_band: components["schemas"]["ExperienceBandEnum"];
+            readonly base_postal_code: string;
+            /** Format: decimal */
+            readonly base_latitude: string | null;
+            /** Format: decimal */
+            readonly base_longitude: string | null;
+            readonly travel_radius_km: number | null;
+            readonly instant_only: boolean;
+            readonly scheduled_paused: boolean;
+            /** Format: date-time */
+            readonly scheduled_consent_at: string | null;
             readonly approval_status: string | null;
             readonly skills: string[];
             readonly service_areas: string[];
@@ -19577,6 +19656,10 @@ export interface components {
             display_name?: string;
             biography?: string;
             experience_years?: number;
+            experience_band?: components["schemas"]["ExperienceBandEnum"];
+            work_base?: components["schemas"]["WorkBaseRequest"];
+            instant_only?: boolean;
+            scheduled_consent?: boolean;
             skill_codes?: string[];
             service_variant_ids?: string[];
             service_area_ids?: string[];
@@ -19584,6 +19667,14 @@ export interface components {
             consents?: components["schemas"]["PartnerConsentInputRequest"][];
             work_requests?: components["schemas"]["PartnerWorkRequestInputRequest"][];
             device_identifier?: string;
+        };
+        /** @description Inclusive local dates, across all working areas. Clear removes only days off. */
+        PatchedPartnerLeaveRequest: {
+            /** Format: date */
+            starts_on?: string;
+            /** Format: date */
+            ends_on?: string;
+            on_leave?: boolean;
         };
         /**
          * @description What a Partner may change about themselves without a review.
@@ -19605,6 +19696,12 @@ export interface components {
          *     reviewed them, and a field here would silently reopen a reviewed decision.
          */
         PatchedPartnerProfileUpdateRequest: {
+            work_base?: components["schemas"]["WorkBaseRequest"];
+            biography?: string;
+            instant_only?: boolean;
+            scheduled_paused?: boolean;
+            scheduled_consent?: boolean;
+            device_identifier?: string;
             default_location_text?: string;
         };
         /** @description Switch one category. The endpoint also takes a list of these, or `{preferences: ...}`. */
@@ -24607,6 +24704,14 @@ export interface components {
             /** @default  */
             note: string;
         };
+        /**
+         * @description * `5` - 5
+         *     * `10` - 10
+         *     * `15` - 15
+         *     * `20` - 20
+         * @enum {integer}
+         */
+        TravelRadiusKmEnum: 5 | 10 | 15 | 20;
         TripPointRequest: {
             /** Format: decimal */
             latitude: string;
@@ -25100,7 +25205,8 @@ export interface components {
             display_name: string;
             business_type: string;
             is_verified: boolean;
-            experience_years: number;
+            experience_years: number | null;
+            experience_band: string;
             /** Format: uri */
             photo_url: string | null;
         };
@@ -25218,6 +25324,15 @@ export interface components {
          * @enum {string}
          */
         WithdrawalReviewReasonEnum: "first_payout_to_account" | "over_maximum";
+        /** @description With a confirmed PIN the server derives coverage. Older clients keep explicit areas. */
+        WorkBaseRequest: {
+            base_postal_code?: string;
+            /** Format: decimal */
+            base_latitude: string;
+            /** Format: decimal */
+            base_longitude: string;
+            travel_radius_km: components["schemas"]["TravelRadiusKmEnum"];
+        };
         /**
          * @description Evidence metadata only.
          *
@@ -40222,6 +40337,47 @@ export interface operations {
             };
         };
     };
+    partner_availability_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPartnerLeaveRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPartnerLeaveRequest"];
+                "multipart/form-data": components["schemas"]["PatchedPartnerLeaveRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerSchedule"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     partner_booking_list: {
         parameters: {
             query?: {
@@ -41448,6 +41604,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    partner_coverage_preview_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkBaseRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["WorkBaseRequest"];
+                "multipart/form-data": components["schemas"]["WorkBaseRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoveragePreview"];
                 };
             };
         };
@@ -43494,6 +43675,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartnerPresence"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             409: {

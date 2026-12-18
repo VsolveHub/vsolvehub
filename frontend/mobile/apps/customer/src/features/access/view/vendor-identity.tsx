@@ -1,4 +1,5 @@
 // Ported from frontend/apps/customer/features/access/view/vendor-identity.tsx
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import { Badge, Text } from "@vsolve/mobile-ui";
 import { Image } from "expo-image";
 import { View } from "react-native";
@@ -62,7 +63,9 @@ function vendorMeta(vendor: VisitVendorView): string {
   const parts: string[] = [];
   const type = BUSINESS_TYPE_LABEL[vendor.businessType];
   if (type !== undefined) parts.push(type);
-  if (vendor.experienceYears > 0) {
+  if (vendor.experienceBand) {
+    parts.push(experienceLabel({ experience_band: vendor.experienceBand, experience_years: vendor.experienceYears }));
+  } else if (vendor.experienceYears && vendor.experienceYears > 0) {
     parts.push(vendor.experienceYears === 1 ? "1 year" : `${vendor.experienceYears} years`);
   }
   return parts.join(" · ");

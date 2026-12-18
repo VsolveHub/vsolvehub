@@ -1,5 +1,7 @@
 """Autonomous, unit-scoped dispatch for multi-unit Booking Groups."""
 
+import logging
+import math
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -11,6 +13,7 @@ from psycopg.types.range import Range
 from apps.assignments.exceptions import OfferReservationConflictApiError
 from apps.assignments.models import AssignmentAttempt, PartnerOffer, Reservation
 from apps.assignments.ranking import (
+    ExclusionReason,
     evaluate_unit_candidates,
     is_same_day_unit,
     unit_variant_ids,
@@ -18,13 +21,13 @@ from apps.assignments.ranking import (
 from apps.carts.exceptions import BookingGroupConflictApiError
 from apps.carts.models import BookingGroup, CheckoutSession, FulfilmentUnit
 from apps.commerce.models import Booking, PaymentAttempt
-from apps.identity.account_status import account_is_closing
 from apps.locations.pauses import is_area_paused
 from apps.notifications.services import request_notification
 from apps.partners.models import PartnerProfile
-from apps.partners.selectors import partner_available_during
 from apps.pricing.visit_price import commission_paise as visit_commission_paise
 from apps.pricing.visit_price import earning_base_paise
+
+logger = logging.getLogger(__name__)
 
 GROUP_TERMINAL_STATUSES = (
     BookingGroup.Status.BOOKED,
@@ -36,15 +39,14 @@ GROUP_TERMINAL_STATUSES = (
 )
 
 
-def _partner_available(*, partner: PartnerProfile, unit: FulfilmentUnit) -> bool:
-    if account_is_closing(partner.user_id):
-        return False
-    return partner_available_during(
-        partner=partner,
-        service_area=unit.service_area,
-        starts_at=unit.requested_start,
-        duration_minutes=unit.estimated_duration_minutes,
-    )
+def _assert_offer_available(*, partner: PartnerProfile, unit: FulfilmentUnit) -> None:
+    if not is_area_paused(unit.service_area):
+        ranking = evaluate_unit_candidates(unit, accepting=partner.id)
+        if ranking.ordered:
+            return
+        if any(ExclusionReason.ALREADY_BOOKED in row.exclusions for row in ranking.evaluations):
+            raise OfferReservationConflictApiError
+    raise ValueError("You are no longer available for this Fulfilment Unit.")
 
 
 def _unit_awaits_booking_recovery(unit: FulfilmentUnit) -> bool:
@@ -219,6 +221,56 @@ def _compensate_group(group: BookingGroup, *, terminal_status: str) -> None:
     CheckoutSession.objects.filter(booking_group=group).update(status=checkout_status)
 
 
+def _reconcile_when_offer_lapses(group_id: UUID, deadline: datetime) -> None:
+    """Move to the next candidate when this offer lapses, not up to one sweep later.
+
+    The ten-second `reconcile-booking-group-dispatch` beat stays the safety net; this only makes
+    a 30-second offer last 30 seconds. Reconciling is idempotent under the group lock, so an
+    early, late or duplicate run changes nothing it should not.
+    """
+    countdown = max(1, math.ceil((deadline - timezone.now()).total_seconds()) + 1)
+
+    def _schedule() -> None:
+        from apps.assignments.tasks import reconcile_one_booking_group_dispatch  # noqa: PLC0415
+
+        try:
+            reconcile_one_booking_group_dispatch.apply_async(
+                args=[str(group_id)], countdown=countdown
+            )
+        except Exception:
+            logger.warning("offer_lapse_enqueue_failed", extra={"group_id": str(group_id)})
+
+    transaction.on_commit(_schedule)
+
+
+def _offer_deadline(
+    *,
+    group: BookingGroup,
+    unit: FulfilmentUnit,
+    post_booking_recovery: bool,
+    offer_ttl_seconds: int | None,
+) -> datetime:
+    """30 seconds for an instant offer, never past the customer's search deadline.
+
+    `offer_ttl_seconds` is the only thing a caller may shorten, and only a post-booking
+    replacement search passes it (`fulfilment.replacement`). It moves the clock and nothing else.
+    """
+    default_ttl = (
+        settings.M1_INSTANT_OFFER_TIMEOUT_SECONDS
+        if not post_booking_recovery and is_same_day_unit(unit=unit)
+        else settings.M1_PARTNER_OFFER_TIMEOUT_SECONDS
+    )
+    ttl_seconds = default_ttl if offer_ttl_seconds is None else offer_ttl_seconds
+    offer_timeout = timezone.now() + timedelta(seconds=ttl_seconds)
+    if post_booking_recovery:
+        # A `BOOKED` group's own `expires_at` is its long-past checkout deadline, not a bound
+        # that should ever cap a post-booking recovery offer.
+        return offer_timeout
+    deadline = min(group.expires_at, offer_timeout)
+    _reconcile_when_offer_lapses(group.id, deadline)
+    return deadline
+
+
 def _create_offer(
     *,
     group: BookingGroup,
@@ -230,7 +282,16 @@ def _create_offer(
     if _blocks_offer_action(group, unit):
         return None
     attempt_count = AssignmentAttempt.objects.filter(fulfilment_unit=unit).count()
-    if attempt_count >= settings.M1_PARTNER_SEARCH_CANDIDATE_LIMIT:
+    if is_area_paused(unit.service_area):
+        if not post_booking_recovery:
+            _compensate_group(group, terminal_status=BookingGroup.Status.REPLAN_REQUIRED)
+        return None
+    if not post_booking_recovery and group.expires_at <= timezone.now():
+        _compensate_group(group, terminal_status=BookingGroup.Status.EXPIRED)
+        return None
+    if (
+        post_booking_recovery or not is_same_day_unit(unit=unit)
+    ) and attempt_count >= settings.M1_PARTNER_SEARCH_CANDIDATE_LIMIT:
         # A stuck post-booking recovery leaves this one unit for Operations to retry or cancel
         # by hand — the group's other, already-fulfilled units are never mass-compensated for it.
         if not post_booking_recovery:
@@ -257,19 +318,12 @@ def _create_offer(
         },
         ranking_snapshot=ranking.provenance(unit=unit, selected=candidate),
     )
-    # `offer_ttl_seconds` is the only thing a caller may shorten, and only a post-booking
-    # replacement search passes it — see `fulfilment.replacement._replacement_offer_ttl_seconds`.
-    # It moves the clock and nothing else: eligibility, ranking and the candidate limit are
-    # identical, so a hurried search never offers the job to somebody who cannot do it.
-    ttl_seconds = (
-        settings.M1_PARTNER_OFFER_TIMEOUT_SECONDS
-        if offer_ttl_seconds is None
-        else offer_ttl_seconds
+    deadline = _offer_deadline(
+        group=group,
+        unit=unit,
+        post_booking_recovery=post_booking_recovery,
+        offer_ttl_seconds=offer_ttl_seconds,
     )
-    offer_timeout = timezone.now() + timedelta(seconds=ttl_seconds)
-    # A `BOOKED` group's own `expires_at` is its long-past checkout deadline, not a bound that
-    # should ever cap a post-booking recovery offer.
-    deadline = offer_timeout if post_booking_recovery else min(group.expires_at, offer_timeout)
     pricing = unit.quote_unit.quote.pricing_policy_snapshot
     # The Partner is offered, and commission is taken from, the job's value without any GST
     # inside it (none, when the GST was added on top): the same figure `apps.payouts.services`
@@ -448,25 +502,7 @@ def dispatch_unit(
     unit: FulfilmentUnit,
     offer_ttl_seconds: int | None = None,
 ) -> PartnerOffer | Reservation | None:
-    """Same-day units keep the offer/accept path; advance units are assigned directly.
-
-    Making an offline Partner eligible (Task 10) while still offering with a 45-second
-    TTL would leave advance bookings unreachable. Direct assignment is the commitment
-    mechanism for the advance gate (spec §11.2).
-
-    Public because the post-payment replacement search in `fulfilment.replacement` drives the
-    *same* engine rather than a second one: one ranking, one candidate limit, one offer shape.
-    The two return types are the two commitment mechanisms and the caller has to tell them
-    apart — an offer is a question, a reservation is already an answer.
-    """
-
-    if is_area_paused(unit.service_area):
-        # A paused area starts no new work. A booking still being checked out goes back to the
-        # customer to re-plan; a replacement search returns "no offer" and its caller waits
-        # (`fulfilment.replacement`) instead of treating the pause as nobody being left.
-        if not _is_post_booking_recovery(group, unit):
-            _compensate_group(group, terminal_status=BookingGroup.Status.REPLAN_REQUIRED)
-        return None
+    """Offer instant units and reserve scheduled units directly, including replacements."""
     if is_same_day_unit(unit=unit):
         return _create_offer(group=group, unit=unit, offer_ttl_seconds=offer_ttl_seconds)
     return directly_assign(unit=unit)
@@ -484,6 +520,10 @@ def directly_assign(*, unit: FulfilmentUnit) -> Reservation | None:
     if _blocks_offer_action(group, unit):
         return None
     post_booking_recovery = _is_post_booking_recovery(group, unit)
+    if is_area_paused(unit.service_area):
+        if not post_booking_recovery:
+            _compensate_group(group, terminal_status=BookingGroup.Status.REPLAN_REQUIRED)
+        return None
     ranking = evaluate_unit_candidates(unit)
     candidates = list(ranking.ordered)
     if not candidates:
@@ -606,8 +646,7 @@ def accept_unit_offer(*, offer_id: UUID, partner: PartnerProfile) -> PartnerOffe
         or offer.expires_at <= now
     ):
         raise ValueError("This offer is no longer available to accept.")
-    if not _partner_available(partner=partner, unit=unit):
-        raise ValueError("You are no longer available for this Fulfilment Unit.")
+    _assert_offer_available(partner=partner, unit=unit)
     occupied = Range(
         unit.requested_start,
         unit.requested_start
@@ -761,16 +800,20 @@ def reconcile_group_dispatch(*, group_id: UUID) -> BookingGroup:
         elif offer is not None and (
             offer.status == PartnerOffer.Status.OFFERED and offer.expires_at <= now
         ):
-            offer.status = PartnerOffer.Status.EXPIRED
+            # An offer in an area Operations paused could not be accepted (`_assert_offer_available`
+            # refuses it): the platform took it back, so it is not the partner's miss.
+            paused = is_area_paused(unit.service_area)
+            offer.status = PartnerOffer.Status.REVOKED if paused else PartnerOffer.Status.EXPIRED
             offer.responded_at = now
             offer.save(update_fields=("status", "responded_at"))
-            # A Partner online in the background who lets offers lapse stops being offered
-            # work, before the next candidate is chosen.
-            from apps.partners.services.presence import (  # noqa: PLC0415
-                end_presence_after_missed_offers,
-            )
+            if not paused:
+                # A Partner online in the background who lets offers lapse stops being offered
+                # work, before the next candidate is chosen.
+                from apps.partners.services.presence import (  # noqa: PLC0415
+                    end_presence_after_missed_offers,
+                )
 
-            end_presence_after_missed_offers(partner_id=offer.partner_id)
+                end_presence_after_missed_offers(partner_id=offer.partner_id)
             _create_offer(group=group, unit=unit)
         elif (
             offer is not None

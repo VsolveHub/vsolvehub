@@ -25,6 +25,7 @@ function visitPlanState(status: string | null): VisitPlanState {
             shares: [],
           },
     available_tiers: [],
+    hold_expires_at: null,
     visits: [],
     checkout_available: false,
     can_read_full_estimates: false,

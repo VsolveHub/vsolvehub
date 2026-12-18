@@ -1,10 +1,12 @@
 import { kvGet, kvSet } from "@vsolve/mobile-core";
 
 /**
- * The gap between the server's clock and the phone's (brief §5.6). Pings carry `captured_at` in
- * server time, so a phone whose clock runs slow still stays on duty. The offset is kept in memory
- * for the screens and in storage for the location task, which can start without any screen.
+ * The gap between the server's clock and the phone's (Rides brief §5.6). Rides pings and Services
+ * presence heartbeats carry `captured_at` in server time, so a phone whose clock runs slow still
+ * counts as fresh. The offset is kept in memory for the screens and in storage for the location
+ * task, which can start without any screen. One offset: both talk to the same server.
  */
+// The Rides V1 key, kept so phones that already saved an offset keep it.
 const KEY = "rides.clockOffsetMs";
 let cached: number | null = null;
 

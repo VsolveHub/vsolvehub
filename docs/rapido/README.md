@@ -615,6 +615,9 @@ These override `frontend/mobile/AGENTS.md` for Rides work, and nothing else.
   rules and what to test. `ACCESS_BACKGROUND_LOCATION` stays blocked.
 - **Every other partner is untouched.** A partner who is not a captain never sees the
   disclosure, never starts the service and never runs the task. Test it (§7.3, scenario 33).
+  *Owner directive, 18 December 2026:* an online home-service partner on Android now uses the
+  same service for Services presence (see the note at the top of §5.13). They still never see
+  the Rides workspace, the captain disclosure or "You're on duty", and never go on duty.
 - **iOS:** no background location and no iOS background mode in the partner app. The
   `RIDE_CAPTAIN` track card and the Rides workspace are hidden when `Platform.OS === "ios"`.
 - **Customer app rides use foreground location only.** Its permissions do not change.
@@ -629,6 +632,16 @@ These override `frontend/mobile/AGENTS.md` for Rides work, and nothing else.
 - **Platforms:** captains V1 are Android only. Customer rides work on Android and iOS.
 
 ### 5.13 Live location on the captain's phone: how to build it
+
+> **Shared since API 1.144.0 (owner directive, 18 December 2026).** The task is now the Partner
+> app's one location service, in `src/features/location/tracking.ts`, with two independent
+> users: Rides duty (`rides/location-task.ts`, exactly the options below) and Services presence
+> (`presence/model/background-location.ts`, a low-power reading every 5 minutes). The task name
+> stays `rides-location`, so a phone already on duty keeps its service across the update. Going
+> online for Services never puts anyone on duty, and Rides duty never makes anyone available for
+> Services: separate sessions, endpoints and data. When both are active the faster Rides settings
+> run. `src/features/rides/model/clock.ts` moved to `src/features/location/clock.ts` (same
+> storage key). Operations: `docs/runbooks/partner-background-location.md`.
 
 This is the part of Rides most likely to fail on the road. Build it exactly as written here. If
 a phone behaves differently, write it in the ADR and raise it at the 6:30 demo; do not switch
