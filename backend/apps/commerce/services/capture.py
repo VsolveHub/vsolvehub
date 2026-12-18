@@ -402,6 +402,16 @@ def run_after_capture(*, attempt: PaymentAttempt) -> Order | None:  # noqa: PLR0
 
         complete_stay_subscription_payment(payment_attempt_id=attempt.id)
         return None
+    if attempt.purpose == PaymentAttempt.Purpose.A9_STAY_CONTACT_PLAN:
+        from apps.stay.monetisation import complete_contact_plan_payment  # noqa: PLC0415
+
+        complete_contact_plan_payment(payment_attempt_id=attempt.id)
+        return None
+    if attempt.purpose == PaymentAttempt.Purpose.A9_STAY_FEATURED_SLOT:
+        from apps.stay.monetisation import complete_featured_slot_payment  # noqa: PLC0415
+
+        complete_featured_slot_payment(payment_attempt_id=attempt.id)
+        return None
     if attempt.purpose == PaymentAttempt.Purpose.RIDE_CAPTAIN_PASS:
         from apps.rides.services import complete_pass_payment  # noqa: PLC0415
 
@@ -449,9 +459,19 @@ def apply_provider_payment(
     )
     if not _validate_payment_amount(attempt=attempt, payment=payment):
         return None
+    if payment.status == "failed" and attempt.status in (
+        PaymentAttempt.Status.AUTHORIZED,
+        PaymentAttempt.Status.CAPTURED,
+        PaymentAttempt.Status.FAILED,
+    ):
+        # A failure that arrives after another try went through, or a repeat of one already
+        # recorded, changes nothing. Refunds go to `provider_payment_id`, so it must not move.
+        return None
     attempt.provider_payment_id = payment.provider_payment_id
     attempt.reconciliation_state = PaymentAttempt.ReconciliationState.IN_SYNC
     attempt.failure_code = ""
+    # The provider's own words for a declined try, shown to Operations; blank otherwise.
+    attempt.failure_reason = payment.failure_reason[:240] if payment.status == "failed" else ""
     if payment.status == "captured":
         if attempt.status not in PAYMENT_FINAL_STATES:
             from .loyalty_funding import capture_payment_funding  # noqa: PLC0415
@@ -467,6 +487,7 @@ def apply_provider_payment(
                     "captured_at",
                     "reconciliation_state",
                     "failure_code",
+                    "failure_reason",
                     "version",
                     "updated_at",
                 )
@@ -501,6 +522,7 @@ def apply_provider_payment(
             "status",
             "reconciliation_state",
             "failure_code",
+            "failure_reason",
             "version",
             "updated_at",
         )

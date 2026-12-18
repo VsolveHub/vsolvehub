@@ -28,6 +28,49 @@ def cancel_pending_rewards_for_source(*, source_type: str, source_id: UUID) -> N
     # deleting it would let a replayed completion event grant the coins again.
 
 
+def cancel_pending_rewards_for_payment(*, payment_attempt_id: UUID, reason_code: str) -> None:
+    """Refund hook for a charge outside a cart: a rental, a stay or a project stage.
+
+    Maps the refunded payment to the completion that earned the reward, the same source the
+    completion event used. A returned security deposit is the normal end of a rental or stay,
+    not a refund of it, so it never cancels anything.
+    """
+    from apps.commerce.models import PaymentAttempt  # noqa: PLC0415 - commerce imports loyalty
+    from apps.rental.models import RentalBooking  # noqa: PLC0415
+    from apps.requirements.models import EngagementStage  # noqa: PLC0415
+    from apps.stay.models import StayReservation  # noqa: PLC0415
+
+    if "deposit" in reason_code:
+        return
+    attempts = PaymentAttempt.objects.filter(id=payment_attempt_id)
+    purpose = attempts.values_list("purpose", flat=True).first()
+    source_ids: list[UUID] = []
+    source_type = ""
+    if purpose == PaymentAttempt.Purpose.A7_RENTAL_BOOKING:
+        source_type = "RENTAL_COMPLETED"
+        source_ids = list(
+            RentalBooking.objects.filter(
+                deposit__payment_attempt_id=payment_attempt_id
+            ).values_list("id", flat=True)
+        )
+    elif purpose == PaymentAttempt.Purpose.A9_STAY_RESERVATION:
+        source_type = "STAY_CHECKED_OUT"
+        source_ids = list(
+            StayReservation.objects.filter(payment_attempt_id=payment_attempt_id).values_list(
+                "id", flat=True
+            )
+        )
+    elif purpose == PaymentAttempt.Purpose.M2_STAGE_FUNDING:
+        source_type = "ENGAGEMENT"
+        source_ids = list(
+            EngagementStage.objects.filter(payment_attempt_id=payment_attempt_id)
+            .values_list("engagement_id", flat=True)
+            .distinct()
+        )
+    for source_id in source_ids:
+        cancel_pending_rewards_for_source(source_type=source_type, source_id=source_id)
+
+
 def cancel_pending_rewards_for_order(*, order_id: UUID) -> None:
     """Commerce refund hook: run the cancel for every booking on the refunded order."""
     from apps.commerce.models import Booking  # noqa: PLC0415 - commerce imports loyalty

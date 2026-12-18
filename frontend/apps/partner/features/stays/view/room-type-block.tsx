@@ -21,6 +21,8 @@ import {
 } from "@/features/stays/queries";
 
 import { AddRoomSheet } from "./add-room-sheet";
+import { RoomBookingLines } from "./room-booking-lines";
+import { AddBookingDialog } from "./stay-bookings-list";
 import { GuestPreview } from "./guest-preview";
 import { LookPhotosLive } from "./room-photos";
 
@@ -114,7 +116,6 @@ export function RoomTypeBlock({
   const available = rooms.filter((room) => room.status === "AVAILABLE").length;
   const booked = rooms.filter((room) => room.status === "BOOKED").length;
   const [pending, setPending] = useState<Pending>(null);
-  const [occupant, setOccupant] = useState("");
   const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null);
   const [renamingLook, setRenamingLook] = useState<{ id: string; value: string } | null>(null);
   const [adding, setAdding] = useState(false);
@@ -327,6 +328,7 @@ export function RoomTypeBlock({
                     {status.dot} {t(status.label)}
                     {isBooked && room.occupant_name ? ` · ${room.occupant_name}` : ""}
                   </p>
+                  <RoomBookingLines room={room} />
                   {manyLooks ? (
                     <Select
                       aria-label={t("stays.roomBlock.lookOf", { number: room.number })}
@@ -355,10 +357,7 @@ export function RoomTypeBlock({
                     <Button
                       size="sm"
                       variant="secondary"
-                      onClick={() => {
-                        setOccupant("");
-                        setPending({ kind: "book", room });
-                      }}
+                      onClick={() => setPending({ kind: "book", room })}
                     >
                       {t("stays.roomBlock.markBooked")}
                     </Button>
@@ -434,43 +433,15 @@ export function RoomTypeBlock({
         {null}
       </Dialog>
 
-      <Dialog
-        open={pending?.kind === "book"}
-        onOpenChange={(open) => !open && setPending(null)}
-        title={t("stays.enquiry.bookingConfirmed")}
-        description={
-          pending
-            ? t("stays.roomBlock.bookBody", { number: pending.room.number })
-            : undefined
-        }
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setPending(null)}>
-              {t("stays.enquiry.notYet")}
-            </Button>
-            <Button
-              loading={run.isPending}
-              onClick={() =>
-                pending &&
-                run.mutate(() =>
-                  partnerStayRoomAction(pending.room.id, "book", { occupant_name: occupant.trim() }),
-                )
-              }
-            >
-              {t("stays.enquiry.confirmBooked")}
-            </Button>
-          </>
-        }
-      >
-        <Field label={t("stays.roomBlock.guestName")} showOptional>
-          <Input
-            value={occupant}
-            maxLength={120}
-            placeholder={t("stays.roomBlock.guestNamePlaceholder")}
-            onChange={(event) => setOccupant(event.target.value)}
-          />
-        </Field>
-      </Dialog>
+      {pending?.kind === "book" ? (
+        <AddBookingDialog
+          key={pending.room.id}
+          open
+          onOpenChange={(open) => !open && setPending(null)}
+          propertyId={property.id}
+          roomId={pending.room.id}
+        />
+      ) : null}
 
       <Dialog
         open={pending?.kind === "release"}

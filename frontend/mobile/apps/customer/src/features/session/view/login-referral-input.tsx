@@ -7,9 +7,9 @@ import { Pressable, TextInput, View } from "react-native";
 import { useValidateReferralCode } from "@/features/account/queries";
 import { readPendingReferral, savePendingReferral } from "@/features/referral/pending-referral";
 
-export function LoginReferralInput() {
-  const [isOpen, setIsOpen] = useState(() => Boolean(readPendingReferral()));
-  const [code, setCode] = useState(() => readPendingReferral() ?? "");
+export function LoginReferralInput({ initialCode }: { initialCode?: string }) {
+  const [isOpen, setIsOpen] = useState(() => Boolean(initialCode || readPendingReferral()));
+  const [code, setCode] = useState(() => initialCode || readPendingReferral() || "");
   const [validationSuccess, setValidationSuccess] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const { mutateAsync, isPending: isValidating } = useValidateReferralCode();
@@ -41,14 +41,14 @@ export function LoginReferralInput() {
 
   useEffect(() => {
     if (validatedOnMountRef.current) return;
-    const pendingCode = readPendingReferral();
+    const pendingCode = initialCode || readPendingReferral();
     if (!pendingCode) return;
     const timer = setTimeout(() => {
       validatedOnMountRef.current = true;
       void validateCode(pendingCode);
     }, 0);
     return () => clearTimeout(timer);
-  }, [validateCode]);
+  }, [initialCode, validateCode]);
 
   const handleApplyClick = () => {
     void validateCode(code);

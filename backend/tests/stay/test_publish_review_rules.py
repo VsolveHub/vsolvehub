@@ -1,8 +1,7 @@
-"""Publishing rules: verified hosts go live at once; a first paid property is reviewed once.
+"""Publishing rules: a host's first listing is reviewed once; trusted hosts publish directly.
 
-The partner is verified when their application is approved, so enquiry-mode properties publish
-directly. A host's first paid-booking (RESERVATION-mode) property waits for one Operations review;
-approving it trusts the host, and a takedown withdraws that trust.
+Whatever the booking mode, a host's first listing waits for one Operations review. Approving it
+trusts the host, so their later listings go live at once; a takedown withdraws that trust.
 """
 
 import pytest
@@ -90,6 +89,14 @@ def _property(world, variant_key: str, *, with_room: bool = True, title: str = "
         nightly_rate_paise=150000 if with_room else None,
         image_urls=[COVER],
     )
+
+
+def _go_live(world, prop: Property) -> Property:
+    """Go live the way a first listing does: the host submits, Operations approve."""
+    submit_property(prop=prop, host=world["host"])
+    moderate_property(prop=prop, actor=world["ops"], action="APPROVE", reason="Verified")
+    prop.refresh_from_db()
+    return prop
 
 
 def _trusted_at(world):
@@ -209,8 +216,7 @@ def test_rejected_property_can_be_fixed_and_published_again(world):
 
 @pytest.mark.django_db
 def test_live_property_cannot_be_published_again(world):
-    prop = _property(world, "enquiry")
-    submit_property(prop=prop, host=world["host"])
+    prop = _go_live(world, _property(world, "enquiry"))
 
     with pytest.raises(StayStateError):
         submit_property(prop=prop, host=world["host"])

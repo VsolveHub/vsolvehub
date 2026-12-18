@@ -6,7 +6,8 @@ export type PortalEnquiry = Schemas["PartnerStayEnquiry"];
 export const ENQUIRY_FILTER_STATUSES = {
   OPEN: "SUBMITTED,RESPONDED",
   CONFIRMED: "CONFIRMED",
-  CLOSED: "DECLINED,WITHDRAWN,EXPIRED,CANCELLED",
+  PAST: "COMPLETED,NO_SHOW",
+  CLOSED: "DECLINED,WITHDRAWN,EXPIRED,CANCELLED,COMPLETED,NO_SHOW",
   ALL: "",
 } as const;
 export type EnquiryFilter = keyof typeof ENQUIRY_FILTER_STATUSES;

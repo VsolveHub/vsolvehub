@@ -23,6 +23,8 @@ import {
   type StayTaxonomyVariant,
   type StayUnit,
 } from "../queries";
+import { planErrorText } from "./plan-errors";
+
 import { GuestPreview } from "./guest-preview";
 import { PropertyDetailsEditor } from "./property-create-form";
 import { configName, configurationsWithoutPhoto, roomGroups } from "./room-management-model";
@@ -322,6 +324,7 @@ function ReviewStep({
   const qc = useQueryClient();
   const router = useRouter();
   const [confirmed, setConfirmed] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const units = property.units ?? [];
   const rooms = allRooms(property);
@@ -329,8 +332,15 @@ function ReviewStep({
   const status = stayListingStatus(property, t);
   const archived = property.listing_status === "ARCHIVED";
   const canPublish = !archived && (property.moderation_status === "DRAFT" || property.moderation_status === "REJECTED");
+  // Asked once, at the owner's first publish; every later property already carries the answer.
+  const askConsent = canPublish && !property.contact_consent_at;
   const publish = useMutation({
-    mutationFn: () => partnerStayPropertyAction(property.id, "publish"),
+    mutationFn: async () => {
+      if (askConsent) {
+        await partnerStayPropertyAction(property.id, "share-contact");
+      }
+      return partnerStayPropertyAction(property.id, "publish");
+    },
     onSuccess: (updated) => {
       qc.setQueryData<StayProperty[]>(["partner-stays", "properties"], (all) => all?.map((p) => (p.id === updated.id ? updated : p)));
       void qc.invalidateQueries({ queryKey: ["partner-stays"] });
@@ -400,6 +410,20 @@ function ReviewStep({
             <span>{t("stays.setup.review.confirm")}</span>
           </label>
         ) : null}
+        {askConsent ? (
+          <label className="flex items-start gap-3 rounded-card border border-line bg-surface p-4 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-5 accent-current"
+              checked={consent}
+              onChange={(event) => setConsent(event.target.checked)}
+            />
+            <span>
+              <span className="font-semibold">{t("stays.consent.label")}</span>
+              <span className="block text-xs text-text-secondary">{t("stays.consent.setupHelp")}</span>
+            </span>
+          </label>
+        ) : null}
         {canPublish && reviewOnPublish(property) ? (
           <p className="flex items-start gap-2 text-sm text-text-secondary">
             <Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -410,13 +434,17 @@ function ReviewStep({
 
       <StayStepDock
         onBack={onBack}
-        error={publish.isError ? friendlyErrorMessage(publish.error) : null}
+        error={
+          publish.isError
+            ? (planErrorText(publish.error, t) ?? friendlyErrorMessage(publish.error))
+            : null
+        }
         primary={
           canPublish
             ? {
                 label: t("stays.setup.review.publish"),
                 onClick: () => publish.mutate(),
-                disabled: !confirmed || !rooms.length || unphotographed.length > 0,
+                disabled: !confirmed || (askConsent && !consent) || !rooms.length || unphotographed.length > 0,
                 loading: publish.isPending,
                 loadingLabel: t("stays.setup.review.publishing"),
               }

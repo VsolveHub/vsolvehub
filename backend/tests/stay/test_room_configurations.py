@@ -290,7 +290,14 @@ def test_room_cannot_move_while_booked_or_to_another_room_type(world, inventory)
     with pytest.raises(StayStateError) as other:
         update_room_details(room=room, host=world["host"], changes={"unit_id": other_type.id})
     assert other.value.code == "room_type_invalid"
-    services.mark_room_booked(room=room, host=world["host"], occupant_name="Guest")
+    services.mark_room_booked(
+        room=room,
+        host=world["host"],
+        check_in=timezone.localdate(),
+        check_out=None,
+        occupant_name="Guest",
+        guest_phone="9876543210",
+    )
     with pytest.raises(StayStateError) as booked:
         update_room_details(room=room, host=world["host"], changes={"unit_id": ac.id})
     assert booked.value.code == "room_booked"
@@ -369,7 +376,14 @@ def test_lowering_capacity_is_blocked_by_booked_rooms_and_open_enquiries(world, 
         image_urls=[PHOTO],
     )
     room = triple.rooms.get(number="301")
-    services.mark_room_booked(room=room, host=world["host"], occupant_name="Guest")
+    services.mark_room_booked(
+        room=room,
+        host=world["host"],
+        check_in=timezone.localdate(),
+        check_out=None,
+        occupant_name="Guest",
+        guest_phone="9876543210",
+    )
     with pytest.raises(StayStateError) as booked:
         update_unit(unit=triple, host=world["host"], sharing_count=2, max_guests=2)
     assert booked.value.code == "capacity_has_bookings"

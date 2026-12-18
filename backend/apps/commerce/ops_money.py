@@ -24,6 +24,7 @@ from rest_framework import serializers
 from rest_framework.request import Request
 
 from apps.commerce.models import PaymentAttempt, Refund
+from apps.pricing.tax import gst_kept_after_refund_paise
 from common.pagination import browse_window
 
 if TYPE_CHECKING:
@@ -239,6 +240,7 @@ def plan_rows(
     *,
     partner_field: str,
     active_statuses: tuple[str, ...],
+    gst_field: str | None = None,
 ) -> list[dict[str, Any]]:
     """One row per plan: paid purchases and net revenue in the period, partners on it now.
 
@@ -249,13 +251,20 @@ def plan_rows(
     paid = (
         subscriptions.filter(period.filter("payment_attempt__captured_at"))
         .annotate(refunded=refunded_paise("payment_attempt"))
-        .values_list("plan_id", "payment_attempt__amount_paise", "refunded")
+        .values_list(
+            "plan_id",
+            "payment_attempt__amount_paise",
+            "refunded",
+            *([gst_field] if gst_field else []),
+        )
     )
     purchases: dict[Any, int] = defaultdict(int)
     revenue: dict[Any, int] = defaultdict(int)
-    for plan_id, amount, refunded in paid:
+
+    for plan_id, amount, refunded, *tax in paid:
         purchases[plan_id] += 1
-        revenue[plan_id] += int(amount) - int(refunded)
+        kept = gst_kept_after_refund_paise(int(amount), int(refunded), int(tax[0])) if tax else 0
+        revenue[plan_id] += int(amount) - int(refunded) - kept
     now = timezone.now()
     active = dict(
         subscriptions.filter(status__in=active_statuses)

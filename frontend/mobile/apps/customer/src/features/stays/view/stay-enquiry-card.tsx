@@ -153,7 +153,7 @@ export function StayEnquiryCard({ enquiry }: StayEnquiryCardProps) {
           ) : null}
         </View>
       ) : null}
-      {enquiry.status === "CONFIRMED" ? (
+      {enquiry.status === "CONFIRMED" || enquiry.status==="COMPLETED" ? (
         <Pressable
           accessibilityRole="link"
           onPress={() => router.push(`/stays/${enquiry.property_slug}?review=1` as never)}

@@ -1,8 +1,9 @@
 from contextlib import suppress
+from datetime import date
 from typing import Any
 from uuid import UUID
 
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
@@ -24,6 +25,7 @@ from apps.stay.models import (
     RoomLook,
     StayEnquiry,
     StayReservation,
+    StayReview,
     StaySubscriptionPlan,
     StayVisit,
     Unit,
@@ -42,11 +44,13 @@ from apps.stay.serializers import (
     CreateUnitSerializer,
     CreateVisitSerializer,
     DeclineVisitSerializer,
+    HostPaymentSerializer,
     HostStaySummarySerializer,
     HostSubscriptionStatusSerializer,
     MarkRoomBookedSerializer,
     OpsCancelStayReservationSerializer,
     OpsCreateStaySubscriptionPlanSerializer,
+    OpsPropertySerializer,
     OpsUpdateStaySubscriptionPlanSerializer,
     PartnerPropertySerializer,
     PartnerReservationActionSerializer,
@@ -118,6 +122,7 @@ from apps.stay.services import (
     rename_look,
     respond_enquiry,
     set_property_listing,
+    share_host_contact,
     start_stay_subscription_purchase,
     store_stay_photo,
     store_stay_review_photo,
@@ -143,6 +148,16 @@ from common.pagination import (
     page_serializer,
     paginated,
 )
+
+
+def _published_reviews() -> Any:
+    """Guests see published reviews only; hidden ones are not shown or counted."""
+    return Prefetch(
+        "reviews",
+        queryset=StayReview.objects.filter(status=StayReview.Status.PUBLISHED).select_related(
+            "customer"
+        ),
+    )
 
 
 def _partner(user: Any) -> PartnerProfile:
@@ -174,6 +189,14 @@ class StayTaxonomyView(APIView):
         return Response(get_stay_taxonomy())
 
 
+def _query_date(request: Any, name: str) -> date | None:
+    """An ISO date from the query string; anything else is ignored."""
+    try:
+        return date.fromisoformat(request.query_params.get(name, ""))
+    except ValueError:
+        return None
+
+
 class StayBrowseView(APIView):
     permission_classes = (permissions.AllowAny,)
 
@@ -189,9 +212,57 @@ class StayBrowseView(APIView):
             OpenApiParameter("max_price", OpenApiTypes.INT, OpenApiParameter.QUERY),
             OpenApiParameter("price_period", OpenApiTypes.STR, OpenApiParameter.QUERY),
             OpenApiParameter("tenant_preference", OpenApiTypes.STR, OpenApiParameter.QUERY),
-            OpenApiParameter("sort", OpenApiTypes.STR, OpenApiParameter.QUERY),
+            OpenApiParameter(
+                "layout",
+                OpenApiTypes.STR,
+                OpenApiParameter.QUERY,
+                description='A flat or room layout, such as "1 RK" or "2 BHK".',
+            ),
+            OpenApiParameter(
+                "furnishing",
+                OpenApiTypes.STR,
+                OpenApiParameter.QUERY,
+                enum=["furnished", "semi", "unfurnished"],
+            ),
+            OpenApiParameter(
+                "attached_bathroom",
+                OpenApiTypes.BOOL,
+                OpenApiParameter.QUERY,
+                description="Only rooms with an attached bathroom.",
+            ),
+            OpenApiParameter(
+                "amenities",
+                OpenApiTypes.STR,
+                OpenApiParameter.QUERY,
+                description="Comma-separated: wifi, parking, lift, power_backup, laundry, ...",
+            ),
+            OpenApiParameter(
+                "available_now",
+                OpenApiTypes.BOOL,
+                OpenApiParameter.QUERY,
+                description="Only listings with a free room that can be moved into today.",
+            ),
+            OpenApiParameter(
+                "sort",
+                OpenApiTypes.STR,
+                OpenApiParameter.QUERY,
+                description="newest, price_asc, price_desc or rating_desc. With a place or "
+                "Near Me, nearest first.",
+            ),
             OpenApiParameter("limit", OpenApiTypes.INT, OpenApiParameter.QUERY),
             OpenApiParameter("offset", OpenApiTypes.INT, OpenApiParameter.QUERY),
+            OpenApiParameter(
+                "check_in",
+                OpenApiTypes.DATE,
+                OpenApiParameter.QUERY,
+                description="Move-in. Only room types with a room or bed free from then.",
+            ),
+            OpenApiParameter(
+                "check_out",
+                OpenApiTypes.DATE,
+                OpenApiParameter.QUERY,
+                description="Move-out (the leaving day). Without it, free from move-in on.",
+            ),
             *NEARBY_PARAMETERS,
         ],
         responses=PropertySummarySerializer(many=True),
@@ -205,6 +276,10 @@ class StayBrowseView(APIView):
         tenant_preference = request.query_params.get("tenant_preference", "")
         sort_param = request.query_params.get("sort", "newest")
         limit, offset = browse_window(request)
+        check_in = _query_date(request, "check_in")
+        check_out = _query_date(request, "check_out")
+        if check_in is not None and check_out is not None and check_out <= check_in:
+            check_out = None
 
         props = public_properties(
             query=request.query_params.get("q", ""),
@@ -223,10 +298,21 @@ class StayBrowseView(APIView):
             price_period=request.query_params.get("price_period", ""),
             variant_code=request.query_params.get("service", ""),
             tenant_preference=tenant_preference,
+            layout=request.query_params.get("layout", ""),
+            furnishing=request.query_params.get("furnishing", ""),
+            attached_bathroom=request.query_params.get("attached_bathroom") in _TRUE,
+            amenities=tuple(
+                part.strip()
+                for part in request.query_params.get("amenities", "").split(",")
+                if part.strip()
+            ),
+            available_now=request.query_params.get("available_now") in _TRUE,
             sort=sort_param,
             near=point_from(request),
             limit=limit,
             offset=offset,
+            check_in=check_in,
+            check_out=check_out,
         )
         return Response(PropertySummarySerializer(props, many=True).data)
 
@@ -373,8 +459,15 @@ class PartnerEnquiryConfirmView(APIView):
             property__host=partner,
         )
         try:
+            data = ser.validated_data
             enquiry = confirm_enquiry(
-                enquiry=enquiry, host=partner, room_id=ser.validated_data.get("room_id")
+                enquiry=enquiry,
+                host=partner,
+                room_id=data.get("room_id"),
+                bed=data.get("bed"),
+                check_in=data.get("check_in"),
+                check_out=data.get("check_out"),
+                open_ended=data.get("open_ended", False),
             )
         except (StayStateError, PermissionError) as exc:
             return _error(exc)
@@ -422,7 +515,7 @@ class PartnerPropertyCollectionView(APIView):
                 "units__media",
                 "units__looks__media",
                 "media",
-                "reviews",
+                _published_reviews(),
                 "visit_slots",
                 "variant__a9_configurations",
             )
@@ -448,6 +541,9 @@ class PartnerPropertyCollectionView(APIView):
         return Response(PartnerPropertySerializer(prop).data, status=status.HTTP_201_CREATED)
 
 
+_TRUE = ("true", "1", "True")
+
+
 class PartnerPropertyActionView(APIView):
     permission_classes = (IsPartnerUser,)
 
@@ -465,6 +561,9 @@ class PartnerPropertyActionView(APIView):
                 prop = submit_property(prop=prop, host=partner)
             elif action in ("pause", "resume", "archive", "restore"):
                 prop = set_property_listing(prop=prop, host=partner, action=action)
+            elif action == "share-contact":
+                share_host_contact(host=partner)
+                prop.refresh_from_db()
             else:
                 raise StayStateError("Unknown action.")
         except (StayStateError, PermissionError) as exc:
@@ -721,7 +820,7 @@ class OpsStayCollectionView(APIView):
             ),
             CURSOR_PARAMETER,
         ],
-        responses=page_serializer(PropertySerializer, "PropertyPage"),
+        responses=page_serializer(OpsPropertySerializer, "OpsPropertyPage"),
     )
     def get(self, request: Any) -> Response:
         rows = (
@@ -731,7 +830,7 @@ class OpsStayCollectionView(APIView):
                 "units__looks__media",
                 "units__rooms",
                 "media",
-                "reviews",
+                _published_reviews(),
                 "variant__a9_configurations",
             )
             .select_related("host__user", "variant")
@@ -742,14 +841,14 @@ class OpsStayCollectionView(APIView):
                 raise ValidationError({"moderation_status": ["That is not a listing status."]})
             rows = rows.filter(moderation_status=wanted)
         return paginated(
-            request, self, rows, PropertySerializer, pagination=OperationsNewestFirstPagination
+            request, self, rows, OpsPropertySerializer, pagination=OperationsNewestFirstPagination
         )
 
 
 class OpsStayModerateView(APIView):
     permission_classes = (IsOperationsUser,)
 
-    @extend_schema(request=StayModerationSerializer, responses=PropertySerializer)
+    @extend_schema(request=StayModerationSerializer, responses=OpsPropertySerializer)
     def post(self, request: Any, property_id: UUID) -> Response:
         ser = StayModerationSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
@@ -763,7 +862,7 @@ class OpsStayModerateView(APIView):
             )
         except StayStateError as exc:
             return _error(exc)
-        return Response(PropertySerializer(prop).data)
+        return Response(OpsPropertySerializer(prop).data)
 
 
 class StayReserveView(APIView):
@@ -1161,11 +1260,19 @@ class PartnerRoomActionView(APIView):
                     if visit_id
                     else None
                 )
+                data = ser.validated_data
+                if not data.get("check_in"):
+                    raise StayStateError("Choose the move-in date.", code="invalid_dates")
                 room = mark_room_booked(
                     room=room,
                     host=partner,
-                    occupant_name=ser.validated_data["occupant_name"],
+                    occupant_name=data["occupant_name"],
+                    guest_phone=data["guest_phone"],
                     visit=visit,
+                    bed=data.get("bed"),
+                    check_in=data["check_in"],
+                    check_out=data.get("check_out"),
+                    note=data["note"],
                 )
             elif action == "release":
                 room = release_room(room=room, host=partner)
@@ -1341,7 +1448,9 @@ class OpsStaySubscriptionPlanCollectionView(APIView):
     def post(self, request: Any) -> Response:
         ser = OpsCreateStaySubscriptionPlanSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        plan = ser.save()
+        from apps.stay.monetisation import save_with_history  # noqa: PLC0415
+
+        plan = save_with_history(ser, actor=request.user, object_type="stay_subscription_plan")
         return Response(StaySubscriptionPlanSerializer(plan).data, status=status.HTTP_201_CREATED)
 
 
@@ -1365,7 +1474,9 @@ class OpsStaySubscriptionPlanDetailView(APIView):
         plan = get_object_or_404(StaySubscriptionPlan, id=plan_id)
         ser = OpsUpdateStaySubscriptionPlanSerializer(plan, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
-        plan = ser.save()
+        from apps.stay.monetisation import save_with_history  # noqa: PLC0415
+
+        plan = save_with_history(ser, actor=request.user, object_type="stay_subscription_plan")
         return Response(StaySubscriptionPlanSerializer(plan).data)
 
     @extend_schema(
@@ -1379,6 +1490,22 @@ class OpsStaySubscriptionPlanDetailView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class PartnerStayPaymentsView(APIView):
+    """What the host has paid: plans and featured slots, newest first (at most 100)."""
+
+    permission_classes = (IsPartnerUser,)
+
+    @extend_schema(
+        operation_id="partner_stays_payments",
+        responses=HostPaymentSerializer(many=True),
+    )
+    def get(self, request: Any) -> Response:
+        from apps.stay.money import host_payments  # noqa: PLC0415
+
+        rows = host_payments(_partner(request.user))
+        return Response(HostPaymentSerializer(rows, many=True).data)  # type: ignore[arg-type]
+
+
 class PartnerStaySubscriptionView(APIView):
     """Host views current subscription and available tiers, or starts an upgrade."""
 
@@ -1389,20 +1516,32 @@ class PartnerStaySubscriptionView(APIView):
         responses=HostSubscriptionStatusSerializer,
     )
     def get(self, request: Any) -> Response:
+        from apps.stay.monetisation import (  # noqa: PLC0415
+            featured_options,
+            get_settings,
+            plan_usage,
+        )
+        from apps.stay.services import trial_available  # noqa: PLC0415
+
         partner = _partner(request.user)
         sub = _active_stay_subscription(partner)
-        plans = StaySubscriptionPlan.objects.none()
-        live_count = Property.objects.filter(
-            host=partner,
-            moderation_status=Property.ModerationStatus.APPROVED,
-            listing_status=Property.ListingStatus.LIVE,
-        ).count()
-        max_props = sub.plan.max_properties if sub else 0
+        plans = StaySubscriptionPlan.objects.filter(is_active=True).order_by("price_paise")
+        usage = plan_usage(partner)
+        settings_row = get_settings()
         data = {
-            "subscription": StaySubscriptionSerializer(sub).data if sub else None,
-            "available_plans": StaySubscriptionPlanSerializer(plans, many=True).data,
-            "live_properties_count": live_count,
-            "max_properties": max_props,
+            "subscription": sub,
+            "available_plans": plans,
+            "live_properties_count": usage["active_properties"],
+            "max_properties": usage["property_limit"] or 0,
+            "usage": usage,
+            "free_property_limit": settings_row.free_property_limit,
+            "free_room_limit": settings_row.free_room_limit,
+            "featured_slot_price_paise": settings_row.featured_slot_price_paise,
+            "featured_slot_days": settings_row.featured_slot_days,
+            "featured_options": featured_options(),
+            "trial_available": trial_available(partner),
+            "trial_days": settings_row.trial_days,
+            "trial_plan_name": settings_row.trial_plan.name if settings_row.trial_plan else "",
         }
         return Response(HostSubscriptionStatusSerializer(data).data)
 
@@ -1418,14 +1557,37 @@ class PartnerStaySubscriptionView(APIView):
         plan = get_object_or_404(
             StaySubscriptionPlan, id=ser.validated_data["plan_id"], is_active=True
         )
-        idempotency_key = (
-            request.headers.get("Idempotency-Key")
-            or f"stay-sub:{partner.id}:{plan.id}:{timezone.now().timestamp()}"
+        idempotency_key = request.headers.get("Idempotency-Key") or (
+            f"{plan.id}:{timezone.now().timestamp()}"
         )
         try:
             sub = start_stay_subscription_purchase(
-                host=partner, plan=plan, idempotency_key=str(idempotency_key)
+                host=partner,
+                plan=plan,
+                idempotency_key=str(idempotency_key),
+                period=ser.validated_data["period"],
             )
+        except (StayStateError, PermissionError) as exc:
+            _raise_domain_error(exc)
+        return Response(StaySubscriptionSerializer(sub).data, status=status.HTTP_201_CREATED)
+
+
+class PartnerStayTrialView(APIView):
+    """Start the one free trial of the configured plan."""
+
+    permission_classes = (IsPartnerUser,)
+
+    @extend_schema(
+        operation_id="partner_stays_trial_start",
+        request=None,
+        responses={201: StaySubscriptionSerializer},
+    )
+    def post(self, request: Any) -> Response:
+        from apps.stay.services import start_stay_trial  # noqa: PLC0415
+
+        partner = _partner(request.user)
+        try:
+            sub = start_stay_trial(host=partner)
         except (StayStateError, PermissionError) as exc:
             _raise_domain_error(exc)
         return Response(StaySubscriptionSerializer(sub).data, status=status.HTTP_201_CREATED)

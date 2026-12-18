@@ -59,7 +59,7 @@ def reconcile_booking_group_dispatch() -> int:
     retry_backoff=True,
     retry_kwargs={"max_retries": 3},
 )
-def dispatch_instant_booking_task(_self: object, booking_id: str) -> dict[str, Any]:
+def dispatch_instant_booking_task(_self: object, booking_id: str) -> dict[str, Any]:  # noqa: PLR0911
     """Start sequential Instant dispatch for a booking."""
 
     with transaction.atomic():
@@ -217,9 +217,7 @@ def _send_dispatch_offer_mobile_push(*, offer: Any, devices: list[Any]) -> dict[
     if not devices or offer.partner.user_id is None:
         return {}
 
-    from apps.mobile.services import deliver_push_intent
-    from apps.notifications.models import NotificationIntent
-    from apps.notifications.services import request_notification
+    from apps.mobile.services import deliver_push_intent  # noqa: PLC0415 - import cycle
 
     log_extra = {
         "offer_id": str(offer.id),
@@ -257,11 +255,6 @@ def _send_dispatch_offer_mobile_push(*, offer: Any, devices: list[Any]) -> dict[
 
 def _finish_mobile_only_dispatch(*, offer: Any, mobile: dict[str, Any]) -> dict[str, Any]:
     """Settle an offer whose only delivery was the mobile app push."""
-    from django.db import transaction
-    from django.utils import timezone
-
-    from apps.assignments.models import DispatchOffer
-
     if not mobile:
         with transaction.atomic():
             offer.status = DispatchOffer.Status.FAILED

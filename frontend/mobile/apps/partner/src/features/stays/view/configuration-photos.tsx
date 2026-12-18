@@ -24,7 +24,6 @@ export function RoomPhotos({ unit, urls, onChange, onBusyChange }: { unit?: Stay
     try {
       const next = [...urls];
       for (const asset of picked) {
-        if (asset.fileSize && asset.fileSize > 10 * 1024 * 1024) throw new Error("JPG, PNG or WebP, up to 10 MB each.");
         const uploaded = await uploadConfigurationPhoto(asset);
         if (unit) { await addPartnerStayUnitMedia(unit.id, uploaded.url); await refreshRooms(client); }
         else { next.push(uploaded.url); onChange([...next]); }

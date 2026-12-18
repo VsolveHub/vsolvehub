@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ToastProvider } from "@vsolve/ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -61,7 +62,9 @@ function renderDetail() {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <ReviewDetail applicationId="app-1" />
+      <ToastProvider>
+        <ReviewDetail applicationId="app-1" />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }

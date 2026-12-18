@@ -8,6 +8,7 @@ provider (Cloudflare R2 or Supabase), not one per app. On R2 each "bucket" is a 
 the one private bucket.
 """
 
+import contextlib
 import hashlib
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -356,7 +357,7 @@ class LocalDocumentStorage:
         upload_url = f"{backend_url}/api/v1/dev-storage/{self.bucket}/{object_key}"
         return SignedUpload(
             upload_url=upload_url,
-            upload_token="local-dev-token",
+            upload_token="local-dev-token",  # noqa: S106 - local dev storage only
             resumable_url=upload_url,
             expires_at=timezone.now() + SIGNED_UPLOAD_LIFETIME,
         )
@@ -378,10 +379,8 @@ class LocalDocumentStorage:
         meta_path = path.with_suffix(path.suffix + ".meta")
         content_type = "application/octet-stream"
         if meta_path.is_file():
-            try:
+            with contextlib.suppress(OSError, UnicodeDecodeError):
                 content_type = meta_path.read_text(encoding="utf-8").strip()
-            except Exception:
-                pass
 
         return VerifiedObject(
             size_bytes=size,

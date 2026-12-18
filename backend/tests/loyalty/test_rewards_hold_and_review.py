@@ -317,7 +317,7 @@ def test_ops_review_endpoints_and_customer_ledger() -> None:
 
     listed = client.get("/api/v1/ops/referral/attributions/?status=REWARDED")
     assert listed.status_code == HTTPStatus.OK
-    assert [row["id"] for row in listed.json()] == [str(attribution.id)]
+    assert [row["id"] for row in listed.json()["results"]] == [str(attribution.id)]
 
     reversed_ = client.post(
         f"/api/v1/ops/referral/attributions/{attribution.id}/reverse/",

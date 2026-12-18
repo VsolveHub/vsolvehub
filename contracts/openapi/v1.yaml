@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Vsolve Hub API
-  version: 1.146.0
+  version: 1.152.0
   description: Authoritative API for Vsolve Hub customer, partner and operations clients.
 paths:
   /api/v1/addresses/:
@@ -3075,82 +3075,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/WalletTransactionPage'
           description: ''
-  /api/v1/dev-storage/{bucket}/{object_key}:
-    get:
-      operationId: dev_storage_retrieve
-      description: |-
-        Local development storage endpoint for signed PUT uploads and GET downloads.
-
-        Enabled only in development/local mode when settings.DEBUG is True.
-      parameters:
-      - in: path
-        name: bucket
-        schema:
-          type: string
-        required: true
-      - in: path
-        name: object_key
-        schema:
-          type: string
-        required: true
-      tags:
-      - dev-storage
-      security:
-      - cookieAuth: []
-      - {}
-      responses:
-        '200':
-          description: No response body
-    put:
-      operationId: dev_storage_update
-      description: |-
-        Local development storage endpoint for signed PUT uploads and GET downloads.
-
-        Enabled only in development/local mode when settings.DEBUG is True.
-      parameters:
-      - in: path
-        name: bucket
-        schema:
-          type: string
-        required: true
-      - in: path
-        name: object_key
-        schema:
-          type: string
-        required: true
-      tags:
-      - dev-storage
-      security:
-      - cookieAuth: []
-      - {}
-      responses:
-        '200':
-          description: No response body
-  /api/v1/dev/mobile/test-push/:
-    post:
-      operationId: dev_mobile_test_push_create
-      description: 'Local development only: verify mobile Expo push delivery to a
-        user''s devices.'
-      tags:
-      - dev
-      responses:
-        '200':
-          description: No response body
   /api/v1/dev/onesignal/test-push/:
     post:
       operationId: dev_onesignal_test_push_create
-      description: |-
-        Local development only: send a test push to yourself.
-
-        Exists only while `DEBUG` is on — never by an environment label, which once defaulted it open
-        — and only to the signed-in caller, so it can never be used to push to someone else.
+      description: Development only. Answers 404 unless the server runs with DEBUG
+        on.
       tags:
       - dev
       security:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/engagement-amendments/{engagement_amendment_id}/accept/:
     post:
       operationId: m2_engagement_amendment_decide
@@ -6328,6 +6283,50 @@ paths:
                 items:
                   $ref: '#/components/schemas/ListingSummary'
           description: ''
+  /api/v1/me/stay-contact-balance:
+    get:
+      operationId: me_stay_contact_balance
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayContactBalance'
+          description: ''
+  /api/v1/me/stay-contact-plans:
+    post:
+      operationId: me_stay_contact_plans_purchase
+      description: |-
+        Pay for a plan from a property page. The property unlocks when the payment is captured.
+
+        Open Razorpay with ``payment_attempt_id`` (``GET /payment-attempts/{id}/``).
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartContactPlanPurchaseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StartContactPlanPurchaseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StartContactPlanPurchaseRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayContactPass'
+          description: ''
   /api/v1/me/stay-enquiries:
     get:
       operationId: me_stay_enquiries_retrieve
@@ -6434,6 +6433,61 @@ paths:
               schema:
                 $ref: '#/components/schemas/StayReservation'
           description: ''
+  /api/v1/me/stay-unlocks:
+    get:
+      operationId: me_stay_unlocks_list
+      description: Every property this customer unlocked, with the owner's details.
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyStayUnlockPage'
+          description: ''
+  /api/v1/me/stay-unlocks/{unlock_id}/flag:
+    post:
+      operationId: me_stay_unlocks_flag
+      description: Report a wrong or unreachable number. Operations checks it and
+        may replace the credit.
+      parameters:
+      - in: path
+        name: unlock_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlagUnlockRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FlagUnlockRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FlagUnlockRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyStayUnlock'
+          description: ''
   /api/v1/me/stay-visits:
     get:
       operationId: me_stay_visits_retrieve
@@ -6474,6 +6528,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StayVisit'
+          description: ''
+  /api/v1/me/stays/contact-packages:
+    get:
+      operationId: me_stays_contact_packages_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContactPurchase'
+          description: ''
+  /api/v1/me/stays/documents/{document_id}/pdf:
+    get:
+      operationId: me_stays_documents_pdf_retrieve
+      parameters:
+      - in: path
+        name: document_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
           description: ''
   /api/v1/mobile/app-config/:
     get:
@@ -8364,6 +8456,73 @@ paths:
               schema:
                 $ref: '#/components/schemas/Offer'
           description: ''
+  /api/v1/operations/coins/:
+    get:
+      operationId: operations_coins_list
+      description: Every customer who was ever given coins, most usable coins first.
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Name or mobile.
+      - in: query
+        name: state
+        schema:
+          type: string
+          enum:
+          - all
+          - expiring
+          - usable
+          - waiting
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsCoinPage'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/operations/coins/summary/:
+    get:
+      operationId: operations_coins_summary
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsCoinSummary'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/operations/commercial-policies/:
     get:
       operationId: m2_operations_commercial_policy_list
@@ -9236,6 +9395,45 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
+  /api/v1/operations/customers/{customer_id}/wallet/:
+    get:
+      operationId: operations_customer_wallet_list
+      description: One customer's full wallet history, newest first.
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: path
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsWalletEntryPage'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/operations/engagements/{engagement_id}/project/:
     get:
       operationId: m2_operations_project_read
@@ -9338,6 +9536,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/operations/financial-exceptions/:
+    get:
+      operationId: operations_financial_exceptions_retrieve
+      parameters:
+      - in: query
+        name: code
+        schema:
+          type: string
+      - in: query
+        name: cursor
+        schema:
+          type: string
+      - in: query
+        name: kind
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancialAlertPage'
+          description: ''
+  /api/v1/operations/financial-exceptions/{alert_id}/resolve:
+    post:
+      operationId: operations_financial_exceptions_resolve_create
+      parameters:
+      - in: path
+        name: alert_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - operations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveFinancialAlertRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResolveFinancialAlertRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResolveFinancialAlertRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancialAlert'
           description: ''
   /api/v1/operations/fulfilment-units/{unit_id}/dispatch-explanation/:
     get:
@@ -11253,7 +11515,12 @@ paths:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/operations/payout-batches/{id}/bank-export.xlsx:
     get:
       operationId: operations_payout_batches_bank_export.xlsx_retrieve
@@ -11270,7 +11537,12 @@ paths:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/operations/privacy-requests/:
     get:
       operationId: operations_privacy_requests_list
@@ -11877,6 +12149,26 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/OperationsRecruitmentNeed'
+          description: ''
+  /api/v1/operations/referrals/summary/:
+    get:
+      operationId: operations_referrals_summary
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsReferralSummary'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
           description: ''
   /api/v1/operations/refunds/:
     get:
@@ -13315,6 +13607,76 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
           description: ''
+  /api/v1/operations/wallets/:
+    get:
+      operationId: operations_wallets_list
+      description: Every wallet, highest balance first.
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Name or mobile number.
+      - in: query
+        name: state
+        schema:
+          type: string
+          enum:
+          - all
+          - attention
+          - failed
+          - on_hold
+          - pending
+          - positive
+          - zero
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsWalletPage'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
+  /api/v1/operations/wallets/summary/:
+    get:
+      operationId: operations_wallets_summary
+      tags:
+      - Operations
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsWalletSummary'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/operations/withdrawals/:
     get:
       operationId: operations_withdrawals_list
@@ -13784,8 +14146,7 @@ paths:
   /api/v1/ops/coupons/{coupon_id}/activate/:
     post:
       operationId: ops_coupons_activate_create
-      description: Stopping a coupon needs no step-up, so spending can be stopped
-        at once.
+      description: The type of the None singleton.
       parameters:
       - in: path
         name: coupon_id
@@ -13813,8 +14174,7 @@ paths:
   /api/v1/ops/coupons/{coupon_id}/end/:
     post:
       operationId: ops_coupons_end_create
-      description: Stopping a coupon needs no step-up, so spending can be stopped
-        at once.
+      description: The type of the None singleton.
       parameters:
       - in: path
         name: coupon_id
@@ -13842,8 +14202,7 @@ paths:
   /api/v1/ops/coupons/{coupon_id}/pause/:
     post:
       operationId: ops_coupons_pause_create
-      description: Stopping a coupon needs no step-up, so spending can be stopped
-        at once.
+      description: The type of the None singleton.
       parameters:
       - in: path
         name: coupon_id
@@ -13871,8 +14230,7 @@ paths:
   /api/v1/ops/coupons/{coupon_id}/resume/:
     post:
       operationId: ops_coupons_resume_create
-      description: Stopping a coupon needs no step-up, so spending can be stopped
-        at once.
+      description: The type of the None singleton.
       parameters:
       - in: path
         name: coupon_id
@@ -14543,7 +14901,7 @@ paths:
       operationId: ops_referral_attributions_retrieve
       description: |-
         Referral review queue. Filter with `?status=PENDING|QUALIFIED|REWARDED|INELIGIBLE|REVERSED`
-        and `?phone=` (referrer or referee).
+        and search either person with `?q=` (name or mobile number).
       parameters:
       - in: query
         name: cursor
@@ -14551,9 +14909,10 @@ paths:
           type: string
         description: Opaque page cursor from `next`.
       - in: query
-        name: phone
+        name: q
         schema:
           type: string
+        description: Name or mobile number.
       - in: query
         name: status
         schema:
@@ -14792,14 +15151,20 @@ paths:
           description: ''
   /api/v1/ops/rentals/disputes:
     get:
-      operationId: ops_rentals_disputes_retrieve
+      operationId: ops_rentals_disputes_list
       tags:
       - ops
       security:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OpsRentalDispute'
+          description: ''
   /api/v1/ops/rentals/disputes/{booking_id}/decision:
     post:
       operationId: ops_rentals_disputes_decision_create
@@ -14812,11 +15177,33 @@ paths:
         required: true
       tags:
       - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsRentalDisputeDecisionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpsRentalDisputeDecisionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpsRentalDisputeDecisionRequest'
+        required: true
       security:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsRentalDispute'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: ''
   /api/v1/ops/rentals/money:
     get:
       operationId: ops_rentals_money_retrieve
@@ -15320,7 +15707,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PropertyPage'
+                $ref: '#/components/schemas/OpsPropertyPage'
           description: ''
   /api/v1/ops/stays/{property_id}/moderate:
     post:
@@ -15353,7 +15740,159 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Property'
+                $ref: '#/components/schemas/OpsProperty'
+          description: ''
+  /api/v1/ops/stays/bookings:
+    get:
+      operationId: ops_stays_bookings_list
+      description: Every offline booking, for resolving issues.
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: query
+        name: property_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Guest name or phone, property title, or room number.
+      - in: query
+        name: tab
+        schema:
+          type: string
+        description: 'current (booked: upcoming and ongoing), past (completed, cancelled,
+          no-show) or all. Default current.'
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayBookingPage'
+          description: ''
+  /api/v1/ops/stays/bookings/{booking_id}/{action}:
+    post:
+      operationId: ops_stays_booking_action
+      description: Same actions as the host, with a required ``reason``. Audited;
+        host and guest are told.
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: booking_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsBookingActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpsBookingActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpsBookingActionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayBooking'
+          description: ''
+  /api/v1/ops/stays/contact-plans:
+    get:
+      operationId: ops_stay_contact_plans_list
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OpsStayContactPlan'
+          description: ''
+    post:
+      operationId: ops_stay_contact_plans_create
+      tags:
+      - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsStayContactPlanRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpsStayContactPlanRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpsStayContactPlanRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayContactPlan'
+          description: ''
+  /api/v1/ops/stays/contact-plans/{plan_id}:
+    patch:
+      operationId: ops_stay_contact_plans_update
+      description: Price changes apply to new purchases only; passes already bought
+        keep what they got.
+      parameters:
+      - in: path
+        name: plan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedOpsStayContactPlanRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedOpsStayContactPlanRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedOpsStayContactPlanRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayContactPlan'
           description: ''
   /api/v1/ops/stays/enquiries:
     get:
@@ -15374,6 +15913,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OpsStayEnquiryPage'
+          description: ''
+  /api/v1/ops/stays/monetization-settings:
+    get:
+      operationId: ops_stay_monetization_settings_retrieve
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayMonetizationSettings'
+          description: ''
+    patch:
+      operationId: ops_stay_monetization_settings_update
+      tags:
+      - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStayMonetizationSettingsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedStayMonetizationSettingsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedStayMonetizationSettingsRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayMonetizationSettings'
           description: ''
   /api/v1/ops/stays/money:
     get:
@@ -15432,6 +16009,28 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/MoneyPayment'
+          description: ''
+  /api/v1/ops/stays/pricing-history:
+    get:
+      operationId: ops_stay_pricing_history_list
+      description: 'Every change to Stays prices, limits and tax settings: who, when,
+        old and new value.'
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayPricingChangePage'
           description: ''
   /api/v1/ops/stays/reservations:
     get:
@@ -15495,6 +16094,140 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StayReservation'
+          description: ''
+  /api/v1/ops/stays/reviews:
+    get:
+      operationId: ops_stays_reviews_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: query
+        name: property_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: PUBLISHED or HIDDEN
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayReviewPage'
+          description: ''
+  /api/v1/ops/stays/reviews/{review_id}/{action}:
+    post:
+      operationId: ops_stays_review_action
+      description: '``hide`` (reason required) or ``restore`` a review.'
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsReviewActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OpsReviewActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OpsReviewActionRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayReview'
+          description: ''
+  /api/v1/ops/stays/subscriptions:
+    get:
+      operationId: ops_stay_subscriptions_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStaySubscriptionPage'
+          description: ''
+  /api/v1/ops/stays/unlocks:
+    get:
+      operationId: ops_stay_unlocks_list
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: query
+        name: flagged
+        schema:
+          type: boolean
+        description: 'true: only contacts a customer reported as wrong.'
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayUnlockPage'
+          description: ''
+  /api/v1/ops/stays/unlocks/{unlock_id}/replace-credit:
+    post:
+      operationId: ops_stay_unlocks_replace_credit
+      parameters:
+      - in: path
+        name: unlock_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - ops
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsStayUnlock'
           description: ''
   /api/v1/ops/stories/:
     get:
@@ -18335,7 +19068,11 @@ paths:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchOffer'
+          description: ''
   /api/v1/partner/dispatch-offers/{offer_id}/accept/:
     post:
       operationId: partner_dispatch_offers_accept_create
@@ -18353,7 +19090,11 @@ paths:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchOffer'
+          description: ''
   /api/v1/partner/dispatch-offers/{offer_id}/decline/:
     post:
       operationId: partner_dispatch_offers_decline_create
@@ -18371,7 +19112,11 @@ paths:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchOffer'
+          description: ''
   /api/v1/partner/earnings/:
     get:
       operationId: partner_earnings_retrieve
@@ -21177,6 +21922,127 @@ paths:
                 items:
                   $ref: '#/components/schemas/PartnerSkillOption'
           description: ''
+  /api/v1/partner/stays/bookings:
+    get:
+      operationId: partner_stays_bookings_list
+      description: 'GET: the host''s bookings (enquiry, visit and manual). POST: add
+        a manual booking.'
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: query
+        name: property_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: tab
+        schema:
+          type: string
+        description: 'current (booked: upcoming and ongoing), past (completed, cancelled,
+          no-show) or all. Default current.'
+      tags:
+      - partner
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerStayBookingPage'
+          description: ''
+    post:
+      operationId: partner_stays_bookings_create
+      description: 'GET: the host''s bookings (enquiry, visit and manual). POST: add
+        a manual booking.'
+      tags:
+      - partner
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualBookingCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ManualBookingCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ManualBookingCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayBooking'
+          description: ''
+  /api/v1/partner/stays/bookings/{booking_id}/{action}:
+    post:
+      operationId: partner_stays_booking_action
+      description: '``extend`` / ``set_move_out`` (with ``check_out``), ``complete``,
+        ``cancel``, ``no-show``.'
+      parameters:
+      - in: path
+        name: action
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: booking_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - partner
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BookingActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BookingActionRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayBooking'
+          description: ''
+  /api/v1/partner/stays/documents/{document_id}/pdf:
+    get:
+      operationId: partner_stays_documents_pdf_retrieve
+      parameters:
+      - in: path
+        name: document_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - partner
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/partner/stays/enquiries:
     get:
       operationId: partner_stays_enquiries_retrieve
@@ -21290,6 +22156,79 @@ paths:
               schema:
                 $ref: '#/components/schemas/PartnerStayEnquiry'
           description: ''
+  /api/v1/partner/stays/featured-slots:
+    get:
+      operationId: partner_stays_featured_slots_list
+      tags:
+      - partner
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StayFeaturedSlot'
+          description: ''
+    post:
+      operationId: partner_stays_featured_slots_purchase
+      tags:
+      - partner
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartFeaturedSlotPurchaseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StartFeaturedSlotPurchaseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StartFeaturedSlotPurchaseRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayFeaturedSlot'
+          description: ''
+  /api/v1/partner/stays/featured-slots/{slot_id}/assign:
+    post:
+      operationId: partner_stays_featured_slots_assign
+      parameters:
+      - in: path
+        name: slot_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - partner
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignFeaturedSlotRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssignFeaturedSlotRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssignFeaturedSlotRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayFeaturedSlot'
+          description: ''
   /api/v1/partner/stays/looks/{look_id}:
     patch:
       operationId: partner_stays_looks_partial_update
@@ -21373,6 +22312,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UnitMedia'
+          description: ''
+  /api/v1/partner/stays/payments:
+    get:
+      operationId: partner_stays_payments
+      description: 'What the host has paid: plans and featured slots, newest first
+        (at most 100).'
+      tags:
+      - partner
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HostPayment'
           description: ''
   /api/v1/partner/stays/photos:
     post:
@@ -21985,6 +22942,21 @@ paths:
             schema:
               $ref: '#/components/schemas/StartStaySubscriptionPurchaseRequest'
         required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaySubscription'
+          description: ''
+  /api/v1/partner/stays/subscription/trial:
+    post:
+      operationId: partner_stays_trial_start
+      description: Start the one free trial of the configured plan.
+      tags:
+      - partner
       security:
       - cookieAuth: []
       responses:
@@ -26553,9 +27525,45 @@ paths:
         schema:
           type: boolean
       - in: query
+        name: amenities
+        schema:
+          type: string
+        description: 'Comma-separated: wifi, parking, lift, power_backup, laundry,
+          ...'
+      - in: query
+        name: attached_bathroom
+        schema:
+          type: boolean
+        description: Only rooms with an attached bathroom.
+      - in: query
+        name: available_now
+        schema:
+          type: boolean
+        description: Only listings with a free room that can be moved into today.
+      - in: query
+        name: check_in
+        schema:
+          type: string
+          format: date
+        description: Move-in. Only room types with a room or bed free from then.
+      - in: query
+        name: check_out
+        schema:
+          type: string
+          format: date
+        description: Move-out (the leaving day). Without it, free from move-in on.
+      - in: query
         name: food
         schema:
           type: boolean
+      - in: query
+        name: furnishing
+        schema:
+          type: string
+          enum:
+          - furnished
+          - semi
+          - unfurnished
       - in: query
         name: lat
         schema:
@@ -26563,6 +27571,11 @@ paths:
           format: double
         description: 'Searched point. Send with `lng`: results are listings within
           25 km, nearest first, with `distance_km` set.'
+      - in: query
+        name: layout
+        schema:
+          type: string
+        description: A flat or room layout, such as "1 RK" or "2 BHK".
       - in: query
         name: limit
         schema:
@@ -26608,6 +27621,8 @@ paths:
         name: sort
         schema:
           type: string
+        description: newest, price_asc, price_desc or rating_desc. With a place or
+          Near Me, nearest first.
       - in: query
         name: tenant_preference
         schema:
@@ -26647,6 +27662,83 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Property'
+          description: ''
+  /api/v1/stays/{property_id}/contact:
+    get:
+      operationId: stays_contact_retrieve
+      description: What the Contact Owner button should do, and the owner's details
+        once unlocked.
+      parameters:
+      - in: path
+        name: property_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stays
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayContact'
+          description: ''
+  /api/v1/stays/{property_id}/reviews:
+    get:
+      operationId: stays_reviews_list
+      description: A property's published reviews, newest first, 10 a page.
+      parameters:
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Opaque page cursor from `next`.
+      - in: path
+        name: property_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stays
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayReviewPage'
+          description: ''
+  /api/v1/stays/{property_id}/unlock:
+    post:
+      operationId: stays_contact_unlock
+      description: |-
+        Spend a free contact or a plan credit on this property. Repeating it costs nothing.
+
+        ``contact_plan_required`` means the customer has nothing left: show the plans.
+      parameters:
+      - in: path
+        name: property_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stays
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StayContact'
           description: ''
   /api/v1/stays/{property_id}/visit-slots:
     get:
@@ -26730,6 +27822,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StayBookingQuote'
+          description: ''
+  /api/v1/stays/contact-plans:
+    get:
+      operationId: stays_contact_plans_list
+      tags:
+      - stays
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StayContactPlan'
           description: ''
   /api/v1/stays/enquire:
     post:
@@ -27453,7 +28562,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
         source:
-          $ref: '#/components/schemas/SourceEnum'
+          $ref: '#/components/schemas/AddressSourceEnum'
         confirmed_at:
           type: string
           format: date-time
@@ -27527,7 +28636,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
         source:
-          $ref: '#/components/schemas/SourceEnum'
+          $ref: '#/components/schemas/AddressSourceEnum'
         is_default:
           type: boolean
       required:
@@ -27539,6 +28648,14 @@ components:
       - longitude
       - postal_code
       - state
+    AddressSourceEnum:
+      enum:
+      - MANUAL
+      - REVERSE_GEOCODED
+      type: string
+      description: |-
+        * `MANUAL` - Manual
+        * `REVERSE_GEOCODED` - Reverse geocoded
     AllowedActionsEnum:
       enum:
       - MARK_EN_ROUTE
@@ -27913,6 +29030,16 @@ components:
         * `A7_RENTAL` - A7 rental
         * `A9_STAY` - A9 stay
         * `A10_LISTING` - A10 listing
+    AssignFeaturedSlotRequest:
+      type: object
+      properties:
+        property_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Null empties the slot.
+      required:
+      - property_id
     AssignedProfessional:
       type: object
       description: |-
@@ -28369,6 +29496,13 @@ components:
       - partner_id
       - reservation_id
       - scheduled_start
+    BookingActionRequest:
+      type: object
+      properties:
+        check_out:
+          type: string
+          format: date
+          nullable: true
     BookingCancellationResult:
       type: object
       properties:
@@ -31382,6 +32516,22 @@ components:
           type: string
           format: uuid
           nullable: true
+        bed:
+          type: integer
+          maximum: 50
+          minimum: 1
+          nullable: true
+        check_in:
+          type: string
+          format: date
+          nullable: true
+        check_out:
+          type: string
+          format: date
+          nullable: true
+        open_ended:
+          type: boolean
+          default: false
     ConfirmationPolicyEnum:
       enum:
       - ALL_OR_NOTHING
@@ -31485,6 +32635,48 @@ components:
       - message
       - name
       - topic
+    ContactPurchase:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        package:
+          type: string
+          default: Contact package
+        contacts_left:
+          type: integer
+          description: Credits the customer can still use. An expired or unpaid pass
+            has none.
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_usable:
+          type: boolean
+          description: 'Whether the credits can still be spent: an active pass that
+            has not run out its time.'
+          readOnly: true
+        amount_paise:
+          type: integer
+        paid_at:
+          type: string
+          format: date-time
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayDocumentSummary'
+          readOnly: true
+      required:
+      - amount_paise
+      - contacts_left
+      - documents
+      - expires_at
+      - id
+      - is_usable
+      - paid_at
     ContentTypeEnum:
       enum:
       - image/jpeg
@@ -31787,6 +32979,11 @@ components:
         cancellation_policy_text:
           type: string
           default: ''
+        address:
+          type: string
+          default: ''
+          description: Full address. Shown to a guest only after they unlock the contact.
+          maxLength: 300
         house_rules:
           type: string
           default: ''
@@ -34079,6 +35276,74 @@ components:
       - server_now
       - unit_status
       - unit_version
+    DispatchOffer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/DispatchOfferStatusEnum'
+          readOnly: true
+        attempt_number:
+          type: integer
+          readOnly: true
+        offered_at:
+          type: string
+          format: date-time
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+        responded_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        remaining_seconds:
+          type: integer
+          readOnly: true
+        server_now:
+          type: string
+          readOnly: true
+        booking:
+          type: string
+          readOnly: true
+      required:
+      - attempt_number
+      - booking
+      - expires_at
+      - id
+      - offered_at
+      - remaining_seconds
+      - responded_at
+      - server_now
+      - status
+    DispatchOfferStatusEnum:
+      enum:
+      - PENDING
+      - SENDING
+      - SENT
+      - ACCEPTED
+      - DECLINED
+      - FAILED
+      - EXPIRED
+      - CANCELLED
+      - SKIPPED
+      type: string
+      description: |-
+        * `PENDING` - Pending
+        * `SENDING` - Sending
+        * `SENT` - Sent
+        * `ACCEPTED` - Accepted
+        * `DECLINED` - Declined
+        * `FAILED` - Failed
+        * `EXPIRED` - Expired
+        * `CANCELLED` - Cancelled
+        * `SKIPPED` - Skipped
     DispatchReservation:
       type: object
       properties:
@@ -35864,6 +37129,101 @@ components:
           description: Book for later. Empty means now. Not for Pick up & Drop.
       required:
       - pickup
+    FinancialAlert:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          $ref: '#/components/schemas/FinancialAlertKindEnum'
+        code:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+        status:
+          $ref: '#/components/schemas/StatusD1aEnum'
+        title:
+          type: string
+          readOnly: true
+        context: {}
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        resolved_by:
+          type: string
+          format: uuid
+          nullable: true
+        resolution_note:
+          type: string
+        payment_purpose:
+          type: string
+          default: ''
+        payment_amount_paise:
+          type: integer
+          default: 0
+        refund_amount_paise:
+          type: integer
+          default: 0
+        parties:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+      required:
+      - code
+      - created_at
+      - id
+      - kind
+      - parties
+      - title
+    FinancialAlertKindEnum:
+      enum:
+      - CAPTURE_WITHOUT_CAPACITY
+      - PROVIDER_AMBIGUITY
+      - REFUND_FAILED
+      - AMOUNT_MISMATCH
+      - CHARGEBACK
+      - RECONCILIATION_MISMATCH
+      type: string
+      description: |-
+        * `CAPTURE_WITHOUT_CAPACITY` - Capture without capacity
+        * `PROVIDER_AMBIGUITY` - Provider ambiguity
+        * `REFUND_FAILED` - Refund failed
+        * `AMOUNT_MISMATCH` - Amount mismatch
+        * `CHARGEBACK` - Chargeback
+        * `RECONCILIATION_MISMATCH` - Reconciliation mismatch
+    FinancialAlertPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FinancialAlert'
+      required:
+      - next
+      - previous
+      - results
+    FlagUnlockRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 240
     FulfilmentPlan:
       type: object
       properties:
@@ -36523,6 +37883,107 @@ components:
       description: |-
         * `INDIVIDUAL` - For myself or my home
         * `BUSINESS` - For my business
+    HostPayment:
+      type: object
+      description: 'One payment a host made to the platform: a plan or a featured
+        slot.'
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoice_number:
+          type: string
+          nullable: true
+        document_id:
+          type: string
+          format: uuid
+          nullable: true
+        base_paise:
+          type: integer
+        gst_paise:
+          type: integer
+        credit_notes:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        kind:
+          $ref: '#/components/schemas/HostPaymentKindEnum'
+        item:
+          type: string
+        detail:
+          type: string
+        amount_paise:
+          type: integer
+        refunded_paise:
+          type: integer
+        paid_at:
+          type: string
+          format: date-time
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+        reference:
+          type: string
+      required:
+      - amount_paise
+      - base_paise
+      - credit_notes
+      - detail
+      - document_id
+      - ends_at
+      - gst_paise
+      - id
+      - invoice_number
+      - item
+      - kind
+      - paid_at
+      - reference
+      - refunded_paise
+      - starts_at
+      - status
+    HostPaymentKindEnum:
+      enum:
+      - PLAN
+      - FEATURED_SLOT
+      type: string
+      description: |-
+        * `PLAN` - PLAN
+        * `FEATURED_SLOT` - FEATURED_SLOT
+    HostPlanUsage:
+      type: object
+      properties:
+        active_properties:
+          type: integer
+        property_limit:
+          type: integer
+          nullable: true
+          description: Null means no limit.
+        active_rooms:
+          type: integer
+          description: Rooms across the host's live properties.
+        room_limit:
+          type: integer
+          nullable: true
+          description: Null means no limit.
+        featured_slots:
+          type: integer
+        featured_slots_assigned:
+          type: integer
+      required:
+      - active_properties
+      - active_rooms
+      - featured_slots
+      - featured_slots_assigned
+      - property_limit
+      - room_limit
     HostStaySummary:
       type: object
       properties:
@@ -36583,11 +38044,41 @@ components:
           type: integer
         max_properties:
           type: integer
+        usage:
+          $ref: '#/components/schemas/HostPlanUsage'
+        free_property_limit:
+          type: integer
+        free_room_limit:
+          type: integer
+        featured_slot_price_paise:
+          type: integer
+        featured_slot_days:
+          type: integer
+        featured_options:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayFeaturedOption'
+        trial_available:
+          type: boolean
+          description: The one free trial is still unused.
+        trial_days:
+          type: integer
+        trial_plan_name:
+          type: string
       required:
       - available_plans
+      - featured_options
+      - featured_slot_days
+      - featured_slot_price_paise
+      - free_property_limit
+      - free_room_limit
       - live_properties_count
       - max_properties
       - subscription
+      - trial_available
+      - trial_days
+      - trial_plan_name
+      - usage
     IconKeyEnum:
       enum:
       - service
@@ -37394,6 +38885,30 @@ components:
         * `SERVICE_AREA` - One service area
         * `SERVICE` - One service
         * `M2_PURCHASES` - New M2 purchases
+    Kind32bEnum:
+      enum:
+      - TOP_UP
+      - CHECKOUT_DEBIT
+      - CHECKOUT_RELEASE
+      - REFUND_CREDIT
+      - REFERRAL_CREDIT
+      - ADJUSTMENT
+      type: string
+      description: |-
+        * `TOP_UP` - Top up
+        * `CHECKOUT_DEBIT` - Checkout debit
+        * `CHECKOUT_RELEASE` - Checkout release
+        * `REFUND_CREDIT` - Refund credit
+        * `REFERRAL_CREDIT` - Referral credit
+        * `ADJUSTMENT` - Adjustment
+    Kind6cdEnum:
+      enum:
+      - INVOICE
+      - CREDIT_NOTE
+      type: string
+      description: |-
+        * `INVOICE` - Invoice
+        * `CREDIT_NOTE` - Credit note
     Kind6fdEnum:
       enum:
       - EARN_PROMISE
@@ -38258,6 +39773,47 @@ components:
           readOnly: true
       required:
       - updated_at
+    ManualBookingCreateRequest:
+      type: object
+      description: Room, bed and dates of a new booking. ``check_out`` empty = open-ended
+        monthly stay.
+      properties:
+        room_id:
+          type: string
+          format: uuid
+        bed:
+          type: integer
+          maximum: 50
+          minimum: 1
+          nullable: true
+        check_in:
+          type: string
+          format: date
+        check_out:
+          type: string
+          format: date
+          nullable: true
+        property_id:
+          type: string
+          format: uuid
+        guest_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        guest_phone:
+          type: string
+          minLength: 1
+          maxLength: 20
+        note:
+          type: string
+          default: ''
+          maxLength: 480
+      required:
+      - check_in
+      - guest_name
+      - guest_phone
+      - property_id
+      - room_id
     ManualOfferRequest:
       type: object
       properties:
@@ -38282,15 +39838,38 @@ components:
           default: false
     MarkRoomBookedRequest:
       type: object
+      description: Book this room after a visit (``visit_id``) or for an offline guest
+        (name and mobile).
       properties:
         occupant_name:
           type: string
           default: ''
           maxLength: 120
+        guest_phone:
+          type: string
+          default: ''
+          maxLength: 20
         visit_id:
           type: string
           format: uuid
           nullable: true
+        bed:
+          type: integer
+          maximum: 50
+          minimum: 1
+          nullable: true
+        check_in:
+          type: string
+          format: date
+          nullable: true
+        check_out:
+          type: string
+          format: date
+          nullable: true
+        note:
+          type: string
+          default: ''
+          maxLength: 480
     Match:
       type: object
       properties:
@@ -38747,6 +40326,71 @@ components:
         * `DECLINED` - Customer cancelled or moved the visit
         * `EXPIRED` - Customer did not answer in time
         * `WITHDRAWN` - No longer needed
+    MyStayUnlock:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        property:
+          type: string
+          format: uuid
+        property_slug:
+          type: string
+          readOnly: true
+        public_title:
+          type: string
+          readOnly: true
+        still_listed:
+          type: boolean
+          readOnly: true
+        contact:
+          allOf:
+          - $ref: '#/components/schemas/StayOwnerContact'
+          readOnly: true
+        source:
+          $ref: '#/components/schemas/Source1a6Enum'
+        flagged_at:
+          type: string
+          format: date-time
+          nullable: true
+        credit_replaced_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - contact
+      - created_at
+      - id
+      - property
+      - property_slug
+      - public_title
+      - source
+      - still_listed
+    MyStayUnlockPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyStayUnlock'
+      required:
+      - next
+      - previous
+      - results
     Notification:
       type: object
       description: |-
@@ -40470,6 +42114,102 @@ components:
         * `QUALITY_SUPPORT` - Quality support
         * `SAFETY` - Restricted safety team
         * `FINANCE` - Finance Operations
+    OperationsCoinPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationsCoinRow'
+      required:
+      - next
+      - previous
+      - results
+    OperationsCoinRow:
+      type: object
+      properties:
+        customer_id:
+          type: string
+          format: uuid
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        phone_number:
+          type: string
+          readOnly: true
+        usable_coins:
+          type: integer
+          readOnly: true
+        waiting_coins:
+          type: integer
+          readOnly: true
+        used_coins:
+          type: integer
+          readOnly: true
+        expired_coins:
+          type: integer
+          readOnly: true
+        expiring_coins:
+          type: integer
+          readOnly: true
+      required:
+      - customer_id
+      - expired_coins
+      - expiring_coins
+      - full_name
+      - phone_number
+      - usable_coins
+      - used_coins
+      - waiting_coins
+    OperationsCoinSummary:
+      type: object
+      properties:
+        usable_coins:
+          type: integer
+        usable_customers:
+          type: integer
+        usable_value_paise:
+          type: integer
+          description: What the usable coins are worth at the current coin value.
+        waiting_coins:
+          type: integer
+          description: Given, but still in a waiting period or locked until more bookings.
+        waiting_customers:
+          type: integer
+        expiring_coins:
+          type: integer
+          description: Usable now, and gone within 30 days.
+        expiring_customers:
+          type: integer
+        given_this_month_coins:
+          type: integer
+        given_this_month_customers:
+          type: integer
+        used_this_month_coins:
+          type: integer
+        used_this_month_customers:
+          type: integer
+      required:
+      - expiring_coins
+      - expiring_customers
+      - given_this_month_coins
+      - given_this_month_customers
+      - usable_coins
+      - usable_customers
+      - usable_value_paise
+      - used_this_month_coins
+      - used_this_month_customers
+      - waiting_coins
+      - waiting_customers
     OperationsCoverageLite:
       type: object
       properties:
@@ -41752,6 +43492,37 @@ components:
       - skill_code
       - skill_name
       - target_partners
+    OperationsReferralSummary:
+      type: object
+      properties:
+        joined:
+          type: integer
+          description: Friends who signed up with a referral code.
+        waiting:
+          type: integer
+          description: Not completed a first booking yet.
+        on_the_way:
+          type: integer
+          description: Booked; the reward is not paid yet.
+        paid:
+          type: integer
+        paid_coins:
+          type: integer
+        paid_wallet_paise:
+          type: integer
+        rejected:
+          type: integer
+        reversed:
+          type: integer
+      required:
+      - joined
+      - on_the_way
+      - paid
+      - paid_coins
+      - paid_wallet_paise
+      - rejected
+      - reversed
+      - waiting
     OperationsRefundReviewDecisionEnum:
       enum:
       - APPROVED
@@ -42227,6 +43998,193 @@ components:
       required:
       - expected_version
       - target_status
+    OperationsWalletEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/Kind32bEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/Status4a3Enum'
+          readOnly: true
+        amount_paise:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        payment_reference:
+          type: string
+          readOnly: true
+          description: The provider's payment id, or its order id while nothing is
+            paid.
+        booking_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        failure_reason:
+          type: string
+          readOnly: true
+        needs_attention:
+          type: boolean
+          readOnly: true
+        adjusted_by:
+          type: string
+          readOnly: true
+          description: Who in Operations made this change. Blank for automatic entries.
+        notes:
+          type: string
+          readOnly: true
+      required:
+      - adjusted_by
+      - amount_paise
+      - booking_id
+      - created_at
+      - failure_reason
+      - id
+      - kind
+      - needs_attention
+      - notes
+      - payment_reference
+      - status
+    OperationsWalletEntryPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationsWalletEntry'
+      required:
+      - next
+      - previous
+      - results
+    OperationsWalletPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationsWalletRow'
+      required:
+      - next
+      - previous
+      - results
+    OperationsWalletRow:
+      type: object
+      properties:
+        customer_id:
+          type: string
+          format: uuid
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        phone_number:
+          type: string
+          readOnly: true
+        available_paise:
+          type: integer
+          readOnly: true
+        on_hold_paise:
+          type: integer
+          readOnly: true
+        added_paise:
+          type: integer
+          readOnly: true
+        spent_paise:
+          type: integer
+          readOnly: true
+        refunded_paise:
+          type: integer
+          readOnly: true
+        other_credits_paise:
+          type: integer
+          readOnly: true
+          description: Referral rewards and manual changes. Can be negative.
+        last_activity_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - added_paise
+      - available_paise
+      - customer_id
+      - full_name
+      - last_activity_at
+      - on_hold_paise
+      - other_credits_paise
+      - phone_number
+      - refunded_paise
+      - spent_paise
+    OperationsWalletSummary:
+      type: object
+      properties:
+        total_paise:
+          type: integer
+          description: 'Owed to customers: available plus on hold.'
+        funded_customers:
+          type: integer
+        added_this_month_paise:
+          type: integer
+        added_this_month_customers:
+          type: integer
+        spent_this_month_paise:
+          type: integer
+        spent_this_month_customers:
+          type: integer
+        on_hold_paise:
+          type: integer
+        on_hold_customers:
+          type: integer
+        pending_paise:
+          type: integer
+          description: Top-ups not paid yet. Not in any balance.
+        pending_payments:
+          type: integer
+        attention_paise:
+          type: integer
+        attention_payments:
+          type: integer
+          description: Top-ups stuck past their window, or that disagree with the
+            provider.
+      required:
+      - added_this_month_customers
+      - added_this_month_paise
+      - attention_paise
+      - attention_payments
+      - funded_customers
+      - on_hold_customers
+      - on_hold_paise
+      - pending_paise
+      - pending_payments
+      - spent_this_month_customers
+      - spent_this_month_paise
+      - total_paise
     OperationsWithdrawal:
       type: object
       description: A Partner withdrawal in the Operations queue. `review_reasons`
@@ -42420,6 +44378,19 @@ components:
       - status
       - submitted_at
       - utr
+    OpsBookingActionRequest:
+      type: object
+      properties:
+        check_out:
+          type: string
+          format: date
+          nullable: true
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+      required:
+      - reason
     OpsCancelStayReservationRequest:
       type: object
       properties:
@@ -43016,7 +44987,27 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+        quarterly_price_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        annual_price_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
         max_properties:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        max_rooms:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        included_featured_slots:
           type: integer
           maximum: 32767
           minimum: 0
@@ -43099,10 +45090,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OpsReferralAttribution'
-        wallet_transactions:
-          type: array
-          items:
-            $ref: '#/components/schemas/OpsWalletTransaction'
         coin_transactions:
           type: array
           items:
@@ -43117,7 +45104,6 @@ components:
       - referred_by
       - wallet_available_paise
       - wallet_reserved_paise
-      - wallet_transactions
     OpsDashboardPreference:
       type: object
       properties:
@@ -43280,6 +45266,222 @@ components:
       required:
       - name
       - phone_number
+    OpsProperty:
+      type: object
+      description: The real identity, for Operations and the property's own host.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        slug:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        title:
+          type: string
+          readOnly: true
+        description:
+          type: string
+        location_text:
+          type: string
+          maxLength: 180
+        moderation_status:
+          $ref: '#/components/schemas/ModerationStatusEnum'
+        public_state:
+          type: string
+          readOnly: true
+        host_id:
+          type: string
+          format: uuid
+          readOnly: true
+        partner_id:
+          type: string
+          format: uuid
+          readOnly: true
+        host_name:
+          type: string
+          readOnly: true
+        host_phone:
+          type: string
+          readOnly: true
+        is_featured:
+          type: boolean
+          readOnly: true
+        variant:
+          type: string
+          format: uuid
+        structured_fields: {}
+        cancellation_policy_text:
+          type: string
+        house_rules:
+          type: string
+        min_stay_nights:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/PropertyMedia'
+          readOnly: true
+        reviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayReview'
+          readOnly: true
+        review_count:
+          type: integer
+          readOnly: true
+        average_rating:
+          type: number
+          format: double
+          nullable: true
+          readOnly: true
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/Unit'
+          readOnly: true
+        booking_mode:
+          type: string
+          readOnly: true
+        price_period:
+          type: string
+          readOnly: true
+        starting_price:
+          allOf:
+          - $ref: '#/components/schemas/StayPrice'
+          nullable: true
+          readOnly: true
+        booking_enabled:
+          type: boolean
+          readOnly: true
+        custom_amenities:
+          type: array
+          items:
+            type: string
+            maxLength: 30
+            minLength: 2
+          readOnly: true
+          maxItems: 15
+        visit_slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayVisitSlot'
+          readOnly: true
+        room_style:
+          type: string
+          readOnly: true
+        amenities:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayAmenity'
+          readOnly: true
+        highlights:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayHighlight'
+          readOnly: true
+        can_review:
+          type: boolean
+          readOnly: true
+        review_opens_on:
+          type: string
+          format: date
+          nullable: true
+          readOnly: true
+        visits_offered:
+          type: boolean
+          readOnly: true
+        area_latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+          readOnly: true
+        area_longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        address:
+          type: string
+          maxLength: 300
+        public_title:
+          type: string
+          readOnly: true
+          description: What guests see as the title.
+        unlocks_30d:
+          type: integer
+          readOnly: true
+          description: Guests who unlocked this property's contact in the last 30
+            days.
+        contact_consent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: When the owner agreed to share their contact on unlock. Asked
+            once per owner and carried by all their properties. Required to go live.
+      required:
+      - amenities
+      - area_latitude
+      - area_longitude
+      - average_rating
+      - booking_enabled
+      - booking_mode
+      - can_review
+      - contact_consent_at
+      - created_at
+      - custom_amenities
+      - highlights
+      - host_id
+      - host_name
+      - host_phone
+      - id
+      - is_featured
+      - media
+      - partner_id
+      - price_period
+      - public_state
+      - public_title
+      - review_count
+      - review_opens_on
+      - reviews
+      - room_style
+      - slug
+      - starting_price
+      - title
+      - units
+      - unlocks_30d
+      - variant
+      - visit_slots
+      - visits_offered
+    OpsPropertyPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsProperty'
+      required:
+      - next
+      - previous
+      - results
     OpsReferralAttribution:
       type: object
       description: 'Operations view: full phone numbers, program version, terms and
@@ -43296,11 +45498,17 @@ components:
         referrer_phone:
           type: string
           readOnly: true
+        referrer_name:
+          type: string
+          readOnly: true
         referee_id:
           type: string
           format: uuid
           readOnly: true
         referee_phone:
+          type: string
+          readOnly: true
+        referee_name:
           type: string
           readOnly: true
         program_version_code:
@@ -43353,8 +45561,10 @@ components:
       - id
       - program_version_code
       - referee_id
+      - referee_name
       - referee_phone
       - referrer_id
+      - referrer_name
       - referrer_phone
       - reviewed_by_phone
       - rewards
@@ -43535,6 +45745,69 @@ components:
       - next
       - previous
       - results
+    OpsRentalDispute:
+      type: object
+      description: One disputed rental, with what the deposit holds and what the owner
+        asked to keep.
+      properties:
+        booking_id:
+          type: string
+        asset_title:
+          type: string
+        partner_name:
+          type: string
+        reason:
+          type: string
+        deposit_amount_paise:
+          type: integer
+        requested_consume_paise:
+          type: integer
+        consumed_paise:
+          type: integer
+        deposit_status:
+          type: string
+        awaiting_decision:
+          type: boolean
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsRentalDisputePhoto'
+      required:
+      - asset_title
+      - awaiting_decision
+      - booking_id
+      - consumed_paise
+      - deposit_amount_paise
+      - deposit_status
+      - partner_name
+      - photos
+      - reason
+      - requested_consume_paise
+    OpsRentalDisputeDecisionDecisionEnum:
+      enum:
+      - APPROVE
+      - REJECT
+      type: string
+      description: |-
+        * `APPROVE` - APPROVE
+        * `REJECT` - REJECT
+    OpsRentalDisputeDecisionRequest:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/OpsRentalDisputeDecisionDecisionEnum'
+      required:
+      - decision
+    OpsRentalDisputePhoto:
+      type: object
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+      required:
+      - id
+      - url
     OpsRentalPlatformFee:
       type: object
       properties:
@@ -43767,6 +46040,13 @@ components:
       description: |-
         * `money` - money
         * `number` - number
+    OpsReviewActionRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 240
     OpsRideDetail:
       type: object
       description: 'Everything Operations needs to understand one ride: both people,
@@ -44210,6 +46490,100 @@ components:
       - ride_id
       - ride_state
       - status
+    OpsStayBookingPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayBooking'
+      required:
+      - next
+      - previous
+      - results
+    OpsStayContactPlan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 80
+        price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        credits:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        validity_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - code
+      - credits
+      - id
+      - name
+      - price_paise
+      - validity_days
+    OpsStayContactPlanRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        credits:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        validity_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - code
+      - credits
+      - name
+      - price_paise
+      - validity_days
     OpsStayEnquiryPage:
       type: object
       properties:
@@ -44229,6 +46603,61 @@ components:
       - next
       - previous
       - results
+    OpsStayPricingChange:
+      type: object
+      description: One Operations edit to a Stays price, limit or tax setting.
+      properties:
+        id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        actor_name:
+          type: string
+          readOnly: true
+        actor_phone:
+          type: string
+          readOnly: true
+        object_type:
+          type: string
+        object_name:
+          type: string
+          readOnly: true
+        changes:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+          description: 'Each changed field: {"old": ..., "new": ...}.'
+      required:
+      - actor_name
+      - actor_phone
+      - changes
+      - created_at
+      - id
+      - object_name
+      - object_type
+    OpsStayPricingChangePage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsStayPricingChange'
+      required:
+      - next
+      - previous
+      - results
     OpsStayReservationPage:
       type: object
       properties:
@@ -44244,6 +46673,224 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StayReservation'
+      required:
+      - next
+      - previous
+      - results
+    OpsStayReview:
+      type: object
+      description: Every review, hidden ones too, for moderation. Ops sees the full
+        name.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        property_id:
+          type: string
+          format: uuid
+          readOnly: true
+        property_title:
+          type: string
+          readOnly: true
+        rating:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        comment:
+          type: string
+        image_urls: {}
+        customer_name:
+          type: string
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/OpsStayReviewStatusEnum'
+        hidden_reason:
+          type: string
+          maxLength: 240
+        hidden_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - customer_name
+      - id
+      - property_id
+      - property_title
+      - rating
+    OpsStayReviewPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsStayReview'
+      required:
+      - next
+      - previous
+      - results
+    OpsStayReviewStatusEnum:
+      enum:
+      - PUBLISHED
+      - HIDDEN
+      type: string
+      description: |-
+        * `PUBLISHED` - Published
+        * `HIDDEN` - Hidden
+    OpsStaySubscription:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        plan:
+          allOf:
+          - $ref: '#/components/schemas/StaySubscriptionPlan'
+          readOnly: true
+        payment_attempt_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          $ref: '#/components/schemas/Status638Enum'
+        period:
+          $ref: '#/components/schemas/PeriodB63Enum'
+        base_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        gst_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        grace_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        host_name:
+          type: string
+          readOnly: true
+        host_phone:
+          type: string
+          readOnly: true
+      required:
+      - created_at
+      - host_name
+      - host_phone
+      - id
+      - payment_attempt_id
+      - plan
+    OpsStaySubscriptionPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsStaySubscription'
+      required:
+      - next
+      - previous
+      - results
+    OpsStayUnlock:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+        customer_name:
+          type: string
+          readOnly: true
+        customer_phone:
+          type: string
+          readOnly: true
+        property:
+          type: string
+          format: uuid
+        property_title:
+          type: string
+          readOnly: true
+        source:
+          $ref: '#/components/schemas/Source1a6Enum'
+        flagged_at:
+          type: string
+          format: date-time
+          nullable: true
+        flag_reason:
+          type: string
+          maxLength: 240
+        credit_replaced_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - customer
+      - customer_name
+      - customer_phone
+      - id
+      - property
+      - property_title
+      - source
+    OpsStayUnlockPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsStayUnlock'
       required:
       - next
       - previous
@@ -44345,35 +46992,6 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
-    OpsWalletTransaction:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        amount_paise:
-          type: integer
-        kind:
-          type: string
-        status:
-          type: string
-        notes:
-          type: string
-        order_id:
-          type: string
-          format: uuid
-          nullable: true
-        created_at:
-          type: string
-          format: date-time
-      required:
-      - amount_paise
-      - created_at
-      - id
-      - kind
-      - notes
-      - order_id
-      - status
     Order:
       type: object
       properties:
@@ -44405,6 +47023,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/Money'
           readOnly: true
+        payment_split:
+          allOf:
+          - $ref: '#/components/schemas/OrderPaymentSplit'
+          nullable: true
+          readOnly: true
         bookings:
           type: array
           items:
@@ -44429,12 +47052,46 @@ components:
       - checkout_id
       - created_at
       - id
+      - payment_split
       - quote_id
       - status
       - tax_documents
       - total
       - updated_at
       - version
+    OrderPaymentSplit:
+      type: object
+      description: |-
+        How the Order was paid (contract 1.142.0).
+
+        `paid` is wallet plus online. The legacy `coin_discount` field is V Coins funding.
+        Together they fund the full Order total, with tax unchanged.
+      properties:
+        coins_used:
+          type: integer
+          readOnly: true
+        coin_discount:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+        wallet:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+        online:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+        paid:
+          allOf:
+          - $ref: '#/components/schemas/Money'
+          readOnly: true
+      required:
+      - coin_discount
+      - coins_used
+      - online
+      - paid
+      - wallet
     OrderStatusEnum:
       enum:
       - CONFIRMED
@@ -44683,6 +47340,8 @@ components:
       - A7_RENTAL_BOOKING
       - A9_STAY_SUBSCRIPTION
       - RIDE_CAPTAIN_PASS
+      - A9_STAY_CONTACT_PLAN
+      - A9_STAY_FEATURED_SLOT
       type: string
       description: |-
         * `BOOKING_GROUP` - Booking group
@@ -44702,6 +47361,8 @@ components:
         * `A7_RENTAL_BOOKING` - A7 rental booking
         * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
         * `RIDE_CAPTAIN_PASS` - Ride captain pass
+        * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
+        * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
     Parcel:
       type: object
       description: The parcel block on a ride, as the booker sees it.
@@ -47551,7 +50212,7 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
         title:
           type: string
-          maxLength: 180
+          readOnly: true
         description:
           type: string
         location_text:
@@ -47576,6 +50237,9 @@ components:
         host_phone:
           type: string
           readOnly: true
+        is_featured:
+          type: boolean
+          readOnly: true
         variant:
           type: string
           format: uuid
@@ -47597,6 +50261,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StayReview'
+          readOnly: true
+        review_count:
+          type: integer
+          readOnly: true
+        average_rating:
+          type: number
+          format: double
+          nullable: true
           readOnly: true
         units:
           type: array
@@ -47646,6 +50318,11 @@ components:
         can_review:
           type: boolean
           readOnly: true
+        review_opens_on:
+          type: string
+          format: date
+          nullable: true
+          readOnly: true
         visits_offered:
           type: boolean
           readOnly: true
@@ -47665,6 +50342,25 @@ components:
           type: string
           format: date-time
           readOnly: true
+        address:
+          type: string
+          maxLength: 300
+        public_title:
+          type: string
+          readOnly: true
+          description: What guests see as the title.
+        unlocks_30d:
+          type: integer
+          readOnly: true
+          description: Guests who unlocked this property's contact in the last 30
+            days.
+        contact_consent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: When the owner agreed to share their contact on unlock. Asked
+            once per owner and carried by all their properties. Required to go live.
         managed_floors:
           type: array
           items:
@@ -47701,9 +50397,11 @@ components:
       - amenities
       - area_latitude
       - area_longitude
+      - average_rating
       - booking_enabled
       - booking_mode
       - can_review
+      - contact_consent_at
       - created_at
       - custom_amenities
       - highlights
@@ -47711,18 +50409,23 @@ components:
       - host_name
       - host_phone
       - id
+      - is_featured
       - managed_floors
       - media
       - partner_id
       - price_period
       - public_state
+      - public_title
+      - review_count
       - review_on_publish
+      - review_opens_on
       - reviews
       - room_style
       - slug
       - starting_price
       - title
       - units
+      - unlocks_30d
       - variant
       - visit_blocked_dates
       - visit_slots
@@ -48100,6 +50803,25 @@ components:
       - description
       - id
       - name
+    PartnerStayBookingPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayBooking'
+      required:
+      - next
+      - previous
+      - results
     PartnerStayEnquiry:
       type: object
       description: |-
@@ -48292,7 +51014,7 @@ components:
         message:
           type: string
         status:
-          $ref: '#/components/schemas/Status0a1Enum'
+          $ref: '#/components/schemas/StatusFfcEnum'
         reason_text:
           type: string
           readOnly: true
@@ -48982,7 +51704,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
         source:
-          $ref: '#/components/schemas/SourceEnum'
+          $ref: '#/components/schemas/AddressSourceEnum'
         is_default:
           type: boolean
     PatchedCaptainPassPlanOpsRequest:
@@ -49413,6 +52135,36 @@ components:
           minimum: 0
         is_published:
           type: boolean
+    PatchedOpsStayContactPlanRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        credits:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        validity_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+        sort_order:
+          type: integer
+          maximum: 32767
+          minimum: 0
     PatchedOpsUpdateStaySubscriptionPlanRequest:
       type: object
       properties:
@@ -49429,7 +52181,27 @@ components:
           type: integer
           maximum: 32767
           minimum: 0
+        quarterly_price_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        annual_price_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
         max_properties:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        max_rooms:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        included_featured_slots:
           type: integer
           maximum: 32767
           minimum: 0
@@ -49697,6 +52469,59 @@ components:
           writeOnly: true
           minLength: 1
           maxLength: 16
+    PatchedStayMonetizationSettingsRequest:
+      type: object
+      properties:
+        free_contacts:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        daily_unlock_limit:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        free_property_limit:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        free_room_limit:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        grace_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        trial_plan:
+          type: string
+          format: uuid
+          nullable: true
+        trial_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        gst_enabled:
+          type: boolean
+        gst_rate_bps:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        featured_slot_price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        featured_slot_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        featured_short_price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        featured_short_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
     PatchedUpdateAssetRequest:
       type: object
       description: Fields the owner can edit on an existing ad. All optional — only
@@ -49796,6 +52621,9 @@ components:
         min_stay_nights:
           type: integer
           minimum: 1
+        address:
+          type: string
+          maxLength: 300
     PatchedUpdateRoomRequest:
       type: object
       properties:
@@ -50835,6 +53663,16 @@ components:
       required:
       - accepted
       - applied
+    Period23bEnum:
+      enum:
+      - MONTHLY
+      - QUARTERLY
+      - ANNUAL
+      type: string
+      description: |-
+        * `MONTHLY` - MONTHLY
+        * `QUARTERLY` - QUARTERLY
+        * `ANNUAL` - ANNUAL
     Period54fEnum:
       enum:
       - HOUR
@@ -50849,6 +53687,18 @@ components:
         * `NIGHT` - NIGHT
         * `WEEK` - WEEK
         * `MONTH` - MONTH
+    PeriodB63Enum:
+      enum:
+      - MONTHLY
+      - QUARTERLY
+      - ANNUAL
+      - TRIAL
+      type: string
+      description: |-
+        * `MONTHLY` - Monthly
+        * `QUARTERLY` - Quarterly
+        * `ANNUAL` - Annual
+        * `TRIAL` - Trial
     PermissionStateEnum:
       enum:
       - granted
@@ -50857,6 +53707,16 @@ components:
       type: string
       description: "* `` - \n* `granted` - granted\n* `denied` - denied\n* `default`\
         \ - default"
+    PhaseEnum:
+      enum:
+      - UPCOMING
+      - ONGOING
+      - ENDED
+      type: string
+      description: |-
+        * `UPCOMING` - UPCOMING
+        * `ONGOING` - ONGOING
+        * `ENDED` - ENDED
     PickupAddress:
       type: object
       description: Where a Self Pickup customer collects the item. ``maps_url`` opens
@@ -52247,6 +55107,8 @@ components:
       - title
     Property:
       type: object
+      description: A property as guests see it. See :class:`_PublicIdentityMixin`
+        for what is hidden.
       properties:
         id:
           type: string
@@ -52258,7 +55120,8 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
         title:
           type: string
-          maxLength: 180
+          readOnly: true
+          description: Public title; the real name is private.
         description:
           type: string
         location_text:
@@ -52280,8 +55143,13 @@ components:
         host_name:
           type: string
           readOnly: true
+          description: Always 'Verified owner'.
         host_phone:
           type: string
+          readOnly: true
+          description: Always empty; see /contact.
+        is_featured:
+          type: boolean
           readOnly: true
         variant:
           type: string
@@ -52304,6 +55172,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StayReview'
+          readOnly: true
+        review_count:
+          type: integer
+          readOnly: true
+        average_rating:
+          type: number
+          format: double
+          nullable: true
           readOnly: true
         units:
           type: array
@@ -52353,6 +55229,11 @@ components:
         can_review:
           type: boolean
           readOnly: true
+        review_opens_on:
+          type: string
+          format: date
+          nullable: true
+          readOnly: true
         visits_offered:
           type: boolean
           readOnly: true
@@ -52376,6 +55257,7 @@ components:
       - amenities
       - area_latitude
       - area_longitude
+      - average_rating
       - booking_enabled
       - booking_mode
       - can_review
@@ -52386,10 +55268,13 @@ components:
       - host_name
       - host_phone
       - id
+      - is_featured
       - media
       - partner_id
       - price_period
       - public_state
+      - review_count
+      - review_opens_on
       - reviews
       - room_style
       - slug
@@ -52437,27 +55322,14 @@ components:
       - created_at
       - id
       - url
-    PropertyPage:
-      type: object
-      properties:
-        next:
-          type: string
-          format: uri
-          nullable: true
-        previous:
-          type: string
-          format: uri
-          nullable: true
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/Property'
-      required:
-      - next
-      - previous
-      - results
     PropertySummary:
       type: object
+      description: |-
+        The real title, owner name and number stay hidden from guests.
+
+        ``title`` is the public title ("Boys PG in Gachibowli"), ``host_name`` is
+        :data:`OWNER_LABEL` and ``host_phone`` is empty. The real values come from
+        ``GET /stays/{id}/contact`` once the guest unlocks the property.
       properties:
         id:
           type: string
@@ -52469,7 +55341,8 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
         title:
           type: string
-          maxLength: 180
+          readOnly: true
+          description: Public title; the real name is private.
         description:
           type: string
         location_text:
@@ -52482,6 +55355,10 @@ components:
           readOnly: true
         host_name:
           type: string
+          readOnly: true
+          description: Always 'Verified owner'.
+        is_featured:
+          type: boolean
           readOnly: true
         variant:
           type: string
@@ -52558,6 +55435,7 @@ components:
       - distance_km
       - host_name
       - id
+      - is_featured
       - media
       - price_period
       - public_state
@@ -54016,6 +56894,8 @@ components:
       - A7_RENTAL_BOOKING
       - A9_STAY_SUBSCRIPTION
       - RIDE_CAPTAIN_PASS
+      - A9_STAY_CONTACT_PLAN
+      - A9_STAY_FEATURED_SLOT
       type: string
       description: |-
         * `BOOKING_GROUP` - Booking group
@@ -54035,6 +56915,8 @@ components:
         * `A7_RENTAL_BOOKING` - A7 rental booking
         * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
         * `RIDE_CAPTAIN_PASS` - Ride captain pass
+        * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
+        * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
     PushDevice:
       type: object
       properties:
@@ -55685,6 +58567,8 @@ components:
             * `A7_RENTAL_BOOKING` - A7 rental booking
             * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
             * `RIDE_CAPTAIN_PASS` - Ride captain pass
+            * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
+            * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
           readOnly: true
           oneOf:
           - $ref: '#/components/schemas/PaidForEnum'
@@ -57365,6 +60249,15 @@ components:
       - expected_version
       - note
       - resolution
+    ResolveFinancialAlertRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 4000
+      required:
+      - note
     RespondEnquiryRequest:
       type: object
       properties:
@@ -58237,8 +61130,11 @@ components:
       - role
     Room:
       type: object
-      description: One numbered room, as the host manages it. Guests never see room
-        numbers.
+      description: |-
+        One numbered room, as the host manages it. Guests never see room numbers.
+
+        ``status`` is the host's switch, except that a room switched on whose whole room (or every
+        bed) is taken today reads ``BOOKED``. ``bookings`` lists its current and upcoming stays.
       properties:
         id:
           type: string
@@ -58254,10 +61150,12 @@ components:
           type: string
           maxLength: 60
         status:
-          $ref: '#/components/schemas/RoomStatusEnum'
+          allOf:
+          - $ref: '#/components/schemas/RoomStatusEnum'
+          readOnly: true
         occupant_name:
           type: string
-          maxLength: 120
+          readOnly: true
         booked_enquiry:
           type: string
           format: uuid
@@ -58270,14 +61168,63 @@ components:
           type: string
           format: date-time
           nullable: true
+          readOnly: true
         space_count:
           type: integer
           readOnly: true
+        bed_count:
+          type: integer
+          readOnly: true
+        bookings:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoomBooking'
+          readOnly: true
       required:
+      - bed_count
+      - booked_at
+      - bookings
       - id
       - look
       - number
+      - occupant_name
       - space_count
+      - status
+    RoomBooking:
+      type: object
+      description: 'A booking on one room, for the host''s room list: "Booked 21 Dec
+        to 20 Jan, Ravi".'
+      properties:
+        id:
+          type: string
+          format: uuid
+        bed:
+          type: integer
+          nullable: true
+        bed_label:
+          type: string
+        check_in:
+          type: string
+          format: date
+        check_out:
+          type: string
+          format: date
+          nullable: true
+        guest_name:
+          type: string
+        source:
+          type: string
+        needs_dates:
+          type: boolean
+      required:
+      - bed
+      - bed_label
+      - check_in
+      - check_out
+      - guest_name
+      - id
+      - needs_dates
+      - source
     RoomLook:
       type: object
       description: |-
@@ -59984,14 +62931,14 @@ components:
           maxLength: 2000
       required:
       - resolution_note
-    SourceEnum:
+    Source1a6Enum:
       enum:
-      - MANUAL
-      - REVERSE_GEOCODED
+      - FREE
+      - PLAN
       type: string
       description: |-
-        * `MANUAL` - Manual
-        * `REVERSE_GEOCODED` - Reverse geocoded
+        * `FREE` - Free contact
+        * `PLAN` - Plan credit
     StageCorrectionRequest:
       type: object
       properties:
@@ -60275,6 +63222,25 @@ components:
       - kind
       - sha256
       - size_bytes
+    StartContactPlanPurchaseRequest:
+      type: object
+      properties:
+        plan_id:
+          type: string
+          format: uuid
+        property_id:
+          type: string
+          format: uuid
+          description: Unlocked as soon as the payment is captured.
+      required:
+      - plan_id
+      - property_id
+    StartFeaturedSlotPurchaseRequest:
+      type: object
+      properties:
+        days:
+          type: integer
+          description: One of the featured options' days. Defaults to the longest.
     StartOtp:
       type: object
       description: |-
@@ -60333,6 +63299,10 @@ components:
         plan_id:
           type: string
           format: uuid
+        period:
+          allOf:
+          - $ref: '#/components/schemas/Period23bEnum'
+          default: MONTHLY
       required:
       - plan_id
     StartTripRequest:
@@ -60379,20 +63349,6 @@ components:
         * `CANCELLED` - Cancelled
         * `RETURNING` - Returning
         * `RETURNED` - Returned
-    Status0a1Enum:
-      enum:
-      - REQUESTED
-      - ACCEPTED
-      - DECLINED
-      - CANCELLED
-      - EXPIRED
-      type: string
-      description: |-
-        * `REQUESTED` - Requested
-        * `ACCEPTED` - Accepted
-        * `DECLINED` - Not accepted
-        * `CANCELLED` - Cancelled
-        * `EXPIRED` - Expired
     Status24aEnum:
       enum:
       - DRAFT
@@ -60421,6 +63377,20 @@ components:
         * `RESERVED` - Reserved
         * `CAPTURED` - Captured
         * `RELEASED` - Released
+    Status638Enum:
+      enum:
+      - PENDING_ACTIVATION
+      - ACTIVE
+      - GRACE
+      - EXPIRED
+      - CANCELLED
+      type: string
+      description: |-
+        * `PENDING_ACTIVATION` - Pending activation
+        * `ACTIVE` - Active
+        * `GRACE` - Grace period
+        * `EXPIRED` - Expired
+        * `CANCELLED` - Cancelled
     Status756Enum:
       enum:
       - DRAFT
@@ -60492,6 +63462,34 @@ components:
       description: |-
         * `OPEN` - Open
         * `RESOLVED` - Resolved
+    StatusF44Enum:
+      enum:
+      - PENDING
+      - ACTIVE
+      - EXPIRED
+      type: string
+      description: |-
+        * `PENDING` - Awaiting payment
+        * `ACTIVE` - Active
+        * `EXPIRED` - Expired
+    StatusFfcEnum:
+      enum:
+      - REQUESTED
+      - ACCEPTED
+      - DECLINED
+      - CANCELLED
+      - EXPIRED
+      - COMPLETED
+      - NO_SHOW
+      type: string
+      description: |-
+        * `REQUESTED` - Requested
+        * `ACCEPTED` - Accepted
+        * `DECLINED` - Not accepted
+        * `CANCELLED` - Cancelled
+        * `EXPIRED` - Expired
+        * `COMPLETED` - Completed
+        * `NO_SHOW` - No show
     StayAmenity:
       type: object
       properties:
@@ -60502,6 +63500,96 @@ components:
       required:
       - key
       - label
+    StayBooking:
+      type: object
+      description: One offline booking (enquiry, visit or manual) with what the card
+        may do next.
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          $ref: '#/components/schemas/StayBookingSourceEnum'
+        status:
+          $ref: '#/components/schemas/StayBookingStatusEnum'
+        phase:
+          $ref: '#/components/schemas/PhaseEnum'
+        property_id:
+          type: string
+          format: uuid
+        property_title:
+          type: string
+        unit_id:
+          type: string
+          format: uuid
+        unit_name:
+          type: string
+        room_id:
+          type: string
+          format: uuid
+        room_number:
+          type: string
+        bed:
+          type: integer
+          nullable: true
+        bed_label:
+          type: string
+        check_in:
+          type: string
+          format: date
+        check_out:
+          type: string
+          format: date
+          nullable: true
+        needs_dates:
+          type: boolean
+        guest_name:
+          type: string
+        guest_phone:
+          type: string
+        note:
+          type: string
+        enquiry_id:
+          type: string
+          format: uuid
+          nullable: true
+        visit_id:
+          type: string
+          format: uuid
+          nullable: true
+        actions:
+          type: array
+          items:
+            type: string
+        monthly:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - actions
+      - bed
+      - bed_label
+      - check_in
+      - check_out
+      - created_at
+      - enquiry_id
+      - guest_name
+      - guest_phone
+      - id
+      - monthly
+      - needs_dates
+      - note
+      - phase
+      - property_id
+      - property_title
+      - room_id
+      - room_number
+      - source
+      - status
+      - unit_id
+      - unit_name
+      - visit_id
     StayBookingCreateRequest:
       type: object
       properties:
@@ -60614,6 +63702,175 @@ components:
       - property_id
       - space_id
       - starts_at
+    StayBookingSourceEnum:
+      enum:
+      - ENQUIRY
+      - VISIT
+      - MANUAL
+      type: string
+      description: |-
+        * `ENQUIRY` - ENQUIRY
+        * `VISIT` - VISIT
+        * `MANUAL` - MANUAL
+    StayBookingStatusEnum:
+      enum:
+      - BOOKED
+      - COMPLETED
+      - CANCELLED
+      - NO_SHOW
+      type: string
+      description: |-
+        * `BOOKED` - BOOKED
+        * `COMPLETED` - COMPLETED
+        * `CANCELLED` - CANCELLED
+        * `NO_SHOW` - NO_SHOW
+    StayContact:
+      type: object
+      properties:
+        unlock_state:
+          $ref: '#/components/schemas/StayUnlockState'
+        contact:
+          allOf:
+          - $ref: '#/components/schemas/StayOwnerContact'
+          nullable: true
+      required:
+      - contact
+      - unlock_state
+    StayContactBalance:
+      type: object
+      properties:
+        free_remaining:
+          type: integer
+        plan_credits_remaining:
+          type: integer
+        plan_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        plan_name:
+          type: string
+        unlocked_count:
+          type: integer
+      required:
+      - free_remaining
+      - plan_credits_remaining
+      - plan_ends_at
+      - plan_name
+      - unlocked_count
+    StayContactPass:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        plan_name:
+          type: string
+          readOnly: true
+        payment_attempt_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          $ref: '#/components/schemas/StatusF44Enum'
+        credits_total:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        credits_used:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        credits_remaining:
+          type: integer
+          readOnly: true
+        base_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        gst_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - credits_remaining
+      - credits_total
+      - id
+      - payment_attempt_id
+      - plan_name
+    StayContactPlan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 60
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 80
+        price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        price:
+          allOf:
+          - $ref: '#/components/schemas/StayGstPrice'
+          readOnly: true
+          description: The package price with its GST.
+        credits:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        validity_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - code
+      - credits
+      - id
+      - name
+      - price
+      - price_paise
+      - validity_days
+    StayDocumentSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: string
+          maxLength: 80
+        kind:
+          $ref: '#/components/schemas/Kind6cdEnum'
+        total_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        issued_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - kind
+      - number
+      - total_paise
     StayEnquiry:
       type: object
       properties:
@@ -60743,6 +64000,8 @@ components:
       - EXPIRED
       - CONFIRMED
       - CANCELLED
+      - COMPLETED
+      - NO_SHOW
       type: string
       description: |-
         * `SUBMITTED` - Submitted
@@ -60752,6 +64011,116 @@ components:
         * `EXPIRED` - Expired
         * `CONFIRMED` - Confirmed
         * `CANCELLED` - Cancelled
+        * `COMPLETED` - Completed
+        * `NO_SHOW` - No show
+    StayFeaturedOption:
+      type: object
+      description: 'A price as the buyer sees it before paying: before GST, the GST,
+        and the total.'
+      properties:
+        base_paise:
+          type: integer
+        gst_rate_bps:
+          type: integer
+          description: 1800 = 18%. 0 when GST is off.
+        gst_paise:
+          type: integer
+        total_paise:
+          type: integer
+        days:
+          type: integer
+      required:
+      - base_paise
+      - days
+      - gst_paise
+      - gst_rate_bps
+      - total_paise
+    StayFeaturedSlot:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        source:
+          $ref: '#/components/schemas/StayFeaturedSlotSourceEnum'
+        status:
+          $ref: '#/components/schemas/StatusF44Enum'
+        property:
+          type: string
+          format: uuid
+          nullable: true
+        property_title:
+          type: string
+          readOnly: true
+          default: ''
+        assigned_at:
+          type: string
+          format: date-time
+          nullable: true
+        reassign_available_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        payment_attempt_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        base_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        gst_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        starts_at:
+          type: string
+          format: date-time
+          nullable: true
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - payment_attempt_id
+      - property_title
+      - reassign_available_at
+      - source
+    StayFeaturedSlotSourceEnum:
+      enum:
+      - INCLUDED
+      - PAID
+      type: string
+      description: |-
+        * `INCLUDED` - Included in plan
+        * `PAID` - Purchased
+    StayGstPrice:
+      type: object
+      description: 'A price as the buyer sees it before paying: before GST, the GST,
+        and the total.'
+      properties:
+        base_paise:
+          type: integer
+        gst_rate_bps:
+          type: integer
+          description: 1800 = 18%. 0 when GST is off.
+        gst_paise:
+          type: integer
+        total_paise:
+          type: integer
+      required:
+      - base_paise
+      - gst_paise
+      - gst_rate_bps
+      - total_paise
     StayHighlight:
       type: object
       properties:
@@ -60833,6 +64202,96 @@ components:
       required:
       - action
       - reason
+    StayMonetizationSettings:
+      type: object
+      properties:
+        free_contacts:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        daily_unlock_limit:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        free_property_limit:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        free_room_limit:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        grace_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        trial_plan:
+          type: string
+          format: uuid
+          nullable: true
+        trial_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        gst_enabled:
+          type: boolean
+        gst_rate_bps:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        featured_slot_price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        featured_slot_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        featured_short_price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        featured_short_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - updated_at
+    StayOwnerContact:
+      type: object
+      properties:
+        property_name:
+          type: string
+        owner_name:
+          type: string
+        phone:
+          type: string
+        whatsapp:
+          type: string
+        address:
+          type: string
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+      required:
+      - address
+      - latitude
+      - longitude
+      - owner_name
+      - phone
+      - property_name
+      - whatsapp
     StayPhotoUpload:
       type: object
       properties:
@@ -60848,6 +64307,31 @@ components:
       - original_name
       - upload_id
       - url
+    StayPlanPeriodPrice:
+      type: object
+      description: 'A price as the buyer sees it before paying: before GST, the GST,
+        and the total.'
+      properties:
+        base_paise:
+          type: integer
+        gst_rate_bps:
+          type: integer
+          description: 1800 = 18%. 0 when GST is off.
+        gst_paise:
+          type: integer
+        total_paise:
+          type: integer
+        period:
+          $ref: '#/components/schemas/Period23bEnum'
+        days:
+          type: integer
+      required:
+      - base_paise
+      - days
+      - gst_paise
+      - gst_rate_bps
+      - period
+      - total_paise
     StayPlatformPolicyRequest:
       type: object
       properties:
@@ -61139,6 +64623,25 @@ components:
       - customer_name
       - id
       - rating
+    StayReviewPage:
+      type: object
+      properties:
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayReview'
+      required:
+      - next
+      - previous
+      - results
     StayReviewPhotoUpload:
       type: object
       properties:
@@ -61258,8 +64761,25 @@ components:
           allOf:
           - $ref: '#/components/schemas/StaySubscriptionPlan'
           readOnly: true
+        payment_attempt_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         status:
-          $ref: '#/components/schemas/StaySubscriptionStatusEnum'
+          $ref: '#/components/schemas/Status638Enum'
+        period:
+          $ref: '#/components/schemas/PeriodB63Enum'
+        base_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        gst_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
         starts_at:
           type: string
           format: date-time
@@ -61279,6 +64799,7 @@ components:
       required:
       - created_at
       - id
+      - payment_attempt_id
       - plan
     StaySubscriptionPlan:
       type: object
@@ -61299,11 +64820,38 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+        quarterly_price_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        annual_price_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        period_prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/StayPlanPeriodPrice'
+          readOnly: true
+          description: Every period this plan is sold for, with GST, cheapest period
+            first.
         duration_days:
           type: integer
           maximum: 32767
           minimum: 0
         max_properties:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        max_rooms:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        included_featured_slots:
           type: integer
           maximum: 32767
           minimum: 0
@@ -61325,22 +64873,9 @@ components:
       - created_at
       - id
       - name
+      - period_prices
       - price_paise
       - updated_at
-    StaySubscriptionStatusEnum:
-      enum:
-      - PENDING_ACTIVATION
-      - ACTIVE
-      - GRACE
-      - EXPIRED
-      - CANCELLED
-      type: string
-      description: |-
-        * `PENDING_ACTIVATION` - Pending activation
-        * `ACTIVE` - Active
-        * `GRACE` - Grace period
-        * `EXPIRED` - Expired
-        * `CANCELLED` - Cancelled
     StayTaxonomyService:
       type: object
       properties:
@@ -61416,6 +64951,56 @@ components:
       - room_name_suggestions
       - room_schema
       - room_style
+    StayUnlockState:
+      type: object
+      properties:
+        is_unlocked:
+          type: boolean
+        next_action:
+          allOf:
+          - $ref: '#/components/schemas/StayUnlockStateNextActionEnum'
+          description: |-
+            What the Contact Owner button does next.
+
+            * `UNLOCKED` - UNLOCKED
+            * `UNAVAILABLE` - UNAVAILABLE
+            * `SIGN_IN` - SIGN_IN
+            * `USE_FREE` - USE_FREE
+            * `USE_PLAN` - USE_PLAN
+            * `BUY_PLAN` - BUY_PLAN
+        free_remaining:
+          type: integer
+        plan_credits_remaining:
+          type: integer
+        plan_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        plan_name:
+          type: string
+      required:
+      - free_remaining
+      - is_unlocked
+      - next_action
+      - plan_credits_remaining
+      - plan_ends_at
+      - plan_name
+    StayUnlockStateNextActionEnum:
+      enum:
+      - UNLOCKED
+      - UNAVAILABLE
+      - SIGN_IN
+      - USE_FREE
+      - USE_PLAN
+      - BUY_PLAN
+      type: string
+      description: |-
+        * `UNLOCKED` - UNLOCKED
+        * `UNAVAILABLE` - UNAVAILABLE
+        * `SIGN_IN` - SIGN_IN
+        * `USE_FREE` - USE_FREE
+        * `USE_PLAN` - USE_PLAN
+        * `BUY_PLAN` - BUY_PLAN
     StayVisit:
       type: object
       description: |-
@@ -61458,7 +65043,7 @@ components:
         message:
           type: string
         status:
-          $ref: '#/components/schemas/Status0a1Enum'
+          $ref: '#/components/schemas/StatusFfcEnum'
         reason_text:
           type: string
           readOnly: true
@@ -61803,7 +65388,7 @@ components:
           readOnly: true
         kind:
           allOf:
-          - $ref: '#/components/schemas/TaxDocumentKindEnum'
+          - $ref: '#/components/schemas/Kind6cdEnum'
           readOnly: true
         title:
           type: string
@@ -61849,14 +65434,6 @@ components:
       - tax_snapshot
       - title
       - total
-    TaxDocumentKindEnum:
-      enum:
-      - INVOICE
-      - CREDIT_NOTE
-      type: string
-      description: |-
-        * `INVOICE` - Invoice
-        * `CREDIT_NOTE` - Credit note
     TaxDocumentLine:
       type: object
       properties:
@@ -63365,7 +66942,7 @@ components:
           minimum: -9223372036854775808
           format: int64
         kind:
-          $ref: '#/components/schemas/WalletTransactionKindEnum'
+          $ref: '#/components/schemas/Kind32bEnum'
         status:
           $ref: '#/components/schemas/Status4a3Enum'
         idempotency_key:
@@ -63383,22 +66960,6 @@ components:
       - created_at
       - id
       - kind
-    WalletTransactionKindEnum:
-      enum:
-      - TOP_UP
-      - CHECKOUT_DEBIT
-      - CHECKOUT_RELEASE
-      - REFUND_CREDIT
-      - REFERRAL_CREDIT
-      - ADJUSTMENT
-      type: string
-      description: |-
-        * `TOP_UP` - Top up
-        * `CHECKOUT_DEBIT` - Checkout debit
-        * `CHECKOUT_RELEASE` - Checkout release
-        * `REFUND_CREDIT` - Refund credit
-        * `REFERRAL_CREDIT` - Referral credit
-        * `ADJUSTMENT` - Adjustment
     WalletTransactionPage:
       type: object
       properties:

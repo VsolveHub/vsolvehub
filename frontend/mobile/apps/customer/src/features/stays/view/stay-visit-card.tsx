@@ -29,7 +29,7 @@ export function StayVisitCard({ visit }: { visit: StayVisit }) {
       <View className="gap-3">
         <View className="gap-1">
           <Badge tone={badge.tone} className="max-w-full self-start">
-            <Text className="text-xs font-bold">{visit.booked_at ? "Booked" : badge.label}</Text>
+            <Text className="text-xs font-bold">{visit.booked_at && visit.status!=="NO_SHOW" && visit.status!=="CANCELLED" ? visit.status==="COMPLETED"?badge.label:"Booked" : badge.label}</Text>
           </Badge>
           <Pressable
             accessibilityRole="link"
@@ -79,7 +79,7 @@ export function StayVisitCard({ visit }: { visit: StayVisit }) {
           </View>
         ) : null}
 
-        {visit.booked_at ? (
+        {visit.booked_at && visit.status!=="NO_SHOW" && visit.status!=="CANCELLED" ? (
           <Pressable
             accessibilityRole="link"
             onPress={() => router.push(`/stays/${visit.property_slug}?review=1` as never)}

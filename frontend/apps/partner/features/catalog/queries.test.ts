@@ -24,8 +24,8 @@ const payload = [
         slug: "gas-stove-repair",
         name: "Gas Stove Repair",
         variants: [
-          { id: "v-2", code: "2-burner", name: "2 burner", required_skill_code: "gas-stove-technician" },
-          { id: "v-3", code: "3-burner", name: "3 burner", required_skill_code: "gas-stove-technician" },
+          { id: "v-2", code: "2-burner", name: "2 burner", required_skill_code: "gas-stove-technician", work_kind: "FIXED_PRICE", asks: [], registration_questions: [], requires_insurance: false },
+          { id: "v-3", code: "3-burner", name: "3 burner", required_skill_code: "gas-stove-technician", work_kind: "FIXED_PRICE", asks: [], registration_questions: [], requires_insurance: false },
         ],
       },
     ],

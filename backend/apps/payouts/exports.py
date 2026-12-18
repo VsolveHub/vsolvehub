@@ -2,6 +2,8 @@ import csv
 import io
 
 from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status
 from rest_framework.request import Request
 from rest_framework.views import APIView
@@ -16,6 +18,7 @@ class PayoutBatchBankExportView(APIView):
     permission_classes = (permissions.IsAuthenticated, IsOperationsUser)
     export_format = "csv"
 
+    @extend_schema(responses={200: OpenApiTypes.BINARY})
     def get(self, _request: Request, pk: str) -> HttpResponse:
         try:
             batch = PayoutBatch.objects.get(pk=pk)

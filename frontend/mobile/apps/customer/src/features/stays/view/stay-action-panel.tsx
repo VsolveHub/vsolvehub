@@ -1,9 +1,11 @@
 // Ported from frontend/apps/customer/features/stays/view/stay-action-panel.tsx
-import { Sheet, Text } from "@vsolve/mobile-ui";
+import { ProviderCheckoutHost } from "@vsolve/mobile-core";
+import { Sheet, Text, useScrollToError } from "@vsolve/mobile-ui";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import type { StayProperty } from "../model";
+import { ContactOwnerCard } from "./contact-owner-card";
 import { StayQuotePanel } from "./stay-quote-panel";
 import { StayVisitPanel } from "./stay-visit-panel";
 
@@ -35,49 +37,52 @@ export function StayActionPanel({
   const visits = Boolean(property.visits_offered);
 
   return (
-    <View className="gap-4 pb-2">
-      {visits ? (
-        <View
-          accessibilityRole="tablist"
-          accessibilityLabel="How to get in touch"
-          className="flex-row gap-1 rounded-control border border-line bg-surface-sunken p-1"
-        >
-          {(
-            [
-              ["enquire", "Enquire"],
-              ["visit", "Visit"],
-            ] as const
-          ).map(([value, label]) => (
-            <Pressable
-              key={value}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: mode === value }}
-              onPress={() => onModeChange(value)}
-              className={`min-h-11 flex-1 items-center justify-center rounded-control px-3 py-2 ${
-                mode === value ? "bg-surface" : ""
-              }`}
-            >
-              <Text className={`text-xs font-bold ${mode === value ? "text-text" : "text-text-secondary"}`}>
-                {label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
+    <ProviderCheckoutHost>
+      <ContactOwnerCard key={property.id} propertyId={property.id}>
+        {visits ? (
+          <View
+            accessibilityRole="tablist"
+            accessibilityLabel="How to get in touch"
+            className="flex-row gap-1 rounded-control border border-line bg-surface-sunken p-1"
+          >
+            {(
+              [
+                ["enquire", "Enquire"],
+                ["visit", "Visit"],
+              ] as const
+            ).map(([value, label]) => (
+              <Pressable
+                key={value}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: mode === value }}
+                onPress={() => onModeChange(value)}
+                className={`min-h-11 flex-1 items-center justify-center rounded-control px-3 py-2 ${
+                  mode === value ? "bg-surface shadow-xs" : ""
+                }`}
+              >
+                <Text className={`text-xs font-bold ${mode === value ? "text-text" : "text-text-secondary"}`}>
+                  {label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
 
-      {mode === "visit" && visits ? (
-        <StayVisitPanel property={property} initialUnitId={initialUnitId} initialLookId={initialLookId} />
-      ) : (
-        <StayQuotePanel
-          property={property}
-          onSelectUnit={onSelectUnit}
-          onViewProperty={onViewProperty}
-          onBookVisit={visits ? () => onModeChange("visit") : undefined}
-          initialUnitId={initialUnitId}
-          lookId={initialLookId}
-        />
-      )}
-    </View>
+        {mode === "visit" && visits ? (
+          <StayVisitPanel key={initialUnitId} property={property} initialUnitId={initialUnitId} initialLookId={initialLookId} />
+        ) : (
+          <StayQuotePanel
+            key={initialUnitId}
+            property={property}
+            onSelectUnit={onSelectUnit}
+            onViewProperty={onViewProperty}
+            onBookVisit={visits ? () => onModeChange("visit") : undefined}
+            initialUnitId={initialUnitId}
+            lookId={initialLookId}
+          />
+        )}
+      </ContactOwnerCard>
+    </ProviderCheckoutHost>
   );
 }
 
@@ -106,9 +111,10 @@ export function StayActionSheet({
     if (open) setMode(initialMode);
   }
 
+  const errorScroll = useScrollToError();
   // As on the website, the title says how the sheet was opened; the tabs inside do not change it.
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={initialMode === "visit" ? "Book a visit" : "Enquire"}>
+    <Sheet webParity errorScroll={errorScroll} open={open} onOpenChange={onOpenChange} title={initialMode === "visit" ? "Book a visit" : "Contact the owner"}>
       <StayActionPanel {...panel} mode={mode} onModeChange={setMode} />
     </Sheet>
   );

@@ -3,9 +3,12 @@
 import { fetchAllPages } from "@vsolve/query";
 import { useQuery } from "@tanstack/react-query";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Card, Spinner, buttonStyles, useT } from "@vsolve/ui";
-import { ArrowRight, BedDouble, CalendarClock, LogIn, LogOut, MessageSquare, Phone, Star } from "lucide-react";
+import { Button, Card, Spinner, buttonStyles, useT } from "@vsolve/ui";
+import { ArrowRight, BedDouble, CalendarClock, LogIn, LogOut, MessageSquare, Phone, Plus, Star } from "lucide-react";
 import Link from "next/link";
+
+import { PlanStrip } from "@/features/stays/view/plan-panel";
+import { AddBookingDialog } from "@/features/stays/view/stay-bookings-list";
 import { useState, type ReactNode } from "react";
 
 import {
@@ -47,6 +50,7 @@ function dayOf(value: string | null | undefined): string {
 export function StayHome() {
   const t = useT();
   const [now] = useState(() => new Date());
+  const [adding, setAdding] = useState(false);
   const today = isoToday(now);
 
   const summary = useQuery({ queryKey: ["partner-stays", "summary"], queryFn: fetchPartnerStaySummary });
@@ -173,6 +177,16 @@ export function StayHome() {
 
   return (
     <div className="flex flex-col gap-5">
+      <PlanStrip />
+      {s && s.total_rooms > 0 ? (
+        <div className="flex justify-end">
+          <Button onClick={() => setAdding(true)}>
+            <Plus className="size-4" aria-hidden />
+            {t("stays.booking.add")}
+          </Button>
+          <AddBookingDialog open={adding} onOpenChange={setAdding} />
+        </div>
+      ) : null}
       {s ? (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Tally label={t("stays.home.roomsFree")} value={s.available_rooms} tone="text-success-text" />
@@ -195,7 +209,7 @@ export function StayHome() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Group
           title={t("stays.home.callBack")}
           icon={<MessageSquare className="size-4" />}
@@ -212,7 +226,7 @@ export function StayHome() {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Group
           title={t("stays.home.visitsToday")}
           icon={<CalendarClock className="size-4" />}
@@ -292,8 +306,8 @@ function Group({
   const t = useT();
   const shown = rows.slice(0, 5);
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex items-center gap-2 px-0.5">
+    <section className="flex min-w-0 flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2 px-0.5">
         {icon ? <span className="text-text-muted">{icon}</span> : null}
         <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-text-muted">{title}</h2>
         {rows.length > 0 ? (
@@ -314,16 +328,16 @@ function Group({
           {shown.map((row) => (
             <li key={row.key}>
               <Card padding="none" className="flex items-center gap-3 px-4 py-3">
-                <Link href={row.href} className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-navy-900">{row.who}</p>
-                  <p className="truncate text-sm text-text-secondary">{row.title}</p>
+                <Link href={row.href} className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <p className="font-semibold text-navy-900">{row.who}</p>
+                  <p className="text-sm text-text-secondary">{row.title}</p>
                   <p className="text-sm font-semibold text-navy-900">{row.when}</p>
                 </Link>
                 {row.phone ? (
                   <a
                     href={`tel:${row.phone}`}
                     aria-label={t("stays.enquiry.call", { name: row.who })}
-                    className={buttonStyles({ size: "sm", variant: "outline" })}
+                    className={buttonStyles({ size: "sm", variant: "outline", className: "shrink-0" })}
                   >
                     <Phone className="size-4" />
                     {t("stays.enquiries.call")}

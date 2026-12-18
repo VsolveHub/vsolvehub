@@ -1,15 +1,12 @@
 // Ported from frontend/apps/customer/features/activity/view/activity-screen.tsx
 import { describeError, usePagedList, useServerCountdown } from "@vsolve/query/native";
 import {
-  AppHeader,
   Badge,
   Button,
   COLOR_TOKENS,
   EmptyState,
   ErrorState,
   Input,
-  ListCard,
-  Screen,
   Skeleton,
   Text,
   buttonStyles,
@@ -17,9 +14,7 @@ import {
 import { type Href, Link, useLocalSearchParams, useRouter } from "expo-router";
 import { Search, X } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
-
-import { useIsDesktop } from "@/lib/responsive";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 
 import { filterBookingsBySearch } from "@/features/activity/model/booking-search";
 import { groupListLine } from "@/features/activity/model/group-list-line";
@@ -217,8 +212,7 @@ const MARKETPLACE_LABEL: Partial<Record<BookingItem["kind"], string>> = {
 };
 
 export function ActivityScreen() {
-  const router = useRouter();
-  const isDesktop = useIsDesktop();
+  const [showPaymentInfo, setShowPaymentInfo] = useState(false);
   const requirementsQuery = useMyRequests();
   const engagementsQuery = useEngagements();
   const groupsQuery = useBookingGroups();
@@ -308,34 +302,31 @@ export function ActivityScreen() {
   };
 
   return (
-    <Screen
-      scroll
-      refreshing={refreshing}
-      onRefresh={onRefresh}
-      contentClassName="mx-auto w-full max-w-4xl px-4 pb-16 pt-2"
-      header={
-        <AppHeader
-          title="Your Bookings"
-          titleClassName="text-2xl tracking-tight text-navy-900"
-          backLabel={isDesktop ? "Back to Home" : "Back"}
-          onBack={() => {
-            if (!isDesktop && router.canGoBack()) {
-              router.back();
-            } else {
-              router.replace("/" as never);
-            }
-          }}
-        />
-      }
+    <ScrollView
+      className="flex-1 bg-canvas"
+      contentContainerClassName="mx-auto w-full max-w-4xl px-4 pb-16 pt-6 sm:px-6 lg:px-8"
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
-      <BookingsSearchField value={searchQuery} onChange={setSearchQuery} />
+      <View className="flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
+        <Text accessibilityRole="header" className="shrink-0 text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
+          Your Bookings
+        </Text>
+        <View className="w-full min-w-0 md:max-w-md md:flex-1 lg:max-w-lg">
+          <BookingsSearchField value={searchQuery} onChange={setSearchQuery} />
+        </View>
+      </View>
 
       {hasDirectPay ? (
         <View className="mt-4 rounded-control border border-line bg-surface px-4 py-3 shadow-sm">
-          <Text className="text-sm font-bold text-navy-900">ℹ️ How payments work</Text>
-          <Text className="mt-2 text-xs leading-relaxed text-text-secondary">
-            Some crew bookings are paid directly to the professional. Vsolve does not hold those service payments; projects funded through Vsolve show their funded amount on the card.
-          </Text>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: showPaymentInfo }} onPress={() => setShowPaymentInfo((open) => !open)}>
+            <Text className="text-sm font-bold text-navy-900">ℹ️ How payments work</Text>
+          </Pressable>
+          {showPaymentInfo ? (
+            <Text className="mt-2 text-xs leading-relaxed text-text-secondary sm:text-sm">
+              Some crew bookings are paid directly to the professional. Vsolve does not hold those service payments; projects funded through Vsolve show their funded amount on the card.
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
@@ -425,7 +416,7 @@ export function ActivityScreen() {
           </Button>
         </View>
       ) : null}
-    </Screen>
+    </ScrollView>
   );
 }
 
@@ -438,15 +429,12 @@ function BookingTypeFilter({
   selected: BookingType | null;
   tab: BookingStatusTab;
 }) {
-  const { width } = useWindowDimensions();
-  const canFitOneRow = width >= 320;
   const options: { type: BookingType | null; label: string }[] = [
     { type: null, label: "All" },
     ...present.map((type) => ({ type, label: BOOKING_TYPE_LABELS[type] })),
   ];
   return (
-    // Keep the four common filters on one line at supported phone widths; the 280dp stress size wraps.
-    <View accessibilityRole="tablist" accessibilityLabel="Booking type" className={`mt-5 flex-row gap-2 ${canFitOneRow ? "flex-nowrap" : "flex-wrap"}`}>
+    <View accessibilityRole="tablist" accessibilityLabel="Booking type" className="mt-5 flex-row flex-wrap gap-2">
         {options.map(({ type, label }) => {
           const active = selected === type;
           return (
@@ -456,11 +444,11 @@ function BookingTypeFilter({
                 accessibilityState={{ selected: active }}
                 className={
                   active
-                    ? `inline-flex min-h-9 items-center justify-center rounded-full bg-navy-900 py-1.5 ${canFitOneRow ? "min-w-0 flex-1 px-1.5" : "px-4"}`
-                    : `inline-flex min-h-9 items-center justify-center rounded-full border border-line bg-surface py-1.5 active:bg-surface-sunken ${canFitOneRow ? "min-w-0 flex-1 px-1.5" : "px-4"}`
+                    ? "min-h-9 items-center justify-center rounded-full bg-navy-900 px-4"
+                    : "min-h-9 items-center justify-center rounded-full border border-line bg-surface px-4 active:bg-surface-sunken"
                 }
               >
-                <Text className={active ? "text-center text-xs font-bold text-white" : "text-center text-xs font-semibold text-text-secondary"}>
+                <Text className={active ? "text-sm font-bold text-white" : "text-sm font-semibold text-text-secondary"}>
                   {label}
                 </Text>
               </Pressable>
@@ -482,11 +470,12 @@ function BookingStatusTabs({
 }) {
   const router = useRouter();
   return (
-    <View accessibilityRole="tablist" accessibilityLabel="Booking status" className="-mx-4 mt-6 border-b border-line/80">
+    <View accessibilityRole="tablist" accessibilityLabel="Booking status" className="mt-6 border-b border-line/80">
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerClassName="gap-1 px-4"
+        className="-mx-4 sm:mx-0"
+        contentContainerClassName="gap-1 px-4 sm:gap-2 sm:px-0"
       >
         {BOOKING_STATUS_TABS.map((tab) => {
           const active = tab === selected;
@@ -580,7 +569,7 @@ function BookingTimelineRow({ item }: { item: BookingItem }) {
   }
 }
 
-/** One booking: the kit's ListCard, which shows the status above the full title. */
+/** The website's booking row, with the title beside its status and the price below. */
 function BookingCard({
   href,
   hint,
@@ -598,13 +587,21 @@ function BookingCard({
 }) {
   return (
     <Link href={href as Href} asChild>
-      <ListCard
-        media={<CatalogServiceThumb hint={hint} />}
-        status={status}
-        title={title}
-        detail={detail}
-        amount={amount}
-      />
+      <Pressable accessibilityRole="link" className="flex-row items-center gap-3.5 rounded-card border border-line bg-surface p-4 sm:gap-4">
+        <CatalogServiceThumb hint={hint} />
+        <View className="min-w-0 flex-1 justify-center">
+          <View className="flex-row items-start justify-between gap-3">
+            <Text className="min-w-0 flex-1 text-base font-semibold leading-snug text-navy-900">{title}</Text>
+            <View className="shrink-0 flex-row flex-wrap gap-1">{status}</View>
+          </View>
+          {detail != null || amount != null ? (
+            <View className="mt-1 flex-row flex-wrap items-end justify-between gap-x-3">
+              {typeof detail === "string" ? <Text className="min-w-0 shrink text-sm leading-5 text-text-secondary">{detail}</Text> : detail ?? <View />}
+              {amount}
+            </View>
+          ) : null}
+        </View>
+      </Pressable>
     </Link>
   );
 }
@@ -612,9 +609,7 @@ function BookingCard({
 function BookingGroupRow({ group }: { group: BookingGroup }) {
   const first = group.units[0];
   const serviceLine = first?.lines.find((line) => line.kind === "SERVICE") ?? first?.lines[0] ?? null;
-  const quantity = serviceLine?.quantity ?? 1;
   const baseName = serviceLine?.label ?? "Booking";
-  const displayName = quantity > 0 ? `${baseName} x ${quantity}` : baseName;
   const hidePrice = new Set<BookingGroup["status"]>(["REPLAN_REQUIRED", "CANCELLED", "EXPIRED", "FAILED"]).has(group.status);
   const showPrice = first !== undefined && first.total.amount_paise > 0 && !hidePrice;
   const line = groupListLine(group);
@@ -633,11 +628,11 @@ function BookingGroupRow({ group }: { group: BookingGroup }) {
       href={`/bookings/${group.id}`}
       hint={{ slug: serviceSlug, name: baseName }}
       status={<GroupStatusBadge group={group} />}
-      title={displayName}
+      title={baseName}
       detail={detail}
       amount={
         showPrice && first ? (
-          <Money value={first.total} className="shrink-0 text-base font-extrabold tabular-nums text-navy-900" />
+          <Money value={first.total} className="shrink-0 text-base font-semibold tabular-nums text-navy-900" />
         ) : null
       }
     />

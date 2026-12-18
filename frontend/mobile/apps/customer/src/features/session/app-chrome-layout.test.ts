@@ -38,3 +38,9 @@ describe("appChromeLayout", () => {
     expect(showFixedBackButton("/design/m2/choose-visits", false)).toBe(true);
   });
 });
+
+it("reserves the footer for property actions only on stay detail routes", () => {
+  expect(appChromeLayout("/(tabs)/stays/demo-pg").hideMobileFooter).toBe(true);
+  expect(appChromeLayout("/stays").hideMobileFooter).toBe(false);
+  expect(appChromeLayout("/stays/mine").hideMobileFooter).toBe(false);
+});

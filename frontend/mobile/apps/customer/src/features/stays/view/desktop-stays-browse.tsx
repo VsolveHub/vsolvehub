@@ -1,3 +1,5 @@
+import {EMPTY_EXTRA_FILTERS,extraFilterParams} from "../model";
+import {ExtraFilters} from "./extra-filters";
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { useQuery } from "@tanstack/react-query";
 import { Text, useMaxFontScale } from "@vsolve/mobile-ui";
@@ -54,6 +56,7 @@ export function DesktopStaysBrowse() {
   const [selectedCategorySlug, setSelectedCategorySlug] = useState<string | undefined>(undefined);
   const [selectedServiceSlug, setSelectedServiceSlug] = useState<string | undefined>(undefined);
   const [filterAc, setFilterAc] = useState<boolean | undefined>(undefined);
+  const [extras,setExtras]=useState(EMPTY_EXTRA_FILTERS);
   const [filterFood, setFilterFood] = useState<boolean | undefined>(undefined);
   const [minPrice, setMinPrice] = useState<number | undefined>(undefined);
   const [maxPrice, setMaxPrice] = useState<number | undefined>(undefined);
@@ -85,7 +88,7 @@ export function DesktopStaysBrowse() {
       selectedCategorySlug,
       selectedServiceSlug,
       filterAc,
-      filterFood,
+      extras,filterFood,
       minPrice,
       maxPrice,
       tenantPreference,
@@ -96,7 +99,7 @@ export function DesktopStaysBrowse() {
         q: appliedQuery,
         ...placeQuery(appliedPlace),
         ac: filterAc,
-        food: filterFood,
+        food: filterFood,...extraFilterParams(extras),
         min_price: minPrice,
         max_price: maxPrice,
         tenant_preference: tenantPreference,
@@ -131,7 +134,7 @@ export function DesktopStaysBrowse() {
     setSelectedCategorySlug(undefined);
     setSelectedServiceSlug(undefined);
     setFilterAc(undefined);
-    setFilterFood(undefined);
+    setFilterFood(undefined); setExtras(EMPTY_EXTRA_FILTERS);
     setMinPrice(undefined);
     setMaxPrice(undefined);
     setPriceSliderOpen(false);
@@ -377,7 +380,7 @@ export function DesktopStaysBrowse() {
               </Pressable>
             </View>
 
-            {/* Row 2: Tenant Preferences */}
+            <ExtraFilters extras={extras} onChange={setExtras}/>
             <View className="flex-row flex-wrap items-center gap-2">
               <Text className="text-[11px] font-bold uppercase tracking-wider text-[#8C827A] mr-1">
                 FOR
@@ -659,7 +662,6 @@ function DesktopStayCard({ property }: { property: StayPropertySummary }) {
   // The listing's own photo and host, or nothing, as on the web: never a stand-in.
   const imageUrl = resolveImageUrl(hero || undefined);
 
-  const hostName = property.host_name || null;
 
   const fields = property.structured_fields as { tenant_preference?: unknown } | null | undefined;
   const rawPref = typeof fields?.tenant_preference === "string" ? fields.tenant_preference : undefined;
@@ -749,11 +751,9 @@ function DesktopStayCard({ property }: { property: StayPropertySummary }) {
           >
             {property.title}
           </Text>
-          {hostName ? (
-            <Text className="text-xs text-[#6B6560]">
-              Hosted by <Text className="font-semibold text-navy-900">{hostName}</Text>
+          <Text className="text-xs text-[#6B6560]">
+              Listed by a <Text className="font-semibold text-navy-900">verified owner</Text>
             </Text>
-          ) : null}
         </View>
 
         {/* Description (2 lines clamp) */}

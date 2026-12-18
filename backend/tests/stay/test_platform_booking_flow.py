@@ -11,7 +11,7 @@ from django.test import override_settings
 from django.utils import timezone
 
 from apps.stay import platform
-from apps.stay.models import Property, StayReservation, StaySpace
+from apps.stay.models import Property, Room, StayReservation, StaySpace
 from apps.stay.serializers import PartnerPropertySerializer
 from apps.stay.services import (
     StayStateError,
@@ -23,6 +23,12 @@ from apps.stay.services import (
     update_unit,
 )
 from tests.stay.test_a9_flow import stay_world  # noqa: F401
+
+PRICES = [
+    {"period": "HOUR", "amount_paise": 10000},
+    {"period": "NIGHT", "amount_paise": 50000},
+    {"period": "MONTH", "amount_paise": 900000},
+]
 
 
 @pytest.fixture
@@ -43,22 +49,14 @@ def inventory(stay_world):  # noqa: F811
         prop=prop,
         host=host,
         name="Double sharing",
-        nightly_rate_paise=900000,
+        prices=PRICES,
+        price_basis="PER_BED",
         sharing_count=2,
-        room_numbers=["101"],
-        room_floors=["1st floor"],
+        quantity=0,
     )
-    room = unit.rooms.get()
-    beds = [
-        StaySpace.objects.create(
-            room=room,
-            label=f"Bed {n}",
-            kind="BED",
-            capacity=1,
-            rates={"HOUR": 10000, "NIGHT": 50000, "MONTH": 900000},
-        )
-        for n in (1, 2)
-    ]
+    add_room(unit=unit, host=host, number="101", floor="1st floor")
+    # The room type makes each bed, with the type's prices.
+    beds = list(StaySpace.objects.filter(room__unit=unit).order_by("label"))
     platform.configure(
         prop=prop,
         host=host,
@@ -184,6 +182,23 @@ def test_rooms_are_not_added_through_the_old_inventory_call(inventory):
         platform.add_inventory(prop=inventory["prop"], host=inventory["host"], data={})
     assert refused.value.code == "rooms_use_unit_endpoint"
     assert inventory["prop"].rooms.count() == 1
+def test_a_room_gains_beds_when_its_type_does_without_changing_identity(inventory):
+    room = inventory["beds"][0].room
+    unit = room.unit
+    update_unit(unit=unit, host=inventory["host"], sharing_count=3, max_guests=3)
+    room.refresh_from_db()
+    assert inventory["prop"].rooms.count() == 1
+    assert Room.objects.get(unit=unit).id == room.id
+    assert StaySpace.objects.filter(room_id=room.id).count() == 3
+
+
+@pytest.mark.django_db
+def test_single_room_inventory_endpoint_is_closed(inventory):
+    """Rooms are added inside a priced room type; the old one-room command only points there."""
+    with pytest.raises(StayStateError) as refused:
+        platform.add_inventory(prop=inventory["prop"], host=inventory["host"], data={})
+    assert refused.value.code == "rooms_use_unit_endpoint"
+    assert inventory["prop"].rooms.count() == 1
 
 
 @pytest.mark.django_db
@@ -282,19 +297,26 @@ def test_search_does_not_remove_property_while_another_bed_is_free(inventory):
 
 @pytest.mark.django_db
 def test_another_room_of_a_type_joins_it_instead_of_duplicating_it(inventory):
-    prop = inventory["prop"]
-    add_room(unit=prop.units.get(), host=inventory["host"], number="102", floor="1st floor")
+    prop, host = inventory["prop"], inventory["host"]
+    unit = prop.units.get()
+
+    add_room(unit=unit, host=host, number="102", floor="1st floor")
+
     assert prop.units.count() == 1
-    assert prop.units.get().rooms.count() == 2
+    assert unit.rooms.count() == 2
+    # The new room has the type's beds too.
+    assert StaySpace.objects.filter(room__unit=unit).count() == 4
+    with pytest.raises(StayStateError):
+        add_room(unit=unit, host=host, number="102", floor="1st floor")
+    assert prop.rooms.count() == 2
 
 
-@pytest.mark.django_db
-def test_host_view_counts_each_rooms_priced_spaces(inventory):
+def test_host_view_counts_the_priced_spaces_of_every_room(inventory):
     prop, host = inventory["prop"], inventory["host"]
     add_room(unit=prop.units.get(), host=host, number="105", floor="1st floor")
 
     units = PartnerPropertySerializer(prop).data["units"]
     counts = {room["number"]: room["space_count"] for unit in units for room in unit["rooms"]}
 
-    assert counts.pop("105") == 1
-    assert list(counts.values()) == [1]
+    # A room type always has a price, so a new room gets its beds at once: nothing is unfinished.
+    assert counts == {"101": 2, "105": 2}

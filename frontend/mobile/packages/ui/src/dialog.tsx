@@ -13,6 +13,7 @@ import Svg, { Line } from "react-native-svg";
 import { BlurView } from "expo-blur";
 
 import { cn } from "./cn";
+import { ErrorScrollScope, type ErrorScroll } from "./scroll-to-error";
 import { Text } from "./text";
 import { useKeyboardHeight } from "./use-keyboard-height";
 
@@ -31,6 +32,8 @@ interface BaseProps {
   side?: "bottom" | "end";
   /** Website-style notification sheet; other sheets retain native chrome. */
   portal?: boolean;
+  /** Match the customer website's phone sheet geometry for web-parity flows. */
+  webParity?: boolean;
 }
 
 export interface BlurBackdropProps {
@@ -107,7 +110,27 @@ export function Dialog({
   footer,
   dismissable = true,
   className,
-}: BaseProps) {
+  scrollable = false,
+}: BaseProps & { scrollable?: boolean }) {
+  const content = (
+    <>
+      {title || description || dismissable ? (
+        <View className="flex-row items-start justify-between gap-3 shrink-0">
+          <View className="min-w-0 flex-1">
+            {title ? <Text className="text-xl font-bold text-text">{title}</Text> : null}
+            {description ? (
+              <Text className="mt-1.5 text-sm text-text-secondary leading-snug">
+                {description}
+              </Text>
+            ) : null}
+          </View>
+          {dismissable ? <CloseButton onPress={() => onOpenChange(false)} /> : null}
+        </View>
+      ) : null}
+      {children ? <View className="mt-4 min-h-0" style={{ flexShrink: 1 }}>{children}</View> : null}
+      {footer ? <View className={cn("mt-4 shrink-0 flex-row justify-end gap-2 border-t border-line/60 pt-3", scrollable && "flex-wrap")}>{footer}</View> : null}
+    </>
+  );
   const { height: windowHeight } = useWindowDimensions();
   const keyboardHeight = useKeyboardHeight();
   const maxDialogHeight = Math.min(
@@ -142,21 +165,11 @@ export function Dialog({
             )}
             style={{ maxHeight: maxDialogHeight, overflow: "hidden" }}
           >
-            {title || description || dismissable ? (
-              <View className="flex-row items-start justify-between gap-3 shrink-0">
-                <View className="min-w-0 flex-1">
-                  {title ? <Text className="text-xl font-bold text-text">{title}</Text> : null}
-                  {description ? (
-                    <Text className="mt-1.5 text-sm text-text-secondary leading-snug">
-                      {description}
-                    </Text>
-                  ) : null}
-                </View>
-                {dismissable ? <CloseButton onPress={() => onOpenChange(false)} /> : null}
-              </View>
-            ) : null}
-            {children ? <View className="mt-4 min-h-0" style={{ flexShrink: 1 }}>{children}</View> : null}
-            {footer ? <View className="mt-4 shrink-0 flex-row justify-end gap-2 border-t border-line/60 pt-3">{footer}</View> : null}
+            {scrollable ? (
+              <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }}>
+                {content}
+              </ScrollView>
+            ) : content}
           </View>
         </View>
       </View>
@@ -169,15 +182,16 @@ export function Dialog({
  * on top of the keyboard while one is open (`useKeyboardHeight`), so the field being typed in and
  * the button under it stay in view.
  */
-export function Sheet(props: BaseProps) {
+/** `errorScroll` lets a form in the sheet scroll to its first error; see `useScrollToError`. */
+export function Sheet(props: BaseProps & { errorScroll?: ErrorScroll; onDismiss?: () => void }) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const keyboardHeight = useKeyboardHeight();
-  const { open, onOpenChange, title, description, children, footer, dismissable = true, className, backdrop = true, side = "bottom", portal = false } = props;
+  const { open, onOpenChange, title, description, children, footer, dismissable = true, className, backdrop = true, side = "bottom", portal = false, webParity = false, errorScroll } = props;
   const atEnd = side === "end" && windowWidth >= 1024;
   const maxSheetHeight = Math.min(
-    windowHeight - keyboardHeight - Math.max(insets.top, 24) - 24,
-    Math.floor(windowHeight * (portal ? 0.96 : 0.85)),
+    webParity ? windowHeight - keyboardHeight - insets.top : windowHeight - keyboardHeight - Math.max(insets.top, 24) - 24,
+    Math.floor(windowHeight * (portal || webParity ? 0.96 : 0.85)),
   );
 
   return (
@@ -185,6 +199,7 @@ export function Sheet(props: BaseProps) {
       visible={open}
       transparent
       animationType="slide"
+      onDismiss={props.onDismiss}
       onRequestClose={() => {
         if (dismissable) onOpenChange(false);
       }}
@@ -204,29 +219,30 @@ export function Sheet(props: BaseProps) {
         ) : null}
         <View className={cn("justify-end", atEnd && "flex-1 items-end")} style={{ paddingBottom: keyboardHeight }} pointerEvents="box-none">
           <View
-            className={cn("bg-surface flex-col", portal ? "w-full self-center max-w-2xl pt-0" : "px-5 pt-3", atEnd ? "h-full w-full max-w-xl border-l border-line" : "rounded-t-card", !backdrop && "border-t border-line shadow-2xl", className)}
+            className={cn("bg-surface flex-col", portal ? "w-full self-center max-w-2xl pt-0" : webParity ? "px-4 pt-0" : "px-5 pt-3", atEnd ? "h-full w-full max-w-xl border-l border-line" : "rounded-t-card", !backdrop && "border-t border-line shadow-2xl", className)}
             style={{
               maxHeight: atEnd ? windowHeight - keyboardHeight : maxSheetHeight,
               // The keyboard covers the home indicator, so its inset is only needed without one.
               paddingBottom: keyboardHeight > 0 ? 12 : Math.max(16, insets.bottom),
             }}
           >
-            {!atEnd && !portal && <View className="mb-2 h-1.5 w-12 self-center rounded-full bg-line-strong/60" />}
-            <View className={cn("flex-row items-center justify-between border-b border-line/40", portal ? "p-4" : "pb-2")}>
+            {!atEnd && !portal && !webParity && <View className="mb-2 h-1.5 w-12 self-center rounded-full bg-line-strong/60" />}
+            <View className={cn("flex-row items-center justify-between border-b border-line/40", portal ? "p-4" : webParity ? "py-2" : "pb-2")}>
               <View className="min-w-0 flex-1 mr-2">
-                <Text className="text-lg font-bold text-navy-900">{title}</Text>
+                <Text className={cn("font-bold text-navy-900", webParity ? "text-base" : "text-lg")}>{title}</Text>
                 {description ? <Text className="mt-0.5 text-xs text-text-secondary leading-snug">{description}</Text> : null}
               </View>
               {dismissable ? <CloseButton onPress={() => onOpenChange(false)} /> : null}
             </View>
             {children ? (
               <ScrollView
-                className={portal ? "px-2 pt-2" : "mt-3"}
+                ref={errorScroll?.scrollRef}
+                className={portal ? "px-2 pt-2" : webParity ? "py-2" : "mt-3"}
                 style={atEnd ? { flex: 1 } : { flexShrink: 1 }}
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
-                {children}
+                <ErrorScrollScope scroll={errorScroll ?? null}>{children}</ErrorScrollScope>
               </ScrollView>
             ) : null}
             {footer ? <View className={cn("mt-3 shrink-0 border-t border-line/40", portal ? "px-4 pt-3" : "pt-2")}>{footer}</View> : null}

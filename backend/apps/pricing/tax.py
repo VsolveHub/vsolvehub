@@ -46,3 +46,12 @@ def split_cgst_sgst(tax_paise: int) -> tuple[int, int]:
 
     cgst = tax_paise // 2
     return cgst, tax_paise - cgst
+
+
+def gst_kept_after_refund_paise(charged_paise: int, refunded_paise: int, gst_paise: int) -> int:
+    """GST remaining after cumulative refunds, with integer half-up rounding."""
+    if charged_paise <= 0 or gst_paise <= 0:
+        return 0
+    refunded = min(max(refunded_paise, 0), charged_paise)
+    returned = (2 * gst_paise * refunded + charged_paise) // (2 * charged_paise)
+    return gst_paise - returned

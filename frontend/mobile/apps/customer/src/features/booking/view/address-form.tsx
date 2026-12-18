@@ -1,6 +1,15 @@
 // Ported from frontend/apps/customer/features/booking/view/address-form.tsx
 import type { Schemas } from "@vsolve/api-client";
-import { COLOR_TOKENS, ChoiceChips, Field, Input, Spinner, Text } from "@vsolve/mobile-ui";
+import {
+  COLOR_TOKENS,
+  ChoiceChips,
+  Field,
+  Input,
+  Spinner,
+  Text,
+  ErrorAnchor,
+  useShowFirstError,
+} from "@vsolve/mobile-ui";
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
@@ -151,6 +160,10 @@ export function AddressForm({
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof Draft, string>>>({});
   const [pinError, setPinError] = useState<string | null>(null);
   const line1Ref = useRef<{ focus: () => void } | null>(null);
+  const showFirstError = useShowFirstError();
+  useEffect(() => {
+    if (saveError !== null) showFirstError();
+  }, [saveError, showFirstError]);
 
   const isPinned = draft.latitude !== "" && draft.longitude !== "";
   const resolvedLabel = draft.labelChoice === OTHER_LABEL ? draft.label : draft.labelChoice;
@@ -197,7 +210,7 @@ export function AddressForm({
   }
 
   function submit() {
-    if (!validate()) return;
+    if (!validate()) return showFirstError();
     onSubmit({
       label: resolvedLabel.trim(),
       line1: draft.line1.trim(),
@@ -315,15 +328,19 @@ export function AddressForm({
       </View>
 
       {pinError !== null ? (
-        <Text accessibilityRole="alert" className="text-sm font-medium text-danger-text">
-          {pinError}
-        </Text>
+        <ErrorAnchor>
+          <Text accessibilityRole="alert" className="text-sm font-medium text-danger-text">
+            {pinError}
+          </Text>
+        </ErrorAnchor>
       ) : null}
 
       {saveError !== null ? (
-        <Text accessibilityRole="alert" className="text-sm font-medium text-danger-text">
-          {saveError}
-        </Text>
+        <ErrorAnchor>
+          <Text accessibilityRole="alert" className="text-sm font-medium text-danger-text">
+            {saveError}
+          </Text>
+        </ErrorAnchor>
       ) : null}
     </View>
   );

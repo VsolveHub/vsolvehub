@@ -153,6 +153,8 @@ CHECKOUT_FREE_PURPOSES = (
     "A7_RENTAL_BOOKING",
     "A9_STAY_SUBSCRIPTION",
     "RIDE_CAPTAIN_PASS",
+    "A9_STAY_CONTACT_PLAN",
+    "A9_STAY_FEATURED_SLOT",
 )
 
 
@@ -206,6 +208,10 @@ class PaymentAttempt(models.Model):
         A9_STAY_SUBSCRIPTION = "A9_STAY_SUBSCRIPTION", "A9 stay subscription"
         #: A ride captain's daily pass (VSolve Rides).
         RIDE_CAPTAIN_PASS = "RIDE_CAPTAIN_PASS", "Ride captain pass"
+        #: A9: a customer's contact plan. Capture activates the pass and unlocks one property.
+        A9_STAY_CONTACT_PLAN = "A9_STAY_CONTACT_PLAN", "A9 stay contact plan"
+        #: A9: one paid featured slot for a host, valid on its own end date.
+        A9_STAY_FEATURED_SLOT = "A9_STAY_FEATURED_SLOT", "A9 stay featured slot"
 
     #: Purposes that are charged outside a cart and therefore carry no `CheckoutSession`. Bound
     #: from the module-level tuple, which the check constraint below reads from the same name, so
@@ -282,6 +288,8 @@ class PaymentAttempt(models.Model):
         default=ReconciliationState.PENDING,
     )
     failure_code = models.SlugField(max_length=80, blank=True)
+    #: Why the provider declined the latest try, in its own words. Shown to Operations.
+    failure_reason = models.CharField(max_length=240, blank=True)
     expires_at = models.DateTimeField(null=True, blank=True)
     version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -692,6 +700,14 @@ class FinancialException(models.Model):
     context = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="resolved_financial_exceptions",
+    )
+    resolution_note = models.TextField(blank=True)
 
     class Meta:
         indexes = [models.Index(fields=("status", "kind", "created_at"))]

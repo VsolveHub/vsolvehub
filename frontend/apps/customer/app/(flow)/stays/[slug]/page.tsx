@@ -16,8 +16,9 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { Badge, Button, Dialog, ErrorState, Sheet, Skeleton, Textarea } from "@vsolve/ui";
+import { Badge, Button, Dialog, ErrorState, Sheet, Skeleton, Textarea, formatDate } from "@vsolve/ui";
 import { MapEmbed } from "@vsolve/ui/map-embed";
+import { cursorFromNextUrl } from "@vsolve/query";
 
 import {
   MAX_PHOTO_BYTES,
@@ -36,6 +37,7 @@ import {
 } from "@/features/stays/model";
 import {
   fetchStayProperty,
+  fetchStayReviewsPage,
   fetchStays,
   submitStayReview,
   uploadStayReviewPhoto,
@@ -47,6 +49,8 @@ import { GOOGLE_MAPS_KEY } from "@/lib/google-maps";
 import { STAYS_HREF } from "@/lib/routes";
 import { useCanonicalSlug } from "@/lib/use-canonical-slug";
 
+
+type StayDetail = Awaited<ReturnType<typeof fetchStayProperty>>;
 
 export default function StayDetailPage() {
   // The page slug; links shared before slugs carry the property id, which still resolves.
@@ -63,6 +67,9 @@ export default function StayDetailPage() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewPhotos, setReviewPhotos] = useState<string[]>([]);
   const [photoUploading, setPhotoUploading] = useState(false);
+  const [moreReviews, setMoreReviews] = useState<NonNullable<StayDetail["reviews"]>>([]);
+  const [reviewCursor, setReviewCursor] = useState<string | null>(null);
+  const [loadingReviews, setLoadingReviews] = useState(false);
   // A search card opens the page on its room type and look: ?room=<unit>&look=<look>.
   const [selectedUnitId, setSelectedUnitId] = useState<string>(() => searchParams?.get("room") ?? "");
   const [selectedLookId, setSelectedLookId] = useState<string>(() => searchParams?.get("look") ?? "");
@@ -162,11 +169,22 @@ export default function StayDetailPage() {
   const amenities = property.amenities ?? [];
   const highlights = property.highlights ?? [];
 
-  const reviews = property.reviews ?? [];
-  const averageRating =
-    reviews.length > 0
-      ? (reviews.reduce((acc: number, r: { rating?: number | null }) => acc + (r.rating || 0), 0) / reviews.length).toFixed(1)
-      : null;
+  // The page carries the newest reviews; older ones page in. Count and average come from the
+  // server, over every published review.
+  const reviews = [...(property.reviews ?? []), ...moreReviews.filter((row) => !(property.reviews ?? []).some((r) => r.id === row.id))];
+  const reviewCount = property.review_count ?? reviews.length;
+  const averageRating = property.average_rating != null ? Number(property.average_rating).toFixed(1) : null;
+  const loadMoreReviews = async () => {
+    setLoadingReviews(true);
+    try {
+      const page = await fetchStayReviewsPage(property.id, reviewCursor ?? undefined);
+      setMoreReviews((rows) => [...rows, ...page.results]);
+      setReviewCursor(cursorFromNextUrl(page.next ?? null) ?? null);
+    } finally {
+      setLoadingReviews(false);
+    }
+  };
+  const hasMoreReviews = reviews.length < reviewCount;
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 pb-32 lg:pb-8">
@@ -221,7 +239,7 @@ export default function StayDetailPage() {
             </h1>
 
             <p className="mt-1 text-xs text-text-secondary font-medium">
-              Hosted by <strong className="text-text font-bold">{property.host_name}</strong>
+              Listed by a <strong className="text-text font-bold">verified owner</strong>
             </p>
 
             {property.location_text && (
@@ -368,7 +386,7 @@ export default function StayDetailPage() {
               <div className="flex items-center gap-2">
                 <Star className="size-5 fill-amber-400 text-amber-400" />
                 <h3 className="text-base font-extrabold text-text">
-                  {averageRating ? `${averageRating} · ${reviews.length} Review${reviews.length === 1 ? "" : "s"}` : "Guest Reviews"}
+                  {averageRating ? `${averageRating} · ${reviewCount} Review${reviewCount === 1 ? "" : "s"}` : "Guest Reviews"}
                 </h3>
               </div>
               {property.can_review ? (
@@ -381,6 +399,10 @@ export default function StayDetailPage() {
                   <MessageSquare className="size-3.5" />
                   Write a review
                 </Button>
+              ) : property.review_opens_on ? (
+                <p className="text-xs text-text-secondary">
+                  You can review after you move in on {formatDate(`${property.review_opens_on}T12:00:00`)}.
+                </p>
               ) : null}
             </div>
 
@@ -427,6 +449,11 @@ export default function StayDetailPage() {
                 No guest reviews yet.
               </p>
             )}
+            {hasMoreReviews ? (
+              <Button size="sm" variant="ghost" loading={loadingReviews} onClick={() => void loadMoreReviews()}>
+                Show more reviews
+              </Button>
+            ) : null}
           </div>
 
         </div>
@@ -451,10 +478,10 @@ export default function StayDetailPage() {
 
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
         <p className="min-w-0 flex-1 text-sm font-bold text-text">{startingPriceText(property)}</p>
-        <Button className="min-h-11" onClick={() => { setActionMode("enquire"); setActionOpen(true); }}>Enquire</Button>
+        <Button className="min-h-11" onClick={() => { setActionMode("enquire"); setActionOpen(true); }}>Contact Owner</Button>
         <Button variant="secondary" className="min-h-11" disabled={!property.visits_offered} onClick={() => { setActionMode("visit"); setActionOpen(true); }}>Visit</Button>
       </div>
-      <Sheet open={actionOpen} onOpenChange={setActionOpen} title={actionMode === "visit" ? "Book a visit" : "Enquire"}>
+      <Sheet open={actionOpen} onOpenChange={setActionOpen} title={actionMode === "visit" ? "Book a visit" : "Contact the owner"}>
         <StayActionPanel key={`${actionMode}-${selectedUnitId}`} property={property} initialUnitId={selectedUnitId} initialLookId={selectedLookId} initialMode={actionMode} embedded />
       </Sheet>
 

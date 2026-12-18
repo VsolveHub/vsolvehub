@@ -8,13 +8,18 @@ import {
 } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Badge,
+import {
+  Badge,
   Button,
   Card,
   Text,
   TouchTimePicker,
   MAX_FONT_SCALE,
-  useT } from "@vsolve/mobile-ui";
+  useT,
+  ErrorAnchor,
+  ErrorScrollScope,
+  useScrollToError,
+} from "@vsolve/mobile-ui";
 import {
   ArrowLeft,
   Briefcase,
@@ -516,6 +521,8 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
   const [editingText, setEditingText] = useState(false);
   const [preview, setPreview] = useState<PartnerListing | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The banner stays in view above the page; this takes the page to the answer it is about.
+  const errorScroll = useScrollToError(scrollRef);
   const [showSubscription, setShowSubscription] = useState(false);
 
   const [prevExisting, setPrevExisting] = useState<unknown>(null);
@@ -667,18 +674,22 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
   function next() {
     setError(null);
+    const refuse = (message: string) => {
+      errorScroll.showFirstError();
+      setError(message);
+    };
     if (step === 0 && !draft.title.trim()) {
-      return setError("Pick a job, or type a job title.");
+      return refuse("Pick a job, or type a job title.");
     }
     if (step === 1) {
-      if (!draft.jobType) return setError("Choose full time, part time or another job type.");
-      if (!(Number(draft.salaryMin) > 0)) return setError("Choose a salary range, or type the pay.");
+      if (!draft.jobType) return refuse("Choose full time, part time or another job type.");
+      if (!(Number(draft.salaryMin) > 0)) return refuse("Choose a salary range, or type the pay.");
       if (draft.salaryMax && Number(draft.salaryMax) < Number(draft.salaryMin)) {
-        return setError("The maximum salary must be at least the minimum.");
+        return refuse("The maximum salary must be at least the minimum.");
       }
     }
     if (step === 2 && draft.required.length === 0) {
-      return setError("Pick at least one must-have skill.");
+      return refuse("Pick at least one must-have skill.");
     }
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
   }
@@ -899,13 +910,17 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
             <FormSection title={tr("screens.employment")}>
             {/* Job Type Chips */}
-            <Chips
-              label={tr("listings.wizard.jobType")}
-              name="job_type"
-              options={opts.job_types.map((t) => ({ label: t.label, value: t.value }))}
-              value={draft.jobType}
-              onChange={(v) => set({ jobType: v })}
-            />
+            <ErrorScrollScope scroll={errorScroll}>
+              <ErrorAnchor active={!draft.jobType}>
+                <Chips
+                  label={tr("listings.wizard.jobType")}
+                  name="job_type"
+                  options={opts.job_types.map((t) => ({ label: t.label, value: t.value }))}
+                  value={draft.jobType}
+                  onChange={(v) => set({ jobType: v })}
+                />
+              </ErrorAnchor>
+            </ErrorScrollScope>
 
             {/* Experience Band Chips */}
             <Chips
@@ -920,67 +935,71 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
 
             <FormSection title={tr("listings.extra.pay")}>
             {/* Monthly Salary Bands */}
-            <View className="gap-2">
-              <Text className="text-sm font-medium text-text">{tr("screens.monthlySalaryPresets")}</Text>
-              <View className="flex-row flex-wrap gap-2">
-                {opts.salary_bands.map((band) => {
-                  const on = bandOn(band.min_rupees, band.max_rupees);
-                  return (
-                    <Pressable
-                      key={`${band.min_rupees}-${band.max_rupees}`}
-                      onPress={() =>
-                        set({
-                          period: "MONTHLY",
-                          salaryMin: String(band.min_rupees),
-                          salaryMax: band.max_rupees ? String(band.max_rupees) : "",
-                        })
-                      }
-                      className={`min-h-10 justify-center rounded-full border px-3.5 py-1.5 ${
-                        on
-                          ? "border-signal-500 bg-signal-50"
-                          : "border-line bg-surface"
-                      }`}
-                    >
-                      <Text className={`text-[13px] ${on ? "font-semibold text-text" : "font-medium text-text-secondary"}`}>
-                        {band.max_rupees
-                          ? `${rupeesLabel(band.min_rupees)} – ${rupeesLabel(band.max_rupees)}`
-                          : `${rupeesLabel(band.min_rupees)}+`}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Exact Min and Max Inputs */}
-              <View className="mt-1 flex-row gap-3">
-                <View className="flex-1 gap-1">
-                  <Text className="text-xs font-medium text-text-secondary">{tr("screens.minMonth")}</Text>
-                  <TextInput
-                    maxFontSizeMultiplier={MAX_FONT_SCALE}
- onFocus={scrollFieldIntoView}
-                    keyboardType="numeric"
-                    placeholder="15000"
-                    placeholderTextColor="#a89f90"
-                    value={draft.salaryMin}
-                    onChangeText={(salaryMin) => set({ salaryMin })}
-                    className="h-11 rounded-xl border border-line bg-surface px-3.5 text-[15px] text-text"
-                  />
+            <ErrorScrollScope scroll={errorScroll}>
+              <ErrorAnchor active={!(Number(draft.salaryMin) > 0) || (Boolean(draft.salaryMax) && Number(draft.salaryMax) < Number(draft.salaryMin))}>
+                <View className="gap-2">
+                  <Text className="text-sm font-medium text-text">{tr("screens.monthlySalaryPresets")}</Text>
+                  <View className="flex-row flex-wrap gap-2">
+                    {opts.salary_bands.map((band) => {
+                      const on = bandOn(band.min_rupees, band.max_rupees);
+                      return (
+                        <Pressable
+                          key={`${band.min_rupees}-${band.max_rupees}`}
+                          onPress={() =>
+                            set({
+                              period: "MONTHLY",
+                              salaryMin: String(band.min_rupees),
+                              salaryMax: band.max_rupees ? String(band.max_rupees) : "",
+                            })
+                          }
+                          className={`min-h-10 justify-center rounded-full border px-3.5 py-1.5 ${
+                            on
+                              ? "border-signal-500 bg-signal-50"
+                              : "border-line bg-surface"
+                          }`}
+                        >
+                          <Text className={`text-[13px] ${on ? "font-semibold text-text" : "font-medium text-text-secondary"}`}>
+                            {band.max_rupees
+                              ? `${rupeesLabel(band.min_rupees)} – ${rupeesLabel(band.max_rupees)}`
+                              : `${rupeesLabel(band.min_rupees)}+`}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+    
+                  {/* Exact Min and Max Inputs */}
+                  <View className="mt-1 flex-row gap-3">
+                    <View className="flex-1 gap-1">
+                      <Text className="text-xs font-medium text-text-secondary">{tr("screens.minMonth")}</Text>
+                      <TextInput
+                        maxFontSizeMultiplier={MAX_FONT_SCALE}
+     onFocus={scrollFieldIntoView}
+                        keyboardType="numeric"
+                        placeholder="15000"
+                        placeholderTextColor="#a89f90"
+                        value={draft.salaryMin}
+                        onChangeText={(salaryMin) => set({ salaryMin })}
+                        className="h-11 rounded-xl border border-line bg-surface px-3.5 text-[15px] text-text"
+                      />
+                    </View>
+                    <View className="flex-1 gap-1">
+                      <Text className="text-xs font-medium text-text-secondary">{tr("screens.maxMonth")}</Text>
+                      <TextInput
+                        maxFontSizeMultiplier={MAX_FONT_SCALE}
+     onFocus={scrollFieldIntoView}
+                        keyboardType="numeric"
+                        placeholder="25000"
+                        placeholderTextColor="#a89f90"
+                        value={draft.salaryMax}
+                        onChangeText={(salaryMax) => set({ salaryMax })}
+                        className="h-11 rounded-xl border border-line bg-surface px-3.5 text-[15px] text-text"
+                      />
+                    </View>
+                  </View>
                 </View>
-                <View className="flex-1 gap-1">
-                  <Text className="text-xs font-medium text-text-secondary">{tr("screens.maxMonth")}</Text>
-                  <TextInput
-                    maxFontSizeMultiplier={MAX_FONT_SCALE}
- onFocus={scrollFieldIntoView}
-                    keyboardType="numeric"
-                    placeholder="25000"
-                    placeholderTextColor="#a89f90"
-                    value={draft.salaryMax}
-                    onChangeText={(salaryMax) => set({ salaryMax })}
-                    className="h-11 rounded-xl border border-line bg-surface px-3.5 text-[15px] text-text"
-                  />
-                </View>
-              </View>
-            </View>
+              </ErrorAnchor>
+            </ErrorScrollScope>
 
             {/* Salary Frequency / Period */}
             <Chips
@@ -1010,15 +1029,19 @@ export function PostJobWizard({ editId }: { editId?: string | null }) {
         {step === 2 ? (
           <StepCard title={tr("screens.skillsRequirements")}>
             <FormSection title={tr("listings.wizard.step.skills")}>
-            <TagPicker
-              label={tr("screens.mustHaveSkills")}
-              hint={tr("screens.candidatesAreMatchedOnTheseFirst")}
-              ideas={draft.skillIdeas}
-              value={draft.required}
-              exclude={draft.preferred}
-              onChange={(required) => set({ required })}
-              addLabel="Add a required skill"
-            />
+            <ErrorScrollScope scroll={errorScroll}>
+              <ErrorAnchor active={draft.required.length === 0}>
+                <TagPicker
+                  label={tr("screens.mustHaveSkills")}
+                  hint={tr("screens.candidatesAreMatchedOnTheseFirst")}
+                  ideas={draft.skillIdeas}
+                  value={draft.required}
+                  exclude={draft.preferred}
+                  onChange={(required) => set({ required })}
+                  addLabel="Add a required skill"
+                />
+              </ErrorAnchor>
+            </ErrorScrollScope>
 
             <TagPicker
               label={tr("screens.goodToHaveSkills")}

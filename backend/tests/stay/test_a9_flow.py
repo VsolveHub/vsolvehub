@@ -148,8 +148,10 @@ def test_stay_quote_calculation_and_filters(stay_world):
     assert quote["total_quote_paise"] == 450000
 
     # Structured filters testing
-    results = public_properties(query="Luxury", location="Hyderabad")
+    results = public_properties(query="Banjara", location="Hyderabad")
     assert any(p.id == prop.id for p in results)
+    # The real title is never searched: a guest could find a property by name and skip unlocking.
+    assert not any(p.id == prop.id for p in public_properties(query="Luxury"))
 
     # AC is a room fact now; the title is never searched for it ("ac" matches "Palace").
     assert not any(p.id == prop.id for p in public_properties(has_ac=True))

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import io
 import zipfile
-from typing import Sequence
 from xml.sax.saxutils import escape
 
 
@@ -65,6 +64,10 @@ def _sheet_xml(rows: list[list[object]]) -> str:
         cells = []
         for column_index, value in enumerate(row, start=1):
             ref = f"{_column_name(column_index)}{row_index}"
+            if isinstance(value, float):
+                # A real number, so the spreadsheet can add the column up.
+                cells.append(f'<c r="{ref}"><v>{value:.2f}</v></c>')
+                continue
             text = escape(str(value))
             cells.append(f'<c r="{ref}" t="inlineStr"><is><t>{text}</t></is></c>')
         body.append(f'<row r="{row_index}">{"".join(cells)}</row>')

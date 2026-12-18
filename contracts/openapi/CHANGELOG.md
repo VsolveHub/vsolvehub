@@ -1,5 +1,166 @@
 # API Contract Changelog
 
+## 1.152.0 - Stays documents and finance fixes (17 December 2026) (was 1.146.0 on `feat/stays-monetisation`)
+
+- Enquiries and visits require contact unlock.
+- Receipts show V Coins as funding and refund reporting apportions GST.
+- Operations can list and resolve financial alerts with an audited note.
+- Stays purchases issue invoices and refunds issue credit notes with buyer downloads.
+- `GET /me/stays/contact-packages` rows add `expires_at` and `is_usable`; `contacts_left` counts only credits that can still be used (0 once a package has expired).
+- Operations financial alert `parties` also lists `customers` and `bookings`, and each order carries its status and total.
+
+## 1.151.0 - Rooms / PG / Hostel pricing: owner plans, contact packages, GST, consent (15 December 2026) (was 1.145.0 on `feat/stays-monetisation`)
+
+- Owner plans: `StaySubscriptionPlan` adds `quarterly_price_paise`, `annual_price_paise`,
+  `max_rooms` (0 = no limit) and read-only `period_prices` (each period sold, with GST).
+  `StaySubscription` adds `period` (`MONTHLY`, `QUARTERLY`, `ANNUAL`, `TRIAL`), `base_paise` and
+  `gst_paise`. `POST /partner/stays/subscription` takes an optional `period` (default `MONTHLY`).
+- Added `POST /partner/stays/subscription/trial`: the one free trial per owner. Refusals:
+  `trial_used`, `trial_unavailable`, `plan_already_active`.
+- `GET /partner/stays/subscription` adds `free_room_limit`, `featured_options`,
+  `trial_available`, `trial_days` and `trial_plan_name`; `usage` adds `active_rooms` and
+  `room_limit`. Going live or adding rooms past the room limit is refused with
+  `plan_room_limit_reached`.
+- One unlock now covers the owner: every property of the same owner shows the contact without
+  another credit. Enquiries and visit requests no longer need an unlock.
+- GST: `StayContactPlan` adds `price` (`base_paise`, `gst_rate_bps`, `gst_paise`, `total_paise`);
+  `StayContactPass` and `StayFeaturedSlot` add `base_paise` and `gst_paise`. Every Stays charge is
+  the price plus GST.
+- Featured listings: `POST /partner/stays/featured-slots` takes an optional `days` (one of
+  `featured_options`); `StayFeaturedSlot` adds `days`.
+- Owner consent: `contact_consent_at` on the host's and Operations' property views.
+  `POST /partner/stays/properties/{id}/share-contact` and `/stop-sharing-contact` set it; a listing
+  cannot go live without it (`contact_consent_required`), and withdrawing it pauses a live one.
+- Settings (`/ops/stays/monetization-settings`) add `free_room_limit`, `trial_plan`, `trial_days`,
+  `gst_enabled`, `gst_rate_bps`, `featured_short_price_paise` and `featured_short_days`.
+- Added `GET /ops/stays/pricing-history`: every Operations change to Stays prices, limits and tax,
+  with who, when, old and new value.
+- `GET /stays/properties` adds `layout`, `furnishing`, `attached_bathroom`, `amenities` and
+  `available_now`. Owners whose plan includes priority listing rank after featured listings.
+
+## 1.150.0 - Orders say how they were paid (15 December 2026) (was 1.144.0 on `feat/stays-monetisation`)
+
+- `Order` adds `payment_split` (nullable): `coins_used`, `coin_discount`, `wallet`, `online` and
+  `paid`. `paid` is wallet plus online; `coin_discount + paid` is the Order total. Null when no
+  captured payment is recorded. The receipt PDF prints the same split.
+
+## 1.149.0 - Operations wallets, V Coins and referrals: totals, lists and full wallet history (15 December 2026) (was 1.143.0 on `feat/stays-monetisation`)
+
+- Added `GET /operations/wallets/` (`q`, `state`, `cursor`), `GET /operations/wallets/summary/` and
+  `GET /operations/customers/{customer_id}/wallet/`. Operations only.
+- Removed `wallet_transactions` from `OpsCustomerLedger`: it stopped at 100 rows. The customer
+  wallet list above replaces it and is paged.
+- Added `GET /operations/coins/` (`q`, `state`, `cursor`), `GET /operations/coins/summary/` and
+  `GET /operations/referrals/summary/`. Operations only.
+- `GET /ops/referral/attributions/`: `q` (name or mobile number) replaces `phone`; rows add
+  `referrer_name` and `referee_name`.
+
+## 1.148.0 - Stays booking and availability: dated room holds, booking lifecycle, manual bookings, review rules (14 December 2026) (was 1.142.0 on `feat/stays-monetisation`)
+
+Every offline stay booking (from an enquiry, a visit, or added by the host) now holds a room, or
+one bed of a shared room, for a date range. Paid online reservations are checked against the
+same holds under one lock, so no two sources can take the same room for the same nights.
+Bookings end as completed, cancelled or no-show. Reviews open only once a stay has started.
+Plan proposal: `contracts/proposals/0034-stays-after-booking-edge-cases.md`.
+
+**Partners**
+
+- **Added** `GET /partner/stays/bookings` (`tab` = `current` | `past` | `all`, `property_id`,
+  cursor) and `POST /partner/stays/bookings` (manual booking: `property_id`, `room_id`, `bed`,
+  `check_in`, `check_out`, `guest_name`, `guest_phone`, `note`). Each booking has `status`
+  (`BOOKED`, `COMPLETED`, `CANCELLED`, `NO_SHOW`), `phase` (`UPCOMING`, `ONGOING`, `ENDED`),
+  room, `bed` / `bed_label`, dates, guest and `actions`.
+- **Added** `POST /partner/stays/bookings/{id}/{extend|set-move-out|complete|cancel|no-show}`
+  (`check_out` for extend).
+- **Changed** `POST /partner/stays/enquiries/{id}/confirm`: adds `bed`, `check_in`, `check_out`,
+  `open_ended`. Where the property has numbered rooms and no `room_id` is sent, the first room of
+  the enquiry's type free for the dates is taken; `400 room_required` if none is.
+- **Changed** `POST /partner/stays/rooms/{id}/book`: requires `check_in`; adds `check_out`,
+  `bed`, `guest_phone`, `note`. Without `visit_id` it is a manual booking (name and mobile
+  required).
+- **Changed** room payload: adds `bookings` (current and upcoming stays) and `bed_count`;
+  `status` reads `BOOKED` while the whole room, or every bed, is taken today. Switching a room off
+  keeps its bookings; deleting one with bookings is `400 room_has_bookings`.
+- **Added** `GET /partner/stays/payments`: what the host has paid the platform (host plans and
+  bought featured slots), newest first, at most 100: `kind` (`PLAN`, `FEATURED_SLOT`), `item`,
+  `detail`, `amount_paise`, `refunded_paise`, `paid_at`, `starts_at`, `ends_at`, `status`,
+  `reference`. Only captured payments.
+- New errors: `room_dates_taken`, `room_required`, `bed_required`, `check_out_required`,
+  `invalid_dates`, `booking_action_not_allowed`, `guest_phone_required`, `own_property`.
+
+**Guests**
+
+- **Changed** enquiry and visit `status` gain `COMPLETED` and `NO_SHOW` everywhere they appear.
+- **Changed** `GET /stays/{key}`: `reviews` holds the newest 10 published reviews,
+  `customer_name` is first name and last initial; adds `review_opens_on`, `review_count` and
+  `average_rating` (over every published review).
+- **Changed** `GET /stays`: optional `check_in` / `check_out` leave out room types with no room
+  or bed free for those dates. Without dates nothing is filtered by bookings. **Added**
+  `GET /stays/{id}/reviews` (cursor, 10 a page). Hidden reviews are not shown or counted.
+- **Changed** `POST /stays/reviews`: `400 stay_not_completed` before a monthly stay's move-in or
+  before a nightly stay ends; `400 own_property` on your own listing.
+- **Changed** `POST /stays/enquire`, `POST /stays/reserve`, `POST /stays/book`:
+  `400 own_property` on the guest's own listing.
+
+**Operations**
+
+- **Added** `GET /ops/stays/bookings` (`tab`, `property_id`, `q`) and
+  `POST /ops/stays/bookings/{id}/{action}` (same actions, `reason` required; audited; host and
+  guest notified).
+- **Added** `GET /ops/stays/reviews` (`status`, `property_id`) and
+  `POST /ops/stays/reviews/{id}/{hide|restore}` (`reason` required to hide).
+
+## 1.147.0 - Stays monetisation: owner-contact unlock, host plans, featured slots (13 December 2026) (was 1.141.0 on `feat/stays-monetisation`)
+
+Guests see every property but not who owns it or exactly where it is until they unlock the
+owner's contact: a few free unlocks, then a contact plan. Hosts list a few properties free;
+Growth Host lifts the limit and includes featured slots; extra slots are sold one at a time.
+Plan proposal: `contracts/proposals/0033-stays-contact-unlock-and-host-plans.md`.
+
+**Guests**
+
+- **Changed** `GET /stays`, `GET /stays/{key}`, `POST /stays/search`: `title` is now the public
+  title ("Boys PG in Gachibowli"), `host_name` is always "Verified owner" and `host_phone` is
+  always empty. Text search no longer matches the real title or the owner's name. Slugs are built
+  from the public title. **Added** `is_featured`; the default sort lists featured properties
+  first (rotating daily), price and rating sorts are unchanged.
+- **Added** `GET /stays/{id}/contact` (`no-store`): `unlock_state` (`next_action`: `UNLOCKED`,
+  `UNAVAILABLE`, `SIGN_IN`, `USE_FREE`, `USE_PLAN`, `BUY_PLAN`) and, once unlocked, `contact`
+  (real name, owner, phone, WhatsApp, address, exact pin).
+- **Added** `POST /stays/{id}/unlock`: spends a free contact or a plan credit; repeating it is
+  free. `400 contact_plan_required`, `400 daily_unlock_limit`, `400 property_unavailable`.
+- **Added** `GET /stays/contact-plans`, `POST /me/stay-contact-plans` (`plan_id`, `property_id`;
+  pay with `payment_attempt_id`, the property unlocks on capture), `GET /me/stay-contact-balance`,
+  `GET /me/stay-unlocks`, `POST /me/stay-unlocks/{id}/flag`.
+- **Changed** `POST /stays/enquire`, `POST /stays/visits`, `POST /stays/reserve`, `POST /stays/book`:
+  `400 contact_locked` until the guest has unlocked the property.
+
+**Partners**
+
+- **Changed** `GET /partner/stays/subscription`: lists active plans and adds `usage`
+  (`active_properties`, `property_limit`, `featured_slots`, `featured_slots_assigned`),
+  `free_property_limit`, `featured_slot_price_paise`, `featured_slot_days`. `StaySubscription`
+  adds `payment_attempt_id`; plans add `included_featured_slots`.
+- **Changed** `POST /partner/stays/subscription`: open again. Paying while a plan runs or is in
+  grace carries the remaining days over.
+- **Changed** property submit and resume: `400 plan_property_limit_reached` beyond the free
+  limit (submitted and live properties count; paused, drafts and archived do not).
+- **Changed** property create/update: optional private `address`;
+  `400 contact_details_not_allowed` for phone numbers, emails or links in the description, house
+  rules or cancellation text. Partner and Operations property responses add `address`,
+  `public_title` and `unlocks_30d`.
+- **Added** `GET/POST /partner/stays/featured-slots` and
+  `POST /partner/stays/featured-slots/{id}/assign` (`property_id`, null to empty;
+  `400 featured_slot_cooldown` within 24 hours).
+
+**Operations**
+
+- **Changed** Operations stays list and moderation return `OpsProperty` (real identity).
+- **Added** `GET/POST /ops/stays/contact-plans`, `PATCH /ops/stays/contact-plans/{id}`,
+  `GET/PATCH /ops/stays/monetization-settings`, `GET /ops/stays/unlocks` (`flagged=true`),
+  `POST /ops/stays/unlocks/{id}/replace-credit`, `GET /ops/stays/subscriptions`.
+- **Added** payment purposes `A9_STAY_CONTACT_PLAN` and `A9_STAY_FEATURED_SLOT`.
+
 ## 1.146.0 - Stays: move a room to another configuration (18 December 2026)
 
 A Partner can now move a numbered room between the configurations of its room type, such as a
@@ -21,7 +182,7 @@ Non-AC room that gained air conditioning.
 
 Operations can create coupons, and a Customer can pay with a coupon and V Coins on every booking
 payment. Everything here is optional for a client: a payment started without the new fields is
-charged as it was in 1.140.0. (1.141.0 to 1.144.0 are taken by `feat/stays-monetisation`.)
+charged as it was in 1.140.0.
 
 **The pay box**
 
@@ -2140,6 +2301,7 @@ snapshots `transport_paise`, `transport_fee_percent` and `transport_fee_paise`;
   `AWAITING_TRANSPORT_QUOTE`, which changed its generated name). No app referenced it by name.
 - Removed: none. `pickup_or_delivery_mode` was a free string that the server always forced to
   `PICKUP`; it is now the `RentalBookingModeEnum` choice and `DELIVERY` is honoured.
+
 ## 1.67.0 - Native apps sign in with a bearer session
 
 The phone apps use the same Django session as the web, carried as `Authorization: Bearer`
@@ -2155,8 +2317,6 @@ instead of a cookie. Four endpoints publish that:
   and where to get the store update.
 
 - Removed: none.
-
-
 
 ## 1.66.0 - A requested price reduction becomes an overall estimate discount
 
@@ -4853,7 +5013,6 @@ should keep the header as their primary calibration source — it refreshes on e
 tracks drift — and treat `server_now` as the more precise reading where an endpoint publishes it.
 
 Migration note: regenerate clients at 1.11.0. No existing call site requires changes.
-
 
 ## 1.10.0 - Booking Group payments, unit refunds and financial documents
 

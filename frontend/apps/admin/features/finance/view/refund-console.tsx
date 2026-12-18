@@ -161,7 +161,7 @@ function RefundCard({
 }
 
 export function RefundConsole({ onStepUpRequired }: { onStepUpRequired: (reason: string) => void }) {
-  const [draft, setDraft] = useState<RefundDraft>(EMPTY);
+  const [draft, setDraft] = useState<RefundDraft>(() => ({ ...EMPTY, orderId: typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("order") ?? "" }));
   const [submitted, setSubmitted] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
@@ -171,7 +171,7 @@ export function RefundConsole({ onStepUpRequired }: { onStepUpRequired: (reason:
 
   const allRefunds = refundsQuery.data?.pages.flatMap((page) => page.results) ?? [];
   const [startedBy, setStartedBy] = useState<RefundStartedBy | "ALL">("ALL");
-  const [issuing, setIssuing] = useState(false);
+  const [issuing, setIssuing] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("order"));
   const shownRefunds =
     startedBy === "ALL" ? allRefunds : allRefunds.filter((r) => r.started_by === startedBy);
   const countBy = (who: RefundStartedBy) => allRefunds.filter((r) => r.started_by === who).length;

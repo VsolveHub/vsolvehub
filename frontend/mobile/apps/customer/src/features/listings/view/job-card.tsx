@@ -50,7 +50,7 @@ export function EmployerTile({
   const tone = jobTone(listing);
   return (
     <View
-      className={cn("size-14 items-center justify-center overflow-hidden rounded-2xl border", tone.tile)}
+      className={cn("size-[54px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border", tone.tile)}
     >
       {employer.logo_url ? (
         <Image
@@ -91,7 +91,7 @@ export function JobCard({
   const workMode = jobWorkMode(listing);
 
   return (
-    <View className="flex-1 gap-3 rounded-[22px] border border-line bg-surface p-4 shadow-xs">
+    <View className="min-w-0 flex-1 gap-3 rounded-[22px] border border-line bg-surface p-4 shadow-xs">
       <View className="flex-row items-start gap-3">
         <EmployerTile employer={employer} listing={listing} />
 
@@ -100,19 +100,19 @@ export function JobCard({
           onPress={() => onView(listing)}
           className="min-w-0 flex-1 items-start gap-1 active:opacity-80"
         >
-          <Text className="text-base font-bold leading-snug text-text">{listing.title}</Text>
+          <Text className="text-[15px] font-bold leading-snug text-text">{listing.title}</Text>
           {match ? (
             <View className="rounded-full border border-line bg-canvas px-2 py-0.5">
-              <Text className="text-xs font-extrabold text-text">{match.score}% match</Text>
+              <Text className="text-[11px] font-extrabold text-text">{match.score}% match</Text>
             </View>
           ) : null}
-          <Text className="text-sm font-semibold text-text">{employerName(employer)}</Text>
-          <VerifiedBadge employer={employer} textClassName="text-sm font-semibold text-success-text" />
-          {employerDetail ? <Text className="text-sm text-text-muted">{employerDetail}</Text> : null}
+          <Text className="text-[13px] font-semibold text-text">{employerName(employer)}</Text>
+          <VerifiedBadge employer={employer} textClassName="text-[13px] font-semibold text-success-text" />
+          {employerDetail ? <Text className="text-[13px] text-text-muted">{employerDetail}</Text> : null}
           {location ? (
             <View className="flex-row items-center gap-1">
               <MapPin size={14} color={COLOR_TOKENS.textMuted} />
-              <Text className="shrink text-sm text-text-muted">{location}</Text>
+              <Text className="shrink text-[13px] text-text-muted">{location}</Text>
             </View>
           ) : null}
         </Pressable>
@@ -122,7 +122,7 @@ export function JobCard({
           accessibilityState={{ selected: isSaved }}
           accessibilityLabel={isSaved ? "Remove from saved" : "Save this job"}
           onPress={() => onToggleSaved(listing.id)}
-          className="-mr-2.5 -mt-2.5 size-11 items-center justify-center active:opacity-70"
+          className="-mr-2.5 -mt-2.5 size-11 shrink-0 items-center justify-center active:opacity-70"
         >
           <Bookmark
             size={18}
@@ -136,16 +136,16 @@ export function JobCard({
         {experience ? (
           <View className="flex-row items-center gap-1.5">
             <Briefcase size={14} color={COLOR_TOKENS.textSecondary} />
-            <Text className="text-sm text-text-secondary">{experience}</Text>
+            <Text className="text-[13px] text-text-secondary">{experience}</Text>
           </View>
         ) : null}
-        <Text className="text-sm font-bold text-text">
+        <Text className="text-[13px] font-bold text-text">
           {jobPayLine(listing) ?? "Pay on request"}
         </Text>
         {workMode ? (
           <View className="flex-row items-center gap-1.5">
             <Building2 size={14} color={COLOR_TOKENS.textSecondary} />
-            <Text className="text-sm text-text-secondary">{workMode}</Text>
+            <Text className="text-[13px] text-text-secondary">{workMode}</Text>
           </View>
         ) : null}
       </View>
@@ -155,17 +155,17 @@ export function JobCard({
           <Text className="text-xs font-semibold text-text-secondary">{jobTone(listing).label}</Text>
         </View>
         {isApplied ? (
-          <View className="min-h-11 justify-center rounded-xl bg-success-surface px-5">
-            <Text className="text-sm font-extrabold text-success-text">Applied</Text>
+          <View className="min-h-11 shrink-0 justify-center rounded-xl bg-success-surface px-5">
+            <Text className="text-[13px] font-extrabold text-success-text">Applied</Text>
           </View>
         ) : (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="View job"
             onPress={() => onView(listing)}
-            className="min-h-11 justify-center rounded-xl bg-action px-5 active:bg-action-active"
+            className="min-h-11 shrink-0 justify-center rounded-xl bg-action px-5 active:bg-action-active"
           >
-            <Text className="text-sm font-extrabold text-action-text">View job</Text>
+            <Text className="text-[13px] font-extrabold text-action-text">View job</Text>
           </Pressable>
         )}
       </View>

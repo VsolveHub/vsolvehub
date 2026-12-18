@@ -140,7 +140,7 @@ export function stayVisitSection(
   now: Date = new Date(),
 ): BookingStatusTab {
   if (visit.status === "DECLINED" || visit.status === "CANCELLED") return "cancelled";
-  if (visit.status === "EXPIRED") return "past";
+  if (visit.status === "EXPIRED" || visit.status === "COMPLETED" || visit.status === "NO_SHOW") return "past";
   if (visit.status === "ACCEPTED" && visit.visit_date && visit.visit_date < todayIso(now)) return "past";
   return "active";
 }
@@ -153,7 +153,7 @@ export function stayEnquirySection(
   if (enquiry.status === "DECLINED" || enquiry.status === "WITHDRAWN" || enquiry.status === "CANCELLED") {
     return "cancelled";
   }
-  if (enquiry.status === "EXPIRED") return "past";
+  if (enquiry.status === "EXPIRED" || enquiry.status === "COMPLETED" || enquiry.status === "NO_SHOW") return "past";
   if (enquiry.status === "CONFIRMED" && enquiry.check_in && enquiry.check_in < todayIso(now)) return "past";
   return "active";
 }

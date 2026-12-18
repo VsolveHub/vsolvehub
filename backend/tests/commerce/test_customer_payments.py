@@ -31,6 +31,9 @@ COUPON_AND_COINS = {
 # cash, and the rest are paid by partners or employers, to captains, or not online yet.
 NEVER = (
     P.WALLET_TOP_UP,
+    # Owner plans and contact plans are bought outside the customer pay box.
+    P.A9_STAY_CONTACT_PLAN,
+    P.A9_STAY_FEATURED_SLOT,
     P.A7_RENTAL_DEPOSIT,
     P.RIDE_CAPTAIN_PASS,
     P.A10_VENDOR_SUBSCRIPTION,

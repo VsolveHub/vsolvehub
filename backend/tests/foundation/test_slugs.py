@@ -11,6 +11,7 @@ from apps.stay.services import update_property_ad
 from tests.listings.test_a10_flow import a10_variant, poster  # noqa: F401 — pytest fixtures
 from tests.listings.test_resume_private_link import _published
 from tests.rental.test_a7_flow import rental_world  # noqa: F401 — pytest fixtures
+from tests.rental.test_cancel_booking import LISTABLE_ASSET
 from tests.stay.test_stay_photos_and_amenities import (  # noqa: F401 — pytest fixtures
     _property,
     world,
@@ -42,12 +43,12 @@ def test_a_slug_never_hides_behind_a_fixed_page():
 def test_stay_slugs_are_unique_and_survive_a_rename(world):  # noqa: F811
     first = _property(world)
     second = _property(world)
-    assert first.slug == "sunrise-pg-madhapur"
-    assert second.slug == f"sunrise-pg-madhapur-{SECOND}"
+    assert first.slug == "pg-in-madhapur"
+    assert second.slug == f"pg-in-madhapur-{SECOND}"
 
     update_property_ad(prop=first, host=world["host"], title="Sunrise Ladies PG")
     first.refresh_from_db()
-    assert first.slug == "sunrise-pg-madhapur"  # a shared link keeps working
+    assert first.slug == "pg-in-madhapur"  # a shared link keeps working
 
 
 @pytest.mark.django_db
@@ -74,6 +75,7 @@ def test_rental_page_opens_by_slug(rental_world):  # noqa: F811
         title="Demo Drill",
         daily_rate_paise=50000,
         deposit_paise=100000,
+        **LISTABLE_ASSET,
     )
     submit_asset(asset=asset, partner=rental_world["partner"])
     moderate_asset(asset=asset, actor=rental_world["owner"], action="APPROVE", reason="ok")

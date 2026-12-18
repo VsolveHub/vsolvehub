@@ -11,7 +11,7 @@ export function enquiryTone(status?: string) {
   return status === "SUBMITTED" ? "info" : status === "CONFIRMED" ? "success" : status === "DECLINED" || status === "CANCELLED" ? "danger" : "neutral";
 }
 export function enquiryStatus(status: string | undefined, t: ReturnType<typeof useT>) {
-  const keys: Record<string, string> = { SUBMITTED: "submitted", RESPONDED: "responded", CONFIRMED: "confirmed", DECLINED: "declined", CANCELLED: "cancelled", WITHDRAWN: "withdrawn", EXPIRED: "expired" };
+  const keys: Record<string, string> = { COMPLETED:"completed", NO_SHOW:"noShow", SUBMITTED: "submitted", RESPONDED: "responded", CONFIRMED: "confirmed", DECLINED: "declined", CANCELLED: "cancelled", WITHDRAWN: "withdrawn", EXPIRED: "expired" };
   return status ? keys[status] ? t(`stays.enquiryStatus.${keys[status]}`) : status : t("stays.status.unknown");
 }
 export function enquiryGuests(enquiry: PortalEnquiry, t: ReturnType<typeof useT>) {
@@ -34,13 +34,31 @@ export function enquiryDateTime(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).format(date);
 }
-export function useEnquiryRooms(enquiry: Pick<PortalEnquiry, "property" | "unit"> | null) {
+/** Dates decide availability. A booked room may be free later, a switched-off room cannot be sold. */
+export function useBookingInventory(propertyId?: string, unitId?: string | null) {
   const t = useT();
-  const properties = useQuery({ queryKey: roomsKey, queryFn: fetchRoomProperties, enabled: Boolean(enquiry?.property) });
-  const units = [...(properties.data?.find(property => property.id === enquiry?.property)?.units ?? [])].sort((a, b) => a.id === enquiry?.unit ? -1 : b.id === enquiry?.unit ? 1 : 0);
-  return units.flatMap(unit => [...(unit.rooms ?? [])].filter(room => room.status !== "BOOKED").sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })).map(room => ({ id: room.id, label: room.status === "UNAVAILABLE" ? t("stays.roomChoice.optionOff", { number: room.number, name: unit.name }) : `${room.number} · ${unit.name}` })));
+  const query = useQuery({ queryKey: roomsKey, queryFn: fetchRoomProperties, enabled: Boolean(propertyId) });
+  const property = query.data?.find(row => row.id === propertyId);
+  const units = [...(property?.units ?? [])].sort((a, b) =>
+    a.id === unitId ? -1 : b.id === unitId ? 1 : 0,
+  );
+  const rooms = units.flatMap(unit => [...(unit.rooms ?? [])]
+    .filter(room => room.status !== "UNAVAILABLE")
+    .sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }))
+    .map(room => ({
+      id: room.id,
+      bedCount: room.bed_count ?? unit.sharing_count ?? 1,
+      label: room.status === "BOOKED"
+        ? t("stays.roomChoice.optionBookedNow", { number: room.number, name: unit.name })
+        : room.number + " \u00b7 " + unit.name,
+    })));
+  return {
+    rooms, property,
+    unnumbered: !!property && units.every(unit => !unit.rooms?.length),
+    loading: query.isLoading, error: query.error,
+  };
 }
 export function EnquiryRoomChoice({ rooms, value, onChange }: { rooms: { id: string; label: string }[]; value: string; onChange: (id: string) => void }) {
   const t = useT();
-  return rooms.length ? <View className="gap-1.5"><Text className="text-sm font-semibold text-navy-900">{t("stays.roomChoice.label")}</Text><Select placeholder={t("stays.roomChoice.label")} className="h-11 text-sm" value={value} options={rooms.map(room => ({ value: room.id, label: room.label }))} onChange={event => onChange(event.target.value)} /></View> : <Text className="text-xs text-text-secondary">{t("stays.roomChoice.allBooked")}</Text>;
+  return rooms.length ? <View className="gap-1.5"><Text className="text-sm font-semibold text-navy-900">{t("stays.roomChoice.label")}</Text><Select placeholder={t("stays.roomChoice.label")} className="h-11 text-sm" value={value} options={rooms.map(room => ({ value: room.id, label: room.label }))} onChange={event => onChange(event.target.value)} /></View> : <Text className="text-xs text-text-secondary">{t("stays.reservation.noBookableRooms")}</Text>;
 }

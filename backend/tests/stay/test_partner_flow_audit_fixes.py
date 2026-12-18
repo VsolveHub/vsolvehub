@@ -255,8 +255,9 @@ def test_partner_listing_actions_over_http(world):
 
 
 @pytest.mark.django_db
-def test_booked_enquiries_do_not_block_new_ones(world):
-    """Stays are arranged by phone: the host decides, the calendar does not refuse guests."""
+def test_a_booked_room_refuses_a_second_enquiry_for_the_same_dates(world):
+    """Proposal 0034: booking an enquiry holds the room for its dates, so the only room of the
+    type cannot be enquired for or booked twice over them."""
     prop = _live(world, quantity=1)
     check_in, check_out = _dates()
     first = create_enquiry(
@@ -265,13 +266,9 @@ def test_booked_enquiries_do_not_block_new_ones(world):
     confirm_enquiry(enquiry=first, host=world["host"])
     other = User.objects.create(phone_number="+919955550003", full_name="Guest Two")
 
-    second = create_enquiry(
-        customer=other, property_id=prop.id, check_in=check_in, check_out=check_out
-    )
-    confirm_enquiry(enquiry=second, host=world["host"])
-
-    second.refresh_from_db()
-    assert second.status == StayEnquiry.Status.CONFIRMED
+    with pytest.raises(StayStateError) as exc:
+        create_enquiry(customer=other, property_id=prop.id, check_in=check_in, check_out=check_out)
+    assert exc.value.code == "dates_unavailable"
 
 
 @pytest.mark.django_db
@@ -436,14 +433,17 @@ def test_food_filter_matches_the_stored_answer(world):
 
 @pytest.mark.django_db
 def test_room_filters_apply_to_the_same_room(world):
-    prop = _live(world, name="Double", rate=200000, sharing_count=2)
+    prop = _live(world, name="Double", rate=200000, sharing_count=2, attributes={"ac": "AC"})
     create_unit(prop=prop, host=world["host"], name="Single", nightly_rate_paise=50000)
 
-    # The sharing filter keeps only properties with a matching room; the price filter reads the
-    # property's starting (cheapest) price, which is the Single room here.
-    assert prop.id in _ids(public_properties(sharing_count=2, max_price_paise=100000))
-    assert prop.id not in _ids(public_properties(sharing_count=3, max_price_paise=250000))
-    assert prop.id not in _ids(public_properties(sharing_count=2, max_price_paise=30000))
+    found = _ids(public_properties(sharing_count=2, max_price_paise=100000))
+
+    assert prop.id not in found
+    assert prop.id not in _ids(public_properties(has_ac=True, max_price_paise=100000))
+    assert prop.id in _ids(public_properties(sharing_count=2, max_price_paise=250000))
+    assert prop.id in _ids(
+        public_properties(sharing_count=2, min_price_paise=150000, price_period="NIGHT")
+    )
 
 
 @pytest.mark.django_db

@@ -32,6 +32,13 @@ export function fetchStays(params?: StayFilterParams): Promise<StayPropertySumma
       params: {
         query: {
           q: params?.q,
+          layout: params?.layout,
+          furnishing: params?.furnishing,
+          amenities: params?.amenities,
+          attached_bathroom: params?.attached_bathroom,
+          available_now: params?.available_now,
+          check_in: params?.check_in,
+          check_out: params?.check_out,
           location: params?.location,
           service: params?.service,
           sharing_count: params?.sharing_count,
@@ -239,4 +246,12 @@ export async function uploadStayReviewPhoto(
     }),
   );
   return data as unknown as { upload_id: string; url: string };
+}
+
+export function fetchStayReviewsPage(propertyId: string, cursor?: string) {
+  return request(() =>
+    getApiClient().GET("/api/v1/stays/{property_id}/reviews", {
+      params: { path: { property_id: propertyId }, query: { cursor } },
+    }),
+  );
 }

@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.146.0)
- * Checksum: a45478e4ba960c5d
+ * Source:   contracts/openapi/v1.yaml (version 1.152.0)
+ * Checksum: 49b71e94abd7b327
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -1242,49 +1242,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/dev-storage/{bucket}/{object_key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * @description Local development storage endpoint for signed PUT uploads and GET downloads.
-         *
-         *     Enabled only in development/local mode when settings.DEBUG is True.
-         */
-        get: operations["dev_storage_retrieve"];
-        /**
-         * @description Local development storage endpoint for signed PUT uploads and GET downloads.
-         *
-         *     Enabled only in development/local mode when settings.DEBUG is True.
-         */
-        put: operations["dev_storage_update"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/dev/mobile/test-push/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Local development only: verify mobile Expo push delivery to a user's devices. */
-        post: operations["dev_mobile_test_push_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/dev/onesignal/test-push/": {
         parameters: {
             query?: never;
@@ -1294,12 +1251,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * @description Local development only: send a test push to yourself.
-         *
-         *     Exists only while `DEBUG` is on — never by an environment label, which once defaulted it open
-         *     — and only to the signed-in caller, so it can never be used to push to someone else.
-         */
+        /** @description Development only. Answers 404 unless the server runs with DEBUG on. */
         post: operations["dev_onesignal_test_push_create"];
         delete?: never;
         options?: never;
@@ -2695,6 +2647,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/stay-contact-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_stay_contact_balance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/stay-contact-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Pay for a plan from a property page. The property unlocks when the payment is captured.
+         *
+         *     Open Razorpay with ``payment_attempt_id`` (``GET /payment-attempts/{id}/``).
+         */
+        post: operations["me_stay_contact_plans_purchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/stay-enquiries": {
         parameters: {
             query?: never;
@@ -2777,6 +2766,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/stay-unlocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every property this customer unlocked, with the owner's details. */
+        get: operations["me_stay_unlocks_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/stay-unlocks/{unlock_id}/flag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Report a wrong or unreachable number. Operations checks it and may replace the credit. */
+        post: operations["me_stay_unlocks_flag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/stay-visits": {
         parameters: {
             query?: never;
@@ -2803,6 +2826,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["me_stay_visits_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/stays/contact-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_stays_contact_packages_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/stays/documents/{document_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_stays_documents_pdf_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3512,6 +3567,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/coins/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every customer who was ever given coins, most usable coins first. */
+        get: operations["operations_coins_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/coins/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations_coins_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/commercial-policies/": {
         parameters: {
             query?: never;
@@ -3868,6 +3956,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/customers/{customer_id}/wallet/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One customer's full wallet history, newest first. */
+        get: operations["operations_customer_wallet_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/engagements/{engagement_id}/project/": {
         parameters: {
             query?: never;
@@ -3907,6 +4012,38 @@ export interface paths {
          *     Attribution goes to the parties, not the operator: the question is the Partner's and the answer is the Customer's, with the operator recorded beside them.
          */
         post: operations["m2_operations_assisted_clarification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/financial-exceptions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations_financial_exceptions_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/financial-exceptions/{alert_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["operations_financial_exceptions_resolve_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4839,6 +4976,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/referrals/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations_referrals_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/refunds/": {
         parameters: {
             query?: never;
@@ -5467,6 +5620,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/wallets/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every wallet, highest balance first. */
+        get: operations["operations_wallets_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/wallets/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operations_wallets_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/withdrawals/": {
         parameters: {
             query?: never;
@@ -5608,7 +5794,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
+        /** @description The type of the None singleton. */
         post: operations["ops_coupons_activate_create"];
         delete?: never;
         options?: never;
@@ -5625,7 +5811,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
+        /** @description The type of the None singleton. */
         post: operations["ops_coupons_end_create"];
         delete?: never;
         options?: never;
@@ -5642,7 +5828,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
+        /** @description The type of the None singleton. */
         post: operations["ops_coupons_pause_create"];
         delete?: never;
         options?: never;
@@ -5659,7 +5845,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
+        /** @description The type of the None singleton. */
         post: operations["ops_coupons_resume_create"];
         delete?: never;
         options?: never;
@@ -5986,7 +6172,7 @@ export interface paths {
         };
         /**
          * @description Referral review queue. Filter with `?status=PENDING|QUALIFIED|REWARDED|INELIGIBLE|REVERSED`
-         *     and `?phone=` (referrer or referee).
+         *     and search either person with `?q=` (name or mobile number).
          */
         get: operations["ops_referral_attributions_retrieve"];
         put?: never;
@@ -6122,7 +6308,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["ops_rentals_disputes_retrieve"];
+        get: operations["ops_rentals_disputes_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6364,6 +6550,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ops/stays/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every offline booking, for resolving issues. */
+        get: operations["ops_stays_bookings_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/stays/bookings/{booking_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Same actions as the host, with a required ``reason``. Audited; host and guest are told. */
+        post: operations["ops_stays_booking_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/stays/contact-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ops_stay_contact_plans_list"];
+        put?: never;
+        post: operations["ops_stay_contact_plans_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/stays/contact-plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Price changes apply to new purchases only; passes already bought keep what they got. */
+        patch: operations["ops_stay_contact_plans_update"];
+        trace?: never;
+    };
     "/api/v1/ops/stays/enquiries": {
         parameters: {
             query?: never;
@@ -6378,6 +6631,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/stays/monetization-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ops_stay_monetization_settings_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["ops_stay_monetization_settings_update"];
         trace?: never;
     };
     "/api/v1/ops/stays/money": {
@@ -6404,6 +6673,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ops_stays_money_payments_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/stays/pricing-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every change to Stays prices, limits and tax settings: who, when, old and new value. */
+        get: operations["ops_stay_pricing_history_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6439,6 +6725,87 @@ export interface paths {
         put?: never;
         /** @description Operations cancels an active stay reservation with full refund and audit trail. */
         post: operations["ops_stays_reservations_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/stays/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ops_stays_reviews_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/stays/reviews/{review_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description ``hide`` (reason required) or ``restore`` a review. */
+        post: operations["ops_stays_review_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/stays/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ops_stay_subscriptions_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/stays/unlocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ops_stay_unlocks_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/stays/unlocks/{unlock_id}/replace-credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ops_stay_unlocks_replace_credit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8889,6 +9256,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/partner/stays/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET: the host's bookings (enquiry, visit and manual). POST: add a manual booking. */
+        get: operations["partner_stays_bookings_list"];
+        put?: never;
+        /** @description GET: the host's bookings (enquiry, visit and manual). POST: add a manual booking. */
+        post: operations["partner_stays_bookings_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/stays/bookings/{booking_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description ``extend`` / ``set_move_out`` (with ``check_out``), ``complete``, ``cancel``, ``no-show``. */
+        post: operations["partner_stays_booking_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/stays/documents/{document_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["partner_stays_documents_pdf_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/partner/stays/enquiries": {
         parameters: {
             query?: never;
@@ -8955,6 +9373,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/partner/stays/featured-slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["partner_stays_featured_slots_list"];
+        put?: never;
+        post: operations["partner_stays_featured_slots_purchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/stays/featured-slots/{slot_id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["partner_stays_featured_slots_assign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/partner/stays/looks/{look_id}": {
         parameters: {
             query?: never;
@@ -8984,6 +9434,23 @@ export interface paths {
         put?: never;
         /** @description Add a photo to one look. Removing uses the room type's photo delete. */
         post: operations["partner_stays_looks_media_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/stays/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What the host has paid: plans and featured slots, newest first (at most 100). */
+        get: operations["partner_stays_payments"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9281,6 +9748,23 @@ export interface paths {
         put?: never;
         /** @description Host views current subscription and available tiers, or starts an upgrade. */
         post: operations["partner_stays_subscription_purchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/stays/subscription/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Start the one free trial of the configured plan. */
+        post: operations["partner_stays_trial_start"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11052,6 +11536,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stays/{property_id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What the Contact Owner button should do, and the owner's details once unlocked. */
+        get: operations["stays_contact_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stays/{property_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A property's published reviews, newest first, 10 a page. */
+        get: operations["stays_reviews_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stays/{property_id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Spend a free contact or a plan credit on this property. Repeating it costs nothing.
+         *
+         *     ``contact_plan_required`` means the customer has nothing left: show the plans.
+         */
+        post: operations["stays_contact_unlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stays/{property_id}/visit-slots": {
         parameters: {
             query?: never;
@@ -11095,6 +11634,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["stays_booking_quote_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stays/contact-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stays_contact_plans_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11475,7 +12030,7 @@ export interface components {
             latitude: string;
             /** Format: decimal */
             longitude: string;
-            source?: components["schemas"]["SourceEnum"];
+            source?: components["schemas"]["AddressSourceEnum"];
             /** Format: date-time */
             readonly confirmed_at: string;
             is_default?: boolean;
@@ -11498,9 +12053,15 @@ export interface components {
             latitude: string;
             /** Format: decimal */
             longitude: string;
-            source?: components["schemas"]["SourceEnum"];
+            source?: components["schemas"]["AddressSourceEnum"];
             is_default?: boolean;
         };
+        /**
+         * @description * `MANUAL` - Manual
+         *     * `REVERSE_GEOCODED` - Reverse geocoded
+         * @enum {string}
+         */
+        AddressSourceEnum: "MANUAL" | "REVERSE_GEOCODED";
         /**
          * @description * `MARK_EN_ROUTE` - MARK_EN_ROUTE
          *     * `MARK_ARRIVED` - MARK_ARRIVED
@@ -11649,6 +12210,13 @@ export interface components {
          * @enum {string}
          */
         ArchetypeEnum: "LEGACY" | "A1_TASK_VISIT" | "A3_TIME_BLOCK" | "A5_CUSTOM_PROJECT" | "A7_RENTAL" | "A9_STAY" | "A10_LISTING";
+        AssignFeaturedSlotRequest: {
+            /**
+             * Format: uuid
+             * @description Null empties the slot.
+             */
+            property_id: string | null;
+        };
         /**
          * @description The person coming, as the Customer may see them.
          *
@@ -11846,6 +12414,10 @@ export interface components {
             readonly estimated_duration_minutes: number;
             /** Format: date-time */
             readonly created_at: string;
+        };
+        BookingActionRequest: {
+            /** Format: date */
+            check_out?: string | null;
         };
         BookingCancellationResult: {
             booking: components["schemas"]["CustomerBooking"];
@@ -13036,6 +13608,13 @@ export interface components {
         ConfirmEnquiryRequest: {
             /** Format: uuid */
             room_id?: string | null;
+            bed?: number | null;
+            /** Format: date */
+            check_in?: string | null;
+            /** Format: date */
+            check_out?: string | null;
+            /** @default false */
+            open_ended: boolean;
         };
         /**
          * @description * `ALL_OR_NOTHING` - All or nothing
@@ -13085,6 +13664,22 @@ export interface components {
             message: string;
             /** @default  */
             website: string;
+        };
+        ContactPurchase: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @default Contact package */
+            package: string;
+            /** @description Credits the customer can still use. An expired or unpaid pass has none. */
+            readonly contacts_left: number;
+            /** Format: date-time */
+            expires_at: string | null;
+            /** @description Whether the credits can still be spent: an active pass that has not run out its time. */
+            readonly is_usable: boolean;
+            amount_paise: number;
+            /** Format: date-time */
+            paid_at: string;
+            readonly documents: components["schemas"]["StayDocumentSummary"][];
         };
         /**
          * @description * `image/jpeg` - image/jpeg
@@ -13221,6 +13816,11 @@ export interface components {
             structured_fields?: unknown;
             /** @default  */
             cancellation_policy_text: string;
+            /**
+             * @description Full address. Shown to a guest only after they unlock the contact.
+             * @default
+             */
+            address: string;
             /** @default  */
             house_rules: string;
             /** @default 1 */
@@ -14154,6 +14754,34 @@ export interface components {
             /** Format: date-time */
             server_now: string;
         };
+        DispatchOffer: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly status: components["schemas"]["DispatchOfferStatusEnum"];
+            readonly attempt_number: number;
+            /** Format: date-time */
+            readonly offered_at: string;
+            /** Format: date-time */
+            readonly expires_at: string;
+            /** Format: date-time */
+            readonly responded_at: string | null;
+            readonly remaining_seconds: number;
+            readonly server_now: string;
+            readonly booking: string;
+        };
+        /**
+         * @description * `PENDING` - Pending
+         *     * `SENDING` - Sending
+         *     * `SENT` - Sent
+         *     * `ACCEPTED` - Accepted
+         *     * `DECLINED` - Declined
+         *     * `FAILED` - Failed
+         *     * `EXPIRED` - Expired
+         *     * `CANCELLED` - Cancelled
+         *     * `SKIPPED` - Skipped
+         * @enum {string}
+         */
+        DispatchOfferStatusEnum: "PENDING" | "SENDING" | "SENT" | "ACCEPTED" | "DECLINED" | "FAILED" | "EXPIRED" | "CANCELLED" | "SKIPPED";
         DispatchReservation: {
             /** Format: uuid */
             readonly id: string;
@@ -14857,6 +15485,52 @@ export interface components {
              */
             pickup_at?: string;
         };
+        FinancialAlert: {
+            /** Format: uuid */
+            readonly id: string;
+            kind: components["schemas"]["FinancialAlertKindEnum"];
+            code: string;
+            status?: components["schemas"]["StatusD1aEnum"];
+            readonly title: string;
+            context?: unknown;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            resolved_at?: string | null;
+            /** Format: uuid */
+            resolved_by?: string | null;
+            resolution_note?: string;
+            /** @default  */
+            payment_purpose: string;
+            /** @default 0 */
+            payment_amount_paise: number;
+            /** @default 0 */
+            refund_amount_paise: number;
+            readonly parties: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * @description * `CAPTURE_WITHOUT_CAPACITY` - Capture without capacity
+         *     * `PROVIDER_AMBIGUITY` - Provider ambiguity
+         *     * `REFUND_FAILED` - Refund failed
+         *     * `AMOUNT_MISMATCH` - Amount mismatch
+         *     * `CHARGEBACK` - Chargeback
+         *     * `RECONCILIATION_MISMATCH` - Reconciliation mismatch
+         * @enum {string}
+         */
+        FinancialAlertKindEnum: "CAPTURE_WITHOUT_CAPACITY" | "PROVIDER_AMBIGUITY" | "REFUND_FAILED" | "AMOUNT_MISMATCH" | "CHARGEBACK" | "RECONCILIATION_MISMATCH";
+        FinancialAlertPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["FinancialAlert"][];
+        };
+        FlagUnlockRequest: {
+            /** @default  */
+            reason: string;
+        };
         FulfilmentPlan: {
             /** Format: uuid */
             readonly id: string;
@@ -15116,6 +15790,49 @@ export interface components {
          * @enum {string}
          */
         HiringAsEnum: "INDIVIDUAL" | "BUSINESS";
+        /** @description One payment a host made to the platform: a plan or a featured slot. */
+        HostPayment: {
+            /** Format: uuid */
+            id: string;
+            invoice_number: string | null;
+            /** Format: uuid */
+            document_id: string | null;
+            base_paise: number;
+            gst_paise: number;
+            credit_notes: {
+                [key: string]: unknown;
+            }[];
+            kind: components["schemas"]["HostPaymentKindEnum"];
+            item: string;
+            detail: string;
+            amount_paise: number;
+            refunded_paise: number;
+            /** Format: date-time */
+            paid_at: string;
+            /** Format: date-time */
+            starts_at: string | null;
+            /** Format: date-time */
+            ends_at: string | null;
+            status: string;
+            reference: string;
+        };
+        /**
+         * @description * `PLAN` - PLAN
+         *     * `FEATURED_SLOT` - FEATURED_SLOT
+         * @enum {string}
+         */
+        HostPaymentKindEnum: "PLAN" | "FEATURED_SLOT";
+        HostPlanUsage: {
+            active_properties: number;
+            /** @description Null means no limit. */
+            property_limit: number | null;
+            /** @description Rooms across the host's live properties. */
+            active_rooms: number;
+            /** @description Null means no limit. */
+            room_limit: number | null;
+            featured_slots: number;
+            featured_slots_assigned: number;
+        };
         HostStaySummary: {
             total_beds: number;
             total_bookings: number;
@@ -15137,6 +15854,16 @@ export interface components {
             available_plans: components["schemas"]["StaySubscriptionPlan"][];
             live_properties_count: number;
             max_properties: number;
+            usage: components["schemas"]["HostPlanUsage"];
+            free_property_limit: number;
+            free_room_limit: number;
+            featured_slot_price_paise: number;
+            featured_slot_days: number;
+            featured_options: components["schemas"]["StayFeaturedOption"][];
+            /** @description The one free trial is still unused. */
+            trial_available: boolean;
+            trial_days: number;
+            trial_plan_name: string;
         };
         /**
          * @description * `service` - Generic service
@@ -15458,6 +16185,22 @@ export interface components {
          * @enum {string}
          */
         KillSwitchScopeEnum: "NOTIFICATIONS" | "SMS" | "WHATSAPP" | "VOICE" | "PUSH" | "PAYMENTS" | "PAYOUTS" | "DISPATCH" | "SERVICE_AREA" | "SERVICE" | "M2_PURCHASES";
+        /**
+         * @description * `TOP_UP` - Top up
+         *     * `CHECKOUT_DEBIT` - Checkout debit
+         *     * `CHECKOUT_RELEASE` - Checkout release
+         *     * `REFUND_CREDIT` - Refund credit
+         *     * `REFERRAL_CREDIT` - Referral credit
+         *     * `ADJUSTMENT` - Adjustment
+         * @enum {string}
+         */
+        Kind32bEnum: "TOP_UP" | "CHECKOUT_DEBIT" | "CHECKOUT_RELEASE" | "REFUND_CREDIT" | "REFERRAL_CREDIT" | "ADJUSTMENT";
+        /**
+         * @description * `INVOICE` - Invoice
+         *     * `CREDIT_NOTE` - Credit note
+         * @enum {string}
+         */
+        Kind6cdEnum: "INVOICE" | "CREDIT_NOTE";
         /**
          * @description * `EARN_PROMISE` - Earn promise
          *     * `UNLOCK` - Unlock
@@ -15818,6 +16561,22 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /** @description Room, bed and dates of a new booking. ``check_out`` empty = open-ended monthly stay. */
+        ManualBookingCreateRequest: {
+            /** Format: uuid */
+            room_id: string;
+            bed?: number | null;
+            /** Format: date */
+            check_in: string;
+            /** Format: date */
+            check_out?: string | null;
+            /** Format: uuid */
+            property_id: string;
+            guest_name: string;
+            guest_phone: string;
+            /** @default  */
+            note: string;
+        };
         ManualOfferRequest: {
             /** Format: uuid */
             partner_id: string;
@@ -15834,11 +16593,21 @@ export interface components {
             /** @default false */
             all: boolean;
         };
+        /** @description Book this room after a visit (``visit_id``) or for an offline guest (name and mobile). */
         MarkRoomBookedRequest: {
             /** @default  */
             occupant_name: string;
+            /** @default  */
+            guest_phone: string;
             /** Format: uuid */
             visit_id?: string | null;
+            bed?: number | null;
+            /** Format: date */
+            check_in?: string | null;
+            /** Format: date */
+            check_out?: string | null;
+            /** @default  */
+            note: string;
         };
         Match: {
             score: number;
@@ -16048,6 +16817,30 @@ export interface components {
          * @enum {string}
          */
         MoreTimeRequestStatusEnum: "TOLD" | "PENDING" | "ALLOWED" | "DECLINED" | "EXPIRED" | "WITHDRAWN";
+        MyStayUnlock: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            property: string;
+            readonly property_slug: string;
+            readonly public_title: string;
+            readonly still_listed: boolean;
+            readonly contact: components["schemas"]["StayOwnerContact"];
+            source: components["schemas"]["Source1a6Enum"];
+            /** Format: date-time */
+            flagged_at?: string | null;
+            /** Format: date-time */
+            credit_replaced_at?: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        MyStayUnlockPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["MyStayUnlock"][];
+        };
         /**
          * @description One in-app notice as a person reads it.
          *
@@ -16718,6 +17511,40 @@ export interface components {
          * @enum {string}
          */
         OperationsCaseTeamEnum: "DISPATCH" | "BOOKING_SUPPORT" | "QUALITY_SUPPORT" | "SAFETY" | "FINANCE";
+        OperationsCoinPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OperationsCoinRow"][];
+        };
+        OperationsCoinRow: {
+            /** Format: uuid */
+            readonly customer_id: string;
+            readonly full_name: string;
+            readonly phone_number: string;
+            readonly usable_coins: number;
+            readonly waiting_coins: number;
+            readonly used_coins: number;
+            readonly expired_coins: number;
+            readonly expiring_coins: number;
+        };
+        OperationsCoinSummary: {
+            usable_coins: number;
+            usable_customers: number;
+            /** @description What the usable coins are worth at the current coin value. */
+            usable_value_paise: number;
+            /** @description Given, but still in a waiting period or locked until more bookings. */
+            waiting_coins: number;
+            waiting_customers: number;
+            /** @description Usable now, and gone within 30 days. */
+            expiring_coins: number;
+            expiring_customers: number;
+            given_this_month_coins: number;
+            given_this_month_customers: number;
+            used_this_month_coins: number;
+            used_this_month_customers: number;
+        };
         OperationsCoverageLite: {
             summary: components["schemas"]["OperationsCoverageLiteSummary"];
             areas: components["schemas"]["OperationsCoverageLiteArea"][];
@@ -17169,6 +17996,19 @@ export interface components {
             shortfall: number;
             flag: string;
         };
+        OperationsReferralSummary: {
+            /** @description Friends who signed up with a referral code. */
+            joined: number;
+            /** @description Not completed a first booking yet. */
+            waiting: number;
+            /** @description Booked; the reward is not paid yet. */
+            on_the_way: number;
+            paid: number;
+            paid_coins: number;
+            paid_wallet_paise: number;
+            rejected: number;
+            reversed: number;
+        };
         /**
          * @description * `APPROVED` - Approved
          *     * `DECLINED` - Declined
@@ -17332,6 +18172,70 @@ export interface components {
             /** @default  */
             reason: string;
         };
+        OperationsWalletEntry: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly kind: components["schemas"]["Kind32bEnum"];
+            readonly status: components["schemas"]["Status4a3Enum"];
+            readonly amount_paise: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** @description The provider's payment id, or its order id while nothing is paid. */
+            readonly payment_reference: string;
+            /** Format: uuid */
+            readonly booking_id: string | null;
+            readonly failure_reason: string;
+            readonly needs_attention: boolean;
+            /** @description Who in Operations made this change. Blank for automatic entries. */
+            readonly adjusted_by: string;
+            readonly notes: string;
+        };
+        OperationsWalletEntryPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OperationsWalletEntry"][];
+        };
+        OperationsWalletPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OperationsWalletRow"][];
+        };
+        OperationsWalletRow: {
+            /** Format: uuid */
+            readonly customer_id: string;
+            readonly full_name: string;
+            readonly phone_number: string;
+            readonly available_paise: number;
+            readonly on_hold_paise: number;
+            readonly added_paise: number;
+            readonly spent_paise: number;
+            readonly refunded_paise: number;
+            /** @description Referral rewards and manual changes. Can be negative. */
+            readonly other_credits_paise: number;
+            /** Format: date-time */
+            readonly last_activity_at: string | null;
+        };
+        OperationsWalletSummary: {
+            /** @description Owed to customers: available plus on hold. */
+            total_paise: number;
+            funded_customers: number;
+            added_this_month_paise: number;
+            added_this_month_customers: number;
+            spent_this_month_paise: number;
+            spent_this_month_customers: number;
+            on_hold_paise: number;
+            on_hold_customers: number;
+            /** @description Top-ups not paid yet. Not in any balance. */
+            pending_paise: number;
+            pending_payments: number;
+            attention_paise: number;
+            /** @description Top-ups stuck past their window, or that disagree with the provider. */
+            attention_payments: number;
+        };
         /** @description A Partner withdrawal in the Operations queue. `review_reasons` says why it is there. */
         OperationsWithdrawal: {
             /** Format: uuid */
@@ -17390,6 +18294,11 @@ export interface components {
             readonly submitted_at: string | null;
             /** Format: date-time */
             readonly completed_at: string | null;
+        };
+        OpsBookingActionRequest: {
+            /** Format: date */
+            check_out?: string | null;
+            reason: string;
         };
         OpsCancelStayReservationRequest: {
             /** @default  */
@@ -17616,7 +18525,13 @@ export interface components {
             /** Format: int64 */
             price_paise: number;
             duration_days?: number;
+            /** Format: int64 */
+            quarterly_price_paise?: number | null;
+            /** Format: int64 */
+            annual_price_paise?: number | null;
             max_properties?: number;
+            max_rooms?: number;
+            included_featured_slots?: number;
             capabilities?: unknown;
             details?: string;
             is_active?: boolean;
@@ -17648,7 +18563,6 @@ export interface components {
             referral_code: string;
             referred_by: components["schemas"]["OpsReferralAttribution"] | null;
             referrals_made: components["schemas"]["OpsReferralAttribution"][];
-            wallet_transactions: components["schemas"]["OpsWalletTransaction"][];
             coin_transactions: components["schemas"]["OpsCoinTransaction"][];
         };
         OpsDashboardPreference: {
@@ -17716,6 +18630,72 @@ export interface components {
             name: string;
             phone_number: string;
         };
+        /** @description The real identity, for Operations and the property's own host. */
+        OpsProperty: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly slug: string;
+            readonly title: string;
+            description?: string;
+            location_text?: string;
+            moderation_status?: components["schemas"]["ModerationStatusEnum"];
+            readonly public_state: string;
+            /** Format: uuid */
+            readonly host_id: string;
+            /** Format: uuid */
+            readonly partner_id: string;
+            readonly host_name: string;
+            readonly host_phone: string;
+            readonly is_featured: boolean;
+            /** Format: uuid */
+            variant: string;
+            structured_fields?: unknown;
+            cancellation_policy_text?: string;
+            house_rules?: string;
+            min_stay_nights?: number;
+            readonly media: components["schemas"]["PropertyMedia"][];
+            readonly reviews: components["schemas"]["StayReview"][];
+            readonly review_count: number;
+            /** Format: double */
+            readonly average_rating: number | null;
+            readonly units: components["schemas"]["Unit"][];
+            readonly booking_mode: string;
+            readonly price_period: string;
+            readonly starting_price: components["schemas"]["StayPrice"] | null;
+            readonly booking_enabled: boolean;
+            readonly custom_amenities: string[];
+            readonly visit_slots: components["schemas"]["StayVisitSlot"][];
+            readonly room_style: string;
+            readonly amenities: components["schemas"]["StayAmenity"][];
+            readonly highlights: components["schemas"]["StayHighlight"][];
+            readonly can_review: boolean;
+            /** Format: date */
+            readonly review_opens_on: string | null;
+            readonly visits_offered: boolean;
+            /** Format: decimal */
+            readonly area_latitude: string | null;
+            /** Format: decimal */
+            readonly area_longitude: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            address?: string;
+            /** @description What guests see as the title. */
+            readonly public_title: string;
+            /** @description Guests who unlocked this property's contact in the last 30 days. */
+            readonly unlocks_30d: number;
+            /**
+             * Format: date-time
+             * @description When the owner agreed to share their contact on unlock. Asked once per owner and carried by all their properties. Required to go live.
+             */
+            readonly contact_consent_at: string | null;
+        };
+        OpsPropertyPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsProperty"][];
+        };
         /** @description Operations view: full phone numbers, program version, terms and review trail. */
         OpsReferralAttribution: {
             /** Format: uuid */
@@ -17723,9 +18703,11 @@ export interface components {
             /** Format: uuid */
             readonly referrer_id: string;
             readonly referrer_phone: string;
+            readonly referrer_name: string;
             /** Format: uuid */
             readonly referee_id: string;
             readonly referee_phone: string;
+            readonly referee_name: string;
             readonly program_version_code: string;
             terms_snapshot?: unknown;
             status?: components["schemas"]["Status9f9Enum"];
@@ -17803,6 +18785,32 @@ export interface components {
             /** Format: uri */
             previous: string | null;
             results: components["schemas"]["OpsRentalBooking"][];
+        };
+        /** @description One disputed rental, with what the deposit holds and what the owner asked to keep. */
+        OpsRentalDispute: {
+            booking_id: string;
+            asset_title: string;
+            partner_name: string;
+            reason: string;
+            deposit_amount_paise: number;
+            requested_consume_paise: number;
+            consumed_paise: number;
+            deposit_status: string;
+            awaiting_decision: boolean;
+            photos: components["schemas"]["OpsRentalDisputePhoto"][];
+        };
+        /**
+         * @description * `APPROVE` - APPROVE
+         *     * `REJECT` - REJECT
+         * @enum {string}
+         */
+        OpsRentalDisputeDecisionDecisionEnum: "APPROVE" | "REJECT";
+        OpsRentalDisputeDecisionRequest: {
+            decision: components["schemas"]["OpsRentalDisputeDecisionDecisionEnum"];
+        };
+        OpsRentalDisputePhoto: {
+            id: string;
+            url: string;
         };
         OpsRentalPlatformFee: {
             /** @description In force now. 0 when no version is. */
@@ -17899,6 +18907,10 @@ export interface components {
          * @enum {string}
          */
         OpsReportTotalKindEnum: "money" | "number";
+        OpsReviewActionRequest: {
+            /** @default  */
+            reason: string;
+        };
         /** @description Everything Operations needs to understand one ride: both people, the history and offers. */
         OpsRideDetail: {
             /** Format: uuid */
@@ -18035,6 +19047,33 @@ export interface components {
             readonly resolved_by_name: string | null;
             readonly resolution_note: string;
         };
+        OpsStayBookingPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["StayBooking"][];
+        };
+        OpsStayContactPlan: {
+            /** Format: uuid */
+            readonly id: string;
+            code: string;
+            name: string;
+            price_paise: number;
+            credits: number;
+            validity_days: number;
+            is_active?: boolean;
+            sort_order?: number;
+        };
+        OpsStayContactPlanRequest: {
+            code: string;
+            name: string;
+            price_paise: number;
+            credits: number;
+            validity_days: number;
+            is_active?: boolean;
+            sort_order?: number;
+        };
         OpsStayEnquiryPage: {
             /** Format: uri */
             next: string | null;
@@ -18042,12 +19081,123 @@ export interface components {
             previous: string | null;
             results: components["schemas"]["StayEnquiry"][];
         };
+        /** @description One Operations edit to a Stays price, limit or tax setting. */
+        OpsStayPricingChange: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+            readonly actor_name: string;
+            readonly actor_phone: string;
+            object_type: string;
+            readonly object_name: string;
+            /** @description Each changed field: {"old": ..., "new": ...}. */
+            readonly changes: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        OpsStayPricingChangePage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsStayPricingChange"][];
+        };
         OpsStayReservationPage: {
             /** Format: uri */
             next: string | null;
             /** Format: uri */
             previous: string | null;
             results: components["schemas"]["StayReservation"][];
+        };
+        /** @description Every review, hidden ones too, for moderation. Ops sees the full name. */
+        OpsStayReview: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly property_id: string;
+            readonly property_title: string;
+            rating: number;
+            comment?: string;
+            image_urls?: unknown;
+            readonly customer_name: string;
+            status?: components["schemas"]["OpsStayReviewStatusEnum"];
+            hidden_reason?: string;
+            /** Format: date-time */
+            hidden_at?: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        OpsStayReviewPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsStayReview"][];
+        };
+        /**
+         * @description * `PUBLISHED` - Published
+         *     * `HIDDEN` - Hidden
+         * @enum {string}
+         */
+        OpsStayReviewStatusEnum: "PUBLISHED" | "HIDDEN";
+        OpsStaySubscription: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly plan: components["schemas"]["StaySubscriptionPlan"];
+            /** Format: uuid */
+            readonly payment_attempt_id: string | null;
+            status?: components["schemas"]["Status638Enum"];
+            period?: components["schemas"]["PeriodB63Enum"];
+            /** Format: int64 */
+            base_paise?: number;
+            /** Format: int64 */
+            gst_paise?: number;
+            /** Format: date-time */
+            starts_at?: string | null;
+            /** Format: date-time */
+            ends_at?: string | null;
+            /** Format: date-time */
+            grace_ends_at?: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            readonly host_name: string;
+            readonly host_phone: string;
+        };
+        OpsStaySubscriptionPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsStaySubscription"][];
+        };
+        OpsStayUnlock: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            customer: string;
+            readonly customer_name: string;
+            readonly customer_phone: string;
+            /** Format: uuid */
+            property: string;
+            readonly property_title: string;
+            source: components["schemas"]["Source1a6Enum"];
+            /** Format: date-time */
+            flagged_at?: string | null;
+            flag_reason?: string;
+            /** Format: date-time */
+            credit_replaced_at?: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        OpsStayUnlockPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsStayUnlock"][];
         };
         OpsTransition: {
             /** @description Blank for the ride's first row. */
@@ -18088,18 +19238,6 @@ export interface components {
             /** Format: int64 */
             max_paise?: number;
         };
-        OpsWalletTransaction: {
-            /** Format: uuid */
-            id: string;
-            amount_paise: number;
-            kind: string;
-            status: string;
-            notes: string;
-            /** Format: uuid */
-            order_id: string | null;
-            /** Format: date-time */
-            created_at: string;
-        };
         Order: {
             /** Format: uuid */
             readonly id: string;
@@ -18112,12 +19250,26 @@ export interface components {
             readonly status: components["schemas"]["OrderStatusEnum"];
             readonly version: number;
             readonly total: components["schemas"]["Money"];
+            readonly payment_split: components["schemas"]["OrderPaymentSplit"] | null;
             readonly bookings: components["schemas"]["Booking"][];
             readonly tax_documents: components["schemas"]["TaxDocument"][];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        /**
+         * @description How the Order was paid (contract 1.142.0).
+         *
+         *     `paid` is wallet plus online. The legacy `coin_discount` field is V Coins funding.
+         *     Together they fund the full Order total, with tax unchanged.
+         */
+        OrderPaymentSplit: {
+            readonly coins_used: number;
+            readonly coin_discount: components["schemas"]["Money"];
+            readonly wallet: components["schemas"]["Money"];
+            readonly online: components["schemas"]["Money"];
+            readonly paid: components["schemas"]["Money"];
         };
         /**
          * @description * `CONFIRMED` - Confirmed
@@ -18222,9 +19374,11 @@ export interface components {
          *     * `A7_RENTAL_BOOKING` - A7 rental booking
          *     * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
          *     * `RIDE_CAPTAIN_PASS` - Ride captain pass
+         *     * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
+         *     * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
          * @enum {string}
          */
-        PaidForEnum: "BOOKING_GROUP" | "SCOPE_AMENDMENT_REVISION" | "M2_QUOTE_UNLOCK" | "M2_VISIT_PLAN" | "M2_SITE_VISIT_FEE" | "M2_STAGE_FUNDING" | "M2_MATERIAL_ADVANCE" | "M2_SCOPE_AMENDMENT" | "M2_BOOKING_FEE" | "A10_VENDOR_SUBSCRIPTION" | "A10_PREMIUM_LISTING" | "WALLET_TOP_UP" | "A7_RENTAL_DEPOSIT" | "A9_STAY_RESERVATION" | "A7_RENTAL_BOOKING" | "A9_STAY_SUBSCRIPTION" | "RIDE_CAPTAIN_PASS";
+        PaidForEnum: "BOOKING_GROUP" | "SCOPE_AMENDMENT_REVISION" | "M2_QUOTE_UNLOCK" | "M2_VISIT_PLAN" | "M2_SITE_VISIT_FEE" | "M2_STAGE_FUNDING" | "M2_MATERIAL_ADVANCE" | "M2_SCOPE_AMENDMENT" | "M2_BOOKING_FEE" | "A10_VENDOR_SUBSCRIPTION" | "A10_PREMIUM_LISTING" | "WALLET_TOP_UP" | "A7_RENTAL_DEPOSIT" | "A9_STAY_RESERVATION" | "A7_RENTAL_BOOKING" | "A9_STAY_SUBSCRIPTION" | "RIDE_CAPTAIN_PASS" | "A9_STAY_CONTACT_PLAN" | "A9_STAY_FEATURED_SLOT";
         /** @description The parcel block on a ride, as the booker sees it. */
         Parcel: {
             mode: string;
@@ -19303,7 +20457,7 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             readonly slug: string;
-            title: string;
+            readonly title: string;
             description?: string;
             location_text?: string;
             moderation_status?: components["schemas"]["ModerationStatusEnum"];
@@ -19314,6 +20468,7 @@ export interface components {
             readonly partner_id: string;
             readonly host_name: string;
             readonly host_phone: string;
+            readonly is_featured: boolean;
             /** Format: uuid */
             variant: string;
             structured_fields?: unknown;
@@ -19322,6 +20477,9 @@ export interface components {
             min_stay_nights?: number;
             readonly media: components["schemas"]["PropertyMedia"][];
             readonly reviews: components["schemas"]["StayReview"][];
+            readonly review_count: number;
+            /** Format: double */
+            readonly average_rating: number | null;
             readonly units: components["schemas"]["PartnerUnit"][];
             readonly booking_mode: string;
             readonly price_period: string;
@@ -19333,6 +20491,8 @@ export interface components {
             readonly amenities: components["schemas"]["StayAmenity"][];
             readonly highlights: components["schemas"]["StayHighlight"][];
             readonly can_review: boolean;
+            /** Format: date */
+            readonly review_opens_on: string | null;
             readonly visits_offered: boolean;
             /** Format: decimal */
             readonly area_latitude: string | null;
@@ -19340,6 +20500,16 @@ export interface components {
             readonly area_longitude: string | null;
             /** Format: date-time */
             readonly created_at: string;
+            address?: string;
+            /** @description What guests see as the title. */
+            readonly public_title: string;
+            /** @description Guests who unlocked this property's contact in the last 30 days. */
+            readonly unlocks_30d: number;
+            /**
+             * Format: date-time
+             * @description When the owner agreed to share their contact on unlock. Asked once per owner and carried by all their properties. Required to go live.
+             */
+            readonly contact_consent_at: string | null;
             readonly managed_floors: string[];
             readonly review_on_publish: boolean;
             /** Format: decimal */
@@ -19497,6 +20667,13 @@ export interface components {
             readonly name: string;
             readonly description: string;
         };
+        PartnerStayBookingPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["StayBooking"][];
+        };
         /**
          * @description The host's view: the guest's name and number, so the host can call them.
          *
@@ -19575,7 +20752,7 @@ export interface components {
             /** Format: time */
             end_time: string;
             message?: string;
-            status?: components["schemas"]["Status0a1Enum"];
+            status?: components["schemas"]["StatusFfcEnum"];
             readonly reason_text: string;
             /** Format: date-time */
             readonly booked_at: string | null;
@@ -19848,7 +21025,7 @@ export interface components {
             latitude?: string;
             /** Format: decimal */
             longitude?: string;
-            source?: components["schemas"]["SourceEnum"];
+            source?: components["schemas"]["AddressSourceEnum"];
             is_default?: boolean;
         };
         /** @description Operations' view of a plan. `code` is fixed once created. */
@@ -20021,12 +21198,27 @@ export interface components {
             display_order?: number;
             is_published?: boolean;
         };
+        PatchedOpsStayContactPlanRequest: {
+            code?: string;
+            name?: string;
+            price_paise?: number;
+            credits?: number;
+            validity_days?: number;
+            is_active?: boolean;
+            sort_order?: number;
+        };
         PatchedOpsUpdateStaySubscriptionPlanRequest: {
             name?: string;
             /** Format: int64 */
             price_paise?: number;
             duration_days?: number;
+            /** Format: int64 */
+            quarterly_price_paise?: number | null;
+            /** Format: int64 */
+            annual_price_paise?: number | null;
             max_properties?: number;
+            max_rooms?: number;
+            included_featured_slots?: number;
             capabilities?: unknown;
             details?: string;
             is_active?: boolean;
@@ -20147,6 +21339,22 @@ export interface components {
             additional_details?: string;
             language?: string;
         };
+        PatchedStayMonetizationSettingsRequest: {
+            free_contacts?: number;
+            daily_unlock_limit?: number;
+            free_property_limit?: number;
+            free_room_limit?: number;
+            grace_days?: number;
+            /** Format: uuid */
+            trial_plan?: string | null;
+            trial_days?: number;
+            gst_enabled?: boolean;
+            gst_rate_bps?: number;
+            featured_slot_price_paise?: number;
+            featured_slot_days?: number;
+            featured_short_price_paise?: number;
+            featured_short_days?: number;
+        };
         /** @description Fields the owner can edit on an existing ad. All optional — only sent fields change. */
         PatchedUpdateAssetRequest: {
             /** Format: decimal */
@@ -20189,6 +21397,7 @@ export interface components {
             cancellation_policy_text?: string;
             house_rules?: string;
             min_stay_nights?: number;
+            address?: string;
         };
         PatchedUpdateRoomRequest: {
             floor?: string;
@@ -20627,6 +21836,13 @@ export interface components {
             applied: boolean;
         };
         /**
+         * @description * `MONTHLY` - MONTHLY
+         *     * `QUARTERLY` - QUARTERLY
+         *     * `ANNUAL` - ANNUAL
+         * @enum {string}
+         */
+        Period23bEnum: "MONTHLY" | "QUARTERLY" | "ANNUAL";
+        /**
          * @description * `HOUR` - HOUR
          *     * `DAY` - DAY
          *     * `NIGHT` - NIGHT
@@ -20636,6 +21852,14 @@ export interface components {
          */
         Period54fEnum: "HOUR" | "DAY" | "NIGHT" | "WEEK" | "MONTH";
         /**
+         * @description * `MONTHLY` - Monthly
+         *     * `QUARTERLY` - Quarterly
+         *     * `ANNUAL` - Annual
+         *     * `TRIAL` - Trial
+         * @enum {string}
+         */
+        PeriodB63Enum: "MONTHLY" | "QUARTERLY" | "ANNUAL" | "TRIAL";
+        /**
          * @description * `` -
          *     * `granted` - granted
          *     * `denied` - denied
@@ -20643,6 +21867,13 @@ export interface components {
          * @enum {string}
          */
         PermissionStateEnum: "granted" | "denied" | "default";
+        /**
+         * @description * `UPCOMING` - UPCOMING
+         *     * `ONGOING` - ONGOING
+         *     * `ENDED` - ENDED
+         * @enum {string}
+         */
+        PhaseEnum: "UPCOMING" | "ONGOING" | "ENDED";
         /** @description Where a Self Pickup customer collects the item. ``maps_url`` opens Google Maps. */
         PickupAddress: {
             partner_name: string;
@@ -21247,11 +22478,13 @@ export interface components {
             image_url?: string;
             readonly category_slug: string | null;
         };
+        /** @description A property as guests see it. See :class:`_PublicIdentityMixin` for what is hidden. */
         Property: {
             /** Format: uuid */
             readonly id: string;
             readonly slug: string;
-            title: string;
+            /** @description Public title; the real name is private. */
+            readonly title: string;
             description?: string;
             location_text?: string;
             moderation_status?: components["schemas"]["ModerationStatusEnum"];
@@ -21260,8 +22493,11 @@ export interface components {
             readonly host_id: string;
             /** Format: uuid */
             readonly partner_id: string;
+            /** @description Always 'Verified owner'. */
             readonly host_name: string;
+            /** @description Always empty; see /contact. */
             readonly host_phone: string;
+            readonly is_featured: boolean;
             /** Format: uuid */
             variant: string;
             structured_fields?: unknown;
@@ -21270,6 +22506,9 @@ export interface components {
             min_stay_nights?: number;
             readonly media: components["schemas"]["PropertyMedia"][];
             readonly reviews: components["schemas"]["StayReview"][];
+            readonly review_count: number;
+            /** Format: double */
+            readonly average_rating: number | null;
             readonly units: components["schemas"]["Unit"][];
             readonly booking_mode: string;
             readonly price_period: string;
@@ -21281,6 +22520,8 @@ export interface components {
             readonly amenities: components["schemas"]["StayAmenity"][];
             readonly highlights: components["schemas"]["StayHighlight"][];
             readonly can_review: boolean;
+            /** Format: date */
+            readonly review_opens_on: string | null;
             readonly visits_offered: boolean;
             /** Format: decimal */
             readonly area_latitude: string | null;
@@ -21302,23 +22543,26 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
-        PropertyPage: {
-            /** Format: uri */
-            next: string | null;
-            /** Format: uri */
-            previous: string | null;
-            results: components["schemas"]["Property"][];
-        };
+        /**
+         * @description The real title, owner name and number stay hidden from guests.
+         *
+         *     ``title`` is the public title ("Boys PG in Gachibowli"), ``host_name`` is
+         *     :data:`OWNER_LABEL` and ``host_phone`` is empty. The real values come from
+         *     ``GET /stays/{id}/contact`` once the guest unlocks the property.
+         */
         PropertySummary: {
             /** Format: uuid */
             readonly id: string;
             readonly slug: string;
-            title: string;
+            /** @description Public title; the real name is private. */
+            readonly title: string;
             description?: string;
             location_text?: string;
             moderation_status?: components["schemas"]["ModerationStatusEnum"];
             readonly public_state: string;
+            /** @description Always 'Verified owner'. */
             readonly host_name: string;
+            readonly is_featured: boolean;
             /** Format: uuid */
             variant: string;
             structured_fields?: unknown;
@@ -21922,9 +23166,11 @@ export interface components {
          *     * `A7_RENTAL_BOOKING` - A7 rental booking
          *     * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
          *     * `RIDE_CAPTAIN_PASS` - Ride captain pass
+         *     * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
+         *     * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
          * @enum {string}
          */
-        PurposeEnum: "BOOKING_GROUP" | "SCOPE_AMENDMENT_REVISION" | "M2_QUOTE_UNLOCK" | "M2_VISIT_PLAN" | "M2_SITE_VISIT_FEE" | "M2_STAGE_FUNDING" | "M2_MATERIAL_ADVANCE" | "M2_SCOPE_AMENDMENT" | "M2_BOOKING_FEE" | "A10_VENDOR_SUBSCRIPTION" | "A10_PREMIUM_LISTING" | "WALLET_TOP_UP" | "A7_RENTAL_DEPOSIT" | "A9_STAY_RESERVATION" | "A7_RENTAL_BOOKING" | "A9_STAY_SUBSCRIPTION" | "RIDE_CAPTAIN_PASS";
+        PurposeEnum: "BOOKING_GROUP" | "SCOPE_AMENDMENT_REVISION" | "M2_QUOTE_UNLOCK" | "M2_VISIT_PLAN" | "M2_SITE_VISIT_FEE" | "M2_STAGE_FUNDING" | "M2_MATERIAL_ADVANCE" | "M2_SCOPE_AMENDMENT" | "M2_BOOKING_FEE" | "A10_VENDOR_SUBSCRIPTION" | "A10_PREMIUM_LISTING" | "WALLET_TOP_UP" | "A7_RENTAL_DEPOSIT" | "A9_STAY_RESERVATION" | "A7_RENTAL_BOOKING" | "A9_STAY_SUBSCRIPTION" | "RIDE_CAPTAIN_PASS" | "A9_STAY_CONTACT_PLAN" | "A9_STAY_FEATURED_SLOT";
         PushDevice: {
             /** Format: uuid */
             readonly id: string;
@@ -22593,6 +23839,8 @@ export interface components {
              *     * `A7_RENTAL_BOOKING` - A7 rental booking
              *     * `A9_STAY_SUBSCRIPTION` - A9 stay subscription
              *     * `RIDE_CAPTAIN_PASS` - Ride captain pass
+             *     * `A9_STAY_CONTACT_PLAN` - A9 stay contact plan
+             *     * `A9_STAY_FEATURED_SLOT` - A9 stay featured slot
              */
             readonly paid_for: (components["schemas"]["PaidForEnum"] | components["schemas"]["NullEnum"]) | null;
             /** Format: date-time */
@@ -23259,6 +24507,9 @@ export interface components {
             resolution: string;
             note: string;
         };
+        ResolveFinancialAlertRequest: {
+            note: string;
+        };
         RespondEnquiryRequest: {
             /** @default  */
             response: string;
@@ -23574,7 +24825,12 @@ export interface components {
         RoleSwitchRequest: {
             role: string;
         };
-        /** @description One numbered room, as the host manages it. Guests never see room numbers. */
+        /**
+         * @description One numbered room, as the host manages it. Guests never see room numbers.
+         *
+         *     ``status`` is the host's switch, except that a room switched on whose whole room (or every
+         *     bed) is taken today reads ``BOOKED``. ``bookings`` lists its current and upcoming stays.
+         */
         Room: {
             /** Format: uuid */
             readonly id: string;
@@ -23582,15 +24838,31 @@ export interface components {
             look: string;
             number: string;
             floor?: string;
-            status?: components["schemas"]["RoomStatusEnum"];
-            occupant_name?: string;
+            readonly status: components["schemas"]["RoomStatusEnum"];
+            readonly occupant_name: string;
             /** Format: uuid */
             booked_enquiry?: string | null;
             /** Format: uuid */
             booked_visit?: string | null;
             /** Format: date-time */
-            booked_at?: string | null;
+            readonly booked_at: string | null;
             readonly space_count: number;
+            readonly bed_count: number;
+            readonly bookings: components["schemas"]["RoomBooking"][];
+        };
+        /** @description A booking on one room, for the host's room list: "Booked 21 Dec to 20 Jan, Ravi". */
+        RoomBooking: {
+            /** Format: uuid */
+            id: string;
+            bed: number | null;
+            bed_label: string;
+            /** Format: date */
+            check_in: string;
+            /** Format: date */
+            check_out: string | null;
+            guest_name: string;
+            source: string;
+            needs_dates: boolean;
         };
         /**
          * @description One look of a room type, as guests see it: its photos and how many of its rooms are
@@ -24269,11 +25541,11 @@ export interface components {
             resolution_note: string;
         };
         /**
-         * @description * `MANUAL` - Manual
-         *     * `REVERSE_GEOCODED` - Reverse geocoded
+         * @description * `FREE` - Free contact
+         *     * `PLAN` - Plan credit
          * @enum {string}
          */
-        SourceEnum: "MANUAL" | "REVERSE_GEOCODED";
+        Source1a6Enum: "FREE" | "PLAN";
         StageCorrectionRequest: {
             note: string;
         };
@@ -24396,6 +25668,19 @@ export interface components {
             size_bytes: number;
             sha256: string;
         };
+        StartContactPlanPurchaseRequest: {
+            /** Format: uuid */
+            plan_id: string;
+            /**
+             * Format: uuid
+             * @description Unlocked as soon as the payment is captured.
+             */
+            property_id: string;
+        };
+        StartFeaturedSlotPurchaseRequest: {
+            /** @description One of the featured options' days. Defaults to the longest. */
+            days?: number;
+        };
         /**
          * @description The code the Customer reads out to let work begin.
          *
@@ -24430,6 +25715,8 @@ export interface components {
         StartStaySubscriptionPurchaseRequest: {
             /** Format: uuid */
             plan_id: string;
+            /** @default MONTHLY */
+            period: components["schemas"]["Period23bEnum"];
         };
         StartTripRequest: {
             /** @description The rider's 4-digit start code. */
@@ -24457,15 +25744,6 @@ export interface components {
          */
         StateEnum: "BOOKED" | "SEARCHING" | "CAPTAIN_ASSIGNED" | "CAPTAIN_ARRIVED" | "IN_TRIP" | "COMPLETED" | "NO_CAPTAIN_FOUND" | "CANCELLED" | "RETURNING" | "RETURNED";
         /**
-         * @description * `REQUESTED` - Requested
-         *     * `ACCEPTED` - Accepted
-         *     * `DECLINED` - Not accepted
-         *     * `CANCELLED` - Cancelled
-         *     * `EXPIRED` - Expired
-         * @enum {string}
-         */
-        Status0a1Enum: "REQUESTED" | "ACCEPTED" | "DECLINED" | "CANCELLED" | "EXPIRED";
-        /**
          * @description * `DRAFT` - Draft
          *     * `ACTIVE` - Active
          *     * `RETIRED` - Retired
@@ -24485,6 +25763,15 @@ export interface components {
          * @enum {string}
          */
         Status4a3Enum: "RESERVED" | "CAPTURED" | "RELEASED";
+        /**
+         * @description * `PENDING_ACTIVATION` - Pending activation
+         *     * `ACTIVE` - Active
+         *     * `GRACE` - Grace period
+         *     * `EXPIRED` - Expired
+         *     * `CANCELLED` - Cancelled
+         * @enum {string}
+         */
+        Status638Enum: "PENDING_ACTIVATION" | "ACTIVE" | "GRACE" | "EXPIRED" | "CANCELLED";
         /** @enum {string} */
         Status756Enum: "DRAFT" | "ACTIVE" | "PAUSED" | "ENDED";
         /**
@@ -24527,9 +25814,62 @@ export interface components {
          * @enum {string}
          */
         StatusD1aEnum: "OPEN" | "RESOLVED";
+        /**
+         * @description * `PENDING` - Awaiting payment
+         *     * `ACTIVE` - Active
+         *     * `EXPIRED` - Expired
+         * @enum {string}
+         */
+        StatusF44Enum: "PENDING" | "ACTIVE" | "EXPIRED";
+        /**
+         * @description * `REQUESTED` - Requested
+         *     * `ACCEPTED` - Accepted
+         *     * `DECLINED` - Not accepted
+         *     * `CANCELLED` - Cancelled
+         *     * `EXPIRED` - Expired
+         *     * `COMPLETED` - Completed
+         *     * `NO_SHOW` - No show
+         * @enum {string}
+         */
+        StatusFfcEnum: "REQUESTED" | "ACCEPTED" | "DECLINED" | "CANCELLED" | "EXPIRED" | "COMPLETED" | "NO_SHOW";
         StayAmenity: {
             key: string;
             label: string;
+        };
+        /** @description One offline booking (enquiry, visit or manual) with what the card may do next. */
+        StayBooking: {
+            /** Format: uuid */
+            id: string;
+            source: components["schemas"]["StayBookingSourceEnum"];
+            status: components["schemas"]["StayBookingStatusEnum"];
+            phase: components["schemas"]["PhaseEnum"];
+            /** Format: uuid */
+            property_id: string;
+            property_title: string;
+            /** Format: uuid */
+            unit_id: string;
+            unit_name: string;
+            /** Format: uuid */
+            room_id: string;
+            room_number: string;
+            bed: number | null;
+            bed_label: string;
+            /** Format: date */
+            check_in: string;
+            /** Format: date */
+            check_out: string | null;
+            needs_dates: boolean;
+            guest_name: string;
+            guest_phone: string;
+            note: string;
+            /** Format: uuid */
+            enquiry_id: string | null;
+            /** Format: uuid */
+            visit_id: string | null;
+            actions: string[];
+            monthly: boolean;
+            /** Format: date-time */
+            created_at: string;
         };
         StayBookingCreateRequest: {
             /** Format: uuid */
@@ -24573,6 +25913,71 @@ export interface components {
             length: number;
             /** @default 1 */
             guest_count: number;
+        };
+        /**
+         * @description * `ENQUIRY` - ENQUIRY
+         *     * `VISIT` - VISIT
+         *     * `MANUAL` - MANUAL
+         * @enum {string}
+         */
+        StayBookingSourceEnum: "ENQUIRY" | "VISIT" | "MANUAL";
+        /**
+         * @description * `BOOKED` - BOOKED
+         *     * `COMPLETED` - COMPLETED
+         *     * `CANCELLED` - CANCELLED
+         *     * `NO_SHOW` - NO_SHOW
+         * @enum {string}
+         */
+        StayBookingStatusEnum: "BOOKED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+        StayContact: {
+            unlock_state: components["schemas"]["StayUnlockState"];
+            contact: components["schemas"]["StayOwnerContact"] | null;
+        };
+        StayContactBalance: {
+            free_remaining: number;
+            plan_credits_remaining: number;
+            /** Format: date-time */
+            plan_ends_at: string | null;
+            plan_name: string;
+            unlocked_count: number;
+        };
+        StayContactPass: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly plan_name: string;
+            /** Format: uuid */
+            readonly payment_attempt_id: string | null;
+            status?: components["schemas"]["StatusF44Enum"];
+            credits_total: number;
+            credits_used?: number;
+            readonly credits_remaining: number;
+            base_paise?: number;
+            gst_paise?: number;
+            /** Format: date-time */
+            starts_at?: string | null;
+            /** Format: date-time */
+            ends_at?: string | null;
+        };
+        StayContactPlan: {
+            /** Format: uuid */
+            readonly id: string;
+            code: string;
+            name: string;
+            price_paise: number;
+            /** @description The package price with its GST. */
+            readonly price: components["schemas"]["StayGstPrice"];
+            credits: number;
+            validity_days: number;
+        };
+        StayDocumentSummary: {
+            /** Format: uuid */
+            readonly id: string;
+            number: string;
+            kind: components["schemas"]["Kind6cdEnum"];
+            /** Format: int64 */
+            total_paise: number;
+            /** Format: date-time */
+            issued_at?: string;
         };
         StayEnquiry: {
             /** Format: uuid */
@@ -24626,9 +26031,57 @@ export interface components {
          *     * `EXPIRED` - Expired
          *     * `CONFIRMED` - Confirmed
          *     * `CANCELLED` - Cancelled
+         *     * `COMPLETED` - Completed
+         *     * `NO_SHOW` - No show
          * @enum {string}
          */
-        StayEnquiryStatusEnum: "SUBMITTED" | "RESPONDED" | "DECLINED" | "WITHDRAWN" | "EXPIRED" | "CONFIRMED" | "CANCELLED";
+        StayEnquiryStatusEnum: "SUBMITTED" | "RESPONDED" | "DECLINED" | "WITHDRAWN" | "EXPIRED" | "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
+        /** @description A price as the buyer sees it before paying: before GST, the GST, and the total. */
+        StayFeaturedOption: {
+            base_paise: number;
+            /** @description 1800 = 18%. 0 when GST is off. */
+            gst_rate_bps: number;
+            gst_paise: number;
+            total_paise: number;
+            days: number;
+        };
+        StayFeaturedSlot: {
+            /** Format: uuid */
+            readonly id: string;
+            source: components["schemas"]["StayFeaturedSlotSourceEnum"];
+            status?: components["schemas"]["StatusF44Enum"];
+            /** Format: uuid */
+            property?: string | null;
+            /** @default  */
+            readonly property_title: string;
+            /** Format: date-time */
+            assigned_at?: string | null;
+            /** Format: date-time */
+            readonly reassign_available_at: string | null;
+            /** Format: uuid */
+            readonly payment_attempt_id: string | null;
+            days?: number;
+            base_paise?: number;
+            gst_paise?: number;
+            /** Format: date-time */
+            starts_at?: string | null;
+            /** Format: date-time */
+            ends_at?: string | null;
+        };
+        /**
+         * @description * `INCLUDED` - Included in plan
+         *     * `PAID` - Purchased
+         * @enum {string}
+         */
+        StayFeaturedSlotSourceEnum: "INCLUDED" | "PAID";
+        /** @description A price as the buyer sees it before paying: before GST, the GST, and the total. */
+        StayGstPrice: {
+            base_paise: number;
+            /** @description 1800 = 18%. 0 when GST is off. */
+            gst_rate_bps: number;
+            gst_paise: number;
+            total_paise: number;
+        };
         StayHighlight: {
             label: string;
             value: string;
@@ -24659,12 +26112,51 @@ export interface components {
             action: components["schemas"]["Action68eEnum"];
             reason: string;
         };
+        StayMonetizationSettings: {
+            free_contacts?: number;
+            daily_unlock_limit?: number;
+            free_property_limit?: number;
+            free_room_limit?: number;
+            grace_days?: number;
+            /** Format: uuid */
+            trial_plan?: string | null;
+            trial_days?: number;
+            gst_enabled?: boolean;
+            gst_rate_bps?: number;
+            featured_slot_price_paise?: number;
+            featured_slot_days?: number;
+            featured_short_price_paise?: number;
+            featured_short_days?: number;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        StayOwnerContact: {
+            property_name: string;
+            owner_name: string;
+            phone: string;
+            whatsapp: string;
+            address: string;
+            /** Format: decimal */
+            latitude: string | null;
+            /** Format: decimal */
+            longitude: string | null;
+        };
         StayPhotoUpload: {
             /** Format: uuid */
             upload_id: string;
             /** Format: uri */
             url: string;
             original_name: string;
+        };
+        /** @description A price as the buyer sees it before paying: before GST, the GST, and the total. */
+        StayPlanPeriodPrice: {
+            base_paise: number;
+            /** @description 1800 = 18%. 0 when GST is off. */
+            gst_rate_bps: number;
+            gst_paise: number;
+            total_paise: number;
+            period: components["schemas"]["Period23bEnum"];
+            days: number;
         };
         StayPlatformPolicyRequest: {
             /** @default true */
@@ -24785,6 +26277,13 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
+        StayReviewPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["StayReview"][];
+        };
         StayReviewPhotoUpload: {
             /** Format: uuid */
             upload_id: string;
@@ -24837,7 +26336,14 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             readonly plan: components["schemas"]["StaySubscriptionPlan"];
-            status?: components["schemas"]["StaySubscriptionStatusEnum"];
+            /** Format: uuid */
+            readonly payment_attempt_id: string | null;
+            status?: components["schemas"]["Status638Enum"];
+            period?: components["schemas"]["PeriodB63Enum"];
+            /** Format: int64 */
+            base_paise?: number;
+            /** Format: int64 */
+            gst_paise?: number;
             /** Format: date-time */
             starts_at?: string | null;
             /** Format: date-time */
@@ -24854,8 +26360,16 @@ export interface components {
             name: string;
             /** Format: int64 */
             price_paise: number;
+            /** Format: int64 */
+            quarterly_price_paise?: number | null;
+            /** Format: int64 */
+            annual_price_paise?: number | null;
+            /** @description Every period this plan is sold for, with GST, cheapest period first. */
+            readonly period_prices: components["schemas"]["StayPlanPeriodPrice"][];
             duration_days?: number;
             max_properties?: number;
+            max_rooms?: number;
+            included_featured_slots?: number;
             capabilities?: unknown;
             details?: string;
             is_active?: boolean;
@@ -24864,15 +26378,6 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
-        /**
-         * @description * `PENDING_ACTIVATION` - Pending activation
-         *     * `ACTIVE` - Active
-         *     * `GRACE` - Grace period
-         *     * `EXPIRED` - Expired
-         *     * `CANCELLED` - Cancelled
-         * @enum {string}
-         */
-        StaySubscriptionStatusEnum: "PENDING_ACTIVATION" | "ACTIVE" | "GRACE" | "EXPIRED" | "CANCELLED";
         StayTaxonomyService: {
             /** Format: uuid */
             id: string;
@@ -24900,6 +26405,35 @@ export interface components {
             room_style: string;
             amenity_options: components["schemas"]["StayAmenity"][];
         };
+        StayUnlockState: {
+            is_unlocked: boolean;
+            /**
+             * @description What the Contact Owner button does next.
+             *
+             *     * `UNLOCKED` - UNLOCKED
+             *     * `UNAVAILABLE` - UNAVAILABLE
+             *     * `SIGN_IN` - SIGN_IN
+             *     * `USE_FREE` - USE_FREE
+             *     * `USE_PLAN` - USE_PLAN
+             *     * `BUY_PLAN` - BUY_PLAN
+             */
+            next_action: components["schemas"]["StayUnlockStateNextActionEnum"];
+            free_remaining: number;
+            plan_credits_remaining: number;
+            /** Format: date-time */
+            plan_ends_at: string | null;
+            plan_name: string;
+        };
+        /**
+         * @description * `UNLOCKED` - UNLOCKED
+         *     * `UNAVAILABLE` - UNAVAILABLE
+         *     * `SIGN_IN` - SIGN_IN
+         *     * `USE_FREE` - USE_FREE
+         *     * `USE_PLAN` - USE_PLAN
+         *     * `BUY_PLAN` - BUY_PLAN
+         * @enum {string}
+         */
+        StayUnlockStateNextActionEnum: "UNLOCKED" | "UNAVAILABLE" | "SIGN_IN" | "USE_FREE" | "USE_PLAN" | "BUY_PLAN";
         /**
          * @description The guest's view of a visit. The owner's number appears once the visit is accepted;
          *     a reason for a declined visit appears only when the owner chose one.
@@ -24923,7 +26457,7 @@ export interface components {
             /** Format: time */
             end_time: string;
             message?: string;
-            status?: components["schemas"]["Status0a1Enum"];
+            status?: components["schemas"]["StatusFfcEnum"];
             readonly reason_text: string;
             /** Format: date-time */
             readonly booked_at: string | null;
@@ -25063,7 +26597,7 @@ export interface components {
         TaxDocument: {
             /** Format: uuid */
             readonly id: string;
-            readonly kind: components["schemas"]["TaxDocumentKindEnum"];
+            readonly kind: components["schemas"]["Kind6cdEnum"];
             readonly title: string;
             readonly number: string;
             readonly legal_entity_code: string;
@@ -25075,12 +26609,6 @@ export interface components {
             readonly tax_snapshot: unknown;
             readonly lines: components["schemas"]["TaxDocumentLine"][];
         };
-        /**
-         * @description * `INVOICE` - Invoice
-         *     * `CREDIT_NOTE` - Credit note
-         * @enum {string}
-         */
-        TaxDocumentKindEnum: "INVOICE" | "CREDIT_NOTE";
         TaxDocumentLine: {
             /** Format: uuid */
             readonly id: string;
@@ -25760,23 +27288,13 @@ export interface components {
             readonly id: string;
             /** Format: int64 */
             amount_paise: number;
-            kind: components["schemas"]["WalletTransactionKindEnum"];
+            kind: components["schemas"]["Kind32bEnum"];
             status?: components["schemas"]["Status4a3Enum"];
             idempotency_key?: string;
             notes?: string;
             /** Format: date-time */
             readonly created_at: string;
         };
-        /**
-         * @description * `TOP_UP` - Top up
-         *     * `CHECKOUT_DEBIT` - Checkout debit
-         *     * `CHECKOUT_RELEASE` - Checkout release
-         *     * `REFUND_CREDIT` - Refund credit
-         *     * `REFERRAL_CREDIT` - Referral credit
-         *     * `ADJUSTMENT` - Adjustment
-         * @enum {string}
-         */
-        WalletTransactionKindEnum: "TOP_UP" | "CHECKOUT_DEBIT" | "CHECKOUT_RELEASE" | "REFUND_CREDIT" | "REFERRAL_CREDIT" | "ADJUSTMENT";
         WalletTransactionPage: {
             /** Format: uri */
             next: string | null;
@@ -28945,66 +30463,6 @@ export interface operations {
             };
         };
     };
-    dev_storage_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                bucket: string;
-                object_key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    dev_storage_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                bucket: string;
-                object_key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    dev_mobile_test_push_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     dev_onesignal_test_push_create: {
         parameters: {
             query?: never;
@@ -29014,12 +30472,35 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No response body */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
             };
         };
     };
@@ -31860,6 +33341,50 @@ export interface operations {
             };
         };
     };
+    me_stay_contact_balance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayContactBalance"];
+                };
+            };
+        };
+    };
+    me_stay_contact_plans_purchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartContactPlanPurchaseRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["StartContactPlanPurchaseRequest"];
+                "multipart/form-data": components["schemas"]["StartContactPlanPurchaseRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayContactPass"];
+                };
+            };
+        };
+    };
     me_stay_enquiries_retrieve: {
         parameters: {
             query?: {
@@ -31967,6 +33492,55 @@ export interface operations {
             };
         };
     };
+    me_stay_unlocks_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStayUnlockPage"];
+                };
+            };
+        };
+    };
+    me_stay_unlocks_flag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unlock_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FlagUnlockRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FlagUnlockRequest"];
+                "multipart/form-data": components["schemas"]["FlagUnlockRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStayUnlock"];
+                };
+            };
+        };
+    };
     me_stay_visits_retrieve: {
         parameters: {
             query?: {
@@ -32006,6 +33580,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StayVisit"];
+                };
+            };
+        };
+    };
+    me_stays_contact_packages_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactPurchase"][];
+                };
+            };
+        };
+    };
+    me_stays_documents_pdf_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };
@@ -33716,6 +35330,74 @@ export interface operations {
             };
         };
     };
+    operations_coins_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                /** @description Name or mobile. */
+                q?: string;
+                state?: "all" | "expiring" | "usable" | "waiting";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsCoinPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    operations_coins_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsCoinSummary"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     m2_operations_commercial_policy_list: {
         parameters: {
             query?: never;
@@ -34550,6 +36232,46 @@ export interface operations {
             };
         };
     };
+    operations_customer_wallet_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsWalletEntryPage"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     m2_operations_project_read: {
         parameters: {
             query?: never;
@@ -34637,6 +36359,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    operations_financial_exceptions_retrieve: {
+        parameters: {
+            query?: {
+                code?: string;
+                cursor?: string;
+                kind?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialAlertPage"];
+                };
+            };
+        };
+    };
+    operations_financial_exceptions_resolve_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveFinancialAlertRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ResolveFinancialAlertRequest"];
+                "multipart/form-data": components["schemas"]["ResolveFinancialAlertRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialAlert"];
                 };
             };
         };
@@ -36483,12 +38256,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No response body */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": string;
+                };
             };
         };
     };
@@ -36503,12 +38277,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No response body */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": string;
+                };
             };
         };
     };
@@ -37107,6 +38882,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OperationsRecruitmentNeed"][];
                     "text/csv": components["schemas"]["OperationsRecruitmentNeed"][];
+                };
+            };
+        };
+    };
+    operations_referrals_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsReferralSummary"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };
@@ -38387,6 +40189,74 @@ export interface operations {
             };
         };
     };
+    operations_wallets_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                /** @description Name or mobile number. */
+                q?: string;
+                state?: "all" | "attention" | "failed" | "on_hold" | "pending" | "positive" | "zero";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsWalletPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    operations_wallets_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsWalletSummary"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     operations_withdrawals_list: {
         parameters: {
             query?: {
@@ -39554,7 +41424,8 @@ export interface operations {
             query?: {
                 /** @description Opaque page cursor from `next`. */
                 cursor?: string;
-                phone?: string;
+                /** @description Name or mobile number. */
+                q?: string;
                 status?: string;
             };
             header?: never;
@@ -39768,7 +41639,7 @@ export interface operations {
             };
         };
     };
-    ops_rentals_disputes_retrieve: {
+    ops_rentals_disputes_list: {
         parameters: {
             query?: never;
             header?: never;
@@ -39777,12 +41648,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No response body */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["OpsRentalDispute"][];
+                };
             };
         };
     };
@@ -39795,14 +41667,29 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsRentalDisputeDecisionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsRentalDisputeDecisionRequest"];
+                "multipart/form-data": components["schemas"]["OpsRentalDisputeDecisionRequest"];
+            };
+        };
         responses: {
-            /** @description No response body */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["OpsRentalDispute"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
             };
         };
     };
@@ -40277,7 +42164,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PropertyPage"];
+                    "application/json": components["schemas"]["OpsPropertyPage"];
                 };
             };
         };
@@ -40304,7 +42191,133 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Property"];
+                    "application/json": components["schemas"]["OpsProperty"];
+                };
+            };
+        };
+    };
+    ops_stays_bookings_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                property_id?: string;
+                /** @description Guest name or phone, property title, or room number. */
+                q?: string;
+                /** @description current (booked: upcoming and ongoing), past (completed, cancelled, no-show) or all. Default current. */
+                tab?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsStayBookingPage"];
+                };
+            };
+        };
+    };
+    ops_stays_booking_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action: string;
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsBookingActionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsBookingActionRequest"];
+                "multipart/form-data": components["schemas"]["OpsBookingActionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayBooking"];
+                };
+            };
+        };
+    };
+    ops_stay_contact_plans_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsStayContactPlan"][];
+                };
+            };
+        };
+    };
+    ops_stay_contact_plans_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsStayContactPlanRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsStayContactPlanRequest"];
+                "multipart/form-data": components["schemas"]["OpsStayContactPlanRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsStayContactPlan"];
+                };
+            };
+        };
+    };
+    ops_stay_contact_plans_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedOpsStayContactPlanRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedOpsStayContactPlanRequest"];
+                "multipart/form-data": components["schemas"]["PatchedOpsStayContactPlanRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsStayContactPlan"];
                 };
             };
         };
@@ -40327,6 +42340,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsStayEnquiryPage"];
+                };
+            };
+        };
+    };
+    ops_stay_monetization_settings_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayMonetizationSettings"];
+                };
+            };
+        };
+    };
+    ops_stay_monetization_settings_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedStayMonetizationSettingsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedStayMonetizationSettingsRequest"];
+                "multipart/form-data": components["schemas"]["PatchedStayMonetizationSettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayMonetizationSettings"];
                 };
             };
         };
@@ -40373,6 +42430,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoneyPayment"][];
+                };
+            };
+        };
+    };
+    ops_stay_pricing_history_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsStayPricingChangePage"];
                 };
             };
         };
@@ -40425,6 +42504,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StayReservation"];
+                };
+            };
+        };
+    };
+    ops_stays_reviews_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                property_id?: string;
+                /** @description PUBLISHED or HIDDEN */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsStayReviewPage"];
+                };
+            };
+        };
+    };
+    ops_stays_review_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OpsReviewActionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsReviewActionRequest"];
+                "multipart/form-data": components["schemas"]["OpsReviewActionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsStayReview"];
+                };
+            };
+        };
+    };
+    ops_stay_subscriptions_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsStaySubscriptionPage"];
+                };
+            };
+        };
+    };
+    ops_stay_unlocks_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                /** @description true: only contacts a customer reported as wrong. */
+                flagged?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsStayUnlockPage"];
+                };
+            };
+        };
+    };
+    ops_stay_unlocks_replace_credit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unlock_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsStayUnlock"];
                 };
             };
         };
@@ -43147,12 +45346,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No response body */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DispatchOffer"];
+                };
             };
         };
     };
@@ -43167,12 +45367,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No response body */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DispatchOffer"];
+                };
             };
         };
     };
@@ -43187,12 +45388,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No response body */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DispatchOffer"];
+                };
             };
         };
     };
@@ -45898,6 +48100,105 @@ export interface operations {
             };
         };
     };
+    partner_stays_bookings_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+                property_id?: string;
+                /** @description current (booked: upcoming and ongoing), past (completed, cancelled, no-show) or all. Default current. */
+                tab?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerStayBookingPage"];
+                };
+            };
+        };
+    };
+    partner_stays_bookings_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualBookingCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ManualBookingCreateRequest"];
+                "multipart/form-data": components["schemas"]["ManualBookingCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayBooking"];
+                };
+            };
+        };
+    };
+    partner_stays_booking_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action: string;
+                booking_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BookingActionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BookingActionRequest"];
+                "multipart/form-data": components["schemas"]["BookingActionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayBooking"];
+                };
+            };
+        };
+    };
+    partner_stays_documents_pdf_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
     partner_stays_enquiries_retrieve: {
         parameters: {
             query?: {
@@ -45997,6 +48298,77 @@ export interface operations {
             };
         };
     };
+    partner_stays_featured_slots_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayFeaturedSlot"][];
+                };
+            };
+        };
+    };
+    partner_stays_featured_slots_purchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartFeaturedSlotPurchaseRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["StartFeaturedSlotPurchaseRequest"];
+                "multipart/form-data": components["schemas"]["StartFeaturedSlotPurchaseRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayFeaturedSlot"];
+                };
+            };
+        };
+    };
+    partner_stays_featured_slots_assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignFeaturedSlotRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssignFeaturedSlotRequest"];
+                "multipart/form-data": components["schemas"]["AssignFeaturedSlotRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayFeaturedSlot"];
+                };
+            };
+        };
+    };
     partner_stays_looks_destroy: {
         parameters: {
             query?: never;
@@ -46067,6 +48439,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnitMedia"];
+                };
+            };
+        };
+    };
+    partner_stays_payments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostPayment"][];
                 };
             };
         };
@@ -46600,6 +48991,25 @@ export interface operations {
                 "multipart/form-data": components["schemas"]["StartStaySubscriptionPurchaseRequest"];
             };
         };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaySubscription"];
+                };
+            };
+        };
+    };
+    partner_stays_trial_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             201: {
                 headers: {
@@ -50659,9 +53069,22 @@ export interface operations {
         parameters: {
             query?: {
                 ac?: boolean;
+                /** @description Comma-separated: wifi, parking, lift, power_backup, laundry, ... */
+                amenities?: string;
+                /** @description Only rooms with an attached bathroom. */
+                attached_bathroom?: boolean;
+                /** @description Only listings with a free room that can be moved into today. */
+                available_now?: boolean;
+                /** @description Move-in. Only room types with a room or bed free from then. */
+                check_in?: string;
+                /** @description Move-out (the leaving day). Without it, free from move-in on. */
+                check_out?: string;
                 food?: boolean;
+                furnishing?: "furnished" | "semi" | "unfurnished";
                 /** @description Searched point. Send with `lng`: results are listings within 25 km, nearest first, with `distance_km` set. */
                 lat?: number;
+                /** @description A flat or room layout, such as "1 RK" or "2 BHK". */
+                layout?: string;
                 limit?: number;
                 lng?: number;
                 location?: string;
@@ -50672,6 +53095,7 @@ export interface operations {
                 q?: string;
                 service?: string;
                 sharing_count?: number;
+                /** @description newest, price_asc, price_desc or rating_desc. With a place or Near Me, nearest first. */
                 sort?: string;
                 tenant_preference?: string;
             };
@@ -50708,6 +53132,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Property"];
+                };
+            };
+        };
+    };
+    stays_contact_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                property_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayContact"];
+                };
+            };
+        };
+    };
+    stays_reviews_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                property_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayReviewPage"];
+                };
+            };
+        };
+    };
+    stays_contact_unlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                property_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayContact"];
                 };
             };
         };
@@ -50781,6 +53271,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StayBookingQuote"];
+                };
+            };
+        };
+    };
+    stays_contact_plans_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StayContactPlan"][];
                 };
             };
         };

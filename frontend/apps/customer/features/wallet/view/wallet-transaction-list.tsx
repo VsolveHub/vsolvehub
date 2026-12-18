@@ -1,5 +1,6 @@
 "use client";
 
+import { walletTransactionStatus } from "@vsolve/query";
 import { Badge, formatMoney , formatDate} from "@vsolve/ui";
 import { ArrowDownLeft, ArrowUpRight, Clock, Gift, RefreshCcw, Wallet } from "lucide-react";
 import type { WalletTransaction } from "../queries";
@@ -81,6 +82,7 @@ export function WalletTransactionList({ transactions }: WalletTransactionListPro
         {transactions.map((txn) => {
           const meta = getTxnKindMetadata(txn.kind);
           const Icon = meta.icon;
+          const status = walletTransactionStatus(txn);
           const formattedDate = formatDate(txn.created_at);
 
           return (
@@ -96,18 +98,9 @@ export function WalletTransactionList({ transactions }: WalletTransactionListPro
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-navy-900">{meta.label}</span>
-                    {txn.status ? (
-                      <Badge
-                        tone={
-                          txn.status === "CAPTURED"
-                            ? "success"
-                            : txn.status === "RESERVED"
-                              ? "warning"
-                              : "neutral"
-                        }
-                        className="text-[10px] py-0"
-                      >
-                        {txn.status === "CAPTURED" ? "Captured" : txn.status}
+                    {status ? (
+                      <Badge tone={status.tone} className="text-[10px] py-0">
+                        {status.label}
                       </Badge>
                     ) : null}
                   </div>

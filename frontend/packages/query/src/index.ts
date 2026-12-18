@@ -728,3 +728,6 @@ export type {
 
 
 export * from "./job-board";
+
+export { walletTransactionStatus } from "./wallet-status";
+export type { WalletTransactionStatus } from "./wallet-status";

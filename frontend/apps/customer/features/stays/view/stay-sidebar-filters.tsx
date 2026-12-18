@@ -8,6 +8,12 @@ import { PlaceFilter, type PlaceFilterValue } from "@vsolve/ui/location-picker";
 import type { TaxonomyServiceItem } from "@/features/browse/taxonomy-tiles";
 import { hasPoint } from "@/features/browse/nearby";
 import { GOOGLE_MAPS_KEY } from "@/lib/google-maps";
+import {
+  STAY_AMENITY_FILTERS,
+  STAY_FURNISHING,
+  STAY_LAYOUTS,
+  type StayExtraFilters,
+} from "../model";
 
 const SLIDER_MIN_PAISE = 0;
 const SLIDER_MAX_PAISE = 2_000_000; // ₹20,000 / month
@@ -124,6 +130,8 @@ export interface StaySidebarFiltersProps {
   minPrice?: number;
   maxPrice?: number;
   onPriceChange: (min?: number, max?: number) => void;
+  extras?: StayExtraFilters;
+  onExtrasChange?: (extras: StayExtraFilters) => void;
   hasActiveFilters: boolean;
   onClearFilters: () => void;
 }
@@ -149,9 +157,21 @@ export function StaySidebarFilters({
   minPrice,
   maxPrice,
   onPriceChange,
+  extras,
+  onExtrasChange,
   hasActiveFilters,
   onClearFilters,
 }: StaySidebarFiltersProps) {
+  const chip = (active: boolean) =>
+    cn(
+      "cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+      active
+        ? "border border-[#EA580C] bg-[#FFF8F3] text-[#EA580C]"
+        : "border border-[#e7e2da] bg-[#FAF9F7] text-navy-800 hover:border-navy-300",
+    );
+  const setExtras = (patch: Partial<StayExtraFilters>) => {
+    if (extras && onExtrasChange) onExtrasChange({ ...extras, ...patch });
+  };
   const sortId = useId();
 
   return (
@@ -249,8 +269,87 @@ export function StaySidebarFilters({
             <Coffee className="size-3" />
             Meals Included
           </button>
+          {extras ? (
+            <>
+              {STAY_AMENITY_FILTERS.map(({ key, label }) => {
+                const on = extras.amenities.includes(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                      setExtras({
+                        amenities: on
+                          ? extras.amenities.filter((item) => item !== key)
+                          : [...extras.amenities, key],
+                      })
+                    }
+                    className={chip(on)}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                aria-pressed={extras.attachedBathroom}
+                onClick={() => setExtras({ attachedBathroom: !extras.attachedBathroom })}
+                className={chip(extras.attachedBathroom)}
+              >
+                Attached bathroom
+              </button>
+              <button
+                type="button"
+                aria-pressed={extras.availableNow}
+                onClick={() => setExtras({ availableNow: !extras.availableNow })}
+                className={chip(extras.availableNow)}
+              >
+                Available now
+              </button>
+            </>
+          ) : null}
         </div>
       </div>
+
+      {extras ? (
+        <div className="flex flex-col gap-2 border-t border-[#e7e2da]/70 pt-3">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+            Layout
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {STAY_LAYOUTS.map((layout) => (
+              <button
+                key={layout}
+                type="button"
+                aria-pressed={extras.layout === layout}
+                onClick={() => setExtras({ layout: extras.layout === layout ? undefined : layout })}
+                className={chip(extras.layout === layout)}
+              >
+                {layout}
+              </button>
+            ))}
+          </div>
+          <span className="mt-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">
+            Furnishing
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {STAY_FURNISHING.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={extras.furnishing === value}
+                onClick={() =>
+                  setExtras({ furnishing: extras.furnishing === value ? undefined : value })
+                }
+                className={chip(extras.furnishing === value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {/* Tenant Preference */}
       <div className="flex flex-col gap-2 border-t border-[#e7e2da]/70 pt-3">

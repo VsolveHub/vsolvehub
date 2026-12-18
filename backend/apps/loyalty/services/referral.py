@@ -521,6 +521,7 @@ def reverse_referral(*, attribution_id: UUID, actor: User, reason: str) -> Refer
                     amount_paise=-recoverable,
                     reason=note[:240],
                     idempotency_key=f"referral-reverse:{reward.id}",
+                    actor=actor,
                 )
 
     attribution.status = ReferralAttribution.Status.REVERSED

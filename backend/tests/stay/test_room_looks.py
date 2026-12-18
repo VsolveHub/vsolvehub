@@ -9,6 +9,7 @@ from rest_framework import status
 
 from apps.stay import services
 from apps.stay.models import Property, Room, RoomLook, StayEnquiry, StaySpace, Unit, UnitMedia
+from apps.stay.room_management import set_floors
 from apps.stay.serializers import UnitSerializer
 from apps.stay.services import (
     StayStateError,
@@ -199,6 +200,8 @@ def test_an_empty_look_is_removed_with_its_photos(bhk, world):
 def test_the_last_look_cannot_be_removed(world, uploaded):  # noqa: ARG001
     unit = _property(world, "enquiry").units.get()
     look = first_look(unit)
+    # A type keeps at least one room, so empty its only look in the database;
+    # the rule must hold anyway.
     StaySpace.objects.filter(room__unit=unit).delete()
     Room.objects.filter(unit=unit).delete()
     with pytest.raises(StayStateError) as refused:
@@ -283,6 +286,7 @@ def test_enquiry_refuses_a_look_from_another_room_type(bhk, world, uploaded):  #
 def test_partner_manages_looks_over_http(bhk, world):
     client = _partner_client(world["host_user"])
     unit = bhk["unit"]
+    set_floors(prop=bhk["prop"], host=world["host"], floors=["Ground"])
 
     created = client.post(
         f"/api/v1/partner/stays/units/{unit.id}/looks",
@@ -295,7 +299,7 @@ def test_partner_manages_looks_over_http(bhk, world):
 
     room = client.post(
         f"/api/v1/partner/stays/units/{unit.id}/rooms",
-        {"numbers": ["109"], "floor": "Ground floor", "look_id": look_id},
+        {"numbers": ["109"], "floor": "Ground", "look_id": look_id},
         format="json",
     )
     assert room.status_code == status.HTTP_201_CREATED, room.data
@@ -318,12 +322,22 @@ def test_partner_manages_looks_over_http(bhk, world):
 
 
 @pytest.mark.django_db
-def test_room_added_over_http_without_a_look_joins_the_main_look(bhk, world):
+def test_add_rooms_over_http_into_a_look_made_for_them(bhk, world):
+    """A look with its own photos is made first; the rooms then join it by ``look_id``."""
     client = _partner_client(world["host_user"])
-    response = client.post(
-        f"/api/v1/partner/stays/units/{bhk['unit'].id}/rooms",
-        {"numbers": ["110"], "floor": "Ground floor"},
+    set_floors(prop=bhk["prop"], host=world["host"], floors=["Ground"])
+    look = client.post(
+        f"/api/v1/partner/stays/units/{bhk['unit'].id}/looks",
+        {"name": "Corner room", "image_urls": [PHOTO]},
         format="json",
     )
+    assert look.status_code == status.HTTP_201_CREATED, look.data
+
+    response = client.post(
+        f"/api/v1/partner/stays/units/{bhk['unit'].id}/rooms",
+        {"floor": "Ground", "numbers": ["110"], "look_id": look.data["id"]},
+        format="json",
+    )
+
     assert response.status_code == status.HTTP_201_CREATED, response.data
-    assert str(response.data[0]["look"]) == str(bhk["main"].id)
+    assert RoomLook.objects.get(id=response.data[0]["look"]).name == "Corner room"

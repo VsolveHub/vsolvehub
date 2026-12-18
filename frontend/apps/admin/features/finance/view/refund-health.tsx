@@ -67,7 +67,7 @@ function Tile({
 }
 
 /** The refunds that still need a person, counted by the server, above the refund tools. */
-export function RefundHealth() {
+export function RefundHealth({ onAlerts }: { onAlerts?: () => void }) {
   const summary = useReconciliationSummary();
 
   if (summary.isPending) {
@@ -132,10 +132,12 @@ export function RefundHealth() {
               key={row.kind}
               className="rounded-full border border-line bg-surface px-3 py-1 text-text-secondary shadow-2xs"
             >
+              <button onClick={onAlerts} className="underline">
               {exceptionCopy(row.kind).label}:{" "}
               <span className="font-semibold text-text tabular-nums" data-numeric>
                 {row.count}
               </span>
+              </button>
             </li>
           ))}
         </ul>

@@ -1,4 +1,4 @@
-import { request } from "@vsolve/api-client";
+import { request, type Schemas } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
 
 import type {
@@ -51,48 +51,35 @@ export async function fetchPartnerStayVisits(): Promise<PartnerStayVisit[]> {
   return Array.isArray(data) ? data : [];
 }
 
-export async function fetchPartnerStayReservations(): Promise<StayReservation[]> {
-  const data = await request(() =>
-    getApiClient().GET<StayReservation[]>("/api/v1/partner/stays/reservations"),
+export function fetchPartnerStayReservations(cursor?: string) {
+  return request(() =>
+    getApiClient().GET("/api/v1/partner/stays/reservations", { params: { query: { cursor } } }),
   );
-  return Array.isArray(data) ? data : [];
+}
+
+export function approveStayReservation(id: string, decision: "accept" | "decline") {
+  return request(() => getApiClient().POST("/api/v1/partner/stays/reservations/{reservation_id}/approval/{decision}", {
+    params: { path: { reservation_id: id, decision } },
+  }));
 }
 
 export async function partnerStayReservationAction(
   reservationId: string,
   action: StayReservationAction,
   reason: string = "",
+  depositReturnPaise?: number,
+  depositReason = "",
 ): Promise<StayReservation> {
   const data = await request(() =>
     getApiClient().POST<StayReservation>(
       "/api/v1/partner/stays/reservations/{reservation_id}/{action}",
       {
         params: { path: { reservation_id: reservationId, action } },
-        body: { reason },
+        body: { reason, deposit_return_paise: depositReturnPaise, deposit_deduction_reason: depositReason },
       },
     ),
   );
   return data;
-}
-
-export async function uploadPartnerStayPhoto(
-  uri: string,
-  fileName?: string,
-): Promise<{ upload_id: string; url: string }> {
-  const formData = new FormData();
-  formData.append("file", {
-    uri,
-    name: fileName || "stay_photo.jpg",
-    type: "image/jpeg",
-  } as unknown as Blob);
-
-  const data = await request(() =>
-    getApiClient().POST("/api/v1/partner/stays/photos", {
-      body: formData,
-      bodySerializer: () => formData,
-    }),
-  );
-  return data as unknown as { upload_id: string; url: string };
 }
 
 export async function createPartnerStayProperty(payload: {
@@ -302,12 +289,14 @@ export async function respondPartnerStayEnquiry(
 
 export async function confirmPartnerStayEnquiry(
   enquiryId: string,
-  roomId?: string | null,
+  roomId?: string | null | BookingBody,
 ): Promise<StayEnquiry> {
   const data = await request(() =>
     getApiClient().POST<StayEnquiry>("/api/v1/partner/stays/enquiries/{enquiry_id}/confirm", {
       params: { path: { enquiry_id: enquiryId } },
-      body: { room_id: roomId ?? null },
+      body: roomId && typeof roomId === "object"
+        ? { ...roomId, open_ended: roomId.check_out === null }
+        : { room_id: roomId || null },
     }),
   );
   return data;
@@ -453,4 +442,50 @@ export async function fetchStayTaxonomy(): Promise<StayTaxonomySubcategory[]> {
     getApiClient().GET<StayTaxonomySubcategory[]>("/api/v1/stays/taxonomy"),
   );
   return Array.isArray(data) ? data : [];
+}
+
+export type StayBooking = Schemas["StayBooking"];
+export type StayBookingAction = "extend" | "set_move_out" | "complete" | "cancel" | "no_show";
+export type BookingBody = {
+  room_id: string | null;
+  bed: number | null;
+  check_in: string | null;
+  check_out: string | null;
+};
+export function fetchPartnerStayBookingsPage(cursor?: string, tab: "current" | "past" | "all" = "current") {
+  return request(() =>
+    getApiClient().GET("/api/v1/partner/stays/bookings", { params: { query: { cursor, tab } } }),
+  );
+}
+
+/** A walk-in, phone or other offline guest. No account needed; payment stays with the host. */
+export function createPartnerManualBooking(input: {
+  property_id: string;
+  guest_name: string;
+  guest_phone: string;
+  note?: string;
+} & BookingBody): Promise<StayBooking> {
+  return request(() =>
+    getApiClient().POST("/api/v1/partner/stays/bookings", {
+      body: {
+        ...input,
+        room_id: input.room_id ?? "",
+        check_in: input.check_in ?? "",
+        note: input.note ?? "",
+      },
+    }),
+  );
+}
+
+export function partnerStayBookingAction(
+  bookingId: string,
+  action: StayBookingAction,
+  checkOut?: string | null,
+): Promise<StayBooking> {
+  return request(() =>
+    getApiClient().POST("/api/v1/partner/stays/bookings/{booking_id}/{action}", {
+      params: { path: { booking_id: bookingId, action: action.replace(/_/g, "-") } },
+      body: { check_out: checkOut ?? null },
+    }),
+  );
 }

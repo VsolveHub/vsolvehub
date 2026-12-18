@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { COLOR_TOKENS, ChoiceChips, Dialog, Spinner, Text, WholePhoto, cn, formatMoney, useT } from "@vsolve/mobile-ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { CheckCircle2, Clock3, Eye, Pencil, Plus } from "lucide-react-native";
+import { Check, CheckCircle2, Clock3, Eye, Pencil, Plus } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -275,6 +275,7 @@ function ReviewStep({
   const qc = useQueryClient();
   const router = useRouter();
   const [confirmed, setConfirmed] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const units = property.units ?? [];
   const rooms = allRooms(property);
@@ -284,10 +285,21 @@ function ReviewStep({
   const canPublish =
     property.listing_status !== "ARCHIVED" &&
     (property.moderation_status === "DRAFT" || property.moderation_status === "REJECTED");
+  // Asked once, at the owner's first publish; every later property already carries the answer.
+  const askConsent = canPublish && !property.contact_consent_at;
   const publish = useMutation({
-    mutationFn: () => partnerStayPropertyAction(property.id, "publish"),
+    mutationFn: async () => {
+      if (askConsent) await partnerStayPropertyAction(property.id, "share-contact");
+      try {
+        return await partnerStayPropertyAction(property.id, "publish");
+      } catch (error) {
+        // Consent applies to every property, even if this listing fails review validation.
+        if (askConsent) await refreshRooms(qc);
+        throw error;
+      }
+    },
     onSuccess: async () => {
-      await Promise.all([refreshRooms(qc), qc.invalidateQueries({ queryKey: ["partner-stay-properties"] })]);
+      await refreshRooms(qc);
       onPublished();
     },
   });
@@ -313,7 +325,7 @@ function ReviewStep({
           onBack={frame.onBack}
           error={publish.isError ? roomError(publish.error) : null}
           label={canPublish ? t("stays.setup.review.publish") : t("stays.setup.done.home")}
-          disabled={canPublish && (!confirmed || !rooms.length || unphotographed.length > 0)}
+          disabled={canPublish && (!confirmed || (askConsent && !consent) || !rooms.length || unphotographed.length > 0)}
           loading={publish.isPending}
           onPress={() => (canPublish ? publish.mutate() : router.replace("/stays"))}
         />
@@ -367,10 +379,26 @@ function ReviewStep({
             onPress={() => setConfirmed((on) => !on)}
             className="flex-row items-start gap-3 rounded-card border border-line bg-surface p-4"
           >
-            <View className={cn("size-5 items-center justify-center rounded border", confirmed ? "border-navy-900 bg-navy-900" : "border-line-strong bg-surface")}>
-              {confirmed ? <Text className="text-xs font-bold text-white">✓</Text> : null}
+            <View className={cn("mt-0.5 size-5 items-center justify-center rounded-sm border", confirmed ? "border-text bg-text" : "border-line-strong bg-surface")}>
+              {confirmed ? <Check size={14} color={COLOR_TOKENS.surface} /> : null}
             </View>
             <Text className="min-w-0 flex-1 text-sm text-text">{t("stays.setup.review.confirm")}</Text>
+          </Pressable>
+        ) : null}
+        {askConsent ? (
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: consent }}
+            onPress={() => setConsent((on) => !on)}
+            className="flex-row items-start gap-3 rounded-card border border-line bg-surface p-4"
+          >
+            <View className={cn("mt-0.5 size-5 items-center justify-center rounded-sm border", consent ? "border-text bg-text" : "border-line-strong bg-surface")}>
+              {consent ? <Check size={14} color={COLOR_TOKENS.surface} /> : null}
+            </View>
+            <View className="min-w-0 flex-1">
+              <Text className="text-sm font-semibold text-text">{t("stays.consent.label")}</Text>
+              <Text className="text-xs text-text-secondary">{t("stays.consent.setupHelp")}</Text>
+            </View>
           </Pressable>
         ) : null}
         {canPublish && "review_on_publish" in property && property.review_on_publish === true ? (

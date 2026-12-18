@@ -1,5 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { COLOR_TOKENS, ErrorState, Skeleton, Text } from "@vsolve/mobile-ui";
+import {
+  COLOR_TOKENS,
+  ErrorState,
+  Skeleton,
+  Text,
+  ErrorScrollScope,
+  useScrollToError,
+} from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import {
   AlertCircle,
@@ -9,7 +16,7 @@ import {
   ShieldCheck,
   Wrench,
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, type ComponentRef } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -99,6 +106,8 @@ function MobileRentalDetailContent({
   refreshing: boolean;
   insets: any;
 }) {
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const errorScroll = useScrollToError(scrollRef);
   const router = useRouter();
   const structuredFields = asset.structured_fields || {};
   const fieldEntries = Object.entries(structuredFields).filter(
@@ -115,6 +124,7 @@ function MobileRentalDetailContent({
   return (
     <View className="flex-1 bg-canvas" style={{ paddingTop: Math.max(insets.top, 12) }}>
       <ScrollView
+        ref={scrollRef}
         className="flex-1 bg-canvas"
         contentContainerClassName="gap-6 px-4 py-4 pb-24"
         showsVerticalScrollIndicator={false}
@@ -288,7 +298,9 @@ function MobileRentalDetailContent({
         </View>
   
         {/* Card 3: Interactive Rental Booking Panel matching Web */}
-        <RentalBookPanel asset={asset} />
+        <ErrorScrollScope scroll={errorScroll}>
+          <RentalBookPanel asset={asset} />
+        </ErrorScrollScope>
       </ScrollView>
     </View>
   );

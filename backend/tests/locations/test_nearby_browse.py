@@ -15,6 +15,7 @@ from apps.locations.nearby import NEARBY_RADIUS_KM, nearest_first
 from apps.rental.models import RentalAsset
 from apps.rental.services import create_asset, moderate_asset, submit_asset
 from apps.stay.models import Property
+from apps.stay.services import update_unit
 from tests.rental.test_cancel_booking import LISTABLE_ASSET, rental_world  # noqa: F401
 from tests.stay.test_host_status import _live_property
 from tests.stay.test_property_units_min_stay import stay_world  # noqa: F401
@@ -152,9 +153,16 @@ def test_a_stays_distance_is_measured_from_its_area_pin(stay_world):  # noqa: F8
 
 
 def test_a_price_sort_still_applies_to_the_nearby_stays(stay_world):  # noqa: F811
-    _pinned_stay(stay_world, title="Near", pin=NEAR)
-    _pinned_stay(stay_world, title="Far", pin=FAR)
+    near = _pinned_stay(stay_world, title="Near", pin=NEAR)
+    mid = _pinned_stay(stay_world, title="Mid", pin=MID)
+    far = _pinned_stay(stay_world, title="Far", pin=FAR)
+    for prop, price in ((mid, 60_000), (far, 40_000)):
+        update_unit(
+            unit=prop.units.get(),
+            host=stay_world["host"],
+            prices=[{"period": "NIGHT", "amount_paise": price}],
+        )
 
     rows = _browse("/api/v1/stays", sort="price_asc").json()
 
-    assert [row["title"] for row in rows] == ["Near"]
+    assert [row["id"] for row in rows] == [str(mid.id), str(near.id)]

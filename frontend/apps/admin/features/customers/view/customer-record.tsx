@@ -9,6 +9,7 @@ import { useState } from "react";
 import type { StepUpSession } from "@/features/finance/queries";
 import { StepUpGate } from "@/features/finance/view/step-up-gate";
 import { CustomerLedgerPanel } from "@/features/loyalty/view/customer-ledger-panel";
+import { WalletHistory } from "@/features/wallets/view/wallet-history";
 import { useFileDeletionForUser, type AccountScope } from "@/features/privacy-requests/queries";
 
 import {
@@ -231,8 +232,12 @@ function Money({ record }: { record: Record_ }) {
           </dl>
         </div>
         <Button size="sm" variant="outline" onClick={() => setCorrecting((value) => !value)}>
-          {correcting ? "Hide history and corrections" : "History and corrections"}
+          {correcting ? "Hide coins and corrections" : "Coins and corrections"}
         </Button>
+      </div>
+      <div className="mt-5">
+        <h3 className="mb-2 text-sm font-semibold text-navy-900">Wallet history</h3>
+        <WalletHistory customerId={record.id} />
       </div>
       {correcting ? (
         <div className="mt-4 flex flex-col gap-4 border-t border-line pt-4">

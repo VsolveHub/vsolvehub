@@ -2,7 +2,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiRequestError } from "@vsolve/api-client";
 import { describeError } from "@vsolve/query/native";
-import { Button, COLOR_TOKENS, Select, Text, Textarea } from "@vsolve/mobile-ui";
+import {
+  Button,
+  COLOR_TOKENS,
+  Select,
+  Text,
+  Textarea,
+  ErrorAnchor,
+  useShowFirstError,
+} from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { AlertCircle, CalendarClock, CheckCircle2 } from "lucide-react-native";
 import { useMemo, useState } from "react";
@@ -70,6 +78,7 @@ export function StayVisitPanel({
   );
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const showFirstError = useShowFirstError();
   const [requested, setRequested] = useState<StayVisit | null>(null);
 
   const openDays = useMemo(() => new Set(days.map((row) => row.date)), [days]);
@@ -144,6 +153,7 @@ export function StayVisitPanel({
   const handleSubmit = () => {
     setError(null);
     if (!activeDay || !slotId) {
+      showFirstError();
       setError("Pick a day and a time.");
       return;
     }
@@ -165,7 +175,7 @@ export function StayVisitPanel({
         you&apos;re notified either way.
       </Text>
 
-      <View className="gap-2">
+      <ErrorAnchor active={Boolean(error) && !activeDay} className="gap-2">
         <View className="mb-1.5 flex-row items-center gap-1.5">
           <CalendarClock size={14} color={COLOR_TOKENS.textSecondary} />
           <Text className="text-xs font-bold text-text">Pick a day</Text>
@@ -179,10 +189,10 @@ export function StayVisitPanel({
             setError(null);
           }}
         />
-      </View>
+      </ErrorAnchor>
 
       {chosenDay ? (
-        <View className="gap-2">
+        <ErrorAnchor active={Boolean(error) && !slotId} className="gap-2">
           <Text className="mb-1.5 text-xs font-bold text-text">
             Pick a time · <Text className="font-semibold text-text-secondary">{visitDayLabel(chosenDay.date)}</Text>
           </Text>
@@ -214,13 +224,16 @@ export function StayVisitPanel({
               </View>
             ))}
           </View>
-        </View>
+        </ErrorAnchor>
       ) : null}
 
       {property.units.length > 1 ? (
-        <View className="gap-1.5">
+        <View className="relative z-20 gap-1.5">
           <Text className="text-xs font-bold text-text">Room you&apos;re interested in (optional)</Text>
           <Select
+            presentation="dropdown"
+            className="bg-surface-sunken px-3.5"
+            textClassName="text-sm"
             value={unitId}
             placeholder="Any room"
             options={unitOptions}

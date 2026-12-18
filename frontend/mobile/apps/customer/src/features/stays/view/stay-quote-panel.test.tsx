@@ -152,6 +152,10 @@ describe("StayQuotePanel", () => {
     expect(mockQuote).toHaveBeenLastCalledWith(expect.objectContaining({ price_period: "HOUR", guest_count: 2 }));
 
     await fireEvent.press(screen.getByText(/per bed/));
+    expect(screen.getByTestId("select-dropdown")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Close options"));
+    expect(screen.queryByTestId("select-dropdown")).toBeNull();
+    await fireEvent.press(screen.getByText(/per bed/));
     await fireEvent.press(screen.getAllByText(/week/)[0]!);
     await waitFor(() =>
       expect(mockQuote).toHaveBeenLastCalledWith(expect.objectContaining({ price_period: "WEEK", guest_count: 2 })),

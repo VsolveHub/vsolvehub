@@ -12,9 +12,9 @@ import type { SectionNavItem } from "@/features/workspace/view/section-nav";
  * they are on remembered to list.
  *
  * `Properties` is `/stays` itself: the ads. `Enquiries` is a guest asking and
- * `Visits` a guest coming to look. Stays launch enquiry and visits only (owner
- * decision, 8 December 2026), so the paid `Bookings` screen is off the nav; its
- * route stays for the day online booking opens.
+ * `Visits` a guest coming to look. `Bookings` is everyone booked into a room
+ * (from an enquiry, a visit or added by the host; proposal 0034), with any paid
+ * reservations below them.
  *
  * `labelKey` is a `stays.` catalogue key; `useStaySections` resolves it.
  */
@@ -22,6 +22,7 @@ export const STAY_SECTIONS: ReadonlyArray<{ href: string; labelKey: string }> = 
   { href: "/stays", labelKey: "stays.sections.properties" },
   { href: "/stays/enquiries", labelKey: "stays.sections.enquiries" },
   { href: "/stays/visits", labelKey: "stays.sections.visits" },
+  { href: "/stays/bookings", labelKey: "stays.sections.bookings" },
 ];
 
 /** `STAY_SECTIONS` in the reader's language, ready for `SectionNav`. */

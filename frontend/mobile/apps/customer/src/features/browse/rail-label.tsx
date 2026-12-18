@@ -1,6 +1,6 @@
 import { Text } from "@vsolve/mobile-ui";
 import { useState } from "react";
-import { View, type LayoutChangeEvent, type TextLayoutEvent } from "react-native";
+import { Platform, View, type LayoutChangeEvent, type TextLayoutEvent } from "react-native";
 
 /**
  * A side-menu name in whole words, at the website's size in the website's narrow rail. One
@@ -34,17 +34,24 @@ export function RailLabel({
     setWidest(Math.max(0, ...event.nativeEvent.lines.map((line) => line.width)));
   return (
     <View className={boxClassName}>
-      <Text
+      <View
         aria-hidden
-        accessible={false}
+        pointerEvents="none"
         importantForAccessibility="no-hide-descendants"
-        maxFontSizeMultiplier={1}
-        className={className}
-        style={{ position: "absolute", left: 0, top: 0, width: 1000, opacity: 0, fontSize: basePx }}
-        onTextLayout={onWords}
+        style={{ position: "absolute", left: 0, top: 0, width: 1000, opacity: 0, alignItems: "flex-start" }}
       >
-        {name.split(/\s+/).join("\n")}
-      </Text>
+        {/* Web has no onTextLayout. An unstretched block takes the width of its longest line. */}
+        <Text
+          accessible={false}
+          maxFontSizeMultiplier={1}
+          className={className}
+          style={{ fontSize: basePx }}
+          onLayout={Platform.OS === "web" ? (event) => setWidest(event.nativeEvent.layout.width) : undefined}
+          onTextLayout={Platform.OS === "web" ? undefined : onWords}
+        >
+          {name.split(/\s+/).join("\n")}
+        </Text>
+      </View>
       <Text
         numberOfLines={2}
         maxFontSizeMultiplier={1}

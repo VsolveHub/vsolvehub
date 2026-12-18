@@ -232,7 +232,7 @@ describe("DesktopListingsBrowse", () => {
     );
 
     // Open Apply drawer
-    await fireEvent.press(screen.getByLabelText("Apply for Tally Operator"));
+    await fireEvent.press(await screen.findByLabelText("Apply for Tally Operator"));
     expect(await screen.findByText("Job details & application")).toBeOnTheScreen();
     expect(screen.getByText("Full Page Details")).toBeOnTheScreen();
   });

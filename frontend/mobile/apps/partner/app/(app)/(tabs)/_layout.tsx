@@ -41,7 +41,7 @@ export default function TabsLayout() {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const count = useUnreadNotificationCount(chrome === "full");
   const grants = usePartnerWorkspaceGrants();
-  const unread = count.isSuccess && count.data !== undefined ? count.data.unread : null;
+  const unread = count.isSuccess ? count.data?.unread ?? null : null;
   const badge = unreadBadgeDisplay(unread);
 
   const specialty = specialtyShellHome(resolveWorkspaces(grants.grants ?? []));
@@ -107,7 +107,7 @@ export default function TabsLayout() {
   const tabItems = [...homeItems, ...otherItems];
 
   if (pathname === "/stays" || pathname.startsWith("/stays/") || ((pathname === "/home" || pathname === "/money" || pathname === "/me") && specialty === "stays")) {
-    return <><StaysPortalShell pathname={pathname} items={tabItems} onAlerts={() => setAlertsOpen(true)} navigation={tabItems.map(item => renderTab(item, pathname, router, setAlertsOpen, unread, badge))}><Slot /></StaysPortalShell><NotificationPanel open={alertsOpen} onOpenChange={setAlertsOpen} unreadCount={unread} workspaceKeys={(grants.grants ?? []).map(grant => grant.workspaceKey)} /></>;
+    return <><StaysPortalShell pathname={pathname} items={rawNav} onAlerts={() => setAlertsOpen(true)} navigation={tabItems.map(item => renderTab(item, pathname, router, setAlertsOpen, unread, badge))}><Slot /></StaysPortalShell><NotificationPanel open={alertsOpen} onOpenChange={setAlertsOpen} unreadCount={unread} workspaceKeys={(grants.grants ?? []).map(grant => grant.workspaceKey)} /></>;
   }
 
   return (
@@ -199,10 +199,10 @@ function renderTab(
         className={tabClass}
       >
         <Icon size={22} color="#756c5e" strokeWidth={1.8} />
-        <Text className="text-xs font-medium text-text-muted">{item.label}</Text>
+        <Text className="text-[11px] leading-none font-medium text-text-muted">{item.label}</Text>
         {badge ? (
           <View className="absolute right-4 top-0.5 min-h-4 min-w-4 items-center justify-center rounded-full bg-signal-500 px-1">
-            <Text className="text-xs font-extrabold text-white">{badge}</Text>
+            <Text className="text-[9px] leading-[14px] font-bold text-white">{badge}</Text>
           </View>
         ) : null}
       </Pressable>
@@ -211,19 +211,22 @@ function renderTab(
 
   const owned = item.activePrefix ?? item.href;
   // Home matches exactly: a captain's Home is /rides, which also prefixes History and Wallet.
-  const isCurrent = item.label === "Home" ? pathname === item.href : pathname === owned || pathname.startsWith(`${owned}/`);
+  const bookingTab = pathname === "/stays/bookings" || pathname.startsWith("/stays/bookings/");
+  const isCurrent = item.label === "Home" ? pathname === item.href :
+    !(owned === "/stays" && bookingTab) && (pathname === owned || pathname.startsWith(owned + "/"));
 
   return (
     <Pressable
       key={item.href}
       accessibilityRole="tab"
       accessibilityState={{ selected: isCurrent }}
-      onPress={() => router.push(item.href as never)}
+      aria-selected={isCurrent}
+      onPress={() => router.push(item.href === "/stays" ? "/stays?tab=properties" : item.href as never)}
       className={tabClass}
     >
       {isCurrent ? <View className="absolute -top-1.5 h-0.5 w-8 rounded-full bg-signal-500" /> : null}
-      <Icon size={22} color={isCurrent ? "#071328" : "#756c5e"} strokeWidth={isCurrent ? 2.3 : 1.8} />
-      <Text className={cn("text-xs", isCurrent ? "font-bold text-text" : "font-medium text-text-muted")}>
+      <Icon size={22} color={isCurrent ? "#071328" : "#756c5e"} strokeWidth={isCurrent ? 2.5 : 1.8} />
+      <Text className={cn("text-[11px] leading-none", isCurrent ? "font-bold text-text" : "font-medium text-text-muted")}>
         {item.label}
       </Text>
     </Pressable>

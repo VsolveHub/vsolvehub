@@ -40,7 +40,7 @@ export function OwnerContact({
           accessibilityRole="button"
           accessibilityLabel="Call"
           onPress={call}
-          className="min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-control bg-action px-4 py-2.5"
+          className="min-h-11 grow basis-auto flex-row items-center justify-center gap-2 rounded-control bg-action px-4 py-2.5 shadow-sm"
         >
           <Phone size={16} color={COLOR_TOKENS.actionText} />
           <Text className="text-sm font-bold text-action-text">Call</Text>
@@ -50,10 +50,10 @@ export function OwnerContact({
             accessibilityRole="button"
             accessibilityLabel="View Property"
             onPress={view}
-            className="min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-control border border-line bg-surface px-4 py-2.5"
+            className="min-h-11 grow basis-auto flex-row items-center justify-center gap-2 rounded-control border border-line bg-surface px-4 py-2.5"
           >
             <Building2 size={16} color={COLOR_TOKENS.text} />
-            <Text className="text-sm font-bold text-text">View Property</Text>
+            <Text numberOfLines={1} className="shrink-0 text-sm font-bold text-text">View Property</Text>
           </Pressable>
         ) : null}
       </View>

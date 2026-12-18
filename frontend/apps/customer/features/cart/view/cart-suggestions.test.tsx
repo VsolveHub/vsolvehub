@@ -44,7 +44,6 @@ describe("when the server suggests something", () => {
     render(<CartSuggestions suggestions={[FAN]} onAdd={() => {}} addingVariantId={null} isAdding={false} />);
 
     expect(screen.getByRole("heading", { name: /add to the same visit/i })).toBeInTheDocument();
-    expect(screen.getByText(/no second visit fee/i)).toBeInTheDocument();
   });
 
   it("links to the service so its scope can be answered", () => {

@@ -19,6 +19,7 @@ import { cleanServiceLabel, linePresentationLabel } from "@/features/bookings/vi
 
 type Money = Schemas["Money"];
 type Order = Schemas["Order"];
+type PaymentSplit = Schemas["OrderPaymentSplit"];
 type TaxDocument = Schemas["TaxDocument"];
 type FulfilmentUnit = Schemas["FulfilmentUnit"];
 type FulfilmentUnitLine = Schemas["FulfilmentUnitLine"];
@@ -64,6 +65,17 @@ export function receiptLines(unit: FulfilmentUnit): ReceiptLine[] {
 /** The end of a visit's arrival window: the server sends its start and its length. */
 export function arrivalEndsAt(unit: FulfilmentUnit): string {
   return new Date(Date.parse(unit.starts_at) + unit.arrival_window_minutes * 60_000).toISOString();
+}
+
+/**
+ * How the booking was paid, when wallet money or V Coins were part of it.
+ *
+ * Null for a plain online payment, where the total already says everything.
+ */
+export function walletOrCoinsSplit(order: Order): PaymentSplit | null {
+  const split = order.payment_split;
+  if (split == null) return null;
+  return split.wallet.amount_paise > 0 || split.coin_discount.amount_paise > 0 ? split : null;
 }
 
 /** The document issued for the payment. Null until the server has issued one. */

@@ -39,6 +39,54 @@ function watchConsole(page: Page): string[] {
   return errors;
 }
 
+test("keeps Stays Home enquiry and visit cards inside the phone viewport", async ({ page }) => {
+  await page.route("**/api/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/\/$/, "");
+    const guest = {
+      customer_name: "GuestWithAnUnusuallyLongUnbrokenName",
+      customer_phone: "+919000000000",
+      property_title: "UI Demo Lakeview PG · Shared Rooms with a very long property name",
+    };
+    const pageOf = (row: object) => ({
+      results: Array.from({ length: 6 }, (_, index) => ({ ...guest, ...row, id: String(index) })),
+      next: null,
+    });
+    if (path.endsWith("/auth/session")) {
+      await route.fulfill({ json: AUTHENTICATED_PARTNER });
+    } else if (path.endsWith("/partner/application")) {
+      await route.fulfill({ json: { ...APPROVED_APPLICATION, status: "APPROVED", track: "STAY_HOST", consents: [] } });
+    } else if (path.endsWith("/workspaces")) {
+      await route.fulfill({ json: [{ workspace_key: "A9_STAY", actions: [] }] });
+    } else if (path.endsWith("/summary")) {
+      await route.fulfill({ json: { total_rooms: 10, available_rooms: 9, booked_rooms: 1, live_properties: 1, total_properties: 1, review_count: 0 } });
+    } else if (path.endsWith("/enquiries")) {
+      await route.fulfill({ json: pageOf({ status: "SUBMITTED", check_in: "2026-12-23", guest_count: 1, unit_name: "Double sharing room" }) });
+    } else if (path.endsWith("/visits")) {
+      await route.fulfill({ json: pageOf({ status: "REQUESTED", visit_date: "2026-12-18", start_time: "10:00:00", end_time: "12:00:00" }) });
+    } else {
+      await route.fulfill({ json: path.endsWith("/subscription") ? null : { results: [], next: null, offers: [] } });
+    }
+  });
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/home");
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const heading of [/^call back$/i, /^visit requests to answer$/i]) {
+      const group = page.locator("section").filter({ has: page.getByRole("heading", { name: heading }) });
+      const cards = group.getByRole("listitem");
+      await expect(cards).toHaveCount(5);
+      for (const card of await cards.all()) {
+        const box = await card.boundingBox();
+        const call = await card.getByRole("link", { name: /call/i }).boundingBox();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+        expect(call!.x + call!.width).toBeLessThanOrEqual(box!.x + box!.width);
+      }
+    }
+  }
+});
+
 test.describe("where login sends people", () => {
   test("an approved Partner who is already signed in lands on the home", async ({ page }) => {
     await installDispatchApi(page, {

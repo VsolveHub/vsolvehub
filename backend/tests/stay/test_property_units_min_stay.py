@@ -16,7 +16,7 @@ from apps.catalog.models import (
 )
 from apps.identity.models import Role, UserRole
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
-from apps.stay.models import Unit
+from apps.stay.models import StayInventoryHold, Unit
 from apps.stay.services import (
     StayStateError,
     calculate_stay_quote,
@@ -58,7 +58,9 @@ def stay_world(db):  # noqa: ARG001 - requested so the test database exists
         price_period=A9VariantConfiguration.PricePeriod.NIGHT,
     )
     host_user = User.objects.create(phone_number="+919933330001", full_name="Host Units")
-    host = PartnerProfile.objects.create(user=host_user, display_name="Host Units PG")
+    host = PartnerProfile.objects.create(
+        user=host_user, display_name="Host Units PG", paid_stays_trusted_at=timezone.now()
+    )
     PartnerApplication.objects.create(partner=host, status=PartnerApplication.Status.APPROVED)
     PartnerCapability.objects.create(
         partner=host,
@@ -130,8 +132,8 @@ def test_submit_property_requires_active_unit(stay_world):
         nightly_rate_paise=70000,
     )
     submitted = submit_property(prop=prop, host=stay_world["host"])
-    # A host's first listing goes to Operations before it is shown to guests.
-    assert submitted.moderation_status == "PENDING"
+    # The test host is already trusted, so the listing is approved without a review.
+    assert submitted.moderation_status == "APPROVED"
 
 
 @pytest.mark.django_db
@@ -319,14 +321,26 @@ def test_confirm_enquiry_holds_unit_reservation(stay_world):
     # ENQUIRY mode no longer uses UnitReservation natively
     assert confirmed.unit_reservation_id is None
 
-    # An enquiry-mode confirmation holds no dates: the host manages the room by hand.
-    another = create_enquiry(
+    # Confirming holds the room for the dates, so with one room nobody else can enquire for them.
+    hold = StayInventoryHold.objects.get(enquiry=confirmed)
+    assert hold.status == StayInventoryHold.Status.ACTIVE
+    with pytest.raises(StayStateError) as taken:
+        create_enquiry(
+            customer=stay_world["guest"],
+            property_id=prop.id,
+            check_in=today + timedelta(days=8),
+            check_out=today + timedelta(days=12),
+        )
+    assert taken.value.code == "dates_unavailable"
+
+    cancelled = cancel_enquiry(enquiry=confirmed, actor=stay_world["host"], as_host=True)
+    assert cancelled.status == "CANCELLED"
+    hold.refresh_from_db()
+    assert hold.status == StayInventoryHold.Status.RELEASED
+    again = create_enquiry(
         customer=stay_world["guest"],
         property_id=prop.id,
         check_in=today + timedelta(days=8),
         check_out=today + timedelta(days=12),
     )
-    assert another.status == "SUBMITTED"
-
-    cancelled = cancel_enquiry(enquiry=confirmed, actor=stay_world["host"], as_host=True)
-    assert cancelled.status == "CANCELLED"
+    assert again.status == "SUBMITTED"

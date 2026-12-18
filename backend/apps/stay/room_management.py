@@ -68,6 +68,35 @@ def starting_price(prop: Property) -> dict[str, Any] | None:
     return None
 
 
+def with_unit_starting_price(rooms: models.QuerySet[Unit]) -> models.QuerySet[Unit]:
+    """Annotate each room type with the price a guest sees first: the same pick as a property's.
+
+    Used to apply price filters to the *same* room type as the other room filters, so
+    "2 sharing under ₹1,000" cannot be met by one room type that shares and another that is
+    cheap. ``F("prices")`` is resolved by Django, so this also works inside a subquery.
+    """
+    # Static SQL only: the one placeholder is the column Django resolves for ``prices``.
+    amount = models.Func(
+        models.F("prices"),
+        template="""(SELECT (p->>'amount_paise')::bigint
+            FROM jsonb_array_elements(%(expressions)s) p
+            ORDER BY CASE p->>'period' WHEN 'MONTH' THEN 0 WHEN 'WEEK' THEN 1
+                WHEN 'NIGHT' THEN 2 WHEN 'DAY' THEN 3 WHEN 'HOUR' THEN 4 END,
+                (p->>'amount_paise')::bigint LIMIT 1)""",
+        output_field=models.BigIntegerField(),
+    )
+    period = models.Func(
+        models.F("prices"),
+        template="""(SELECT p->>'period'
+            FROM jsonb_array_elements(%(expressions)s) p
+            ORDER BY CASE p->>'period' WHEN 'MONTH' THEN 0 WHEN 'WEEK' THEN 1
+                WHEN 'NIGHT' THEN 2 WHEN 'DAY' THEN 3 WHEN 'HOUR' THEN 4 END,
+                (p->>'amount_paise')::bigint LIMIT 1)""",
+        output_field=models.CharField(),
+    )
+    return rooms.annotate(unit_starting_amount=amount, unit_starting_period=period)
+
+
 def with_starting_price(rows: models.QuerySet[Property]) -> models.QuerySet[Property]:
     # PostgreSQL keeps filtering/sorting before pagination. The same ordered selection powers
     # both fields; no conversion between incomparable hourly and monthly amounts is invented.
@@ -316,7 +345,9 @@ def move_room_to_configuration(
             "A room can only move to another configuration of its own room type.",
             code="room_type_invalid",
         )
-    if room.status == Room.Status.BOOKED:
+    from apps.stay.inventory import active_holds  # noqa: PLC0415
+
+    if room.status == Room.Status.BOOKED or active_holds(room=room).exists():
         raise StayStateError(
             f"{room.number} is booked. Release it before changing its configuration.",
             code="room_booked",
