@@ -121,13 +121,6 @@ def test_the_summary_counts_funded_customers_not_opened_wallets(ops: APIClient, 
     assert summary["attention_payments"] == 0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Known gap in main's payment flow: an expired wallet top-up keeps its pending wallet "
-        "record, so it is listed as pending as well as failed. Kept visible until it is fixed."
-    ),
-)
 def test_filters_separate_pending_failed_and_stuck(ops: APIClient, asha: User) -> None:
     pending = _customer("+919812345602", "Pending Person")
     _top_up(pending, "pending")

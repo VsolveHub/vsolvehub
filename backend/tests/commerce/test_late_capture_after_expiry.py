@@ -86,13 +86,6 @@ def _late_capture(attempt: PaymentAttempt) -> None:
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Known gap in main's payment flow: a card payment that lands after its booking expired "
-        "does not re-take or settle the wallet and V Coins share. Kept visible until it is fixed."
-    ),
-)
 def test_late_capture_on_a_terminal_group_does_not_credit_the_wallet_twice(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -114,13 +107,6 @@ def test_late_capture_on_a_terminal_group_does_not_credit_the_wallet_twice(
     assert grant.spendable_coins == COINS
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Known gap in main's payment flow: a card payment that lands after its booking expired "
-        "does not re-take or settle the wallet and V Coins share. Kept visible until it is fixed."
-    ),
-)
 def test_late_capture_on_a_still_payable_group_takes_the_wallet_and_coins_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -140,13 +126,6 @@ def test_late_capture_on_a_still_payable_group_takes_the_wallet_and_coins_again(
     assert grant.burned_coins == COINS
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Known gap in main's payment flow: a card payment that lands after its booking expired "
-        "does not re-take or settle the wallet and V Coins share. Kept visible until it is fixed."
-    ),
-)
 def test_late_capture_after_the_wallet_was_spent_is_refunded_not_booked(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

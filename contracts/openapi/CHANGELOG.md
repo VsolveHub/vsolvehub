@@ -2,6 +2,12 @@
 
 ## 1.152.0 - Stays documents and finance fixes (17 December 2026) (was 1.146.0 on `feat/stays-monetisation`)
 
+- Behaviour only: a card payment that lands after its payment window closed takes the wallet
+  share and V Coins again when the booking is still payable. If the Customer has since spent
+  them, or the booking is closed, the card money is refunded and the wallet and coins are not
+  returned a second time (`capture_after_funding_released` alerts Finance). An unpaid wallet
+  top-up whose window closes now shows as released instead of pending; a late payment still
+  credits it. A "failed" event that arrives after a payment went through changes nothing.
 - Enquiries and visits require contact unlock.
 - Receipts show V Coins as funding and refund reporting apportions GST.
 - Operations can list and resolve financial alerts with an audited note.

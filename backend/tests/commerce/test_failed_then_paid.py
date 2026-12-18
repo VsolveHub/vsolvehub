@@ -11,6 +11,7 @@ import pytest
 from django.utils import timezone
 
 from apps.carts.models import BookingGroup
+from apps.commerce import tasks as commerce_tasks
 from apps.commerce.models import Order, PaymentAttempt
 from apps.commerce.providers import ProviderPayment
 from apps.commerce.services import (
@@ -18,7 +19,8 @@ from apps.commerce.services import (
     create_provider_order,
 )
 from apps.identity.models import User
-from apps.wallet.services import initiate_wallet_top_up
+from apps.wallet.models import WalletTransaction
+from apps.wallet.services import get_or_create_wallet, initiate_wallet_top_up
 from tests.commerce.test_payment_capture import _create_attempt, _payment_ready_group
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -94,3 +96,21 @@ def test_a_late_failure_of_an_earlier_try_changes_nothing(settled: str) -> None:
         attempt.failure_code,
         attempt.version,
     )
+
+
+def test_unpaid_top_up_is_released_when_its_window_ends_and_a_late_payment_still_counts() -> None:
+    user, attempt = _top_up()
+    _close_window(attempt)
+
+    assert commerce_tasks.expire_abandoned_payment_attempts() == 1
+
+    txn = WalletTransaction.objects.get(payment_attempt=attempt)
+    assert txn.status == WalletTransaction.Status.RELEASED
+    assert get_or_create_wallet(user).available_balance_paise == 0
+
+    attempt.refresh_from_db()
+    _apply(attempt, payment_id="pay_late", status="captured")
+
+    txn.refresh_from_db()
+    assert txn.status == WalletTransaction.Status.CAPTURED
+    assert get_or_create_wallet(user).available_balance_paise == TOP_UP_PAISE
