@@ -80,7 +80,11 @@ export function CompletionPanel({
             open={confirming}
             onOpenChange={setConfirming}
             title="Confirm this job is finished?"
-            consequence={`This closes the ${nouns.engagement} and the request it came from. You can still read everything that happened, and this does not give up any legal right you have — but the platform stops asking either of you for anything further.`}
+            consequence={`This closes the ${nouns.engagement} and the request it came from. You can still read everything that happened, and this does not give up any legal right you have — but the platform stops asking either of you for anything further.${
+              project === null || project.retention.phase === "none"
+                ? ""
+                : ` Final milestone is approved, and ${project.retention.withheldLabel} of the milestone payout is held pending final release.`
+            }`}
             confirmLabel="Yes, it is finished"
             pending={accept.isPending}
             onConfirm={() =>
