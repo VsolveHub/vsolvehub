@@ -15,14 +15,21 @@ const mocks = vi.hoisted(() => ({
   start: vi.fn(),
   waitForHandoff: vi.fn(),
   openCheckout: vi.fn(),
+  refreshBox: vi.fn(),
   existing: undefined as unknown,
 }));
 
 vi.mock("@/features/account/view/profile-completion-dialog", () => ({
   useProfileCompletionGate: () => ({ run: (action: () => void) => action(), dialog: null }),
 }));
-vi.mock("./view/checkout-loyalty-options", () => ({
-  useCheckoutLoyalty: () => ({ walletAmountPaise: 0, coinBurnAmount: 0, show: false }),
+vi.mock("@vsolve/query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@vsolve/query")>()),
+  usePaymentBox: () => ({
+    preview: { wallet: { applied_paise: 0 } },
+    funding: { coupon_code: "", coin_burn_amount: 0, expected_to_pay_paise: 32800 },
+    ready: true,
+    refresh: mocks.refreshBox,
+  }),
 }));
 vi.mock("./standalone-handoff", () => ({ waitForPaymentHandoff: mocks.waitForHandoff }));
 vi.mock("./model/provider-handoff", async (importOriginal) => ({

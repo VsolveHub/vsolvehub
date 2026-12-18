@@ -22,7 +22,14 @@ import {
   readStoredSession,
   subscribeStoredSession,
 } from "./stored-session";
-import { useHeartbeat } from "../queries";
+import { useHeartbeat, usePresenceSnapshot } from "../queries";
+import { locationRefresh } from "./location-refresh";
+import {
+  backgroundPresenceSupported,
+  endReasonOf,
+  resumeBackgroundPresence,
+  stopBackgroundPresence,
+} from "./background-location";
 
 /** How soon to ask again after a heartbeat that never reached the server. */
 const PROBE_RETRY_MS = 15_000;
@@ -49,9 +56,11 @@ export function sessionIsGone(error: unknown): boolean {
  * ## The keep-alive this hook owns
  *
  * The presence panel sends location-bearing heartbeats while it is mounted. Elsewhere in the app
- * this hook beats with the session id alone, and stands down while a panel holds the lease. With
- * the app closed nothing beats; the server keeps a Partner whose phone it can push to online for
- * two hours in the background, and tells them when that ends.
+ * this hook beats too, and stands down while a panel holds the lease. With the screen off, an
+ * Android phone the server can push to keeps reporting from the shared location service
+ * (`background-location`); this hook keeps that running while the session lasts and stops it
+ * when the session ends. Without it, the server keeps the session for two hours and the
+ * location turns stale after 30 minutes.
  */
 export function usePartnerReceivingOffers(): {
   readonly status: PresenceStatus;
@@ -95,7 +104,7 @@ export function usePartnerReceivingOffers(): {
       .catch((err) => {
         if (cancelled) return;
         if (sessionIsGone(err)) {
-          clearStoredSession();
+          clearStoredSession({ endReason: endReasonOf(err) ?? "ENDED" });
           setProbe({ id: storedSessionId, ok: false, transient: false });
           return;
         }
@@ -130,13 +139,15 @@ export function usePartnerReceivingOffers(): {
     const beat = () => {
       if (AppState.currentState !== "active") return;
       if (recurringHeartbeatClaimed()) return;
-      void heartbeatRef.current
-        .mutateAsync({ session_id: sessionId })
+      // Elsewhere in the app the position is refreshed too (foreground, no prompt), so an online
+      // partner does not drop out of instant jobs because their last fix went stale.
+      void locationRefresh()
+        .then((refresh) => heartbeatRef.current.mutateAsync({ session_id: sessionId, ...refresh }))
         .then(() => announceHeartbeat())
         .catch((err) => {
           if (sessionIsGone(err)) {
-            // Ended on the server (two hours unopened, missed offers, another phone): say so.
-            clearStoredSession();
+            // Ended on the server (two hours unheard, missed offers, another phone): say so.
+            clearStoredSession({ endReason: endReasonOf(err) ?? "ENDED" });
             return;
           }
           console.warn("[presence] recurring heartbeat failed:", err);
@@ -171,6 +182,33 @@ export function usePartnerReceivingOffers(): {
       unsubscribe();
     };
   }, [sessionId]);
+
+  // Background presence follows the session the server confirmed, never this phone's guess.
+  const backgroundReachable = usePresenceSnapshot(sessionId)?.background_reachable;
+  useEffect(() => {
+    if (!backgroundPresenceSupported()) return;
+    if (hydrated && storedSessionId === null) {
+      void stopBackgroundPresence();
+      return;
+    }
+    // Still being confirmed: leave a running service alone rather than restart it.
+    if (sessionId === null || backgroundReachable === undefined) return;
+    if (!backgroundReachable) {
+      // No push to this phone: the server ends the session 90 seconds after the screen goes,
+      // so reporting in the background would keep nothing alive. The panel says to keep it open.
+      void stopBackgroundPresence();
+      return;
+    }
+    const keep = () => {
+      // Android starts the service only for an app on screen.
+      if (AppState.currentState === "active") void resumeBackgroundPresence().catch(() => undefined);
+    };
+    keep();
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") keep();
+    });
+    return () => subscription.remove();
+  }, [hydrated, storedSessionId, sessionId, backgroundReachable]);
 
   const overdueForSession = sessionId !== null && overdue?.id === sessionId;
 

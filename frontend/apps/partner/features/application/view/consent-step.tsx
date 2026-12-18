@@ -60,7 +60,7 @@ export function ConsentList({
             />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <label htmlFor={`consent-${key}`} className="text-sm font-medium text-text cursor-pointer break-words">
-                {t("apply.consent.iAgreeTo", { title: document.title })}
+                {t("apply.consent.iAgreeTo", { title: document.title })} · {document.document_version}
               </label>
               <a
                 href={document.document_url}

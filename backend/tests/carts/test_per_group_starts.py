@@ -25,6 +25,7 @@ from apps.partners.models import (
     PartnerService,
     PartnerServiceArea,
 )
+from tests.helpers import grant_scheduled_consent
 
 pytestmark = pytest.mark.django_db
 
@@ -98,6 +99,7 @@ def _partner(*, suffix: str, variant_slugs: tuple[str, ...], weekdays: tuple[int
             starts_at=time(8),
             ends_at=time(20),
         )
+    grant_scheduled_consent(partner)
 
 
 def _groups(client: APIClient, *, address_id: str, cart_version: int) -> list[dict[str, object]]:

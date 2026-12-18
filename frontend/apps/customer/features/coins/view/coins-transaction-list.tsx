@@ -40,6 +40,12 @@ function getCoinTxnMeta(kind: CoinTransaction["kind"]) {
         icon: Coins,
         tone: "info" as const,
       };
+    case "RETURN":
+      return {
+        label: "Coins Returned",
+        icon: Coins,
+        tone: "success" as const,
+      };
     case "EXPIRE":
       return {
         label: "Expired",

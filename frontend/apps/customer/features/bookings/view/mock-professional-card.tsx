@@ -1,5 +1,6 @@
 "use client";
 
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import type { Schemas } from "@vsolve/api-client";
 import { Badge, cn } from "@vsolve/ui";
 
@@ -28,7 +29,7 @@ export function MockProfessionalCard({
   const facts = professional
     ? [
         professional.headline.trim(),
-        professional.experience_years > 0
+        professional.experience_band ? experienceLabel(professional) : professional.experience_years && professional.experience_years > 0
           ? `${professional.experience_years} ${professional.experience_years === 1 ? "yr" : "yrs"} experience`
           : "",
       ].filter((fact) => fact !== "")

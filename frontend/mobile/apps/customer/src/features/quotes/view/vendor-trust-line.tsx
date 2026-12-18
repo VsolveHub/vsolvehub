@@ -1,4 +1,5 @@
 // Ported from frontend/apps/customer/features/quotes/view/vendor-trust-line.tsx
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import { cn, Text } from "@vsolve/mobile-ui";
 import { View } from "react-native";
 
@@ -29,7 +30,9 @@ export function VendorTrustLine({
     parts.push("New on Vsolve");
   }
 
-  if (trust.experienceYears > 0) {
+  if (trust.experienceBand) {
+    parts.push(experienceLabel({ experience_band: trust.experienceBand, experience_years: trust.experienceYears }));
+  } else if (trust.experienceYears && trust.experienceYears > 0) {
     parts.push(`${trust.experienceYears} ${trust.experienceYears === 1 ? "yr" : "yrs"} in trade`);
   } else if (trust.activeSinceLabel !== null) {
     parts.push(trust.activeSinceLabel);

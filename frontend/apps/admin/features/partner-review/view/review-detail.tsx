@@ -1,5 +1,6 @@
 "use client";
 
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import Link from "next/link";
 import { describeError, useCurrentSession } from "@vsolve/query";
 import { Badge, Button, Card, ErrorState, Field, Spinner, Textarea } from "@vsolve/ui";
@@ -250,7 +251,7 @@ export function ReviewDetail({ applicationId }: { applicationId: string | null }
             </div>
             <p className="text-xs text-text-secondary">
               Version v{application.version}
-              {application.track === "EMPLOYER" ? "" : ` · ${application.experience_years} years experience`}
+              {application.track === "EMPLOYER" || !experienceLabel(application) ? "" : " · " + experienceLabel(application) + " experience"}
             </p>
           </div>
 

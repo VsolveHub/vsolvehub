@@ -6,9 +6,12 @@ import {
   liveDayHeading,
   realDays,
   type StageKind,
+  isPaymentPreviewChanged,
+  usePaymentBox,
+  type PaymentReference,
 } from "@vsolve/query/native";
-import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
-import { COLOR_TOKENS, Badge, Button, Dialog, EmptyState, ErrorState, Readout, Sheet, Skeleton, Text, Timeline, TimelineEvent, buttonStyles } from "@vsolve/mobile-ui";
+import { getApiClient, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
+import { COLOR_TOKENS, Badge, Button, Dialog, EmptyState, ErrorState, Sheet, Skeleton, Text, Timeline, TimelineEvent, buttonStyles, formatMoney } from "@vsolve/mobile-ui";
 import { Link, useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import { useRef, useState, type ComponentRef, type ReactNode } from "react";
@@ -16,6 +19,7 @@ import { Linking, Pressable, RefreshControl, ScrollView, View } from "react-nati
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 import { AccessRefusal } from "@/features/access/view/access-refusal";
+import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
 import { evidenceIndex, toProjectView } from "@/features/project/adapters";
 import { useProject } from "@/features/project/queries";
 import { ProjectDecisions, ProjectWarranty } from "@/features/project/view/project-panels";
@@ -1374,14 +1378,27 @@ function FundStageDialog({
   const [settled, setSettled] = useState<"awaiting-provider" | null>(null);
   const [handoffError, setHandoffError] = useState<unknown>(null);
   const [isHandingOff, setIsHandingOff] = useState(false);
+  const reference: PaymentReference | null =
+    settled === null ? { kind: "STAGE", reference_id: stage.stageId } : null;
+  const box = usePaymentBox(getApiClient(), reference);
+  const toPay = box.preview?.to_pay_paise ?? null;
 
   const isWorking = fund.isPending || isHandingOff;
   const failure = fund.error ?? handoffError;
 
   async function pay() {
     // `useFundStage` keys its idempotency on the stage, so a second press returns the same attempt.
+    const funding = box.funding;
+    if (funding === null) return;
     setHandoffError(null);
-    const checkout = await fund.mutateAsync({ engagementId, stageId: stage.stageId });
+    let checkout;
+    try {
+      checkout = await fund.mutateAsync({ engagementId, stageId: stage.stageId, funding });
+    } catch (error) {
+      // The dialog shows `fund.error`.
+      if (isPaymentPreviewChanged(error)) void box.refresh();
+      return;
+    }
 
     const attemptId = checkout?.payment_attempt_id ?? null;
     if (attemptId === null) {
@@ -1418,8 +1435,13 @@ function FundStageDialog({
             <Button variant="ghost" onPress={onClose} disabled={isWorking}>
               Cancel
             </Button>
-            <Button loading={isWorking} loadingLabel="Taking payment" onPress={() => void pay()}>
-              {`Pay ${stage.amountLabel}`}
+            <Button
+              loading={isWorking}
+              loadingLabel="Taking payment"
+              disabled={box.funding === null}
+              onPress={() => void pay()}
+            >
+              {toPay === 0 ? "Confirm" : `Pay ${toPay === null ? stage.amountLabel : formatMoney(toPay)}`}
             </Button>
           </>
         )
@@ -1432,19 +1454,21 @@ function FundStageDialog({
           not pay again.
         </Text>
       ) : (
-        <View className="gap-3">
-          <Readout label="Amount" value={stage.amountLabel} tone="active" />
+        <ScrollView contentContainerClassName="gap-3">
+          {reference ? <PayBox box={box} reference={reference} /> : null}
           <Text className="text-sm leading-6 text-text-secondary">
             This money is held against this {nouns.stage}. It reaches the
             professional only after you have seen the work and accepted it, and
             it comes back to you if this {nouns.stage} is never delivered.
           </Text>
-          {failure !== null && failure !== undefined ? (
+          {isPaymentPreviewChanged(failure) ? (
+            <AmountChangedNotice />
+          ) : failure !== null && failure !== undefined ? (
             <Text accessibilityRole="alert" className="text-sm text-danger-text">
               {describeError(failure, "mutation").message}
             </Text>
           ) : null}
-        </View>
+        </ScrollView>
       )}
     </Dialog>
   );

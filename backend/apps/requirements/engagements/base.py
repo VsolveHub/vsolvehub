@@ -10,6 +10,7 @@ flow in `rate_card` (`open_rate_card_engagement`) — and it is the single write
 """
 
 from datetime import date, timedelta
+from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 
@@ -38,5 +39,6 @@ def shift_dates(requirement: CustomerRequirement, *, days: int) -> list[date | N
     start = requirement.requested_start
     if start is None:
         return [None] * days
-    first = timezone.localtime(start).date()
+    area = requirement.service_area
+    first = timezone.localtime(start, ZoneInfo(area.timezone) if area else None).date()
     return [first + timedelta(days=offset) for offset in range(days)]

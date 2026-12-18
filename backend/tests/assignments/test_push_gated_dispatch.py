@@ -19,12 +19,15 @@ from apps.carts.availability import AvailabilitySnapshot, compute_instant_availa
 from apps.carts.models import BookingGroup, CheckoutSession, Quote
 from apps.catalog.models import Category, Service, ServiceVariant, Subcategory
 from apps.commerce.models import Booking, Order
-from apps.identity.models import Role, User, UserRole
+from apps.identity.models import Role, User, UserRole, UserSession
 from apps.locations.models import Address, ServiceArea, ServiceAreaOperatingWindow
+from apps.mobile.models import PushDevice
+from apps.notifications.models import NotificationIntent
 from apps.partners.models import (
     PartnerApplication,
     PartnerAvailabilityRule,
     PartnerLocation,
+    PartnerOnlineSession,
     PartnerProfile,
     PartnerPushSubscription,
     PartnerService,
@@ -242,9 +245,9 @@ def test_instant_availability_push_gated_flag_on_vs_off(test_setup):
         assert not avail_off.is_available
         assert avail_off.unavailable_reason == "NO_ONLINE_PARTNERS"
 
-    # 2. When FEATURE_PUSH_GATED_INSTANT is TRUE:
-    # Since Partner has active shift + push sub + fresh location, instant is available!
     with override_settings(FEATURE_PUSH_GATED_INSTANT=True):
+        assert not snapshot.instant_candidates(now)
+        PartnerOnlineSession.objects.create(partner=p1, service_area=area)
         avail_on = compute_instant_availability(
             area=area,
             snapshot=snapshot,
@@ -369,9 +372,6 @@ def test_celery_dispatch_flow_and_reconciliation(mock_push, test_setup):
 
 @pytest.mark.django_db
 def test_mobile_push_device_dispatch_flow(test_setup):
-    from apps.identity.models import UserSession
-    from apps.mobile.models import PushDevice
-    from apps.notifications.models import NotificationIntent
 
     p2 = test_setup["partner2"]
     user2 = test_setup["user2"]
@@ -424,7 +424,7 @@ def test_mobile_push_device_dispatch_flow(test_setup):
         session=session,
         app="partner",
         platform="android",
-        expo_push_token="ExponentPushToken[user2_test_token]",
+        expo_push_token="ExponentPushToken[user2_test_token]",  # noqa: S106 - fake device
         app_version="1.0.0",
     )
 

@@ -68,6 +68,7 @@ function paymentAttempt(
     amount: money(250000),
     wallet_reserved_paise: 0,
     coins_burned: 0,
+    coupon_discount_paise: 0,
     coin_discount_paise: 0,
     razorpay_amount_paise: 250000,
     expires_at: null,
@@ -75,6 +76,31 @@ function paymentAttempt(
     created_at: "2026-08-04T11:55:00.000Z",
     updated_at: "2026-08-04T11:55:00.000Z",
     ...overrides,
+  };
+}
+
+function preview(): Schemas["PaymentPreview"] {
+  return {
+    amount_paise: 250000,
+    price_paise: 250000,
+    taxes_and_fee_paise: 0,
+    deposit_paise: 0,
+    payment_attempt_id: null,
+    coupon: null,
+    coupon_error: null,
+    coins: {
+      allowed: true,
+      usable_coins: 0,
+      saving_paise: 0,
+      applied_coins: 0,
+      discount_paise: 0,
+      spendable_coins: 0,
+      pending_coins: 0,
+      next_unlock_coins: 0,
+      next_unlock_at: null,
+    },
+    wallet: { allowed: true, balance_paise: 0, applied_paise: 0 },
+    to_pay_paise: 250000,
   };
 }
 
@@ -135,19 +161,28 @@ describe("PaymentWorkspace payment", () => {
     });
     client.POST.mockImplementation((path: string) => {
       if (path === "/api/v1/payment-attempts/") return Promise.resolve(ok(created, 202));
+      if (path === "/api/v1/customer/payment-preview/") return Promise.resolve(ok(preview()));
       return Promise.resolve(notFound());
     });
 
     render(<PaymentWorkspace groupId="group-1" />, { wrapper });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Continue to payment" }));
+    // Pay waits for the server's amount.
+    await screen.findByText("To pay");
+    const pay = screen.getByRole("button", { name: "Continue to payment" });
+    await waitFor(() => expect(pay).toBeEnabled());
+    fireEvent.click(pay);
 
     await waitFor(() => expect(checkout.open).toHaveBeenCalledTimes(1));
-    expect(client.POST).toHaveBeenCalledTimes(1);
-    expect(client.POST).toHaveBeenCalledWith(
-      "/api/v1/payment-attempts/",
+    const starts = client.POST.mock.calls.filter(([path]) => path === "/api/v1/payment-attempts/");
+    expect(starts).toHaveLength(1);
+    expect(starts[0]?.[1]).toEqual(
       expect.objectContaining({
-        body: expect.objectContaining({ checkout_id: "checkout-1", expected_checkout_version: 7 }),
+        body: expect.objectContaining({
+          checkout_id: "checkout-1",
+          expected_checkout_version: 7,
+          expected_to_pay_paise: 250000,
+        }),
       }),
     );
   });

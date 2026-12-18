@@ -1,6 +1,7 @@
 // Ported from frontend/apps/partner/features/application/view/review-step.tsx
+import { experienceLabel, scheduleSummary } from "@vsolve/query/partner-preferences";
 import { ApiRequestError, type Schemas } from "@vsolve/api-client";
-import { ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
+import { useTranslator, ErrorState, Spinner, Text, useT } from "@vsolve/mobile-ui";
 import { workRequestDrafts, type WorkKind } from "@vsolve/query/native";
 import { useRouter } from "expo-router";
 import { AlertCircle, Bell, Check, X } from "lucide-react-native";
@@ -58,6 +59,7 @@ function currentDocument(
 const consentKey = (purpose: string, version: string) => `${purpose}@${version}`;
 
 export function ReviewStep() {
+  const { locale } = useTranslator();
   const t = useT();
   const router = useRouter();
   const query = usePartnerApplication();
@@ -273,6 +275,7 @@ export function ReviewStep() {
   const areaNames = application.service_area_ids.map(
     (id) => reference.serviceAreas.find((area) => area.id === id)?.name ?? id.slice(0, 8),
   );
+  const timing = scheduleSummary(availability.data, application.service_area_ids, areaNames, t);
   const hoursSet = application.service_area_ids.filter((areaId) =>
     (availability.data?.rules ?? []).some((rule) => rule.service_area_id === areaId && rule.is_active),
   ).length;
@@ -318,7 +321,7 @@ export function ReviewStep() {
               <View style={styles.summaryRow}>
                 <View style={styles.summaryLeftCol}>
                   <Text style={styles.summaryLabel}>{t("apply.steps.about")}</Text>
-                  <Text style={styles.summaryValue}>{displayName || "Not set"}</Text>
+                  <Text style={styles.summaryValue}>{[displayName || t("apply.review.notSet"), !listing && experienceLabel(application, locale)].filter(Boolean).join(" · ")}</Text>
                 </View>
                 <Pressable
                   accessibilityRole="button"
@@ -357,8 +360,9 @@ export function ReviewStep() {
               <View style={styles.summaryRow}>
                 <View style={styles.summaryLeftCol}>
                   <Text style={styles.summaryLabel}>{t("apply.steps.areas")}</Text>
+                  {!!application.travel_radius_km && <Text style={styles.summaryValue}>{t("prefs.km", { km: application.travel_radius_km })}</Text>}
                   {areaNames.length > 0 ? (
-                    <Text style={styles.summaryValue}>{areaNames.join(", ")}</Text>
+                    <Text style={styles.summaryValue}>{application.base_postal_code || areaNames.join(", ")}</Text>
                   ) : null}
                   {(application.requested_postal_codes?.length ?? 0) > 0 ? (
                     <Text style={[styles.summaryValue, { fontSize: 12, opacity: 0.7 }]}>
@@ -386,14 +390,24 @@ export function ReviewStep() {
                 <View style={styles.summaryLeftCol}>
                   <Text style={styles.summaryLabel}>{t("apply.steps.schedule")}</Text>
                   <Text style={styles.summaryValue}>
-                    {application.service_area_ids.length === 0 &&
+                    {application.instant_only && application.service_variant_ids.length > 0
+                ? t("prefs.instantNote")
+                : application.service_area_ids.length > 0 && application.working_hours_required === false
+                ? t("prefs.exempt")
+                : application.service_area_ids.length === 0 &&
                     (application.requested_postal_codes?.length ?? 0) > 0
                       ? t("apply.review.summary.hoursNotNeededYet")
                       : t("apply.review.summary.hours", {
                           set: hoursSet,
                           total: application.service_area_ids.length,
                         })}
+              {application.working_hours_required && timing ? " · " + timing : null}
                   </Text>
+                  {application.working_hours_required ? (
+                    <Text className="mt-1 text-xs text-text-secondary">
+                      {t(application.scheduled_consent_at ? "prefs.agreed" : "apply.requirements.scheduledConsent")}
+                    </Text>
+                  ) : null}
                 </View>
                 <Pressable
                   accessibilityRole="button"
@@ -514,7 +528,7 @@ export function ReviewStep() {
                       onPress={() => toggleConsent(doc.purpose, doc.document_version)}
                     >
                       <Text style={styles.agreementText}>
-                        {t("apply.consent.iAgreeTo", { title: doc.title })}</Text>
+                        {t("apply.consent.iAgreeTo", { title: doc.title })} · {doc.document_version}</Text>
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"

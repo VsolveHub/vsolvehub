@@ -6,7 +6,7 @@ import pytest
 
 from apps.commerce.models import PaymentAllocation, PaymentAttempt
 from apps.commerce.providers import ProviderPayment
-from apps.commerce.services import create_provider_order
+from apps.commerce.services import apply_provider_payment, create_provider_order
 from apps.fulfilment.amendments import (
     approve_scope_amendment,
     confirm_scope_amendment_payment,
@@ -170,3 +170,71 @@ def test_confirming_payment_twice_is_idempotent() -> None:
     assert first.amendment.id == second.amendment.id
     assert PaymentAllocation.objects.filter(payment_attempt=attempt).count() == 1
     assert WorkTask.objects.filter(kind=WorkTask.Kind.AMENDMENT).count() == 1
+
+
+# Regression: only `confirm_scope_amendment_payment` authorized the work, and nothing but tests
+# called it. The webhook goes through `apply_provider_payment`, so paid extra work stayed stuck.
+
+
+def _approved_with_provider_order(key_prefix: str) -> PaymentAttempt:
+    booked = _in_progress_booking(key_prefix)
+    amendment = propose_scope_amendment(
+        booking_id=booked.booking.id,
+        partner_id=booked.partner.id,
+        reason="Extra work.",
+        task_quantity=1,
+        expected_version=booked.booking.version,
+    )
+    _approved, attempt = approve_scope_amendment(
+        amendment_id=amendment.id, customer_id=booked.customer.id
+    )
+    return create_provider_order(attempt_id=attempt.id)
+
+
+def _provider_payment(attempt: PaymentAttempt, status: str) -> ProviderPayment:
+    return ProviderPayment(
+        provider_payment_id=f"fake_amendment_webhook_{status}",
+        provider_order_id=attempt.provider_order_id,
+        amount_paise=attempt.gateway_amount_paise,
+        currency=attempt.currency,
+        status=status,
+    )
+
+
+def test_a_captured_provider_payment_authorizes_the_extra_work() -> None:
+    attempt = _approved_with_provider_order("amend-webhook")
+
+    apply_provider_payment(payment=_provider_payment(attempt, "captured"))
+
+    attempt.refresh_from_db()
+    assert attempt.status == PaymentAttempt.Status.CAPTURED
+    amendment = ScopeAmendment.objects.get(price_revision__payment_attempt=attempt)
+    assert amendment.status == ScopeAmendment.Status.AUTHORIZED
+    assert WorkTask.objects.filter(
+        scope_amendment_line__amendment=amendment, kind=WorkTask.Kind.AMENDMENT
+    ).exists()
+    assert PaymentAllocation.objects.filter(payment_attempt=attempt).count() == 1
+
+
+def test_the_same_captured_payment_arriving_twice_authorizes_once() -> None:
+    attempt = _approved_with_provider_order("amend-webhook-twice")
+    payment = _provider_payment(attempt, "captured")
+
+    apply_provider_payment(payment=payment)
+    first = ScopeAmendment.objects.get(price_revision__payment_attempt=attempt)
+    apply_provider_payment(payment=payment)
+
+    second = ScopeAmendment.objects.get(id=first.id)
+    assert second.version == first.version
+    assert PaymentAllocation.objects.filter(payment_attempt=attempt).count() == 1
+    assert WorkTask.objects.filter(kind=WorkTask.Kind.AMENDMENT).count() == 1
+
+
+def test_a_failed_provider_payment_authorizes_nothing() -> None:
+    attempt = _approved_with_provider_order("amend-webhook-failed")
+
+    apply_provider_payment(payment=_provider_payment(attempt, "failed"))
+
+    amendment = ScopeAmendment.objects.get(price_revision__payment_attempt=attempt)
+    assert amendment.status == ScopeAmendment.Status.PAYMENT_PENDING
+    assert not WorkTask.objects.filter(kind=WorkTask.Kind.AMENDMENT).exists()

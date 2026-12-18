@@ -10,15 +10,23 @@ const mockCompleteOrOpen = jest.fn();
 let mockExistingAttempt: unknown = undefined;
 
 jest.mock("@vsolve/mobile-core", () => ({
+  getApiClient: () => ({}),
   useCompleteOrOpenCheckout: () => mockCompleteOrOpen,
+}));
+
+const mockRefreshBox = jest.fn();
+jest.mock("@vsolve/query/native", () => ({
+  ...jest.requireActual("@vsolve/query/native"),
+  usePaymentBox: () => ({
+    preview: { wallet: { applied_paise: 5000 } },
+    funding: { coupon_code: "FLAT50", coin_burn_amount: 100, expected_to_pay_paise: 26800 },
+    ready: true,
+    refresh: mockRefreshBox,
+  }),
 }));
 
 jest.mock("@/features/account/view/profile-completion-dialog", () => ({
   useProfileCompletionGate: () => ({ run: (action: () => void) => action(), dialog: null }),
-}));
-
-jest.mock("./view/checkout-loyalty-options", () => ({
-  useCheckoutLoyalty: () => ({ walletAmountPaise: 0, coinBurnAmount: 0, show: false }),
 }));
 
 jest.mock("./queries", () => ({
@@ -68,7 +76,14 @@ test("one tap starts the payment and opens Razorpay; paying there turns into con
 
   await waitFor(() => expect(result.current.state).toBe("confirming"));
   expect(mockStart).toHaveBeenCalledTimes(1);
-  expect(mockStart.mock.calls[0]![0]).toMatchObject({ checkoutId: "checkout-1", expectedCheckoutVersion: 1 });
+  expect(mockStart.mock.calls[0]![0]).toMatchObject({
+    checkoutId: "checkout-1",
+    expectedCheckoutVersion: 1,
+    walletAmountPaise: 5000,
+    coinBurnAmount: 100,
+    couponCode: "FLAT50",
+    expectedToPayPaise: 26800,
+  });
   expect(mockCompleteOrOpen).toHaveBeenCalledWith("attempt-1");
 });
 

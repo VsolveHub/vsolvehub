@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Dialog, Disclosure, RailHeadline } from "@vsolve/ui";
+import { Button, Dialog, Disclosure, formatMoney } from "@vsolve/ui";
 import type { ReactNode } from "react";
 
 import type { VisitSlotRow } from "../adapters";
@@ -34,8 +34,13 @@ export interface VisitPaymentDialogProps {
   onOpenChange: (open: boolean) => void;
   /** What this plan is, in the plan's own words. */
   planSize: number;
-  /** The amount actually being charged, after any credit. Server-formatted. */
+  /** The plan's price after any credit, before a coupon or V Coins. Server-formatted. */
   chargeableLabel: string;
+  /** Coupon, V Coins and To pay. */
+  payBox: ReactNode;
+  /** The server's To pay, or null until it has answered. */
+  toPayPaise: number | null;
+  payDisabled: boolean;
   /** Any credit already applied, or null. */
   creditLabel: string | null;
   /** One row per slot, with the share's own amount. */
@@ -51,6 +56,9 @@ export function VisitPaymentDialog({
   onOpenChange,
   planSize,
   chargeableLabel,
+  payBox,
+  toPayPaise,
+  payDisabled,
   creditLabel,
   rows,
   termsNotice,
@@ -70,22 +78,28 @@ export function VisitPaymentDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Not now
           </Button>
-          <Button onClick={onConfirm} loading={isPending} loadingLabel="Starting your payment">
-            Pay {chargeableLabel}
+          <Button
+            onClick={onConfirm}
+            disabled={payDisabled}
+            loading={isPending}
+            loadingLabel="Starting your payment"
+          >
+            {toPayPaise === 0
+              ? "Confirm"
+              : `Pay ${toPayPaise === null ? chargeableLabel : formatMoney(toPayPaise)}`}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        <RailHeadline
-          eyebrow="To pay now"
-          value={chargeableLabel}
-          footnote={
-            creditLabel === null
+        <div>
+          {payBox}
+          <p className="mt-2 text-xs text-text-secondary">
+            {creditLabel === null
               ? "Charged once. Nothing is taken per visit."
-              : `${creditLabel} credit already applied.`
-          }
-        />
+              : `${creditLabel} credit already applied.`}
+          </p>
+        </div>
 
         {/* One row per share. This is the breakdown the dialog exists for. */}
         <dl className="overflow-hidden rounded-card border border-line">

@@ -522,6 +522,7 @@ export interface VendorIdentity {
   ratingCount: number;
   jobsCompleted: number;
   experienceYears: number;
+  experienceBand?: string;
   /** ISO date the vendor joined, or null on a payload that predates 1.47.0. */
   activeSince: string | null;
 }
@@ -552,6 +553,7 @@ export function readVendorIdentity(vendor: unknown): VendorIdentity {
     ratingCount: count("rating_count"),
     jobsCompleted: count("jobs_completed"),
     experienceYears: count("experience_years"),
+    ...(text("experience_band") ? { experienceBand: text("experience_band")! } : {}),
     activeSince: text("active_since"),
   };
 }

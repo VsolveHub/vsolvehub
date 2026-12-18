@@ -8,6 +8,7 @@ those is carried below, where they start.
 
 import uuid
 from typing import cast
+from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -141,6 +142,7 @@ class PartnerEnquiryAcceptView(ThrottledWriteMixin, APIView):
             requirement = invitation.requirement
             assert_capability_active(
                 partner=profile,
+                destination=requirement.address,
                 variant=requirement.variant,
                 # Coverage and calendar are checked here, at the moment a slot is taken, rather
                 # than only when the wave was built. A vendor's areas and days off move between
@@ -148,12 +150,15 @@ class PartnerEnquiryAcceptView(ThrottledWriteMixin, APIView):
                 # a quote slot.
                 service_area=requirement.service_area,
                 on_day=(
-                    invitation.requested_visit_share.requested_start.date()
+                    invitation.requested_visit_share.requested_start.astimezone(
+                        ZoneInfo(requirement.service_area.timezone)
+                    ).date()
                     if invitation.requested_visit_share is not None
                     and invitation.requested_visit_share.requested_start is not None
+                    and requirement.service_area is not None
                     else (
-                        requirement.requested_start.date()
-                        if requirement.requested_start is not None
+                        matching.requested_days(requirement)[0]
+                        if requirement.requested_start
                         else None
                     )
                 ),

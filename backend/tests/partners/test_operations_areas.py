@@ -16,6 +16,7 @@ from http import HTTPStatus
 
 import pytest
 from django.core.management import call_command
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.catalog.models import Category, Service, ServiceVariant, Subcategory
@@ -489,3 +490,33 @@ def test_dismiss_with_application_id_only_dismisses_that_partners_request(
     assert res.json()["count"] == 1
     assert PartnerAreaRequest.objects.get(application=mine).dismissed_at is not None
     assert PartnerAreaRequest.objects.get(application=other_app).dismissed_at is None
+
+
+@pytest.mark.django_db
+def test_instant_only_area_expansion_copies_leave_without_seeding_hours(
+    partner_setup: PartnerSetup, ops_reviewer: tuple[User, APIClient]
+) -> None:
+    _, client = ops_reviewer
+    partner_setup.client.patch(
+        "/api/v1/partner/application/",
+        {**application_payload(partner_setup), "instant_only": True},
+        format="json",
+    )
+    partner = partner_setup.user.partner_profile
+    app = partner.application
+    app.status = PartnerApplication.Status.APPROVED
+    app.save()
+    new_area = ServiceArea.objects.create(slug="new", name="Second area")
+    ServiceAreaService.objects.create(service_area=new_area, variant=partner_setup.variant)
+    partner.availability_exceptions.create(
+        date=timezone.localdate(), service_area=partner_setup.service_area, is_available=False
+    )
+    url = f"/api/v1/operations/partners/{partner.id}/add-area/"
+    payload = {"service_area_id": str(new_area.id), "reason": "Requested area opened"}
+    result = client.post(url, payload, format="json")
+    assert result.status_code == HTTPStatus.OK
+    assert result.json()["rules_copied_count"] == 0
+    assert result.json()["exceptions_copied_count"] == 1
+    leave = partner.availability_exceptions.get(service_area=new_area)
+    assert client.post(url, payload, format="json").status_code == HTTPStatus.OK
+    assert partner.availability_exceptions.filter(pk=leave.pk).exists()

@@ -1,12 +1,5 @@
-/**
- * Partner service areas and requested postal codes logic, shared across web and phone.
- *
- * Designed per Step 3 "Where you work" flow (FLOW.md):
- * - Partners select from open areas and/or type 6-digit Indian PINs.
- * - PIN format: 6 digits, first digit 1-9 (indian_postal_code_validator).
- * - Up to 5 requested PINs per application.
- * - Matching happens on device against open areas' postal_codes.
- * - Can continue if at least 1 area is ticked OR at least 1 PIN is requested.
+/** Shared PIN validation and explicit requests for places outside service coverage.
+ * The server derives nearby areas. Older drafts may still carry explicit area IDs.
  */
 
 export const MAX_REQUESTED_PINS = 5;

@@ -295,6 +295,10 @@ class CreateBookingSerializer(serializers.Serializer[dict[str, Any]]):
         max_length=480, required=False, allow_blank=True, default=""
     )
     notes = serializers.CharField(required=False, allow_blank=True, default="")
+    #: Self pickup only: a delivery booking is paid later, when the price is accepted.
+    coupon_code = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    coin_burn_amount = serializers.IntegerField(min_value=0, required=False)
+    expected_to_pay_paise = serializers.IntegerField(min_value=0, required=False)
 
 
 class RentalTransportSerializer(serializers.ModelSerializer[RentalTransportRequest]):
@@ -333,6 +337,14 @@ class TransportQuoteSerializer(serializers.Serializer[dict[str, Any]]):
 
 class TransportNoteSerializer(serializers.Serializer[dict[str, Any]]):
     note = serializers.CharField(max_length=480, required=False, allow_blank=True, default="")
+
+
+class CustomerTransportActionSerializer(TransportNoteSerializer):
+    """`accept` and `switch-to-pickup` start the payment, so they take a coupon and V Coins."""
+
+    coupon_code = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    coin_burn_amount = serializers.IntegerField(min_value=0, required=False)
+    expected_to_pay_paise = serializers.IntegerField(min_value=0, required=False)
 
 
 class OpsRentalDisputeDecisionSerializer(serializers.Serializer[dict[str, Any]]):

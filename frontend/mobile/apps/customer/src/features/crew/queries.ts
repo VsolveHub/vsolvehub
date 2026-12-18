@@ -13,6 +13,7 @@ import {
   m2RateCardKeys,
   shouldRetryM2Read,
   type BookingFee,
+  type PaymentFunding,
   type RateCardState,
 } from "@vsolve/query/native";
 
@@ -98,14 +99,24 @@ export function useBookAtPublishedRate() {
 
 const FEE_CHECKOUT_SCOPE = "m2-booking-fee-checkout";
 
-export function bookingFeeCheckoutKey(bookingId: string): string {
-  return getStableIdempotencyKey(`${FEE_CHECKOUT_SCOPE}:${bookingId}`);
+export function bookingFeeCheckoutKey(bookingId: string, funding?: PaymentFunding): string {
+  return getStableIdempotencyKey(feeCheckoutScope(bookingId, funding));
+}
+
+/** A different coupon, coins or total is a different command, so it gets its own key. */
+function feeCheckoutScope(bookingId: string, funding?: PaymentFunding): string {
+  const base = `${FEE_CHECKOUT_SCOPE}:${bookingId}`;
+  return funding
+    ? `${base}:${funding.coupon_code}:${funding.coin_burn_amount}:${funding.expected_to_pay_paise}`
+    : base;
 }
 
 export interface StartBookingFeeCheckoutInput {
   requirementId: string;
   bookingId: string;
   isRetryAfterFailure: boolean;
+  /** The coupon, V Coins and "To pay" the Customer was shown. */
+  funding: PaymentFunding;
 }
 
 export function useStartBookingFeeCheckout() {
@@ -114,14 +125,15 @@ export function useStartBookingFeeCheckout() {
   return useMutation({
     mutationFn: (input: StartBookingFeeCheckoutInput) => {
       if (input.isRetryAfterFailure) {
-        clearIdempotencyKey(`${FEE_CHECKOUT_SCOPE}:${input.bookingId}`);
+        clearIdempotencyKey(feeCheckoutScope(input.bookingId, input.funding));
       }
       return request(() =>
         getApiClient().POST("/api/v1/requirements/{requirement_id}/booking-fee/checkout/", {
           params: {
             path: { requirement_id: input.requirementId },
-            header: { "Idempotency-Key": bookingFeeCheckoutKey(input.bookingId) },
+            header: { "Idempotency-Key": bookingFeeCheckoutKey(input.bookingId, input.funding) },
           },
+          body: input.funding,
         }),
       );
     },

@@ -65,8 +65,12 @@ export function useUpdatePartnerProfile() {
           body: patch,
         }),
       ),
-    onSuccess: (profile) => {
+    onSuccess: (profile, patch) => {
+      if (patch.work_base) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.partner.availability() });
+      }
       queryClient.setQueryData(queryKeys.partner.me(), profile);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.partner.application() });
     },
     retry: false,
   });

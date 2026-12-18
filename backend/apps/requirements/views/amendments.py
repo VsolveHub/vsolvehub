@@ -16,6 +16,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.commerce.serializers import PaymentFundingRequestSerializer, funding_from_request
+from apps.commerce.services.customer_payments import NO_FUNDING
 from apps.foundation.services import execute_idempotent
 from apps.identity.models import User
 from apps.requirements import amendments
@@ -193,7 +195,7 @@ class EngagementAmendmentDecisionView(APIView):
         tags=["M2 - Amendments"],
         operation_id="m2_engagement_amendment_decide",
         parameters=[IDEMPOTENCY_KEY_HEADER],
-        request=None,
+        request=PaymentFundingRequestSerializer,
         description=(
             "**Money first, scope second (`M2-BE-506`).** Accepting does not change the agreed "
             "work until the money has moved. Three routes, chosen by the commercial mode and the "
@@ -232,6 +234,7 @@ class EngagementAmendmentDecisionView(APIView):
         if link.engagement.customer_id != customer.id:
             _raise_api_error(RequirementNotFoundError())
         accept = self.accept
+        funding = funding_from_request(request.data) if accept else NO_FUNDING
 
         def command() -> tuple[int, dict[str, object]]:
             try:
@@ -240,6 +243,7 @@ class EngagementAmendmentDecisionView(APIView):
                         engagement_amendment_id=link.id,
                         actor=customer,
                         idempotency_key=key,
+                        funding=funding,
                     )
                 else:
                     decided = amendments.decline_engagement_amendment(
@@ -264,7 +268,10 @@ class EngagementAmendmentDecisionView(APIView):
             actor=customer,
             operation="m2.amendment.accept" if accept else "m2.amendment.decline",
             key=key,
-            request_payload={"engagement_amendment_id": str(engagement_amendment_id)},
+            request_payload={
+                "engagement_amendment_id": str(engagement_amendment_id),
+                **funding.idempotency_payload(),
+            },
             command=command,
         )
         return Response(result.body, status=result.status_code)

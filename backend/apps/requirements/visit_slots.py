@@ -32,7 +32,7 @@ from django.core import signing
 from django.db import transaction
 from django.utils import timezone
 
-from apps.carts.availability import load_snapshot
+from apps.carts.availability import earliest_reachable, load_snapshot
 from apps.carts.services import BookingWindows, build_arrival_window_grid
 from apps.identity.models import User
 from apps.locations.models import ServiceArea
@@ -230,6 +230,7 @@ def _customer_snapshot(requirement: CustomerRequirement, *, start: datetime, end
     ).get(id=area_id)
     return load_snapshot(
         variant_ids={requirement.variant_id},
+        project_visit=True,
         area=area,
         horizon_start=start,
         horizon_end=end,
@@ -479,6 +480,7 @@ def candidate_visit_starts(*, invitation: VendorInvitation) -> BookingWindows:
     horizon_end = now + timedelta(days=settings.M1_SCHEDULED_MAX_DAYS + 1)
     snapshot = load_snapshot(
         variant_ids={requirement.variant_id},
+        project_visit=True,
         area=area,
         horizon_start=now,
         horizon_end=horizon_end,
@@ -646,6 +648,7 @@ def slot_is_still_free(
     ).get(id=area_id)
     snapshot = load_snapshot(
         variant_ids={requirement.variant_id},
+        project_visit=True,
         area=area,
         horizon_start=choice.starts_at,
         horizon_end=choice.starts_at + timedelta(minutes=choice.duration_minutes + 24 * 60),
@@ -655,7 +658,15 @@ def slot_is_still_free(
         starts_at=choice.starts_at,
         duration_minutes=choice.duration_minutes,
     )
-    return invitation.partner_id in free and requirement_slot_is_still_free(
+    if (
+        invitation.partner_id not in free
+        or earliest_reachable(
+            snapshot=snapshot, partner_id=invitation.partner_id, now=timezone.now()
+        )
+        > choice.starts_at
+    ):
+        return False
+    return requirement_slot_is_still_free(
         requirement=requirement,
         choice=choice,
         exclude_site_visit_id=exclude_site_visit_id,

@@ -17,6 +17,7 @@ from apps.commerce.ops_money import (
     Period,
     annotated,
     counts,
+    discount_cost_totals,
     money_views,
     refunded_paise,
     summary,
@@ -128,6 +129,7 @@ def workforce_money_summary(period: Period) -> dict[str, Any]:
                 f"{project_n} paid. Stage funding, materials and scope changes.",
             ),
             total("refunded", "Refunded", "money", int(refunded), "On payments in this period."),
+            *discount_cost_totals(paid),
         ],
         listing_counts=request_counts,
     )

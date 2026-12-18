@@ -6,7 +6,7 @@ import { MockProfessionalCard } from "./mock-professional-card";
 const professional = {
   display_name: "Ravi K.",
   headline: "AC technician",
-  experience_years: 6,
+  experience_band: "", experience_years: 6,
 };
 
 describe("MockProfessionalCard", () => {

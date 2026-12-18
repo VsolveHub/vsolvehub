@@ -4,7 +4,7 @@ import type { Visit } from "@/features/visit/queries";
 import { group, money, unit } from "../fixtures";
 import { nextStepText, nextSteps, type NextStepInput } from "./next-step";
 
-const ROHITH = { display_name: "Rohith", headline: "", experience_years: 1 };
+const ROHITH = { display_name: "Rohith", headline: "", experience_band: "", experience_years: 1 };
 
 function visit(overrides: Partial<Visit> = {}): Visit {
   return {

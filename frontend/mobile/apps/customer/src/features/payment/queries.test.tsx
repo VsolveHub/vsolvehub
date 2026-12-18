@@ -43,6 +43,7 @@ const ATTEMPT: PaymentAttempt = {
   amount: { amount_paise: 250000, currency: "INR" },
   wallet_reserved_paise: 5000,
   coins_burned: 50,
+  coupon_discount_paise: 0,
   coin_discount_paise: 5000,
   razorpay_amount_paise: 240000,
   expires_at: null,

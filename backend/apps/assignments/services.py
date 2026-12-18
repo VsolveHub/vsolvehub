@@ -12,6 +12,8 @@ from apps.assignments.exceptions import OfferReservationConflictApiError
 from apps.assignments.models import AssignmentAttempt, PartnerOffer, Reservation
 from apps.carts.models import CartItem, CheckoutSession
 from apps.identity.account_status import pending_deletion_user_ids
+from apps.partners.coverage import coverage_filter
+from apps.partners.dispatch import accepts_scheduled, distance_to, in_range
 from apps.partners.models import (
     PartnerApplication,
     PartnerProfile,
@@ -28,6 +30,11 @@ def _legacy_checkout_item(checkout: CheckoutSession) -> CartItem:
 
 def _partner_available(*, partner: PartnerProfile, checkout: CheckoutSession) -> bool:
     quote = checkout.quote
+    if not accepts_scheduled(partner):
+        return False
+    destination = (quote.address.latitude, quote.address.longitude)
+    if not in_range(partner, distance_to(partner, destination)):
+        return False
     return partner_available_during(
         partner=partner,
         service_area=quote.service_area,
@@ -48,9 +55,8 @@ def _eligible_candidates(checkout: CheckoutSession) -> list[PartnerProfile]:
             application__status=PartnerApplication.Status.APPROVED,
             service_links__variant=item.variant,
             service_links__is_active=True,
-            service_area_links__service_area=quote.service_area,
-            service_area_links__is_active=True,
         )
+        .filter(coverage_filter(quote.service_area, destination=quote.address))
         .exclude(id__in=attempted)
         .distinct()
         .order_by("id")

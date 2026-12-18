@@ -1,5 +1,6 @@
 // Ported from frontend/apps/customer/features/visit/view/visit-panel.tsx
-import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
+import { getApiClient, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
+import { isPaymentPreviewChanged, usePaymentBox, type PaymentReference } from "@vsolve/query/native";
 import { Badge, Button, Card, ErrorState, Spinner, Text, buttonStyles, formatMoney } from "@vsolve/mobile-ui";
 import { useState, type ReactNode } from "react";
 import { Linking, Pressable, View } from "react-native";
@@ -17,6 +18,7 @@ import { PaidVisitPaymentCard } from "@/features/bookings/view/paid-visit-cards"
 import { ProfessionalCard } from "@/features/bookings/view/professional-card";
 import { VisitStartCode } from "@/features/bookings/view/visit-start-code";
 import { Money } from "@/features/payment/view/money";
+import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
 import { CompletionRating } from "@/features/ratings/view/completion-rating";
 import {
   isVisitWorkComplete,
@@ -146,7 +148,7 @@ function Fold({ summary, children }: { summary: string; children: ReactNode }) {
   );
 }
 
-function ScopeAmendmentSection({
+export function ScopeAmendmentSection({
   amendment,
   bookingId,
 }: {
@@ -158,24 +160,34 @@ function ScopeAmendmentSection({
   const completeOrOpenCheckout = useCompleteOrOpenCheckout();
   const [paying, setPaying] = useState(false);
   const busy = approve.isPending || decline.isPending || paying;
+  // A change that is already PAYMENT_PENDING has its coupon and coins fixed on its payment.
+  const reference: PaymentReference | null =
+    amendment.status === "PROPOSED"
+      ? { kind: "SCOPE_AMENDMENT", reference_id: amendment.id }
+      : null;
+  const box = usePaymentBox(getApiClient(), reference);
+  const toPay = box.preview?.to_pay_paise ?? null;
 
   if (amendment.status !== "PROPOSED" && amendment.status !== "PAYMENT_PENDING") {
     return null;
   }
 
   async function handleApprove() {
+    if (reference !== null && box.funding === null) return;
     try {
       const result = await approve.mutateAsync({
         amendmentId: amendment.id,
         bookingId,
+        funding: box.funding ?? undefined,
       });
-      if (result.payment_attempt_id) {
+      if (result?.payment_attempt_id) {
         setPaying(true);
         await completeOrOpenCheckout(String(result.payment_attempt_id));
         setPaying(false);
       }
-    } catch {
+    } catch (error) {
       setPaying(false);
+      if (isPaymentPreviewChanged(error)) void box.refresh();
     }
   }
 
@@ -212,7 +224,11 @@ function ScopeAmendmentSection({
         </Text>
       </View>
 
-      {approve.isError || decline.isError ? (
+      {reference ? <PayBox box={box} reference={reference} /> : null}
+
+      {isPaymentPreviewChanged(approve.error) ? (
+        <AmountChangedNotice />
+      ) : approve.isError || decline.isError ? (
         <ErrorState
           inline
           title="Could not update scope change"
@@ -224,10 +240,16 @@ function ScopeAmendmentSection({
         <Button
           loading={approve.isPending || paying}
           loadingLabel={paying ? "Opening checkout" : "Approving"}
-          disabled={busy}
+          disabled={busy || (reference !== null && box.funding === null)}
           onPress={() => void handleApprove()}
         >
-          {amendment.status === "PAYMENT_PENDING" ? "Pay for change" : "Approve and pay"}
+          {amendment.status === "PAYMENT_PENDING"
+            ? "Pay for change"
+            : toPay === null
+              ? "Approve and pay"
+              : toPay === 0
+                ? "Approve and confirm"
+                : `Approve and pay ${formatMoney(toPay)}`}
         </Button>
         {amendment.status === "PROPOSED" ? (
           <Button

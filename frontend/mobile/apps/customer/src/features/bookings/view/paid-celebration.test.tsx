@@ -18,7 +18,7 @@ jest.mock("@vsolve/mobile-core", () => ({
   useSetWhatsAppUpdates: () => mockSave,
 }));
 
-const ROHITH = { display_name: "Rohith", headline: "", experience_years: 1 };
+const ROHITH = { display_name: "Rohith", headline: "", experience_band: "", experience_years: 1 };
 
 function paidGroup(units = [unit({ status: "BOOKED", booking_status: "CONFIRMED", booking_id: "b-1", professional: ROHITH })]) {
   return group({ id: "g-1", status: "BOOKED", order_id: "order-1", units });

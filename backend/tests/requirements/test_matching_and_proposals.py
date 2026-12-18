@@ -24,8 +24,11 @@ from apps.locations.models import (
 from apps.partners import capabilities
 from apps.partners.exceptions import WageFloorError
 from apps.partners.models import (
+    CrewAvailabilityException,
     MinimumWageFloor,
+    PartnerApplication,
     PartnerCapability,
+    PartnerCrewMembership,
     PartnerOnlineSession,
     PartnerProfile,
     PartnerServiceArea,
@@ -172,6 +175,7 @@ def _vendor(
 ) -> PartnerProfile:
     user = User.objects.create_user(phone_number=phone, full_name=name)
     partner = PartnerProfile.objects.create(user=user, display_name=name)
+    PartnerApplication.objects.create(partner=partner, status=PartnerApplication.Status.APPROVED)
     PartnerServiceArea.objects.create(partner=partner, service_area=area)
     if approved:
         capability = capabilities.request_capability(partner=partner, variant=variant)
@@ -256,7 +260,7 @@ def test_every_passed_over_partner_gets_a_named_reason() -> None:
     assert len(result.evaluations) == TWO_INVITATIONS
 
 
-def test_a_dormant_vendor_is_not_invited() -> None:
+def test_approved_agency_never_needs_a_technician_session() -> None:
     variant = _variant()
     area = _area()
     customer = _customer()
@@ -272,7 +276,34 @@ def test_a_dormant_vendor_is_not_invited() -> None:
     result = matching.evaluate_candidates(requirement=requirement)
     evaluation = next(i for i in result.evaluations if i.partner.id == dormant.id)
 
-    assert matching.ExclusionReason.UNRESPONSIVE in evaluation.exclusions
+    assert evaluation.included
+
+
+def test_second_day_off_reduces_the_available_crew() -> None:
+
+    variant, area = _variant(), _area()
+    vendor = _vendor(area=area, variant=variant, phone="+919000000033", name="Crew")
+    requirement = _matching_requirement(variant=variant, area=area, customer=_customer())
+    day, _ = matching.requested_days(requirement)
+    member = PartnerCrewMembership.objects.filter(partner=vendor).first()
+    CrewAvailabilityException.objects.create(membership=member, date=day + timedelta(days=1))
+    result = matching.evaluate_candidates(requirement=requirement)
+    assert matching.ExclusionReason.CREW_TOO_SMALL in result.evaluations[0].exclusions
+
+
+def test_agency_base_limits_project_travel_even_without_a_live_fix() -> None:
+    variant, area = _variant(), _area()
+    vendor = _vendor(area=area, variant=variant, phone="+919000000034", name="Far")
+    requirement = _matching_requirement(variant=variant, area=area, customer=_customer())
+    vendor.base_latitude = Decimal("17.6")
+    vendor.base_longitude = Decimal("78.4")
+    vendor.travel_radius_km = 5
+    vendor.save()
+    result = matching.evaluate_candidates(requirement=requirement)
+    assert matching.ExclusionReason.TRAVEL_NOT_FEASIBLE in result.evaluations[0].exclusions
+    vendor.travel_radius_km = 15
+    vendor.save()
+    assert matching.evaluate_candidates(requirement=requirement).ordered == (vendor,)
 
 
 def test_same_day_request_uses_the_whole_chosen_day_for_travel(

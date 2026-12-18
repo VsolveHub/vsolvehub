@@ -2,7 +2,6 @@
 
 import secrets
 from datetime import datetime, timedelta
-from math import floor
 from typing import Any
 from uuid import UUID
 
@@ -86,6 +85,14 @@ def get_customer_coin_balances(user: User) -> dict[str, Any]:
         .values_list("available_at", flat=True)
         .first()
     )
+    next_pending_coins = 0
+    if next_pending is not None:
+        next_pending_coins = (
+            pending_rows.filter(available_at=next_pending).aggregate(total=Sum("locked_coins"))[
+                "total"
+            ]
+            or 0
+        )
 
     return {
         "spendable_coins": spendable,
@@ -93,6 +100,7 @@ def get_customer_coin_balances(user: User) -> dict[str, Any]:
         "locked_coins": locked,
         "pending_coins": pending,
         "next_pending_available_at": next_pending,
+        "next_pending_coins": next_pending_coins,
         "expiring_soon_coins": expiring_soon,
     }
 
@@ -107,7 +115,7 @@ def calculate_coin_burn(
     policy = get_active_burn_policy()
 
     # Server math per §2.1
-    max_burn_paise = floor(order_payable_paise * policy.max_burn_percent / 100)
+    max_burn_paise = order_payable_paise * policy.max_burn_percent // 100
     max_burn_coins = max_burn_paise // policy.coin_value_paise if policy.coin_value_paise > 0 else 0
 
     applied_coins = max(0, min(requested_coins, spendable_coins, max_burn_coins))
@@ -468,6 +476,59 @@ def capture_coins(*, payment_attempt_id: UUID) -> None:
             if grant.spendable_coins == 0 and grant.locked_coins == 0:
                 grant.status = CoinGrant.Status.EXHAUSTED
             grant.save(update_fields=("burned_coins", "status"))
+
+
+@transaction.atomic
+def return_coins(*, payment_attempt_id: UUID, coins: int) -> int:
+    """Give back coins burned on a refunded payment. Returns how many were given back.
+
+    They return to the grants they came from, the one that expires last first, and keep that
+    grant's expiry date. Coins of a grant that has expired since, or that was taken back, are
+    not returned.
+    """
+    if coins <= 0:
+        return 0
+    moves = CoinTransaction.objects.filter(
+        payment_attempt_id=payment_attempt_id,
+        kind__in=(CoinTransaction.Kind.BURN, CoinTransaction.Kind.RETURN),
+        grant__isnull=False,
+    )
+    #: Coins of each grant still burned on this payment (burns are negative, returns positive).
+    burned = {
+        row["grant_id"]: -row["total"]
+        for row in moves.order_by().values("grant_id").annotate(total=Sum("amount"))
+    }
+    now = timezone.now()
+    remaining = coins
+    returned = 0
+    for grant in (
+        CoinGrant.objects.select_for_update()
+        .filter(id__in=burned)
+        .order_by(F("expires_at").desc(nulls_first=True), "-created_at")
+    ):
+        take = min(remaining, burned[grant.id])
+        if take <= 0:
+            continue
+        remaining -= take
+        if grant.expires_at is not None and grant.expires_at <= now:
+            continue
+        if grant.status not in (CoinGrant.Status.UNLOCKED, CoinGrant.Status.EXHAUSTED):
+            continue
+        grant.spendable_coins += take
+        grant.burned_coins -= take
+        grant.status = CoinGrant.Status.UNLOCKED
+        grant.save(update_fields=("spendable_coins", "burned_coins", "status"))
+        CoinTransaction.objects.create(
+            customer_id=grant.customer_id,
+            grant=grant,
+            amount=take,
+            kind=CoinTransaction.Kind.RETURN,
+            status=CoinTransaction.Status.CAPTURED,
+            payment_attempt_id=payment_attempt_id,
+            notes="Returned with a refund",
+        )
+        returned += take
+    return returned
 
 
 @transaction.atomic

@@ -644,6 +644,11 @@ _TEMPLATES: dict[str, tuple[str, str]] = {
         "You are offline now",
         "{reason} Open the app and go online to get jobs again.",
     ),
+    # Online in the background, but no location has arrived for a while (`presence`).
+    "partner_location_refresh": (
+        "Refresh your location",
+        "Open VSolveHub to continue receiving nearby jobs.",
+    ),
     "account_deletion_cancelled": (
         "Your account is staying",
         "You signed in again, so we cancelled your account deletion. Nothing was removed.",

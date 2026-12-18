@@ -10,6 +10,8 @@
     "./native": "./src/native.ts",
     "./partner-work": "./src/partner-work.ts",
     "./partner-work-picker": "./src/partner-work-picker.ts",
+    "./partner-coverage": "./src/partner-coverage.ts",
+    "./partner-preferences": "./src/partner-preferences.ts",
     "./partner-hours": "./src/partner-hours.ts",
     "./partner-areas": "./src/partner-areas.ts",
     "./partner-readiness": "./src/partner-readiness.ts"

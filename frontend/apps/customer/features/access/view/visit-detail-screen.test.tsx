@@ -61,7 +61,7 @@ const baseState: Schemas["VisitPlanState"] = {
         display_name: "Anil Kumar",
         business_type: "Professional",
         is_verified: true,
-        experience_years: 5,
+        experience_band: "", experience_years: 5,
         photo_url: null,
       },
       fee_paise: 4950,

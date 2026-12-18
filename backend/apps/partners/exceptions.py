@@ -213,6 +213,34 @@ class PartnerPresenceError(PartnerDomainError):
         )
 
 
+class PartnerPresenceEndedError(PartnerDomainError):
+    """The online session is over, so the app stops reporting and offers a fresh Go Online.
+
+    `details.end_reason` says why (`MISSED_OFFERS`, `PRESENCE_EXPIRED`, `SUSPENDED`, ...), so the
+    app can tell the Partner the real reason instead of a generic message. It is null when the
+    session id is not one of this Partner's sessions at all.
+    """
+
+    def __init__(self, end_reason: str | None) -> None:
+        super().__init__(
+            code="partner_presence_ended",
+            message="This online session has expired. Go online again.",
+            status_code=409,
+            api_details={"end_reason": end_reason},
+        )
+
+
+class PartnerLocationStaleError(PartnerDomainError):
+    """Going online with a fix that is too old, or from a clock running ahead of the server."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="partner_location_stale",
+            message="Your location is out of date. Refresh it and try again.",
+            status_code=409,
+        )
+
+
 class PartnerScheduleError(PartnerDomainError):
     def __init__(self, message: str) -> None:
         super().__init__(

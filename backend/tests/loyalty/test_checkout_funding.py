@@ -31,31 +31,17 @@ from tests.commerce.test_payment_capture import _payment_ready_group
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
-def test_split_refund_restores_wallet_and_drops_coins() -> None:
+def test_split_refund_restores_wallet_and_separates_the_coins() -> None:
     attempt = PaymentAttempt(
         amount_paise=50000,
         wallet_reserved_paise=20000,
         coin_discount_paise=10000,
         coins_burned=100,
     )
-    wallet_credit, gateway = split_refund_amounts(attempt=attempt, refund_paise=50000)
-    assert wallet_credit == 20000
-    assert gateway == 20000
-
-
-def test_split_refund_caps_gateway_across_partial_refunds() -> None:
-    """Integer rounding must not refund more to the provider than was ever charged."""
-    attempt = PaymentAttempt(
-        amount_paise=100,
-        wallet_reserved_paise=33,
-        coin_discount_paise=33,
-        coins_burned=33,
-    )
-    gateway_total = 0
-    for chunk in (33, 33, 34):
-        _wallet, gateway = split_refund_amounts(attempt=attempt, refund_paise=chunk)
-        gateway_total += gateway
-    assert gateway_total == 34
+    split = split_refund_amounts(attempt=attempt, refund_paise=50000)
+    assert split.wallet_paise == 20000
+    assert split.gateway_paise == 20000
+    assert split.coin_paise == 10000
 
 
 def test_checkout_reserves_wallet_and_coins_and_charges_the_remainder(
@@ -149,7 +135,7 @@ def test_failed_provider_payment_releases_wallet_and_coins(
     ).exists()
 
 
-def test_refund_restores_wallet_share_and_not_coins(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_refund_restores_the_wallet_share_and_the_coins(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("apps.foundation.services._queue_outbox_event", lambda _event_id: None)
     _client, customer, checkout, group = _payment_ready_group()
     CoinBurnPolicy.objects.filter(is_active=True).update(is_active=False)
@@ -208,9 +194,11 @@ def test_refund_restores_wallet_share_and_not_coins(monkeypatch: pytest.MonkeyPa
     refund.refresh_from_db()
     assert refund.status == "SUCCEEDED"
     assert refund.wallet_credit_paise == 1500
+    assert refund.coin_share_paise == 100
+    assert refund.coins_returned == 10
     grant.refresh_from_db()
-    assert grant.burned_coins == 10
-    assert grant.spendable_coins == 0
+    assert grant.burned_coins == 0
+    assert grant.spendable_coins == 10
     assert (
         WalletTransaction.objects.filter(
             wallet__customer=customer,

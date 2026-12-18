@@ -211,7 +211,7 @@ def simulate_capture(*, attempt_id: UUID, customer_id: UUID) -> Order | None:
     payment = FakePaymentProvider.record_payment(
         provider_payment_id=f"fake_pay_{attempt.id.hex}",
         provider_order_id=attempt.provider_order_id,
-        amount_paise=attempt.amount_paise,
+        amount_paise=attempt.gateway_amount_paise,
         currency=attempt.currency,
     )
     return apply_provider_payment(payment=payment, provider_code=FakePaymentProvider.code)

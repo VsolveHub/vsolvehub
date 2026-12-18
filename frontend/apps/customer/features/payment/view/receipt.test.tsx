@@ -60,7 +60,7 @@ const paidGroup = group({
       id: "unit-1",
       status: "BOOKED",
       starts_at: "2026-11-30T04:30:00Z",
-      professional: { display_name: "Ravi K.", headline: "Carpenter", experience_years: 6 },
+      professional: { display_name: "Ravi K.", headline: "Carpenter", experience_band: "", experience_years: 6 },
       lines: [
         unitLine({ id: "service", label: "Cupboard / Hinge Repair x 1", amount: money(29900) }),
         unitLine({ id: "top-up", kind: "MINIMUM_VISIT_ADJUSTMENT", label: "Minimum visit charge top-up", amount: money(0) }),

@@ -1,6 +1,6 @@
 """P0-4: an advance visit must go to a free Partner when the top-ranked one is already booked.
 
-Ranking is a stable sort on Partner UUID, so the same Partner heads every pool. The grid and the
+Partner UUID breaks ties on distance and workload. The grid and the
 planner both exclude a Partner who already holds a live reservation for the slot — which is why a
 second Customer is shown the slot at all — but dispatch ranking used to ignore reservations. It
 offered the slot to the busy Partner first, `directly_assign` hit the reservation exclusion
@@ -8,15 +8,20 @@ constraint, and the `IntegrityError` it swallowed had already poisoned the surro
 transaction: the whole dispatch rolled back and the group sat in `CONFIRMED` until it expired.
 """
 
+from datetime import timedelta
+from decimal import Decimal
 from http import HTTPStatus
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.assignments.models import AssignmentAttempt, Reservation
 from apps.assignments.ranking import ExclusionReason, evaluate_unit_candidates
 from apps.carts.models import BookingGroup, CheckoutSession
 from apps.identity.models import User
+from apps.partners.dispatch import SCHEDULED_CONSENT_PURPOSE
+from apps.partners.models import PartnerConsent
 from tests.assignments.test_group_dispatch import _checkout, _quote
 from tests.carts.test_fulfilment_planning import (
     _add_item,
@@ -105,3 +110,56 @@ def test_a_units_own_hold_does_not_exclude_its_partner() -> None:
     )
 
     assert ExclusionReason.ALREADY_BOOKED not in evaluation.exclusions
+
+
+def test_scheduled_assignment_respects_radius_pause_and_instant_only() -> None:
+    client, _customer, address, version = _customer_context()
+    partners = [
+        _partner(suffix=str(n), variant_slugs=("switch-socket-repair",)) for n in range(211, 216)
+    ]
+    distant, paused, instant, unagreed, ready = partners
+    # Hours, area and service all match, but the agreement to automatic scheduled jobs is gone.
+    PartnerConsent.objects.filter(partner=unagreed, purpose=SCHEDULED_CONSENT_PURPOSE).update(
+        withdrawn_at=timezone.now()
+    )
+    distant.base_latitude = Decimal("17.900")
+    distant.base_longitude = Decimal("78.354")
+    distant.travel_radius_km = 5
+    distant.save()
+    paused.scheduled_paused = True
+    paused.save()
+    instant.instant_only = True
+    instant.save()
+    group = _book_same_slot(client, cart_version=version, address_id=address, key="radius")
+    hold = Reservation.objects.get(fulfilment_unit__booking_group=group)
+    assert hold.partner_id == ready.pk
+    # Operations sees why each was skipped, not a generic "unavailable".
+    exclusions = {
+        item.partner.pk: item.exclusions
+        for item in evaluate_unit_candidates(hold.fulfilment_unit).evaluations
+    }
+    for skipped in (paused, instant, unagreed):
+        assert ExclusionReason.NOT_ACCEPTING_SCHEDULED in exclusions[skipped.pk]
+
+
+def test_same_band_scheduled_work_rotates_even_if_the_next_slot_is_free() -> None:
+    client, _customer, address, version = _customer_context()
+    partners = [
+        _partner(suffix=str(n), variant_slugs=("switch-socket-repair",)) for n in (221, 222)
+    ]
+    group = _book_same_slot(client, cart_version=version, address_id=address, key="rotation")
+    first = Reservation.objects.get(fulfilment_unit__booking_group=group)
+    other = next(p for p in partners if p.id != first.partner_id)
+    second_client, second_address, second_version = _second_customer()
+    cart = _add_item(second_client, slug="switch-socket-repair", cart_version=second_version)
+    later = group.units.get().requested_start + timedelta(hours=4)
+    plan = _plan(
+        second_client, address_id=second_address, cart_version=int(cart["version"]), starts_at=later
+    )["plans"][0]
+    quote = _quote(second_client, plan["id"], key="rotation-quote-2")
+    checkout = _checkout(second_client, quote["id"], key="rotation-checkout-2")
+    attempt = AssignmentAttempt.objects.get(
+        fulfilment_unit__booking_group_id=checkout["booking_group"]["id"]
+    )
+    assert attempt.candidate_id == other.id
+    assert attempt.ranking_snapshot["ranked"][1]["factors"]["booked_minutes"] > 0

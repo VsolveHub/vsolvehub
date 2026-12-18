@@ -112,6 +112,7 @@ def _worth_paise(coins: int) -> int | None:
 _KIND_WORDS: dict[str, str] = {
     CoinTransaction.Kind.BURN: "Used on a booking",
     CoinTransaction.Kind.RELEASE: "Returned to your balance",
+    CoinTransaction.Kind.RETURN: "Returned (booking refunded)",
     CoinTransaction.Kind.EXPIRE: "Expired",
     CoinTransaction.Kind.CANCEL: "Cancelled (booking refunded)",
     CoinTransaction.Kind.REVERSE: "Reversed by V Solve Hub",

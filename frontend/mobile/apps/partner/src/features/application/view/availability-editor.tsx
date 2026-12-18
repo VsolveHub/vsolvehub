@@ -1,5 +1,7 @@
 // Ported from frontend/apps/partner/features/application/view/availability-editor.tsx
-import { Badge, Button, Dialog, Input, Text, useT } from "@vsolve/mobile-ui";
+import { simpleWeek, suggestedWeek, toggleDay, validClock } from "@vsolve/query/partner-hours";
+import { Choice } from "./choice";
+import { Badge, Button, Dialog, Input, Text, TouchTimePicker, useT } from "@vsolve/mobile-ui";
 import { useRouter } from "expo-router";
 import { Clock, Edit2, Plus, Trash2 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -25,7 +27,18 @@ export interface AvailabilityEditorProps {
   areas: readonly ServiceAreaOption[];
   initialPeriods: readonly DraftPeriod[];
   /** Saves the hours; `onSaved` runs only once the server has accepted them. */
-  onSave: (periods: readonly DraftPeriod[], onSaved?: () => void) => void;
+  /** `agreeing`: the partner ticked the scheduled-jobs agreement here (contract 1.143.0). */
+  onSave: (
+    periods: readonly DraftPeriod[],
+    instantOnly: boolean,
+    edited: boolean,
+    agreeing: boolean,
+  ) => Promise<void>;
+  instantOnly?: boolean;
+  /** The partner already holds the current agreement (`scheduled_consent_at` is set). */
+  agreed?: boolean;
+  exempt?: boolean;
+  missing?: boolean;
   isSaving?: boolean;
   saveError?: string | null;
   /** The step before and after this one, for the layout's Back and Continue buttons. */
@@ -57,18 +70,41 @@ export function AvailabilityEditor({
   nextHref,
   nextStepName,
   differed = false,
+  instantOnly = false,
+  agreed = false,
+  exempt = false,
+  missing = false,
   standalone = false,
 }: AvailabilityEditorProps) {
   const t = useT();
+  const dayKeys = WEEKDAYS.map(day => "apply.schedule.weekday." + day.toLowerCase());
   const router = useRouter();
   const { registerDock } = useApplyDock();
   const [baseline, setBaseline] = useState<readonly DraftPeriod[]>(initialPeriods);
-  const [periods, setPeriods] = useState<DraftPeriod[]>([...initialPeriods]);
+  const areaId = areas[0]?.id;
+  const [periods, setPeriods] = useState<DraftPeriod[]>(() =>
+    initialPeriods.length || !areaId || exempt ? [...initialPeriods] : suggestedWeek(areaId));
+  const [clock, setClock] = useState<"startsAt" | "endsAt" | null>(null);
+  const [advanced, setAdvanced] = useState(!simpleWeek(initialPeriods));
+  const [mode, setMode] = useState<boolean | null>(null);
+  const onlyInstant = mode ?? instantOnly;
+  const [confirmed, setConfirmed] = useState(false);
+  // Never pre-ticked: scheduled jobs reach a partner only after they tick this themselves.
+  const [consent, setConsent] = useState(false);
+  const needsAgreement = !onlyInstant && !agreed;
+  const agreeing = needsAgreement && consent;
+  const [lastRange, setLastRange] = useState(() => periods[0]);
+  const start = periods[0]?.startsAt ?? lastRange?.startsAt ?? "";
+  const end = periods[0]?.endsAt ?? lastRange?.endsAt ?? "";
+  const invalidTime = periods.some(p => !validClock(p.startsAt) || !validClock(p.endsAt));
+  const changeTime = (part: "startsAt" | "endsAt", value: string) =>
+    setPeriods(current => current.map(p => ({ ...p, [part]: value })));
   const [observedInitial, setObservedInitial] = useState(initialPeriods);
   // A new server snapshot may update a pristine form, never a draft the partner edited.
   if (JSON.stringify(initialPeriods) !== JSON.stringify(observedInitial)) {
     setObservedInitial(initialPeriods);
     if (JSON.stringify(periods) === JSON.stringify(baseline)) {
+      setAdvanced(!simpleWeek(initialPeriods));
       setPeriods([...initialPeriods]);
       setBaseline(initialPeriods);
     }
@@ -77,25 +113,25 @@ export function AvailabilityEditor({
 
   const problems = useMemo(() => scheduleProblems(periods), [periods]);
   const hours = weeklyHours(periods);
-  const hasProblems = problems.size > 0;
-  const hasChanges = JSON.stringify(periods) !== JSON.stringify(baseline);
+  const edited = JSON.stringify(periods) !== JSON.stringify(baseline);
+  const needsConfirmation = differed && edited;
+  const skip = exempt || !areaId;
+  const hasProblems = !skip && !onlyInstant && (problems.size > 0 || invalidTime || !periods.length || (needsConfirmation && !confirmed) || (needsAgreement && !consent));
+  const hasChanges = !skip && (onlyInstant !== instantOnly || (!onlyInstant && (edited || missing || needsAgreement)));
 
-  /**
-   * Back and Continue belong to the apply layout's dock, like every other step. This screen used
-   * to draw its own row of three buttons ("Back", "Save Hours", "Review Application") under the
-   * list, which ran off the right edge of a phone, sent Back to the step after this one and let
-   * "Review Application" skip Documents. Saving now happens through Continue.
-   */
   const onCommit = useCallback(() => {
     if (hasProblems || isSaving) return;
-    if (hasChanges) onSave(periods, () => { setBaseline(periods); router.push(nextHref as never); });
-    else router.push(nextHref as never);
-  }, [hasChanges, hasProblems, isSaving, nextHref, onSave, periods, router]);
+    if (!hasChanges) return router.push(nextHref as never);
+    void onSave(periods, onlyInstant, edited, agreeing).then(() => {
+      setBaseline(periods);
+      router.push(nextHref as never);
+    }).catch(() => { /* mutation errors appear in the dock */ });
+  }, [hasChanges, hasProblems, isSaving, nextHref, onSave, periods, onlyInstant, edited, agreeing, router]);
 
   useEffect(() => {
     if (standalone) return;
     registerDock({
-      label: hasChanges ? "Save and continue" : "Continue",
+      label: t(hasChanges ? "apply.editor.saveAndContinue" : "common.continue"),
       backHref,
       nextStepName,
       onCommit,
@@ -110,7 +146,7 @@ export function AvailabilityEditor({
       requestId: null,
       fieldMessages: [],
     });
-  }, [standalone, backHref, hasChanges, hasProblems, isSaving, nextStepName, onCommit, registerDock, saveError]);
+  }, [standalone, backHref, hasChanges, hasProblems, isSaving, nextStepName, onCommit, registerDock, saveError, t]);
 
   useEffect(() => {
     return () => registerDock(null);
@@ -181,13 +217,12 @@ export function AvailabilityEditor({
       setPeriods([]);
       return;
     }
-    // Every selected area, because Django needs hours for each one before it accepts the
-    // application. It used to fill only the first.
+    // ScheduleStep expands this one week across the selected areas on save.
     const stamp = Date.now();
     setPeriods(
       presetPeriods(
         type,
-        areas.map((area) => area.id),
+        [areas[0]!.id],
       ).map((period) => ({
         ...period,
         key: `preset-${period.serviceAreaId}-${period.weekday}-${stamp}`,
@@ -195,10 +230,10 @@ export function AvailabilityEditor({
     );
   }
 
-  if (areas.length === 0) {
+  if (skip) {
     return (
       <Text className="rounded-control border border-line bg-surface p-4 text-sm text-text-secondary">
-        {t("apply.schedule.noHoursNeededYet")}
+        {t(areaId ? "prefs.exempt" : "apply.schedule.noHoursNeededYet")}
       </Text>
     );
   }
@@ -209,6 +244,42 @@ export function AvailabilityEditor({
         {saveError && <Text accessibilityRole="alert" className="text-danger-text">{saveError}</Text>}
         <Button disabled={hasProblems || isSaving} loading={isSaving} onPress={onCommit}>{t("apply.editor.saveAndContinue")}</Button>
       </View>}
+      <View className="flex flex-row flex-wrap gap-2">
+        <Choice selected={!onlyInstant} label={t("prefs.scheduled")} disabled={isSaving} onPress={() => setMode(false)} />
+        <Choice selected={onlyInstant} label={t("prefs.instant")} disabled={isSaving} onPress={() => setMode(true)} />
+      </View>
+      <Text className="rounded-control bg-action-surface p-3 text-sm text-text">{t(onlyInstant ? "prefs.instantNote" : "prefs.commit")}</Text>
+      {!onlyInstant && <>
+      {agreed ? (
+        <Text className="text-sm text-text-secondary">{t("prefs.agreed")}</Text>
+      ) : (
+        <View className="gap-1">
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: consent, disabled: isSaving }}
+            accessibilityLabel={t("prefs.agree")}
+            disabled={isSaving}
+            onPress={() => setConsent(!consent)}
+            className={
+              consent
+                ? "min-h-11 flex-row items-start gap-3 rounded-control border border-action bg-selected-surface p-3"
+                : "min-h-11 flex-row items-start gap-3 rounded-control border border-line bg-surface p-3"
+            }
+          >
+            <View
+              className={
+                consent
+                  ? "mt-0.5 h-5 w-5 items-center justify-center rounded border border-action bg-action"
+                  : "mt-0.5 h-5 w-5 rounded border border-line-strong"
+              }
+            >
+              {consent ? <Text className="text-xs text-action-text">✓</Text> : null}
+            </View>
+            <Text className="flex-1 text-sm text-text">{t("prefs.agree")}</Text>
+          </Pressable>
+          {!consent && <Text className="text-xs text-text-secondary">{t("prefs.agreeNeeded")}</Text>}
+        </View>
+      )}
       {differed ? (
         <Text
           accessibilityLiveRegion="polite"
@@ -220,10 +291,42 @@ export function AvailabilityEditor({
       <View className="flex-row items-center justify-between">
         <Text className="text-sm font-bold text-navy-900">{t("apply.schedule.weeklySchedule")}</Text>
         <Badge tone={hours > 0 ? "success" : "neutral"} className="font-bold">
-          {hours === 0 ? "No hours set" : `${hours} hrs / week`}
+          {hours === 0 ? t("apply.schedule.noHoursSet") : t("apply.schedule.hoursPerWeek", { hours })}
         </Badge>
       </View>
 
+      {needsConfirmation && <Choice label={t("prefs.replace")} selected={confirmed} onPress={() => setConfirmed(!confirmed)} />}
+      {!advanced ? (
+        <View className="flex flex-col gap-4">
+          <View className="flex flex-row flex-wrap gap-2">
+            {dayKeys.map((key, weekday) => (
+              <Choice key={key} label={t(key)} disabled={isSaving}
+                selected={periods.some(p => p.weekday === weekday)}
+                onPress={() => {
+                  setLastRange(periods[0] ?? lastRange);
+                  setPeriods(toggleDay(periods, weekday, areaId, start, end));
+                }} />
+            ))}
+          </View>
+          {periods.length === 0 ? <Text className="text-sm text-danger-text">{t("prefs.day")}</Text> :
+          <View className="flex flex-row gap-3">
+            {(["startsAt", "endsAt"] as const).map(part => (
+              <View key={part} className="flex flex-1 flex-col gap-1">
+                <Text className="text-sm font-semibold">{t("apply.schedule.modal." + part)}</Text>
+                <Button variant="outline" disabled={isSaving} onPress={() => setClock(part)}>
+                  {part === "startsAt" ? start : end}
+                </Button>
+                <TouchTimePicker fullDay open={clock === part} title={t("apply.schedule.modal." + part)}
+                  onOpenChange={visible => setClock(visible ? part : null)} value={part === "startsAt" ? start : end}
+                  onChange={value => { changeTime(part, value); setClock(null); }} />
+              </View>
+            ))}
+          </View>}
+          {(invalidTime || problems.size > 0) && <Text className="text-sm text-danger-text">{t("prefs.invalid")}</Text>}
+          <Button variant="outline" onPress={() => setAdvanced(true)}>{t("prefs.advanced")}</Button>
+        </View>
+      ) : <>
+      {simpleWeek(periods) && periods.length > 0 && <Button variant="outline" onPress={() => setAdvanced(false)}>{t("prefs.simple")}</Button>}
       <View className="flex-row flex-wrap items-center gap-2">
         <Pressable
           accessibilityRole="button"
@@ -341,7 +444,7 @@ export function AvailabilityEditor({
             <Button variant="outline" onPress={() => setModalShift(null)}>
               {t("common.cancel")}
             </Button>
-            <Button onPress={saveModalShift}>{t("apply.schedule.modal.saveShift")}</Button>
+            <Button disabled={!modalShift || !validClock(modalShift.startsAt) || !validClock(modalShift.endsAt)} onPress={saveModalShift}>{t("apply.schedule.modal.saveShift")}</Button>
           </View>
         }
       >
@@ -410,6 +513,8 @@ export function AvailabilityEditor({
           </View>
         ) : null}
       </Dialog>
+      </>}
+      </>}
 
     </View>
   );

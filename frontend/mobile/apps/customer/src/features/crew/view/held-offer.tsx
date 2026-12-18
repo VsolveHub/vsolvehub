@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import type { BookingView } from "../adapters";
-import { payLabel, type HeldOfferMoment } from "../model/held-offer";
+import type { HeldOfferMoment } from "../model/held-offer";
 import { PriceSummary } from "./price-summary";
 
 /**
@@ -37,7 +37,7 @@ export function HeldOfferCard({ booking, crewName }: { booking: BookingView; cre
           leadDayReceiptLabel={booking.leadDayReceiptLabel}
           headcount={booking.headcount}
           days={booking.days}
-          feeLabel="Pay now"
+          feeLabel="Booking fee"
           tone="success"
         />
       </View>
@@ -97,6 +97,9 @@ export function HeldOfferPanel({
   onPay,
   onResumePending,
   termsNotice,
+  payBox,
+  payText,
+  payDisabled,
 }: {
   booking: BookingView;
   crewName: string | null;
@@ -107,6 +110,10 @@ export function HeldOfferPanel({
   onResumePending: () => void;
   /** "By paying, you agree to …", under the Pay button. */
   termsNotice?: ReactNode;
+  /** Coupon, V Coins and To pay, above the Pay button. */
+  payBox: ReactNode;
+  payText: string;
+  payDisabled: boolean;
 }) {
   if (moment === "ended") return <HoldEndedNotice />;
 
@@ -117,9 +124,10 @@ export function HeldOfferPanel({
         <ConfirmingPayment canResume={canResumePendingFee} isResuming={isPaymentPending} onResume={onResumePending} />
       ) : (
         <View>
-          <View className="flex-row">
-            <Button onPress={onPay} loading={isPaymentPending} loadingLabel="Starting your payment">
-              {payLabel(moment, booking.bookingFeeLabel)}
+          {payBox}
+          <View className="mt-3 flex-row">
+            <Button onPress={onPay} disabled={payDisabled} loading={isPaymentPending} loadingLabel="Starting your payment">
+              {payText}
             </Button>
           </View>
           <Text className="mt-2 text-xs leading-5 text-text-secondary">Not now — hold lapses, ₹0 charged</Text>

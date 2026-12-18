@@ -125,7 +125,7 @@ describe("BookingGroupRow", () => {
           units: [
             unit({
               booking_status: "COMPLETION_SUBMITTED",
-              professional: { display_name: "Rohith", headline: "", experience_years: 1 },
+              professional: { display_name: "Rohith", headline: "", experience_band: "", experience_years: 1 },
             }),
           ],
         })}
@@ -145,7 +145,7 @@ describe("BookingGroupRow", () => {
             unit({ booking_status: "COMPLETION_SUBMITTED" }),
             unit({
               booking_status: "ARRIVED",
-              professional: { display_name: "Rohith", headline: "", experience_years: 1 },
+              professional: { display_name: "Rohith", headline: "", experience_band: "", experience_years: 1 },
             }),
           ],
         })}

@@ -1,7 +1,8 @@
 "use client";
 
+import { experienceLabel, scheduleSummary } from "@vsolve/query/partner-preferences";
 import { ApiRequestError, type Schemas } from "@vsolve/api-client";
-import { Badge, Button, ErrorState, Skeleton, buttonStyles, useT } from "@vsolve/ui";
+import { useTranslator, Badge, Button, ErrorState, Skeleton, buttonStyles, useT } from "@vsolve/ui";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -104,6 +105,7 @@ function ReviewForm({
   requiredConsents: readonly ConsentDocument[];
   areaNames: ReadonlyMap<string, string>;
 }) {
+  const { locale } = useTranslator();
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
@@ -163,6 +165,7 @@ function ReviewForm({
     }
   }
 
+  const timing = scheduleSummary(availability, application.service_area_ids, application.service_area_ids.map(id => areaNames.get(id) ?? ""), t);
   const hoursSet = application.service_area_ids.filter((areaId) =>
     (availability?.rules ?? []).some((rule) => rule.service_area_id === areaId && rule.is_active),
   ).length;
@@ -177,7 +180,7 @@ function ReviewForm({
             <EmployerRows application={application} editable={editable} />
           ) : (
             <SummaryRow label={t("apply.steps.about")} href={editable ? "/apply/about" : null}>
-              {application.display_name || t("apply.review.notSet")}
+              {[application.display_name || t("apply.review.notSet"), !listing && experienceLabel(application, locale)].filter(Boolean).join(" · ")}
             </SummaryRow>
           )}
           {listing ? null : (
@@ -187,10 +190,11 @@ function ReviewForm({
           )}
           {listing ? null : (
             <SummaryRow label={t("apply.steps.areas")} href={editable ? "/apply/areas" : null}>
+              {application.travel_radius_km && <p>{t("prefs.km", { km: application.travel_radius_km })}</p>}
               {application.service_area_ids.length > 0 ? (
                 <div className="flex flex-col gap-1">
                   <span>
-                    {application.service_area_ids
+                    {application.base_postal_code || application.service_area_ids
                       .map((id) => areaNames.get(id) ?? id.slice(0, 8))
                       .join(", ")}
                   </span>
@@ -215,13 +219,23 @@ function ReviewForm({
           )}
           {listing ? null : (
             <SummaryRow label={t("apply.steps.schedule")} href={editable ? "/apply/schedule" : null}>
-              {application.service_area_ids.length === 0 &&
+              {application.instant_only && application.service_variant_ids.length > 0
+                ? t("prefs.instantNote")
+                : application.service_area_ids.length > 0 && application.working_hours_required === false
+                ? t("prefs.exempt")
+                : application.service_area_ids.length === 0 &&
               (application.requested_postal_codes?.length ?? 0) > 0
                 ? t("apply.review.summary.hoursNotNeededYet")
                 : t("apply.review.summary.hours", {
                     set: hoursSet,
                     total: application.service_area_ids.length,
                   })}
+              {application.working_hours_required && timing ? " · " + timing : null}
+              {application.working_hours_required ? (
+                <p className="mt-1 text-xs text-text-secondary">
+                  {t(application.scheduled_consent_at ? "prefs.agreed" : "apply.requirements.scheduledConsent")}
+                </p>
+              ) : null}
             </SummaryRow>
           )}
           <SummaryRow label={t("apply.steps.documents")} href={editable ? "/apply/documents" : null}>

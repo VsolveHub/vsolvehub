@@ -6,7 +6,14 @@ import { type MutableRefObject, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 
 import { isApiRequestError } from "@vsolve/api-client";
-import { useAuthStore, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
+import {
+  isPaymentPreviewChanged,
+  usePaymentBox,
+  type PaymentFunding,
+  type PaymentReference,
+} from "@vsolve/query/native";
+import { getApiClient, useAuthStore, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
+import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
 import { useCustomerProfile } from "@/features/account/queries";
 import { preferredAddressId, useAddresses } from "@/features/addresses/queries";
 import { CustomerLoginSheet } from "@/features/session/customer-login-sheet";
@@ -171,9 +178,27 @@ export function RentalBookPanel({
   const platformFeePaise = Math.floor((rentalChargePaise * feePercent) / 100);
   const totalDuePaise = rentalChargePaise + platformFeePaise + depositPaise;
 
+  const overlap = checkDateOverlap(startDate, endDate, asset.reserved_ranges);
+  const dateAwareUnavailable = Boolean(overlap) && !permanentlyOutOfStock;
+  const blockBooking = permanentlyOutOfStock || dateAwareUnavailable;
+
+  // Self pickup is paid at booking, so the coupon and V Coins are chosen here. A delivery is
+  // paid later, when the customer accepts the owner's transport price.
+  const reference: PaymentReference | null =
+    authStatus === "signedIn" && mode === "PICKUP" && !blockBooking && endDate > startDate
+      ? {
+          kind: "SELF_PICKUP_RENTAL",
+          asset_id: asset.id,
+          start_date: startDate,
+          end_date: endDate,
+          quantity: clampedQty,
+        }
+      : null;
+  const box = usePaymentBox(getApiClient(), reference);
+
   const completeOrOpenCheckout = useCompleteOrOpenCheckout();
   const mutation = useMutation({
-    mutationFn: () => {
+    mutationFn: (funding: PaymentFunding | undefined) => {
       const deliveryAddress =
         mode === "DELIVERY" && selectedAddress
           ? deliveryAddressFrom(selectedAddress, contactPhone)
@@ -187,6 +212,7 @@ export function RentalBookPanel({
         ...(deliveryAddress ? { delivery_address: deliveryAddress } : {}),
         notes,
         quantity: clampedQty,
+        funding,
       });
     },
     onSuccess: async (booking) => {
@@ -199,7 +225,9 @@ export function RentalBookPanel({
 
         if (attemptId) {
           const result = await completeOrOpenCheckout(String(attemptId));
-          if (result.mode === "pending") {
+          if (result.attempt.status === "CAPTURED") {
+            toast.notify("Paid. Nothing was left to pay.", "success");
+          } else if (result.mode === "pending") {
             toast.notify("Booking created and unpaid (Pending). Payment is still preparing — open My Rentals shortly to pay.", "info");
           } else {
             toast.notify("Payment submitted. Waiting for Razorpay capture — booking stays Pending until then.", "success");
@@ -218,6 +246,11 @@ export function RentalBookPanel({
     onError: async (err: unknown) => {
       await queryClient.invalidateQueries({ queryKey: ["rental-asset"] });
       await queryClient.invalidateQueries({ queryKey: ["my-rentals"] });
+
+      if (isPaymentPreviewChanged(err)) {
+        void box.refresh();
+        return;
+      }
 
       const code = isApiRequestError(err) ? err.code : undefined;
       const httpStatus = isApiRequestError(err)
@@ -242,10 +275,6 @@ export function RentalBookPanel({
       );
     },
   });
-
-  const overlap = checkDateOverlap(startDate, endDate, asset.reserved_ranges);
-  const dateAwareUnavailable = Boolean(overlap) && !permanentlyOutOfStock;
-  const blockBooking = permanentlyOutOfStock || dateAwareUnavailable;
 
   const handleStartDateChange = (nextStart: string) => {
     setStartDate(nextStart);
@@ -292,10 +321,15 @@ export function RentalBookPanel({
       setLoginOpen(true);
       return;
     }
-    mutation.mutate();
+    if (reference === null) {
+      mutation.mutate(undefined);
+      return;
+    }
+    if (box.funding !== null) mutation.mutate(box.funding);
   };
 
-  const submitDisabled = mutation.isPending || isProcessing || blockBooking;
+  const submitDisabled =
+    mutation.isPending || isProcessing || blockBooking || (reference !== null && box.funding === null);
   const submitPending = mutation.isPending || isProcessing;
   const submitLabel = isProcessing
     ? "Opening payment…"
@@ -764,17 +798,27 @@ export function RentalBookPanel({
           </Text>
         </View>
 
-        <View className="border-t border-warm-200 pt-2 flex-row justify-between items-center">
-          <Text className="text-sm font-extrabold text-navy-900">Total Payable</Text>
-          <Text className="text-base font-extrabold text-action-strong tabular-nums">
-            {formatPaise(totalDuePaise)}
-          </Text>
-        </View>
+        {/* With the pay box below, the total is its server-priced "To pay". */}
+        {reference === null ? (
+          <View className="border-t border-warm-200 pt-2 flex-row justify-between items-center">
+            <Text className="text-sm font-extrabold text-navy-900">Total Payable</Text>
+            <Text className="text-base font-extrabold text-action-strong tabular-nums">
+              {formatPaise(totalDuePaise)}
+            </Text>
+          </View>
+        ) : null}
 
         <Text className="mt-1 text-[11px] text-text-secondary leading-snug">
           The security deposit is 100% refundable upon return after condition check.
         </Text>
       </View>
+
+      {reference ? (
+        <View>
+          {isPaymentPreviewChanged(mutation.error) ? <AmountChangedNotice /> : null}
+          <PayBox box={box} reference={reference} />
+        </View>
+      ) : null}
 
       {/* Submit Button */}
       {!hideSubmitButton ? (

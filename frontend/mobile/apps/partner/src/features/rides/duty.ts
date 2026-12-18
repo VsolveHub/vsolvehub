@@ -4,10 +4,14 @@
  */
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
-import * as Location from "expo-location";
 
-import { LOCATION_OPTIONS, RIDES_LOCATION_TASK, stopLocationTask } from "./location-task";
-import { saveClockOffset } from "./model/clock";
+import { saveClockOffset } from "@/features/location/clock";
+import { attachLocationConsumer, detachLocationConsumer } from "@/features/location/tracking";
+
+import { stopLocationTask } from "./location-task";
+
+// The location switch helpers are shared with Services; the Rides screens keep importing them here.
+export { locationSwitchOn, turnOnLocation } from "@/features/location/device";
 
 export const START_FAILED_MESSAGE = "Couldn't start location. Try again.";
 
@@ -16,36 +20,6 @@ async function serverStop(): Promise<void> {
     await request(() => getApiClient().POST("/api/v1/partner/rides/duty/stop/"));
   } catch {
     // The 2-minute no-ping rule on the server ends duty anyway.
-  }
-}
-
-async function isRunning(): Promise<boolean> {
-  try {
-    return await Location.hasStartedLocationUpdatesAsync(RIDES_LOCATION_TASK);
-  } catch {
-    return false;
-  }
-}
-
-/** Whether the phone's own location switch (quick settings) is on. Unknown counts as on. */
-export async function locationSwitchOn(): Promise<boolean> {
-  try {
-    return await Location.hasServicesEnabledAsync();
-  } catch {
-    return true;
-  }
-}
-
-/**
- * Ask the phone to turn its location switch on, the way a ride app does: Android's own pop-up
- * ("Turn on device location?") and one tap on OK. Declining, or no pop-up, changes nothing: the
- * caller looks at the switch again and says what is needed.
- */
-export async function turnOnLocation(): Promise<void> {
-  try {
-    await Location.enableNetworkProviderAsync();
-  } catch {
-    // Declined (or Android could not show it).
   }
 }
 
@@ -59,7 +33,8 @@ export async function goOnDuty(): Promise<void> {
   const status = await request(() => getApiClient().POST("/api/v1/partner/rides/duty/start/"));
   await saveClockOffset(status.server_now);
   try {
-    await Location.startLocationUpdatesAsync(RIDES_LOCATION_TASK, LOCATION_OPTIONS);
+    // The shared location service, at Rides' 5-second settings (`location-task.ts`).
+    await attachLocationConsumer("rides");
   } catch {
     await serverStop();
     throw new Error(START_FAILED_MESSAGE);
@@ -82,19 +57,18 @@ export type ReconcileResult = "in_sync" | "restarted" | "stopped";
  *   `last_duty_end`.
  */
 export async function reconcileDuty(serverOnDuty: boolean): Promise<ReconcileResult> {
-  const running = await isRunning();
-  if (serverOnDuty && !running) {
+  if (serverOnDuty) {
     try {
-      await Location.startLocationUpdatesAsync(RIDES_LOCATION_TASK, LOCATION_OPTIONS);
-      return "restarted";
+      // Restarts only when the service is off or not at Rides' settings; otherwise in sync.
+      return (await attachLocationConsumer("rides")) === "unchanged" ? "in_sync" : "restarted";
     } catch {
       await serverStop();
       return "stopped";
     }
   }
-  if (!serverOnDuty && running) {
-    await stopLocationTask();
-    return "stopped";
+  try {
+    return (await detachLocationConsumer("rides")) ? "stopped" : "in_sync";
+  } catch {
+    return "in_sync";
   }
-  return "in_sync";
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import { useQueryClient } from "@tanstack/react-query";
 import { describeError, queryKeys, useCurrentSession } from "@vsolve/query";
 import {
@@ -173,7 +174,7 @@ export function PartnerUnifiedInspector({
   const displayName = application?.display_name ?? partner?.display_name ?? "Partner";
   const status = application?.status ?? partner?.application_status ?? "DRAFT";
   const version = application?.version ?? partner?.application_version ?? 1;
-  const experienceYears = application?.experience_years ?? partner?.experience_years ?? 0;
+  const experienceYears = application ? experienceLabel(application) : partner ? experienceLabel(partner) : "";
   const submittedAt = application?.submitted_at ?? partner?.submitted_at ?? null;
   const phone = partner?.phone_number ?? "";
   const track = application?.track;
@@ -346,7 +347,7 @@ export function PartnerUnifiedInspector({
                 ) : null}
                 <span className="tabular-nums">v{version}</span>
                 {track !== "EMPLOYER" ? (
-                  <span>· {experienceYears} yrs exp</span>
+                  experienceYears && <span>· {experienceYears} exp</span>
                 ) : null}
                 <span>· Submitted {formatIstShort(submittedAt)}</span>
               </div>

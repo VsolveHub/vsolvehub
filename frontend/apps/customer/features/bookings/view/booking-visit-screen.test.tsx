@@ -110,7 +110,7 @@ describe("VisitPanel", () => {
                   professional: {
                     display_name: "Carpenter Pro",
                     headline: "Bed Assembly",
-                    experience_years: 5,
+                    experience_band: "", experience_years: 5,
                   },
                   lines: [unitLine({ id: "ul-1", label: "Cupboard / Hinge Repair" })],
                 }),

@@ -10,10 +10,12 @@ arithmetic at all.
 
 import re
 from datetime import UTC, datetime
+from uuid import UUID
 
 from django.conf import settings
 
-from apps.commerce.models import TaxDocument, TaxDocumentLine
+from apps.commerce.models import PaymentAttempt, Refund, TaxDocument, TaxDocumentLine
+from apps.loyalty.models import CouponUse
 from apps.pricing.tax import split_cgst_sgst
 
 from .money import format_money
@@ -59,6 +61,84 @@ def _tax_note(line: TaxDocumentLine, *, registered: bool) -> str:
     return f"includes {format_money(line.tax_paise)} tax"
 
 
+def how_you_paid_lines(payment_attempt_id: UUID | None) -> tuple[DocumentLine, ...]:
+    """Coupon, V Coins, wallet and the online part of one payment.
+
+    Empty when the payment used none of the first three: "Paid online" alone would only repeat
+    the total, and receipts from before coupons stay exactly as they were.
+    """
+    if payment_attempt_id is None:
+        return ()
+    attempt = PaymentAttempt.objects.filter(id=payment_attempt_id).first()
+    if attempt is None or not (
+        attempt.coupon_discount_paise
+        or attempt.coin_discount_paise
+        or attempt.wallet_reserved_paise
+    ):
+        return ()
+    lines: list[DocumentLine] = []
+    if attempt.coupon_discount_paise:
+        use = CouponUse.objects.filter(payment_attempt_id=attempt.id).first()
+        # The code as it was when the coupon was applied, not as the coupon reads today.
+        code = str(use.rule_snapshot.get("code", "")) if use else ""
+        lines.append(
+            DocumentLine(
+                label=f"Coupon {code}".strip(), amount=format_money(attempt.coupon_discount_paise)
+            )
+        )
+    if attempt.coin_discount_paise:
+        lines.append(
+            DocumentLine(
+                label=f"V Coins ({attempt.coins_burned:,})",
+                amount=format_money(attempt.coin_discount_paise),
+            )
+        )
+    lines.append(DocumentLine(label="Wallet", amount=format_money(attempt.wallet_reserved_paise)))
+    lines.append(
+        DocumentLine(label="Paid online", amount=format_money(attempt.gateway_amount_paise))
+    )
+    return tuple(lines)
+
+
+def refund_destination_lines(refund_id: object) -> tuple[DocumentLine, ...]:
+    """Where one refund went: online, wallet, V Coins given back, and any coupon share.
+
+    Empty for a refund that was simply paid back online in full.
+    """
+    if not refund_id:
+        return ()
+    refund = Refund.objects.filter(id=str(refund_id)).first()
+    if refund is None or not (
+        refund.wallet_credit_paise or refund.coupon_share_paise or refund.coin_share_paise
+    ):
+        return ()
+    online = refund.cash_paise - refund.wallet_credit_paise
+    lines = [DocumentLine(label="Refunded online", amount=format_money(online))]
+    if refund.wallet_credit_paise:
+        lines.append(
+            DocumentLine(
+                label="Refunded to wallet", amount=format_money(refund.wallet_credit_paise)
+            )
+        )
+    if refund.coin_share_paise:
+        lines.append(
+            DocumentLine(
+                label="V Coins returned",
+                amount=f"{refund.coins_returned:,} coins",
+                note="Coins that had already expired are not returned.",
+            )
+        )
+    if refund.coupon_share_paise:
+        lines.append(
+            DocumentLine(
+                label="Coupon",
+                amount=format_money(refund.coupon_share_paise),
+                note="This part was paid by your coupon, so it is not paid back as money.",
+            )
+        )
+    return tuple(lines)
+
+
 def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
     """An M1 booking invoice, from its `TaxDocument` and lines.
 
@@ -68,6 +148,12 @@ def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
     """
     order = document.order
     gstin = _issuer_gstin()
+    if document.kind == TaxDocument.Kind.CREDIT_NOTE:
+        payment_heading = "Where your refund went"
+        payment_lines = refund_destination_lines(document.tax_snapshot.get("refund_id"))
+    else:
+        payment_heading = "How you paid"
+        payment_lines = how_you_paid_lines(document.payment_attempt_id)
     lines = tuple(
         DocumentLine(
             label=_line_name(line.label, line.quantity, line.code),
@@ -91,6 +177,8 @@ def order_invoice_spec(document: TaxDocument) -> DocumentSpec:
         lines=lines,
         total_label="Total paid",
         total_amount=format_money(document.total_paise),
+        payment_heading=payment_heading,
+        payment_lines=payment_lines,
         issuer_address=issuer_address(),
         issuer_contact=issuer_contact(),
         footnote=INVOICE_FOOTNOTE if gstin else BOOKING_RECEIPT_FOOTNOTE,
@@ -162,6 +250,7 @@ def access_receipt_spec(
     context_heading: str = "",
     context_lines: tuple[DocumentLine, ...] = (),
     tax_note: str = "",
+    payment_attempt_id: UUID | None = None,
 ) -> DocumentSpec:
     """An M2 access-fee receipt: the booking fee, the A3 unlock or the A5 visit plan.
 
@@ -188,6 +277,8 @@ def access_receipt_spec(
         ),
         total_label="Paid to V Solve Hub",
         total_amount=format_money(amount_paise),
+        payment_heading="How you paid",
+        payment_lines=how_you_paid_lines(payment_attempt_id),
         issuer_address=issuer_address(),
         issuer_contact=issuer_contact(),
         context_heading=context_heading,

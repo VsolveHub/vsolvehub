@@ -100,6 +100,45 @@ function mockBooking(overrides: Partial<Schemas["RentalBooking"]> = {}): Schemas
   };
 }
 
+const PREVIEW_PATH = "/api/v1/customer/payment-preview/";
+
+function paymentPreview(toPayPaise = 300000): Schemas["PaymentPreview"] {
+  return {
+    amount_paise: toPayPaise,
+    price_paise: toPayPaise,
+    taxes_and_fee_paise: 0,
+    deposit_paise: 0,
+    payment_attempt_id: null,
+    coupon: null,
+    coupon_error: null,
+    coins: {
+      allowed: true,
+      usable_coins: 0,
+      saving_paise: 0,
+      applied_coins: 0,
+      discount_paise: 0,
+      spendable_coins: 0,
+      pending_coins: 0,
+      next_unlock_coins: 0,
+      next_unlock_at: null,
+    },
+    wallet: { allowed: false, balance_paise: 0, applied_paise: 0 },
+    to_pay_paise: toPayPaise,
+  };
+}
+
+/** Answers the pay box's preview, and `response` to every other POST. */
+function answerPosts(response: unknown, toPayPaise = 300000) {
+  client.POST.mockImplementation((path: string) =>
+    Promise.resolve(path === PREVIEW_PATH ? ok(paymentPreview(toPayPaise)) : response),
+  );
+}
+
+/** The POSTs that are not the pay box asking for a price. */
+function commandCalls() {
+  return client.POST.mock.calls.filter(([path]) => path !== PREVIEW_PATH);
+}
+
 let queryClient: QueryClient;
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -274,7 +313,8 @@ describe("RentalBookingCard", () => {
     });
   }
 
-  it("shows the owner's transport price and the one total to pay", () => {
+  it("shows the owner's transport price and the one total to pay", async () => {
+    answerPosts(ok(deliveryBooking({})), 375000);
     render(<RentalBookingCard booking={deliveryBooking({})} />, { wrapper });
 
     const panel = screen.getByTestId("delivery-request");
@@ -283,20 +323,22 @@ describe("RentalBookingCard", () => {
     expect(panel).toHaveTextContent("Drop and collect");
     expect(panel).toHaveTextContent("Owner’s note: Tata Ace");
     // ₹3,000 rent, fee and deposit + ₹750 transport.
-    expect(screen.getByRole("button", { name: "Accept & pay ₹3,750" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Accept & pay ₹3,750" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reject" })).toBeInTheDocument();
     expect(screen.queryByTestId("pickup-location")).not.toBeInTheDocument();
   });
 
   it("accepting posts accept for this booking", async () => {
-    client.POST.mockResolvedValue(ok(deliveryBooking({ status: "ACCEPTED" })));
+    answerPosts(ok(deliveryBooking({ status: "ACCEPTED" })), 365000);
     render(<RentalBookingCard booking={deliveryBooking({})} />, { wrapper });
 
-    fireEvent.click(screen.getByRole("button", { name: "Accept & pay ₹3,750" }));
-    await waitFor(() => expect(client.POST).toHaveBeenCalled());
-    expect(client.POST.mock.calls[0]![1].params.path).toEqual({
-      booking_id: "booking-1",
-      action: "accept",
+    const accept = await screen.findByRole("button", { name: "Accept & pay ₹3,650" });
+    await waitFor(() => expect(accept).toBeEnabled());
+    fireEvent.click(accept);
+    await waitFor(() => expect(commandCalls()).toHaveLength(1));
+    expect(commandCalls()[0]![1]).toMatchObject({
+      params: { path: { booking_id: "booking-1", action: "accept" } },
+      body: { coupon_code: "", coin_burn_amount: 0, expected_to_pay_paise: 365000 },
     });
   });
 

@@ -35,6 +35,13 @@ describe("CoinsTransactionList", () => {
     expect(screen.getByText("40 coins")).toBeInTheDocument();
   });
 
+  it("names coins that came back from a refund", () => {
+    render(<CoinsTransactionList transactions={[txn("t-1", "RETURN", 129, "From a refund")]} />);
+
+    expect(screen.getByText(/Coins Returned/)).toBeInTheDocument();
+    expect(screen.queryByText(/Adjustment/)).toBeNull();
+  });
+
   it("does not repeat words the label already says", () => {
     render(<CoinsTransactionList transactions={[txn("t-1", "EXPIRE", -5, "Expired")]} />);
 

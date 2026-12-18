@@ -79,6 +79,7 @@ from .presence import (
     go_offline,
     go_online,
     heartbeat_presence,
+    remind_partners_to_refresh_location,
     sync_partner_push_subscription,
 )
 from .review import (
@@ -150,6 +151,7 @@ __all__ = [
     "issue_partner_document_upload",
     "record_partner_document_scan_result",
     "release_partner_application_review",
+    "remind_partners_to_refresh_location",
     "remove_employer_logo",
     "remove_partner_application_area",
     "replace_partner_schedule",

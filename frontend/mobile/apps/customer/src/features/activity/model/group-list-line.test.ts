@@ -2,7 +2,7 @@ import { group, unit } from "@/features/bookings/fixtures";
 
 import { groupListLine } from "./group-list-line";
 
-const ROHITH = { display_name: "Rohith", headline: "", experience_years: 1 };
+const ROHITH = { display_name: "Rohith", headline: "", experience_band: "", experience_years: 1 };
 
 describe("groupListLine", () => {
   it("asks the customer to check the work once the professional marks it done", () => {

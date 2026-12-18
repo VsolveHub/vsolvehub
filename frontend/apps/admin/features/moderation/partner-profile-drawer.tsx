@@ -1,5 +1,6 @@
 "use client";
 
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
@@ -167,7 +168,7 @@ export function PartnerProfileDrawer({
               <div>
                 <span className="text-text-muted">Experience:</span>{" "}
                 <span className="font-medium text-navy-900">
-                  {partner?.experience_years ? `${partner.experience_years} years` : "Unspecified"}
+                  {(partner && experienceLabel(partner)) || "Unspecified"}
                 </span>
               </div>
               <div>

@@ -13,6 +13,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.commerce.serializers import funding_from_validated
 from apps.foundation.slugs import lookup_by_slug_or_id
 from apps.locations.nearby import NEARBY_PARAMETERS, point_from
 from apps.partners.models import PartnerProfile
@@ -36,6 +37,7 @@ from apps.rental.pickup_hours import (
 from apps.rental.serializers import (
     CreateAssetSerializer,
     CreateBookingSerializer,
+    CustomerTransportActionSerializer,
     OpsRentalBookingSerializer,
     OpsRentalDisputeDecisionSerializer,
     OpsRentalPlatformFeeSerializer,
@@ -243,6 +245,7 @@ class RentalBookView(APIView):
                 quantity=ser.validated_data.get("quantity", 1),
                 delivery_address=ser.validated_data.get("delivery_address"),
                 delivery_note=ser.validated_data.get("delivery_note", ""),
+                funding=funding_from_validated(ser.validated_data),
             )
         except (RentalStateError, PermissionError, RentalAsset.DoesNotExist) as exc:
             _raise_domain_error(exc)
@@ -278,22 +281,27 @@ class MyRentalTransportView(APIView):
 
     @extend_schema(
         operation_id="me_rentals_transport_action",
-        request=TransportNoteSerializer,
+        request=CustomerTransportActionSerializer,
         responses=RentalBookingSerializer,
     )
     def post(self, request: Any, booking_id: UUID, action: str) -> Response:
         booking = get_object_or_404(RentalBooking, id=booking_id, customer=request.user)
-        body = TransportNoteSerializer(data=request.data)
+        body = CustomerTransportActionSerializer(data=request.data)
         body.is_valid(raise_exception=True)
+        funding = funding_from_validated(body.validated_data)
         try:
             if action == "accept":
-                transport_service.accept_quote(booking=booking, customer=request.user)
+                transport_service.accept_quote(
+                    booking=booking, customer=request.user, funding=funding
+                )
             elif action == "reject":
                 transport_service.reject_quote(
                     booking=booking, customer=request.user, note=body.validated_data["note"]
                 )
             elif action == "switch-to-pickup":
-                transport_service.switch_to_pickup(booking=booking, customer=request.user)
+                transport_service.switch_to_pickup(
+                    booking=booking, customer=request.user, funding=funding
+                )
             else:
                 raise RentalStateError("Unknown action.")
         except (RentalStateError, PermissionError) as exc:

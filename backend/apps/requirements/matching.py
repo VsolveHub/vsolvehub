@@ -10,7 +10,6 @@ one agency accept six Saturdays, win four and staff one.
 
 import hashlib
 import json
-import math
 import statistics
 import uuid
 from collections.abc import Sequence
@@ -27,21 +26,26 @@ from apps.carts.availability import (
     load_snapshot,
     reachability_by_partner,
     reserved_partner_ids,
-    usable_location_fix,
 )
 from apps.catalog.models import ServiceVariant
 from apps.foundation.services import enqueue_outbox_event
+from apps.identity.account_status import pending_deletion_user_ids
+from apps.locations.pauses import is_area_paused
 from apps.partners.capabilities import (
+    assert_capability_active,
     capability_serves_area,
     clustered_partner_ids,
+    expired_required_document_kinds,
+    has_approved_application,
     partner_unavailable_on,
 )
+from apps.partners.coverage import coverage_filter, serves_area
+from apps.partners.dispatch import distance_to, in_range
+from apps.partners.exceptions import PartnerDomainError
 from apps.partners.models import (
+    PartnerApplication,
     PartnerCapability,
-    PartnerCrewMembership,
-    PartnerLocation,
     PartnerProfile,
-    PartnerServiceArea,
 )
 from apps.requirements import crew_mix
 from apps.requirements.exceptions import (
@@ -62,17 +66,13 @@ from apps.requirements.models import (
 )
 from apps.requirements.sla import add_business_hours
 
-MATCHING_POLICY: Final[str] = "m2_capability_area_travel_capacity_responsiveness"
+MATCHING_POLICY: Final[str] = "m2_capability_area_travel_capacity"
 #: Bumped from 1 when eligibility gained language, travel feasibility, calendar availability and
 #: the A1 reservation grid, and ordering stopped being a stable sort on Partner id. Version 3
 #: corrects the travel boundary from midnight at the start of the Customer's chosen day to the end
 #: of that day. An invitation written under an older version was decided by different rules, and
 #: Operations explaining a past decision needs to know which.
-MATCHING_POLICY_VERSION: Final[int] = 4
-
-#: A vendor who has not opened the app in this long is not invited. Every wave spent on a dormant
-#: account burns the Customer's delivery promise.
-RESPONSIVENESS_WINDOW_DAYS: Final[int] = 21
+MATCHING_POLICY_VERSION: Final[int] = 5
 
 #: How many vendors to invite per wave. Bounded so one requirement is not shown to a whole city.
 DEFAULT_WAVE_SIZE: Final[int] = 3
@@ -81,8 +81,6 @@ DEFAULT_WAVE_SIZE: Final[int] = 3
 #: closer than one 4.9 km away, and ranking on the difference would make the order jitter with
 #: every GPS fix while looking precise.
 DISTANCE_BAND_KM: Final[int] = 5
-
-_EARTH_RADIUS_KM: Final[int] = 6371
 
 
 class ExclusionReason(models.TextChoices):
@@ -252,7 +250,7 @@ def snapshot_requirement(requirement: CustomerRequirement) -> RequirementSnapsho
     )
 
 
-def _requested_days(requirement: CustomerRequirement) -> tuple[date, date]:
+def requested_days(requirement: CustomerRequirement) -> tuple[date, date]:
     area = requirement.service_area
     zone = ZoneInfo(area.timezone) if area is not None else timezone.get_current_timezone()
     start = (
@@ -272,7 +270,7 @@ def occupied_span(requirement: CustomerRequirement) -> tuple[datetime, datetime]
     it uses `[)` bounds. Computing it in the area's timezone rather than the server's is what stops
     a job on the 14th from reading as the 13th for anyone east of UTC.
     """
-    starts_on, ends_on = _requested_days(requirement)
+    starts_on, ends_on = requested_days(requirement)
     area = requirement.service_area
     zone = ZoneInfo(area.timezone) if area is not None else timezone.get_current_timezone()
     start = datetime.combine(starts_on, datetime.min.time(), tzinfo=zone)
@@ -288,7 +286,7 @@ def _requested_day_end(requirement: CustomerRequirement) -> datetime:
     any point on that day, so comparing arrival to the stored midnight excludes every candidate
     when a Customer submits later that same day.
     """
-    starts_on, _ends_on = _requested_days(requirement)
+    starts_on, _ends_on = requested_days(requirement)
     area = requirement.service_area
     zone = ZoneInfo(area.timezone) if area is not None else timezone.get_current_timezone()
     return datetime.combine(starts_on + timedelta(days=1), datetime.min.time(), tzinfo=zone)
@@ -327,7 +325,7 @@ def committed_capacity_partner_ids(
     M2, so they could be invited, accept, and then have to choose which Customer to disappoint —
     `M2-BE-306`.
     """
-    starts_on, ends_on = _requested_days(requirement)
+    starts_on, ends_on = requested_days(requirement)
     span_start, span_end = occupied_span(requirement)
     return _held_capacity_partner_ids(
         partner_ids=partner_ids, starts_on=starts_on, ends_on=ends_on
@@ -340,44 +338,25 @@ def committed_capacity_partner_ids(
     )
 
 
-def _distance_bands(
-    *,
-    requirement: CustomerRequirement,
-    partner_ids: Sequence[uuid.UUID],
-) -> tuple[dict[uuid.UUID, int], int]:
-    """Coarse distance bands from each Partner's last fresh position, plus the pool's median.
-
-    The median is what an unknown position is scored as. Sorting unknowns last would hand every
-    enquiry to whichever vendors happen to run the technician app; sorting them first would make
-    deleting a location fix a ranking strategy. Treating them as typical does neither.
-    """
+def _base_distance(partner: PartnerProfile, requirement: CustomerRequirement) -> float | None:
     address = requirement.address
-    if address is None or not partner_ids:
-        return {}, 0
+    return distance_to(partner, (address.latitude, address.longitude) if address else None)
 
+
+def _distance_bands(
+    *, requirement: CustomerRequirement, candidates: Sequence[PartnerProfile]
+) -> tuple[dict[uuid.UUID, int], int]:
+    """Rank by base. Legacy profiles may have a fresh fix or no known distance."""
     bands: dict[uuid.UUID, int] = {}
-    for location in PartnerLocation.objects.filter(partner_id__in=list(partner_ids)):
-        fix = usable_location_fix(location)
-        if fix is None:
-            continue
-        distance_km = _haversine_km(
-            float(fix.latitude),
-            float(fix.longitude),
-            float(address.latitude),
-            float(address.longitude),
-        )
-        bands[fix.partner_id] = int(distance_km // DISTANCE_BAND_KM)
-
-    assumed = int(statistics.median(bands.values())) if bands else 0
-    return bands, assumed
-
-
-def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    phi1, phi2 = math.radians(lat1), math.radians(lat2)
-    d_phi = math.radians(lat2 - lat1)
-    d_lambda = math.radians(lon2 - lon1)
-    a = math.sin(d_phi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2) ** 2
-    return 2 * _EARTH_RADIUS_KM * math.asin(math.sqrt(a))
+    address = requirement.address
+    if address is not None:
+        for partner in candidates:
+            km = _base_distance(partner, requirement)
+            if km is None:
+                km = distance_to(partner, (address.latitude, address.longitude), instant=True)
+            if km is not None:
+                bands[partner.id] = int(km // DISTANCE_BAND_KM)
+    return bands, int(statistics.median(bands.values())) if bands else 0
 
 
 def _prior_partner_ids(requirement: CustomerRequirement) -> set[uuid.UUID]:
@@ -427,7 +406,10 @@ class _PoolFacts:
     #: The men/women split the Customer asked for, (0, 0) when they asked for none.
     requested_men: int
     requested_women: int
-    fresh_since: datetime
+    ends_on: date
+    closing: set[uuid.UUID]
+    area_closed: bool
+    rosters: dict[uuid.UUID, list[crew_mix.RosterMix]]
     invited_partner_ids: set[uuid.UUID]
     held_clusters: set[str]
     committed: set[uuid.UUID]
@@ -451,7 +433,16 @@ def _capability_exclusions(
         reasons.append(ExclusionReason.CAPABILITY_NOT_APPROVED)
     elif capability.status == PartnerCapability.Status.SUSPENDED:
         reasons.append(ExclusionReason.CAPABILITY_SUSPENDED)
-    elif capability.archetype != requirement.archetype:
+    elif (
+        capability.archetype != requirement.archetype
+        or (capability.expires_at is not None and capability.expires_at <= timezone.now())
+        or partner.user_id in pool.closing
+        or (
+            not hasattr(partner, "application")
+            or partner.application.status != PartnerApplication.Status.APPROVED
+        )
+        or expired_required_document_kinds(partner)
+    ):
         reasons.append(ExclusionReason.CAPABILITY_NOT_APPROVED)
     return reasons, capability
 
@@ -464,22 +455,26 @@ def _coverage_exclusions(
 ) -> list[str]:
     requirement = pool.requirement
     reasons: list[str] = []
-    serves_area = PartnerServiceArea.objects.filter(
-        partner=partner, service_area=requirement.service_area, is_active=True
-    ).exists()
     # The capability's own area scoping can only subtract from the Partner's coverage, so both have
     # to hold. A capability approved for one city does not travel with the account.
-    if not serves_area or (
-        capability is not None
-        and requirement.service_area is not None
-        and not capability_serves_area(capability, requirement.service_area)
+    if (
+        pool.area_closed
+        or not serves_area(partner, requirement.service_area)
+        or (
+            capability is not None
+            and requirement.service_area is not None
+            and not capability_serves_area(capability, requirement.service_area)
+        )
     ):
         reasons.append(ExclusionReason.AREA_NOT_SERVED)
 
+    if not in_range(partner, _base_distance(partner, requirement)):
+        reasons.append(ExclusionReason.TRAVEL_NOT_FEASIBLE)
     if requirement.service_area is not None and partner_unavailable_on(
         partner=partner,
         service_area=requirement.service_area,
         on_day=pool.starts_on,
+        through=pool.ends_on,
     ):
         reasons.append(ExclusionReason.CALENDAR_UNAVAILABLE)
 
@@ -498,8 +493,6 @@ def _exclusions_for(*, partner: PartnerProfile, pool: _PoolFacts) -> list[str]:
         reasons.append(ExclusionReason.ALREADY_INVITED)
     if _cluster_key(partner) in pool.held_clusters:
         reasons.append(ExclusionReason.CLUSTER_ALREADY_HOLDS_SLOT)
-    if not partner.online_sessions.filter(started_at__gte=pool.fresh_since).exists():
-        reasons.append(ExclusionReason.UNRESPONSIVE)
     if partner.id in pool.committed:
         reasons.append(ExclusionReason.CAPACITY_COMMITTED)
 
@@ -507,30 +500,20 @@ def _exclusions_for(*, partner: PartnerProfile, pool: _PoolFacts) -> list[str]:
     if (
         requirement.requested_start is not None
         and earliest is not None
+        and ExclusionReason.TRAVEL_NOT_FEASIBLE not in reasons
         and earliest >= _requested_day_end(requirement)
     ):
         reasons.append(ExclusionReason.TRAVEL_NOT_FEASIBLE)
 
-    if pool.requested_crew:
-        roster = PartnerCrewMembership.objects.filter(
-            partner=partner, status=PartnerCrewMembership.Status.ACTIVE
-        ).count()
-        if roster < pool.requested_crew:
+    if rosters := pool.rosters.get(partner.id):
+        if any(row.total < pool.requested_crew for row in rosters):
             reasons.append(ExclusionReason.CREW_TOO_SMALL)
-
-    if pool.requested_men or pool.requested_women:
-        # Unknown-tolerant on purpose. A lead is dropped only when even counting every
-        # gender-unrecorded worker as the gender needed still leaves them short -- so a roster that
-        # simply has not been asked yet stays in the pool. Excluding on missing data would empty
-        # this category on the day the field shipped, and it is the same call `RankingSignals`
-        # already makes by giving an unknown-distance vendor the median band.
-        shortfall = crew_mix.shortfall_against(
-            crew_mix.roster_mix(partner),
-            men=pool.requested_men,
-            women=pool.requested_women,
-            count_unknown=True,
-        )
-        if shortfall:
+        if any(
+            crew_mix.shortfall_against(
+                row, men=pool.requested_men, women=pool.requested_women, count_unknown=True
+            )
+            for row in rosters
+        ):
             reasons.append(ExclusionReason.CREW_MIX_UNMET)
     return reasons
 
@@ -544,23 +527,24 @@ def evaluate_candidates(
 ) -> RequirementMatching:
     """Classify the pool, then order the survivors on recorded signals.
 
-    Hard eligibility first — approval, area, calendar, language, travel, capacity, responsiveness,
+    Hard eligibility first — approval, area, calendar, travel, capacity,
     crew size, no duplicate and no cluster collision — and every passed-over Partner gets a named
     reason, exactly as `assignments.ranking` established for A1. Ordering is `M2-BE-303`: prior
     relationship, distance band, least-recent invitation, stable tie-break.
     """
     if candidates is None:
-        partner_ids = PartnerServiceArea.objects.filter(
-            service_area=requirement.service_area, is_active=True
-        ).values_list("partner_id", flat=True)
-        candidates = list(PartnerProfile.objects.filter(id__in=list(partner_ids)))
+        candidates = list(
+            PartnerProfile.objects.filter(
+                coverage_filter(requirement.service_area, destination=requirement.address)
+            ).select_related("application", "latest_location")
+        )
 
     candidate_ids = [partner.id for partner in candidates]
-    requested_starts_on, _ends_on = _requested_days(requirement)
+    requested_starts_on, requested_ends_on = requested_days(requirement)
     starts_on = starts_on_override or requested_starts_on
     requested_crew = int(requirement.answers.get("worker_count") or 0)
     requested_men, requested_women = crew_mix.requested_mix(requirement)
-    fresh_since = timezone.now() - timedelta(days=RESPONSIVENESS_WINDOW_DAYS)
+    ends_on = starts_on if starts_on_override is not None else requested_ends_on
 
     invited_partner_ids = (
         set()
@@ -579,7 +563,13 @@ def evaluate_candidates(
         .exclude(cluster_key="")
         .values_list("cluster_key", flat=True)
     )
-    committed = committed_capacity_partner_ids(requirement=requirement, partner_ids=candidate_ids)
+    committed = (
+        committed_capacity_partner_ids(requirement=requirement, partner_ids=candidate_ids)
+        if starts_on_override is None
+        else _held_capacity_partner_ids(
+            partner_ids=candidate_ids, starts_on=starts_on, ends_on=ends_on
+        )
+    )
     # Travel feasibility for the *requested date*: a vendor who could not physically be on site by
     # the time the Customer asked for is not a candidate, however well they match otherwise. This
     # only ever bites on same-day and imminent work, which is exactly where it should.
@@ -589,22 +579,30 @@ def evaluate_candidates(
             destination=requirement.address,
             now=timezone.now(),
         )
-        if requirement.requested_start is not None
+        if requirement.requested_start is not None and starts_on_override is None
         else {}
     )
-    distance_bands, assumed_band = _distance_bands(
-        requirement=requirement, partner_ids=candidate_ids
-    )
+    distance_bands, assumed_band = _distance_bands(requirement=requirement, candidates=candidates)
     prior_partners = _prior_partner_ids(requirement)
     last_invited = _last_invited_at(candidate_ids)
 
+    area = requirement.service_area
     pool = _PoolFacts(
+        area_closed=area is None or not area.is_active or is_area_paused(area),
+        rosters=(
+            crew_mix.available_rosters(candidate_ids, starts_on=starts_on, ends_on=ends_on)
+            if requested_crew or requested_men or requested_women
+            else {}
+        ),
         requirement=requirement,
         starts_on=starts_on,
         requested_crew=requested_crew,
         requested_men=requested_men,
         requested_women=requested_women,
-        fresh_since=fresh_since,
+        ends_on=ends_on,
+        closing=set(
+            pending_deletion_user_ids().filter(user_id__in=[p.user_id for p in candidates])
+        ),
         invited_partner_ids=invited_partner_ids,
         held_clusters=held_clusters,
         committed=committed,
@@ -750,6 +748,7 @@ def dispatch_customer_visit_share(
     duration_minutes = int(share.duration_minutes)
     snapshot = load_snapshot(
         variant_ids={requirement.variant_id},
+        project_visit=True,
         area=area,
         horizon_start=starts_at,
         horizon_end=starts_at + timedelta(minutes=duration_minutes + 24 * 60),
@@ -1059,6 +1058,34 @@ def _invitation_deadline(requirement: CustomerRequirement) -> datetime | None:
     )
 
 
+def _check_commitment(
+    partner: PartnerProfile, requirement: CustomerRequirement, starts_on: date, ends_on: date
+) -> None:
+    area = requirement.service_area
+    if (
+        area is None
+        or not area.is_active
+        or is_area_paused(area)
+        or not has_approved_application(partner)
+        or not in_range(partner, _base_distance(partner, requirement))
+        or partner_unavailable_on(
+            partner=partner, service_area=area, on_day=starts_on, through=ends_on
+        )
+        or partner.id
+        in committed_capacity_partner_ids(requirement=requirement, partner_ids=[partner.id])
+    ):
+        raise CapacityUnavailableError()
+    try:
+        assert_capability_active(
+            partner=partner,
+            variant=requirement.variant,
+            service_area=area,
+            destination=requirement.address,
+        )
+    except PartnerDomainError as exc:
+        raise CapacityUnavailableError() from exc
+
+
 @transaction.atomic
 def accept_invitation(*, invitation_id: uuid.UUID) -> VendorInvitation:
     """Vendor takes a quote slot and a soft hold on their own capacity."""
@@ -1113,17 +1140,14 @@ def accept_invitation(*, invitation_id: uuid.UUID) -> VendorInvitation:
     # built. Both notions of "busy" are read: an M2 hold from another enquiry and an A1 booking on
     # the M1 reservation grid. Until this landed, an agency could hold a Saturday A1 visit and
     # accept a Saturday workforce enquiry, and neither record knew about the other — `M2-BE-306`.
-    if invitation.partner_id in committed_capacity_partner_ids(
-        requirement=requirement,
-        partner_ids=[invitation.partner_id],
-    ):
-        raise CapacityUnavailableError()
+    partner = PartnerProfile.objects.select_for_update().get(pk=invitation.partner_id)
+    starts_on, ends_on = requested_days(requirement)
+    _check_commitment(partner, requirement, starts_on, ends_on)
 
     invitation.status = VendorInvitation.Status.ACCEPTED
     invitation.accepted_at = timezone.now()
     invitation.save(update_fields=("status", "accepted_at", "updated_at"))
 
-    starts_on, ends_on = _requested_days(requirement)
     CapacityHold.objects.update_or_create(
         invitation=invitation,
         defaults={

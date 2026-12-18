@@ -1,6 +1,9 @@
 // Ported from frontend/apps/partner/features/profile/view/profile-panel.tsx
+import { ServicePreferences } from "./service-preferences";
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import { describeError } from "@vsolve/query/native";
 import {
+  useTranslator,
   Button,
   Card,
   COLOR_TOKENS,
@@ -161,6 +164,7 @@ function Page({ children }: { children: ReactNode }) {
 }
 
 export function ProfilePanel() {
+  const { locale } = useTranslator();
   const t = useT();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -240,6 +244,7 @@ export function ProfilePanel() {
       </View>
 
       <Pressable accessibilityRole="link" onPress={() => router.push("/me/hours" as never)} className="min-h-touch rounded-xl border border-line bg-surface p-4"><Text className="font-semibold">{t("apply.schedule.pageTitle")}</Text></Pressable>
+      {approval === "APPROVED" && <ServicePreferences profile={profile} />}
       {/* Hero Partner Identity Card */}
       <Card padding="none" className="relative overflow-hidden rounded-2xl p-4 sm:p-6">
         <View pointerEvents="none" className="absolute -right-12 -top-12 size-44 rounded-full bg-navy-100/40" />
@@ -304,7 +309,7 @@ export function ProfilePanel() {
           </View>
 
           {/* Trade & Experience Row */}
-          {primaryCraft || profile.experience_years > 0 ? (
+          {primaryCraft || experienceLabel(profile, locale) ? (
             <View className="mt-3.5 flex-row flex-wrap items-center gap-2 border-t border-line/60 pt-3">
               {primaryCraft ? (
                 <View className="max-w-full flex-row items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-3 py-1">
@@ -314,11 +319,11 @@ export function ProfilePanel() {
                   </Text>
                 </View>
               ) : null}
-              {profile.experience_years > 0 ? (
+              {experienceLabel(profile, locale) ? (
                 <View className="flex-row items-center gap-1.5 rounded-full border border-line bg-surface-sunken px-2.5 py-1">
                   <Award size={12} color={COLOR_TOKENS.textMuted} />
                   <Text className="text-xs font-medium text-text-secondary">
-                    {t("me.profile.experienceShort", { count: profile.experience_years })}
+                    {experienceLabel(profile, locale)}
                   </Text>
                 </View>
               ) : null}
@@ -358,8 +363,8 @@ export function ProfilePanel() {
           icon={<Award size={20} color={COLOR_TOKENS.warning} />}
           label={t("me.profile.experienceLabel")}
           value={
-            profile.experience_years > 0
-              ? t("me.profile.experienceYears", { count: profile.experience_years })
+            experienceLabel(profile, locale)
+              ? experienceLabel(profile, locale)
               : t("me.profile.entryDirect")
           }
         />

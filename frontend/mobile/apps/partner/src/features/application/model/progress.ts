@@ -31,11 +31,7 @@ import { applicationSteps, type ApplicationStep } from "./steps";
  *
  * ## Steps that collect nothing required
  *
- * `/apply/schedule` has no entry in `requirements` — hours are genuinely
- * optional at review time, and Django does not refuse a submission without them.
- * Grouping alone would therefore report it complete (zero requirements, zero
- * unmet), which would be a lie of the most annoying kind: a tick against
- * something the applicant has not done.
+ * The server decides whether scheduled hours are required for this application.
  *
  * So a step with no requirements is `optional`, a third state, rendered as
  * neither done nor outstanding. `/apply` and `/apply/review` are `waypoint` for
@@ -115,7 +111,7 @@ export interface ProgressSummary {
  * The one-line answer: how much of this is finished.
  *
  * Counts only the steps that gate a submission. Including the overview, the
- * review screen and the optional hours step would make "3 of 8" mean something
+ * review screen and the hours step would make "3 of 8" mean something
  * different from "3 things left to do", and the applicant would be reading two
  * numbers that never agree.
  */

@@ -25,7 +25,7 @@ from uuid import UUID
 from django.conf import settings
 
 from apps.carts.models import FulfilmentPlan
-from apps.locations.models import ServiceArea
+from apps.locations.models import Address, ServiceArea
 from apps.locations.services import check_serviceability
 from apps.pricing.models import CancellationPolicy, PricingPolicy
 from apps.pricing.snapshots import cancellation_policy_snapshot, pricing_policy_snapshot
@@ -120,6 +120,8 @@ def _price_alternative(
     postal_code: str,
     starts_by_item: Mapping[UUID, datetime],
     policy: PricingPolicy,
+    destination: Address | None = None,
+    instant: bool = False,
 ) -> tuple[PricedUnit, ...] | None:
     starts = _unit_schedule(proposal, starts_by_item=starts_by_item)
     unit_inputs: list[UnitInput] = []
@@ -140,6 +142,8 @@ def _price_alternative(
                 return None
         eligible = _eligible_partner_ids(
             items=group,
+            destination=destination,
+            instant=instant,
             area=area,
             starts_at=starts_at,
             duration_minutes=duration,

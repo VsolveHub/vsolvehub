@@ -308,25 +308,27 @@ export function describeRegistrationPlan(input: RegistrationPlanInput): Registra
   steps.push(
     step(
       "EXPERIENCE",
-      (application?.experience_years ?? 0) > 0 ? "DONE" : "LATER",
+      Boolean(application?.experience_band) || (application?.experience_years ?? 0) > 0 ? "DONE" : "LATER",
       "How long you have done this",
       "Customers read this on your profile and it helps when two vendors quote the same price.",
       { href: "/apply/about", label: "Add your experience" },
     ),
   );
 
-  // Only once something is approved. Hours matter when work can actually be
-  // offered; asking before then is a form filled in against nothing.
-  const hasHours = schedule !== null && schedule.rules.length > 0;
+  // Enquiries do not depend on scheduled availability.
+  const needsHours = application?.working_hours_required;
+  const hasHours = needsHours === false || (schedule !== null && (needsHours
+    ? application.service_area_ids.every(id => schedule.rules.some(rule => rule.is_active && rule.service_area_id === id))
+    : schedule.rules.length > 0));
   steps.push(
     step(
       "AVAILABILITY",
-      hasHours ? "DONE" : approved.length > 0 ? "NOW" : "LATER",
+      hasHours ? "DONE" : needsHours || approved.length > 0 ? "NOW" : "LATER",
       "Your hours",
-      approved.length > 0
-        ? "You are approved for work. We only send enquiries inside the hours you publish, so an empty week means nothing reaches you."
-        : "Asked for once something you applied for is approved.",
-      { href: "/availability", label: "Set your hours" },
+      application?.instant_only ? "Instant only" : needsHours === false
+        ? (application?.service_area_ids.length ? "You don’t need weekly hours for crew or project enquiries." : "No hours needed yet. You'll set them when your area opens.")
+        : "Choose when you want scheduled jobs. You can change this later.",
+      { href: application?.status === "APPROVED" ? "/me/hours" : "/apply/schedule", label: "Set your hours" },
     ),
   );
 

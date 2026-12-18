@@ -22,7 +22,7 @@ from apps.partners.services.review import (
     _seed_default_availability_if_missing,
     transition_partner_application,
 )
-from tests.helpers import force_role_client
+from tests.helpers import force_role_client, grant_scheduled_consent
 from tests.partners.conftest import PartnerSetup, application_payload
 
 pytestmark = pytest.mark.django_db
@@ -225,6 +225,7 @@ def test_approval_does_not_overwrite_existing_custom_availability(
         is_active=True,
     )
     assert PartnerAvailabilityRule.objects.filter(partner=app.partner, is_active=True).count() == 1
+    grant_scheduled_consent(app.partner)
 
     # Transition to APPROVED
     app.status = PartnerApplication.Status.UNDER_REVIEW
@@ -340,13 +341,19 @@ def test_booking_engine_returns_capacity_for_approved_partner_with_valid_rules(
         hour=10, minute=0, second=0, microsecond=0
     )
 
-    snapshot = load_snapshot(
-        variant_ids=(partner_setup.variant.id,),
-        area=partner_setup.service_area,
-        horizon_start=target_start - timedelta(days=1),
-        horizon_end=target_start + timedelta(days=2),
-    )
-    assert snapshot.capacity(starts_at=target_start, duration_minutes=60) == 1
+    def capacity() -> int:
+        snapshot = load_snapshot(
+            variant_ids=(partner_setup.variant.id,),
+            area=partner_setup.service_area,
+            horizon_start=target_start - timedelta(days=1),
+            horizon_end=target_start + timedelta(days=2),
+        )
+        return snapshot.capacity(starts_at=target_start, duration_minutes=60)
+
+    # Hours alone are not an agreement to be booked into them.
+    assert capacity() == 0
+    grant_scheduled_consent(app.partner)
+    assert capacity() == 1
 
 
 def test_booking_engine_returns_no_capacity_for_approved_partner_with_zero_active_rules(
@@ -503,3 +510,100 @@ def test_equal_clock_times_are_validation_errors_not_database_errors(
     result = partner_setup.client.put("/api/v1/partner/availability/", payload, format="json")
     assert result.status_code == HTTPStatus.BAD_REQUEST
     assert not PartnerAvailabilityRule.objects.exists()
+
+
+def test_band_and_work_base_are_atomic_and_preserve_legacy_years(
+    partner_setup: PartnerSetup,
+) -> None:
+    payload = application_payload(partner_setup)
+    years = payload.pop("experience_years")
+    base = {"base_latitude": "17.401234", "base_longitude": "78.331234", "travel_radius_km": 5}
+    payload.update(experience_band="NEW", work_base=base)
+    url = "/api/v1/partner/application/"
+    response = partner_setup.client.patch(url, payload, format="json")
+    assert response.status_code == HTTPStatus.CREATED
+    body = response.json()
+    assert body["experience_band"] == "NEW"
+    assert body["experience_years"] is None
+    assert body["working_hours_required"]
+    assert all(body[key] == value for key, value in base.items())
+    for bad in (
+        {"travel_radius_km": 5},
+        {**base, "travel_radius_km": 8},
+        {**base, "base_latitude": "91"},
+    ):
+        failed = partner_setup.client.patch(
+            url, {"expected_version": body["version"], "work_base": bad}, format="json"
+        )
+        assert failed.status_code == HTTPStatus.BAD_REQUEST
+    exact = partner_setup.client.patch(
+        url, {"expected_version": body["version"], "experience_years": 6}, format="json"
+    )
+    assert exact.status_code == HTTPStatus.OK
+    assert exact.json()["experience_band"] == ""
+    assert exact.json()["experience_years"] == years
+    assert exact.json()["base_latitude"] == base["base_latitude"]
+
+
+def test_instant_only_approval_does_not_seed_hours(
+    partner_setup: PartnerSetup, operations_user: User
+) -> None:
+    response = partner_setup.client.patch(
+        "/api/v1/partner/application/",
+        {**application_payload(partner_setup), "instant_only": True},
+        format="json",
+    )
+    assert response.status_code == HTTPStatus.CREATED
+    assert not response.json()["working_hours_required"]
+    app = PartnerApplication.objects.get(partner__user=partner_setup.user)
+    _approve_required_document(app)
+    app.status = PartnerApplication.Status.UNDER_REVIEW
+    app.review_assigned_to = operations_user
+    app.save()
+    transition_partner_application(
+        reviewer=operations_user,
+        application_id=app.id,
+        expected_version=app.version,
+        target_status=PartnerApplication.Status.APPROVED,
+        reason="Approved",
+    )
+    assert not app.partner.availability_rules.exists()
+    refused = force_role_client(user=partner_setup.user, role_code="partner").patch(
+        "/api/v1/partner/me/", {"instant_only": False}, format="json"
+    )
+    assert refused.status_code == HTTPStatus.CONFLICT
+    app.partner.refresh_from_db()
+    assert app.partner.instant_only
+
+
+def test_range_leave_is_idempotent_across_areas_and_preserves_hours(
+    partner_setup: PartnerSetup,
+) -> None:
+    _create_application(partner_setup)
+    app = PartnerApplication.objects.get(partner__user=partner_setup.user)
+    app.status = PartnerApplication.Status.APPROVED
+    app.save()
+    other = ServiceArea.objects.create(slug="second", name="Second")
+    PartnerServiceArea.objects.create(partner=app.partner, service_area=other)
+    rule = PartnerAvailabilityRule.objects.create(
+        partner=app.partner, service_area=other, weekday=1, starts_at=time(9), ends_at=time(18)
+    )
+    url = "/api/v1/partner/availability/"
+    today = timezone.localdate()
+    dates = {"starts_on": str(today), "ends_on": str(today + timedelta(days=1))}
+    for leave in (True, True, False):
+        result = partner_setup.client.patch(url, {**dates, "on_leave": leave}, format="json")
+        assert result.status_code == HTTPStatus.OK
+        assert len(result.json()["exceptions"]) == (4 if leave else 0)
+        assert PartnerAvailabilityRule.objects.filter(pk=rule.pk).exists()
+    PartnerAvailabilityException.objects.create(
+        partner=app.partner,
+        service_area=other,
+        date=today,
+        is_available=True,
+        starts_at=time(9),
+        ends_at=time(12),
+    )
+    conflict = partner_setup.client.patch(url, {**dates, "on_leave": True}, format="json")
+    assert conflict.status_code == HTTPStatus.BAD_REQUEST
+    assert not app.partner.availability_exceptions.filter(is_available=False).exists()

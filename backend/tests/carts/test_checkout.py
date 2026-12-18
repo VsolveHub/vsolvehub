@@ -17,7 +17,7 @@ from apps.partners.models import (
     PartnerServiceArea,
 )
 from apps.pricing.visit_price import price_visit
-from tests.helpers import force_role_client
+from tests.helpers import force_role_client, grant_scheduled_consent
 
 pytestmark = pytest.mark.django_db
 
@@ -46,6 +46,7 @@ def seed_available_partner(*, slug: str = "switch-socket-repair") -> PartnerProf
             starts_at=time(8),
             ends_at=time(20),
         )
+    grant_scheduled_consent(partner)
     return partner
 
 

@@ -38,6 +38,7 @@ export type RequirementCode =
   | "SERVICE_AREAS"
   | "SERVICES"
   | "WORKING_HOURS"
+  | "SCHEDULED_CONSENT"
   | "GOVERNMENT_ID"
   | "ADDRESS_PROOF"
   | "SELFIE"
@@ -171,7 +172,7 @@ export function requirements(
       code: "EXPERIENCE_YEARS",
       labelKey: "apply.requirements.experienceYears",
       href: "/apply/about",
-      isMet: (application?.experience_years ?? 0) > 0,
+      isMet: Boolean(application?.experience_band) || (application?.experience_years ?? 0) > 0,
     },
     // A crew lead or a project firm may have no fixed-price job and so no trade: their team or
     // project work is what they do (contract 1.138.0).
@@ -205,12 +206,23 @@ export function requirements(
       code: "WORKING_HOURS",
       labelKey: "apply.requirements.workingHours",
       href: "/apply/schedule",
-      isMet: isWorkingHoursRequirementMet({
+      isMet: application?.working_hours_required === false || isWorkingHoursRequirementMet({
         serviceAreaIds: application?.service_area_ids ?? [],
         requestedPostalCodes: application?.requested_postal_codes ?? [],
         areaRequestsCount: openAreaRequestCount(application),
         availabilityRules: availability?.rules ?? [],
       }),
+    },
+    // Scheduled jobs are assigned automatically during the partner's hours, so the server asks
+    // for the partner's own agreement before it accepts or approves such an application
+    // (contract 1.143.0). Instant-only partners and crew or project work need none.
+    {
+      code: "SCHEDULED_CONSENT",
+      labelKey: "apply.requirements.scheduledConsent",
+      href: "/apply/schedule",
+      isMet:
+        application !== null &&
+        (application.working_hours_required !== true || Boolean(application.scheduled_consent_at)),
     },
     ...requiredDocumentKinds(application).map((kind) => ({
       code: DOCUMENT_REQUIREMENT_CODES[kind] ?? "GOVERNMENT_ID",
@@ -241,6 +253,7 @@ const SERVICE_ONLY_REQUIREMENTS: ReadonlySet<RequirementCode> = new Set([
   "SERVICES",
   "SERVICE_AREAS",
   "WORKING_HOURS",
+  "SCHEDULED_CONSENT",
 ]);
 
 /**

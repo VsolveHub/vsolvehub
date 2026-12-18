@@ -153,7 +153,7 @@ def test_partner_me_patch_empty_payload_fails_validation(partner_setup: PartnerS
     )
 
     assert response.status_code == HTTPStatus.BAD_REQUEST
-    assert "Provide default_location_text." in str(response.json())
+    assert "Provide at least one profile change." in str(response.json())
 
 
 def test_partner_me_patch_rejects_exceedingly_long_location(partner_setup: PartnerSetup) -> None:

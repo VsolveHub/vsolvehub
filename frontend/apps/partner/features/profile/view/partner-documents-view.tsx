@@ -1,7 +1,8 @@
 "use client";
 
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Card, ErrorState, formatDate, Skeleton, useT } from "@vsolve/ui";
+import { useTranslator, Card, ErrorState, formatDate, Skeleton, useT } from "@vsolve/ui";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -143,6 +144,7 @@ const STATUS_TEXT: Record<StatusTone, string> = {
 };
 
 export function PartnerDocumentsView() {
+  const { locale } = useTranslator();
   const t = useT();
   const applicationQuery = usePartnerApplication();
   const profileQuery = usePartnerProfile();
@@ -293,7 +295,7 @@ export function PartnerDocumentsView() {
               Experience
             </p>
             <p className="font-bold text-navy-900 mt-0.5">
-              {app.experience_years > 0 ? `${app.experience_years} Years` : "Entry Level"}
+              {experienceLabel(app, locale) || "—"}
             </p>
           </div>
           <div>

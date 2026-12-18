@@ -1,7 +1,9 @@
 "use client";
 
+import { ServicePreferences } from "./service-preferences";
+import { experienceLabel } from "@vsolve/query/partner-preferences";
 import { friendlyErrorMessage } from "@vsolve/query";
-import { Button, Card, ErrorState, formatDate, Skeleton, useT, type Translator } from "@vsolve/ui";
+import { useTranslator, Button, Card, ErrorState, formatDate, Skeleton, useT, type Translator } from "@vsolve/ui";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -118,6 +120,7 @@ function Page({ children }: { children: ReactNode }) {
 }
 
 export function ProfilePanel() {
+  const { locale } = useTranslator();
   const t = useT();
   const profileQuery = usePartnerProfile();
   const [isEditingLocation, setIsEditingLocation] = useState(false);
@@ -193,6 +196,7 @@ export function ProfilePanel() {
       </div>
 
       <Link href="/me/hours" className="block rounded-xl border border-line bg-surface p-4 font-semibold">{t("apply.schedule.pageTitle")}</Link>
+      {approval === "APPROVED" && <ServicePreferences profile={profile} />}
       {/* Hero Partner Identity Card */}
       <Card className="relative overflow-hidden rounded-2xl border border-line bg-surface p-4 sm:p-6 shadow-xs">
         {/* Soft background glow */}
@@ -250,7 +254,7 @@ export function ProfilePanel() {
           </div>
 
           {/* Trade & Experience Row (spanning full width cleanly) */}
-          {(primaryCraft || profile.experience_years > 0) && (
+          {(primaryCraft || experienceLabel(profile, locale)) && (
             <div className="mt-3.5 pt-3 border-t border-line/60 flex flex-wrap items-center gap-2">
               {primaryCraft && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/80 px-3 py-1 text-xs font-semibold text-blue-800">
@@ -258,10 +262,10 @@ export function ProfilePanel() {
                   <span className="truncate max-w-[240px] sm:max-w-none">{primaryCraft}</span>
                 </span>
               )}
-              {profile.experience_years > 0 && (
+              {experienceLabel(profile, locale) && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-sunken px-2.5 py-1 text-xs font-medium text-text-secondary">
                   <Award className="size-3 text-text-muted shrink-0" aria-hidden />
-                  <span>{profile.experience_years}y experience</span>
+                  <span>{experienceLabel(profile, locale)}</span>
                 </span>
               )}
             </div>
@@ -340,8 +344,8 @@ export function ProfilePanel() {
               Experience
             </p>
             <p className="text-sm font-bold text-navy-900 mt-0.5">
-              {profile.experience_years > 0
-                ? t("me.profile.experienceYears", { count: profile.experience_years })
+              {experienceLabel(profile, locale)
+                ? experienceLabel(profile, locale)
                 : "Entry / Direct"}
             </p>
           </div>

@@ -189,6 +189,7 @@ def _assert_vendor_can_still_take_it(
 
     assert_capability_active(
         partner=proposal.partner,
+        destination=requirement.address,
         variant=requirement.variant,
         service_area=requirement.service_area,
         on_day=(
@@ -330,6 +331,7 @@ def reconfirm_selection(*, selection_id: uuid.UUID) -> Engagement:
     # the acceptance check: months of calendar and coverage changes can sit between the two.
     assert_capability_active(
         partner=selection.partner,
+        destination=requirement.address,
         variant=requirement.variant,
         service_area=requirement.service_area,
         on_day=(

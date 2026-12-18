@@ -1,6 +1,12 @@
 "use client";
 
-import { visitPlanPhase } from "@vsolve/query";
+import {
+  isPaymentPreviewChanged,
+  usePaymentBox,
+  visitPlanPhase,
+  type PaymentFunding,
+  type PaymentReference,
+} from "@vsolve/query";
 import { useState, type ReactNode } from "react";
 
 import { useProfileCompletionGate } from "@/features/account/view/profile-completion-dialog";
@@ -8,6 +14,8 @@ import { recordLegalAcceptance } from "@/features/legal/acceptance";
 import { AcceptanceNotice } from "@/features/legal/acceptance-notice";
 import { useBookingTerms } from "@/features/legal/booking-terms";
 import { completeOrOpenCheckout } from "@/features/payment/standalone-handoff";
+import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
+import { getApiClient } from "@/lib/api/browser";
 
 import { toPlanCheckoutView, toVisitTrackerView } from "../adapters";
 import { useStartVisitPlanCheckout, type VisitPlanState } from "../queries";
@@ -52,6 +60,12 @@ export function VisitPlanCheckout({
   const [paying, setPaying] = useState(false);
   const [isHandingOff, setIsHandingOff] = useState(false);
   const [handoffError, setHandoffError] = useState<unknown>(null);
+  // Priced only while the payment dialog is open.
+  const reference: PaymentReference | null = paying
+    ? { kind: "VISIT_PLAN", reference_id: requirementId }
+    : null;
+  const box = usePaymentBox(getApiClient(), reference);
+  const amountChanged = isPaymentPreviewChanged(checkout.error);
 
   const phase = state === null ? null : visitPlanPhase(state);
   const view = state === null ? null : toPlanCheckoutView(state);
@@ -74,13 +88,14 @@ export function VisitPlanCheckout({
     }
   }
 
-  function startCheckout() {
+  function startCheckout(funding: PaymentFunding) {
     if (view === null || phase === null) return;
     checkout.mutate(
       {
         requirementId,
         planId: view.planId,
         isRetryAfterFailure: phase === "failed",
+        funding,
       },
       {
         onSuccess: (started) => {
@@ -91,7 +106,12 @@ export function VisitPlanCheckout({
           );
           void handOffAttempt(started.payment_attempt_id);
         },
-        onSettled: () => setPaying(false),
+        onError: (error) => {
+          if (!isPaymentPreviewChanged(error)) return;
+          // Back to the dialog, which shows the new total.
+          void box.refresh();
+          setPaying(true);
+        },
       },
     );
   }
@@ -102,7 +122,7 @@ export function VisitPlanCheckout({
     },
     chargeableLabel: view?.chargeableLabel ?? null,
     isPending,
-    error: checkout.error ?? handoffError,
+    error: (amountChanged ? null : checkout.error) ?? handoffError,
     canResumePayment,
     resumePayment: () => {
       if (paymentAttemptId !== null) {
@@ -123,10 +143,22 @@ export function VisitPlanCheckout({
           creditLabel={view.creditLabel}
           rows={tracker?.rows ?? []}
           termsNotice={<AcceptanceNotice action="paying" documents={termsDocuments} />}
+          payBox={
+            reference ? (
+              <div>
+                {amountChanged ? <AmountChangedNotice /> : null}
+                <PayBox box={box} reference={reference} />
+              </div>
+            ) : null
+          }
+          toPayPaise={box.preview?.to_pay_paise ?? null}
+          payDisabled={box.funding === null}
           isPending={isPending}
           onConfirm={() => {
+            const funding = box.funding;
+            if (funding === null) return;
             setPaying(false);
-            profileGate.run(startCheckout);
+            profileGate.run(() => startCheckout(funding));
           }}
         />
       ) : null}

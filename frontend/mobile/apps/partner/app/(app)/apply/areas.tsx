@@ -7,7 +7,7 @@ export default function AreasPage() {
   return (
     <ApplicationEditor
       title={t("apply.steps.areas")}
-      description={t("screens.pickTheAreasYouCanTravel")}
+      description={t("apply.areas.pageDescription")}
     >
       <AreasStep />
     </ApplicationEditor>

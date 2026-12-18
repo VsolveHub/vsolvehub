@@ -11,10 +11,12 @@ from typing import Any
 from django.db import models
 from django.db.models.functions import Coalesce
 
+from apps.commerce.models import PaymentAttempt
 from apps.commerce.ops_money import (
     Period,
     annotated,
     counts,
+    discount_cost_totals,
     money_views,
     refunded_paise,
     summary,
@@ -90,6 +92,14 @@ def rental_money_summary(period: Period) -> dict[str, Any]:
                 "Rent and transport. The owners' money, not platform revenue.",
             ),
             total("fee_percent", "Platform fee now", "percent", percent, "Set in Fee setting."),
+            # Over every captured rental payment, cancelled bookings included: their refunds
+            # are what brings the cost back down.
+            *discount_cost_totals(
+                PaymentAttempt.objects.filter(
+                    period.filter("captured_at"),
+                    purpose=PaymentAttempt.Purpose.A7_RENTAL_BOOKING,
+                )
+            ),
         ],
         listing_counts=listing_counts,
     )

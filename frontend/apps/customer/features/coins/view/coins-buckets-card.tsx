@@ -4,6 +4,14 @@ import { formatDate, formatMoney } from "@vsolve/ui";
 import { AlertCircle, Coins as CoinsIcon, Lock, Sparkles } from "lucide-react";
 import type { CustomerCoinsSummary } from "../queries";
 
+function unlockDate(value: string): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(value));
+}
+
 interface CoinsBucketsCardProps {
   summary: CustomerCoinsSummary;
 }
@@ -44,9 +52,17 @@ export function CoinsBucketsCard({ summary }: CoinsBucketsCardProps) {
           </div>
           <p className="mt-1.5 text-xs text-text-secondary">
             {typeof maxBurnPercent === "number"
-              ? `Apply at checkout for up to ${maxBurnPercent}% off your service bill.`
-              : "Apply at checkout. The live burn policy sets the discount cap."}
+              ? `Use V Coins on any payment, up to ${maxBurnPercent}% of the amount.`
+              : "Use V Coins on any payment."}
           </p>
+          {summary.spendable_coins === 0 &&
+          summary.next_pending_coins > 0 &&
+          summary.next_pending_available_at ? (
+            <p className="mt-1 text-xs text-text-muted">
+              {summary.next_pending_coins.toLocaleString("en-IN")} V Coins unlock on{" "}
+              {unlockDate(summary.next_pending_available_at)}
+            </p>
+          ) : null}
         </div>
 
         {/* Bucket stats */}
@@ -101,7 +117,7 @@ export function CoinsBucketsCard({ summary }: CoinsBucketsCardProps) {
                 <span className="text-xs font-medium text-text-muted">Expiring Soon</span>
               </div>
               <p className="mt-0.5 text-[11px] leading-tight text-text-secondary">
-                Expires within the next 30 days if unused at checkout.
+                Expires within the next 30 days if unused.
               </p>
             </div>
           </div>

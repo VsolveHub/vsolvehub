@@ -18,6 +18,7 @@ import {
   type EngagementAmendmentList,
   type EngagementEventList,
   type EngagementStage,
+  type PaymentFunding,
   type StageDisputeReason,
 } from "@vsolve/query/native";
 
@@ -240,6 +241,15 @@ export type { EngagementAmendmentList, EngagementEventList };
 export interface FundStageInput {
   engagementId: string;
   stageId: string;
+  /** The coupon, V Coins and "To pay" the Customer was shown. */
+  funding: PaymentFunding;
+}
+
+/** A different coupon, coins or total is a different command, so it gets its own key. */
+function paymentScope(base: string, funding: PaymentFunding | undefined): string {
+  return funding
+    ? `${base}:${funding.coupon_code}:${funding.coin_burn_amount}:${funding.expected_to_pay_paise}`
+    : base;
 }
 
 /**
@@ -264,9 +274,12 @@ export function useFundStage() {
           params: {
             path: { stage_id: input.stageId },
             header: {
-              "Idempotency-Key": getStableIdempotencyKey(`m2-stage-funding:${input.stageId}`),
+              "Idempotency-Key": getStableIdempotencyKey(
+                paymentScope(`m2-stage-funding:${input.stageId}`, input.funding),
+              ),
             },
           },
+          body: input.funding,
         }),
       ),
     onSettled: (_data, _error, input) => {
@@ -426,6 +439,8 @@ export interface AmendmentDecisionInput {
   /** Only so the agreement and the engagement can be refetched. */
   engagementId: string;
   amendmentId: string;
+  /** Only when accepting starts a payment: the coupon, V Coins and "To pay" shown. */
+  funding?: PaymentFunding;
 }
 
 function invalidateAfterAmendmentDecision(
@@ -472,10 +487,11 @@ export function useAcceptAmendment() {
               path: { engagement_amendment_id: input.amendmentId },
               header: {
                 "Idempotency-Key": getStableIdempotencyKey(
-                  `m2-amendment-accept:${input.amendmentId}`,
+                  paymentScope(`m2-amendment-accept:${input.amendmentId}`, input.funding),
                 ),
               },
             },
+            ...(input.funding ? { body: input.funding } : {}),
           },
         ),
       ),

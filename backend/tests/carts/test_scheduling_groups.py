@@ -28,6 +28,7 @@ from apps.partners.models import (
     PartnerService,
     PartnerServiceArea,
 )
+from tests.helpers import grant_scheduled_consent
 
 pytestmark = pytest.mark.django_db
 
@@ -99,6 +100,7 @@ def _partner(*, suffix: str, variant_slugs: tuple[str, ...], weekday: int) -> Pa
         starts_at=time(8),
         ends_at=time(20),
     )
+    grant_scheduled_consent(partner)
     return partner
 
 

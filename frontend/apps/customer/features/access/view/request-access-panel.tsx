@@ -9,6 +9,9 @@ import {
   canReadFullEstimates,
   unlockPhase,
   visitPlanPhase,
+  isPaymentPreviewChanged,
+  usePaymentBox,
+  type PaymentReference,
 } from "@vsolve/query";
 import { buttonStyles, formatMoney } from "@vsolve/ui";
 import Link from "next/link";
@@ -36,6 +39,8 @@ import {
 } from "../queries";
 
 import { UnlockPanel } from "./unlock-panel";
+import { PayBox } from "@/features/payment/view/pay-box";
+import { getApiClient } from "@/lib/api/browser";
 import { VisitPlanCheckout } from "./visit-plan-checkout";
 import { VisitTracker } from "./visit-tracker";
 
@@ -247,13 +252,21 @@ function A3QuoteAccess({
   const unlock = unlockQuery.data ?? null;
   const teasers = teasersQuery.data === undefined ? null : toTeaserListView(teasersQuery.data);
   const phase = unlock === null ? null : unlockPhase(unlock);
+  const reference: PaymentReference | null =
+    phase === "purchasable" || phase === "failed"
+      ? { kind: "QUOTE_UNLOCK", reference_id: requirementId }
+      : null;
+  const box = usePaymentBox(getApiClient(), reference);
 
   async function startUnlockPayment() {
+    const funding = box.funding;
+    if (funding === null) return;
     setHandoffError(null);
     try {
       const started = await checkout.mutateAsync({
         requirementId,
         isRetryAfterFailure: phase === "failed",
+        funding,
       });
       setIsHandingOff(true);
       await completeOrOpenCheckout(String(started.payment_attempt_id), {
@@ -261,6 +274,7 @@ function A3QuoteAccess({
       });
       void unlockQuery.refetch();
     } catch (error) {
+      if (isPaymentPreviewChanged(error)) void box.refresh();
       setHandoffError(error);
     } finally {
       setIsHandingOff(false);
@@ -270,6 +284,9 @@ function A3QuoteAccess({
   return (
     <>
       <UnlockPanel
+        payBox={reference ? <PayBox box={box} reference={reference} /> : null}
+        toPayPaise={box.preview?.to_pay_paise ?? null}
+        payDisabled={box.funding === null}
         phase={phase ?? "not_yet"}
         priceLabel={unlockPriceLabel(unlock?.price_paise ?? null)}
         usableQuoteCount={unlock?.usable_quote_count ?? teasers?.usableQuoteCount ?? 0}

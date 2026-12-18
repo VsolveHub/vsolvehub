@@ -102,18 +102,6 @@ def active_roster_size(partner: PartnerProfile) -> int:
     ).count()
 
 
-def _leads_with_roster(
-    *, candidates: tuple[PartnerProfile, ...], headcount: int
-) -> list[PartnerProfile]:
-    """Keep only the leads whose active roster covers the whole headcount.
-
-    ADR-0009 forbids aggregating strangers from several vendors: it produces no accountable party,
-    no common language and a Customer forced to play site supervisor. So the filter is per lead and
-    never a running total across the wave. A one-helper job is a lead with a roster of one.
-    """
-    return [partner for partner in candidates if active_roster_size(partner) >= headcount]
-
-
 # ---------------------------------------------------------------------------
 # `book_at_published_rate` (`M2-BE-430`)
 # ---------------------------------------------------------------------------
@@ -307,7 +295,7 @@ def _invite_crew_wave(
         return []
 
     evaluation = matching.evaluate_candidates(requirement=requirement)
-    leads = _leads_with_roster(candidates=evaluation.ordered, headcount=booking.headcount)
+    leads = evaluation.ordered
     if not leads:
         return []
 
@@ -535,16 +523,15 @@ def accept_crew_offer(*, invitation_id: uuid.UUID) -> RateCardBooking:
             return booking
         raise InvitationTransitionError("Another crew already took this job.")
 
-    if active_roster_size(invitation.partner) < booking.headcount:
-        raise RosterInsufficientError()
-
-    # The mix, re-checked. The offer this lead is answering is a snapshot taken when the wave went
-    # out, and a roster changes -- a worker archived between invite and accept is exactly how a
-    # lead ends up holding a job they can no longer staff.
     men_wanted, women_wanted = crew_mix_module.requested_mix(requirement)
-    if men_wanted or women_wanted:
+    starts_on, ends_on = matching.requested_days(requirement)
+    for roster in crew_mix_module.available_rosters(
+        [invitation.partner_id], starts_on=starts_on, ends_on=ends_on
+    )[invitation.partner_id]:
+        if roster.total < booking.headcount:
+            raise RosterInsufficientError()
         shortfall = crew_mix_module.shortfall_against(
-            crew_mix_module.roster_mix(invitation.partner),
+            roster,
             men=men_wanted,
             women=women_wanted,
             count_unknown=True,

@@ -1,21 +1,30 @@
 /**
  * The captain's live location, sent every 5 seconds while on duty (Rides brief §5.13).
  *
- * The task is defined at module top level and this file is imported once from `app/_layout.tsx`,
- * so it exists even when Android starts the app's JavaScript without a screen. It runs without
- * React: no hooks, no queries, no navigation. It never restarts itself (Android forbids starting
- * a location service from the background); the screens start it, and stop it on the answers
- * below.
+ * Rides is one consumer of the app's shared location service (`features/location/tracking`),
+ * which defines the task at module top level; this file is imported once from `app/_layout.tsx`,
+ * so its consumer is registered even when Android starts the app's JavaScript without a screen.
+ * It runs without React: no hooks, no queries, no navigation. It never restarts itself (Android
+ * forbids starting a location service from the background); the screens start it, and stop it on
+ * the answers below.
  */
 import { isApiRequestError, request } from "@vsolve/api-client";
-import { getApiClient, useAuthStore } from "@vsolve/mobile-core";
+import { getApiClient } from "@vsolve/mobile-core";
 import * as Location from "expo-location";
-import * as TaskManager from "expo-task-manager";
-import { Platform } from "react-native";
 
-import { clockOffset, inServerTime, saveClockOffset } from "./model/clock";
+import { clockOffset, inServerTime, saveClockOffset } from "@/features/location/clock";
+import {
+  BRAND_NOTIFICATION_COLOR,
+  LOCATION_TASK,
+  detachLocationConsumer,
+  newestLocation,
+  registerLocationConsumer,
+  signedIn,
+  stopAllLocationTracking,
+} from "@/features/location/tracking";
 
-export const RIDES_LOCATION_TASK = "rides-location";
+/** The shared service's task: the Rides V1 name, so a phone on duty keeps it across updates. */
+export const RIDES_LOCATION_TASK = LOCATION_TASK;
 
 /** The exact options from the brief. `distanceInterval: 0` keeps a parked captain pinging. */
 export const LOCATION_OPTIONS: Location.LocationTaskOptions = {
@@ -26,7 +35,7 @@ export const LOCATION_OPTIONS: Location.LocationTaskOptions = {
   foregroundService: {
     notificationTitle: "You're on duty",
     notificationBody: "VSolve Rides is using your location to send you ride requests. Tap to open.",
-    notificationColor: "#f87000",
+    notificationColor: BRAND_NOTIFICATION_COLOR,
     killServiceOnDestroy: false,
   },
 };
@@ -37,25 +46,19 @@ export type PingOutcome = "sent" | "stopped" | "dropped" | "clock_refreshed";
 const CLOCK_REFRESH_GAP_MS = 60_000;
 let lastClockRefresh = 0;
 
+/**
+ * Rides no longer needs the location service. It stops, unless Services is still using it, in
+ * which case it carries on with Services' settings. Never throws.
+ */
 export async function stopLocationTask(): Promise<void> {
   try {
-    if (await Location.hasStartedLocationUpdatesAsync(RIDES_LOCATION_TASK)) {
-      await Location.stopLocationUpdatesAsync(RIDES_LOCATION_TASK);
-    }
+    await detachLocationConsumer("rides");
   } catch {
-    // Already stopped, or the task was never registered: nothing to stop.
+    // Storage unreadable: the service stops when the next reading finds no consumer.
   }
 }
 
-/** The newest of the readings Android delivered together. */
-export function newestLocation(
-  locations: readonly Location.LocationObject[],
-): Location.LocationObject | null {
-  return locations.reduce<Location.LocationObject | null>(
-    (newest, location) => (newest === null || location.timestamp > newest.timestamp ? location : newest),
-    null,
-  );
-}
+export { newestLocation };
 
 async function refreshClock(): Promise<void> {
   const now = Date.now();
@@ -71,10 +74,9 @@ async function refreshClock(): Promise<void> {
  */
 export async function sendNewestPing(locations: readonly Location.LocationObject[]): Promise<PingOutcome> {
   // A request without a token answers "not signed in", and the client then signs the captain
-  // out. So the token is read first, and without one the task stops instead.
-  if (!useAuthStore.getState().token) await useAuthStore.getState().hydrate();
-  if (!useAuthStore.getState().token) {
-    await stopLocationTask();
+  // out. So the token is read first, and without one nothing may track: the service stops.
+  if (!(await signedIn())) {
+    await stopAllLocationTracking();
     return "stopped";
   }
 
@@ -121,10 +123,10 @@ export function resetLocationTaskForTests(): void {
   lastClockRefresh = 0;
 }
 
-// Phones only: the partner website has no background tasks.
-if (Platform.OS !== "web") {
-  TaskManager.defineTask<{ locations: Location.LocationObject[] }>(RIDES_LOCATION_TASK, async ({ data, error }) => {
-    if (error || !data) return;
-    await sendNewestPing(data.locations ?? []);
-  });
-}
+// Ranked above Services: while both are active, the service runs at Rides' 5-second settings and
+// Services still sends at its own pace from the same readings.
+registerLocationConsumer("rides", {
+  rank: 2,
+  options: () => LOCATION_OPTIONS,
+  deliver: sendNewestPing,
+});

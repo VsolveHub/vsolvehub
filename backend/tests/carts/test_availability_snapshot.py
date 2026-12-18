@@ -33,12 +33,14 @@ from apps.partners.models import (
     PartnerServiceArea,
 )
 from tests.carts.test_checkout import _customer_quote
+from tests.helpers import grant_scheduled_consent
 
 pytestmark = pytest.mark.django_db
 
 #: candidates (+select_related latest_location) | availability_rules
 #: | availability_exceptions | reservations
-SNAPSHOT_QUERY_COUNT = 4
+#: | scheduled-jobs agreements (`dispatch.scheduled_consent_ids`, one batched query)
+SNAPSHOT_QUERY_COUNT = 5
 
 SLOT_PROBES = 100
 TWO_FREE_PARTNERS = 2
@@ -66,6 +68,7 @@ def _partner(*, suffix: str, variant_slugs: tuple[str, ...]) -> PartnerProfile:
             starts_at=time(8),
             ends_at=time(20),
         )
+    grant_scheduled_consent(partner)
     return partner
 
 

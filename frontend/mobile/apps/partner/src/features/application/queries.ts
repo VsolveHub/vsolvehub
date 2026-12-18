@@ -147,7 +147,12 @@ export function useUpdateApplication() {
         }),
       );
     },
-    onSuccess: applyResult,
+    onSuccess: (application, patch) => {
+      applyResult(application);
+      if (patch.work_base) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.partner.availability() });
+      }
+    },
     onError: (error) => {
       // A conflict means someone else moved the application. Refetching is the
       // only honest recovery: the Partner needs to see the new state before
@@ -311,6 +316,21 @@ export function useUpdateAvailability() {
       ),
     onSuccess: (schedule) => {
       queryClient.setQueryData(queryKeys.partner.availability(), schedule);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.partner.me() });
+    },
+    retry: false,
+  });
+}
+
+export function useTimeOff() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Required<Schemas["PatchedPartnerLeaveRequest"]>) =>
+      request(() => getApiClient().PATCH("/api/v1/partner/availability/", { body })),
+    onSuccess: schedule => {
+      client.setQueryData(queryKeys.partner.availability(), schedule);
+      void client.invalidateQueries({ queryKey: queryKeys.partner.me() });
+      void client.invalidateQueries({ queryKey: queryKeys.partner.application() });
     },
     retry: false,
   });

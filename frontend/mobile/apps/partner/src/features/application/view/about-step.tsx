@@ -1,9 +1,11 @@
 // Ported from frontend/apps/partner/features/application/view/about-step.tsx
-import { Text, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
+import { useTranslator, Text, MAX_FONT_SCALE, useT } from "@vsolve/mobile-ui";
 import { useQuery } from "@tanstack/react-query";
 import { request } from "@vsolve/api-client";
 import { getApiClient } from "@vsolve/mobile-core";
-import { useEffect } from "react";
+import { bandForYears, bands, experienceLabel } from "@vsolve/query/partner-preferences";
+import { Choice } from "./choice";
+import { useEffect, useRef } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 
 import { useApplyDock } from "../model/dock-context";
@@ -30,8 +32,9 @@ export function AboutStep() {
 
   // Prefill the display name with the person's own name (sign-up, else the saved application).
   // With neither, the field stays empty for them to fill: never a placeholder name they might submit.
+  const typed = useRef(false);
   useEffect(() => {
-    if (!isReadOnly && !draft.displayName.trim()) {
+    if (!typed.current && !isReadOnly && !draft.displayName.trim()) {
       const initialName = (signUpName || application?.display_name || "").trim();
       if (initialName) {
         update({ displayName: initialName });
@@ -44,7 +47,9 @@ export function AboutStep() {
   // number nobody gave. Someone offering services answers for themselves below.
   const trimmedName = draft.displayName.trim();
   const isNameInvalid = trimmedName.length > 0 && trimmedName.length < 2;
-  const isExperienceMissing = !isListing && draft.experienceYears <= 0;
+  const { locale } = useTranslator();
+  const selected = draft.experienceBand || bandForYears(draft.experienceYears);
+  const isExperienceMissing = !isListing && !selected;
 
   useProceedDisabled(trimmedName.length < 2 || isExperienceMissing);
 
@@ -72,7 +77,7 @@ export function AboutStep() {
           placeholderTextColor="#78716c"
           value={draft.displayName}
           editable={!isReadOnly}
-          onChangeText={(value) => update({ displayName: value })}
+          onChangeText={(value) => { typed.current = true; update({ displayName: value }); }}
           style={[styles.input, isNameInvalid ? styles.inputError : null]}
         />
         {isNameInvalid ? (
@@ -86,23 +91,17 @@ export function AboutStep() {
           <Text style={styles.label}>
             {t("apply.about.experience.label")}{" "}<Text style={styles.requiredAsterisk}>*</Text>
           </Text>
-          <TextInput
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
-            onFocus={scrollFieldIntoView}
-            keyboardType="number-pad"
-            maxLength={2}
-            placeholder="e.g. 5"
-            placeholderTextColor="#78716c"
-            value={draft.experienceYears > 0 ? String(draft.experienceYears) : ""}
-            editable={!isReadOnly}
-            onChangeText={(value) => update({ experienceYears: Number(value.replace(/\D/g, "")) })}
-            style={styles.input}
-          />
+          <View className="flex flex-row flex-wrap gap-2">
+              {bands.map(band => (
+                <Choice key={band} selected={selected === band} disabled={isReadOnly}
+                  label={experienceLabel({ experience_band: band, experience_years: null }, locale)}
+                  onPress={() => update({ experienceBand: band })} />
+              ))}
+            </View>
         </View>
       ) : null}
 
-      {/* Bio / About you Field */}
-      <View style={[styles.fieldGroup, { marginTop: 18 }]}>
+      {isListing && <View style={[styles.fieldGroup, { marginTop: 18 }]}>
         <Text style={styles.label}>
           {isListing ? "About you (optional)" : "About Your Work (Bio)"}{" "}
           <Text style={styles.optionalText}>{t("ui.serviceRating.optional")}</Text>
@@ -122,7 +121,7 @@ export function AboutStep() {
           style={styles.textarea}
         />
         <Text style={styles.counter}>{draft.biography.length} / 2000</Text>
-      </View>
+      </View>}
     </View>
   );
 }

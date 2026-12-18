@@ -2,14 +2,18 @@
 
 from typing import cast
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Sum
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.commerce.exceptions import PaymentConflictError
+from apps.commerce.serializers import PaymentReferenceSerializer
+from apps.commerce.services.customer_payments import load_requested_payment
 from apps.identity.models import User
 from apps.loyalty.models import CoinTransaction, ReferralAttribution, ReferralReward
 from apps.loyalty.selectors import coin_transaction_descriptions
@@ -17,6 +21,7 @@ from apps.loyalty.serializers import (
     CoinBurnPreviewRequestSerializer,
     CoinBurnPreviewResponseSerializer,
     CoinTransactionSerializer,
+    CouponOffersSerializer,
     CustomerCoinsSummarySerializer,
     CustomerReferralSummarySerializer,
     ReferralAttributionSerializer,
@@ -29,6 +34,7 @@ from apps.loyalty.services.coins import (
     get_customer_coin_balances,
     get_loyalty_settings,
 )
+from apps.loyalty.services.offers import offers_for_payment
 from apps.loyalty.services.referral import (
     ReferralValidationError,
     get_active_referral_program,
@@ -39,6 +45,7 @@ from apps.loyalty.services.referral import (
     validate_referral_code,
     welcome_reward_for,
 )
+from common.errors.serializers import ApiErrorSerializer
 from common.pagination import (
     CURSOR_PARAMETER,
     OPERATIONS_PAGE_SIZE,
@@ -122,6 +129,35 @@ class CustomerCoinsBurnPreviewView(APIView):
             spendable_coins=spendable,
         )
         return Response(result)
+
+
+class CustomerCouponOffersView(APIView):
+    permission_classes = (permissions.IsAuthenticated,)
+
+    @extend_schema(
+        summary="Coupons the customer can use on one payment, biggest saving first",
+        parameters=[PaymentReferenceSerializer],
+        responses={
+            200: CouponOffersSerializer,
+            400: ApiErrorSerializer,
+            404: ApiErrorSerializer,
+            409: ApiErrorSerializer,
+        },
+        tags=["loyalty"],
+    )
+    def get(self, request: Request) -> Response:
+        serializer = PaymentReferenceSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        user = cast(User, request.user)
+        try:
+            payment, started = load_requested_payment(serializer.validated_data, customer=user)
+        except ObjectDoesNotExist as exc:
+            raise NotFound() from exc
+        except ValueError as exc:
+            raise PaymentConflictError(str(exc)) from exc
+        # A payment that was already started keeps the coupon it has, so nothing is on offer.
+        offers = [] if started else offers_for_payment(customer=user, payment=payment)
+        return Response(CouponOffersSerializer({"results": offers}).data)
 
 
 class CustomerReferralView(APIView):
