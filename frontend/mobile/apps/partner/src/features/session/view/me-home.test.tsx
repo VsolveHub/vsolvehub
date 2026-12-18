@@ -1,11 +1,13 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Linking } from "react-native";
+import * as WebBrowser from "expo-web-browser";
 import { MeHome } from "./me-home";
 const mockPush = jest.fn();
 const mockLogout = jest.fn();
 const mockEmbedded = jest.fn();
 const mockPresence = jest.fn();
 const mockGrants = jest.fn();
+jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock("@vsolve/mobile-core", () => ({ useMobileLogout: () => mockLogout }));
 jest.mock("@/features/profile/queries", () => ({ usePartnerProfile: () => ({ data: { display_name: "Lakeview PG", phone_number: "+919900000044", skills: [] } }) }));
@@ -45,6 +47,15 @@ it("shows My day rates under Me for a crew lead, and not for anyone else", async
   await unmount();
   mockGrants.mockReturnValue({ grants: [{ workspaceKey: "A9_STAY", actions: [] }], isPending: false }); await render(<MeHome />);
   expect(screen.queryByText("My day rates")).toBeNull();
+});
+
+it("opens the partner website's legal pages from Me", async () => {
+  await render(<MeHome />);
+  expect(screen.getByText("Legal")).toBeTruthy();
+  await fireEvent.press(screen.getByText("Terms & Conditions"));
+  expect(WebBrowser.openBrowserAsync).toHaveBeenNthCalledWith(1, "https://partner.vsolvehub.com/terms");
+  await fireEvent.press(screen.getByText("Privacy Policy"));
+  expect(WebBrowser.openBrowserAsync).toHaveBeenNthCalledWith(2, "https://partner.vsolvehub.com/privacy");
 });
 
 it("opens account deletion from Me", async () => {

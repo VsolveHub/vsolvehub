@@ -3,10 +3,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
+import * as WebBrowser from "expo-web-browser";
 
 import { PartnerPushPreferencesScreen } from "./partner-push-preferences-screen";
 
 jest.setTimeout(15000);
+jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
+jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn() }));
 
 const mockClient = {
   GET: jest.fn(),
@@ -92,6 +95,15 @@ describe("PartnerPushPreferencesScreen", () => {
     await fireEvent.press(security); expect(mockClient.PATCH).not.toHaveBeenCalled();
     await fireEvent.press(view.getByRole("checkbox", { name: "Product Updates push notifications" }));
     await waitFor(() => expect(mockClient.PATCH).toHaveBeenCalledWith("/api/v1/partner/notification-preferences/", expect.objectContaining({ body: { category: "PRODUCT_UPDATES", is_enabled: false } })));
+  });
+
+  it("opens the same legal pages as Me from standalone preferences", async () => {
+    mockClient.GET.mockResolvedValue(ok(mockPreferences));
+    const view = await render(<PartnerPushPreferencesScreen />, { wrapper: QueryWrapper });
+    await fireEvent.press(await view.findByText("Terms & Conditions"));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith("https://partner.vsolvehub.com/terms");
+    await fireEvent.press(view.getByText("Privacy Policy"));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith("https://partner.vsolvehub.com/privacy");
   });
 
   it("renders partner preferences with categories and locked state for security", async () => {

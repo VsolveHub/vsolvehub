@@ -21,7 +21,7 @@ import {
 import { describeError } from "@vsolve/query/native";
 import { useRouter } from "expo-router";
 import { PushDiagnosticsModal } from "./push-diagnostics-modal";
-import * as WebBrowser from "expo-web-browser";
+import { openPartnerLegalPage } from "@/features/legal/open-legal-page";
 import { Pressable, ScrollView, Switch, View } from "react-native";
 
 import {
@@ -298,7 +298,10 @@ export function PartnerPushPreferencesScreen({ embedded = false }: { embedded?: 
         </View>
       </Dialog>
       {embedded && process.env.EXPO_PUBLIC_WHATSAPP_UPDATES_ENABLED === "true" && <WhatsAppUpdatesCard />}
-      {!embedded && <View className="gap-2"><Button variant="outline" onPress={() => router.push("/job-alerts" as never)}>{t("jobAlerts.title")}</Button><Button variant="outline" onPress={() => setDiagnostics(true)}>{t("screens.pushNotificationDiagnostics")}</Button><Button variant="outline" onPress={() => router.push("/me/delete-account")}>{t("screens.deleteAccount")}</Button><Button variant="ghost" onPress={() => { void WebBrowser.openBrowserAsync(`${process.env.EXPO_PUBLIC_WEB_BASE_URL ?? "https://partner.vsolvehub.com"}/terms`); }}>{t("proposal.screens.sheet.terms")}</Button><Button variant="ghost" onPress={() => { void WebBrowser.openBrowserAsync(`${process.env.EXPO_PUBLIC_WEB_BASE_URL ?? "https://partner.vsolvehub.com"}/privacy`); }}>{t("screens.privacy")}</Button></View>}
+      {!embedded && <View className="gap-2"><Button variant="outline" onPress={() => router.push("/job-alerts" as never)}>{t("jobAlerts.title")}</Button><Button variant="outline" onPress={() => setDiagnostics(true)}>{t("screens.pushNotificationDiagnostics")}</Button><Button variant="outline" onPress={() => router.push("/me/delete-account")}>{t("screens.deleteAccount")}</Button>
+        <Button variant="ghost" onPress={() => openPartnerLegalPage("/terms")}>{t("me.home.terms")}</Button>
+        <Button variant="ghost" onPress={() => openPartnerLegalPage("/privacy")}>{t("me.home.privacy")}</Button>
+      </View>}
       {diagnostics && <PushDiagnosticsModal open={diagnostics} onOpenChange={setDiagnostics} />}
     </Container>
   );

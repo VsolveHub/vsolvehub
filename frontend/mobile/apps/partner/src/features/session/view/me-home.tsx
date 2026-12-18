@@ -6,6 +6,7 @@ import { useRouter } from "expo-router";
 import { Briefcase, ChevronRight, FileText, Globe, IndianRupee, Phone, Power, ShieldCheck, User, Users, Wallet, type LucideIcon } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { Linking, Platform, Pressable, ScrollView, View } from "react-native";
+import { openPartnerLegalPage } from "@/features/legal/open-legal-page";
 import { usePartnerProfile } from "@/features/profile/queries";
 import { PartnerPresence } from "@/features/presence/view/partner-presence";
 import { PartnerPushPreferencesScreen } from "@/features/notifications/view/partner-push-preferences-screen";
@@ -46,6 +47,10 @@ export function MeHome() {
         {canManageCrew && <SettingsRow icon={IndianRupee} title={t("me.home.dayRatesTitle")} subtitle={t("me.home.dayRatesSubtitle")} tone="documents" onPress={() => router.push("/me/day-rates" as never)} last />}
       </Section>}
       <Section title={t("me.home.sectionSupportSafety")}><SettingsRow icon={Phone} title={t("me.home.helplineTitle")} subtitle={`${PARTNER_SUPPORT_PHONE_DISPLAY} \u2022 ${t(PARTNER_SUPPORT_HOURS_KEY)}`} tone="support" onPress={() => { void Linking.openURL(`tel:${PARTNER_SUPPORT_PHONE}`); }} last /></Section>
+      <Section title={t("me.home.sectionLegal")}>
+        <SettingsRow icon={FileText} title={t("me.home.terms")} tone="documents" onPress={() => openPartnerLegalPage("/terms")} />
+        <SettingsRow icon={ShieldCheck} title={t("me.home.privacy")} tone="profile" onPress={() => openPartnerLegalPage("/privacy")} last />
+      </Section>
       <Pressable accessibilityRole="link" onPress={() => router.push("/me/delete-account")} className="min-h-touch rounded-xl border border-line bg-surface p-4"><Text className="font-semibold text-danger-text">{t("apply.account.delete.headerTitle")}</Text></Pressable>
       <View className="pt-2"><Button variant="outline" size="lg" block className="h-12 border-red-200 bg-red-50/40 active:bg-red-50" loading={signingOut} loadingLabel={t("common.signingOut")} onPress={() => { setSigningOut(true); void logout().finally(() => setSigningOut(false)); }}><Power size={16} color={COLOR_TOKENS.danger} /><Text className="text-base font-bold text-red-700">{t("common.signOut")}</Text></Button></View>
     </View>
@@ -62,8 +67,8 @@ function IdentityCard() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return <View className="gap-1.5"><Text className="px-1 text-[11px] font-bold uppercase tracking-wider text-text-muted">{title}</Text><Card padding="none" className="overflow-hidden rounded-2xl">{children}</Card></View>;
 }
-function SettingsRow({ icon: Icon, title, subtitle, tone, onPress, last }: { icon: LucideIcon; title: string; subtitle: string; tone: "profile" | "documents" | "language" | "support" | "crew"; onPress: () => void; last?: boolean }) {
+function SettingsRow({ icon: Icon, title, subtitle, tone, onPress, last }: { icon: LucideIcon; title: string; subtitle?: string; tone: "profile" | "documents" | "language" | "support" | "crew"; onPress: () => void; last?: boolean }) {
   const colours = { profile: COLOR_TOKENS.settingsProfile, documents: COLOR_TOKENS.settingsDocuments, language: COLOR_TOKENS.settingsLanguage, support: COLOR_TOKENS.settingsSupport, crew: COLOR_TOKENS.warning };
   const surfaces = { profile: "bg-blue-50 border-blue-100", documents: "bg-emerald-50 border-emerald-100", language: "bg-purple-50 border-purple-100", support: "bg-teal-50 border-teal-100", crew: "bg-amber-50 border-amber-100" };
-  return <Pressable accessibilityRole="link" onPress={onPress} className={cn("flex-row items-center justify-between gap-2 p-3.5 active:bg-surface-sunken", !last && "border-b border-line/60")}><View className="min-w-0 flex-1 flex-row items-center gap-3.5"><View className={cn("size-10 shrink-0 items-center justify-center rounded-xl border", surfaces[tone])}><Icon size={20} color={colours[tone]} /></View><View className="min-w-0 flex-1"><Text className="text-sm font-bold leading-tight text-navy-900">{title}</Text><Text numberOfLines={2} className="mt-0.5 text-xs text-text-secondary">{subtitle}</Text></View></View><ChevronRight size={20} color={COLOR_TOKENS.textMuted} /></Pressable>;
+  return <Pressable accessibilityRole="link" onPress={onPress} className={cn("flex-row items-center justify-between gap-2 p-3.5 active:bg-surface-sunken", !last && "border-b border-line/60")}><View className="min-w-0 flex-1 flex-row items-center gap-3.5"><View className={cn("size-10 shrink-0 items-center justify-center rounded-xl border", surfaces[tone])}><Icon size={20} color={colours[tone]} /></View><View className="min-w-0 flex-1"><Text className="text-sm font-bold leading-tight text-navy-900">{title}</Text>{subtitle && <Text numberOfLines={2} className="mt-0.5 text-xs text-text-secondary">{subtitle}</Text>}</View></View><ChevronRight size={20} color={COLOR_TOKENS.textMuted} /></Pressable>;
 }

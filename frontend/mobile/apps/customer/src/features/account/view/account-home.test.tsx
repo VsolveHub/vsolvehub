@@ -1,4 +1,5 @@
 import { fireEvent, render } from "@testing-library/react-native";
+import * as WebBrowser from "expo-web-browser";
 
 import { AccountHome } from "./account-home";
 
@@ -17,10 +18,17 @@ jest.mock("@/features/account/queries", () => ({
 jest.mock("@/features/notifications/queries", () => ({
   useUnreadNotificationCount: () => ({ data: { unread: 0 } }),
 }));
-jest.mock("@/lib/responsive", () => ({ useIsDesktop: () => false }));
+let mockDesktop = false;
+jest.mock("@/lib/responsive", () => ({ useIsDesktop: () => mockDesktop }));
+jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
+jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn() }));
+jest.mock("@vsolve/mobile-core", () => ({ webBaseUrl: () => "https://vsolvehub.com" }));
+jest.mock("@/features/session/view/desktop-site-footer", () => ({ DesktopSiteFooter: () => null }));
 jest.mock("./logout-button", () => ({ LogoutButton: () => null }));
 
 beforeEach(() => {
+  mockDesktop = false;
+  jest.mocked(WebBrowser.openBrowserAsync).mockClear();
   mockPush.mockClear();
   mockPerson = {
     display_name: "Lakeview PG",
@@ -44,6 +52,23 @@ test("the card shows the name and mobile number, and a pencil that opens editing
 
   await fireEvent.press(view.getByLabelText("Edit profile"));
   expect(mockPush).toHaveBeenCalledWith("/account/edit");
+});
+
+test.each([false, true])("opens each help and legal page in the browser (desktop=%s)", async (desktop) => {
+  mockDesktop = desktop;
+  const view = await render(<AccountHome />);
+  const links = [
+    ["Contact us", "/contact"],
+    ["Terms & Conditions", "/terms"],
+    ["Privacy Policy", "/privacy"],
+    ["Cancellation & Refund Policy", "/refund-policy"],
+    ["Legal & Policies", "/legal"],
+  ];
+  for (const [title, path] of links) {
+    await fireEvent.press(view.getByText(title));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith(`https://vsolvehub.com${path}`);
+  }
+  expect(WebBrowser.openBrowserAsync).toHaveBeenCalledTimes(links.length);
 });
 
 test("the menu leads to privacy, where the account can be deleted", async () => {
