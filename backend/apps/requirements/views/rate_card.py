@@ -20,6 +20,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.commerce.serializers import PaymentFundingRequestSerializer, funding_from_request
 from apps.foundation.services import execute_idempotent
 from apps.identity.models import User
 from apps.partners.exceptions import PartnerDomainError
@@ -343,7 +344,7 @@ class RequirementBookingFeeCheckoutView(ThrottledWriteMixin, APIView):
         tags=["M2 - Rate card"],
         operation_id="m2_booking_fee_checkout_create",
         parameters=[IDEMPOTENCY_KEY_HEADER],
-        request=None,
+        request=PaymentFundingRequestSerializer,
         description=(
             "Pay the booking fee against a lead who is holding this job right now. The hold is "
             "checked under the booking's own row lock in the same transaction that creates the "
@@ -370,6 +371,7 @@ class RequirementBookingFeeCheckoutView(ThrottledWriteMixin, APIView):
     def post(self, request: Request, requirement_id: uuid.UUID) -> Response:
         customer = cast(User, request.user)
         key = _idempotency_key(request)
+        funding = funding_from_request(request.data)
         try:
             requirement = requirement_for_customer(customer=customer, requirement_id=requirement_id)
         except RequirementDomainError as exc:
@@ -381,6 +383,7 @@ class RequirementBookingFeeCheckoutView(ThrottledWriteMixin, APIView):
                     requirement_id=requirement.id,
                     actor=customer,
                     idempotency_key=key,
+                    funding=funding,
                 )
             except RequirementDomainError as exc:
                 _raise_api_error(exc)
@@ -392,7 +395,10 @@ class RequirementBookingFeeCheckoutView(ThrottledWriteMixin, APIView):
             actor=customer,
             operation="m2.booking_fee.checkout",
             key=key,
-            request_payload={"requirement_id": str(requirement_id)},
+            request_payload={
+                "requirement_id": str(requirement_id),
+                **funding.idempotency_payload(),
+            },
             command=command,
         )
         return Response(result.body, status=result.status_code)

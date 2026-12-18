@@ -29,11 +29,12 @@ jest.mock("@/features/payment/use-booking-payment", () => ({
     isPaying: false,
     payError: null,
     state: mockPaymentState,
-    loyalty: { show: false },
+    box: { ready: true, preview: { to_pay_paise: 32800 } },
+    reference: { kind: "CHECKOUT", reference_id: "checkout-1" },
     profileDialog: null,
   }),
 }));
-jest.mock("@/features/payment/view/checkout-loyalty-options", () => ({ CheckoutLoyaltyOptions: () => null }));
+jest.mock("@/features/payment/view/pay-box", () => ({ PayBox: () => null }));
 
 let mockCartItems: { id: string }[] = [];
 jest.mock("@/features/checkout/queries", () => ({

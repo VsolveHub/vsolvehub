@@ -106,6 +106,9 @@ function state(
 const checkout: Schemas["AccessCheckout"] = {
   payment_attempt_id: "attempt-new",
   amount_paise: 15_000,
+  coupon_discount_paise: 0,
+  coin_discount_paise: 0,
+  razorpay_amount_paise: 15_000,
   currency: "INR",
   provider: "fake",
   provider_order_id: "fake_order_attempt_new",
@@ -126,6 +129,33 @@ function renderPanel() {
     { wrapper },
   );
 }
+
+function preview(): Schemas["PaymentPreview"] {
+  return {
+    amount_paise: 15000,
+    price_paise: 15000,
+    taxes_and_fee_paise: 0,
+    deposit_paise: 0,
+    payment_attempt_id: null,
+    coupon: null,
+    coupon_error: null,
+    coins: {
+      allowed: true,
+      usable_coins: 0,
+      saving_paise: 0,
+      applied_coins: 0,
+      discount_paise: 0,
+      spendable_coins: 0,
+      pending_coins: 0,
+      next_unlock_coins: 0,
+      next_unlock_at: null,
+    },
+    wallet: { allowed: false, balance_paise: 0, applied_paise: 0 },
+    to_pay_paise: 15000,
+  };
+}
+
+const PREVIEW_PATH = "/api/v1/customer/payment-preview/";
 
 beforeEach(() => {
   handoff.complete.mockReset();
@@ -159,11 +189,12 @@ describe("request-detail crew payment", () => {
       if (path === "/api/v1/requirements/{requirement_id}/booking-fee/checkout/") {
         return Promise.resolve(ok(checkout, 201));
       }
-      return Promise.resolve(ok({}));
+      return Promise.resolve(ok(path === PREVIEW_PATH ? preview() : {}));
     });
     renderPanel();
 
     const confirm = await screen.findByRole("button", { name: "Pay ₹150 & confirm" });
+    await waitFor(() => expect(confirm).toBeEnabled());
     expect(confirm.closest("a")).toBeNull();
     fireEvent.click(confirm);
 
@@ -221,13 +252,13 @@ describe("request-detail crew payment", () => {
       if (path === "/api/v1/requirements/{requirement_id}/booking-fee/checkout/") {
         return Promise.resolve(ok(checkout, 201));
       }
-      return Promise.resolve(ok({}));
+      return Promise.resolve(ok(path === PREVIEW_PATH ? preview() : {}));
     });
     renderPanel();
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Try again — Pay ₹150 & confirm" }),
-    );
+    const retry = await screen.findByRole("button", { name: "Try again — Pay ₹150 & confirm" });
+    await waitFor(() => expect(retry).toBeEnabled());
+    fireEvent.click(retry);
 
     await waitFor(() =>
       expect(handoff.complete).toHaveBeenCalledWith("attempt-new", expect.anything()),

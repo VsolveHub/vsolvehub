@@ -220,3 +220,27 @@ def test_coins_api_endpoints() -> None:
     assert pdata["applied_burn_coins"] == 200
     assert pdata["discount_paise"] == 2000
     assert pdata["remaining_payable_paise"] == 48000
+
+
+def test_next_pending_coins_counts_only_the_grants_that_unlock_first() -> None:
+    user = _user("299")
+    first = timezone.now() + timedelta(days=2)
+    for coins, available_at in ((70, first), (50, first), (400, first + timedelta(days=5))):
+        CoinGrant.objects.create(
+            customer=user,
+            coins_amount=coins,
+            locked_coins=coins,
+            spendable_coins=0,
+            status=CoinGrant.Status.PENDING,
+            available_at=available_at,
+        )
+
+    balances = get_customer_coin_balances(user)
+
+    assert balances["pending_coins"] == 520
+    assert balances["next_pending_coins"] == 120
+    assert balances["next_pending_available_at"] == first
+
+
+def test_next_pending_coins_is_zero_when_nothing_is_waiting() -> None:
+    assert get_customer_coin_balances(_user("298"))["next_pending_coins"] == 0

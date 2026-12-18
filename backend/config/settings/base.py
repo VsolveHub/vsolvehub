@@ -254,6 +254,9 @@ REST_FRAMEWORK = {
         "booking_status_answer": "10/min",
         "geocoding": "30/min",
         "partner_coverage_preview": "60/min",
+        # The pay box (`commerce.views.PaymentPreviewView`), keyed per customer. Far above anyone
+        # flipping switches on a pay screen; low enough that coupon codes cannot be guessed.
+        "payment_preview": "30/min",
         "serviceability": "60/min",
         # M2 abuse controls (`M2-BE-803`), enforced by `common.throttling.ScopedWriteThrottle`
         # and keyed per authenticated user.
@@ -483,7 +486,7 @@ BOOKING_FEE_GST_BASIS_POINTS = 1_800
 SPECTACULAR_SETTINGS = {
     "TITLE": "Vsolve Hub API",
     "DESCRIPTION": "Authoritative API for Vsolve Hub customer, partner and operations clients.",
-    "VERSION": "1.144.0",
+    "VERSION": "1.145.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,

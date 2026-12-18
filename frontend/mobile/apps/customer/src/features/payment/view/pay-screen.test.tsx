@@ -97,6 +97,29 @@ const mockAttemptWithDiscounts = {
   updated_at: "2026-08-04T11:55:00.000Z",
 };
 
+const mockPreview = {
+  amount_paise: 50000,
+  price_paise: 50000,
+  taxes_and_fee_paise: 0,
+  deposit_paise: 0,
+  payment_attempt_id: null,
+  coupon: null,
+  coupon_error: null,
+  coins: {
+    allowed: true,
+    usable_coins: 0,
+    saving_paise: 0,
+    applied_coins: 0,
+    discount_paise: 0,
+    spendable_coins: 0,
+    pending_coins: 0,
+    next_unlock_coins: 0,
+    next_unlock_at: null,
+  },
+  wallet: { allowed: true, balance_paise: 0, applied_paise: 0 },
+  to_pay_paise: 50000,
+};
+
 describe("PayScreen", () => {
   let queryClient: QueryClient;
 
@@ -116,7 +139,7 @@ describe("PayScreen", () => {
     queryClient.clear();
   });
 
-  it("renders pay button and triggers start payment with loyalty values", async () => {
+  it("starts the payment with what the server's preview showed", async () => {
     mockClient.GET.mockImplementation((path: string) => {
       if (path === "/api/v1/booking-groups/{group_id}/") return Promise.resolve(ok(mockGroup));
       if (path === "/api/v1/checkouts/{checkout_id}/payment/") return Promise.resolve(notFound());
@@ -129,16 +152,16 @@ describe("PayScreen", () => {
 
     mockClient.POST.mockImplementation((path: string) => {
       if (path === "/api/v1/payment-attempts/") return Promise.resolve(ok(mockAttemptWithDiscounts, 202));
+      if (path === "/api/v1/customer/payment-preview/") return Promise.resolve(ok(mockPreview));
       return Promise.resolve(notFound());
     });
 
     const view = await render(<PayScreen groupId="group-1" />, { wrapper: QueryWrapper });
 
     expect(await view.findByText("Pay for your booking")).toBeTruthy();
-    expect(await view.findByText("Wallet and coins")).toBeTruthy();
+    expect(await view.findByText("To pay")).toBeTruthy();
 
-    const continueBtn = view.getByText("Continue to payment");
-    fireEvent.press(continueBtn);
+    await fireEvent.press(view.getByText("Continue to payment"));
 
     await waitFor(() => {
       expect(mockClient.POST).toHaveBeenCalledWith(
@@ -149,6 +172,7 @@ describe("PayScreen", () => {
             expected_checkout_version: 1,
             wallet_amount_paise: 0,
             coin_burn_amount: 0,
+            expected_to_pay_paise: 50000,
           },
         }),
       );

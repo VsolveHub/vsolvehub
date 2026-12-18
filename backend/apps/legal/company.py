@@ -17,5 +17,5 @@ SUPPORT_HOURS: Final = "9am–9pm, every day"  # noqa: RUF001 - the dash the sit
 GRIEVANCE_OFFICER: Final = "Hanumakonda Ramya"
 
 # Every document is published once, on this date, as one set. A receipt names this version.
-EFFECTIVE_DATE: Final = date(2026, 12, 1)
+EFFECTIVE_DATE: Final = date(2026, 12, 17)
 DOCUMENTS_VERSION: Final = EFFECTIVE_DATE.isoformat()

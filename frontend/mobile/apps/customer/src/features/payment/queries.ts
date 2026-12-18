@@ -60,9 +60,11 @@ export function paymentIntentKey(input: {
   expectedCheckoutVersion: number;
   walletAmountPaise?: number;
   coinBurnAmount?: number;
+  couponCode?: string;
+  expectedToPayPaise?: number;
 }): string {
   return getStableIdempotencyKey(
-    `payment-attempt:${input.checkoutId}:${input.expectedCheckoutVersion}:${input.walletAmountPaise ?? 0}:${input.coinBurnAmount ?? 0}`,
+    `payment-attempt:${input.checkoutId}:${input.expectedCheckoutVersion}:${input.walletAmountPaise ?? 0}:${input.coinBurnAmount ?? 0}:${input.couponCode ?? ""}:${input.expectedToPayPaise ?? ""}`,
   );
 }
 
@@ -73,6 +75,9 @@ export interface StartPaymentInput {
   groupId: string;
   walletAmountPaise?: number;
   coinBurnAmount?: number;
+  couponCode?: string;
+  /** The "To pay" the Customer was shown. The server refuses to start at any other amount. */
+  expectedToPayPaise?: number;
 }
 
 /**
@@ -98,6 +103,10 @@ export function useStartPayment() {
             expected_checkout_version: input.expectedCheckoutVersion,
             wallet_amount_paise: input.walletAmountPaise ?? 0,
             coin_burn_amount: input.coinBurnAmount ?? 0,
+            ...(input.couponCode ? { coupon_code: input.couponCode } : {}),
+            ...(input.expectedToPayPaise === undefined
+              ? {}
+              : { expected_to_pay_paise: input.expectedToPayPaise }),
           },
         }),
       ) as Promise<PaymentAttempt>,

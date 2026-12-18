@@ -1,8 +1,8 @@
 /**
  * DO NOT EDIT. Generated from the published Django OpenAPI contract.
  *
- * Source:   contracts/openapi/v1.yaml (version 1.144.0)
- * Checksum: b31d33e0532d69ae
+ * Source:   contracts/openapi/v1.yaml (version 1.145.0)
+ * Checksum: ac2e0a3fa33564db
  *
  * Regenerate with: pnpm --filter @vsolve/api-client generate
  */
@@ -1058,6 +1058,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customer/coupons/offers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Coupons the customer can use on one payment, biggest saving first */
+        get: operations["customer_coupons_offers_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customer/notification-preferences/": {
         parameters: {
             query?: never;
@@ -1072,6 +1089,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["customer_notification_preferences_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/customer/payment-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description What a payment would come to with a coupon, V Coins and the wallet. Changes nothing. */
+        post: operations["customer_payment_preview_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/customer/push-subscriptions/{subscription_id}/": {
@@ -5527,6 +5561,138 @@ export interface paths {
         put?: never;
         /** @description Publish a reference rate for one item in one city, effective immediately. Loaded, never edited — the previous published version is retired in the same transaction. */
         post: operations["m2_operations_work_item_rate_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/coupons/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ops_coupons_retrieve"];
+        put?: never;
+        post: operations["ops_coupons_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/coupons/{coupon_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ops_coupons_retrieve_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["ops_coupons_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/ops/coupons/{coupon_id}/activate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
+        post: operations["ops_coupons_activate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/coupons/{coupon_id}/end/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
+        post: operations["ops_coupons_end_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/coupons/{coupon_id}/pause/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
+        post: operations["ops_coupons_pause_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/coupons/{coupon_id}/resume/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Stopping a coupon needs no step-up, so spending can be stopped at once. */
+        post: operations["ops_coupons_resume_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/coupons/{coupon_id}/uses/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ops_coupons_uses_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/coupons/booking-types/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ops_coupons_booking_types_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11206,6 +11372,9 @@ export interface components {
             /** Format: uuid */
             readonly payment_attempt_id: string;
             readonly amount_paise: number;
+            readonly coupon_discount_paise: number;
+            readonly coin_discount_paise: number;
+            readonly razorpay_amount_paise: number;
             readonly currency: string;
             readonly provider: string;
             readonly provider_order_id: string;
@@ -11349,6 +11518,9 @@ export interface components {
             /** Format: uuid */
             payment_attempt_id: string;
             amount_paise: number;
+            coupon_discount_paise: number;
+            coin_discount_paise: number;
+            razorpay_amount_paise: number;
             currency: string;
         };
         /**
@@ -11815,6 +11987,14 @@ export interface components {
         BookingTerms: {
             documents: components["schemas"]["LegalDocumentSummary"][];
         };
+        /**
+         * @description * `FIXED_PRICE` - Fixed price
+         *     * `CREW` - Crew
+         *     * `PROJECT` - Project
+         *     * `RENTAL` - Rental
+         * @enum {string}
+         */
+        BookingTypeEnum: "FIXED_PRICE" | "CREW" | "PROJECT" | "RENTAL";
         BookingWindow: {
             readonly id: string;
             /** Format: date-time */
@@ -12623,7 +12803,7 @@ export interface components {
         CoinTransaction: {
             /** Format: uuid */
             readonly id: string;
-            kind: components["schemas"]["Kind1c9Enum"];
+            kind: components["schemas"]["Kind6fdEnum"];
             status?: components["schemas"]["Status4a3Enum"];
             amount: number;
             /** @description What the coins were for, in the Customer's words. Show this, never `notes`. */
@@ -12913,6 +13093,15 @@ export interface components {
          * @enum {string}
          */
         ContentTypeEnum: "image/jpeg" | "image/png" | "application/pdf";
+        CouponOffer: {
+            code: string;
+            title: string;
+            customer_line: string;
+            saving_paise: number;
+        };
+        CouponOffers: {
+            results: components["schemas"]["CouponOffer"][];
+        };
         CoveragePreview: {
             readonly areas: string[];
             readonly pending: boolean;
@@ -12973,6 +13162,9 @@ export interface components {
             delivery_note: string;
             /** @default  */
             notes: string;
+            coupon_code?: string;
+            coin_burn_amount?: number;
+            expected_to_pay_paise?: number;
         };
         CreateEnquiryRequest: {
             price_period: components["schemas"]["PricePeriodEnum"];
@@ -13573,6 +13765,7 @@ export interface components {
             pending_coins: number;
             /** Format: date-time */
             next_pending_available_at: string | null;
+            next_pending_coins: number;
             expiring_soon_coins: number;
             active_burn_policy: components["schemas"]["CoinBurnPolicy"];
         };
@@ -13736,6 +13929,14 @@ export interface components {
             readonly slots: components["schemas"]["VisitPlanShare"][];
             /** Format: date-time */
             readonly server_now: string;
+        };
+        /** @description `accept` and `switch-to-pickup` start the payment, so they take a coupon and V Coins. */
+        CustomerTransportActionRequest: {
+            /** @default  */
+            note: string;
+            coupon_code?: string;
+            coin_burn_amount?: number;
+            expected_to_pay_paise?: number;
         };
         /** @description Exactly one signed grid token per estimate requested by the Customer. */
         CustomerVisitSlotChoiceRequest: {
@@ -13915,6 +14116,12 @@ export interface components {
          * @enum {string}
          */
         DiscountSourceEnum: "CUSTOMER_REQUEST" | "PARTNER_OFFER";
+        /**
+         * @description * `FLAT` - Flat amount off
+         *     * `PERCENT` - Percent off, up to a maximum
+         * @enum {string}
+         */
+        DiscountTypeEnum: "FLAT" | "PERCENT";
         DispatchAttempt: {
             /** Format: uuid */
             attempt_id: string;
@@ -15257,13 +15464,14 @@ export interface components {
          *     * `RESERVE` - Reserve
          *     * `BURN` - Burn
          *     * `RELEASE` - Release
+         *     * `RETURN` - Return
          *     * `EXPIRE` - Expire
          *     * `CANCEL` - Cancel
          *     * `REVERSE` - Reverse
          *     * `ADJUSTMENT` - Adjustment
          * @enum {string}
          */
-        Kind1c9Enum: "EARN_PROMISE" | "UNLOCK" | "RESERVE" | "BURN" | "RELEASE" | "EXPIRE" | "CANCEL" | "REVERSE" | "ADJUSTMENT";
+        Kind6fdEnum: "EARN_PROMISE" | "UNLOCK" | "RESERVE" | "BURN" | "RELEASE" | "RETURN" | "EXPIRE" | "CANCEL" | "REVERSE" | "ADJUSTMENT";
         /**
          * @description * `RIDE` - Ride
          *     * `PARCEL` - Pick up & Drop
@@ -17218,7 +17426,7 @@ export interface components {
         OpsCoinTransaction: {
             /** Format: uuid */
             readonly id: string;
-            kind: components["schemas"]["Kind1c9Enum"];
+            kind: components["schemas"]["Kind6fdEnum"];
             status?: components["schemas"]["Status4a3Enum"];
             amount: number;
             notes?: string;
@@ -17232,6 +17440,175 @@ export interface components {
             payment_attempt?: string | null;
             /** Format: date-time */
             readonly created_at: string;
+        };
+        OpsCoupon: {
+            /** Format: uuid */
+            readonly id: string;
+            code: string;
+            title: string;
+            customer_line: string;
+            /** @description ENDED once the end date has passed. */
+            readonly status: components["schemas"]["Status756Enum"];
+            discount_type: components["schemas"]["DiscountTypeEnum"];
+            /** Format: int64 */
+            flat_paise?: number | null;
+            percent?: number | null;
+            /** Format: int64 */
+            max_discount_paise?: number | null;
+            /** Format: int64 */
+            min_amount_paise?: number | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            uses_per_customer?: number;
+            total_uses?: number | null;
+            /** Format: int64 */
+            budget_paise?: number | null;
+            first_booking_only?: boolean;
+            show_in_offers?: boolean;
+            /** @description Held and used. */
+            readonly uses: number;
+            /** @description Discount on held and used uses. */
+            readonly spent_paise: number;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        OpsCouponBookingType: {
+            booking_type: string;
+            label: string;
+            /** @description False: show it greyed out, it takes no payments. */
+            live: boolean;
+            payment_kinds: components["schemas"]["OpsCouponPaymentKindOption"][];
+            categories: components["schemas"]["OpsCouponCategoryOption"][];
+            /** @description What VSolveHub earns on this type today, from the live policies. */
+            we_earn: string[];
+        };
+        OpsCouponCategoryOption: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        OpsCouponDetail: {
+            /** Format: uuid */
+            readonly id: string;
+            code: string;
+            title: string;
+            customer_line: string;
+            /** @description ENDED once the end date has passed. */
+            readonly status: components["schemas"]["Status756Enum"];
+            discount_type: components["schemas"]["DiscountTypeEnum"];
+            /** Format: int64 */
+            flat_paise?: number | null;
+            percent?: number | null;
+            /** Format: int64 */
+            max_discount_paise?: number | null;
+            /** Format: int64 */
+            min_amount_paise?: number | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            uses_per_customer?: number;
+            total_uses?: number | null;
+            /** Format: int64 */
+            budget_paise?: number | null;
+            first_booking_only?: boolean;
+            show_in_offers?: boolean;
+            /** @description Held and used. */
+            readonly uses: number;
+            /** @description Discount on held and used uses. */
+            readonly spent_paise: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            readonly targets: components["schemas"]["OpsCouponTarget"][];
+            /** @description True once the coupon has any use: its discount and targets can't change. */
+            readonly rules_locked: boolean;
+        };
+        OpsCouponPage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsCoupon"][];
+        };
+        OpsCouponPaymentKindOption: {
+            kind: string;
+            label: string;
+        };
+        OpsCouponTarget: {
+            booking_type: components["schemas"]["BookingTypeEnum"];
+            /** @default true */
+            all_categories: boolean;
+            category_ids?: string[];
+            payment_kinds: components["schemas"]["PaymentKindsEnum"][];
+        };
+        OpsCouponTargetRequest: {
+            booking_type: components["schemas"]["BookingTypeEnum"];
+            /** @default true */
+            all_categories: boolean;
+            category_ids?: string[];
+            payment_kinds: components["schemas"]["PaymentKindsEnum"][];
+        };
+        OpsCouponUse: {
+            /** Format: uuid */
+            readonly id: string;
+            status?: components["schemas"]["OpsCouponUseStatusEnum"];
+            booking_type: components["schemas"]["BookingTypeEnum"];
+            payment_kind: components["schemas"]["PaymentKindEnum"];
+            /** Format: int64 */
+            base_paise: number;
+            /** Format: int64 */
+            discount_paise: number;
+            /** Format: uuid */
+            readonly customer_id: string;
+            /** @default  */
+            customer_name: string;
+            customer_phone: string;
+            /** Format: uuid */
+            readonly payment_attempt_id: string;
+            /** @description BOOKING_GROUP, BOOKING, REQUIREMENT or RENTAL_BOOKING: what to link to. */
+            readonly reference_kind: string | null;
+            /** Format: uuid */
+            readonly reference_id: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        OpsCouponUsePage: {
+            /** Format: uri */
+            next: string | null;
+            /** Format: uri */
+            previous: string | null;
+            results: components["schemas"]["OpsCouponUse"][];
+        };
+        /**
+         * @description * `HELD` - Held
+         *     * `USED` - Used
+         *     * `RELEASED` - Released
+         *     * `RETURNED` - Returned
+         * @enum {string}
+         */
+        OpsCouponUseStatusEnum: "HELD" | "USED" | "RELEASED" | "RETURNED";
+        /** @description Create a coupon, or edit one when given the coupon as `instance` with `partial=True`. */
+        OpsCouponWriteRequest: {
+            code: string;
+            title: string;
+            customer_line: string;
+            discount_type: components["schemas"]["DiscountTypeEnum"];
+            flat_paise?: number | null;
+            percent?: number | null;
+            max_discount_paise?: number | null;
+            min_amount_paise?: number | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            uses_per_customer?: number;
+            total_uses?: number | null;
+            budget_paise?: number | null;
+            first_booking_only?: boolean;
+            show_in_offers?: boolean;
+            targets: components["schemas"]["OpsCouponTargetRequest"][];
         };
         OpsCreateStaySubscriptionPlanRequest: {
             code: string;
@@ -19606,6 +19983,27 @@ export interface components {
             is_accepting_partners?: boolean;
             is_active?: boolean;
         };
+        /** @description Create a coupon, or edit one when given the coupon as `instance` with `partial=True`. */
+        PatchedOpsCouponWriteRequest: {
+            code?: string;
+            title?: string;
+            customer_line?: string;
+            discount_type?: components["schemas"]["DiscountTypeEnum"];
+            flat_paise?: number | null;
+            percent?: number | null;
+            max_discount_paise?: number | null;
+            min_amount_paise?: number | null;
+            /** Format: date-time */
+            starts_at?: string;
+            /** Format: date-time */
+            ends_at?: string;
+            uses_per_customer?: number;
+            total_uses?: number | null;
+            budget_paise?: number | null;
+            first_booking_only?: boolean;
+            show_in_offers?: boolean;
+            targets?: components["schemas"]["OpsCouponTargetRequest"][];
+        };
         PatchedOpsDashboardPreferenceRequest: {
             /** @description List of tile IDs pinned by the operator. e.g. ['open_cases', 'overdue_bookings', 'captured_today', 'wallet_liability'] */
             pinned_tiles?: unknown;
@@ -19862,6 +20260,7 @@ export interface components {
             readonly wallet_reserved_paise: number;
             readonly coins_burned: number;
             readonly coin_discount_paise: number;
+            readonly coupon_discount_paise: number;
             readonly razorpay_amount_paise: number;
             /** Format: date-time */
             readonly expires_at: string | null;
@@ -19879,6 +20278,8 @@ export interface components {
             wallet_amount_paise: number;
             /** @default 0 */
             coin_burn_amount: number;
+            coupon_code?: string;
+            expected_to_pay_paise?: number;
         };
         /**
          * @description * `PROVIDER_PENDING` - Provider pending
@@ -19892,6 +20293,34 @@ export interface components {
          * @enum {string}
          */
         PaymentAttemptStatusEnum: "PROVIDER_PENDING" | "CREATED" | "AUTHORIZED" | "CAPTURED" | "FAILED" | "EXPIRED" | "PARTIALLY_REFUNDED" | "REFUNDED";
+        /** @description The coupon and V Coins fields every customer payment start accepts. Both optional. */
+        PaymentFundingRequestRequest: {
+            coupon_code?: string;
+            coin_burn_amount?: number;
+            expected_to_pay_paise?: number;
+        };
+        /**
+         * @description * `BOOKING` - Booking
+         *     * `EXTRA_WORK` - Extra work
+         *     * `BOOKING_FEE` - Booking fee
+         *     * `VISIT_PLAN` - Visit plan
+         *     * `STAGE_PAYMENT` - Stage payment
+         *     * `MATERIAL_ADVANCE` - Material advance
+         *     * `RENT` - Rent
+         * @enum {string}
+         */
+        PaymentKindEnum: "BOOKING" | "EXTRA_WORK" | "BOOKING_FEE" | "VISIT_PLAN" | "STAGE_PAYMENT" | "MATERIAL_ADVANCE" | "RENT";
+        /**
+         * @description * `BOOKING` - Booking
+         *     * `EXTRA_WORK` - Extra work
+         *     * `BOOKING_FEE` - Booking fee
+         *     * `VISIT_PLAN` - Visit plan
+         *     * `STAGE_PAYMENT` - Stage payment
+         *     * `MATERIAL_ADVANCE` - Material advance
+         *     * `RENT` - Rent
+         * @enum {string}
+         */
+        PaymentKindsEnum: "BOOKING" | "EXTRA_WORK" | "BOOKING_FEE" | "VISIT_PLAN" | "STAGE_PAYMENT" | "MATERIAL_ADVANCE" | "RENT";
         /**
          * @description * `CASH_OR_UPI` - Cash or UPI to the captain
          * @enum {string}
@@ -19903,6 +20332,82 @@ export interface components {
          * @enum {string}
          */
         PaymentModeEnum: "SANDBOX" | "CLOSED";
+        PaymentPreview: {
+            amount_paise: number;
+            price_paise: number;
+            taxes_and_fee_paise: number;
+            deposit_paise: number;
+            /**
+             * Format: uuid
+             * @description Set when this payment was already started. The box then shows what that payment holds, and the coupon and V Coins can't be changed until it ends.
+             */
+            payment_attempt_id: string | null;
+            coupon: components["schemas"]["PaymentPreviewCoupon"] | null;
+            coupon_error: components["schemas"]["PaymentPreviewCouponError"] | null;
+            coins: components["schemas"]["PaymentPreviewCoins"];
+            wallet: components["schemas"]["PaymentPreviewWallet"];
+            to_pay_paise: number;
+        };
+        PaymentPreviewCoins: {
+            allowed: boolean;
+            /** @description Coins the switch would use. */
+            usable_coins: number;
+            /** @description What those coins would take off. */
+            saving_paise: number;
+            applied_coins: number;
+            discount_paise: number;
+            spendable_coins: number;
+            pending_coins: number;
+            next_unlock_coins: number;
+            /** Format: date-time */
+            next_unlock_at: string | null;
+        };
+        PaymentPreviewCoupon: {
+            code: string;
+            discount_paise: number;
+        };
+        PaymentPreviewCouponError: {
+            code: string;
+            message: string;
+        };
+        /**
+         * @description * `CHECKOUT` - CHECKOUT
+         *     * `SCOPE_AMENDMENT` - SCOPE_AMENDMENT
+         *     * `CREW_BOOKING_FEE` - CREW_BOOKING_FEE
+         *     * `QUOTE_UNLOCK` - QUOTE_UNLOCK
+         *     * `VISIT_PLAN` - VISIT_PLAN
+         *     * `STAGE` - STAGE
+         *     * `ENGAGEMENT_AMENDMENT` - ENGAGEMENT_AMENDMENT
+         *     * `RENTAL_BOOKING` - RENTAL_BOOKING
+         *     * `SELF_PICKUP_RENTAL` - SELF_PICKUP_RENTAL
+         * @enum {string}
+         */
+        PaymentPreviewRequestKindEnum: "CHECKOUT" | "SCOPE_AMENDMENT" | "CREW_BOOKING_FEE" | "QUOTE_UNLOCK" | "VISIT_PLAN" | "STAGE" | "ENGAGEMENT_AMENDMENT" | "RENTAL_BOOKING" | "SELF_PICKUP_RENTAL";
+        /** @description How a client names the payment it is about to make, for the preview and the offers list. */
+        PaymentPreviewRequestRequest: {
+            kind: components["schemas"]["PaymentPreviewRequestKindEnum"];
+            /** Format: uuid */
+            reference_id?: string;
+            /** Format: uuid */
+            asset_id?: string;
+            /** Format: date */
+            start_date?: string;
+            /** Format: date */
+            end_date?: string;
+            /** @default 1 */
+            quantity: number;
+            /** @default  */
+            coupon_code: string;
+            /** @default false */
+            use_coins: boolean;
+            /** @default false */
+            use_wallet: boolean;
+        };
+        PaymentPreviewWallet: {
+            allowed: boolean;
+            balance_paise: number;
+            applied_paise: number;
+        };
         /**
          * @description * `DUE` - Due
          *     * `COLLECTED` - Collected
@@ -23978,6 +24483,8 @@ export interface components {
          * @enum {string}
          */
         Status4a3Enum: "RESERVED" | "CAPTURED" | "RELEASED";
+        /** @enum {string} */
+        Status756Enum: "DRAFT" | "ACTIVE" | "PAUSED" | "ENDED";
         /**
          * @description * `SUBMITTED` - Submitted
          *     * `UNDER_REVIEW` - Under review
@@ -24693,10 +25200,6 @@ export interface components {
             /** Format: uuid */
             stage_id: string;
             amount_paise: number;
-        };
-        TransportNoteRequest: {
-            /** @default  */
-            note: string;
         };
         TransportQuoteRequest: {
             amount_paise: number;
@@ -27987,6 +28490,67 @@ export interface operations {
             };
         };
     };
+    customer_coupons_offers_retrieve: {
+        parameters: {
+            query: {
+                asset_id?: string;
+                end_date?: string;
+                /**
+                 * @description * `CHECKOUT` - CHECKOUT
+                 *     * `SCOPE_AMENDMENT` - SCOPE_AMENDMENT
+                 *     * `CREW_BOOKING_FEE` - CREW_BOOKING_FEE
+                 *     * `QUOTE_UNLOCK` - QUOTE_UNLOCK
+                 *     * `VISIT_PLAN` - VISIT_PLAN
+                 *     * `STAGE` - STAGE
+                 *     * `ENGAGEMENT_AMENDMENT` - ENGAGEMENT_AMENDMENT
+                 *     * `RENTAL_BOOKING` - RENTAL_BOOKING
+                 *     * `SELF_PICKUP_RENTAL` - SELF_PICKUP_RENTAL
+                 */
+                kind: "CHECKOUT" | "SCOPE_AMENDMENT" | "CREW_BOOKING_FEE" | "QUOTE_UNLOCK" | "VISIT_PLAN" | "STAGE" | "ENGAGEMENT_AMENDMENT" | "RENTAL_BOOKING" | "SELF_PICKUP_RENTAL";
+                quantity?: number;
+                reference_id?: string;
+                start_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouponOffers"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     customer_notification_preferences_retrieve: {
         parameters: {
             query?: never;
@@ -28035,6 +28599,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    customer_payment_preview_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentPreviewRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentPreviewRequestRequest"];
+                "multipart/form-data": components["schemas"]["PaymentPreviewRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentPreview"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
             };
         };
     };
@@ -28420,7 +29033,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PaymentFundingRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentFundingRequestRequest"];
+                "multipart/form-data": components["schemas"]["PaymentFundingRequestRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -29155,7 +29774,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PaymentFundingRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentFundingRequestRequest"];
+                "multipart/form-data": components["schemas"]["PaymentFundingRequestRequest"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -31198,9 +31823,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["TransportNoteRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["TransportNoteRequest"];
-                "multipart/form-data": components["schemas"]["TransportNoteRequest"];
+                "application/json": components["schemas"]["CustomerTransportActionRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerTransportActionRequest"];
+                "multipart/form-data": components["schemas"]["CustomerTransportActionRequest"];
             };
         };
         responses: {
@@ -38106,6 +38731,268 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_coupons_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCouponPage"];
+                };
+            };
+        };
+    };
+    ops_coupons_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsCouponWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpsCouponWriteRequest"];
+                "multipart/form-data": components["schemas"]["OpsCouponWriteRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCouponDetail"];
+                };
+            };
+        };
+    };
+    ops_coupons_retrieve_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coupon_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCouponDetail"];
+                };
+            };
+        };
+    };
+    ops_coupons_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coupon_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedOpsCouponWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedOpsCouponWriteRequest"];
+                "multipart/form-data": components["schemas"]["PatchedOpsCouponWriteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCouponDetail"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_coupons_activate_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coupon_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCouponDetail"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_coupons_end_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coupon_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCouponDetail"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_coupons_pause_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coupon_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCouponDetail"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_coupons_resume_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coupon_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCouponDetail"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ops_coupons_uses_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from `next`. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                coupon_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCouponUsePage"];
+                };
+            };
+        };
+    };
+    ops_coupons_booking_types_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCouponBookingType"][];
                 };
             };
         };
@@ -47422,7 +48309,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PaymentFundingRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentFundingRequestRequest"];
+                "multipart/form-data": components["schemas"]["PaymentFundingRequestRequest"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -48438,7 +49331,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PaymentFundingRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentFundingRequestRequest"];
+                "multipart/form-data": components["schemas"]["PaymentFundingRequestRequest"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -48611,7 +49510,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PaymentFundingRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentFundingRequestRequest"];
+                "multipart/form-data": components["schemas"]["PaymentFundingRequestRequest"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -49175,7 +50080,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PaymentFundingRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentFundingRequestRequest"];
+                "multipart/form-data": components["schemas"]["PaymentFundingRequestRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {

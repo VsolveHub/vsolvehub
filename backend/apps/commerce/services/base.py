@@ -198,6 +198,7 @@ def _issue_document(
     allocations: Iterable[PaymentAllocation],
     total_paise: int,
     allocation_amounts: dict[UUID, int] | None = None,
+    refund_id: UUID | None = None,
 ) -> TaxDocument:
     now = timezone.now()
     financial_year, series, sequence = _document_sequence(kind=kind, issued_on=now.date())
@@ -262,6 +263,8 @@ def _issue_document(
             "tax_paise": tax_total,
             "currency": order.currency,
             "legal_review_approved": settings.PAYMENT_LIVE_COLLECTIONS_APPROVED,
+            # A credit note names its refund, so its PDF can say where the money went.
+            **({"refund_id": str(refund_id)} if refund_id else {}),
         },
         is_test=not settings.PAYMENT_LIVE_COLLECTIONS_APPROVED,
         issued_at=now,

@@ -6,6 +6,7 @@ import type { StepUpSession } from "@/features/finance/queries";
 import { StepUpGate } from "@/features/finance/view/step-up-gate";
 import { ServiceTabs } from "@/features/money/service-tabs";
 
+import { CouponsPanel } from "./coupons-panel";
 import { EarnRulesPanel } from "./earn-rules-panel";
 import { LoyaltyBoard } from "./loyalty-board";
 import { ReferralProgramEditor } from "./referral-program-editor";
@@ -16,6 +17,7 @@ const TABS = [
   { key: "earn", label: "Earn rules" },
   { key: "program", label: "Referral program" },
   { key: "review", label: "Referral review" },
+  { key: "coupons", label: "Coupons" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -49,6 +51,7 @@ export function LoyaltyWorkspace() {
         {tab === "earn" ? <EarnRulesPanel /> : null}
         {tab === "program" ? <ReferralProgramEditor /> : null}
         {tab === "review" ? <ReferralReviewQueue onStepUpRequired={setStepUpReason} /> : null}
+        {tab === "coupons" ? <CouponsPanel /> : null}
       </div>
     </div>
   );

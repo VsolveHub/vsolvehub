@@ -13,7 +13,7 @@ import { CoinsCelebration } from "@/features/coins/view/coins-earned";
 import { Money } from "@/features/checkout/view/money";
 import { CustomerPushPromptCard } from "@/features/notifications/view/CustomerPushPromptCard";
 import { useBookingPayment } from "@/features/payment/use-booking-payment";
-import { CheckoutLoyaltyOptions } from "@/features/payment/view/checkout-loyalty-options";
+import { PayBox } from "@/features/payment/view/pay-box";
 import {
   canShowVisitFeedback,
   CompletedVisitsFeedback,
@@ -192,10 +192,11 @@ function groupTotal(group: BookingGroup) {
  * one profile check.
  */
 function PayControls({ group }: { group: BookingGroup }) {
-  const { handlePay, isPaying, payError, profileDialog, loyalty, state } = useBookingPayment(group);
-  const total = groupTotal(group);
+  const { handlePay, isPaying, payError, profileDialog, box, reference, state } =
+    useBookingPayment(group);
+  const toPay = box.preview?.to_pay_paise ?? null;
   const isConfirming = state === "confirming" || state === "check";
-  const payLabel = state === "not-charged" ? "Try again" : "Pay now";
+  const payLabel = toPay === 0 ? "Confirm" : state === "not-charged" ? "Try again" : "Pay now";
 
   useEffect(() => claimViewport(), []);
 
@@ -220,11 +221,7 @@ function PayControls({ group }: { group: BookingGroup }) {
 
   return (
     <>
-      {loyalty.show && !isConfirming ? (
-        <div className="mt-4 border-t border-line/60 pt-3">
-          <CheckoutLoyaltyOptions loyalty={loyalty} />
-        </div>
-      ) : null}
+      {reference && !isConfirming ? <PayBox box={box} reference={reference} /> : null}
       {/* The published fee table lives on the refund policy page (server-rendered from the same
           policy the app shows); a new tab keeps this booking open. */}
       <a
@@ -257,6 +254,7 @@ function PayControls({ group }: { group: BookingGroup }) {
         ) : (
           <Button
             loading={isPaying}
+            disabled={!box.ready}
             loadingLabel="Opening payment..."
             onClick={handlePay}
             className="h-12 w-full justify-center bg-[#EA580C] text-base font-bold text-white hover:bg-[#C2410C]"
@@ -278,11 +276,12 @@ function PayControls({ group }: { group: BookingGroup }) {
               <div className="min-w-0">
                 <p className="text-xs font-medium text-text-secondary">Amount to pay</p>
                 <p className="text-2xl font-extrabold tabular-nums text-navy-950">
-                  <Money value={total} />
+                  {toPay === null ? "…" : <Money value={{ amount_paise: toPay, currency: "INR" }} />}
                 </p>
               </div>
               <Button
                 loading={isPaying}
+                disabled={!box.ready}
                 loadingLabel="Opening..."
                 onClick={handlePay}
                 className="h-12 shrink-0 bg-[#EA580C] px-7 text-base font-bold text-white hover:bg-[#C2410C]"

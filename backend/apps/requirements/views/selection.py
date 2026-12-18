@@ -14,6 +14,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.commerce.serializers import PaymentFundingRequestSerializer, funding_from_request
 from apps.foundation.services import execute_idempotent
 from apps.identity.models import User
 from apps.partners.exceptions import PartnerDomainError
@@ -295,7 +296,7 @@ class EngagementStageFundingView(ThrottledWriteMixin, APIView):
         tags=["M2 - Engagements"],
         operation_id="m2_stage_funding_checkout_create",
         parameters=[IDEMPOTENCY_KEY_HEADER],
-        request=None,
+        request=PaymentFundingRequestSerializer,
         description=(
             "Fund one A5 stage, **at face value and in order**. There is no stage credit: the "
             "visit-plan money was spent on the visits themselves and settles per share, so "
@@ -317,6 +318,7 @@ class EngagementStageFundingView(ThrottledWriteMixin, APIView):
     def post(self, request: Request, stage_id: uuid.UUID) -> Response:
         customer = cast(User, request.user)
         key = _idempotency_key(request)
+        funding = funding_from_request(request.data)
         try:
             stage = stage_for_customer(customer=customer, stage_id=stage_id)
         except RequirementDomainError as exc:
@@ -328,6 +330,7 @@ class EngagementStageFundingView(ThrottledWriteMixin, APIView):
                     stage_id=stage.id,
                     actor=customer,
                     idempotency_key=key,
+                    funding=funding,
                 )
             except RequirementDomainError as exc:
                 _raise_api_error(exc)
@@ -339,7 +342,7 @@ class EngagementStageFundingView(ThrottledWriteMixin, APIView):
             actor=customer,
             operation="m2.stage.funding_checkout",
             key=key,
-            request_payload={"stage_id": str(stage_id)},
+            request_payload={"stage_id": str(stage_id), **funding.idempotency_payload()},
             command=command,
         )
         return Response(result.body, status=result.status_code)

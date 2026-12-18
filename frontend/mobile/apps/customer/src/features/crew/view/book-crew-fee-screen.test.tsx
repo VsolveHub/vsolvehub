@@ -1,4 +1,4 @@
-import { render, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 
 import { BookCrewFeeScreen } from "./book-crew-fee-screen";
@@ -9,6 +9,19 @@ import { BookCrewFeeScreen } from "./book-crew-fee-screen";
  */
 
 const mockState = { current: null as unknown };
+const mockMutate = jest.fn();
+const mockFunding = { coupon_code: "CREW50", coin_burn_amount: 100, expected_to_pay_paise: 74_000 };
+
+// The pay box has its own tests; here only that what it shows is what the checkout is sent.
+jest.mock("./use-fee-pay-box", () => ({
+  useFeePayBox: () => ({
+    funding: mockFunding,
+    refresh: jest.fn(),
+    payBox: null,
+    label: () => "Pay ₹740 & confirm",
+  }),
+  feeAmountChangedNotice: () => null,
+}));
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -35,7 +48,7 @@ jest.mock("../queries", () => ({
     error: null,
     refetch: jest.fn(),
   }),
-  useStartBookingFeeCheckout: () => ({ mutate: jest.fn(), isPending: false, error: null }),
+  useStartBookingFeeCheckout: () => ({ mutate: mockMutate, isPending: false, error: null }),
 }));
 
 function booking(overrides: Record<string, unknown> = {}) {
@@ -97,7 +110,11 @@ test("a live hold is the Crew found screen with the fee to pay", async () => {
   const screen = await render(<BookCrewFeeScreen requirementId="req-1" />);
 
   expect(screen.getByText("Crew found")).toBeTruthy();
-  expect(screen.getByText("Pay ₹800 & confirm")).toBeTruthy();
+  await fireEvent.press(screen.getByText("Pay ₹740 & confirm"));
+  expect(mockMutate).toHaveBeenCalledWith(
+    expect.objectContaining({ requirementId: "req-1", bookingId: "booking-1", funding: mockFunding }),
+    expect.anything(),
+  );
   expect(replace).not.toHaveBeenCalled();
 });
 

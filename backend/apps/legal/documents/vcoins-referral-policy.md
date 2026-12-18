@@ -199,7 +199,13 @@ V Solve Hub may introduce, modify or discontinue promotional V Coin campaigns su
 
 ## 21. Redemption
 
-Where enabled, V Coins may be used to reduce the payable amount of eligible transactions.
+You may use V Coins on any payment you make for a booking through the Platform, up to 20% of the amount. If you also use a coupon, the 20% is worked out on the amount left after the coupon.
+
+V Coins cannot be used:
+
+- On a refundable deposit;
+- To add money to your V Solve Hub wallet;
+- On an amount you pay directly to a Partner.
 
 ## 22. Maximum Redemption
 
@@ -246,12 +252,13 @@ Some promotional rewards may be available only once per:
 
 ## 28. V Coins and Refunds
 
-If a booking using V Coins is cancelled or refunded, the treatment of redeemed V Coins may depend on:
+If a payment on which you used V Coins is refunded, the V Coins share of the refund is returned to you as V Coins:
 
-- Cancellation stage;
-- Refund rules;
-- Campaign conditions;
-- Reason for cancellation.
+- In proportion to the amount refunded, rounded down to a whole V Coin;
+- With the expiry date they originally had;
+- Except V Coins that have expired by then, or that came from a reward since cancelled or reversed under this Policy. These are not returned.
+
+The V Coins share of a refund is never paid as cash.
 
 ## 29. V Coin Reversal
 

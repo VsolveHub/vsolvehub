@@ -1,17 +1,23 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { describeError, queryKeys } from "@vsolve/query";
+import {
+  describeError,
+  isPaymentPreviewChanged,
+  queryKeys,
+  usePaymentBox,
+  type PaymentReference,
+} from "@vsolve/query";
 import { useCallback, useEffect, useState } from "react";
 
 import { useProfileCompletionGate } from "@/features/account/view/profile-completion-dialog";
 import { markPayStarted } from "@/features/bookings/model/celebrations";
 import type { BookingGroup } from "@/features/bookings/queries";
+import { getApiClient } from "@/lib/api/browser";
 import { paymentPhase } from "./model/outcome";
 import { handoffTarget, openProviderCheckout } from "./model/provider-handoff";
 import { serverNow, useCheckoutPayment, useStartPayment, type PaymentAttempt } from "./queries";
 import { waitForPaymentHandoff } from "./standalone-handoff";
-import { useCheckoutLoyalty } from "./view/checkout-loyalty-options";
 
 const BUSINESS_NAME = "Vsolve Hub";
 
@@ -48,9 +54,11 @@ export function useBookingPayment(group: BookingGroup) {
   const [justPaid, setJustPaid] = useState(false);
   const [gaveUp, setGaveUp] = useState(false);
 
-  const payablePaise =
-    group.units.reduce((sum, unit) => sum + (unit.total?.amount_paise ?? 0), 0);
-  const loyalty = useCheckoutLoyalty(payablePaise);
+  const reference: PaymentReference | null = checkoutId
+    ? { kind: "CHECKOUT", reference_id: checkoutId }
+    : null;
+  const box = usePaymentBox(getApiClient(), reference);
+  const refreshBox = box.refresh;
 
   const attempt: PaymentAttempt | null = attemptQuery.data ?? startPayment.data ?? null;
   const phase = attempt === null ? null : paymentPhase(attempt, serverNow());
@@ -60,7 +68,8 @@ export function useBookingPayment(group: BookingGroup) {
     if (checkoutId) {
       void qc.invalidateQueries({ queryKey: queryKeys.payment.forCheckout(checkoutId) });
     }
-  }, [qc, group.id, checkoutId]);
+    void refreshBox();
+  }, [qc, group.id, checkoutId, refreshBox]);
 
   // Paid here just now, or a payment the server already has (coming back to the page after paying).
   const confirming = justPaid || phase === "paid";
@@ -120,16 +129,27 @@ export function useBookingPayment(group: BookingGroup) {
       }
 
       if (activeAttempt === null || current === "not-charged" || current === "expired") {
+        if (box.preview === null || box.funding === null) {
+          setPayError("We are still working out the amount. Please try again in a moment.");
+          return;
+        }
         activeAttempt = await startPayment.mutateAsync({
           checkoutId,
           expectedCheckoutVersion: group.checkout_version,
           groupId: group.id,
-          walletAmountPaise: loyalty.walletAmountPaise,
-          coinBurnAmount: loyalty.coinBurnAmount,
+          walletAmountPaise: box.preview.wallet.applied_paise,
+          coinBurnAmount: box.funding.coin_burn_amount,
+          couponCode: box.funding.coupon_code,
+          expectedToPayPaise: box.funding.expected_to_pay_paise,
         });
       }
       await handlePayAttempt(activeAttempt);
     } catch (err) {
+      if (isPaymentPreviewChanged(err)) {
+        void refreshBox();
+        setPayError("The amount changed. Check the new total, then pay. You have not been charged.");
+        return;
+      }
       setPayError(describeError(err, "mutation").message);
     }
   }
@@ -157,6 +177,7 @@ export function useBookingPayment(group: BookingGroup) {
     payError,
     state,
     profileDialog: profileGate.dialog,
-    loyalty,
+    box,
+    reference,
   };
 }

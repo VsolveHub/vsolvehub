@@ -1,11 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, COLOR_TOKENS, Text, useMaxFontScale, useToast } from "@vsolve/mobile-ui";
+import { Badge, Button, COLOR_TOKENS, Text, formatMoney, useMaxFontScale, useToast } from "@vsolve/mobile-ui";
+import {
+  isPaymentPreviewChanged,
+  usePaymentBox,
+  type PaymentFunding,
+  type PaymentReference,
+} from "@vsolve/query/native";
 import { Truck } from "lucide-react-native";
 import { useState } from "react";
 import { TextInput, View } from "react-native";
 
 import { formatPaise, type RentalBooking } from "../model";
-import { useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
+import { getApiClient, useCompleteOrOpenCheckout } from "@vsolve/mobile-core";
+import { AmountChangedNotice, PayBox } from "@/features/payment/view/pay-box";
 import { rentalTransportAction } from "../queries";
 
 export const TRANSPORT_TRIP_LABELS: Record<string, string> = {
@@ -68,10 +75,28 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  const status = transport?.status;
+  const waitingForAnswer =
+    booking.status === "AWAITING_TRANSPORT_QUOTE" && status === "QUOTED" && Boolean(transport?.quote_paise);
+  const ended =
+    booking.status === "AWAITING_TRANSPORT_QUOTE" && (status === "DECLINED" || status === "EXPIRED");
+  // Both ways on from here start the payment, so both show the pay box.
+  const reference: PaymentReference | null =
+    waitingForAnswer || ended ? { kind: "RENTAL_BOOKING", reference_id: booking.id } : null;
+  const box = usePaymentBox(getApiClient(), reference);
+  const toPay = box.preview?.to_pay_paise ?? null;
+
   const completeOrOpenCheckout = useCompleteOrOpenCheckout();
   const act = useMutation({
-    mutationFn: ({ action, note: text }: { action: Action; note?: string }) =>
-      rentalTransportAction(booking.id, action, text ?? ""),
+    mutationFn: ({
+      action,
+      note: text,
+      funding,
+    }: {
+      action: Action;
+      note?: string;
+      funding?: PaymentFunding;
+    }) => rentalTransportAction(booking.id, action, text ?? "", funding),
     onSuccess: async (updated: any, { action }) => {
       setRejecting(false);
       setNote("");
@@ -84,7 +109,9 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
       if (!attemptId) return;
       try {
         const result = await completeOrOpenCheckout(String(attemptId));
-        if (result.mode === "pending") {
+        if (result.attempt.status === "CAPTURED") {
+          toast.notify("Paid. Nothing was left to pay.", "success");
+        } else if (result.mode === "pending") {
           toast.notify("Payment is still preparing — open My Rentals shortly to pay.", "info");
         } else {
           toast.notify("Payment submitted. Waiting for Razorpay capture.", "success");
@@ -96,16 +123,28 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
       }
     },
     onError: (err: unknown) => {
+      if (isPaymentPreviewChanged(err)) {
+        void box.refresh();
+        return;
+      }
       setError(err instanceof Error ? err.message : "Failed to process transport request.");
     },
   });
 
+  const pay = (action: "accept" | "switch-to-pickup") => {
+    if (box.funding === null) return;
+    setError(null);
+    act.mutate({ action, funding: box.funding });
+  };
+
+  const payBox = reference ? (
+    <View>
+      {isPaymentPreviewChanged(act.error) ? <AmountChangedNotice /> : null}
+      <PayBox box={box} reference={reference} />
+    </View>
+  ) : null;
+
   if (!transport) return null;
-  const status = transport.status;
-  const waitingForAnswer =
-    booking.status === "AWAITING_TRANSPORT_QUOTE" && status === "QUOTED" && Boolean(transport.quote_paise);
-  const ended =
-    booking.status === "AWAITING_TRANSPORT_QUOTE" && (status === "DECLINED" || status === "EXPIRED");
   const quote = transport.quote_paise ?? 0;
   const totalWithTransport = (booking.amount_due_paise ?? 0) + quote;
   const address = booking.delivery_address as
@@ -160,12 +199,11 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
       {waitingForAnswer ? (
         <View className="mt-3 flex-col gap-2">
           <Text className="text-xs text-text-secondary leading-relaxed">
-            Accept to pay rent, deposit and transport together:{" "}
-            <Text className="font-bold text-navy-900 tabular-nums">
-              {formatPaise(totalWithTransport)}
-            </Text>
-            . Answer by {formatDateTime(transport.respond_by)}.
+            Accept to pay rent, deposit and transport together. Answer by{" "}
+            {formatDateTime(transport.respond_by)}.
           </Text>
+
+          {payBox}
 
           {rejecting ? (
             <View className="flex-col gap-2">
@@ -206,12 +244,16 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
               <Button
                 size="sm"
                 variant="primary"
-                disabled={act.isPending}
-                onPress={() => act.mutate({ action: "accept" })}
+                disabled={act.isPending || box.funding === null}
+                onPress={() => pay("accept")}
                 className="flex-1"
               >
                 <Text className="text-xs font-bold text-white tabular-nums">
-                  {act.isPending ? "Opening payment…" : `Accept & pay ${formatPaise(totalWithTransport)}`}
+                  {act.isPending
+                    ? "Opening payment…"
+                    : toPay === 0
+                      ? "Accept & confirm"
+                      : `Accept & pay ${toPay === null ? formatPaise(totalWithTransport) : formatMoney(toPay)}`}
                 </Text>
               </Button>
               <Button
@@ -236,16 +278,19 @@ export function DeliveryRequest({ booking }: { booking: RentalBooking }) {
             {transport.decline_reason ? ` “${transport.decline_reason}”` : ""} You haven’t been
             charged. Collect it yourself instead, or cancel below.
           </Text>
+          {payBox}
           <Button
             size="sm"
             variant="primary"
-            disabled={act.isPending}
-            onPress={() => act.mutate({ action: "switch-to-pickup" })}
+            disabled={act.isPending || box.funding === null}
+            onPress={() => pay("switch-to-pickup")}
           >
             <Text className="text-xs font-bold text-white tabular-nums">
               {act.isPending
                 ? "Opening payment…"
-                : `Switch to self pickup & pay ${formatPaise(booking.amount_due_paise ?? 0)}`}
+                : toPay === 0
+                  ? "Switch to self pickup & confirm"
+                  : `Switch to self pickup & pay ${formatMoney(toPay ?? booking.amount_due_paise ?? 0)}`}
             </Text>
           </Button>
         </View>

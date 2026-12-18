@@ -752,13 +752,15 @@ Any special conditions will be displayed with the applicable offer where require
 
 ## 84. Coupons
 
-If an order is cancelled/refunded:
+If a payment on which you used a coupon or V Coins is refunded:
 
-- Coupon may be restored or may expire;
-- V Coins may be reversed;
-- Promotional benefits may be removed.
+- The part of the refund that was paid by the coupon is not paid to you as money.
+- If the whole payment is refunded and nothing is kept, you can use the coupon again while it is still valid.
+- If any part of the payment is kept, such as a cancellation fee or a visit that took place, the coupon counts as used.
+- The part that was paid with V Coins is returned as V Coins with their original expiry date. V Coins that have expired by then, or that came from a reward since cancelled or reversed, are not returned.
+- A refundable deposit is refunded in full. No coupon or V Coins share is taken from it.
 
-This depends on the relevant campaign terms.
+When a refund is partial, the coupon and V Coins shares are calculated in proportion to the amount refunded.
 
 ## 85. Fraudulent Refund Claims
 

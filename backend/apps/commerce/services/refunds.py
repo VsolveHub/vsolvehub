@@ -105,13 +105,12 @@ def request_unit_refund(
         raise ValueError("The selected Fulfilment Units have no refundable balance.")
     from .loyalty_funding import split_refund_amounts  # noqa: PLC0415
 
-    wallet_credit, gateway_refund = split_refund_amounts(attempt=attempt, refund_paise=amount_paise)
+    split = split_refund_amounts(attempt=attempt, refund_paise=amount_paise)
     refund = Refund.objects.create(
         order=order,
         payment_attempt=attempt,
         amount_paise=amount_paise,
-        wallet_credit_paise=wallet_credit,
-        gateway_refund_paise=gateway_refund,
+        **split.refund_fields(),
         currency=attempt.currency,
         reason_code=reason_code,
         idempotency_key=idempotency_key,
@@ -174,12 +173,11 @@ def request_standalone_refund(
         raise ValueError("The refund exceeds the remaining refundable balance.")
     from .loyalty_funding import split_refund_amounts  # noqa: PLC0415
 
-    wallet_credit, gateway_refund = split_refund_amounts(attempt=attempt, refund_paise=amount_paise)
+    split = split_refund_amounts(attempt=attempt, refund_paise=amount_paise)
     refund = Refund.objects.create(
         payment_attempt=attempt,
         amount_paise=amount_paise,
-        wallet_credit_paise=wallet_credit,
-        gateway_refund_paise=gateway_refund,
+        **split.refund_fields(),
         currency=attempt.currency,
         reason_code=reason_code,
         idempotency_key=idempotency_key,
@@ -321,7 +319,10 @@ def _apply_refund_provider_result(
             refund.reconciliation_state = PaymentAttempt.ReconciliationState.IN_SYNC
             refund.failure_code = ""
             refund.completed_at = timezone.now()
-            from .loyalty_funding import apply_refund_to_loyalty  # noqa: PLC0415
+            from .loyalty_funding import (  # noqa: PLC0415
+                apply_refund_to_loyalty,
+                return_coupon_if_fully_refunded,
+            )
 
             apply_refund_to_loyalty(refund=refund)
             attempt = refund.payment_attempt
@@ -356,6 +357,7 @@ def _apply_refund_provider_result(
             )
             attempt.version += 1
             attempt.save(update_fields=("status", "version", "updated_at"))
+            return_coupon_if_fully_refunded(attempt=attempt)
             if refund.order is not None:
                 refund.order.status = (
                     Order.Status.REFUNDED
@@ -368,6 +370,7 @@ def _apply_refund_provider_result(
                     order=refund.order,
                     attempt=attempt,
                     kind=TaxDocument.Kind.CREDIT_NOTE,
+                    refund_id=refund.id,
                     allocations=[item.payment_allocation for item in allocations],
                     total_paise=refund.amount_paise,
                     allocation_amounts={

@@ -27,7 +27,8 @@ const mockSummary = {
   pending_coins: 10,
   locked_coins: 5,
   expiring_soon_coins: 2,
-  next_pending_available_at: null,
+  next_pending_available_at: null as string | null,
+  next_pending_coins: 0,
   active_burn_policy: { coin_value_paise: 10, max_burn_percent: 20 },
 };
 
@@ -58,9 +59,58 @@ describe("CoinsScreen", () => {
 
     expect(screen.getByText("Spendable V Coins")).toBeTruthy();
     expect(screen.getByText(/≈ ₹12 discount/)).toBeTruthy();
-    expect(screen.getByText("Apply at checkout for up to 20% off your service bill.")).toBeTruthy();
+    expect(screen.getByText("Use V Coins on any payment, up to 20% of the amount.")).toBeTruthy();
     expect(screen.getByText("Checkout Savings Preview")).toBeTruthy();
     expect(screen.getByText("How V Coins Work")).toBeTruthy();
+  });
+});
+
+describe("CoinsScreen unlock line", () => {
+  const original = { ...mockSummary };
+  afterEach(() => {
+    Object.assign(mockSummary, original);
+  });
+
+  it("says when coins unlock if none can be spent yet", async () => {
+    Object.assign(mockSummary, {
+      spendable_coins: 0,
+      next_pending_coins: 120,
+      next_pending_available_at: "2026-12-18T10:00:00+05:30",
+    });
+    await render(<CoinsScreen embedded />);
+
+    expect(screen.getByText(/120 V Coins unlock on 18 Dec/)).toBeTruthy();
+  });
+
+  it("leaves the line out when some coins can already be spent", async () => {
+    Object.assign(mockSummary, {
+      next_pending_coins: 120,
+      next_pending_available_at: "2026-12-18T10:00:00+05:30",
+    });
+    await render(<CoinsScreen embedded />);
+
+    expect(screen.queryByText(/V Coins unlock on/)).toBeNull();
+  });
+});
+
+describe("CoinsScreen returned coins", () => {
+  afterEach(() => {
+    mockTransactions.pop();
+  });
+
+  it("names coins that came back from a refund", async () => {
+    mockTransactions.push({
+      id: "t-5",
+      kind: "RETURN",
+      status: "CAPTURED",
+      amount: 129,
+      description: "From a refund",
+      notes: "",
+      created_at: "2026-08-04T10:00:00Z",
+    } as CoinTransaction);
+    await render(<CoinsScreen embedded />);
+
+    expect(screen.getByText(/Coins Returned/)).toBeTruthy();
   });
 });
 

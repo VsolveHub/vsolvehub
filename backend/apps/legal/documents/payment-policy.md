@@ -546,17 +546,15 @@ V Coins may be reversed if:
 
 ## 59. Coupons
 
-Coupons and promotional discounts may have separate:
+A coupon takes money off an eligible payment. Each coupon shows or carries its own conditions, such as its dates, the services and payments it works on, a minimum amount, a maximum discount and how many times it can be used.
 
-- Expiry
-- Minimum order
-- Category
-- Location
-- Customer eligibility
-- Cancellation
-- Refund
-
-conditions.
+- One coupon can be used on one payment at a time.
+- The discount comes off the price of the service. It does not come off a refundable deposit.
+- Taxes are calculated on the full price, before the coupon.
+- A coupon is applied first, then any V Coins, then any wallet balance that can be used.
+- A coupon has no cash value and cannot be exchanged for money.
+- If the payment fails or expires, the coupon is not counted as used.
+- What happens to a coupon on a refund is explained in the Cancellation & Refund Policy.
 
 ## 60. Partner Subscriptions
 

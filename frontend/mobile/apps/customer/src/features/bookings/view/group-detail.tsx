@@ -27,7 +27,7 @@ import { CoinsRewardRow } from "@/features/account/view/coins-reward-row";
 import { CancellationLadder } from "@/features/booking/view/cancellation-ladder";
 import { formatServiceDuration } from "@/features/checkout/view/duration";
 import { useBookingPayment, type BookingPayment } from "@/features/payment/use-booking-payment";
-import { CheckoutLoyaltyOptions } from "@/features/payment/view/checkout-loyalty-options";
+import { PayBox } from "@/features/payment/view/pay-box";
 import { Money } from "@/features/payment/view/money";
 import { CompletedVisitsFeedback } from "@/features/ratings/view/visit-feedback-form";
 import { BookingSupport } from "@/features/support/view/booking-support";
@@ -293,7 +293,9 @@ function PaymentCard({
 
       {payment !== null ? (
         <>
-          <CheckoutLoyaltyOptions loyalty={payment.loyalty} />
+          {payment.reference && payment.state !== "confirming" && payment.state !== "check" ? (
+            <PayBox box={payment.box} reference={payment.reference} />
+          ) : null}
           <CancellationFeesLink />
         </>
       ) : null}
@@ -316,8 +318,7 @@ function PaymentCard({
  * confirmed, so nobody pays twice.
  */
 function PayBar({ group, payment }: { group: BookingGroup; payment: BookingPayment }) {
-  const currency = group.units[0]?.total.currency ?? "INR";
-  const totalPaise = group.units.reduce((sum, unit) => sum + unit.total.amount_paise, 0);
+  const toPay = payment.box.preview?.to_pay_paise ?? null;
 
   if (payment.state === "confirming" || payment.state === "check") {
     return (
@@ -346,7 +347,7 @@ function PayBar({ group, payment }: { group: BookingGroup; payment: BookingPayme
   return (
     <ActionBar
       label="Amount to pay"
-      amount={<Money value={{ amount_paise: totalPaise, currency }} />}
+      amount={toPay === null ? "…" : <Money value={{ amount_paise: toPay, currency: "INR" }} />}
       notice={
         payment.payError !== null ? (
           <Text className="text-xs text-critical" accessibilityRole="alert">
@@ -362,12 +363,12 @@ function PayBar({ group, payment }: { group: BookingGroup; payment: BookingPayme
       <Button
         size="lg"
         block
-        disabled={payment.isPaying}
+        disabled={payment.isPaying || !payment.box.ready}
         loading={payment.isPaying}
         loadingLabel="Opening the payment"
         onPress={payment.handlePay}
       >
-        {payment.state === "not-charged" ? "Try again" : "Pay now"}
+        {toPay === 0 ? "Confirm" : payment.state === "not-charged" ? "Try again" : "Pay now"}
       </Button>
     </ActionBar>
   );

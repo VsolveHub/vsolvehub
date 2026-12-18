@@ -5,7 +5,7 @@ import { Badge, Button } from "@vsolve/ui";
 import type { ReactNode } from "react";
 
 import type { BookingView } from "../adapters";
-import { payLabel, type HeldOfferMoment } from "../model/held-offer";
+import type { HeldOfferMoment } from "../model/held-offer";
 import { PriceSummary } from "./price-summary";
 
 /**
@@ -49,7 +49,7 @@ export function HeldOfferCard({
           leadDayReceiptLabel={booking.leadDayReceiptLabel}
           headcount={booking.headcount}
           days={booking.days}
-          feeLabel="Pay now"
+          feeLabel="Booking fee"
           tone="success"
         />
       </div>
@@ -110,6 +110,9 @@ export function HeldOfferPanel({
   onPay,
   onResumePending,
   termsNotice,
+  payBox,
+  payText,
+  payDisabled,
 }: {
   booking: BookingView;
   crewName: string | null;
@@ -120,6 +123,10 @@ export function HeldOfferPanel({
   onResumePending: () => void;
   /** "By paying, you agree to …", under the Pay button. */
   termsNotice?: ReactNode;
+  /** Coupon, V Coins and To pay, above the Pay button. */
+  payBox: ReactNode;
+  payText: string;
+  payDisabled: boolean;
 }) {
   if (moment === "ended") return <HoldEndedNotice />;
 
@@ -134,8 +141,15 @@ export function HeldOfferPanel({
         />
       ) : (
         <div>
-          <Button onClick={onPay} loading={isPaymentPending} loadingLabel="Starting your payment">
-            {payLabel(moment, booking.bookingFeeLabel)}
+          {payBox}
+          <Button
+            className="mt-3"
+            onClick={onPay}
+            disabled={payDisabled}
+            loading={isPaymentPending}
+            loadingLabel="Starting your payment"
+          >
+            {payText}
           </Button>
           <p className="mt-2 text-xs leading-5 text-text-secondary">
             Not now — hold lapses, ₹0 charged

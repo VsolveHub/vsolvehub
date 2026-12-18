@@ -848,7 +848,7 @@ def _void_open_payment_attempts(
     """
 
     from apps.commerce.services.loyalty_funding import (  # noqa: PLC0415 - import cycle
-        release_checkout_funding,
+        release_payment_funding,
     )
 
     locked_ids = {attempt.id for attempt in already_locked}
@@ -862,7 +862,7 @@ def _void_open_payment_attempts(
     for attempt in [*already_locked, *late]:
         if attempt.status not in _OPEN_PAYMENT_STATUSES:
             continue
-        release_checkout_funding(attempt=attempt)
+        release_payment_funding(attempt=attempt)
         attempt.status = PaymentAttempt.Status.EXPIRED
         attempt.failure_code = "booking_group_cancelled"
         attempt.version += 1

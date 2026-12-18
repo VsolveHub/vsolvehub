@@ -133,6 +133,52 @@ function mockBooking(overrides: Partial<Schemas["RentalBooking"]> = {}): Schemas
   };
 }
 
+const PREVIEW_PATH = "/api/v1/customer/payment-preview/";
+
+function paymentPreview(toPayPaise = 300000): Schemas["PaymentPreview"] {
+  return {
+    amount_paise: toPayPaise,
+    price_paise: toPayPaise,
+    taxes_and_fee_paise: 0,
+    deposit_paise: 0,
+    payment_attempt_id: null,
+    coupon: null,
+    coupon_error: null,
+    coins: {
+      allowed: true,
+      usable_coins: 0,
+      saving_paise: 0,
+      applied_coins: 0,
+      discount_paise: 0,
+      spendable_coins: 0,
+      pending_coins: 0,
+      next_unlock_coins: 0,
+      next_unlock_at: null,
+    },
+    wallet: { allowed: false, balance_paise: 0, applied_paise: 0 },
+    to_pay_paise: toPayPaise,
+  };
+}
+
+/** Answers the pay box's preview, and `response` to every other POST. */
+function answerPosts(response: unknown, toPayPaise = 300000) {
+  client.POST.mockImplementation((path: string) =>
+    Promise.resolve(path === PREVIEW_PATH ? ok(paymentPreview(toPayPaise)) : response),
+  );
+}
+
+/** The POSTs that are not the pay box asking for a price. */
+function commandCalls() {
+  return client.POST.mock.calls.filter(([path]) => path !== PREVIEW_PATH);
+}
+
+/** Books once the server has priced the payment; the button waits for that. */
+async function confirmBooking() {
+  const button = screen.getByRole("button", { name: "Confirm booking" });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+}
+
 let queryClient: QueryClient;
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -195,14 +241,11 @@ describe("RentalBookPanel", () => {
   });
 
   it("shows friendly OOS message and blocks submission on out_of_stock error", async () => {
-    client.POST.mockResolvedValue(
-      errorResponse("out_of_stock", "Out of stock for those dates.", 400),
-    );
+    answerPosts(errorResponse("out_of_stock", "Out of stock for those dates.", 400));
 
     render(<RentalBookPanel asset={mockAsset()} />, { wrapper });
 
-    const submitBtn = screen.getByRole("button", { name: "Confirm booking" });
-    fireEvent.click(submitBtn);
+    await confirmBooking();
 
     await waitFor(() => {
       expect(
@@ -217,18 +260,15 @@ describe("RentalBookPanel", () => {
   });
 
   it("shows friendly OOS message on insufficient_quantity error", async () => {
-    client.POST.mockResolvedValue(
-      errorResponse(
+    answerPosts(errorResponse(
         "insufficient_quantity",
         "Not enough quantity available for those dates.",
         400,
-      ),
-    );
+      ));
 
     render(<RentalBookPanel asset={mockAsset()} />, { wrapper });
 
-    const submitBtn = screen.getByRole("button", { name: "Confirm booking" });
-    fireEvent.click(submitBtn);
+    await confirmBooking();
 
     await waitFor(() => {
       expect(
@@ -251,11 +291,11 @@ describe("RentalBookPanel", () => {
         payment_attempt_id: null,
       },
     });
-    client.POST.mockResolvedValue(ok(bookingWithoutPayment, 201));
+    answerPosts(ok(bookingWithoutPayment, 201));
 
     render(<RentalBookPanel asset={mockAsset()} />, { wrapper });
 
-    fireEvent.click(screen.getByRole("button", { name: "Confirm booking" }));
+    await confirmBooking();
 
     await waitFor(() => {
       expect(router.push).toHaveBeenCalledWith("/activity?type=rentals");
@@ -266,10 +306,10 @@ describe("RentalBookPanel", () => {
   it("stays on the page with Pay now when Razorpay isn't ready, instead of leaving unpaid", async () => {
     // Regression: a slow payment order sent the customer to My Rentals to pay from there.
     handoff.complete.mockResolvedValueOnce({ mode: "pending", attempt: {} });
-    client.POST.mockResolvedValue(ok(mockBooking({ status: "PENDING_PAYMENT" }), 201));
+    answerPosts(ok(mockBooking({ status: "PENDING_PAYMENT" }), 201));
 
     render(<RentalBookPanel asset={mockAsset()} />, { wrapper });
-    fireEvent.click(screen.getByRole("button", { name: "Confirm booking" }));
+    await confirmBooking();
 
     const payNow = await screen.findByRole("button", { name: "Pay now" });
     expect(router.push).not.toHaveBeenCalled();
@@ -279,18 +319,42 @@ describe("RentalBookPanel", () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/activity?type=rentals"));
     expect(handoff.complete).toHaveBeenCalledTimes(2);
     expect(handoff.complete).toHaveBeenLastCalledWith("attempt-1", expect.anything());
-    expect(client.POST).toHaveBeenCalledTimes(1);
+    expect(commandCalls()).toHaveLength(1);
   });
 
   it("keeps Pay now when Razorpay fails to open", async () => {
     handoff.complete.mockRejectedValueOnce(new Error("The payment provider did not load correctly."));
-    client.POST.mockResolvedValue(ok(mockBooking({ status: "PENDING_PAYMENT" }), 201));
+    answerPosts(ok(mockBooking({ status: "PENDING_PAYMENT" }), 201));
 
     render(<RentalBookPanel asset={mockAsset()} />, { wrapper });
-    fireEvent.click(screen.getByRole("button", { name: "Confirm booking" }));
+    await confirmBooking();
 
     expect(await screen.findByRole("button", { name: "Pay now" })).toBeInTheDocument();
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("books with the V Coins and To pay the customer was shown", async () => {
+    answerPosts(ok(mockBooking({ status: "PENDING_PAYMENT" }), 201), 290000);
+
+    render(<RentalBookPanel asset={mockAsset()} />, { wrapper });
+    await confirmBooking();
+
+    await waitFor(() => expect(commandCalls()).toHaveLength(1));
+    expect(commandCalls()[0]![1].body).toMatchObject({
+      coupon_code: "",
+      coin_burn_amount: 0,
+      expected_to_pay_paise: 290000,
+    });
+  });
+
+  it("says the amount changed instead of booking at a new total", async () => {
+    answerPosts(errorResponse("payment_preview_changed", "The amount changed.", 409));
+
+    render(<RentalBookPanel asset={mockAsset()} />, { wrapper });
+    await confirmBooking();
+
+    expect(await screen.findByText(/The amount changed. Check the new total/)).toBeInTheDocument();
+    expect(handoff.complete).not.toHaveBeenCalled();
   });
 
   it("shows the pickup address with a View Location link to Google Maps", () => {
@@ -369,12 +433,10 @@ describe("RentalBookPanel", () => {
 
   it("says the session ended instead of the raw 401 message", async () => {
     client.GET.mockResolvedValue(ok({ percent: 0 }));
-    client.POST.mockResolvedValue(
-      errorResponse("not_authenticated", "Authentication credentials were not provided.", 401),
-    );
+    answerPosts(errorResponse("not_authenticated", "Authentication credentials were not provided.", 401));
     render(<RentalBookPanel asset={mockAsset()} />, { wrapper });
 
-    fireEvent.click(screen.getByRole("button", { name: "Confirm booking" }));
+    await confirmBooking();
 
     expect(
       await screen.findByRole("heading", { name: "Your session ended. Sign in again" }),
@@ -408,7 +470,7 @@ describe("RentalBookPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send delivery request" }));
 
     expect(await screen.findByText("Choose where to deliver.")).toBeInTheDocument();
-    expect(client.POST).not.toHaveBeenCalled();
+    expect(commandCalls()).toHaveLength(0);
   });
 
   it("automatically pre-fills saved address and profile phone for delivery with zero manual typing", async () => {
@@ -437,9 +499,7 @@ describe("RentalBookPanel", () => {
       full_name: "Test Customer",
     });
 
-    client.POST.mockResolvedValue(
-      ok(mockBooking({ status: "AWAITING_TRANSPORT_QUOTE", pickup_or_delivery_mode: "DELIVERY" }), 201),
-    );
+    answerPosts(ok(mockBooking({ status: "AWAITING_TRANSPORT_QUOTE", pickup_or_delivery_mode: "DELIVERY" }), 201));
 
     render(<RentalBookPanel asset={mockAsset({ delivery_available: true })} />, { wrapper });
 
@@ -461,7 +521,7 @@ describe("RentalBookPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send delivery request" }));
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/activity?type=rentals"));
-    const body = client.POST.mock.calls[0]![1].body;
+    const body = commandCalls()[0]![1].body;
     expect(body.pickup_or_delivery_mode).toBe("DELIVERY");
     expect(body.delivery_address).toEqual({
       line: "Flat 402, Sunshine Apts, Main Road",
@@ -495,17 +555,15 @@ describe("RentalBookPanel", () => {
         updated_at: "2026-08-01T10:00:00Z",
       } as Schemas["Address"],
     ]);
-    client.POST.mockResolvedValue(
-      ok(mockBooking({ status: "AWAITING_TRANSPORT_QUOTE", pickup_or_delivery_mode: "DELIVERY" }), 201),
-    );
+    answerPosts(ok(mockBooking({ status: "AWAITING_TRANSPORT_QUOTE", pickup_or_delivery_mode: "DELIVERY" }), 201));
     render(<RentalBookPanel asset={mockAsset({ delivery_available: true })} />, { wrapper });
 
     fireEvent.click(screen.getByRole("radio", { name: "Request Delivery" }));
     fireEvent.change(document.getElementById("delivery-phone")!, { target: { value: "91234 56789" } });
     fireEvent.click(screen.getByRole("button", { name: "Send delivery request" }));
 
-    await waitFor(() => expect(client.POST).toHaveBeenCalled());
-    expect(client.POST.mock.calls[0]![1].body.delivery_address).toMatchObject({
+    await waitFor(() => expect(commandCalls()).toHaveLength(1));
+    expect(commandCalls()[0]![1].body.delivery_address).toMatchObject({
       line: "Plot 9",
       pincode: "500032",
       contact_phone: "9123456789",

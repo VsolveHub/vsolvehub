@@ -5,7 +5,7 @@ import { View } from "react-native";
 
 import { MobileScreen } from "@/features/booking/view/mobile-screen";
 import type { BookingView, RateTermsView } from "../adapters";
-import { payLabel, type HeldOfferMoment } from "../model/held-offer";
+import type { HeldOfferMoment } from "../model/held-offer";
 import { ConfirmingPayment, HeldOfferCard, HoldEndedNotice } from "./held-offer";
 import { RateTermsLink } from "./rate-terms-sheet";
 
@@ -38,6 +38,10 @@ export interface OfferHeldScreenProps {
   notice?: ReactNode;
   /** "By paying, you agree to …", shown while Pay can be pressed. */
   termsNotice?: ReactNode;
+  /** Coupon, V Coins and To pay, shown while Pay can be pressed. */
+  payBox: ReactNode;
+  payText: string;
+  payDisabled: boolean;
 }
 
 export function OfferHeldScreen({
@@ -56,6 +60,9 @@ export function OfferHeldScreen({
   isCancelling = false,
   notice,
   termsNotice,
+  payBox,
+  payText,
+  payDisabled,
 }: OfferHeldScreenProps) {
   const canPay = moment === "payable" || moment === "retry";
 
@@ -68,11 +75,12 @@ export function OfferHeldScreen({
           <Button
             block
             onPress={onPay}
+            disabled={payDisabled}
             loading={isPaymentPending}
             loadingLabel="Starting your payment"
             className="h-[46px] rounded-[11px]"
           >
-            {payLabel(moment, booking.bookingFeeLabel)}
+            {payText}
           </Button>
         ) : undefined
       }
@@ -90,6 +98,8 @@ export function OfferHeldScreen({
       </View>
 
       {moment === "ended" ? <HoldEndedNotice /> : <HeldOfferCard booking={booking} crewName={crewName} />}
+
+      {canPay ? payBox : null}
 
       {moment === "confirming" ? (
         <ConfirmingPayment canResume={canResumePendingFee} isResuming={isPaymentPending} onResume={onResumePending} />

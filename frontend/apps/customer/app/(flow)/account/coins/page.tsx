@@ -12,7 +12,7 @@ export default function AccountCoinsPage() {
   return (
     <AccountSection
       title="V Coins Rewards"
-      description="Loyalty coins earned on completed bookings. Redeem directly at checkout for discounts."
+      description="Loyalty coins earned on completed bookings. Use V Coins on any payment for a discount."
       collapseHeaderOnMobile
     >
       <CoinsScreen />

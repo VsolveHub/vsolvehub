@@ -25,8 +25,18 @@ from apps.commerce.providers import (
     get_payment_provider,
 )
 from apps.foundation.services import enqueue_outbox_event
+from apps.identity.models import User
+from apps.loyalty import exceptions as loyalty_exceptions
+from apps.loyalty.models import CouponUse
 
 from .base import PAYMENT_START_SAFETY_SECONDS, _open_exception
+from .customer_payments import (
+    NO_FUNDING,
+    CustomerPayment,
+    FundingRequest,
+    ReferenceKind,
+    load_customer_payment,
+)
 
 
 def _locked_payment_context(
@@ -90,6 +100,8 @@ def initiate_payment_attempt(
     idempotency_key: str,
     wallet_amount_paise: int = 0,
     coin_burn_amount: int = 0,
+    coupon_code: str = "",
+    expected_to_pay_paise: int | None = None,
 ) -> PaymentAttempt:
     checkout, group, units, reservations = _locked_payment_context(
         checkout_id=checkout_id,
@@ -108,17 +120,30 @@ def initiate_payment_attempt(
             return active_attempt
         raise ValueError("A payment attempt is already active for this checkout.")
 
-    from .loyalty_funding import (  # noqa: PLC0415 - capture imports this module
-        quote_checkout_funding,
-        reserve_checkout_funding,
-    )
+    from .loyalty_funding import reserve_payment_funding  # noqa: PLC0415 - import cycle
+    from .payment_preview import quote_expected_funding  # noqa: PLC0415 - import cycle
 
     order_total = checkout.quote.total_paise
-    funding = quote_checkout_funding(
+    if coupon_code or expected_to_pay_paise is not None:
+        payment = load_customer_payment(
+            kind=ReferenceKind.CHECKOUT, reference_id=checkout.id, customer=checkout.customer
+        )
+    else:
+        # Categories and partners only matter to a coupon, so a payment without one skips them.
+        payment = CustomerPayment(
+            purpose=PaymentAttempt.Purpose.BOOKING_GROUP,
+            amount_paise=order_total,
+            deposit_paise=0,
+            discount_parts=(),
+            partner_phones=frozenset(),
+        )
+    funding = quote_expected_funding(
         customer=checkout.customer,
-        order_payable_paise=order_total,
+        payment=payment,
+        coupon_code=coupon_code,
         wallet_amount_paise=wallet_amount_paise,
         coin_burn_amount=coin_burn_amount,
+        expected_to_pay_paise=expected_to_pay_paise,
     )
     attempt = PaymentAttempt.objects.create(
         checkout=checkout,
@@ -129,11 +154,12 @@ def initiate_payment_attempt(
         amount_paise=order_total,
         wallet_reserved_paise=funding.wallet_paise,
         coins_burned=funding.coins,
-        coin_discount_paise=funding.discount_paise,
+        coin_discount_paise=funding.coin_discount_paise,
+        coupon_discount_paise=funding.coupon_discount_paise,
         currency=checkout.quote.currency,
         expires_at=min(reservation.expires_at for reservation in reservations),
     )
-    reserve_checkout_funding(attempt=attempt, customer=checkout.customer, funding=funding)
+    reserve_payment_funding(attempt=attempt, customer=checkout.customer, funding=funding)
     allocation_total = 0
     for unit in units:
         unit_lines = list(unit.lines.order_by("position"))
@@ -162,24 +188,9 @@ def initiate_payment_attempt(
     checkout.version += 1
     checkout.save(update_fields=("status", "version"))
     if attempt.gateway_amount_paise == 0:
-        from .capture import _materialize_captured_group  # noqa: PLC0415
-        from .loyalty_funding import capture_checkout_funding  # noqa: PLC0415
+        from .capture import complete_if_nothing_to_pay  # noqa: PLC0415
 
-        capture_checkout_funding(attempt=attempt)
-        attempt.status = PaymentAttempt.Status.CAPTURED
-        attempt.captured_at = timezone.now()
-        attempt.reconciliation_state = PaymentAttempt.ReconciliationState.IN_SYNC
-        attempt.version += 1
-        attempt.save(
-            update_fields=(
-                "status",
-                "captured_at",
-                "reconciliation_state",
-                "version",
-                "updated_at",
-            )
-        )
-        _materialize_captured_group(attempt=attempt)
+        complete_if_nothing_to_pay(attempt=attempt)
         return attempt
     enqueue_outbox_event(
         aggregate_type="payment_attempt",
@@ -191,6 +202,28 @@ def initiate_payment_attempt(
     return attempt
 
 
+def ensure_same_funding(attempt: PaymentAttempt, funding: FundingRequest) -> None:
+    """Guard for a start function that is about to hand back a payment already in progress.
+
+    Asking for nothing new resumes it as it is. Asking for a different coupon or coin amount is
+    refused: returning the old attempt would charge an amount the customer did not agree to.
+    """
+    expected = funding.expected_to_pay_paise
+    if expected is not None and expected != attempt.gateway_amount_paise:
+        raise loyalty_exceptions.payment_already_started()
+    if not funding:
+        return
+    held_code = (
+        CouponUse.objects.filter(payment_attempt=attempt)
+        .values_list("coupon__code", flat=True)
+        .first()
+        or ""
+    )
+    if (funding.coupon_code, funding.coin_burn_amount) != (held_code, attempt.coins_burned):
+        raise loyalty_exceptions.payment_already_started()
+
+
+@transaction.atomic
 def initiate_standalone_payment_attempt(
     *,
     purpose: str,
@@ -198,6 +231,9 @@ def initiate_standalone_payment_attempt(
     idempotency_key: str,
     currency: str = "INR",
     expires_at: datetime | None = None,
+    customer: User | None = None,
+    reference: tuple[ReferenceKind, UUID] | None = None,
+    funding_request: FundingRequest = NO_FUNDING,
 ) -> PaymentAttempt:
     """Start a charge that has no `CheckoutSession` behind it.
 
@@ -210,6 +246,10 @@ def initiate_standalone_payment_attempt(
     The caller owns idempotency. Every M2 caller runs inside `execute_idempotent` or holds a row
     lock on the aggregate it is charging for, so a second attempt for one unlock or one plan is
     refused before it reaches here.
+
+    A coupon and V Coins can leave nothing to pay. No provider order is requested then, and a
+    caller that takes a `funding_request` must call `capture.complete_if_nothing_to_pay` once it
+    has linked the attempt to what it pays for.
     """
     if purpose not in PaymentAttempt.CHECKOUT_FREE_PURPOSES:
         raise ValueError("This purpose requires a Checkout.")
@@ -219,6 +259,26 @@ def initiate_standalone_payment_attempt(
         from apps.stay.payment_policy import require_sandbox_provider  # noqa: PLC0415
 
         require_sandbox_provider()
+    funding = None
+    if funding_request or funding_request.expected_to_pay_paise is not None:
+        from .payment_preview import quote_expected_funding  # noqa: PLC0415 - import cycle
+
+        if customer is None or reference is None:
+            raise ValueError("A coupon or V Coins needs the customer and the payment reference.")
+        kind, reference_id = reference
+        payment = load_customer_payment(kind=kind, reference_id=reference_id, customer=customer)
+        if (payment.purpose, payment.amount_paise) != (purpose, amount_paise):
+            raise ValueError("The payment reference does not match the charge being started.")
+        try:
+            funding = quote_expected_funding(
+                customer=customer,
+                payment=payment,
+                coupon_code=funding_request.coupon_code,
+                coin_burn_amount=funding_request.coin_burn_amount,
+                expected_to_pay_paise=funding_request.expected_to_pay_paise,
+            )
+        except ValueError as exc:
+            raise loyalty_exceptions.funding_refused(str(exc)) from exc
     # Anchor the payment window to the persisted created_at so a caller-supplied
     # expires_at that is already in the past (or lands before created_at due to
     # clock/test skew) cannot race expire_abandoned_payment_attempts ahead of
@@ -229,20 +289,31 @@ def initiate_standalone_payment_attempt(
         idempotency_key=idempotency_key,
         provider=settings.PAYMENT_PROVIDER,
         amount_paise=amount_paise,
+        coins_burned=funding.coins if funding else 0,
+        coin_discount_paise=funding.coin_discount_paise if funding else 0,
+        coupon_discount_paise=funding.coupon_discount_paise if funding else 0,
         currency=currency,
         expires_at=None,
     )
+    if funding is not None and customer is not None:
+        from .loyalty_funding import reserve_payment_funding  # noqa: PLC0415 - import cycle
+
+        try:
+            reserve_payment_funding(attempt=attempt, customer=customer, funding=funding)
+        except ValueError as exc:
+            raise loyalty_exceptions.funding_refused(str(exc)) from exc
     if expires_at is not None:
         min_expiry = attempt.created_at + timedelta(seconds=settings.M1_PAYMENT_WINDOW_SECONDS)
         attempt.expires_at = max(expires_at, min_expiry)
         attempt.save(update_fields=("expires_at",))
-    enqueue_outbox_event(
-        aggregate_type="payment_attempt",
-        aggregate_id=attempt.id,
-        event_type="payment_attempt.order_requested",
-        idempotency_key=f"payment-order:{attempt.id}",
-        payload={"payment_attempt_id": str(attempt.id)},
-    )
+    if attempt.gateway_amount_paise > 0:
+        enqueue_outbox_event(
+            aggregate_type="payment_attempt",
+            aggregate_id=attempt.id,
+            event_type="payment_attempt.order_requested",
+            idempotency_key=f"payment-order:{attempt.id}",
+            payload={"payment_attempt_id": str(attempt.id)},
+        )
     return attempt
 
 
@@ -283,9 +354,9 @@ def create_provider_order(*, attempt_id: UUID) -> PaymentAttempt:
     except PaymentProviderRejectedError:
         with transaction.atomic():
             locked = PaymentAttempt.objects.select_for_update().get(id=attempt.id)
-            from .loyalty_funding import release_checkout_funding  # noqa: PLC0415
+            from .loyalty_funding import release_payment_funding  # noqa: PLC0415
 
-            release_checkout_funding(attempt=locked)
+            release_payment_funding(attempt=locked)
             locked.status = PaymentAttempt.Status.FAILED
             locked.reconciliation_state = PaymentAttempt.ReconciliationState.IN_SYNC
             locked.failure_code = "provider_order_rejected"
@@ -306,9 +377,9 @@ def create_provider_order(*, attempt_id: UUID) -> PaymentAttempt:
     ):
         with transaction.atomic():
             locked = PaymentAttempt.objects.select_for_update().get(id=attempt.id)
-            from .loyalty_funding import release_checkout_funding  # noqa: PLC0415
+            from .loyalty_funding import release_payment_funding  # noqa: PLC0415
 
-            release_checkout_funding(attempt=locked)
+            release_payment_funding(attempt=locked)
             locked.status = PaymentAttempt.Status.FAILED
             locked.reconciliation_state = PaymentAttempt.ReconciliationState.NEEDS_ATTENTION
             locked.failure_code = "provider_order_amount_mismatch"

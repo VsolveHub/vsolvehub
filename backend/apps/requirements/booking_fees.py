@@ -29,8 +29,15 @@ from django.utils import timezone
 from apps.commerce.models import PaymentAttempt
 from apps.commerce.services import (
     allocate_document_number,
+    complete_if_nothing_to_pay,
+    ensure_same_funding,
     initiate_standalone_payment_attempt,
     request_standalone_refund,
+)
+from apps.commerce.services.customer_payments import (
+    NO_FUNDING,
+    FundingRequest,
+    ReferenceKind,
 )
 from apps.foundation.services import enqueue_outbox_event
 from apps.identity.models import User
@@ -214,7 +221,11 @@ def release_held_booking_fee(*, booking: RateCardBooking) -> BookingFee | None:
 
 @transaction.atomic
 def create_booking_fee_checkout(
-    *, requirement_id: uuid.UUID, actor: User, idempotency_key: str
+    *,
+    requirement_id: uuid.UUID,
+    actor: User,
+    idempotency_key: str,
+    funding: FundingRequest = NO_FUNDING,
 ) -> tuple[BookingFee, PaymentAttempt]:
     """Start the one online charge on the A3 rate-card path.
 
@@ -274,6 +285,7 @@ def create_booking_fee_checkout(
         if existing.status == BookingFee.Status.PENDING and existing.payment_attempt is not None:
             # Resume rather than start a second charge — the shape `create_unlock_checkout` and
             # `approve_scope_amendment` both use for a Customer who closed the tab mid-payment.
+            ensure_same_funding(existing.payment_attempt, funding)
             return existing, existing.payment_attempt
         if existing.status != BookingFee.Status.OFFER_ACCEPTED:
             raise BookingFeeNotChargeableError("This booking fee is already settled.")
@@ -283,6 +295,9 @@ def create_booking_fee_checkout(
         amount_paise=booking.booking_fee_paise,
         idempotency_key=idempotency_key,
         expires_at=booking.hold_expires_at,
+        customer=requirement.customer,
+        reference=(ReferenceKind.CREW_BOOKING_FEE, requirement.id),
+        funding_request=funding,
     )
     fee = existing or BookingFee(
         booking=booking,
@@ -302,6 +317,8 @@ def create_booking_fee_checkout(
         reason_code="booking_fee_checkout_started",
         reason=f"booking_fee:{fee.id} for {fee.amount_paise} paise",
     )
+    if complete_if_nothing_to_pay(attempt=attempt):
+        fee.refresh_from_db()
     return fee, attempt
 
 

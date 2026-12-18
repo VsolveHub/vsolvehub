@@ -15,6 +15,7 @@ import {
   m2AccessKeys,
   m2QueryKeys,
   shouldRetryM2Read,
+  type PaymentFunding,
   type QuoteTeaserList,
   type SiteVisit,
   type UnlockState,
@@ -125,8 +126,16 @@ const UNLOCK_CHECKOUT_SCOPE = "m2-unlock-checkout";
  * Persisted through `getStableIdempotencyKey`, which is what makes a lost
  * provider redirect resume the original attempt rather than open a second one.
  */
-export function unlockCheckoutKey(requirementId: string): string {
-  return getStableIdempotencyKey(`${UNLOCK_CHECKOUT_SCOPE}:${requirementId}`);
+export function unlockCheckoutKey(requirementId: string, funding?: PaymentFunding): string {
+  return getStableIdempotencyKey(checkoutScope(UNLOCK_CHECKOUT_SCOPE, requirementId, funding));
+}
+
+/** A different coupon, coins or total is a different command, so it gets its own key. */
+function checkoutScope(scope: string, id: string, funding?: PaymentFunding): string {
+  const base = `${scope}:${id}`;
+  return funding
+    ? `${base}:${funding.coupon_code}:${funding.coin_burn_amount}:${funding.expected_to_pay_paise}`
+    : base;
 }
 
 export interface StartUnlockInput {
@@ -144,6 +153,8 @@ export interface StartUnlockInput {
    * on its own that a charge failed.
    */
   isRetryAfterFailure: boolean;
+  /** The V Coins and "To pay" the Customer was shown. */
+  funding: PaymentFunding;
 }
 
 /**
@@ -163,14 +174,17 @@ export function useStartUnlockCheckout() {
   return useMutation({
     mutationFn: (input: StartUnlockInput) => {
       if (input.isRetryAfterFailure) {
-        clearIdempotencyKey(`${UNLOCK_CHECKOUT_SCOPE}:${input.requirementId}`);
+        clearIdempotencyKey(
+          checkoutScope(UNLOCK_CHECKOUT_SCOPE, input.requirementId, input.funding),
+        );
       }
       return request(() =>
         getApiClient().POST("/api/v1/requirements/{requirement_id}/unlock/", {
           params: {
             path: { requirement_id: input.requirementId },
-            header: { "Idempotency-Key": unlockCheckoutKey(input.requirementId) },
+            header: { "Idempotency-Key": unlockCheckoutKey(input.requirementId, input.funding) },
           },
+          body: input.funding,
         }),
       );
     },
@@ -453,8 +467,8 @@ const PLAN_CHECKOUT_SCOPE = "m2-visit-plan-checkout";
  * and a later one can replace it, and a key that outlived the plan it was minted
  * for would replay the old plan's checkout against the new one.
  */
-export function visitPlanCheckoutKey(planId: string): string {
-  return getStableIdempotencyKey(`${PLAN_CHECKOUT_SCOPE}:${planId}`);
+export function visitPlanCheckoutKey(planId: string, funding?: PaymentFunding): string {
+  return getStableIdempotencyKey(checkoutScope(PLAN_CHECKOUT_SCOPE, planId, funding));
 }
 
 export function canSimulateAccessCheckout(checkout: Schemas["AccessCheckout"]): boolean {
@@ -466,6 +480,8 @@ export interface StartVisitPlanCheckoutInput {
   planId: string;
   /** As on the unlock: only when the server's record says the charge failed. */
   isRetryAfterFailure: boolean;
+  /** The coupon, V Coins and "To pay" the Customer was shown. */
+  funding: PaymentFunding;
 }
 
 /**
@@ -482,14 +498,15 @@ export function useStartVisitPlanCheckout() {
   return useMutation({
     mutationFn: (input: StartVisitPlanCheckoutInput) => {
       if (input.isRetryAfterFailure) {
-        clearIdempotencyKey(`${PLAN_CHECKOUT_SCOPE}:${input.planId}`);
+        clearIdempotencyKey(checkoutScope(PLAN_CHECKOUT_SCOPE, input.planId, input.funding));
       }
       return request(() =>
         getApiClient().POST("/api/v1/requirements/{requirement_id}/visit-plan/checkout/", {
           params: {
             path: { requirement_id: input.requirementId },
-            header: { "Idempotency-Key": visitPlanCheckoutKey(input.planId) },
+            header: { "Idempotency-Key": visitPlanCheckoutKey(input.planId, input.funding) },
           },
+          body: input.funding,
         }),
       );
     },
