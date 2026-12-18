@@ -20,6 +20,7 @@ from django.utils import timezone
 from apps.notifications.models import NotificationIntent
 from apps.notifications.services import request_notification
 from apps.stay.models import Property, StayVisit, Unit, VisitBlockedDate, VisitSlot
+from apps.stay.monetisation import names_for_guest
 from apps.stay.services import StayStateError, _require_stay_capability, resolve_look
 
 logger = logging.getLogger(__name__)
@@ -202,8 +203,11 @@ def _notify(
             ),
             template_code=template_code,
             context={
-                "property_title": prop.title,
-                "host_name": str(getattr(prop.host, "display_name", "") or "The owner"),
+                **(
+                    {"property_title": prop.title}
+                    if to_host
+                    else names_for_guest(visit.customer, prop)
+                ),
                 "guest_name": str(getattr(visit.customer, "full_name", "") or "A guest"),
                 "visit_date": _format_day(visit.visit_date),
                 "visit_time": format_window(visit.start_time, visit.end_time),

@@ -8,6 +8,7 @@ import { mockProperty } from "./stay-test-data";
 
 let mockParams: Record<string, string> = {};
 let mockProp: StayProperty;
+const mockReviewPage = jest.fn();
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }),
@@ -20,6 +21,7 @@ jest.mock("@/lib/responsive", () => ({ useIsDesktop: () => false }));
 jest.mock("../queries", () => ({
   fetchStayProperty: () => Promise.resolve(mockProp),
   fetchStays: () => Promise.resolve([]),
+  fetchStayReviewsPage: (...args: unknown[]) => mockReviewPage(...args),
 }));
 jest.mock("./area-map", () => ({
   AreaMap: ({ title }: { title: string }) => {
@@ -154,6 +156,33 @@ describe("StayDetailScreen", () => {
     client.clear();
     await renderScreen(twoRooms({ area_latitude: "17.4", area_longitude: "78.3" } as Partial<StayProperty>));
     await waitFor(() => expect(screen.getByText(/^map:/)).toBeTruthy());
+  });
+
+  it("counts every review from the server and loads older ones on request", async () => {
+    const reviews = Array.from({ length: 12 }, (_, i) => ({
+      id: `r${i + 1}`,
+      rating: 5,
+      comment: `Review ${i + 1}`,
+      customer_name: "Ravi K.",
+      image_urls: [],
+    }));
+    mockReviewPage.mockImplementation((_id: string, cursor?: string) =>
+      Promise.resolve(
+        cursor
+          ? { next: null, results: reviews.slice(10) }
+          : { next: "https://api.test/reviews?cursor=older", results: reviews.slice(0, 10) },
+      ),
+    );
+    await renderScreen(
+      twoRooms({ reviews: reviews.slice(0, 10), review_count: 12, average_rating: "4.2" } as never),
+    );
+    expect(screen.getByText("4.2 · 12 Reviews")).toBeTruthy();
+    expect(screen.queryByText("Review 11")).toBeNull();
+
+    await fireEvent.press(screen.getByText("Show more reviews"));
+    await screen.findByText("Review 12");
+    expect(screen.getAllByText("Review 1")).toHaveLength(1);
+    expect(screen.queryByText("Show more reviews")).toBeNull();
   });
 
   it("opens a review photo in the viewer", async () => {

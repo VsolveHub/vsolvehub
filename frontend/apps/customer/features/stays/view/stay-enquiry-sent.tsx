@@ -7,7 +7,7 @@ import { Button } from "@vsolve/ui";
 import type { StayEnquiry } from "../model";
 import { OwnerContact } from "./owner-contact";
 
-/** What the guest sees the moment their enquiry is sent: who the owner is, and their number. */
+/** What the guest sees once their enquiry is sent, with the owner's number if they unlocked it. */
 export function StayEnquirySent({
   enquiry,
   onViewProperty,

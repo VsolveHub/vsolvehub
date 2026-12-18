@@ -25,8 +25,20 @@ from apps.identity.models import Role, UserRole
 from apps.notifications.models import NotificationIntent
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
 from apps.stay import inventory
-from apps.stay.models import Room, StayEnquiry, StayInventoryHold, StayVisit, Unit
-from apps.stay.serializers import StayEnquirySerializer, StayVisitSerializer
+from apps.stay.models import (
+    Room,
+    StayContactUnlock,
+    StayEnquiry,
+    StayInventoryHold,
+    StayVisit,
+    Unit,
+)
+from apps.stay.serializers import (
+    OpsStayEnquirySerializer,
+    PartnerStayEnquirySerializer,
+    StayEnquirySerializer,
+    StayVisitSerializer,
+)
 from apps.stay.services import (
     StayStateError,
     add_room,
@@ -38,8 +50,10 @@ from apps.stay.services import (
     delete_room,
     host_stay_summary,
     mark_room_booked,
+    moderate_property,
     public_properties,
     release_room,
+    respond_enquiry,
     set_room_available,
     submit_property,
     update_unit,
@@ -125,8 +139,15 @@ def _live(world):
         room_numbers=["101", "102", "103"],
     )
     submit_property(prop=prop, host=world["host"])
+    # Approved by Operations: a submitted listing waits for review.
+    prop.refresh_from_db()
+    moderate_property(prop=prop, actor=world["host"].user, action="APPROVE", reason="Looks good")
     prop.refresh_from_db()
     return prop, unit
+
+
+def _unlock(guest, prop) -> None:
+    StayContactUnlock.objects.create(customer=guest, property=prop, source="FREE")
 
 
 def _room(unit: Unit, number: str) -> Room:
@@ -168,8 +189,9 @@ def _enquire(world, prop, guest_key: str = "guest") -> StayEnquiry:
 
 
 @pytest.mark.django_db
-def test_enquiry_response_carries_the_owners_name_and_number(world):
+def test_enquiry_carries_the_owners_name_and_number_once_unlocked(world):
     prop, _unit = _live(world)
+    _unlock(world["guest"], prop)
     client = _client(world["guest"], "customer")
 
     response = client.post(
@@ -177,7 +199,8 @@ def test_enquiry_response_carries_the_owners_name_and_number(world):
         {
             "property_id": str(prop.id),
             "check_in": str(timezone.localdate() + timedelta(days=7)),
-            "length": 3,
+            "price_period": "MONTH",
+            "stay_length": 3,
         },
         format="json",
     )
@@ -193,12 +216,60 @@ def test_enquiry_response_carries_the_owners_name_and_number(world):
 @pytest.mark.django_db
 def test_owners_number_is_hidden_once_the_guest_withdraws(world):
     prop, _unit = _live(world)
+    _unlock(world["guest"], prop)
     enquiry = _enquire(world, prop)
 
     cancel_enquiry(enquiry=enquiry, actor=world["guest"])
     enquiry.refresh_from_db()
 
     assert StayEnquirySerializer(enquiry).data["host_phone"] == ""
+
+
+@pytest.mark.django_db
+def test_free_enquiry_keeps_the_owner_private_until_unlocked(world):
+    prop, _unit = _live(world)
+    client = _client(world["guest"], "customer")
+    _enquire(world, prop)
+    sent = client.get("/api/v1/me/stay-enquiries").data["results"][0]
+
+    assert sent["host_phone"] == ""
+    assert sent["host_name"] == "Verified owner"
+    assert "Sri Sai" not in sent["property_title"]
+    assert "Madhapur" in sent["property_title"]
+
+    _unlock(world["guest"], prop)
+    after = client.get("/api/v1/me/stay-enquiries").data["results"][0]
+    assert (after["host_phone"], after["host_name"]) == (HOST_PHONE, "Sri Sai PG")
+
+
+@pytest.mark.django_db
+def test_accepted_visit_and_notices_keep_the_owner_private_until_unlocked(world):
+    prop, _unit = _live(world)
+    day = _visit_day()
+    morning, _evening = _hours(world, prop, day=day)
+    visit = request_visit(
+        customer=world["guest"], property_id=prop.id, slot_id=morning.id, visit_date=day
+    )
+    visit = accept_visit(visit=visit, host=world["host"])
+    respond_enquiry(enquiry=_enquire(world, prop), host=world["host"], response="Yes, free")
+
+    seen = StayVisitSerializer(visit).data
+    assert seen["host_phone"] == ""
+    assert seen["host_name"] == "Verified owner"
+    notices = NotificationIntent.objects.filter(recipient_id=world["guest"].id)
+    assert {n.template_code for n in notices} == {"stay_visit_accepted", "stay_enquiry_responded"}
+    assert all("Sri Sai" not in str(vars(n)) for n in notices)
+
+
+@pytest.mark.django_db
+def test_owner_and_operations_still_see_the_real_names(world):
+    prop, _unit = _live(world)
+    enquiry = _enquire(world, prop)
+
+    for serializer in (PartnerStayEnquirySerializer, OpsStayEnquirySerializer):
+        seen = serializer(enquiry).data
+        assert seen["property_title"] == "Sri Sai PG"
+        assert seen["host_phone"] == HOST_PHONE
 
 
 # --- numbered rooms -------------------------------------------------------------------------
@@ -565,8 +636,9 @@ def test_visit_must_fall_on_an_offered_open_day(world):
 
 
 @pytest.mark.django_db
-def test_accepting_a_visit_tells_the_guest_and_shows_the_owners_number(world):
+def test_accepting_a_visit_tells_the_guest_and_shows_the_unlocked_owners_number(world):
     prop, _unit = _live(world)
+    _unlock(world["guest"], prop)
     day = _visit_day()
     morning, _evening = _hours(world, prop, day=day)
     visit = request_visit(

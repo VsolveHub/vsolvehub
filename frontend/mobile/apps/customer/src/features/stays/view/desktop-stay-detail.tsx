@@ -36,10 +36,12 @@ import {
   fetchStayQuote,
   fetchStays,
 } from "../queries";
+import { useStayReviews } from "../use-stay-reviews";
 import { getAmenityIcon } from "./amenity-icon";
 import { StayCard } from "./stay-card";
 import { StayReviewSheet } from "./stay-review-sheet";
 import { LookSwitcher } from "./look-switcher";
+import { MoreReviews } from "./more-reviews";
 import { NoStayPhotos } from "./no-stay-photos";
 import { resolveImageUrl } from "@/features/catalog/category-artwork";
 import { pickLook, visibleLooks } from "../looks";
@@ -327,11 +329,8 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
 
   const amenities = property.amenities ?? [];
   const highlights = property.highlights ?? [];
-  const reviews = property.reviews ?? [];
-  const averageRating =
-    reviews.length > 0
-      ? (reviews.reduce((acc, r) => acc + (r.rating || 0), 0) / reviews.length).toFixed(1)
-      : null;
+  const reviewList = useStayReviews(property);
+  const reviews = reviewList.items;
 
   const hostName = property.host_name || null;
 
@@ -641,10 +640,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                 <View className="flex-row items-center gap-2">
                   <Star size={18} color="#F59E0B" fill="#F59E0B" />
                   <Text className="text-sm font-extrabold text-navy-900">
-                    {averageRating
-                      ? `${averageRating} · ${reviews.length} Review${reviews.length === 1 ? "" : "s"
-                      }`
-                      : "Guest Reviews"}
+                    {reviewList.heading}
                   </Text>
                 </View>
 
@@ -710,6 +706,7 @@ export function DesktopStayDetail({ property }: { property: StayProperty }) {
                   No guest reviews yet.
                 </Text>
               )}
+              <MoreReviews list={reviewList} />
             </View>
           </View>
 

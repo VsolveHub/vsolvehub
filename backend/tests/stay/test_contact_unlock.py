@@ -13,7 +13,7 @@ from rest_framework.test import APIClient
 
 from apps.catalog.models import ServiceVariant
 from apps.commerce.models import PaymentAttempt
-from apps.identity.models import User
+from apps.identity.models import Role, User, UserRole
 from apps.partners.models import PartnerApplication, PartnerCapability, PartnerProfile
 from apps.stay.models import (
     Property,
@@ -32,7 +32,13 @@ from apps.stay.monetisation import (
     unlock_contact,
     unlock_state,
 )
-from apps.stay.services import StayStateError, create_enquiry, create_property, submit_property
+from apps.stay.services import (
+    StayStateError,
+    create_enquiry,
+    create_property,
+    moderate_property,
+    submit_property,
+)
 from tests.helpers import force_role_client
 
 pytestmark = [pytest.mark.django_db, pytest.mark.contact_gate]
@@ -75,7 +81,12 @@ def _live(
         image_urls=[COVER],
         address="Plot 12, Road 4, Gachibowli",
     )
-    return submit_property(prop=prop, host=owner)
+    submit_property(prop=prop, host=owner)
+    # Approved by Operations: a submitted listing waits for review.
+    prop.refresh_from_db()
+    moderate_property(prop=prop, actor=owner.user, action="APPROVE", reason="Looks good")
+    prop.refresh_from_db()
+    return prop
 
 
 def _elsewhere(world, title: str) -> Property:
@@ -91,7 +102,11 @@ def _guest() -> User:
 
 
 def _client(user: User | None) -> APIClient:
-    return APIClient() if user is None else force_role_client(user=user, role_code="customer")
+    if user is None:
+        return APIClient()
+    role, _ = Role.objects.get_or_create(code="customer", defaults={"name": "Customer"})
+    UserRole.objects.get_or_create(user=user, role=role, revoked_at=None)
+    return force_role_client(user=user, role_code="customer")
 
 
 def _basic_plan() -> StayContactPlan:
@@ -104,13 +119,13 @@ def _basic_plan() -> StayContactPlan:
 def test_search_and_detail_hide_the_owner_and_property_name(world):
     prop = _live(world)
 
-    listing = _client(None).get("/api/v1/stays").data["results"]
+    listing = _client(None).get("/api/v1/stays").data
     detail = _client(None).get(f"/api/v1/stays/{prop.slug}").data
 
     for body in (next(row for row in listing if row["id"] == str(prop.id)), detail):
         assert "Sri Sai" not in body["title"]
         assert body["host_name"] == "Verified owner"
-        assert body["host_phone"] == ""
+        assert not body.get("host_phone")
         assert "address" not in body
     assert "sri-sai" not in prop.slug
 
@@ -118,7 +133,7 @@ def test_search_and_detail_hide_the_owner_and_property_name(world):
 def test_search_text_does_not_match_the_hidden_property_name(world):
     _live(world)
 
-    results = _client(None).get("/api/v1/stays", {"q": "Sri Sai"}).data["results"]
+    results = _client(None).get("/api/v1/stays", {"q": "Sri Sai"}).data
 
     assert results == []
 
@@ -399,7 +414,8 @@ def test_enquire_endpoint_accepts_a_customer_who_has_not_unlocked(world):
         {
             "property_id": str(prop.id),
             "check_in": str(timezone.localdate() + timedelta(days=7)),
-            "length": 3,
+            "price_period": "MONTH",
+            "stay_length": 3,
         },
         format="json",
     )

@@ -35,9 +35,8 @@ describe("stay extra filters", () => {
 });
 
 describe("contact package price", () => {
-  it("shows the price before GST, the GST and its rate", () => {
-    expect(gstLine({ base_paise: 9900, gst_paise: 1782, gst_rate_bps: 1800 })).toBe(
-      "₹99 + ₹17.82 GST (18%)",
-    );
+  it("says + GST without the amount or rate, and nothing when GST is off", () => {
+    expect(gstLine({ base_paise: 9900, gst_paise: 1782 })).toBe("₹99 + GST");
+    expect(gstLine({ base_paise: 9900, gst_paise: 0 })).toBe("₹99");
   });
 });

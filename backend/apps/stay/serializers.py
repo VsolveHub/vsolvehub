@@ -1079,25 +1079,69 @@ _HOST_CONTACT_HIDDEN = frozenset(
 )
 
 
-class StayEnquirySerializer(serializers.ModelSerializer[StayEnquiry]):
+class _OwnerAfterUnlockMixin(serializers.Serializer[Any]):
+    """Keeps the owner private on a guest's own enquiry or visit until they unlock that owner.
+
+    Enquiring and asking for a visit are free, so neither may hand over what Contact Owner
+    charges for: the number, the owner's name, and the property's real name (it can carry the
+    owner's). The partner and Operations views set ``shows_owner`` and always see them.
+    """
+
+    shows_owner = False
+
+    property_title = serializers.SerializerMethodField(
+        help_text="The public title until the guest unlocks this owner."
+    )
+    host_name = serializers.SerializerMethodField(
+        help_text=f'"{OWNER_LABEL}" until the guest unlocks this owner.'
+    )
+    host_phone = serializers.SerializerMethodField(
+        help_text="Empty until the guest unlocks this owner."
+    )
+
+    def _owner_visible(self, obj: Any) -> bool:
+        if self.shows_owner:
+            return True
+        from apps.stay.monetisation import has_unlocked  # noqa: PLC0415
+
+        # One answer per guest and owner, so a page of rows does not repeat the question.
+        seen = self.context.setdefault("_owner_visible", {})
+        key = (obj.customer_id, obj.property.host_id)
+        if key not in seen:
+            seen[key] = has_unlocked(obj.customer, obj.property)
+        return bool(seen[key])
+
+    def _phone_open(self, _obj: Any) -> bool:
+        return True
+
+    def get_property_title(self, obj: Any) -> str:
+        return str(obj.property.title) if self._owner_visible(obj) else public_title(obj.property)
+
+    def get_host_name(self, obj: Any) -> str:
+        return str(obj.property.host.display_name) if self._owner_visible(obj) else OWNER_LABEL
+
+    def get_host_phone(self, obj: Any) -> str:
+        if not self._phone_open(obj) or not self._owner_visible(obj):
+            return ""
+        return str(obj.property.host.user.phone_number or "")
+
+
+class StayEnquirySerializer(_OwnerAfterUnlockMixin, serializers.ModelSerializer[StayEnquiry]):
+    """The guest's view of their enquiry.
+
+    The guest's details go to the owner the moment they enquire, so the owner can call. The
+    owner's own number shows here only once the guest has unlocked it.
+    """
+
     adults = serializers.IntegerField(read_only=True)
     children = serializers.IntegerField(read_only=True)
     estimate_paise = serializers.IntegerField(source="total_quote_paise", read_only=True)
-    """The guest's view of their enquiry, with the owner's name and number to call.
-
-    The guest's details go to the owner the moment they enquire; the owner's number comes back
-    the same way, so either side can make the call.
-    """
-
-    property_title = serializers.CharField(source="property.title", read_only=True)
     property_slug = serializers.CharField(source="property.slug", read_only=True)
     #: "1 BHK · With balcony" when the guest picked a named look, so the host knows which room.
     unit_name = serializers.SerializerMethodField()
     nightly_rate_paise = serializers.IntegerField(
         source="unit.nightly_rate_paise", read_only=True, default=0
     )
-    host_name = serializers.CharField(source="property.host.display_name", read_only=True)
-    host_phone = serializers.SerializerMethodField()
 
     class Meta:
         model = StayEnquiry
@@ -1132,10 +1176,14 @@ class StayEnquirySerializer(serializers.ModelSerializer[StayEnquiry]):
     def get_unit_name(self, obj: StayEnquiry) -> str:
         return _unit_and_look_name(obj.unit, obj.look, fallback="Standard room")
 
-    def get_host_phone(self, obj: StayEnquiry) -> str:
-        if obj.status in _HOST_CONTACT_HIDDEN:
-            return ""
-        return str(obj.property.host.user.phone_number or "")
+    def _phone_open(self, obj: StayEnquiry) -> bool:
+        return obj.status not in _HOST_CONTACT_HIDDEN
+
+
+class OpsStayEnquirySerializer(StayEnquirySerializer):
+    """Operations see the real owner and property on every enquiry."""
+
+    shows_owner = True
 
 
 class PartnerStayEnquirySerializer(StayEnquirySerializer):
@@ -1143,6 +1191,8 @@ class PartnerStayEnquirySerializer(StayEnquirySerializer):
 
     The guest is told on the enquiry form that these are shared with the host.
     """
+
+    shows_owner = True
 
     customer_name = serializers.CharField(source="customer.full_name", read_only=True)
     customer_phone = serializers.CharField(source="customer.phone_number", read_only=True)
@@ -1359,15 +1409,13 @@ class DeclineVisitSerializer(serializers.Serializer[dict[str, Any]]):
     note = serializers.CharField(max_length=240, required=False, allow_blank=True, default="")
 
 
-class StayVisitSerializer(serializers.ModelSerializer[StayVisit]):
-    """The guest's view of a visit. The owner's number appears once the visit is accepted;
-    a reason for a declined visit appears only when the owner chose one."""
+class StayVisitSerializer(_OwnerAfterUnlockMixin, serializers.ModelSerializer[StayVisit]):
+    """The guest's view of a visit. The owner's number appears once the visit is accepted and
+    the guest has unlocked the owner; a reason for a declined visit appears only when the owner
+    chose one."""
 
-    property_title = serializers.CharField(source="property.title", read_only=True)
     property_slug = serializers.CharField(source="property.slug", read_only=True)
     unit_name = serializers.SerializerMethodField()
-    host_name = serializers.CharField(source="property.host.display_name", read_only=True)
-    host_phone = serializers.SerializerMethodField()
     reason_text = serializers.SerializerMethodField()
     booked_at = serializers.DateTimeField(read_only=True, allow_null=True)
 
@@ -1397,10 +1445,8 @@ class StayVisitSerializer(serializers.ModelSerializer[StayVisit]):
     def get_unit_name(self, obj: StayVisit) -> str:
         return _unit_and_look_name(obj.unit, obj.look, fallback="")
 
-    def get_host_phone(self, obj: StayVisit) -> str:
-        if obj.status != StayVisit.Status.ACCEPTED:
-            return ""
-        return str(obj.property.host.user.phone_number or "")
+    def _phone_open(self, obj: StayVisit) -> bool:
+        return obj.status == StayVisit.Status.ACCEPTED
 
     def get_reason_text(self, obj: StayVisit) -> str:
         from apps.stay.visits import guest_reason_text  # noqa: PLC0415
@@ -1410,6 +1456,8 @@ class StayVisitSerializer(serializers.ModelSerializer[StayVisit]):
 
 class PartnerStayVisitSerializer(StayVisitSerializer):
     """The host's view: who is coming, with their number, and the reason the host gave."""
+
+    shows_owner = True
 
     customer_name = serializers.CharField(source="customer.full_name", read_only=True)
     customer_phone = serializers.CharField(source="customer.phone_number", read_only=True)
